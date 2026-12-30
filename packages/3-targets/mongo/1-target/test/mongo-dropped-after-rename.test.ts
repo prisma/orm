@@ -328,7 +328,7 @@ describe('dropOfRenamedCollection', () => {
         /^Only if b was filled on purpose, and a pending migration reads or changes a before the drop, don't rename a, /,
       );
       expect(steps[3]).toMatch(
-        /^Only if b was filled on purpose, no pending migration reads .*: stop the application's writes to a, and keep them stopped until the run has finished and the two are compared\. Then rename a to an unused name, .*compare the two .* don't run db update until then/,
+        /^Only if b was filled on purpose, no pending migration reads .*: stop the application's writes to a, and keep them stopped until the run has finished\. Then compare the two, and bring into b what changed in a after the copy, .*\. Then rename a to an unused name, and run the command again, which then drops nothing\. Don't run db update while /,
       );
       expect(steps[4]).toMatch(
         /^If an earlier run renamed the real b.* follow "mongo-recorded-migrations"/,

@@ -478,7 +478,7 @@ function madeByWriteStop(stop: {
         url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PRECHECK_FAILED',
       },
       choice(
-        `Only if ${made} was filled on purpose, no pending migration reads or changes ${name} before the drop, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database: ${stopWrites(name, 'the run has finished and the two are compared')}. Then rename ${name} to an unused name, and run the command again, which then drops nothing. ${name} may hold documents written after the copy, so compare the two before you drop the one set aside, and don't run db update until then, because it drops that one`,
+        `Only if ${made} was filled on purpose, no pending migration reads or changes ${name} before the drop, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database: ${stopWrites(name, 'the run has finished')}. Then compare the two, and bring into ${made} what changed in ${name} after the copy, deletions included, because pending migrations can change those documents, too. If a difference is unclear, stop here. Then rename ${name} to an unused name, and run the command again, which then drops nothing. Don't run db update while somebody still needs the one set aside, because it drops that one`,
       ),
       ...undo,
     ],
