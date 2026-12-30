@@ -134,6 +134,16 @@ import {
   signatureMovedSinceRead,
   signatureNotAtPlanStart,
 } from './mongo-apply-records';
+import {
+  type Advice,
+  carriedAdvice,
+  collationSteps,
+  createIndexRightSteps,
+  idIndexSteps,
+  type OperationSource,
+  otherNameSteps,
+  unfinishedIndexSteps,
+} from './mongo-index-steps';
 import { deserializeMongoOps } from './mongo-ops-serializer';
 import {
   outCopyRerunText,
@@ -468,9 +478,13 @@ function runSkips(checks: MigrationRunnerExecutionChecks | undefined): boolean {
 function runnerFailure(
   code: MongoMigrationRunnerErrorCode,
   summary: string,
-  options?: { readonly why?: string; readonly meta?: MigrationRunnerFailureMeta },
+  options?: {
+    readonly why?: string;
+    readonly meta?: MigrationRunnerFailureMeta;
+    readonly advice?: Advice;
+  },
 ): MongoMigrationRunnerResult {
-  return notOk(migrationRunnerFailure(code, summary, options));
+  return notOk(Object.assign(migrationRunnerFailure(code, summary, options), options?.advice));
 }
 
 /** The mongosh query that finds the documents a DML operation's first precheck matches. */
@@ -586,17 +600,6 @@ interface ExistingIndex {
   readonly droppedLater: boolean;
 }
 
-/** The end of a `why`: where the error reference has the steps, which are too long for a message and differ when a database has applied the migration. */
-function stepsText(heading: string): string {
-  return `The steps are under "${heading}" in the error reference for MIGRATION.PRECHECK_FAILED.`;
-}
-
-const OTHER_NAME_STEPS = stepsText('A MongoDB index to create exists under another name');
-const COLLATION_STEPS = stepsText(
-  'A MongoDB index exists with a collation that may be another one',
-);
-const ID_INDEX_STEPS = stepsText('A MongoDB index to create is on only _id');
-
 /** The failure when a createIndex creates the index on only `_id`, which MongoDB makes itself. */
 function idIndexRefusal(
   op: MongoMigrationPlanOperation,
@@ -617,10 +620,10 @@ function idIndexRefusal(
               ? 'The contract asks for a second one, which cannot exist.'
               : "The contract does not have this index, so only the createIndex call in this migration's migration.ts asks for it.",
           repeatedOperationsText(before),
-          ID_INDEX_STEPS,
         ]),
       ),
       meta: { operationId: op.id, collection: create.collection, index: ID_INDEX_NAME },
+      advice: idIndexSteps(source, inContract),
     },
   );
 }
@@ -701,10 +704,15 @@ function indexUnderOtherNameRefusal(
           'MongoDB cannot hold two indexes with the same keys and options, and cannot rename one.',
           otherNameText(create, found, existing),
           repeatedOperationsText(existing.before),
-          OTHER_NAME_STEPS,
         ]),
       ),
       meta: { operationId: op.id, collection: create.collection, index: found },
+      advice: otherNameSteps({
+        ...existing,
+        found,
+        creates: indexNameOf(create),
+        unique: create.unique === true,
+      }),
     },
   );
 }
@@ -781,10 +789,16 @@ function unwrittenCollationRefusal(
           `The check compares only the collation fields that are written. Index ${found} has ${fieldsAs('found')}, which the collation of ${name} leaves out. MongoDB fills in a value of its own there, usually ${fieldsAs('usual')}, and can then hold both indexes.`,
           bothIndexesText(create, found, bothIf, existing),
           repeatedOperationsText(existing.before),
-          COLLATION_STEPS,
         ]),
       ),
       meta: { operationId: op.id, collection: create.collection, index: found },
+      advice: collationSteps({
+        ...existing,
+        found,
+        creates: name,
+        fields: fieldsAs('usual'),
+        unique: create.unique === true,
+      }),
     },
   );
 }
@@ -889,14 +903,6 @@ interface MigrationOfOperation {
   readonly space: string;
   readonly dirName: string | undefined;
 }
-
-/**
- * What advice can ask the user to change for an operation: the `migration.ts` of an application
- * migration on disk; nothing in this project for an extension's migration, whose operations come
- * from its package; or the contract, for an operation planned from it with no migration directory,
- * as under `db update` and `db init`.
- */
-type OperationSource = 'appMigration' | 'extensionMigration' | 'contract';
 
 function sourceOf(migration: MigrationOfOperation): OperationSource {
   if (migration.dirName === undefined) return 'contract';
@@ -1773,9 +1779,15 @@ function unfinishedIndexFailure(
     : undefined;
   const reason =
     lacksRight ?? 'MongoDB has the index with other options than this operation gives it.';
-  const stopped = (state: string, why: string | undefined) =>
+  const lacksRightOn = isUnauthorizedError(refusal) ? refusedDatabase(refusal) : undefined;
+  const stopped = (
+    state: string,
+    why: string | undefined,
+    unfinished: Parameters<typeof unfinishedIndexSteps>[0],
+  ) =>
     runnerFailure('MIGRATION.EXECUTION_FAILED', `Operation ${op.id} stopped: ${state}`, {
       ...ifDefined('why', why),
+      advice: unfinishedIndexSteps(unfinished, lacksRightOn),
       meta: {
         operationId: op.id,
         mongoCode: Reflect.get(refusal, 'code'),
@@ -1795,6 +1807,7 @@ function unfinishedIndexFailure(
           : `${lacksRight} So the next run cannot create it.`,
         repeated,
       ]),
+      'gone',
     );
   }
   if (missingOnShards !== undefined) {
@@ -1804,6 +1817,7 @@ function unfinishedIndexFailure(
         `${reason} So the run cannot create it there, and goes on only once every shard has the index with the same options.`,
         repeated,
       ]),
+      'missingOnShards',
     );
   }
   return stopped(
@@ -1812,6 +1826,7 @@ function unfinishedIndexFailure(
       `The build can still fail, and MongoDB then removes the index. ${reason} So the run cannot wait for the build, and goes on only once it has ended.`,
       repeated,
     ]),
+    'building',
   );
 }
 
@@ -1850,6 +1865,7 @@ function createIndexUnauthorizedFailure(
         index,
         collection: command.collection,
       },
+      advice: createIndexRightSteps(refusedDatabase(error)),
     },
   );
 }
@@ -2623,18 +2639,17 @@ export class MongoMigrationRunner {
     }
     if (result.ok) return ok({ ...result.value, changedDatabase: progress.changedDatabase });
     const { failure } = result;
-    return notOk(
-      withDatabaseUnchanged(
-        withAdvice(
-          withLead(failure, adviceBeforeRepair(failure, progress, space, options.policiesInForce)),
-          adviceAfterStop(progress, space, concurrentChangeOf(failure)),
-        ),
-        options.databaseChangedBefore !== true &&
-          !progress.changedDatabase &&
-          !progress.recordWriteUnresolved &&
-          !(progress.inFlight && progress.inFlightMayHaveWritten),
+    const reported = withDatabaseUnchanged(
+      withAdvice(
+        withLead(failure, adviceBeforeRepair(failure, progress, space, options.policiesInForce)),
+        adviceAfterStop(progress, space, concurrentChangeOf(failure)),
       ),
+      options.databaseChangedBefore !== true &&
+        !progress.changedDatabase &&
+        !progress.recordWriteUnresolved &&
+        !(progress.inFlight && progress.inFlightMayHaveWritten),
     );
+    return notOk(Object.assign(reported, carriedAdvice(failure)));
   }
 
   /** Applies the plan's migrations one after the other, recording in `progress` how far it got. */
