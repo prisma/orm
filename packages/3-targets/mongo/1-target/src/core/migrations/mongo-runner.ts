@@ -339,23 +339,46 @@ function rewritten(
   return advised;
 }
 
-/** An error of reading the schema while a migration runs. When the user may not read the state of the indexes of some collection, only this read shows it, and by then operations may have changed the database: then the error says so, and what the next run does. Any other error as it is. */
+/** Whether the database is as it was before the command, records and signature included. */
+function databaseIsUnchanged(
+  { databaseChangedBefore }: MongoMigrationRunnerExecuteOptions,
+  progress: Readonly<ApplyProgress>,
+): boolean {
+  return (
+    databaseChangedBefore !== true &&
+    !progress.changedDatabase &&
+    !progress.recordWriteUnresolved &&
+    !(progress.inFlight && progress.inFlightMayHaveWritten)
+  );
+}
+
+/** An error of reading the schema while `migration` runs. When the user may not read the state of the indexes of some collection, only this read shows it, and by then the run may have changed the database: then the error says so. What the next run does is left to {@link recordedMigrationsText} when it says that. Any other error as it is. */
 function unreadableSchema(
   error: unknown,
-  stopped: {
-    readonly migration: string | undefined;
-    readonly unchanged: boolean;
-    readonly ran: Ran;
-  },
+  { options, progress }: SpaceRun,
+  migration: PlannedMigration,
 ): unknown {
   if (!isStructuredError(error) || error.code !== 'CONTRACT.INDEX_BUILDS_READ_FAILED') return error;
-  const { migration, unchanged, ran } = stopped;
-  const changed =
-    migration === undefined
-      ? 'The operations of this run have changed the database and stay in place, but the database is not signed.'
-      : `The operations of migration ${JSON.stringify(migration)} have changed the database and stay in place, but the migration is not recorded, so the next run starts it again.`;
+  const unchanged = databaseIsUnchanged(options, progress);
+  const name = migrationNameOf(migration);
+  const notRecorded =
+    name === undefined
+      ? 'The database is not signed with the new contract.'
+      : `Migration ${JSON.stringify(name)} is not recorded${progress.recorded.length > 0 ? '' : ', so the next run starts it again'}.`;
+  const ran: Ran = {
+    operations: progress.operations.slice(migration.start, progress.finished),
+    skips: runSkips(options.executionChecks),
+    ownSteps: false,
+  };
   return rewritten(error, {
-    ...(unchanged ? {} : { why: withSentence(error.why, changed) }),
+    ...(unchanged
+      ? {}
+      : {
+          why: withSentence(
+            error.why,
+            `This run has changed the database, and what it changed stays in place. ${notRecorded}`,
+          ),
+        }),
     ...adviceOfSteps([
       ...(error.nextActions ?? []),
       ...under(rerunCondition(ran), [runCommandAgain('Once the user has that right')]),
@@ -2898,10 +2921,7 @@ export class MongoMigrationRunner {
         withLead(failure, refusal?.why),
         adviceAfterStop(progress, space, concurrentChangeOf(failure)),
       ),
-      options.databaseChangedBefore !== true &&
-        !progress.changedDatabase &&
-        !progress.recordWriteUnresolved &&
-        !(progress.inFlight && progress.inFlightMayHaveWritten),
+      databaseIsUnchanged(options, progress),
     );
     const { fix, nextActions } = refusal?.advice ?? failure;
     return notOk(
@@ -2957,15 +2977,7 @@ export class MongoMigrationRunner {
         migration,
         migration === migrations.at(-1),
       ).catch((error: unknown) => {
-        throw unreadableSchema(error, {
-          migration: migrationNameOf(migration),
-          unchanged: options.databaseChangedBefore !== true && !progress.operationsChangedDatabase,
-          ran: {
-            operations: progress.operations.slice(migration.start, progress.finished),
-            skips: runSkips(options.executionChecks),
-            ownSteps: false,
-          },
-        });
+        throw unreadableSchema(error, run, migration);
       });
       if (!applied.ok) return applied;
       operationsExecuted += applied.value.operationsExecuted;

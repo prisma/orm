@@ -530,24 +530,72 @@ describe('MongoMigrationRunner, the rights of the database user', () => {
     );
     const again =
       'Once the user has that right, run the command again, with the same --db and --config as this command';
-    const failing = (...migrations: AnyMongoMigrationOperation[][]) => {
+    const failing = (
+      migrations: AnyMongoMigrationOperation[][],
+      options?: Parameters<typeof runDirectories>[2],
+    ) => {
       const harness = makeHarness();
       Object.assign(harness.deps, { introspectSchema: () => Promise.reject(refused) });
-      return runDirectories(harness, migrations);
+      return runDirectories(harness, migrations, options);
     };
+    const foundDone = dropIndex('users', [{ field: 'name', direction: 1 }]);
+    const changes = { ...createEmailIndex, postcheck: [] };
+    const changed = 'This run has changed the database, and what it changed stays in place.';
 
-    it('says that the last migration changed the database and is not recorded', async () => {
-      await expect(failing([{ ...createEmailIndex, postcheck: [] }])).rejects.toMatchObject({
-        code: 'CONTRACT.INDEX_BUILDS_READ_FAILED',
-        why: expect.stringContaining(
-          'The operations of migration "001" have changed the database and stay in place, but the migration is not recorded, so the next run starts it again.',
-        ),
-        meta: { right: 'collStats', databaseUnchanged: false },
+    it.each([
+      {
+        when: 'the only migration changed it',
+        run: () => failing([[changes]]),
+        says: `${changed} Migration "001" is not recorded, so the next run starts it again.`,
+      },
+      {
+        when: 'the run only recorded a migration that was found done',
+        run: () => failing([[foundDone], [foundDone]]),
+        says: `${changed} Migration "002" is not recorded. Migration "001" is recorded, so the next run starts at migration "002".`,
+      },
+      {
+        when: 'an earlier migration of the run changed it',
+        run: () => failing([[changes], [foundDone]]),
+        says: `${changed} Migration "002" is not recorded. Migration "001" is recorded, so the next run starts at migration "002".`,
+      },
+      {
+        when: 'the migrations of an extension changed it',
+        run: () => failing([[foundDone]], { databaseChangedBefore: true }),
+        says: `${changed} Migration "001" is not recorded, so the next run starts it again.`,
+      },
+      {
+        when: 'db update changed a signed database',
+        run: () => failing([[changes]], { planned: true }),
+        says: `${changed} The database is not signed with the new contract.`,
+      },
+    ])(
+      'says that the database has changed, and names the next run once, when $when',
+      async ({ run, says }) => {
+        const error = await run().then(
+          () => expect.fail('the run succeeded'),
+          (thrown: unknown) => thrown,
+        );
+
+        expect(error).toMatchObject({
+          code: 'CONTRACT.INDEX_BUILDS_READ_FAILED',
+          why: expect.stringContaining(says),
+          meta: { right: 'collStats', databaseUnchanged: false },
+        });
+        expect(
+          String(Reflect.get(Object(error), 'why')).split('the next run starts').length,
+        ).toBeLessThan(3);
+      },
+    );
+
+    it('says that the database is unchanged when no operation changed it', async () => {
+      await expect(failing([[foundDone]])).rejects.toMatchObject({
+        why: 'The database user lacks the collStats right on database shop.',
+        meta: { databaseUnchanged: true },
       });
     });
 
     it('says before it runs again that an operation without a check runs a second time', async () => {
-      await expect(failing([dropCollection('old')])).rejects.toMatchObject({
+      await expect(failing([[dropCollection('old')]])).rejects.toMatchObject({
         nextActions: [
           giveRight,
           {
@@ -570,11 +618,16 @@ describe('MongoMigrationRunner, the rights of the database user', () => {
   });
 });
 
-/** Runs each list of operations as a migration directory, `001` and on, from contract `c0`, or from the empty contract on a database without a signature. */
+/** Runs each list of operations as a migration directory, `001` and on, or without one when `planned`, as `db update` does, from contract `c0`, or from the empty contract on a database without a signature. */
 async function runDirectories(
   harness: Harness,
   migrations: readonly (readonly AnyMongoMigrationOperation[])[],
-  { signed = true, contract = makeContract('dest') } = {},
+  {
+    signed = true,
+    contract = makeContract('dest'),
+    planned = false,
+    databaseChangedBefore = false,
+  } = {},
 ) {
   if (signed) {
     await harness.deps.prismaCollectionOps.initSignature('app', {
@@ -591,7 +644,7 @@ async function runDirectories(
   return harness.runner.execute({
     plan: makePlan(migrations.flat()),
     migrationEdges: migrations.map((operations, index) => ({
-      dirName: `00${index + 1}`,
+      ...(planned ? {} : { dirName: `00${index + 1}` }),
       migrationHash: `hash-${index + 1}`,
       from: contractAt(index),
       to: contractAt(index + 1),
@@ -600,6 +653,7 @@ async function runDirectories(
     destinationContract: contract,
     policy: ALL_POLICY,
     frameworkComponents: [],
+    databaseChangedBefore,
   });
 }
 
