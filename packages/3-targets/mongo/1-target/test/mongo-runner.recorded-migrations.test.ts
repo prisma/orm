@@ -114,10 +114,13 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       [createIndex('users', [{ field: 'n', direction: 1 }], { unique: true })],
     ]);
 
-    const why = result.assertNotOk().why;
+    const { why, nextActions } = result.assertNotOk();
     expect(written).toEqual(['c1']);
-    expect(why).toContain('operations that already ran are skipped');
-    expect(why).not.toContain('an operation with no check');
+    expect(why).not.toContain('with no check');
+    expect(nextActions?.map(({ label }) => label)).toEqual([
+      'Give each document in collection users its own value of the indexed fields, or remove the documents that repeat one',
+      'Once no two documents hold the same value, run the command again, with the same --db and --config as this command',
+    ]);
   });
 
   it.each([

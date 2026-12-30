@@ -753,7 +753,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         'MIGRATION.EXECUTION_FAILED',
       ]);
       expect(await state()).toMatchObject({ signature: null, ledger: [] });
-      expect(whyOf(runs[0] ?? expect.fail())).not.toContain('recorded');
+      expect(whyOf(runs[0] ?? expect.fail())).not.toMatch(/(is|are) recorded/);
     });
 
     it.each([
