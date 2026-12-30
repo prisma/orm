@@ -7,7 +7,7 @@ x-belongs-to: /README.md
 
 # Overview
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../README.md). <!-- recall -->
 
 Prisma ORM connects a TypeScript application to its database through a *contract*, a file that says what exists in the database and what is allowed there. Every part of Prisma ORM works from this file.
 

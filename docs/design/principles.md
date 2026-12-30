@@ -7,7 +7,7 @@ x-belongs-to: /README.md
 
 # Principles
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../README.md). <!-- recall -->
 
 If the documents don't settle a choice, lean the way that these principles point. They come from the [values](00-purpose/vision.md#values) in the vision and the [guiding principles](../Architecture%20Overview.md#guiding-principles) in the Architecture Overview, which have the full wording.
 
