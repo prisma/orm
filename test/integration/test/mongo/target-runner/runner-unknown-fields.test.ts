@@ -32,7 +32,7 @@ const RUN_STEPS = [
 const KEEP = 'The next steps say how to keep the values, whether or not the field was renamed.';
 const QUERY = 'Find them all with <query>.';
 const canRemove = (call: string) =>
-  `This migration can do that with ${call}, directly before its collMod(.`;
+  `This migration can do that with ${call}, directly before its collMod(, and with unsetField in the import from "${MIGRATION_MODULE}".`;
 const MAY_BE_REMOVED =
   'If that document is of a model that is no longer in the contract, delete it or move it to another collection instead of changing it.';
 const END =
@@ -356,6 +356,30 @@ describe('MongoMigrationRunner, a document with a field the new validator does n
       const bug = { type: 'bug', sev: 'low' };
       const ofSev = (options = '') => `renameField("items", "sev", "<new name>"${options}),`;
       const filtered = ', { filter: <filter> }';
+      const ofStreet = (filter: string) =>
+        `renameStoredKey({ collection: "items", field: "home", path: "$.street", to: "<new name>"${filter} }),`;
+      /** Variants whose `home` has the field `ofModel`, or each a field of its own. */
+      const variantsWithHome = (own: Readonly<Record<string, string>>, ofModel?: string) => {
+        const { properties } = strings('type');
+        const base = {
+          ...properties,
+          ...(ofModel === undefined ? {} : { home: place(ofModel) }),
+        };
+        return {
+          bsonType: 'object',
+          required: ['_id', 'type'],
+          properties: base,
+          oneOf: ['bug', 'story'].map((variant) => ({
+            required: ['type'],
+            properties: {
+              ...base,
+              type: { enum: [variant] },
+              ...(own[variant] === undefined ? {} : { home: place(own[variant]) }),
+            },
+            additionalProperties: false,
+          })),
+        };
+      };
 
       expect({
         ofTwoVariants: await lineOf(
@@ -378,6 +402,16 @@ describe('MongoMigrationRunner, a document with a field the new validator does n
           tasks({ bug: ['severity'], story: ['priority'] }),
           bug,
         ),
+        insideAFieldMovedIntoTheVariants: await lineOf(
+          variantsWithHome({}, 'street'),
+          variantsWithHome({ bug: 'road', story: 'lane' }),
+          { type: 'bug', home: { street: 'a' } },
+        ),
+        insideAFieldOfTheModel: await lineOf(
+          variantsWithHome({}, 'street'),
+          variantsWithHome({}, 'road'),
+          { type: 'bug', home: { street: 'a' } },
+        ),
         ofARemovedVariant: await lineOf(
           tasks({ bug: [], story: [] }, 'sev'),
           tasks({ bug: [] }, 'severity'),
@@ -398,10 +432,11 @@ describe('MongoMigrationRunner, a document with a field the new validator does n
         ofOneVariant: ofSev(),
         ofTheModel: ofSev(),
         movedIntoTheVariants: ofSev(filtered),
+        insideAFieldMovedIntoTheVariants: ofStreet(', filter: <filter>'),
+        insideAFieldOfTheModel: ofStreet(''),
         ofARemovedVariant: ofSev(filtered),
         ofARemovedModel: ofSev(filtered),
-        insideTwoModels:
-          'renameStoredKey({ collection: "items", field: "home", path: "$.street", to: "<new name>", filter: <filter> }),',
+        insideTwoModels: ofStreet(', filter: <filter>'),
       });
     },
     SPIN_UP,

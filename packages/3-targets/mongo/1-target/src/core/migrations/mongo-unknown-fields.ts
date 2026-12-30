@@ -111,12 +111,15 @@ function sharesFieldOfRoot(
 ): boolean {
   if (own === undefined || kind.root !== own.root || removed.includes(kind)) return false;
   if (!Object.hasOwn(own.root.properties, field)) return false;
+  const afterOf = (before: ValidatorDocumentShape) =>
+    pairs.find((pair) => pair.before === before)?.after.properties ?? {};
   const gained = (before: ValidatorDocumentShape) =>
-    Object.keys(pairs.find((pair) => pair.before === before)?.after.properties ?? {})
+    Object.keys(afterOf(before))
       .filter((name) => !Object.hasOwn(before.properties, name))
       .sort();
   return (
     isSameValidatorSchema(kind.properties[field], own.root.properties[field]) &&
+    isSameValidatorSchema(afterOf(kind)[field], afterOf(own)[field]) &&
     canonicalize(gained(kind)) === canonicalize(gained(own))
   );
 }
@@ -224,9 +227,12 @@ export function removableValuesText(
   if (fields.length === 0) return [];
   const free = fields.filter(({ mayBeNeeded }) => !mayBeNeeded);
   const needed = fields.filter(({ mayBeNeeded }) => mayBeNeeded);
+  const functions = new Set(
+    fields.map(({ steps }) => (steps.length === 0 ? 'unsetField' : 'removeStoredKey')),
+  );
   const how = inMigration
     ? [
-        `This migration can do that with ${joinedList(fields.map((field) => removeCall(collection, field)))}, directly before its collMod(.`,
+        `This migration can do that with ${joinedList(fields.map((field) => removeCall(collection, field)))}, directly before its collMod(, and with ${joinedList([...functions])} in the import from "@prisma/orm-mongo/migration".`,
       ]
     : hadValidator
       ? [
