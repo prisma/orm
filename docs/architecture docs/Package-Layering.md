@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/packages-and-layering.md"
 
 # Package Layering & Naming Conventions
 
-> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Packages and layering](../design/subjects/packages-and-layering.md). <!-- recall -->
+> The rules on this page are binding. Its steps and its descriptions of the code are not. It belongs to [Packages and layering](../design/subjects/packages-and-layering.md). <!-- recall -->
 
 This document describes the package layering structure and naming conventions for Prisma 8, as decided in [ADR 140](adrs/ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md). [ADR 278](adrs/ADR%20278%20-%20Each%20database's%20packages%20live%20in%20one%20folder.md) records why each database's packages share one folder.
 

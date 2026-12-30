@@ -102,7 +102,7 @@ A runtime of somebody else is allowed, too. It must verify the storage hash of t
 - [ADR 353: A variant model's collection is its base narrowed to the variant](../../architecture%20docs/adrs/ADR%20353%20-%20A%20variant%20model%27s%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md): In the SQL ORM, `db.Bug` is the same collection as `db.Task.variant('bug')`, also as the target of a relation: only bugs, with the fields of both models. If a variant has its own table, writes reach that and the base's. A variant is no filter, so updating or deleting all bugs needs `where(all())`. In MongoDB, a variant is reached only through `variant()` on its base.
 - [ADR 359: The MongoDB ORM does not retry an upsert after a duplicate key](../../architecture%20docs/adrs/ADR%20359%20-%20The%20MongoDB%20ORM%20does%20not%20retry%20an%20upsert%20after%20a%20duplicate%20key.md): If several calls insert the same new document at once, MongoDB can refuse one with a duplicate-key error (code 11000). The MongoDB ORM does not send the `upsert` again: the error reaches the caller, and the application decides. With a `where` that is nothing but the unique key, MongoDB settles most such races itself.
 
-**Undivided Page**
+**Design Doc**
 
 - [Query Lanes](../../architecture%20docs/subsystems/3.%20Query%20Lanes.md): Decides what a query lane may do: it builds plans, runs nothing, and leaves differences between databases to the adapter. Also decides which query methods need a capability, and what a new lane has to keep to. Explains the SQL query builder, raw SQL, the ORM client and how a plan is run. Many examples show an API that no longer exists.
 

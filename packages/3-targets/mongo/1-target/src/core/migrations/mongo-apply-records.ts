@@ -46,7 +46,7 @@ export interface SpaceApply {
 }
 
 const PLANNED_ELSEWHERE_WHY =
-  'This run was planned for a database in another state, so it stopped before the first operation of this contract space. Another command may have applied migrations since. The next run plans from where the database is now.';
+  'This run was planned for a database in another state, so it stopped before the first op of this contract space. Another command may have run migrations since. The next run plans from where the database is now.';
 
 /** What to do before a command runs again after another one: that one may have stopped at an operation that is not safe to repeat, and only its own error says so. */
 const IF_OTHER_STOPPED = 'If the other command stopped with an error, first do what its error says';
@@ -105,10 +105,10 @@ function signatureMovedWhy(
     expectedFrom === found
       ? `recorded a migration that starts and ends at contract ${found} in the contract signature of space "${space}"`
       : `moved the contract signature of space "${space}" from ${expectedFrom ?? 'nothing'} to ${found ?? 'nothing'}`;
-  const moved = `Another command ${change} while this run was applying migrations.`;
+  const moved = `Another command ${change} while this run was running migrations.`;
   return operationsChangedDatabase
-    ? `${moved} Both ran operations at the same time, so this run may have undone part of the other's work, which db verify shows once the other command has ended. A data transform that is not safe to run twice may have run twice, with or without a check, which only the data shows.`
-    : `${moved} None of this run's operations had changed anything. Once the other command has ended, the next run goes on from where it left the database.`;
+    ? `${moved} Both ran ops at the same time, so this run may have undone part of the other's work, which db verify shows once the other command has ended. A data transform that is not safe to run twice may have run twice, with or without a check, which only the data shows.`
+    : `${moved} None of this run's ops had changed anything. Once the other command has ended, the next run goes on from where it left the database.`;
 }
 
 function storageHashMovedFailure(

@@ -7,7 +7,7 @@ x-belongs-to: /README.md
 
 # Principles
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../README.md). <!-- recall -->
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
 
 Prisma ORM is built on the ideas on this page. Each section says what we do because of one idea, and why. Some also say what we gave up for it.
 
@@ -55,7 +55,7 @@ This is above all about changes to the schema, because one can cost all the data
 
 Prisma ORM therefore shows the operations before they run, and checks afterwards that they have had their effect. If a migration that it plans would lose data, it asks about each loss before it writes the migration. `db update` asks as well, unless the policy of the database permits or forbids all losses. The user can also answer in advance, in the command. If nobody can answer, the command stops. A loss that somebody writes into a migration by hand isn't asked about, so the review has to find it.
 
-How strict the guardrails are depends on the database. Development databases are meant to be changed automatically, and staging and production only with strict guardrails and the approval of a person. The place for the approval is the review of a migration. The guardrails are two policies, which the team records in the database itself. The *change policy* says whether only migrations may change the schema. The *data protection policy* says whether a change may lose data, or widen who can read or write rows: never, only with consent, or freely. If a team records nothing, a production database is treated like any other: `db update` may change it, and a loss of data needs consent ([ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)).
+How strict the guardrails are depends on the database. Development databases are meant to be changed automatically, and staging and production only with strict guardrails and the approval of a person. The place for the approval is the review of a migration. The guardrails are two policies, which the team records in the database itself. The *change policy* says whether only migrations may change the schema. The *data protection policy* says whether a change may lose data, or widen who can read or write rows: never, only with consent, or freely. If a team records nothing, a production database is treated like any other: `db update` may change it, and a loss of data needs consent ([Changing a database](subjects/migrations/changing-a-database.md#which-changes-a-database-allows)).
 
 ### Advice the user can follow: a warning advises only what its reader can do
 

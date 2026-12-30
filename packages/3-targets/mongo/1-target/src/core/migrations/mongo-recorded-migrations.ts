@@ -13,7 +13,13 @@ import {
 } from '@internal/mongo-query-ast/control';
 import type { NextAction } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
-import { type Advice, adviceOfSteps, FLAGS, goAroundSteps } from '../mongo-target-errors';
+import {
+  type Advice,
+  adviceOfSteps,
+  FLAGS,
+  goAroundSteps,
+  SIGN_FLAGS,
+} from '../mongo-target-errors';
 import type { ApplyProgress } from './mongo-apply-progress';
 import { joinedList, quotedList } from './mongo-plan-text';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
@@ -122,7 +128,6 @@ export function unrecordedStop(
   }
   const remedy = failure.nextActions ?? [];
   if (progress.startedAt !== null) {
-    const compare = `See with db verify how the database differs from the contract, ${FLAGS}`;
     return {
       why: `If db migrate of Prisma 8.0.1 stopped on this database, migrations that finished are not recorded, and running them again can delete documents: ${UPGRADE_SECTION} covers that case.`,
       advice: adviceAfter(
@@ -137,10 +142,7 @@ export function unrecordedStop(
           ...remedy,
           {
             kind: 'user-choice',
-            label:
-              space === APP_SPACE_ID
-                ? `${compare}, change the database so that it fits the migration, and run the command again`
-                : `${compare}, change the database so that it fits the migration, which belongs to an extension, and run the command again`,
+            label: `To see how the database differs from the contract, run db verify, ${FLAGS}`,
           },
           ...(space === APP_SPACE_ID ? goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY') : []),
         ],
@@ -166,7 +168,7 @@ export function unrecordedStop(
         {
           kind: 'user-choice',
           label: signPermitted
-            ? `If it was set up another way than with db migrate, and already matches the contract, adopt it with db sign, ${FLAGS}`
+            ? `If it was set up another way than with db migrate, and already matches the contract, adopt it with db sign, ${SIGN_FLAGS}`
             : 'If it was set up another way than with db migrate, report it to whoever owns the database, because its change policy permits only migrations',
         },
         ...remedy,
@@ -207,7 +209,7 @@ export function stopAfterUnsignedStart(
     advice: adviceOfSteps([
       ...(runsAgain
         ? under(
-            'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm',
+            'Only if the ops without a check that this migration has already run, such as a dropCollection, can run again without harm',
             remedy,
           )
         : remedy),
@@ -260,7 +262,7 @@ export function recordedMigrationsText(
   } else if (migration !== undefined && stopped !== undefined && concurrentChange === undefined) {
     if (skipped > 0) {
       sentences.push(
-        `This run skipped ${skipped} of the ${migration.end - migration.start} operations of migration ${JSON.stringify(stopped)}, whose result the database already held.`,
+        `This run skipped ${skipped} of the ${migration.end - migration.start} ops of migration ${JSON.stringify(stopped)}, whose result the database already held.`,
       );
     }
   }
