@@ -2,7 +2,7 @@
 changes:
   - id: mysql-recorded-migrations
     summary: |
-      On MySQL and MariaDB, `prisma db migrate` records each migration as soon as it has finished, so after a stop the next run starts at the migration that stopped. 8.0.1 started at the first migration of the run again, which can delete rows, or stop there on every later run. A database that 8.0.1 left in that state needs one correction by hand, before `prisma db migrate` runs there again with any release: until then, that command can delete rows, and no message says so.
+      On MySQL and MariaDB, `prisma db migrate` records each migration as soon as it has finished, so after a stop the next run starts after the last recorded migration. 8.0.1 started at the first migration of the run again, which can delete rows, or stop there on every later run. A database that 8.0.1 left in that state needs one correction by hand, before `prisma db migrate` runs there again with any release: until then, that command can delete rows, and no message says so.
     detection:
       glob: "**/migration.ts"
       matches:
@@ -30,9 +30,11 @@ Before you start, stop the application and make a backup. Keep the older backups
 
 Don't use `prisma db update` on such a database, and `prisma db sign` only with the folder of a migration, as in step 4, also when `prisma migration status` or an error advises it. Both record a contract without running the data changes that lead to it, and no later run makes up for them.
 
-1. **Find the furthest migration in which a run stopped.** Look at the output of every `prisma db migrate` that failed since the last one that finished, for example in the deploy logs: a later run may have stopped earlier or later than the first. Each output names an operation, such as `Operation unique.a.a_slug_key failed`. Look for that `id` in the `ops.json` of the migrations that `prisma migration status --db <url>` lists as pending. An output with `MIGRATION.SCHEMA_VERIFY_FAILED` names none: that run stopped in the last migration it had to apply. Below, "the migration that stopped" is the furthest of all these.
+If the run that stopped had `--to <ref>`, give the same `--to` to every `prisma migration status` and `prisma db migrate` below. Without it they show and take another route, and you could record a migration that never ran. If the runs had different ones, or nobody knows, stop and ask the user.
 
-   Stop and ask the user if several pending migrations have an operation with that `id`, if an output is missing, or if a run was killed, and show them what the database has of what these migrations create, rename and drop. If you name a migration too early, a finished one runs again, which can delete rows. If you name one too late, an earlier one is never applied.
+1. **Find the furthest migration in which a run stopped.** Look at the output of every `prisma db migrate` that failed since the last one that finished, for example in the deploy logs: a later run may have stopped earlier or later than the first. Each output names an operation, such as `Operation unique.a.a_slug_key failed`. Look for that `id` in the `ops.json` of the migrations that `prisma migration status --db <url>` (with the same `--to`) lists as pending. An output with `MIGRATION.SCHEMA_VERIFY_FAILED` names none: that run stopped in the last migration it had to apply. Below, "the migration that stopped" is the furthest of all these.
+
+   Stop and ask the user if no pending migration, or more than one, has an operation with that `id`, if an output is missing, or if a run was killed, and show them what the database has of what these migrations create, rename and drop. If you name a migration too early, a finished one runs again, which can delete rows. If you name one too late, an earlier one is never applied.
 2. **See where the rows are,** if a pending migration drops a table `a` and it or a later one renames `b` to `a`. Look at both, and ask the user if you can't tell what they hold. For columns, do the same:
 
    | The rows that were in `b` | State | What to do |
@@ -45,7 +47,7 @@ Don't use `prisma db update` on such a database, and `prisma db sign` only with 
    After you restored `b`, "the migration that stopped" is the one with the rename. If a migration between the drop and the rename changed `b`, those changes are missing in the backup, and no run makes them again: make them by hand.
 3. **If the migration that stopped is the first pending one, the signature is right.** Go on at step 7.
 4. **Record the finished migrations with `prisma db sign`, if it can.** Use it only if all of this is true, and otherwise go on at step 5 without trying it:
-   - The migrations are the project's own, not an extension's, and `prisma migration status --db <url>` lists no pending migration of an extension. `prisma db sign` signs the extensions, too, and would record such a migration without running it.
+   - The migrations are the project's own, not an extension's, and `prisma migration status --db <url>` (with the same `--to`) lists no pending migration of an extension. `prisma db sign` signs the extensions, too, and would record such a migration without running it.
    - `providedInvariants` is empty in the `migration.json` of every pending migration before the one that stopped.
    - The change policy that `prisma migration status --db <url>` shows contains `reconcile`.
 
@@ -84,13 +86,13 @@ Don't use `prisma db update` on such a database, and `prisma db sign` only with 
    VALUES ('app', '<core_hash>', '<profile_hash>', '<invariants>', CURRENT_TIMESTAMP(3));
    ```
 
-6. **Check it.** `prisma migration status --db <url>` now lists the migration that stopped as the first pending one. It doesn't show a forgotten invariant, so compare `invariants` in the row with `providedInvariants` of the finished migrations: every one has to be there.
+6. **Check it.** `prisma migration status --db <url>` (with the same `--to`) now lists the migration that stopped as the first pending one. It doesn't show a forgotten invariant, so compare `invariants` in the row with `providedInvariants` of the finished migrations: every one has to be there.
 7. **Finish the migration that stopped.** First look for operations in it that finished, but would run again and do harm:
    - **A `dropTable` or `dropColumn` whose name the same migration uses again.** If the migration drops `a` and has already renamed `b` to `a`, rename it back: ``RENAME TABLE `a` TO `b` ``, or for a column ``ALTER TABLE `t` RENAME COLUMN `a` TO `b` ``. The run then renames it again. If it has created `a` anew, stop and ask the user: running it deletes what is in `a`.
    - **A `rawSql` step that changes rows and has no postcheck.** If running it twice would change the rows twice, or overwrite newer values, stop and ask the user.
 
-   Then fix what stopped it: the rows the output names, or the migration itself. Change the migration only if no database has applied it: edit its `migration.ts`, keep the contract it ends at, and run the file with `node`. Look at each database with `prisma migration status --db <url>`, and go by the contract it is at, not by the mark "applied" alone, which is missing after step 4 or 5, `prisma db sign` or `prisma db update`. If a database has applied it, or nobody can tell, leave its files as they are, and go around it with a new migration that has the change: the Prisma 8 skill says how, in `references/deployed-migrations.md` under "Go around a migration that a database has applied".
+   Then fix what stopped it: the rows the output names, or the migration itself. Change the migration only if no database has applied it: edit its `migration.ts`, keep the contract it ends at, and run the file with `node`. Look at each database with `prisma migration status --db <url>`, and go by the contract it is at, not by the mark "applied" alone, which is missing after step 4 or 5, `prisma db sign` or `prisma db update`. One marked `pending, runs again` has been applied there before, so it counts, too. If a database has applied it, or nobody can tell, leave its files as they are, and go around it with a new migration that has the change: the Prisma 8 skill says how, in `references/deployed-migrations.md` under "Go around a migration that a database has applied".
 
-   Then run `prisma db migrate --db <url>`. Operations whose check shows they already ran are skipped. At the end, count the rows: neither `prisma migration status` nor `prisma db verify` shows lost ones. Then start the new version of the application.
+   Then run `prisma db migrate --db <url>`, with the same `--to`. Operations whose check shows they already ran are skipped. At the end, count the rows: neither `prisma migration status` nor `prisma db verify` shows lost ones. Then start the new version of the application.
 
 `prisma migration log` will not list the migrations you recorded this way, and `prisma migration status` shows them without "applied".

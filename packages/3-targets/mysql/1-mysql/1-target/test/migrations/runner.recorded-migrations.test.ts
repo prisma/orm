@@ -347,8 +347,8 @@ describe('the MySQL runner, stopped by the schema before anything changed', () =
       expect(why).toContain('If db migrate of Prisma 8.0.1 stopped on this database');
       expect(steps).toEqual([
         'If db migrate of Prisma 8.0.1 ever stopped on this database, first follow "mysql-recorded-migrations" in the upgrade instructions, and run no other Prisma command that changes the database',
-        'If no db migrate of 8.0.1 stopped on it, see with db verify how the database differs from the contract, with the same --db and --config as this command. Change the database, or migration "one" if no database has applied it, so that they agree, and run the command again',
-        'If migration "one" is wrong and a database has applied it, leave its files as they are, and go around it with a new migration',
+        'If db migrate of Prisma 8.0.1 never stopped on this database: see with db verify how the database differs from the contract, with the same --db and --config as this command. Change the database, or migration "one" if no database has applied it, so that they agree, and run the command again',
+        'If db migrate of Prisma 8.0.1 never stopped on this database and migration "one" is wrong and a database has applied it, leave its files as they are, and go around it with a new migration',
       ]);
       expect(signature).toBe('start');
     },
@@ -382,7 +382,7 @@ describe('the MySQL runner, stopped by the schema before anything changed', () =
     expect(stopped).toMatchObject({ signature: null, ledger: [], ran: [] });
     expect(stopped.steps?.slice(0, 2)).toEqual([
       expect.stringMatching(/^If a db migrate ever stopped part way on this database, first/),
-      'If the database was set up another way than with db migrate, and already matches the contract, adopt it with db sign, with the same --db and --config as this command',
+      'If no db migrate ever stopped part way on this database, it was set up another way, and already matches the contract, adopt it with db sign, with the same --db and --config as this command',
     ]);
   });
 

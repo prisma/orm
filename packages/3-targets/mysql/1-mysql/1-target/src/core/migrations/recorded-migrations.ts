@@ -115,9 +115,9 @@ function repeatedOperations(operations: readonly Op[], stopped: string): StopTex
   };
 }
 
-/** The steps for a check or statement that found the schema other than the migration expects, once an earlier stop is ruled out. */
+/** The steps for a check or statement that found the schema other than the migration expects. Somebody may read only one of them, so each begins with `condition`, which rules out an earlier stop. */
 function adaptSteps(condition: string, space: string, stopped: string): readonly NextAction[] {
-  const compare = `${condition}see with db verify how the database differs from the contract, ${FLAGS}`;
+  const compare = `${condition === '' ? 'See' : `${condition.trimEnd()}: see`} with db verify how the database differs from the contract, ${FLAGS}`;
   return space === APP_SPACE_ID
     ? [
         {
@@ -126,7 +126,7 @@ function adaptSteps(condition: string, space: string, stopped: string): readonly
         },
         {
           kind: 'open-url',
-          label: `If migration ${JSON.stringify(stopped)} is wrong and a database has applied it, leave its files as they are, and go around it with a new migration`,
+          label: `${condition === '' ? 'If' : `${condition}and`} migration ${JSON.stringify(stopped)} is wrong and a database has applied it, leave its files as they are, and go around it with a new migration`,
           url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
         },
       ]
@@ -160,7 +160,11 @@ function earlierStop(
       why: `If db migrate of Prisma 8.0.1 stopped on this database, migrations that finished are not recorded, and running them again can delete rows: ${UPGRADE_SECTION} covers that case.`,
       nextActions: [
         upgradeStep('db migrate of Prisma 8.0.1 ever stopped'),
-        ...adaptSteps('If no db migrate of 8.0.1 stopped on it, ', space, stopped),
+        ...adaptSteps(
+          'If db migrate of Prisma 8.0.1 never stopped on this database ',
+          space,
+          stopped,
+        ),
       ],
     };
   }
@@ -172,11 +176,11 @@ function earlierStop(
       {
         kind: 'user-choice',
         label: signPermitted
-          ? `If the database was set up another way than with db migrate, and already matches the contract, adopt it with db sign, ${FLAGS}`
-          : 'If the database was set up another way than with db migrate, report it to whoever owns the database, because its change policy permits only migrations',
+          ? `If no db migrate ever stopped part way on this database, it was set up another way, and already matches the contract, adopt it with db sign, ${FLAGS}`
+          : 'If no db migrate ever stopped part way on this database, and it was set up another way, report it to whoever owns the database, because its change policy permits only migrations',
       },
       ...adaptSteps(
-        'If no db migrate stopped on it, and it does not match the contract yet, ',
+        'If no db migrate ever stopped part way on this database, it does not match the contract yet, ',
         space,
         stopped,
       ),
