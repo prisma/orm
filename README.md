@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 18:55 UTC. You halted the work on 28 December. It goes on for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
+Updated 2026-12-30 18:57 UTC. You halted the work on 28 December. It goes on for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 5 other things.
 
@@ -99,7 +99,7 @@ Nothing to approve.
 | Pull request | What changes | State |
 | --- | --- | --- |
 | [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations. PostgreSQL and SQLite record each migration when it has finished, too | All corrections are pushed. CI and CodeRabbit run on the last commit, then Steward and you. Steward will object to the ADRs that are changed in place until #31766 has merged |
-| [#31769](https://github.com/prisma/orm/pull/31769) | A second `db migrate` no longer repeats finished migrations on MySQL and MariaDB | Its first review found one missing sentence. Open: whether the later of two first deploys has to fail. Then CI, CodeRabbit, Steward and you. Builds on [#31646](https://github.com/prisma/orm/pull/31646) and merges after it |
+| [#31769](https://github.com/prisma/orm/pull/31769) | A second `db migrate` no longer repeats finished migrations on MySQL and MariaDB. On PostgreSQL and SQLite, too, several replicas that start at once on a new database no longer repeat them | Its first review went well. Now takes in the part for PostgreSQL and SQLite, then a second review, CI, CodeRabbit, Steward and you. Merges after [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build before it signs | Prepared. Follows [#31646](https://github.com/prisma/orm/pull/31646), and both ship together |
 | [#31686](https://github.com/prisma/orm/pull/31686) | `db migrate` stops before it drops a collection that 8.0.1 already renamed into place | Prepared. Follows [#31648](https://github.com/prisma/orm/pull/31648), and all three ship together |
 | [#31696](https://github.com/prisma/orm/pull/31696) | A MongoDB migration that stopped in the middle can be finished by running `db migrate` again, without losing documents | Has taken in #31707. Goes on after the fix for the loss of documents |
