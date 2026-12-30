@@ -4,6 +4,7 @@ import {
   RowSource,
   rowsOnFirstRead,
 } from '@internal/framework-components/runtime';
+import { resultAfterTransactionClosedError } from '@internal/sql-relational-core/ast';
 import { transactionClosedError } from './runtime-transaction';
 
 /** Hands over the rows and calls `refuse` before it asks for another one, which ends them when it throws. */
@@ -25,11 +26,11 @@ export class TransactionRows<Row> implements RowSource<Row> {
 
   constructor(isClosed: () => boolean, open: () => AsyncIterableResult<Row>) {
     const refuse = () => {
-      if (isClosed()) throw transactionClosedError();
+      if (isClosed()) throw resultAfterTransactionClosedError();
     };
     this.#refuse = refuse;
     this.#rows = rowsOnFirstRead(() => {
-      refuse();
+      if (isClosed()) throw transactionClosedError();
       return mapRows(open(), (row) => {
         refuse();
         return row;

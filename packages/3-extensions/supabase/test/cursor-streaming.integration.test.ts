@@ -180,6 +180,41 @@ describe('a Supabase client with cursor set, against a real Postgres', () => {
   );
 
   it(
+    'gives an awaited query every row or an error, whenever its transaction ends, and never only some rows',
+    async () => {
+      const user = await signedInUser();
+      const plan = user.raw.sql`SELECT n FROM generate_series(1, 25) AS n`
+        .returnsRow({ n: 'pg/int4@1' })
+        .build();
+      const all = Array.from({ length: 25 }, (_, index) => index + 1);
+      const outcomes = new Set<string>();
+
+      for (let turns = 0; turns < 40; turns++) {
+        let reading: Promise<unknown> = Promise.resolve();
+        await user.transaction(async (tx) => {
+          reading = tx
+            .query(plan)
+            .toArray()
+            .then(
+              (rows) => rows.map(({ n }) => n),
+              (error: { code?: string }) => error.code,
+            );
+          for (let turn = 0; turn < turns; turn++) {
+            await new Promise((resolve) => setImmediate(resolve));
+          }
+        });
+
+        const outcome = await reading;
+        expect([all, 'RUNTIME.TRANSACTION_CLOSED']).toContainEqual(outcome);
+        outcomes.add(typeof outcome === 'string' ? 'refused' : 'all rows');
+      }
+
+      expect(outcomes).toContain('refused');
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
     'streams a read of the Supabase contract through the shared driver',
     async () => {
       const ids = await seedAuthUsers(database.connectionString, 10);
