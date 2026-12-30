@@ -12,13 +12,11 @@ Welcome. This is a contract‑first, agent‑friendly data layer.
 
 ## The design of Prisma ORM
 
-The [documents](docs/README.md) explain how each part of Prisma ORM is designed, and why. **Before you design, build or review something, or look for a fault, read the page of its subject,** from the [list](docs/README.md#contents). Its principles also decide the cases that no rule mentions.
+**Before you design, build, review or debug something, read the page of its [subject](docs/README.md#contents).** Its principles also decide what no rule mentions. **Then search for decisions:**
 
-**Then search for single decisions:**
-
-1. `recall search 'transaction'`, then again in other words: it finds only the text that you type. Each line is one decision, an *Entry*, with the cases for which it holds. Read them all: one for "every database" also applies to MongoDB.
-2. If the first line says `not in the model:`, also read the pages named at the end that concern your task.
-3. If nothing applies, decide from the principles on the page of the subject, and say so.
+1. `recall search 'transaction'`, then in other words: it finds only what you type. Each line is a decision, an *Entry*, and its cases. Read them all: one for "every database" also applies to MongoDB.
+2. If the first line says `not in the model:`, also read the pages named last that concern your task.
+3. If nothing applies, decide from the principles, and say so.
 
 **If your task conflicts with a decision, stop and tell your user.** To review a pull request, search on `main`.
 
