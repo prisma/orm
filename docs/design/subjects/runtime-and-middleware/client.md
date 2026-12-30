@@ -56,7 +56,7 @@ Platforms such as Cloudflare Workers, AWS Lambda and Vercel functions run code f
 
 So `postgresServerless({ contract })` creates a client that holds no connection.[^POS-56561] Each request opens one, and closes it when it ends:[^POS-58723]
 
-[^POS-56561]: **POS-56561.** The serverless client must hold no database connection itself, and each request must open its own. *Applies to:* PostgreSQL, with `postgresServerless`, for platforms that run code for each request, such as Cloudflare Workers. *Why:* [Runtime and middleware](../runtime-and-middleware.md#an-application-creates-its-client-once-and-the-client-connects-when-it-is-first-used)
+[^POS-56561]: **POS-56561.** The serverless client must hold no database connection itself, and each request must open its own. *Applies to:* PostgreSQL, with `postgresServerless`, for platforms that run code for each request, such as Cloudflare Workers. *Why:* [Runtime and middleware](../runtime-and-middleware.md#an-application-creates-its-client-once-and-the-client-connects-when-it-is-first-used), [Supported platforms](../supported-platforms.md#the-serverless-client-for-postgresql-opens-a-connection-for-each-request)
 [^POS-58723]: **POS-58723.** Each request must close the connection that it has opened with the serverless client when it ends. *Applies to:* PostgreSQL. `await using` does this when the block ends.
 
 ```ts
@@ -73,7 +73,7 @@ export default {
 
 `db` has here everything that a client has, except `connect`.[^POS-90064] So code that was written for one also works with the other. `await using` shows, at the place where the connection is opened, how long it lives.
 
-[^POS-90064]: **POS-90064.** A connection of the serverless client must have everything that the client made by `postgres()` has, except `connect`. *Applies to:* PostgreSQL. Code that was written for `db` of the one then also works with the other, if it sends every query in a transaction through `tx`, ends a loop over rows before the next query if `cursor` is set, and awaits every query before the connection is closed. *Why:* [Runtime and middleware](../runtime-and-middleware.md#an-application-creates-its-client-once-and-the-client-connects-when-it-is-first-used)
+[^POS-90064]: **POS-90064.** A connection of the serverless client must have everything that the client made by `postgres()` has, except `connect`. *Applies to:* PostgreSQL. Code that was written for `db` of the one then also works with the other, if it sends every query in a transaction through `tx`, ends a loop over rows before the next query if `cursor` is set, and awaits every query before the connection is closed. *Why:* [Runtime and middleware](../runtime-and-middleware.md#an-application-creates-its-client-once-and-the-client-connects-when-it-is-first-used), [Supported platforms](../supported-platforms.md#the-serverless-client-for-postgresql-opens-a-connection-for-each-request)
 
 This `connect` opens the connection to the database before it returns.[^POS-95993] If the database can't be reached, the request learns it here, and not in the middle of its first query. The price is that a request which needs no query should be answered before.[^POS-63999]
 
@@ -82,7 +82,7 @@ This `connect` opens the connection to the database before it returns.[^POS-9599
 
 There is one such function for all these platforms, and none for each.[^POS-65566] They all give the application a URL, so a function for each would save almost nothing. And there is no variant without the ORM client, because code that was written for `db` would then work with the one and fail with the other ([ADR 263](../../../architecture%20docs/adrs/ADR%20263%20-%20A%20serverless%20Postgres%20connection%20has%20the%20same%20query%20interface%20as%20a%20postgres%20client.md)).[^POS-81714]
 
-[^POS-65566]: **POS-65566.** There must be one function that creates a serverless client for all platforms, and none for each platform. *Applies to:* PostgreSQL. All these platforms give the application a URL.
+[^POS-65566]: **POS-65566.** There must be one function that creates a serverless client for all platforms, and none for each platform. *Applies to:* PostgreSQL. All these platforms give the application a URL. *Why:* [Supported platforms](../supported-platforms.md#the-serverless-client-for-postgresql-opens-a-connection-for-each-request)
 [^POS-81714]: **POS-81714.** The serverless client must have no variant without the ORM client. *Applies to:* PostgreSQL.
 
 **With a single connection, order matters.** Prisma ORM doesn't notice a mistake here, and the request may wait forever:[^POS-64144]

@@ -12,7 +12,7 @@ x-belongs-to: /design/subjects/databases.md
 
 A *target*, the support for one database, consists of a target descriptor, an adapter and a driver.[^POS-57191] [Databases](../databases.md) says what each is for. This page says what somebody has to provide who writes one, and what the shared code, that of the *framework* and of the *[family](../../glossary.md#family)*, relies on.
 
-[^POS-57191]: **POS-57191.** A database target must consist of a target descriptor, an adapter and a driver, kept separate so that one can be exchanged. *Applies to:* Every target. An application that reaches PostgreSQL over HTTP, for example, uses another driver with the same target descriptor and adapter. *Why:* [Databases](../databases.md#a-database-target-consists-of-a-target-descriptor-an-adapter-and-a-driver)
+[^POS-57191]: **POS-57191.** A database target must consist of a target descriptor, an adapter and a driver, kept separate so that one can be exchanged. *Applies to:* Every target. An application that reaches PostgreSQL over HTTP, for example, uses another driver with the same target descriptor and adapter. *Why:* [Databases](../databases.md#a-database-target-consists-of-a-target-descriptor-an-adapter-and-a-driver), [Supported platforms](../supported-platforms.md#the-driver-connects-to-the-database-and-declares-the-connections-capabilities)
 
 ## Descriptors can be imported without connecting to a database
 
@@ -110,7 +110,7 @@ The driver for queries is created without a URL, and without reading the environ
 
 **Limits of the way to the database are the driver's concern,** such as the largest request that an HTTP proxy lets through.[^POS-16326] It can send in portions or compress, or it reports an error that Prisma ORM's errors can express.[^POS-16326] A driver that can't keep a transaction open doesn't declare `conn.interactiveTransactions`.[^POS-78094]
 
-[^POS-16326]: **POS-16326.** The driver must deal with the limits of the way to the database: it sends in portions or compresses, or reports an error that Prisma ORM's errors can express. *Applies to:* Every driver, for example with the largest request that an HTTP proxy lets through.
+[^POS-16326]: **POS-16326.** The driver must deal with the limits of the way to the database: it sends in portions or compresses, or reports an error that Prisma ORM's errors can express. *Applies to:* Every driver, for example with the largest request that an HTTP proxy lets through. *Why:* [Supported platforms](../supported-platforms.md#the-driver-connects-to-the-database-and-declares-the-connections-capabilities)
 [^POS-78094]: **POS-78094.** A driver that can't keep a transaction open must not declare `conn.interactiveTransactions`. *Applies to:* Every driver.
 
 ## Database libraries such as `pg` are peer dependencies, each supported in one major version

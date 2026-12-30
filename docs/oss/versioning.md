@@ -1,7 +1,7 @@
 ---
 type: Policy
 title: "Versions and support"
-description: "What a version number and a maturity level say, what stays compatible, how long a version is supported, and which version ranges applications and extensions use. For example, an application built on what is Generally Available upgrades to any later 8.x release without changes, with five exceptions. How a version is published belongs to \"Releases\". Which versions of databases and runtimes are supported today belongs to \"Supported platforms\"."
+description: "What a version number and a maturity level say, what stays compatible, how long a version is supported, and which version ranges applications and extensions use. For example, an application built on what is Generally Available upgrades to any later 8.x release without changes, with five exceptions. How a version is published belongs to \"Releases\". How we decide which versions of databases and runtimes are supported belongs to \"Supported platforms\"."
 x-belongs-to: "/README.md"
 ---
 
@@ -29,7 +29,7 @@ From Prisma 8 on, these rules apply to every major version:
 - **When a new major is published, the previous one receives critical fixes and security fixes for 12 more months.** Prisma 7 is the one exception, with 18 months.
 - **We aim for one new major a year.** That is an aim, not a promise.
 
-[`SECURITY.md`](../../SECURITY.md#supported-versions) says how to report a vulnerability and which versions receive security fixes. The supported versions of Node.js, TypeScript and each database are on [their own page](../design/subjects/supported-platforms.md). Release notes are published as [GitHub Releases](https://github.com/prisma/orm/releases) and kept in [`docs/releases/`](../releases/README.md).
+[`SECURITY.md`](../../SECURITY.md#supported-versions) says how to report a vulnerability and which versions receive security fixes. The supported versions of Node.js, TypeScript and each database are listed in the user documentation, under [Supported versions](https://www.prisma.io/docs/orm/supported-versions), and how we decide on them is on [Supported platforms](../design/subjects/supported-platforms.md). Release notes are published as [GitHub Releases](https://github.com/prisma/orm/releases) and kept in [`docs/releases/`](../releases/README.md).
 
 ## Version numbers
 

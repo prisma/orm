@@ -110,7 +110,7 @@ To emit such a contract, its source has to be run. When CI does this, it treats 
 
 The plugin belongs to the build tool, such as Vite. It emits when the development server starts, and whenever the source or the config changes.[^POS-67342] It waits briefly, so that several changes give one run, and shows errors where the build tool shows its own.[^POS-96097][^POS-67342] For a build tool without a plugin, developers run `contract emit` themselves.[^POS-67342] In Prisma 7, everybody had to run `prisma generate` by hand, and whoever forgot it worked with types that no longer matched the models.
 
-[^POS-67342]: **POS-67342.** The plugin for the build tool must emit when the development server starts and whenever the source or the config changes. *Applies to:* Every build tool with a plugin, such as Vite. It waits briefly, so that several changes give one run. Without a plugin, developers run `contract emit` themselves.
+[^POS-67342]: **POS-67342.** The plugin for the build tool must emit when the development server starts and whenever the source or the config changes. *Applies to:* Every build tool with a plugin, such as Vite. It waits briefly, so that several changes give one run. Without a plugin, developers run `contract emit` themselves. *Why:* [Supported platforms](../supported-platforms.md#the-emitted-contract-is-the-same-on-every-operating-system-and-nodejs-version)
 [^POS-96097]: **POS-96097.** The plugin for the build tool must show the errors of emitting where the build tool shows its own. *Applies to:* Every build tool with a plugin, such as Vite.
 
 The plugin never leaves two files on the disk that come from different versions of the source, because the application imports both.[^POS-20696]

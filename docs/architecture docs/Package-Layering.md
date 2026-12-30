@@ -1,7 +1,7 @@
 ---
 type: Undivided Page
 title: "Package Layering & Naming Conventions"
-description: "Decides which package may import which, by domain, layer and plane, how internal packages are named, and what to register for a new one. Explains the folder tree under `packages/`, which package stands where, and how `pnpm lint:deps` checks imports. ADR 140 is newer where the two differ, for example on what targets may import."
+description: "Decides which package may import which, by domain, layer and plane, how internal packages are named, and what to register for a new one. Explains the folder tree under `packages/`, which package stands where, and how `pnpm lint:deps` checks imports. ADR 140 is newer where the two differ."
 x-belongs-to: "/design/subjects/packages-and-layering.md"
 ---
 
@@ -183,15 +183,17 @@ Clean Architecture layers for Prisma 8:
 
 - **Core** – target-agnostic contracts, plan metadata, shared operations, runtime kernel.
 - **Authoring** – PSL/TS authoring surfaces plus shared descriptor types that produce contracts.
-- **Targets** – family-specific contract types and emitter hooks.
+- **Tooling** – what `contract.d.ts` contains for a family.
 - **Lanes** – query DSLs/ORMs that produce AST plans.
 - **Runtime** – per-family runtime implementations that extend `RuntimeCore` from `@internal/framework-components/runtime` (core layer).
-- **Adapters** – database adapters/drivers and optional compat layers.
+- **Family** – the family's descriptor, through which the commands get what the family supplies.
 
-Dependencies flow downward (toward core); lateral dependencies within the same layer are permitted. Example: `@internal/sql-builder` lives in the Lanes layer, so it may use helpers from `@internal/sql-relational-core` in the same layer, but may not depend on Runtime or Adapters. Optional compat packages live at the edge alongside adapters; they can depend on inner layers but do not form a separate layer.
+Adapters and drivers stand in the targets domain, where the folders of each database give the order instead.
+
+Dependencies flow downward (toward core); lateral dependencies within the same layer are permitted. Example: `@internal/sql-builder` lives in the Lanes layer, so it may use helpers from `@internal/sql-relational-core` in the same layer, but may not depend on Runtime.
 
 ```
-Core → Authoring → Targets → Lanes → Runtime → Adapters
+Core → Authoring → Tooling → Lanes → Runtime → Family
              (lateral deps allowed within each layer)
 ```
 
@@ -200,26 +202,25 @@ Core → Authoring → Targets → Lanes → Runtime → Adapters
 ```mermaid
 graph LR
   Core[Core] --> Authoring
-  Authoring --> Targets
-  Targets --> Lanes
+  Authoring --> Tooling
+  Tooling --> Lanes
   Lanes --> Runtime
-  Runtime --> Adapters
+  Runtime --> Family
 
   %% lateral relationships (same ring) shown as loops
   Core --> Core
   Authoring --> Authoring
-  Targets --> Targets
+  Tooling --> Tooling
   Lanes --> Lanes
   Runtime --> Runtime
-  Adapters --> Adapters
-  Compat --> Compat
+  Family --> Family
 
   style Core fill:#e1f5ff,stroke:#01579b,stroke-width:2px
   style Authoring fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
-  style Targets fill:#fff3e0,stroke:#e65100,stroke-width:2px
+  style Tooling fill:#fff3e0,stroke:#e65100,stroke-width:2px
   style Lanes fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
   style Runtime fill:#fce4ec,stroke:#880e4f,stroke-width:2px
-  style Adapters fill:#e0f2f1,stroke:#004d40,stroke-width:2px
+  style Family fill:#e0f2f1,stroke:#004d40,stroke-width:2px
 ```
 
 The runtime ring is a single layer: `RuntimeCore` (the abstract base) lives on `@internal/framework-components/runtime` (core layer) and is extended directly by family runtimes (`@internal/sql-runtime`, `@internal/mongo-runtime`). See [ADR 204](adrs/ADR%20204%20-%20Single-tier%20runtime.md).
@@ -228,14 +229,14 @@ The runtime ring is a single layer: `RuntimeCore` (the abstract base) lives on `
 
 **Within a domain:**
 - Layers may depend laterally (same layer) and downward (toward core), never upward.
-- Example: `@internal/sql-builder` lives in the Lanes layer, so it may use helpers from `@internal/sql-relational-core` in the same layer, but may not depend on Runtime or Adapters.
+- Example: `@internal/sql-builder` lives in the Lanes layer, so it may use helpers from `@internal/sql-relational-core` in the same layer, but may not depend on Runtime.
 
 **Cross-domain:**
-- Cross-domain imports are forbidden except when importing framework packages.
+- The framework imports from no other domain, a family only from the framework, targets from the framework and the families, and extensions from every domain ([ADR 140](adrs/ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md)).
 - Example: SQL domain packages can import from framework domain packages, but not from other target families.
 
 **Plane boundaries:**
-- Migration plane (authoring, tooling, targets) must not import runtime plane code.
+- Migration plane, such as authoring and tooling, must not import runtime plane code.
 - Runtime plane may consume artifacts (JSON/manifests) from migration, but not code imports.
 - Shared plane must not import from migration or runtime planes.
 - Example: `@internal/sql-contract-ts` (migration plane) cannot import from `@internal/sql-builder` (runtime plane).
@@ -269,7 +270,7 @@ Contract authoring surfaces for creating contracts programmatically.
 - `packages/2-mongo-family/2-authoring/contract-psl/` → `@internal/mongo-contract-psl` - PSL interpretation into Mongo contract input
 - `packages/2-mongo-family/2-authoring/contract-ts/` → `@internal/mongo-contract-ts` - Mongo TS authoring surface for `defineContract(...)`
 
-**Dependency Rules:** Can import from `core/*` only. SQL authoring may also import from SQL tooling layer; Mongo authoring may also import from Mongo tooling layer.
+**Dependency Rules:** Can import from `core/*` only.
 
 ### Tooling Layer (Family Domains, Migration Plane)
 
@@ -301,7 +302,7 @@ Per-family runtime implementations that extend the abstract `RuntimeCore` from `
 **Mongo Domain (Runtime Plane):**
 - `packages/2-mongo-family/7-runtime/` → `@internal/mongo-runtime` – Mongo family runtime that extends `RuntimeCore` from `@internal/framework-components/runtime` with the Mongo adapter
 
-**Dependency Rules:** Family runtimes import the runtime SPI (`RuntimeCore`, `RuntimeMiddleware`, `RuntimeExecutor`, `StatementRows`, `executeStatement`) from `@internal/framework-components/runtime` (core layer) and may also import from their family's lanes, transport, and adapter packages. There is no separate target-agnostic runtime package; per [ADR 204](adrs/ADR%20204%20-%20Single-tier%20runtime.md), the runtime kernel collapsed into `@internal/framework-components` and family runtimes extend it directly.
+**Dependency Rules:** Family runtimes import the runtime SPI (`RuntimeCore`, `RuntimeMiddleware`, `RuntimeExecutor`, `StatementRows`, `executeStatement`) from `@internal/framework-components/runtime` (core layer) and may also import from their family's lanes and transport packages. They call an adapter through an interface, and never import one. There is no separate target-agnostic runtime package; per [ADR 204](adrs/ADR%20204%20-%20Single-tier%20runtime.md), the runtime kernel collapsed into `@internal/framework-components` and family runtimes extend it directly.
 
 ### Adapters Layer (Targets Domain, Multi-Plane)
 
@@ -386,8 +387,8 @@ In `architecture.config.json` the target pack and facade are registered in the `
 ### General Rules
 
 1. **Within a domain, layers may depend laterally (same layer) and downward (toward core), never upward** - This is enforced by directory structure and import validation
-2. **Cross-domain imports are forbidden except when importing framework packages** - SQL domain packages can import from framework domain, but not from other target families
-3. **Migration plane must not import runtime plane code** - Authoring, tooling, and targets (migration plane) cannot import from lanes, runtime, or adapters (runtime plane)
+2. **Domains** - The framework imports from no other domain, a family only from the framework, targets from the framework and the families, and extensions from every domain ([ADR 140](adrs/ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md)).
+3. **Migration plane must not import runtime plane code** - Authoring and tooling, for example, cannot import from the runtime
 4. **Runtime plane may consume artifacts (JSON/manifests) from migration, but not code imports** - Runtime packages can read contract.json and manifest.json files, but cannot import TypeScript code from migration plane packages
 5. **Directory placement dictates allowed dependencies** (domain + layer + plane); package name dictates how consumers import
 
@@ -400,7 +401,7 @@ In `architecture.config.json` the target pack and facade are registered in the `
 - **`2-sql-family/4-lanes/*`** → can import from `1-core/*`, `2-authoring/*`, `2-sql-family/3-tooling/*` only
 - **`2-sql-family/5-runtime`** → can import from `1-framework/1-core/framework-components` (for `RuntimeCore` / `RuntimeMiddleware` / `StatementRows` / `executeStatement`), `2-sql-family/3-tooling/*`, and `2-sql-family/4-lanes/*` only; it never imports a concrete database's packages
 - **`2-mongo-family/4-query/*`, `5-query-builders/*`, `6-transport/*`, `7-runtime`** → follow the same downward-only rule within the Mongo family plus allowed framework imports (notably `1-framework/1-core/framework-components` for the runtime SPI)
-- **`3-targets/<db>/2-adapter`** (SQL databases) → can import from `2-sql-family/3-tooling/*` and `2-sql-family/5-runtime` only
+- **`3-targets/<db>/2-adapter`** (SQL databases) → can import from the framework and the SQL family, lanes included, where the interface for adapters stands
 - **`3-targets/mongo/2-adapter`** → can import from Mongo family shared/runtime layers, not SQL family packages
 
 ### Domain Rules
@@ -476,11 +477,11 @@ Dependency Cruiser:
 - Converts glob patterns to regex patterns in `dependency-cruiser.config.mjs`
 - Uses TypeScript path resolution for accurate module resolution
 - Allows same-layer imports (e.g., `sql-builder` can import from `sql-relational-core`)
-- Enforces cross-domain rules (only framework can be imported cross-domain)
+- Enforces the rules for domains
 - Enforces plane boundaries via declarative `planeRules` in `architecture.config.json`:
   - Shared plane cannot import from migration or runtime
   - Migration plane cannot import from runtime
-  - Runtime plane cannot import from migration (with documented exceptions)
+  - Runtime plane cannot import from migration
 
 **Status:** Import validation checks imports between files of the same package. It does not yet see imports from one workspace package to another: those resolve to `dist/`, which is excluded. Plane rules are defined declaratively in `architecture.config.json` rather than hardcoded in the dependency cruiser config.
 

@@ -92,7 +92,7 @@ The MariaDB target package contains only what MariaDB adds, and depends on that 
 Importing a package has no side effects, and its modules have entry points of their own.[^POS-75120] So a bundler can leave out what neither the application nor the code that it imports needs. The code in all packages consists of ES modules, and none of it is CommonJS[^POS-36928] ([ADR 222](../../../architecture%20docs/adrs/ADR%20222%20-%20Version%20support%20policy.md)).
 
 [^POS-75120]: **POS-75120.** Importing a published package must have no side effects. *Applies to:* Every published package, so that a bundler can leave out what isn't needed. The one exception is the entry point `/control` of a target, which sets the fallback for `Temporal`.
-[^POS-36928]: **POS-36928.** Prisma ORM must be published only as ES modules, without entry points for CommonJS. *Applies to:* Every published package, also of extensions.
+[^POS-36928]: **POS-36928.** Prisma ORM must be published only as ES modules, without entry points for CommonJS. *Applies to:* Every published package, also of extensions. *Why:* [Supported platforms](../supported-platforms.md), [Supported platforms: Prisma ORM is published only as ES modules, and CommonJS isn't supported](../supported-platforms.md#prisma-orm-is-published-only-as-es-modules-and-commonjs-isnt-supported)
 
 For the same reason, the code avoids *barrel files*, which only gather exports of other files.[^POS-84886] They also hide what a package really uses. Where a package defines its entry points, such a file is allowed.
 

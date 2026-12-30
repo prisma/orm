@@ -99,7 +99,7 @@ The part of a [target](#target) that describes the database: its types, the kind
 
 ### Target package
 
-The npm package that provides a target, such as `@prisma/orm-target-postgres`. It is one of the platform packages. An application does not import from it; it lists it so that it holds one copy ([ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)).
+The npm package that provides a target, such as `@prisma/orm-target-postgres`. It is one of the platform packages. An application lists it so that it holds one copy, and normally imports from the [facade](#facade) and not from it ([ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)).
 
 ### Facade
 
@@ -111,7 +111,7 @@ An application's `package.json` lists the facade and, beside it, the [platform p
 
 ### Platform package
 
-One of the packages extension authors build against: `@prisma/orm-framework`, `@prisma/orm-toolchain`, `@prisma/orm-family-*` and `@prisma/orm-target-*`. An application lists the ones its facade names as peer dependencies, so it holds one copy of each (a monorepo whose applications are on different Prisma versions can still get two; see [ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md#consequences)), but application code imports from the facade and the extensions, not from a platform package.
+One of the packages extension authors build against: `@prisma/orm-framework`, `@prisma/orm-toolchain`, `@prisma/orm-family-*` and `@prisma/orm-target-*`. An application lists the ones its facade names as peer dependencies, so it holds one copy of each (a monorepo whose applications are on different Prisma versions can still get two; see [ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md#consequences)), but application code normally imports from the facade and the extensions. It imports from a platform package only for a setting in `prisma.config.ts` that the facade doesn't offer, in code that does the work of an extension, or if it replaces a part, such as the adapter ([Packages and layering](subjects/packages-and-layering.md#an-application-imports-prisma-orm-from-one-package-for-its-database-such-as-prismaorm-postgres)).
 
 ### Maturity level
 
@@ -241,15 +241,27 @@ See [Runtime & Middleware Framework](../architecture%20docs/subsystems/4.%20Runt
 
 ### Plane
 
-One of three isolation zones that split the system by lifecycle phase. Each plane has its own packages, types, and import boundaries — code in one plane must not import executable code from another plane.
+One of three isolation zones that split the system by lifecycle phase. Code in the control plane and code in the execution plane never import from each other, and code in the shared plane imports from neither. Some packages belong to several planes, such as an adapter, which has a separate entry point for each. See [Packages and layering](subjects/packages-and-layering.md#the-control-plane-and-the-execution-plane-never-import-from-each-other).
 
 | Plane | Phase | Concern |
 | --- | --- | --- |
 | **Control plane** | Build / migration time | Authoring contracts, emitting artifacts, planning and running migrations, verifying database state |
 | **Execution plane** | Runtime | Validating contracts, building and executing query plans, ORM, middleware |
-| **Shared plane** | Both | Type-only code and validators safe for either plane (contract IR types, codec types, operation types) |
+| **Shared plane** | Both | What both others need, such as the types of a contract and the code that validates one |
 
 The control plane produces artifacts (contract JSON, `.d.ts`, migrations); the execution plane consumes them. Both planes share types from the shared plane but never import across the control/execution boundary.
+
+### Control client
+
+The object with which a TypeScript program does the work of the commands on a database, such as updating, migrating or verifying it. The program creates it with `createControlClient`, and passes the packages for its database and the contract. It isn't the [client](#client), with which an application runs its queries. See [Command line](subjects/command-line.md#a-typescript-program-can-call-the-functions-behind-the-commands).
+
+### Error code
+
+The name by which programs recognize an error, such as `MIGRATION.HASH_MISMATCH`. It consists of a namespace, which says in which kind of work something went wrong, and a name. In what is Generally Available, it stays the same within a major version. See [Errors](subjects/errors.md#programs-compare-an-errors-code-and-never-its-text).
+
+### Finding
+
+A problem that a command was asked to look for and has found, such as a column that `db verify` misses in a database. It is a part of the command's result and no error, and has the same fields as one. In JSON, findings stand in the list `diagnostics`. See [Errors](subjects/errors.md#db-verify-reports-a-difference-as-a-finding-and-not-as-an-error).
 
 ### Descriptor
 
@@ -444,7 +456,7 @@ The CLI distinguishes contract-grammar input where a migration is expected (or v
 
 ### `db verify`
 
-A read-only live-database operation that verifies the database satisfies the contract. Shape: `db verify [--schema-only|--signature-only|--strict]`. Returns ok / not-ok with a structured envelope. Does not mutate.
+A read-only live-database operation that verifies the database satisfies the contract. Shape: `db verify [--schema-only|--signature-only|--strict]`. It reports what it has found as `outcome`: `match`, `signature-mismatch` or `schema-drift`. A difference is a [finding](#finding), and the command then exits with `4`. `ok` is `false` only if it couldn't do its work, for example because it can't reach the database. Does not mutate.
 
 ### `migration check`
 

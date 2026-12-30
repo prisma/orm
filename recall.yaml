@@ -364,7 +364,6 @@ not_in_model:
   - "docs/design/subjects/extensions.md"
   - "docs/design/subjects/migrations.md"
   - "docs/design/subjects/migrations/drawing-the-graph.md"
-  - "docs/design/subjects/supported-platforms.md"
   - "docs/design/subjects/types-and-values.md"
   - "docs/onboarding/Repo-Map-and-Layering.md"
   - "docs/oss/ci-pipeline.md"

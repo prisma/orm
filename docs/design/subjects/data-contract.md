@@ -222,7 +222,7 @@ So if a message says that the database lacks a capability, it comes from a line 
 
 Before Prisma ORM signs a database, it checks that the database provides its capabilities, and refuses if one is missing.[^POS-88275] The client compares the capabilities of its connection with the contract.[^POS-61587] If one is missing, TypeScript reports an error where it knows the type of the contract, and at run time the client only warns ([ADR 335](../../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md), [Databases](databases.md)).[^POS-61587]
 
-[^POS-88275]: **POS-88275.** A command must refuse a database whose server lacks a capability that the contract requires, before it runs the first operation on the user's schema. *Applies to:* `db migrate`, `db init`, `db update` and `db sign`, on every SQL database and for every contract space. `db migrate --dry-run` doesn't check it (POS-79473). *Why:* [Databases](databases.md#the-contract-lists-the-capabilities-that-the-application-requires-such-as-returning), [Capabilities](databases/capabilities.md#the-commands-refuse-a-database-that-lacks-a-capability-and-the-client-warns-about-its-connection)
+[^POS-88275]: **POS-88275.** A command must refuse a database whose server lacks a capability that the contract requires, before it runs the first operation on the user's schema. *Applies to:* `db migrate`, `db init`, `db update` and `db sign`, on every SQL database and for every contract space. `db migrate --dry-run` doesn't check it (POS-79473). *Why:* [Databases](databases.md#the-contract-lists-the-capabilities-that-the-application-requires-such-as-returning), [Capabilities](databases/capabilities.md#the-commands-refuse-a-database-that-lacks-a-capability-and-the-client-warns-about-its-connection), [Supported platforms](supported-platforms.md#prisma-orm-uses-newer-sql-only-if-the-contract-lists-the-capability)
 [^POS-61587]: **POS-61587.** The client must check the capabilities of its connection against the contract: if one is missing, creating the client is a type error, and at run time it logs a warning. *Applies to:* Keys that begin with `conn.`, on SQL databases, when the client is first used. The type error needs TypeScript to know the type of the contract. The application can turn the warning off with `verifyContractSignature: false`. *Why:* [Databases](databases.md#the-contract-lists-the-capabilities-that-the-application-requires-such-as-returning), [Capabilities](databases/capabilities.md#the-commands-refuse-a-database-that-lacks-a-capability-and-the-client-warns-about-its-connection), [Creating and closing a client](runtime-and-middleware/client.md#the-client-logs-to-the-console-if-the-application-passes-no-logger)
 
 ## Targets and extensions can add column types and database objects to the contract
@@ -258,7 +258,7 @@ In `contract.json`, such an entry stands beside the tables, under the name of it
 
 `contract emit` gives the same `contract.json` for the same source and config, to the byte, on every machine.[^POS-17300] The file has no trace of where it came from, such as a path or a line number.[^POS-97115] So people and agents can reproduce a contract instead of trusting it, and a hash can stand for it.
 
-[^POS-17300]: **POS-17300.** `contract emit` must give the same `contract.json` and `contract.d.ts` for the same source and config, to the byte, on every machine. *Applies to:* Every contract.
+[^POS-17300]: **POS-17300.** `contract emit` must give the same `contract.json` and `contract.d.ts` for the same source and config, to the byte, on every machine. *Applies to:* Every contract. *Why:* [Supported platforms](supported-platforms.md#the-emitted-contract-is-the-same-on-every-operating-system-and-nodejs-version)
 
 A source in TypeScript is code, and could give another contract each time. So it may only build plain data, and nothing in it may depend on the time or on environment variables.[^POS-13354]
 
@@ -310,7 +310,7 @@ A migration names its `from`-contract and its `to`-contract by their storage has
 
 `contract.d.ts` contains only types.[^POS-24901] Prisma 7 also generated the code of a client. In Prisma 8, the query builders and the ORM client create their methods while the application runs, from the contract that it gives them.[^POS-24901] This keeps the application's bundle small and the editor fast ([ADR 007](../../architecture%20docs/adrs/ADR%20007%20-%20Types%20Only%20Emission.md)).
 
-[^POS-24901]: **POS-24901.** Prisma ORM must generate no client code: `contract.d.ts` contains only types, and the query builders and the ORM client create their methods from the contract while the application runs. *Applies to:* Every application.
+[^POS-24901]: **POS-24901.** Prisma ORM must generate no client code: `contract.d.ts` contains only types, and the query builders and the ORM client create their methods from the contract while the application runs. *Applies to:* Every application. *Why:* [Supported platforms](supported-platforms.md#an-application-loads-prisma-orm-as-plain-javascript-without-a-native-binary)
 
 The application loads the contract, names its type, and passes it to the client:
 
