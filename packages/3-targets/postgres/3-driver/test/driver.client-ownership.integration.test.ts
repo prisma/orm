@@ -229,6 +229,13 @@ describe('postgres driver client ownership', () => {
     expect(driver.state).toBe('closed');
     await expect(queryRows(driver, 'select 1')).rejects.toMatchObject({
       code: 'DRIVER.NOT_CONNECTED',
+      why: 'The connection was lost, closed or given up by a driver.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Create a new client, with a new pg.Client if you pass one.',
+        },
+      ],
     });
   });
 
@@ -258,7 +265,7 @@ describe('postgres driver client ownership', () => {
     await client.end();
   });
 
-  it('refuses to bind a supplied client again even when its ROLLBACK throws', async () => {
+  it('gives up a supplied client, and refuses to bind it again, even when its ROLLBACK throws at once', async () => {
     const client = newClient();
     await client.connect();
     const driver = createBoundDriverFromBinding(
@@ -268,12 +275,19 @@ describe('postgres driver client ownership', () => {
     const connection = await driver.acquireConnection();
     await connection.beginTransaction();
     const query = client.query.bind(client);
+    let refused = 0;
     vi.spyOn(client, 'query').mockImplementation(((config: unknown) => {
-      if (config === 'ROLLBACK') throw new Error('rollback refused');
+      const text =
+        typeof config === 'object' && config !== null && 'text' in config ? config.text : config;
+      if (text === 'ROLLBACK') {
+        refused++;
+        throw new Error('rollback refused');
+      }
       return query(config as string);
     }) as typeof client.query);
 
     await expect(connection.destroy(new Error('rollback failed'))).resolves.toBeUndefined();
+    expect(refused).toBe(1);
 
     expect(() =>
       createBoundDriverFromBinding(
@@ -285,4 +299,48 @@ describe('postgres driver client ownership', () => {
     await client.query('ROLLBACK');
     await client.end();
   });
+
+  it.each([
+    ['BEGIN', { batchSize: 1 }],
+    ['the cursor', { batchSize: 1 }],
+    ['COMMIT', { batchSize: 1 }],
+    ['BEGIN of a transaction', { disabled: true }],
+    ['COMMIT of a transaction', { disabled: true }],
+    ['ROLLBACK of a transaction', { disabled: true }],
+  ] as const)(
+    'passes on what a supplied client throws at once for %s, and gives the client up without an error',
+    async (statement, cursor) => {
+      const client = newClient();
+      await client.connect();
+      const query = client.query.bind(client);
+      const failure = new Error('thrown at once');
+      vi.spyOn(client, 'query').mockImplementation(((config: unknown) => {
+        const refuses =
+          statement === 'the cursor'
+            ? typeof config === 'object' && config !== null && 'read' in config
+            : config === statement.split(' ')[0];
+        if (refuses) throw failure;
+        return query(config as string);
+      }) as typeof client.query);
+      const driver = createBoundDriverFromBinding(
+        { kind: 'pgClient', client, ownedByDriver: false },
+        cursor,
+      );
+      const connection = await driver.acquireConnection();
+
+      const run = async () => {
+        if (!statement.endsWith('of a transaction')) return queryRows(connection, 'select 1');
+        const transaction = await connection.beginTransaction();
+        return statement.startsWith('COMMIT') ? transaction.commit() : transaction.rollback();
+      };
+
+      await expect(run()).rejects.toBe(failure);
+      await expect(connection.destroy()).resolves.toBeUndefined();
+      vi.restoreAllMocks();
+      expect(await client.query('select now() = statement_timestamp() as alone')).toMatchObject({
+        rows: [{ alone: true }],
+      });
+      await client.end();
+    },
+  );
 });

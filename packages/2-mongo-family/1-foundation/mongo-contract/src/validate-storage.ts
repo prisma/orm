@@ -137,8 +137,8 @@ function unsupportedStoredNameErrors(
     ...Object.entries(model.storage.fields).map(
       ([name, { field }]) => [`field "${name}"`, field] as const,
     ),
-    ...Object.entries(model.storage.relations ?? {}).map(
-      ([name, { field }]) => [`embed relation "${name}"`, field] as const,
+    ...Object.entries(ownEmbedStoredNamesOf(model)).map(
+      ([name, storedName]) => [`embed relation "${name}"`, storedName] as const,
     ),
   ];
   return members.flatMap(([member, storedName]) => {

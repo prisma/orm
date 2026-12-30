@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Polymorphism via discriminator and variants"
+description: "A base model names the field that tells its variants apart, and lists them by its values. Each variant names its base and only the fields that it adds. No label says how variants are stored: this follows from whether they share the base's table. On SQL, a unique constraint or index on a variant that shares the table is refused unless it states a condition, and MongoDB adds the condition itself."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+---
+
 # ADR 173 — Polymorphism via discriminator and variants
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 
@@ -268,7 +279,7 @@ The SQL condition is an opaque expression ([ADR 243](ADR%20243%20-%20Name-identi
 
 ### Open questions
 
-- ~~**Discriminator values are untyped strings.**~~ **Resolved.** Discriminator values are encoded/decoded through the discriminator field's codec, using the general codec-owned value serialization mechanism. The codec ID is available from context (`model.fields[discriminator.field].codecId`), so the emitter calls `codec.toContractJson()` and the runtime calls `codec.fromContractJson()`. See [ADR 184 — Codec-owned value serialization](ADR%20184%20-%20Codec-owned%20value%20serialization.md).
+- ~~**Discriminator values are untyped strings.**~~ **Resolved.** A discriminator value is a value of the data type of the discriminator field, read and stored like every other written value. See [ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md#enum-members-and-discriminator-values).
 - **Polymorphic associations**: A `Comment` that can belong to either a `Post` or a `Video` (distinguished by `commentable_type`) is polymorphism on the *relation*, not the model. The `relations` section would need to express "this relation can point to one of several models." Not yet designed.
 - ~~**ORM surface**: Does the ORM present separate collections for each variant (`db.bugs`, `db.features`) or only the base (`db.tasks`, returning a union)?~~ **Resolved.** In the SQL client both are collections: the base reads the union of its variants, and a variant's collection is the base's narrowed to the variant. See [ADR 353](ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md). The MongoDB client offers the base only.
 - **Multi-level polymorphism**: What if Bug has its own sub-variants with a different discriminator field? Possible but adds complexity. Not yet designed.
@@ -279,4 +290,4 @@ The SQL condition is an opaque expression ([ADR 243](ADR%20243%20-%20Name-identi
 - [ADR 174 — Aggregate roots and relation strategies](ADR%20174%20-%20Aggregate%20roots%20and%20relation%20strategies.md) — `roots`, `reference` vs `embed`
 - [ADR 178 — Value objects in the contract](ADR%20178%20-%20Value%20objects%20in%20the%20contract.md) — polymorphic value objects use the same discriminator/variants/base mechanism
 - [ADR 179 — Union field types](ADR%20179%20-%20Union%20field%20types.md) — unstructured unions as an alternative to discriminated polymorphism
-- [ADR 184 — Codec-owned value serialization](ADR%20184%20-%20Codec-owned%20value%20serialization.md) — resolves the discriminator values encoding question
+- [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md) — how discriminator values are stored

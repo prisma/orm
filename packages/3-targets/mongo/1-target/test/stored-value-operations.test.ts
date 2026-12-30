@@ -144,9 +144,44 @@ describe('stored value refusals', () => {
         to: 'b',
       }),
     ).toThrow(
-      'replaceStoredValue cannot match value {"a":1} in field status of collection users: it compares only strings, numbers and booleans.',
+      'replaceStoredValue cannot match value {"a":1} in field status of collection users: it compares only strings, booleans, and numbers other than NaN, the infinities and -0.',
     );
   });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -0, { a: 1 }])(
+    'says how to search for %o instead',
+    (value) => {
+      expect(() =>
+        removeStoredValue({ collection: 'users', field: 'score', value: blindValue(value) }),
+      ).toThrow(
+        expect.objectContaining({
+          fix: expect.stringMatching(/a dataTransform whose run is rawUpdateMany\(…\)/),
+          nextActions: [
+            {
+              kind: 'edit-file',
+              label: expect.stringContaining('rawUpdateMany(…)'),
+            },
+            {
+              kind: 'run-command',
+              label: 'Run the file again',
+              command: 'node <migration folder>/migration.ts',
+            },
+            {
+              kind: 'user-choice',
+              label: expect.stringMatching(
+                /^If a database has applied it, leave its files as they are/,
+              ),
+            },
+            {
+              kind: 'open-url',
+              label: 'The steps for going around a migration',
+              url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
+            },
+          ],
+        }),
+      );
+    },
+  );
 
   it('refuses a path that does not end at a key', () => {
     expect(() =>

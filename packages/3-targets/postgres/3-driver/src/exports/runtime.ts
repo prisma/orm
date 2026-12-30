@@ -8,12 +8,19 @@ import type {
   SqlDriver,
   SqlExecuteRequest,
   SqlExplainResult,
+  SqlQueryable,
+  SqlQueryResult,
   SqlStatementStats,
 } from '@internal/sql-relational-core/ast';
 import { ifDefined } from '@internal/utils/defined';
 import { postgresDriverCapabilities } from '../core/capabilities';
 import { postgresDriverDescriptorMeta } from '../core/descriptor-meta';
-import { driverError } from '../driver-error';
+import {
+  CHECK_WHAT_THE_TRANSACTION_STORED,
+  CREATE_A_NEW_CLIENT,
+  driverError,
+  notConnectedError,
+} from '../driver-error';
 import {
   createBoundDriverFromBinding,
   type PostgresBinding,
@@ -51,7 +58,9 @@ const notConnectedMessages: Record<DisconnectedState, string> = {
   connectionLost: CONNECTION_LOST_MESSAGE,
 };
 
-class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
+class PostgresUnboundDriverImpl
+  implements PostgresRuntimeDriver, Pick<Required<SqlQueryable>, 'queryAll'>
+{
   readonly familyId = 'sql' as const;
   readonly targetId = 'postgres' as const;
   readonly capabilities = postgresDriverCapabilities;
@@ -76,7 +85,14 @@ class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
   }
 
   #notConnectedError(): Error {
-    return driverError('DRIVER.NOT_CONNECTED', notConnectedMessages[this.#disconnectedState]);
+    const message = notConnectedMessages[this.#disconnectedState];
+    return this.#disconnectedState === 'connectionLost'
+      ? notConnectedError(
+          message,
+          'The driver had only one connection, and it was lost, destroyed or given up. If its last transaction got no answer to its COMMIT, that transaction may have been stored.',
+          [CHECK_WHAT_THE_TRANSACTION_STORED, CREATE_A_NEW_CLIENT],
+        )
+      : driverError('DRIVER.NOT_CONNECTED', message);
   }
 
   #requireDelegate(): SqlDriver<PostgresBinding> {
@@ -121,9 +137,10 @@ class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
         this.#disconnectedState = 'connectionLost';
       }
     };
-    const wrapped: SqlConnection = {
+    const wrapped: SqlConnection & Pick<Required<SqlQueryable>, 'queryAll'> = {
       beginTransaction: connection.beginTransaction.bind(connection),
       query: connection.query.bind(connection),
+      queryAll: (request) => connection.queryAll?.(request),
       execute: connection.execute.bind(connection),
       release: async () => {
         try {
@@ -158,6 +175,10 @@ class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
     return delegate === null
       ? unboundQuery<Row>(() => this.#notConnectedError())
       : delegate.query<Row>(request);
+  }
+
+  queryAll(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined {
+    return this.#delegate?.queryAll?.(request);
   }
 
   async execute(request: SqlExecuteRequest): Promise<SqlStatementStats> {

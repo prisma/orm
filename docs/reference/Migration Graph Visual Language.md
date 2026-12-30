@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "Migration Graph Rendering — Visual Language"
+description: "Decides how the migration graph is drawn: oldest contract at the bottom, one row for each contract and each migration, the arrow in the migration's own lane, and an arc only for a rollback that skips a contract. Shows a picture for each shape of graph. The pictures and rule 8 still use `├`, `┬` and `┼`, which ADR 229 forbids."
+x-belongs-to: "/design/subjects/migrations/drawing-the-graph.md"
+---
+
 # Migration Graph Rendering — Visual Language
+
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Drawing the migration graph](../design/subjects/migrations/drawing-the-graph.md). <!-- recall -->
 
 The locked visual vocabulary for the Tier-3 `migration graph` / `list` / `status`
 renderer: the glyph alphabet, lane/column layout, and the worked picture for each

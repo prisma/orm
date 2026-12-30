@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "AST-bound codec resolution"
+description: "A query names the codec of each parameter and each result itself, with the codec's ID and parameters, when it is built. The runtime takes the codec from there, and never works it out from table and column names. So joins of a table with itself, and vectors of different lengths, need no special cases. In raw SQL, the adapter infers codecs (ADR 247). References to codecs never appear in `ops.json`."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+---
+
 # ADR 212 — AST-bound codec resolution
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 ## At a glance
 
@@ -56,7 +67,7 @@ interface AstCodecResolver {
 }
 ```
 
-The cache key is `${codecId}:${canonicalizeJson(typeParams)}`, where `canonicalizeJson` is a sorted-keys recursive `JSON.stringify` (lifted from `migration` to `framework-components/utils` for runtime use). Non-parameterized codecs key as `${codecId}:undefined` and share one instance. The contract walk pre-populates the cache at context construction time, so the first `forCodecRef` call for any contract-known ref is a cache hit.
+The cache key is `${codecId}:${canonicalizeJson(typeParams)}`, where `canonicalizeJson` is a sorted-keys recursive `JSON.stringify` (lifted from `migration` to `framework-components/utils` for runtime use). A codec without parameters is looked up by its `codecId` alone, so all its columns share one instance. The contract walk pre-populates the cache at context construction time, so the first `forCodecRef` call for any contract-known ref is a cache hit.
 
 ### `forColumn` survives as a build-time helper
 

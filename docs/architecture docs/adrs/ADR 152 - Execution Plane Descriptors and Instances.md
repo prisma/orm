@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Execution Plane Descriptors and Instances"
+description: "At run time, each target, adapter, driver and extension is an immutable descriptor with a `create()` function, exported as default from `./runtime`. Importing one has no side effects. SQL descriptors state codecs and operations themselves, so queries can be built without creating an instance. The family isn't part of the stack. A wrong combination of family or target doesn't compile."
+x-belongs-to: "/design/subjects/databases.md"
+x-concerns:
+  - "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 152 - Execution Plane Descriptors and Instances
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Databases](../../design/subjects/databases.md). <!-- recall -->
 
 **Status:** Implemented
 **Date:** 2025-01-XX

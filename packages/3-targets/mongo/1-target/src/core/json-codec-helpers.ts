@@ -1,17 +1,10 @@
 import type { JsonValue } from '@internal/contract/types';
+import { bsonClassTag, bsonTypeTag, documentEntries } from '@internal/mongo-value';
 import { findNonJsonValue } from '@internal/type-implementations/json';
 import { blindCast } from '@internal/utils/casts';
-import {
-  bsonClassTag,
-  bsonTypeTag,
-  child,
-  constructorName,
-  dbRefEntries,
-  isPlainObject,
-  where,
-} from './bson-walk';
 import { MONGO_JSON_CODEC_ID } from './codec-ids';
 import { mongoTargetError } from './mongo-target-errors';
+import { child, constructorName, isPlainObject, where } from './value-walk';
 
 const BSON_TYPE_BY_TAG: Readonly<Record<string, string>> = {
   ObjectId: 'objectId',
@@ -116,7 +109,7 @@ function decodeEntries(
 function decodeTagged(value: object, tag: string, path: string): JsonValue {
   switch (tag) {
     case 'DBRef':
-      return decodeEntries(dbRefEntries(value), path);
+      return decodeEntries(documentEntries(value), path);
     case 'Long':
       return safeLong(
         blindCast<{ toBigInt(): bigint }, 'a BSON Long carries toBigInt'>(value).toBigInt(),

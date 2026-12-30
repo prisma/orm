@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Plans are Immutable"
+description: "A plan doesn't change once it is built. Whatever transforms it, such as a middleware that rewrites the query, returns a new plan, and diagnostics or measurements are kept outside it. What the record says of `planHash`, of the ID of a plan and of plans for migrations no longer holds."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 002 — Plans are Immutable
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## Context
 
@@ -33,7 +42,7 @@ Plan hashing is canonical and excludes non-semantic fields:
 - Runtime throws if a plugin attempts mutation during hooks
 
 ### Derivation and transforms
-- Preflight may emit a diagnostic record stored separately from the Plan and referenced by planId
+- A tool that produces diagnostics about a Plan stores them separately from the Plan and refers to it by planId
 - Migrations re-plan by producing a new edge Plan rather than editing an existing one
 
 ### Caching and reproducibility
@@ -59,7 +68,7 @@ Plan hashing is canonical and excludes non-semantic fields:
 
 ### SQL strings without AST or Plan wrapper
 - Lightweight but loses verification and stable hashing
-- Not agent-friendly and limits PPg preflight
+- Not agent-friendly
 
 ### Mutable plans with internal version counters
 - Adds complexity and still weakens determinism and caching semantics

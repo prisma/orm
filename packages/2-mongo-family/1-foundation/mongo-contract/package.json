@@ -26,6 +26,7 @@
     "@repo/test-utils": "workspace:8.0.1",
     "@repo/tsconfig": "workspace:8.0.1",
     "@repo/tsdown": "workspace:8.0.1",
+    "bson": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
@@ -48,6 +49,7 @@
     "./data-type": "./dist/data-type.mjs",
     "./entity-kinds": "./dist/entity-kinds.mjs",
     "./normal-form": "./dist/normal-form.mjs",
+    "./stored-names": "./dist/stored-names.mjs",
     "./test": "./dist/test.mjs",
     "./package.json": "./package.json"
   },
