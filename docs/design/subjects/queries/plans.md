@@ -96,7 +96,7 @@ Its queries then pass the same checks and the same middleware as all others, and
 [^POS-99678]: **POS-99678.** Nothing else in Prisma ORM may have to know that a package has added a way to write queries. *Applies to:* Every way to write queries that a package adds.
 [^POS-38878]: **POS-38878.** The hash of a statement must be computed from the contract, the text and the parameters, and not show in which way the query was written. *Applies to:* The hash that can serve as the key of a cached result.
 
-Somebody can also write another *runtime*, the part that runs plans.[^POS-54252] Such a runtime has to check the hash of the contract in each plan, leave plans unchanged, and document when it calls middleware and what for.[^POS-90397][^POS-11784][^POS-54252][^POS-59186]
+Somebody can also write another *runtime*, the part that runs plans.[^POS-54252] Such a runtime has to check the hash of the contract in each plan, leave plans unchanged, and document when it calls middleware and what for.[^POS-90397][^POS-11784][^POS-59186]
 
 [^POS-54252]: **POS-54252.** Somebody else may write a runtime, the part that runs plans. *Applies to:* Every runtime that isn't Prisma ORM's own.
 [^POS-59186]: **POS-59186.** A runtime that somebody else has written must document when it calls middleware and what for. *Applies to:* Every runtime that isn't Prisma ORM's own.

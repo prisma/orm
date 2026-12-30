@@ -17,7 +17,7 @@
   hash: "25a742e2"
   entries: "POS-48914 ce5cabf5, POS-81218 dea37280, POS-88755 c838d324"
 - heading: "A new way to write queries is free in its form, but its plans follow the rules of all plans"
-  hash: "a2aee7e2"
+  hash: "9b3f2d07"
   entries: "POS-11784 88ff46e0, POS-18364 9a4f3370, POS-25954 7e71d462, POS-33500 f2ba8071, POS-34264 ed2bbfc9, POS-38878 0b013cf0, POS-47373 f612754d, POS-48914 ce5cabf5, POS-54252 2546b05c, POS-59186 ac4f793b, POS-72939 4896be9a, POS-80375 a379c635, POS-81430 bcda2423, POS-87096 15c889f1, POS-88755 c838d324, POS-90397 adbe3c37, POS-91269 382e57fb, POS-99491 eb177aa8, POS-99678 272a31ff"
 - heading: "TypedSQL is the design of a tool that would turn `.sql` files into plans"
   hash: "65474540"
