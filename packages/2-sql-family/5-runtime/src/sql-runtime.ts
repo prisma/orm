@@ -60,6 +60,7 @@ import { blindCast, castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import {
   isStructuredError,
+  type NextAction,
   type StructuredError,
   structuredError,
 } from '@internal/utils/structured-error';
@@ -747,7 +748,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     const openTransaction = this.#transactions.get(connection);
     return this.queryableRoute(connection, 'connection', () => openTransaction?.activity, {
       transaction:
-        openTransaction === undefined
+        openTransaction === undefined || openTransaction.isStarting()
           ? (parent, fn, options) =>
               this.transactionOnHeldConnection(connection, owner, parent, fn, options)
           : savepointOn(openTransaction),
@@ -1635,7 +1636,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /**
-   * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`, and `BEGIN` waits until the database has answered the statements sent on `connection` before it; one that reached the database after `BEGIN` would be undone by a rollback. Every statement sent on the transaction, or on `connection`, from the end of `BEGIN` until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link ea_acquireRawConnection}.
+   * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`, and `BEGIN` waits until the database has answered the statements sent on `connection` before it; one that reached the database after `BEGIN` would be undone by a rollback. A driver that was asked to may send the `BEGIN` only with the first statement, see `SqlConnection.beginTransaction`. Every statement sent on the transaction, or on `connection`, from when the driver returns the transaction until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link ea_acquireRawConnection}.
    */
   protected async ea_beginTransactionOn(
     connection: SqlConnection,
@@ -2173,13 +2174,30 @@ async function runAndSettleTransaction<R>(
           throw selected;
         }
         await settlement?.abandon();
-        const wrapped = runtimeError(
-          'RUNTIME.TRANSACTION_ROLLBACK_FAILED',
-          'Transaction rollback failed after callback error',
-          { rollbackError },
+        if (settlement?.startFailed === true) throw selected;
+        throw Object.assign(
+          runtimeError(
+            'RUNTIME.TRANSACTION_ROLLBACK_FAILED',
+            'Transaction rollback failed after callback error',
+            { rollbackError },
+          ),
+          {
+            why: 'The transaction failed, and so did the rollback after it, so its connection takes no more work. The cause is the error that made the transaction fail, and details.rollbackError is the one of the rollback.',
+            nextActions: [
+              {
+                kind: 'user-choice',
+                label:
+                  'Read the cause, which is the error that made the transaction fail, and mend what it names.',
+              },
+              {
+                kind: 'user-choice',
+                label:
+                  'Before you run the work of the transaction again, check that nothing of it is stored, on a database server only after the server has finished it.',
+              },
+            ] satisfies readonly NextAction[],
+            cause: selected,
+          },
         );
-        wrapped.cause = selected;
-        throw wrapped;
       }
       throw selected;
     }
@@ -2190,13 +2208,28 @@ async function runAndSettleTransaction<R>(
       if (settlement?.rolledBack === true) settlement.logDroppedError(rollbackError);
       else await settlement?.abandon();
     }
-    const wrapped = runtimeError(
-      'RUNTIME.TRANSACTION_COMMIT_FAILED',
-      `Transaction commit failed: ${error instanceof Error ? error.message : String(error)}`,
-      { commitError: error },
+    throw Object.assign(
+      runtimeError(
+        'RUNTIME.TRANSACTION_COMMIT_FAILED',
+        `Transaction commit failed: ${error instanceof Error ? error.message : String(error)}`,
+        { commitError: error },
+      ),
+      {
+        why: 'The commit of the transaction was refused, or its answer never came. The cause is the error of the commit.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Read the cause, which is the error of the commit, and mend what it names.',
+          },
+          {
+            kind: 'user-choice',
+            label:
+              'If this was a nested transaction, nothing of it is stored. Otherwise, unless the cause says that the commit was refused, the transaction may be stored: check that before you run its work again, on a database server only after the server has finished it.',
+          },
+        ] satisfies readonly NextAction[],
+        cause: error,
+      },
     );
-    wrapped.cause = error;
-    throw wrapped;
   } finally {
     invalidated = true;
     signal.removeEventListener('abort', onAbort);

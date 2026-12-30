@@ -292,7 +292,20 @@ describe('a driver failure and a transaction activityEnded hook that throws', ()
 
     await expect(withTransaction(runtime, async () => undefined)).rejects.toMatchObject({
       code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
+      why: 'The commit of the transaction was refused, or its answer never came. The cause is the error of the commit.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Read the cause, which is the error of the commit, and mend what it names.',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            'If this was a nested transaction, nothing of it is stored. Otherwise, unless the cause says that the commit was refused, the transaction may be stored: check that before you run its work again, on a database server only after the server has finished it.',
+        },
+      ],
       details: { commitError },
+      cause: commitError,
     });
   });
 });

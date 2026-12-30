@@ -70,7 +70,7 @@ const db = postgres({
 
 ## Resolved transaction options
 
-`withTransaction(runtime, callback, resolvedOptions?)` forwards `RuntimeTransactionOptions` to connection/activity `transaction(options?)`. The runtime consumes timeout and passes only isolation to driver `SqlTransactionOptions`. Facades own validated callback defaults; ORM factories separately configure `implicitTransactionOptions` for ORM-owned transactions. Targets own allowed levels and drivers own SQL setup, with no implicit/explicit discriminator. Wrappers must preserve start/refusal/settlement metadata. Release only known-clean connections; destroy uncertain starts or rollbacks, including a failed MySQL BEGIN after SET. See the [transaction options reference](../../../docs/reference/transaction-options.md).
+`withTransaction(runtime, callback, resolvedOptions?)` forwards `RuntimeTransactionOptions` to connection/activity `transaction(options?)`. The runtime consumes timeout and passes the rest to the driver: isolation, and the ORM's request to send `BEGIN` with the first statement. Facades own validated callback defaults; ORM factories separately configure `implicitTransactionOptions` for ORM-owned transactions. Targets own allowed levels and drivers own SQL setup, with no other implicit/explicit discriminator. Wrappers must preserve start/refusal/settlement metadata. Release only known-clean connections; destroy uncertain starts or rollbacks, including a failed MySQL BEGIN after SET. See the [transaction options reference](../../../docs/reference/transaction-options.md).
 
 ## Internal callback deadlines
 

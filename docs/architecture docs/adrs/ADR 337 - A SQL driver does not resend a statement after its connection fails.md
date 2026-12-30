@@ -71,6 +71,8 @@ await db.orm.public.User.create(bob); // rejects with DRIVER.NOT_CONNECTED, and 
 
 This client has only one connection, so the application has to create a new client. With a pool, the driver takes another connection for Bob.
 
+One case differs. When the ORM creates an order with its items, the PostgreSQL driver may send the `BEGIN` together with the `INSERT` of the order ([ADR 363](ADR%20363%20-%20A%20driver%20may%20send%20BEGIN%20together%20with%20the%20first%20statement%2C%20and%20COMMIT%20goes%20by%20itself.md)). If that `INSERT` waits for a lock until `query_timeout` passes, the `BEGIN` has no answer either, although the connection may be fine. So the driver sends a `ROLLBACK`, and nothing else. When the server confirms it, no transaction is open, and the connection stays in use. Otherwise the driver closes it.
+
 What to use instead:
 
 - **A pooled driver checks an idle connection before it uses it.** It confirms that a pooled connection which sat idle is alive before it sends a caller's statement on it. The pooled Postgres driver does this itself, on a connection idle for a second or more. The MySQL and MariaDB drivers do it through their connector, which checks a connection idle for over 500 ms by default.

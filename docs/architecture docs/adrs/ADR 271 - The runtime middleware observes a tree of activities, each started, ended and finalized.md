@@ -54,6 +54,8 @@ sequenceDiagram
     M->>M: invalidate keys
 ```
 
+The arrow for `BEGIN` shows when the runtime asks the driver to begin. On PostgreSQL, the driver may send it later, together with the first statement. [ADR 363](ADR%20363%20-%20A%20driver%20may%20send%20BEGIN%20together%20with%20the%20first%20statement%2C%20and%20COMMIT%20goes%20by%20itself.md) says what middleware then sees.
+
 The runtime's middleware sees a tree. An **activity** is one act by an actor: a statement a client sent, a transaction a client or the user opened, an ORM call the user made. An activity may have a parent, to any depth. The runtime hosts the tree and fires the hooks; it starts no activity on its own. Nobody declares the tree up front: it grows as the code runs, because `db.transaction(fn)` runs user code and an ORM call's later statements depend on earlier results, such as an `UPDATE` sent only when the `SELECT` before it found a row.
 
 The runtime defines two kinds of activity:
@@ -87,10 +89,13 @@ An activity inside a transaction is finalized when the nearest enclosing transac
 |---|---|
 | `commit()` resolves and no statement in the transaction failed | `committed` |
 | `commit()` resolves after a statement in the transaction failed | `unknown` |
-| `rollback()` settles and no commit was attempted | `rolled-back` |
+| `rollback()` settles and no commit was attempted, except in the next case | `rolled-back` |
+| The first statement may have run outside the transaction, and no commit was attempted | `unknown` |
 | `commit()` rejects, whether or not a rollback follows | `unknown` |
 
 `unknown` means the runtime cannot tell whether the writes landed. A rejected `COMMIT` may have landed on the server before the error came back, and the cleanup `ROLLBACK` that follows succeeds either way. A `COMMIT` that resolves after a failed statement may or may not have kept the transaction's other writes, depending on the database and the failure. On Postgres, a statement the database refused aborts the transaction, unless a rollback to a savepoint undoes the failure. Postgres answers the `COMMIT` of an aborted transaction with `ROLLBACK`, and the driver's `commit()` rejects. The transaction is still finalized `unknown`: the runtime does not distinguish why `commit()` rejected. A consumer that must not miss a committed write treats `unknown` like `committed`. Only a failed statement makes a resolved `COMMIT` `unknown`: its failure is passed up through the client activities above it to the transaction, and a client activity that fails with no failed statement beneath it does not change the outcome.
+
+A first statement can run outside its transaction when the driver sent the `BEGIN` together with it ([ADR 363](ADR%20363%20-%20A%20driver%20may%20send%20BEGIN%20together%20with%20the%20first%20statement%2C%20and%20COMMIT%20goes%20by%20itself.md)). Say the ORM creates an order with its items, and a connection pooler loses the `BEGIN` and passes on the `INSERT` of the order. The server then stores the order at once, and no rollback can remove it. The driver sees that the server didn't confirm the `BEGIN`, and the create fails. Whether the order is stored, nobody can say, so the outcome is `unknown`.
 
 The nearest transaction finalizes its whole subtree when it ends, in post-order: children in start order, depth first, then the parent; the transaction itself comes last. An activity still open when its transaction ends, such as a row stream the caller is still reading, is finalized when it ends, with the outcome the transaction recorded, and keeps its `ctx.state` until then; the transaction does not wait for it. So every activity is started, then ended, then finalized. An activity's own end cannot stand in for its finalization: inside a transaction it ends before the `COMMIT`, and acting then lets a concurrent read store rows the transaction is about to replace.
 

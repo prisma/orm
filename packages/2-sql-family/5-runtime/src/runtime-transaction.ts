@@ -51,6 +51,8 @@ export interface OpenTransaction {
   readonly activity: TransactionRun;
   readonly assertAcceptsStatements: () => void;
   readonly assertOpen: () => void;
+  /** Whether the database has not confirmed the transaction yet, because its `BEGIN` goes with the first statement. */
+  readonly isStarting: () => boolean;
   /** Called when the connection is released or destroyed. */
   readonly connectionGivenUp: () => void;
   /** Records a statement sent at this level; the returned callback records that the database answered it, or that it will not be sent. A savepoint opens only when none is left. */
@@ -99,26 +101,41 @@ export interface TransactionRuntime {
   onConnectionReleased(connection: SqlConnection, teardown: () => Promise<void>): void;
 }
 
+/** The key under which a driver transaction says what became of a `BEGIN` it held back for the first statement: `false` as long as it has not failed, `true` when it has, or `'unconfirmed'` when that statement may be stored all the same. A transaction whose `BEGIN` was not held back has nothing under it. It is a registered symbol, so that packages share it without exporting it, also when one is installed twice. */
+const transactionStartFailed = Symbol.for('@prisma/transaction-start-failed');
+
+function startFailure(driverTx: SqlTransaction): unknown {
+  return Reflect.get(driverTx, transactionStartFailed);
+}
+
 class TransactionSettlement implements TransactionSettlementState {
   readonly logDroppedError: TransactionSettlementState['logDroppedError'];
   readonly abandon: TransactionSettlementState['abandon'];
   readonly #entry: StackEntry;
   readonly #isClosed: () => boolean;
+  readonly #driverTx: SqlTransaction;
 
   constructor(
     entry: StackEntry,
+    driverTx: SqlTransaction,
     transaction: Pick<TransactionSettlementState, 'logDroppedError' | 'abandon'> & {
       isClosed(): boolean;
     },
   ) {
     this.#entry = entry;
     this.#isClosed = transaction.isClosed;
+    this.#driverTx = driverTx;
     this.logDroppedError = transaction.logDroppedError;
     this.abandon = transaction.abandon;
   }
 
   get closed(): boolean {
     return this.#isClosed();
+  }
+
+  get startFailed(): boolean {
+    const failure = startFailure(this.#driverTx);
+    return failure === true || failure === 'unconfirmed';
   }
 
   get committed(): boolean {
@@ -149,6 +166,7 @@ abstract class TransactionBase
   protected readonly openTransaction: OpenTransaction;
   private readonly route: ActivityRoute;
   private readonly unanswered = new UnansweredStatements();
+  private aStatementWasAnswered = false;
 
   constructor(
     runtime: TransactionRuntime,
@@ -167,7 +185,14 @@ abstract class TransactionBase
       assertAcceptsStatements: () => this.assertAcceptsStatements(),
       assertOpen: () => this.assertOpen(),
       connectionGivenUp: () => stack.end.reach(),
-      beginStatement: () => this.unanswered.begin(),
+      isStarting: () => !this.aStatementWasAnswered && startFailure(driverTx) === false,
+      beginStatement: () => {
+        const answered = this.unanswered.begin();
+        return () => {
+          this.aStatementWasAnswered = true;
+          answered();
+        };
+      },
       transactionBeneath: (parent) => this.transactionBeneath(parent),
     };
     this.route = runtime.route(driverTx, this.openTransaction);
@@ -175,7 +200,7 @@ abstract class TransactionBase
       startActivity: (clientActivity) => runtime.startActivity(this.route, clientActivity),
       planContentHash: (plan) => runtime.planContentHash(plan, activity),
     };
-    this[transactionSettlement] = new TransactionSettlement(entry, {
+    this[transactionSettlement] = new TransactionSettlement(entry, driverTx, {
       isClosed: () => this.isClosed,
       logDroppedError: (error) => this.logDroppedError(error),
       abandon: async () => {
@@ -382,7 +407,7 @@ export class OuterTransaction extends TransactionBase {
       await this.activity.end({
         by: 'rollback',
         outcome: 'failed',
-        commitAttempted: this.commitAttempted,
+        commitAttempted: this.mayHaveLanded,
       });
       throw error;
     }
@@ -391,11 +416,16 @@ export class OuterTransaction extends TransactionBase {
       await this.activity.end({
         by: 'rollback',
         outcome: 'succeeded',
-        commitAttempted: this.commitAttempted,
+        commitAttempted: this.mayHaveLanded,
       });
     } finally {
       this.endTransactionWork();
     }
+  }
+
+  /** Whether something of the transaction may be stored although it was not committed as it should be: its `COMMIT` was sent, or the driver couldn't confirm that its first statement ran inside it. */
+  private get mayHaveLanded(): boolean {
+    return this.commitAttempted || startFailure(this.driverTx) === 'unconfirmed';
   }
 
   private async refuseInvalidatedRollback(): Promise<void> {
@@ -405,7 +435,7 @@ export class OuterTransaction extends TransactionBase {
     await this.activity.end({
       by: 'rollback',
       outcome: 'failed',
-      commitAttempted: this.commitAttempted,
+      commitAttempted: this.mayHaveLanded,
     });
     throw transactionClosedError();
   }
@@ -419,7 +449,7 @@ export class OuterTransaction extends TransactionBase {
         await this.activity.end({
           by: 'rollback',
           outcome: 'failed',
-          commitAttempted: this.commitAttempted,
+          commitAttempted: this.mayHaveLanded,
         });
       }
     } catch (error) {
