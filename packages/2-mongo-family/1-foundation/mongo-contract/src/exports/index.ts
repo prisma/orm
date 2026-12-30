@@ -59,10 +59,7 @@ export {
   defaultMongoStorageNamespaceId,
 } from '../default-namespace';
 export type { CollectionValidatorsInput } from '../derive-collection-validators';
-export {
-  deriveCollectionValidators,
-  deriveContractValidators,
-} from '../derive-collection-validators';
+export { deriveCollectionValidators } from '../derive-collection-validators';
 export type { FieldValueSets } from '../derive-json-schema';
 export type { DocumentFit, DocumentMisfit, DocumentProblem } from '../document-fit';
 export { documentFitOf } from '../document-fit';

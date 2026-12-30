@@ -36,7 +36,7 @@ const origin = users('from', {});
 const live = [schemaCollection('users')];
 
 const NOT_FILLED = (field: string) =>
-  `Plan the change with prisma migration plan --backfill ${field}, and write their value in the migration.ts it writes; db update cannot take --backfill.`;
+  `To choose the value, delete the migration this command has just written, run the command again with --backfill ${field}, and write the value in the migration.ts it writes.`;
 
 function warnings(result: ReturnType<typeof plan>) {
   if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts, null, 2));
@@ -326,6 +326,41 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
       [],
       [],
     ]);
+  });
+
+  it('gives a --backfill command only where the planner accepts it, and says what comes before it', () => {
+    const blob = { codecId: 'mongo/binary@1' };
+    const shared = (seed: string, fields: readonly string[]) =>
+      contract(
+        seed,
+        {
+          User: {
+            collection: 'users',
+            fields: ['_id', ...fields],
+            types: { _id: OBJECT_ID, blob },
+          },
+          Admin: { collection: 'users', fields: ['_id', 'role'], types: { _id: OBJECT_ID } },
+        },
+        { users: {} },
+      );
+    const whyOf = (from: ReturnType<typeof users>, to: ReturnType<typeof users>, db: boolean) =>
+      warnings(plan({ from, to, schema: live, fromDatabase: db })).map(({ why }) => why);
+    const byHand =
+      'Set the value yourself, only in the documents of this model, before you apply the change: with an update in mongosh that sets bypassDocumentValidation: true, because the old validator may refuse the field.';
+
+    expect({
+      migrationPlan: whyOf(origin, users('to', { blob }), false),
+      dbUpdate: whyOf(origin, users('to', { blob }), true),
+      twoModels: whyOf(shared('from', []), shared('to', ['blob']), true),
+    }).toEqual({
+      migrationPlan: [expect.stringContaining(NOT_FILLED('User.blob'))],
+      dbUpdate: [
+        expect.stringContaining(
+          'To choose the value, plan the change with prisma migration plan --backfill User.blob instead of db update, and write the value in the migration.ts it writes.',
+        ),
+      ],
+      twoModels: [expect.stringContaining(byHand)],
+    });
   });
 
   it('warns for a new required enum field', () => {

@@ -7,12 +7,12 @@ import { APP_SPACE_ID, createControlStack } from '@internal/framework-components
 import { defineContract, field, model, rel, type } from '@internal/mongo/contract-builder';
 import { createMongoControlClient } from '@internal/mongo/control';
 import mongo from '@internal/mongo/runtime';
-import {
-  type AnyMongoTypeMaps,
-  deriveContractValidators,
-  type MongoContract,
-  type MongoContractWithTypeMaps,
+import type {
+  AnyMongoTypeMaps,
+  MongoContract,
+  MongoContractWithTypeMaps,
 } from '@internal/mongo-contract';
+import { deriveContractValidators } from '@internal/mongo-contract/test';
 import { mongoTargetDescriptor } from '@internal/target-mongo/control';
 import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';

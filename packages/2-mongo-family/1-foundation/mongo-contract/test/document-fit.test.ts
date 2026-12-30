@@ -1,4 +1,4 @@
-import { Long } from 'bson';
+import { Binary, Decimal128, Long } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { documentFitOf } from '../src/document-fit';
 import type { StoredDocument, TypedStoredValue } from '../src/stored-document';
@@ -100,6 +100,53 @@ describe('documentFitOf', () => {
     ).toBe('fits');
     expect(problemsOf({ at: { type: 'date', value: later }, size: int(5) }, schema)).toEqual([
       [{ ...at('at'), kind: 'value', value: later }],
+    ]);
+  });
+
+  it('compares decimals by number, and binary values by bytes and subtype', () => {
+    const decimal = (text: string): TypedStoredValue => ({
+      type: 'decimal',
+      value: Decimal128.fromString(text),
+    });
+    const binary = (bytes: readonly number[], subtype = 0): TypedStoredValue => ({
+      type: 'binData',
+      value: new Binary(Uint8Array.from(bytes), subtype),
+    });
+    const schema = closed({
+      price: { enum: [Decimal128.fromString('1.50')] },
+      key: { enum: [new Binary(Uint8Array.from([1, 2]))] },
+    });
+    const wrong = (document: object) => {
+      const fit = fitOf(document, schema);
+      return fit.kind === 'misfits'
+        ? fit.misfits.flatMap(({ problems }) => problems.map(({ path }) => path[0]))
+        : fit.kind;
+    };
+
+    expect([
+      wrong({ price: decimal('1.5'), key: binary([1, 2]) }),
+      wrong({ price: decimal('1.51'), key: binary([1, 2]) }),
+      wrong({ price: decimal('1.5'), key: binary([1, 3]) }),
+      wrong({ price: decimal('1.5'), key: binary([1, 2], 4) }),
+    ]).toEqual(['fits', ['price'], ['key'], ['key']]);
+  });
+
+  it('reads a document as the variant whose date it holds', () => {
+    const day = (text: string) => new Date(`2026-01-0${text}T00:00:00Z`);
+    const variant = (date: Date, field: string) => ({
+      required: ['day', field],
+      properties: { ...ID, day: { enum: [date] }, [field]: STRING },
+      additionalProperties: false,
+    });
+    const schema = {
+      bsonType: 'object',
+      required: ['_id', 'day'],
+      properties: { ...ID, day: { bsonType: 'date' } },
+      oneOf: [variant(day('1'), 'open'), variant(day('2'), 'close')],
+    };
+
+    expect(problemsOf({ day: { type: 'date', value: day('2') } }, schema)).toEqual([
+      [{ ...at('close'), kind: 'missing' }],
     ]);
   });
 

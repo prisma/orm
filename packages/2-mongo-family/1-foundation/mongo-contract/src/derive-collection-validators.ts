@@ -63,7 +63,7 @@ function validatorOf(
 /**
  * The validator of each managed collection that stores a root model, keyed by collection name. A collection under another control policy holds documents Prisma does not own the shape of, so it gets none. A root model with variants gets one polymorphic schema covering every variant. A collection that stores several root models accepts a document of any of them: its schema has one `anyOf` branch per root model.
  *
- * Throws an `InvariantError` for a model embedded inside itself, which only a contract stored by 8.0.1 can hold. For a built or stored contract, use {@link deriveContractValidators}.
+ * Throws an `InvariantError` for a model embedded inside itself, which only a contract stored by 8.0.1 can hold.
  */
 export function deriveCollectionValidators(
   input: CollectionValidatorsInput,
@@ -93,22 +93,6 @@ function valueSetsOf(storage: MongoContract['storage']): FieldValueSets {
  * The validator each managed collection of `contract` gets when it has one, keyed by collection name, also for a contract that holds none, such as one read from a Prisma 6 schema.
  *
  * A contract stored by 8.0.1 may embed a model inside itself. The contract builder now refuses that, so there is no newer validator for such a collection, and it keeps the one the contract holds. Every other validator is worked out from the contract's models, so it may differ from the one the contract holds; compare the two without regard to the order of their `oneOf` and `anyOf` branches.
- *
- * @example
- * ```ts
- * import { createControlStack } from '@prisma/orm-framework/components/control';
- * import { deriveContractValidators } from '@prisma/orm-mongo/family-contract';
- * import { contractFromJson } from '@prisma/orm-mongo/static';
- * import type { Contract } from './contract';
- * import contractJson from './contract.json' with { type: 'json' };
- * import config from './prisma.config';
- *
- * const stack = createControlStack(config.orm);
- * const validators = deriveContractValidators(contractFromJson<Contract>(contractJson), {
- *   codecLookup: stack.codecLookup,
- *   dataTypeLookup: stack.dataTypes.lookup,
- * });
- * ```
  */
 export function deriveContractValidators(
   contract: MongoContract,

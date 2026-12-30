@@ -838,7 +838,6 @@
 ./contract: function createMongoNamespaceEnvelopeSchema(fragments?: ReadonlyMap<string, Type<unknown>>): Type<unknown>
 ./contract: function defaultMongoIndexName(keys: ReadonlyArray<MongoIndexKey>): string
 ./contract: function deriveCollectionValidators(input: CollectionValidatorsInput): Record<string, MongoValidator>
-./contract: function deriveContractValidators(contract: MongoContract, lookups: TypeLookups): Readonly<Record<string, MongoValidator>>
 ./contract: function documentFitOf(document: StoredDocument, validator: ParsedValidator): DocumentFit
 ./contract: function documentIdRefusalReason(codecId: string, forbidden: readonly string[]): string
 ./contract: function embeddingModelOf(domain: ApplicationDomain, reference: MongoModelReference): string | undefined

@@ -33,8 +33,8 @@ function schemaOf(models: Readonly<Record<string, Types>>) {
   return schemas.length === 1 ? closedSchema(Object.values(models)[0] ?? {}) : { anyOf: schemas };
 }
 
-/** The plan of `db update` for collection `items` when the saved contract is missing. */
-function planWithoutOrigin(
+/** What `db update` plans for collection `items` when the saved contract is missing. */
+function resultWithoutOrigin(
   from: Readonly<Record<string, Types>>,
   to: Readonly<Record<string, Types>>,
 ) {
@@ -56,14 +56,29 @@ function planWithoutOrigin(
       },
     ]),
   );
-  const { labels, dataLoss } = planned(
-    plan({
-      from: null,
-      to: contract('to', models, { items: { jsonSchema: schemaOf(to) } }),
-      schema: [schemaCollection('items', { jsonSchema: schemaOf(from) })],
-    }),
-  );
+  return plan({
+    from: null,
+    to: contract('to', models, { items: { jsonSchema: schemaOf(to) } }),
+    schema: [schemaCollection('items', { jsonSchema: schemaOf(from) })],
+    fromDatabase: true,
+  });
+}
+
+function planWithoutOrigin(...change: Parameters<typeof resultWithoutOrigin>) {
+  const { labels, dataLoss } = planned(resultWithoutOrigin(...change));
   return { labels, dataLoss };
+}
+
+function warningsWithoutOrigin(...change: Parameters<typeof resultWithoutOrigin>) {
+  const result = resultWithoutOrigin(...change);
+  return result.kind === 'success' ? (result.warnings ?? []) : [];
+}
+
+/** The new required fields the plan warns that it does not fill. */
+function notFilledWithoutOrigin(...change: Parameters<typeof planWithoutOrigin>) {
+  return warningsWithoutOrigin(...change)
+    .filter(({ kind }) => kind === 'MIGRATION.REQUIRED_FIELD_NOT_FILLED')
+    .map(({ summary }) => summary.match(/"(.*)"/)?.[1]);
 }
 
 describe('MongoMigrationPlanner, several root models in a collection and no origin contract', () => {
@@ -74,6 +89,49 @@ describe('MongoMigrationPlanner, several root models in a collection and no orig
     expect(
       planWithoutOrigin({ Member: member, Ticket: ticket }, { Member: member, Issue: ticket }),
     ).toEqual({ labels: [], dataLoss: [] });
+  });
+
+  it('warns of a new required field of a model whose old shape is not certain, and gives no command', () => {
+    const warnings = warningsWithoutOrigin(
+      { Member: member, Ticket: ticket },
+      { Member: member, Ticket: { ...ticket, state: 'string' } },
+    );
+
+    expect(warnings).toMatchObject([
+      {
+        kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
+        summary: 'New required field "Ticket.state" gets no value in the existing documents',
+        why: 'Prisma has no saved copy of the contract the database is at. The collection stores several models, and the old validator does not show which documents are of this one. So the plan writes nothing into them, and applying it stops while a document that lacks the field fails the new validator. Set the value yourself, only in the documents of this model, before you apply the change: with an update in mongosh that sets bypassDocumentValidation: true, because the old validator may refuse the field.',
+      },
+    ]);
+  });
+
+  it('warns only of fields that a possible old shape of the model lacks', () => {
+    const note: Types = { text: 'string' };
+
+    expect({
+      newModel: notFilledWithoutOrigin(
+        { Member: member, Ticket: ticket },
+        { Member: member, Ticket: ticket, Note: note },
+      ),
+      renamedModel: notFilledWithoutOrigin(
+        { Member: member, Ticket: ticket },
+        { Member: member, Issue: ticket },
+      ),
+      lostField: notFilledWithoutOrigin(
+        { Member: member, Ticket: ticket },
+        { Member: member, Ticket: { title: 'string' } },
+      ),
+      oneModelForAnother: notFilledWithoutOrigin(
+        { Member: member, Ticket: ticket },
+        { Member: member, Note: { ...note, title: 'string' } },
+      ),
+    }).toEqual({
+      newModel: [],
+      renamedModel: [],
+      lostField: [],
+      oneModelForAnother: ['Note.text'],
+    });
   });
 
   it('plans only the validator change when one model is removed and another added, and calls no field changed', () => {
@@ -288,7 +346,7 @@ describe('MongoMigrationPlanner, variants and no origin contract', () => {
           {
             kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
             summary: 'New required field "Task.note" gets no value in the existing documents',
-            why: 'The database may still have documents of a model or variant that is no longer in the contract, and a temporary value would be written into them too. So the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. Plan the change with prisma migration plan --backfill Task.note, and write their value in the migration.ts it writes; db update cannot take --backfill.',
+            why: 'The database may still have documents of a model or variant that is no longer in the contract, and a temporary value would be written into them too. So the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. Set the value yourself, only in the documents of this model, before you apply the change: with an update in mongosh that sets bypassDocumentValidation: true, because the old validator may refuse the field.',
           },
         ],
       },

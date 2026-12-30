@@ -1,4 +1,5 @@
 import type { ContractModel } from '@internal/contract/types';
+import { bsonScalarKey } from '@internal/mongo-value/bson-scalar-key';
 import type { NonExhaustive } from '@internal/utils/types';
 import { canonicalize } from './canonicalize';
 import { collectionRootModelsOf } from './collection-root-models';
@@ -14,7 +15,9 @@ import type {
 /** A validator's `$jsonSchema` as text that is the same for every order of its `oneOf` and `anyOf` branches, which means nothing to MongoDB. */
 function schemaText(schema: unknown): string {
   if (Array.isArray(schema)) return `[${schema.map(schemaText).join(',')}]`;
-  if (typeof schema !== 'object' || schema === null) return canonicalize(schema);
+  if (typeof schema !== 'object' || schema === null || bsonScalarKey(schema) !== undefined) {
+    return canonicalize(schema);
+  }
   const entries = Object.entries(schema)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([keyword, value]) => `${JSON.stringify(keyword)}:${keywordText(keyword, value)}`);

@@ -221,7 +221,7 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
       {
         kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
         summary: `New required field "${field}" gets no value in the existing documents`,
-        why: `${reason} Plan the change with prisma migration plan --backfill ${field}, and write their value in the migration.ts it writes; db update cannot take --backfill.`,
+        why: `${reason} To choose the value, delete the migration this command has just written, run the command again with --backfill ${field}, and write the value in the migration.ts it writes.`,
       },
     ];
     const noTemporaryValue =

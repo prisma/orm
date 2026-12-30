@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { computeStorageHash } from '@internal/contract/hashing';
-import { deriveContractValidators } from '@internal/mongo-contract';
 import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
+import { deriveContractValidators } from '@internal/mongo-contract/test';
 import { mongoContract } from '@internal/mongo-contract-psl/provider';
 import { mongoTestStack } from '@internal/mongo-contract-psl/test';
 import { mongoTargetDescriptor } from '@internal/target-mongo/control';

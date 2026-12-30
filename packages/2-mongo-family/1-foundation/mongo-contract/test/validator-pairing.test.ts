@@ -1,4 +1,5 @@
 import type { ContractModel } from '@internal/contract/types';
+import { Long } from 'bson';
 import { describe, expect, it } from 'vitest';
 import type { MongoModelStorage } from '../src/contract-types';
 import {
@@ -242,6 +243,15 @@ describe('pairValidators, variants', () => {
 });
 
 describe('isSameValidatorSchema', () => {
+  it('compares BSON scalars in any keyword by what they say', () => {
+    const atLeast = (minimum: unknown) => root({ size: { bsonType: 'long', minimum } });
+
+    expect([
+      isSameValidatorSchema(atLeast(Long.fromNumber(5)), atLeast(5)),
+      isSameValidatorSchema(atLeast(Long.fromNumber(5)), atLeast(6)),
+    ]).toEqual([true, false]);
+  });
+
   const a = root({ x: STRING });
   const b = root({ y: STRING });
 

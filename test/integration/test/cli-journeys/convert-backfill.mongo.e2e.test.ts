@@ -449,17 +449,28 @@ describe('Journeys (MongoDB): type changes and new required fields on documents'
     });
   });
 
-  it('W2: a new required field with no temporary value warns with both commands, and applies to an empty collection', async () => {
+  it('W2: a new required field with no temporary value warns with the way to choose it, and applies to an empty collection', async () => {
     const journey: Journey = { before: '', after: '  avatar Bytes', documents: [] };
-    const warning = {
+    const warning = (value: string) => ({
       kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
       summary: 'New required field "User.avatar" gets no value in the existing documents',
-      why: 'The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. Plan the change with prisma migration plan --backfill User.avatar, and write their value in the migration.ts it writes; db update cannot take --backfill.',
-    };
+      why: `The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. ${value}`,
+    });
 
     const planned = await throughMigrationPlan('mongo_w2_plan', journey, 'W2');
     const updated = await throughDbUpdate('mongo_w2_update', journey, 'W2');
-    expect([planned.plannerWarnings, updated.plannerWarnings]).toEqual([[warning], [warning]]);
+    expect([planned.plannerWarnings, updated.plannerWarnings]).toEqual([
+      [
+        warning(
+          'To choose the value, delete the migration this command has just written, run the command again with --backfill User.avatar, and write the value in the migration.ts it writes.',
+        ),
+      ],
+      [
+        warning(
+          'To choose the value, plan the change with prisma migration plan --backfill User.avatar instead of db update, and write the value in the migration.ts it writes.',
+        ),
+      ],
+    ]);
   });
 
   it('W1: a field that gains an enum is not rewritten, and db update warns', async () => {

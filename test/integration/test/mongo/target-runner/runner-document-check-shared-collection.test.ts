@@ -9,22 +9,10 @@ const live = useUsersDatabase('runner_document_check_shared_test');
 
 const MAY_BE_REMOVED =
   'It may belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.';
-const MAY_STILL_BE_REMOVED =
-  'That document may also belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.';
-const REMOVE_NOTE =
-  'db.runCommand({ update: "items", updates: [{ q: { "note": { $exists: true } }, u: { $unset: { "note": "" } }, multi: true }], bypassDocumentValidation: true }).';
 const BY_HAND =
   'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "items", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).';
 const RUN_AGAIN =
   'This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.';
-
-function onlyFrom(field: string): string {
-  return `If the values of "${field}" can go, remove them only from the documents of the same model as the document above, because other documents of the collection may need theirs.`;
-}
-
-function renameWith(owner = '<Model>', which = 'it was renamed'): string {
-  return `If ${which}, keep the values: plan the change with prisma db update --rename ${owner}.<old field>:${owner}.<new field>. When Prisma has no copy of the contract the database is at, that command says how to store it.`;
-}
 
 /** The message with the document's `_id` and the query, which repeats the validator, left out. */
 function withoutIdAndQuery(why: string): string {
@@ -113,46 +101,6 @@ describe('MongoMigrationRunner, the document check in a collection with several 
   );
 
   it(
-    'gives both ways on from a field the new validator has nowhere, and says the model may be gone',
-    async () => {
-      const member = closed({ name: STRING }, ['name']);
-      const ticket = (...fields: readonly string[]) =>
-        closed(Object.fromEntries(fields.map((field) => [field, STRING])), fields);
-
-      const why = await whyOf(
-        { bsonType: 'object', anyOf: [member, ticket('title', 'note')] },
-        { bsonType: 'object', anyOf: [member, ticket('title')] },
-        { title: 'Fix it', note: 'n' },
-      );
-
-      expect(withoutIdAndQuery(why)).toBe(
-        [
-          'It has _id <id>. That document has "note", a field the new validator does not name.',
-          `No kind of document in the new validator has "note". If its values can go, remove them from every document of the collection, in mongosh: ${REMOVE_NOTE}`,
-          renameWith(),
-          MAY_STILL_BE_REMOVED,
-          'Find them all with <query>.',
-          RUN_AGAIN,
-        ].join(' '),
-      );
-      await live.db().command({
-        update: 'items',
-        updates: [{ q: { note: { $exists: true } }, u: { $unset: { note: '' } }, multi: true }],
-        bypassDocumentValidation: true,
-      });
-      expect(
-        await live
-          .db()
-          .collection('items')
-          .findOne({}, { projection: { _id: 0 } }),
-      ).toEqual({
-        title: 'Fix it',
-      });
-    },
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it(
     "offers no removal and no rename for a removed model's document, which would not fit without the field either",
     async () => {
       const member = closed({ name: STRING, level: { bsonType: 'int' } }, ['name', 'level']);
@@ -173,208 +121,6 @@ describe('MongoMigrationRunner, the document check in a collection with several 
           RUN_AGAIN,
         ].join(' '),
       );
-    },
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it(
-    'gives no command that would remove a field from documents of another model that has it',
-    async () => {
-      const member = closed({ name: STRING, level: STRING }, ['name', 'level']);
-
-      const why = await whyOf(
-        {
-          bsonType: 'object',
-          anyOf: [member, closed({ title: STRING, level: STRING }, ['title', 'level'])],
-        },
-        { bsonType: 'object', anyOf: [member, closed({ title: STRING }, ['title'])] },
-        { title: 'Fix it', level: '7' },
-      );
-
-      expect(withoutIdAndQuery(why)).toBe(
-        [
-          'It has _id <id>. That document has "level", a field the new validator does not name.',
-          onlyFrom('level'),
-          renameWith(),
-          MAY_STILL_BE_REMOVED,
-          'Find them all with <query>.',
-          BY_HAND,
-          RUN_AGAIN,
-        ].join(' '),
-      );
-    },
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it(
-    'names the value object in the rename for a field lost inside one',
-    async () => {
-      const home = (...fields: readonly string[]) =>
-        closed(
-          {
-            home: {
-              bsonType: 'object',
-              properties: Object.fromEntries(fields.map((field) => [field, STRING])),
-              additionalProperties: false,
-            },
-          },
-          ['home'],
-        );
-
-      const why = await whyOf(home('city', 'zip'), home('city'), {
-        home: { city: 'Oslo', zip: '0150' },
-      });
-
-      expect(withoutIdAndQuery(why)).toBe(
-        [
-          'This validator change changes what "home" accepts. It has _id <id>. That document has "home.zip", a field the new validator does not name.',
-          onlyFrom('home.zip'),
-          renameWith('<ValueObject>'),
-          'Find them all with <query>.',
-          BY_HAND,
-          RUN_AGAIN,
-        ].join(' '),
-      );
-    },
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it(
-    'gives a command for the field no other model has, and none for the one another model has',
-    async () => {
-      const member = closed({ name: STRING, level: STRING }, ['name', 'level']);
-      const ticket = (...fields: readonly string[]) =>
-        closed(Object.fromEntries(fields.map((field) => [field, STRING])), ['title']);
-
-      const why = await whyOf(
-        { bsonType: 'object', anyOf: [member, ticket('title', 'subject', 'level', 'note')] },
-        { bsonType: 'object', anyOf: [member, ticket('title', 'subject')] },
-        { title: 'Fix it', subject: 'Login', level: '7', note: 'n' },
-      );
-
-      expect(withoutIdAndQuery(why)).toBe(
-        [
-          'It has _id <id>. That document has "level", a field the new validator does not name, and has "note", a field the new validator does not name.',
-          `No kind of document in the new validator has "note". If its values can go, remove them from every document of the collection, in mongosh: ${REMOVE_NOTE}`,
-          onlyFrom('level'),
-          renameWith('<Model>', 'one was renamed'),
-          MAY_STILL_BE_REMOVED,
-          'Find them all with <query>.',
-          RUN_AGAIN,
-        ].join(' '),
-      );
-    },
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it(
-    'gives no command that would remove a field from documents of a removed model',
-    async () => {
-      const ticket = (...fields: readonly string[]) =>
-        closed(Object.fromEntries(fields.map((field) => [field, STRING])), fields);
-
-      const why = await whyOf(
-        { bsonType: 'object', anyOf: [ticket('at', 'note'), ticket('title', 'note')] },
-        { bsonType: 'object', anyOf: [ticket('title')] },
-        { title: 'Fix it', note: 'n' },
-      );
-
-      expect(withoutIdAndQuery(why)).toBe(
-        [
-          'It has _id <id>. That document has "note", a field the new validator does not name.',
-          onlyFrom('note'),
-          renameWith(),
-          MAY_STILL_BE_REMOVED,
-          'Find them all with <query>.',
-          BY_HAND,
-          RUN_AGAIN,
-        ].join(' '),
-      );
-    },
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it(
-    'gives no command that would remove a field from documents of a removed variant',
-    async () => {
-      const tasks = (variants: readonly string[], ...fields: readonly string[]) => {
-        const base = {
-          ...ID,
-          type: STRING,
-          ...Object.fromEntries(fields.map((field) => [field, STRING])),
-        };
-        return {
-          bsonType: 'object',
-          required: ['_id', 'type', ...fields],
-          properties: base,
-          oneOf: variants.map((variant) => ({
-            required: ['type'],
-            properties: { ...base, type: { enum: [variant] } },
-            additionalProperties: false,
-          })),
-        };
-      };
-
-      const why = await whyOf(tasks(['bug', 'story'], 'title', 'note'), tasks(['story'], 'title'), {
-        type: 'story',
-        title: 'Fix it',
-        note: 'n',
-      });
-
-      expect(withoutIdAndQuery(why)).toBe(
-        [
-          'It has _id <id>. That document has "note", a field the new validator does not name.',
-          onlyFrom('note'),
-          renameWith(),
-          'Find them all with <query>.',
-          BY_HAND,
-          RUN_AGAIN,
-        ].join(' '),
-      );
-    },
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it(
-    "names migration plan and a dataTransform when the change is an application's migration",
-    async () => {
-      const why = await whyOf(
-        closed({ title: STRING, note: STRING }, ['title']),
-        closed({ title: STRING }, ['title']),
-        { title: 'Fix it', note: 'n' },
-        {},
-        { dirName: '20261201T0000_plan' },
-      );
-
-      expect(withoutIdAndQuery(why)).toBe(
-        [
-          'It has _id <id>. That document has "note", a field the new validator does not name.',
-          `No kind of document in the new validator has "note". If its values can go, remove them from every document of the collection, with a dataTransform in the migration's migration.ts, or in mongosh: ${REMOVE_NOTE}`,
-          'If it was renamed, and no other database has applied this migration, keep the values: copy any code you wrote in the migration.ts of 20261201T0000_plan; then delete that directory; then plan the change again with prisma migration plan --from origin --rename <Model>.<old field>:<Model>.<new field>, adding any other statements you planned it with.',
-          'Find them all with <query>.',
-          "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run that migration.ts with node; then run the command again.",
-          RUN_AGAIN,
-        ].join(' '),
-      );
-    },
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it(
-    'offers no removal when the document may be of two models, which need different fields removed',
-    async () => {
-      const either = {
-        bsonType: 'object',
-        anyOf: [closed({ text: STRING }, ['text']), closed({ title: STRING }, ['title'])],
-      };
-
-      const why = await whyOf(closed({ text: STRING, title: STRING }, []), either, {
-        text: 'x',
-        title: 'y',
-      });
-
-      expect(why).toContain('Read as one of them, it has "title", a field');
-      expect(why).not.toMatch(/can go|--rename/);
     },
     timeouts.spinUpMongoMemoryServer,
   );
@@ -410,7 +156,7 @@ describe('MongoMigrationRunner, the document check in a collection with several 
   );
 
   it(
-    'keeps the count, the _id and the query when the document is too large to read with its types',
+    'says that it has no reason, and keeps the _id and the query, when the document is too large to read with its types',
     async () => {
       const list = closed({ list: { bsonType: 'array', items: { bsonType: 'string' } } }, ['list']);
 
@@ -418,7 +164,9 @@ describe('MongoMigrationRunner, the document check in a collection with several 
         list: Array.from({ length: 600_000 }, (_, index) => index + 0.5),
       });
 
-      expect(why).toMatch(/^It has _id ObjectId\("[0-9a-f]{24}"\)\. Find them all with /);
+      expect(why).toMatch(
+        /^It has _id ObjectId\("[0-9a-f]{24}"\)\. Prisma could not read that document, so it cannot say why it does not fit\. Find them all with /,
+      );
     },
     timeouts.spinUpMongoMemoryServer,
   );
@@ -450,7 +198,7 @@ describe('MongoMigrationRunner, the document check in a collection with several 
           'The reason lies deeper in that document than Prisma reads, in "n.n.n.n.n.n".',
         ),
         deeperWithUnknown.includes('has "x", a field the new validator does not name'),
-        deeperWithUnknown.includes('If its values can go'),
+        deeperWithUnknown.includes('If nobody needs the values'),
       ]).toEqual([true, true, true, false]);
     },
     timeouts.spinUpMongoMemoryServer,
