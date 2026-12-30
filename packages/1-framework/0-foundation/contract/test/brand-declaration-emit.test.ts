@@ -2,7 +2,6 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'pathe';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { $ } from '../src/exports/types';
 
 const fixturePath = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -11,9 +10,7 @@ const fixturePath = join(
 );
 
 const fixture = `
-import { $, type Brand } from '../../src/exports/types';
-
-void $;
+import type { Brand } from '../../src/exports/types';
 
 export function unwrapBrand(value: Brand<'StorageHash'>) {
   return { ...value };
@@ -54,12 +51,8 @@ function emitDeclarationDiagnostics() {
   return { diagnostics, declaration };
 }
 
-describe('Brand symbol $ export', () => {
-  it('exports $ as a runtime symbol value', () => {
-    expect(typeof $).toBe('symbol');
-  });
-
-  it('emits declarations for types referencing Brand when $ is imported', () => {
+describe('Brand declaration emit', () => {
+  it('emits declarations for a consumer that spreads a Brand without importing any brand key', () => {
     const { diagnostics, declaration } = emitDeclarationDiagnostics();
     expect(diagnostics).toEqual([]);
     expect(declaration).toContain('export declare function unwrapBrand');

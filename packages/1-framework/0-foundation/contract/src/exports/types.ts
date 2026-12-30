@@ -64,6 +64,7 @@ export type {
 export { type ResolvedDomainModel, resolveDomainModel } from '../resolve-domain-model';
 export { valueObjectAt, valueObjectsWithCoordinates } from '../storage-value-objects';
 export type {
+  $,
   Brand,
   ColumnDefault,
   ColumnDefaultLiteralInputValue,
@@ -91,7 +92,6 @@ export type {
   StorageNamespace,
 } from '../types';
 export {
-  $,
   coreHash,
   executionHash,
   isColumnDefault,

@@ -10,9 +10,7 @@ const fixturePath = join(
 );
 
 const fixture = `
-import { PARAM_REF_MUTATOR_BRAND, type ParamRefMutator } from '../../src/exports/runtime';
-
-void PARAM_REF_MUTATOR_BRAND;
+import type { ParamRefMutator } from '../../src/exports/runtime';
 
 export function cloneMutator(mutator: ParamRefMutator) {
   return { ...mutator };

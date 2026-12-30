@@ -75,10 +75,7 @@ export type {
   TransactionActivity,
   TransactionEnded,
 } from '../execution/runtime-middleware';
-export {
-  checkMiddlewareCompatibility,
-  PARAM_REF_MUTATOR_BRAND,
-} from '../execution/runtime-middleware';
+export { checkMiddlewareCompatibility } from '../execution/runtime-middleware';
 export type { RelationNamesOf, Scalars, Shape, ShapeSpec } from '../execution/shape';
 export { RelationKeys } from '../execution/shape';
 export type { StatementActivityRun, StatementOptions } from '../execution/statement-activity-run';

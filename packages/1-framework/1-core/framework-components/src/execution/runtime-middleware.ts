@@ -162,8 +162,8 @@ export interface ExecuteInterceptResult {
 /**
  * Marker for the family-specific parameter mutator passed to `beforeEncode`. SQL extends it as `SqlParamRefMutator`, Mongo as `MongoParamRefMutator`.
  */
-export const PARAM_REF_MUTATOR_BRAND: unique symbol = Symbol('PARAM_REF_MUTATOR_BRAND');
-export type ParamRefMutator = { readonly [PARAM_REF_MUTATOR_BRAND]?: never };
+// String-keyed, not a `unique symbol`: TS cannot name an unexported symbol in an inferred declaration (TS4058).
+export type ParamRefMutator = { readonly __paramRefMutatorBrand?: never };
 
 /** The lifecycle events every activity has. They observe; they cannot change the activity. */
 export interface ActivityObserver {

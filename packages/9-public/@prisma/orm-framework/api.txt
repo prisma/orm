@@ -6,7 +6,6 @@
 (not exported) class DataTypeValueRecord, static required method isConstructed(value: unknown): boolean
 (not exported) class DataTypeValueRecord<J extends JsonValue>
 (not exported) const CODEC_TRAITS: readonly ["equality", "order", "boolean", "numeric", "textual"]
-(not exported) const PARAM_REF_MUTATOR_BRAND: unique symbol
 (not exported) interface ArgTypeOutput, readonly optional property claims?: (arg: ExpressionAst) => boolean
 (not exported) interface ArgTypeOutput, readonly required property label: string
 (not exported) interface ArgTypeOutput, readonly required property parse: (arg: ExpressionAst, ctx: Ctx) => Result<T, readonly PslDiagnostic[]>
@@ -1895,7 +1894,7 @@
 ./components/runtime: type GeneratorStability = 'field' | 'query' | 'row'
 ./components/runtime: type MutationDefaultsOp = 'create' | 'update'
 ./components/runtime: type OperationKind = 'read' | 'write'
-./components/runtime: type ParamRefMutator = { readonly [PARAM_REF_MUTATOR_BRAND]?: never; }
+./components/runtime: type ParamRefMutator = { readonly __paramRefMutatorBrand?: never; }
 ./components/runtime: type RelationNamesOf<M> = Rel<M>
 ./components/runtime: type ResultType<P> = '_row' extends keyof P ? P extends { readonly _row?: infer R; } ? R : never : never
 ./components/runtime: type RuntimeAbortedPhase = NonExhaustive<'beforeEncode' | 'decode' | 'encode' | 'onRow' | 'stream'>
@@ -3548,7 +3547,7 @@
 ./components: type NamespacedEntities<TStorage extends { readonly namespaces: object; }, TBuiltinKinds extends string> = { readonly [Ns in keyof TStorage['namespaces']]: SingleNamespaceView<EntriesOf<TStorage['namespaces'][Ns]>, TBuiltinKinds>; }
 ./components: type NoInputAggregateDescriptor = AggregateDescriptorBase & { readonly input: { readonly kind: 'none'; }; readonly output: NamedAggregateOutput; }
 ./components: type OperationKind = 'read' | 'write'
-./components: type ParamRefMutator = { readonly [PARAM_REF_MUTATOR_BRAND]?: never; }
+./components: type ParamRefMutator = { readonly __paramRefMutatorBrand?: never; }
 ./components: type PslAttributeArgument = NonExhaustive<PslAttributeNamedArgument | PslAttributePositionalArgument, 'kind'>
 ./components: type PslAttributeTarget = NonExhaustive<'enum' | 'field' | 'model' | 'namedType'>
 ./components: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_CAPABILITIES_MEMBER' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
@@ -3981,7 +3980,7 @@
 ./contract/types: interface ValueSetRef extends EntityCoordinate<'domain' | 'storage', 'enum' | 'valueSet'>
 ./contract/types: interface ValueSetRef, readonly optional property spaceId?: string
 ./contract/types: type ApplyParameterizedOutputTypes<TypeFunction extends ParameterizedOutputTypesFunction, TypeParams extends Record<string, unknown>> = (TypeFunction & { readonly typeParams: TypeParams; })['outputTypes']
-./contract/types: type Brand<TKey extends number | string | symbol, TValue = true> = { [$]: { [K in TKey]: TValue; }; }
+./contract/types: type Brand<TKey extends number | string | symbol, TValue = true> = { readonly __prisma_8_brand__: { [K in TKey]: TValue; }; }
 ./contract/types: type ColumnDefault = NonExhaustive<{ readonly kind: 'function'; readonly expression: string; } | { readonly kind: 'literal'; readonly value: ColumnDefaultLiteralInputValue; }, 'kind'>
 ./contract/types: type ColumnDefaultLiteralInputValue = ColumnDefaultLiteralValue | Date
 ./contract/types: type ColumnDefaultLiteralValue = JsonValue
@@ -4213,7 +4212,7 @@
 ./contract: interface ValueSetRef extends EntityCoordinate<'domain' | 'storage', 'enum' | 'valueSet'>
 ./contract: interface ValueSetRef, readonly optional property spaceId?: string
 ./contract: type ApplyParameterizedOutputTypes<TypeFunction extends ParameterizedOutputTypesFunction, TypeParams extends Record<string, unknown>> = (TypeFunction & { readonly typeParams: TypeParams; })['outputTypes']
-./contract: type Brand<TKey extends number | string | symbol, TValue = true> = { [$]: { [K in TKey]: TValue; }; }
+./contract: type Brand<TKey extends number | string | symbol, TValue = true> = { readonly __prisma_8_brand__: { [K in TKey]: TValue; }; }
 ./contract: type ColumnDefault = NonExhaustive<{ readonly kind: 'function'; readonly expression: string; } | { readonly kind: 'literal'; readonly value: ColumnDefaultLiteralInputValue; }, 'kind'>
 ./contract: type ColumnDefaultLiteralInputValue = ColumnDefaultLiteralValue | Date
 ./contract: type ColumnDefaultLiteralValue = JsonValue
