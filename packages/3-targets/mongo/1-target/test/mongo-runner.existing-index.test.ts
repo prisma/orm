@@ -286,7 +286,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       expect(failureFields(result.assertNotOk())).toEqual({
         code: 'MIGRATION.EXECUTION_FAILED',
         message:
-          'Operation index.users.create(email_1) stopped: MongoDB has not finished building index email_1 on collection users',
+          'Op index.users.create(email_1) stopped: MongoDB has not finished building index email_1 on collection users',
         why,
         meta: {
           operationId: 'index.users.create(email_1)',
@@ -312,7 +312,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       expect(failureFields(result.assertNotOk())).toEqual({
         code: 'MIGRATION.EXECUTION_FAILED',
         message:
-          'Operation index.users.create(email_1) stopped: index email_1 on collection users is missing on shard s2',
+          'Op index.users.create(email_1) stopped: index email_1 on collection users is missing on shard s2',
         why,
         meta: {
           operationId: 'index.users.create(email_1)',
@@ -345,7 +345,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
         expect(failureFields(result.assertNotOk())).toEqual({
           code: 'MIGRATION.EXECUTION_FAILED',
           message:
-            'Operation index.users.create(email_1) stopped: index email_1 on collection users is no longer listed',
+            'Op index.users.create(email_1) stopped: index email_1 on collection users is no longer listed',
           why,
           meta: {
             operationId: 'index.users.create(email_1)',
@@ -502,7 +502,7 @@ describe('MongoMigrationRunner, the rights of the database user', () => {
     expect(failureFields(result.assertNotOk())).toEqual({
       code: 'MIGRATION.EXECUTION_FAILED',
       message:
-        'Operation index.users.create(email_1) failed: the database user may not create index email_1 on collection users',
+        'Op index.users.create(email_1) failed: the database user may not create index email_1 on collection users',
       why: 'The user lacks the createIndex right on database shop, which the built-in role readWrite includes. The run goes on once the user has the right, or once somebody else has built the index. The failed apply changed nothing.',
       meta: {
         operationId: 'index.users.create(email_1)',
@@ -519,16 +519,16 @@ describe('MongoMigrationRunner, the rights of the database user', () => {
       kind: 'user-choice' as const,
       label: 'Give the database user a role that includes collStats on database shop',
     };
+    const again = 'Once the user has that right, run the command again';
     const refused = structuredError(
       'CONTRACT.INDEX_BUILDS_READ_FAILED',
       'Could not read which indexes MongoDB is still building',
       {
         why: 'The database user lacks the collStats right on database shop.',
-        nextActions: [giveRight],
+        nextActions: [giveRight, { kind: 'user-choice', label: again }],
         meta: { right: 'collStats' },
       },
     );
-    const again = 'Once the user has that right, run the command again';
     const failing = (
       migrations: AnyMongoMigrationOperation[][],
       options?: Parameters<typeof runDirectories>[2],
@@ -714,7 +714,7 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
       expect(failureFields(result.assertNotOk())).toEqual({
         code: 'MIGRATION.PRECHECK_FAILED',
         message:
-          'Operation index.users.create(_id_1) stopped: collection users already has this index, under the name _id_',
+          'Op index.users.create(_id_1) stopped: collection users already has this index, under the name _id_',
         why,
         meta: {
           operationId: 'index.users.create(_id_1)',
@@ -950,7 +950,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     expect(failureFields(result.assertNotOk())).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
-        'Operation index.users.create(email_1) stopped: collection users already has this index, under the name users_email',
+        'Op index.users.create(email_1) stopped: collection users already has this index, under the name users_email',
       why,
       meta: {
         operationId: 'index.users.create(email_1)',
@@ -1014,7 +1014,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     const create = (options?: Parameters<typeof createIndex>[2]) =>
       createIndex('users', [{ field: 'email', direction: 1 }], options);
     const stopped = (name: string, found: string) =>
-      `Operation index.users.create(${name}) stopped: collection users already has this index, under the name ${found}`;
+      `Op index.users.create(${name}) stopped: collection users already has this index, under the name ${found}`;
 
     it.each([
       { writes: 'no collation', collation: undefined, found: 'any_case' },
@@ -1168,7 +1168,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
         expect(failureFields(result.assertNotOk())).toEqual({
           code: 'MIGRATION.PRECHECK_FAILED',
           message:
-            'Operation index.users.create(exact) stopped: index any_case of collection users has the same keys, and a collation that index exact does not say it differs from',
+            'Op index.users.create(exact) stopped: index any_case of collection users has the same keys, and a collation that index exact does not say it differs from',
           why,
           meta: {
             operationId: 'index.users.create(exact)',

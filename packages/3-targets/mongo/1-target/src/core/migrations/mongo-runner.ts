@@ -117,7 +117,6 @@ import {
   type OperationSource,
   PLANNING_AGAIN_URL,
   planAgain,
-  runCommandAgain,
   runMigrationTs,
   SIGN_FLAGS,
   under,
@@ -376,6 +375,9 @@ function unreadableSchema(
     skips: runSkips(options.executionChecks),
     ownSteps: false,
   };
+  // The adapter's error first says how to give the right, and then to run the command again.
+  const steps = error.nextActions ?? [];
+  const [giveRight, runAgain] = [steps.slice(0, 1), steps.slice(1)];
   return rewritten(error, {
     ...(unchanged
       ? {}
@@ -385,10 +387,7 @@ function unreadableSchema(
             `This run has changed the database, and what it changed stays in place. ${notRecorded}`,
           ),
         }),
-    ...adviceOfSteps([
-      ...(error.nextActions ?? []),
-      ...under(rerunCondition(ran), [runCommandAgain('Once the user has that right')]),
-    ]),
+    ...adviceOfSteps([...giveRight, ...under(rerunCondition(ran), runAgain)]),
     meta: { ...error.meta, databaseUnchanged: unchanged },
   });
 }
@@ -703,7 +702,7 @@ function renameTargetExistsRefusal(
     before,
   );
   const why = {
-    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, the contract source still has it, and no database has finished this migration or a later one, you can instead ${thenEmit(`${newTemporaryName(to)}, ${AFTER_A_LOOK_AT_THE_STOPPED}`)}; then plan a new migration in its place: ${PLANNING_AGAIN_URL}.`,
+    appMigration: `${drop} If an earlier op of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, the contract source still has it, and no database has finished this migration or a later one, you can instead ${thenEmit(`${newTemporaryName(to)}, ${AFTER_A_LOOK_AT_THE_STOPPED}`)}; then plan a new migration in its place: ${PLANNING_AGAIN_URL}.`,
     extensionMigration: `${drop} ${EXTENSION_MIGRATION_TEXT}.`,
     contract: `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead ${thenEmit(newTemporaryName(to))}; then run the command again.`,
   }[sourceOf(migration)];
@@ -769,7 +768,7 @@ function idIndexRefusal(
 ): MongoMigrationRunnerResult {
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
-    `Operation ${op.id} stopped: collection ${create.collection} already has this index, under the name ${ID_INDEX_NAME}`,
+    `Op ${op.id} stopped: collection ${create.collection} already has this index, under the name ${ID_INDEX_NAME}`,
     {
       ...ifDefined(
         'why',
@@ -853,7 +852,7 @@ function indexUnderOtherNameRefusal(
 ): MongoMigrationRunnerResult {
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
-    `Operation ${op.id} stopped: collection ${create.collection} already has this index, under the name ${found}`,
+    `Op ${op.id} stopped: collection ${create.collection} already has this index, under the name ${found}`,
     {
       ...ifDefined(
         'why',
@@ -920,7 +919,7 @@ function unwrittenCollationRefusal(
     unwritten.map((entry) => `${entry.field}: ${JSON.stringify(entry[value])}`).join(', ');
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
-    `Operation ${op.id} stopped: index ${found} of collection ${create.collection} has the same keys, and a collation that index ${name} does not say it differs from`,
+    `Op ${op.id} stopped: index ${found} of collection ${create.collection} has the same keys, and a collation that index ${name} does not say it differs from`,
     {
       ...ifDefined(
         'why',
@@ -2046,7 +2045,7 @@ function unfinishedIndexFailure(
     why: string | undefined,
     unfinished: Parameters<typeof unfinishedIndexSteps>[0],
   ) =>
-    runnerFailure('MIGRATION.EXECUTION_FAILED', `Operation ${op.id} stopped: ${state}`, {
+    runnerFailure('MIGRATION.EXECUTION_FAILED', `Op ${op.id} stopped: ${state}`, {
       ...ifDefined('why', why),
       ...unfinishedIndexSteps(unfinished, lacksRightOn, rerunCondition(before)),
       meta: {
@@ -2109,7 +2108,7 @@ function createIndexUnauthorizedFailure(
   const index = indexNameOf(command);
   return runnerFailure(
     'MIGRATION.EXECUTION_FAILED',
-    `Operation ${op.id} failed: the database user may not create index ${index} on collection ${command.collection}`,
+    `Op ${op.id} failed: the database user may not create index ${index} on collection ${command.collection}`,
     {
       ...ifDefined(
         'why',

@@ -370,7 +370,7 @@ describe('indexes of a collection with a default collation', {
       ).toEqual({
         ok: false,
         code: 'MIGRATION.PRECHECK_FAILED',
-        message: `Operation index.people.create(new) stopped: collection people already has this index, under the name ${found}`,
+        message: `Op index.people.create(new) stopped: collection people already has this index, under the name ${found}`,
         index: found,
       });
       await expect(people.createIndex({ email: 1 }, options)).rejects.toThrow(
@@ -405,7 +405,7 @@ describe('indexes of a collection with a default collation', {
         ok: false,
         code: 'MIGRATION.PRECHECK_FAILED',
         message:
-          'Operation index.people.create(exact) stopped: index any_case of collection people has the same keys, and a collation that index exact does not say it differs from',
+          'Op index.people.create(exact) stopped: index any_case of collection people has the same keys, and a collation that index exact does not say it differs from',
         index: 'any_case',
       },
       heldByMongoDB: ['_id_', 'any_case', 'exact'],

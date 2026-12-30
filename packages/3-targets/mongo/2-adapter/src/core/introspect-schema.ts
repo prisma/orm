@@ -59,6 +59,8 @@ interface IndexStatistics {
 
 const UNAUTHORIZED = 13;
 
+const RUN_AGAIN = 'Once the user has that right, run the command again';
+
 async function readIndexStatistics(
   db: Db,
   collection: string,
@@ -83,18 +85,16 @@ async function readIndexStatistics(
       .toArray();
   } catch (error) {
     if (!(error instanceof MongoServerError) || error.code !== UNAUTHORIZED) throw error;
+    const giveRight = `Give the database user a role that includes collStats on database ${db.databaseName}, such as the built-in read or readWrite, or add the right to the custom role that the user has`;
     throw mongoAdapterError(
       'CONTRACT.INDEX_BUILDS_READ_FAILED',
       'Could not read which indexes MongoDB is still building',
       {
         why: `The database user lacks the collStats right on database ${db.databaseName}. Prisma needs it to see whether an index is still being built: such an index is listed, but its build can still fail.`,
-        fix: `Give the user a role that includes collStats on database ${db.databaseName}. The built-in roles read and readWrite include it; add it to a custom role.`,
+        fix: `${giveRight}. ${RUN_AGAIN}.`,
         nextActions: [
-          {
-            kind: 'user-choice',
-            label: `Give the database user a role that includes collStats on database ${db.databaseName}`,
-            reason: 'The built-in roles read and readWrite include it. Add it to a custom role.',
-          },
+          { kind: 'user-choice', label: giveRight },
+          { kind: 'user-choice', label: RUN_AGAIN },
         ],
         meta: { database: db.databaseName, collection, right: 'collStats' },
         cause: error,
