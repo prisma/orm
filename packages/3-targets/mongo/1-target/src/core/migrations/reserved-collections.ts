@@ -3,7 +3,14 @@ import { APP_SPACE_ID, isPrismaContractSpace } from '@internal/framework-compone
 import { invariant } from '@internal/utils/assertions';
 import type { NextAction } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
-import { type Advice, choice, edit, emitContract, FLAGS } from '../mongo-target-errors';
+import {
+  type Advice,
+  adviceOfSteps,
+  choice,
+  edit,
+  emitContract,
+  FLAGS,
+} from '../mongo-target-errors';
 import {
   holdsPrismaRecords,
   holdsPrismaRecordsToday,
@@ -313,18 +320,6 @@ function prefixSteps(name: string, contract: Contract): readonly NextAction[] {
   ];
 }
 
-function adviceOf(steps: readonly NextAction[]): Advice {
-  return {
-    fix: steps
-      .map(({ label, command, url }) => {
-        const target = command === undefined ? url : `\`${command}\``;
-        return target === undefined ? `${label}.` : `${label}: ${target}.`;
-      })
-      .join(' '),
-    nextActions: steps,
-  };
-}
-
 /** What the runner's refusal of a migration to a contract that declares the collection `name` says: the reason, and the steps apart from it, because a thrown error keeps typed steps. The planner's conflicts carry only a `why`, {@link reservedCollectionWhy}. */
 export function reservedCollectionRefusal(
   name: string,
@@ -335,12 +330,14 @@ export function reservedCollectionRefusal(
   if (spaceId !== APP_SPACE_ID) {
     return {
       why: `${reserved} ${extensionText(spaceId)}`,
-      ...adviceOf(extensionSteps(name, spaceId, contract)),
+      ...adviceOfSteps(extensionSteps(name, spaceId, contract)),
     };
   }
   return {
     why: reserved,
-    ...adviceOf(holdsPrismaRecords(name) ? recordsNameSteps(name) : prefixSteps(name, contract)),
+    ...adviceOfSteps(
+      holdsPrismaRecords(name) ? recordsNameSteps(name) : prefixSteps(name, contract),
+    ),
   };
 }
 

@@ -380,10 +380,9 @@ describe("collections of Prisma's names in a contract", () => {
               'If the contract source still stores a model in "prisma_locks", map every such model to one other collection name',
           },
           {
-            kind: 'run-command',
+            kind: 'user-choice',
             label:
-              'Once no model is stored in "prisma_locks" in the contract source, emit the contract, with the --config of this command if it had one',
-            command: '{bin} contract emit',
+              'Once no model is stored in "prisma_locks" in the contract source, run contract emit, with the --config of this command if it had one',
           },
           { kind: 'user-choice', label: expect.stringMatching(/^Stop every write/) },
           {
@@ -452,9 +451,8 @@ describe("collections of Prisma's names in a contract", () => {
             { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
             { kind: 'edit-file', label: expect.stringMatching(/^If no database is at such/) },
             {
-              kind: 'run-command',
+              kind: 'user-choice',
               label: expect.stringContaining(`Once no model is stored in "${collection}"`),
-              command: '{bin} contract emit',
             },
             ...byHand,
           ],
@@ -492,11 +490,11 @@ describe("collections of Prisma's names in a contract", () => {
 
       expect(error).toMatchObject({
         fix: expect.stringMatching(
-          /emit the contract, .*: `\{bin\} contract emit`\. .*The upgrade instructions .*: https:\S+\. Once the documents/,
+          /run contract emit, with the --config of this command if it had one\. .*The upgrade instructions .*: https:\S+\. Once the documents/,
         ),
         nextActions: [
           { kind: 'edit-file' },
-          { kind: 'run-command', command: '{bin} contract emit' },
+          { kind: 'user-choice', label: expect.stringContaining('run contract emit') },
           { kind: 'user-choice', label: expect.stringMatching(/^Stop every write/) },
           {
             kind: 'user-choice',
@@ -533,9 +531,8 @@ describe("collections of Prisma's names in a contract", () => {
             ),
           },
           {
-            kind: 'run-command',
+            kind: 'user-choice',
             label: expect.stringMatching(/^Once that version is installed/),
-            command: '{bin} contract emit',
           },
           {
             kind: 'user-choice',
@@ -574,7 +571,7 @@ describe("collections of Prisma's names in a contract", () => {
             label: `"prisma_locks" is a time-series collection, which Prisma does not rename. Once nothing writes to "prisma_locks", and if it holds documents of the extension, unless its validator has the property "_prisma", which marks it as Prisma's own, move them by hand before you install that version, into a collection with the name and the options that its author gives for it`,
           },
           { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
-          { kind: 'run-command', command: '{bin} contract emit' },
+          { kind: 'user-choice', label: expect.stringContaining('run contract emit') },
           {
             kind: 'user-choice',
             label: expect.stringMatching(

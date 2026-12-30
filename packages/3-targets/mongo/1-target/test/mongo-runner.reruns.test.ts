@@ -539,7 +539,11 @@ describe('a check that compares in a way the evaluator does not support', () => 
       nextActions: [
         { label: expect.stringMatching(/^Ask the author of the extension for a release/) },
         { label: 'Install the release that goes around this migration' },
-        { command: '{bin} contract emit' },
+        {
+          label: expect.stringMatching(
+            /^After you installed that release, run contract emit, with the --config of this command if it had one, which/,
+          ),
+        },
         { label: expect.stringMatching(/run the command again$/) },
       ],
     });
