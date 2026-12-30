@@ -1,10 +1,11 @@
 import { docsUrlFor, type NextAction } from '@internal/utils/structured-error';
 import {
   type Advice,
-  ASK_EXTENSION_AUTHOR,
   adviceOfSteps,
+  askExtensionAuthor,
   goAroundSteps,
   type OperationSource,
+  onlyIf,
   runCommandAgain,
   runMigrationTs,
 } from '../mongo-target-errors';
@@ -17,6 +18,7 @@ function edit(label: string): NextAction {
   return { kind: 'edit-file', label };
 }
 
+/** `rerunOnlyIf` below is the condition of every step that runs the command again or prepares for it by a drop: an operation that ran before the stop would run a second time. */
 const EMIT_CONTRACT: NextAction = {
   kind: 'run-command',
   label: 'Once the contract source has changed, emit the contract',
@@ -41,10 +43,10 @@ function waysOut(heading: string, section: string): NextAction {
 }
 
 /** What to do after a change in the `migration.ts` that stopped, and what to do instead when a database has applied it. */
-function correctedOrGoAround(run?: string): readonly NextAction[] {
+function correctedOrGoAround(rerunOnlyIf: string | undefined, run?: string): readonly NextAction[] {
   return [
     runMigrationTs(run),
-    runCommandAgain('Once the corrected migration.ts has run'),
+    runCommandAgain('Once the corrected migration.ts has run', rerunOnlyIf),
     ...goAroundSteps(),
   ];
 }
@@ -53,9 +55,14 @@ function correctedOrGoAround(run?: string): readonly NextAction[] {
 function changeContract(
   change: string,
   source: Exclude<OperationSource, 'extensionMigration'>,
+  rerunOnlyIf: string | undefined,
 ): readonly NextAction[] {
   return source === 'contract'
-    ? [edit(change), EMIT_CONTRACT, runCommandAgain('Once the changed contract is emitted')]
+    ? [
+        edit(change),
+        EMIT_CONTRACT,
+        runCommandAgain('Once the changed contract is emitted', rerunOnlyIf),
+      ]
     : [
         edit(change),
         EMIT_CONTRACT,
@@ -71,30 +78,35 @@ function dropIndex(
   found: string,
   creates: string,
   unique: boolean,
+  rerunOnlyIf: string | undefined,
 ): readonly NextAction[] {
   const first = unique
     ? `stop writes to the collection first, because nothing refuses repeated values until ${creates} is built; then `
     : '';
   return [
-    choice(`${when}, ${first}drop ${found}: the next run creates ${creates}`),
-    runCommandAgain(`Once ${found} is dropped`),
+    choice(onlyIf(rerunOnlyIf, `${when}, ${first}drop ${found}: the next run creates ${creates}`)),
+    runCommandAgain(`Once ${found} is dropped`, rerunOnlyIf),
   ];
 }
 
 const REMOVE_ID_INDEX = 'Remove the index on only _id from the contract source';
 
 /** For a `createIndex` on only `_id`, whose index MongoDB makes itself. */
-export function idIndexSteps(source: OperationSource, inContract: boolean): Advice {
+export function idIndexSteps(
+  source: OperationSource,
+  inContract: boolean,
+  rerunOnlyIf?: string,
+): Advice {
   const steps =
     source === 'extensionMigration'
-      ? ASK_EXTENSION_AUTHOR.nextActions
+      ? askExtensionAuthor(rerunOnlyIf)
       : source === 'contract' || inContract
-        ? changeContract(REMOVE_ID_INDEX, source)
+        ? changeContract(REMOVE_ID_INDEX, source, rerunOnlyIf)
         : [
             edit(
               'If no database has applied this migration, remove the createIndex call on only _id from its migration.ts',
             ),
-            ...correctedOrGoAround(),
+            ...correctedOrGoAround(rerunOnlyIf),
           ];
   return adviceOfSteps([
     ...steps,
@@ -111,11 +123,13 @@ export function otherNameSteps(index: {
   readonly inContract: boolean;
   readonly wrongName: boolean;
   readonly droppedLater: boolean;
+  readonly rerunOnlyIf?: string | undefined;
 }): Advice {
-  const { source, found, creates, unique, inContract, wrongName, droppedLater } = index;
+  const { source, found, creates, unique, inContract, wrongName, droppedLater, rerunOnlyIf } =
+    index;
   const steps =
     wrongName && source === 'extensionMigration'
-      ? ASK_EXTENSION_AUTHOR.nextActions
+      ? askExtensionAuthor(rerunOnlyIf)
       : wrongName && source === 'appMigration'
         ? [
             edit(
@@ -123,16 +137,20 @@ export function otherNameSteps(index: {
                 ? `If no database has applied this migration or a later one, give its createIndex call the name ${found}, and remove the later dropIndex call of ${found}`
                 : `If no database has applied this migration, give its createIndex call the name ${found}`,
             ),
-            ...correctedOrGoAround(droppedLater ? 'run each file you changed again' : undefined),
+            ...correctedOrGoAround(
+              rerunOnlyIf,
+              droppedLater ? 'run each file you changed again' : undefined,
+            ),
           ]
         : [
-            ...dropIndex(`To have the index as ${creates}`, found, creates, unique),
+            ...dropIndex(`To have the index as ${creates}`, found, creates, unique, rerunOnlyIf),
             ...(source === 'extensionMigration' || inContract
               ? []
               : source === 'contract'
                 ? changeContract(
                     `To keep ${found}, give the index that name in the contract source`,
                     source,
+                    rerunOnlyIf,
                   )
                 : [
                     edit(
@@ -160,19 +178,21 @@ export function collationSteps(index: {
   readonly unique: boolean;
   readonly inContract: boolean;
   readonly asInContract: boolean;
+  readonly rerunOnlyIf?: string | undefined;
 }): Advice {
-  const { source, found, creates, fields, unique, inContract, asInContract } = index;
+  const { source, found, creates, fields, unique, inContract, asInContract, rerunOnlyIf } = index;
   const both =
     source === 'extensionMigration'
-      ? ASK_EXTENSION_AUTHOR.nextActions
+      ? askExtensionAuthor(rerunOnlyIf)
       : changeContract(
           `${asInContract ? 'Write' : 'To keep both, write'} ${fields}, or the value you mean, in the collation of ${creates} in the contract source`,
           source,
+          rerunOnlyIf,
         );
   const steps = asInContract
     ? both
     : [
-        ...dropIndex(`If you need only ${creates}`, found, creates, unique),
+        ...dropIndex(`If you need only ${creates}`, found, creates, unique, rerunOnlyIf),
         ...(inContract || source === 'extensionMigration' ? [] : both),
       ];
   return adviceOfSteps([
@@ -195,8 +215,11 @@ function rightGiven(database: string): string {
 }
 
 /** For a user who may not create an index in `database`. */
-export function createIndexRightSteps(database: string): Advice {
-  return adviceOfSteps([giveCreateIndexRight(database), runCommandAgain(rightGiven(database))]);
+export function createIndexRightSteps(database: string, rerunOnlyIf?: string): Advice {
+  return adviceOfSteps([
+    giveCreateIndexRight(database),
+    runCommandAgain(rightGiven(database), rerunOnlyIf),
+  ]);
 }
 
 const REPAIR_VALUES = choice(
@@ -210,17 +233,19 @@ const VALUES_REPAIRED =
 export function unfinishedIndexSteps(
   state: 'gone' | 'missingOnShards' | 'building',
   lacksRightOn: string | undefined,
+  rerunOnlyIf?: string,
 ): Advice {
   switch (state) {
     case 'gone':
       return adviceOfSteps(
         lacksRightOn === undefined
-          ? [REPAIR_VALUES, runCommandAgain(VALUES_REPAIRED)]
+          ? [REPAIR_VALUES, runCommandAgain(VALUES_REPAIRED, rerunOnlyIf)]
           : [
               REPAIR_VALUES,
               giveCreateIndexRight(lacksRightOn),
               runCommandAgain(
                 `${rightGiven(lacksRightOn)}, and no documents hold repeated values that made its build fail`,
+                rerunOnlyIf,
               ),
             ],
       );
@@ -230,9 +255,9 @@ export function unfinishedIndexSteps(
         choice(
           `${VALUES_REPAIRED}, create the index in mongosh, connected to mongos, with the options it has on the other shards`,
         ),
-        runCommandAgain('Once every shard has the index'),
+        runCommandAgain('Once every shard has the index', rerunOnlyIf),
       ]);
     case 'building':
-      return adviceOfSteps([runCommandAgain('Once the build of the index has ended')]);
+      return adviceOfSteps([runCommandAgain('Once the build of the index has ended', rerunOnlyIf)]);
   }
 }

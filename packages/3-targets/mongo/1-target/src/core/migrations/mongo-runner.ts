@@ -651,7 +651,7 @@ function idIndexRefusal(
         ]),
       ),
       meta: { operationId: op.id, collection: create.collection, index: ID_INDEX_NAME },
-      advice: idIndexSteps(source, inContract),
+      advice: idIndexSteps(source, inContract, rerunCondition(before)),
     },
   );
 }
@@ -736,6 +736,7 @@ function indexUnderOtherNameRefusal(
         found,
         creates: indexNameOf(create),
         unique: create.unique === true,
+        rerunOnlyIf: rerunCondition(existing.before),
       }),
     },
   );
@@ -807,6 +808,7 @@ function unwrittenCollationRefusal(
         creates: name,
         fields: fieldsAs('usual'),
         unique: create.unique === true,
+        rerunOnlyIf: rerunCondition(existing.before),
       }),
     },
   );
@@ -1101,6 +1103,17 @@ function repeatedOperationsText({ operations, skips }: Ran): string | undefined 
   }
   return operations.some((operation) => operation.postcheck.length === 0)
     ? 'The next run skips an operation whose check shows it already ran, and repeats one with no check, such as a copy in a dataTransform.'
+    : undefined;
+}
+
+/** The condition under which the command may run again after a stop, or `undefined` when the next run skips every operation that already ran. */
+function rerunCondition({ operations, skips }: Ran): string | undefined {
+  if (operations.length === 0) return undefined;
+  if (!skips) {
+    return 'Only if the operations that this migration has already run can run again without harm';
+  }
+  return operations.some((operation) => operation.postcheck.length === 0)
+    ? 'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm'
     : undefined;
 }
 
@@ -1803,7 +1816,7 @@ function unfinishedIndexFailure(
   ) =>
     runnerFailure('MIGRATION.EXECUTION_FAILED', `Operation ${op.id} stopped: ${state}`, {
       ...ifDefined('why', why),
-      advice: unfinishedIndexSteps(unfinished, lacksRightOn),
+      advice: unfinishedIndexSteps(unfinished, lacksRightOn, rerunCondition(before)),
       meta: {
         operationId: op.id,
         mongoCode: Reflect.get(refusal, 'code'),
@@ -1879,7 +1892,7 @@ function createIndexUnauthorizedFailure(
         index,
         collection: command.collection,
       },
-      advice: createIndexRightSteps(refusedDatabase(error)),
+      advice: createIndexRightSteps(refusedDatabase(error), rerunCondition(before)),
     },
   );
 }

@@ -22,6 +22,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createIndex,
   dataTransform,
+  dropCollection,
   dropIndex,
   renameCollection,
 } from '../src/core/migrations/migration-factories';
@@ -1089,6 +1090,108 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       expect(fix).toBe(adviceOfSteps(nextActions).fix);
     },
   );
+
+  describe('after an operation of the migration that would run a second time', () => {
+    const noCheck =
+      'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm: ';
+    const anyCase = { locale: 'en', strength: 2 };
+    const exact = createIndex('users', [{ field: 'email', direction: 1 }], {
+      name: 'exact',
+      collation: { locale: 'en' },
+    });
+    const idIndex = createIndex('users', [{ field: '_id', direction: 1 }]);
+    const refusedRight = mongoError(13, 'Unauthorized');
+    const unfinished = (state: Parameters<typeof usersIndexedBy>[0]) => {
+      const harness = makeHarness({ liveSchema: usersIndexedBy(state) });
+      harness.inspectionExecutor.indexes = [{ name: 'email_1', key: { email: 1 } }];
+      return harness;
+    };
+    const withIndex = (index: Record<string, unknown>) => {
+      const harness = makeHarness();
+      harness.inspectionExecutor.indexes = [index];
+      return harness;
+    };
+    /** Refuses the createIndex and no other command. */
+    const lackingRight = (harness: Harness) => {
+      const { executeDdl } = harness.deps;
+      Object.assign(harness.deps, {
+        executeDdl: (command: Parameters<typeof executeDdl>[0]) =>
+          command.kind === 'createIndex' ? Promise.reject(refusedRight) : executeDdl(command),
+      });
+      return harness;
+    };
+
+    it.each([
+      { stop: 'another name', harness: harnessWithOtherName, create: createEmailIndex, drops: 1 },
+      {
+        stop: 'the wrong name in the call',
+        harness: harnessWithOtherName,
+        create: createEmailIndex,
+        contract: named,
+        drops: 0,
+      },
+      {
+        stop: 'a collation that may be another one',
+        harness: () => withIndex({ name: 'any_case', key: { email: 1 }, collation: anyCase }),
+        create: exact,
+        drops: 1,
+      },
+      {
+        stop: 'an index on only _id',
+        harness: () => withIndex({ name: '_id_', key: { _id: 1 } }),
+        create: idIndex,
+        drops: 0,
+      },
+      {
+        stop: 'no right',
+        harness: () => lackingRight(makeHarness()),
+        create: createEmailIndex,
+        drops: 0,
+      },
+      {
+        stop: 'a build that goes on',
+        harness: () => lackingRight(unfinished({ building: true })),
+        create: createEmailIndex,
+        drops: 0,
+      },
+      {
+        stop: 'an index that a shard lacks',
+        harness: () => lackingRight(unfinished({ missingOnShards: ['s2'] })),
+        create: createEmailIndex,
+        drops: 0,
+      },
+    ])(
+      'says first that this must do no harm, in each step that runs the command again or drops an index: $stop',
+      async ({ harness, create, contract, drops }) => {
+        const result = await runDirectories(harness(), [[dropCollection('old'), create]], {
+          ...ifDefined('contract', contract),
+        });
+
+        const labels = (result.assertNotOk().nextActions ?? []).map(({ label }) => label);
+        const risky = labels.filter((label) =>
+          /run the command again|drop (users_email|any_case)/.test(label),
+        );
+        expect(risky.length).toBe(drops + 1);
+        expect(risky.filter((label) => !label.startsWith(noCheck))).toEqual([]);
+        expect(labels.filter((label) => label.startsWith(noCheck))).toEqual(risky);
+      },
+    );
+
+    it('says so for every operation when the run skips none', async () => {
+      const harness = harnessWithOtherName();
+      harness.inspectionExecutor.indexes.push({ name: 'name_1', key: { name: 1 } });
+
+      const result = await execute(harness, [later, createEmailIndex], {
+        prechecks: true,
+        postchecks: false,
+        idempotencyChecks: true,
+      });
+
+      expect(result.assertNotOk().nextActions?.[0]?.label).toBe(
+        'Only if the operations that this migration has already run can run again without harm: to have the index as email_1, drop users_email: the next run creates email_1',
+      );
+    });
+  });
 
   it('keeps the general message when the operation creates several indexes', async () => {
     const createName = createIndex('users', [{ field: 'name', direction: 1 }]);

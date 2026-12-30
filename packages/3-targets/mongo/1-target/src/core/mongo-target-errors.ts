@@ -52,11 +52,21 @@ export interface Advice {
   readonly nextActions: readonly NextAction[];
 }
 
-/** The step that ends most ways out, once `when` holds. The command stands in words, because whoever makes the step doesn't know the `--db` and `--config` of the run. */
-export function runCommandAgain(when: string): NextAction {
+/** `label` under a condition that comes before every other one it has. */
+export function onlyIf(condition: string | undefined, label: string): string {
+  return condition === undefined
+    ? label
+    : `${condition}: ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+}
+
+/** The step that ends most ways out, once `when` holds, and only if `condition` does. The command stands in words, because whoever makes the step doesn't know the `--db` and `--config` of the run. */
+export function runCommandAgain(when: string, condition?: string): NextAction {
   return {
     kind: 'user-choice',
-    label: `${when}, run the command again, with the same options, such as --db and --config`,
+    label: onlyIf(
+      condition,
+      `${when}, run the command again, with the same options, such as --db and --config`,
+    ),
   };
 }
 
@@ -101,10 +111,9 @@ export const EXTENSION_MIGRATION_TEXT =
 const ASK_FOR_RELEASE =
   'This migration belongs to an extension, so leave its files as they are, and ask the author of the extension for a release with a migration that goes around this one';
 
-/** For a migration an extension ships, which the application can neither change nor go around. */
-export const ASK_EXTENSION_AUTHOR: Advice = {
-  fix: `${ASK_FOR_RELEASE}. Install that release, run contract emit, and run the command again.`,
-  nextActions: [
+/** The steps for a migration an extension ships, which the application can neither change nor go around. The last one runs the command again, only if `condition` holds. */
+export function askExtensionAuthor(condition?: string): readonly NextAction[] {
+  return [
     { kind: 'user-choice', label: ASK_FOR_RELEASE },
     {
       kind: 'user-choice',
@@ -117,8 +126,13 @@ export const ASK_EXTENSION_AUTHOR: Advice = {
         'Once a release that goes around this migration is installed, write its new migration into your project',
       command: '{bin} contract emit',
     },
-    runCommandAgain('Once the new migration of the extension is in your project'),
-  ],
+    runCommandAgain('Once the new migration of the extension is in your project', condition),
+  ];
+}
+
+export const ASK_EXTENSION_AUTHOR: Advice = {
+  fix: `${ASK_FOR_RELEASE}. Install that release, run contract emit, and run the command again.`,
+  nextActions: askExtensionAuthor(),
 };
 
 export function mongoTargetError(

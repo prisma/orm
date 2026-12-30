@@ -2717,6 +2717,8 @@ The `why` names the operation and the check. When the check states the object it
 
 MongoDB cannot hold two indexes with the same keys and options, and cannot rename one. `db init` and `db update` usually see such an index when they plan, so this stop comes mostly from `db migrate`. For `db init`, go by [the part on `db init`](#a-mongodb-index-stops-db-init) below. The summary names the index the database has: `Operation index.posts.create(authorId_1) stopped: collection posts already has this index, under the name posts_author`.
 
+If the migration that stopped has already run an operation without a check, such as a `dropCollection`, running the command again repeats that operation. So before you do anything below, make sure that this does no harm.
+
 **If the `why` says that the `createIndex` call has the wrong name,** the contract already names the index `posts_author`, so keep the index. If [no database has applied](#whether-a-database-has-applied-a-migration) the migration, give the call that name in its `migration.ts`. If the `why` names a later `dropIndex` call that would drop the index, remove that call. Run each file you changed with `node`, and run the command again. If a database has applied the migration, leave its files as they are, and [go around it](#going-around-a-mongodb-migration-that-a-database-has-applied). An extension's migration can't be changed in your project: ask its author for a new version.
 
 **Otherwise, after `db update` or `db migrate`, drop the index** and run the command again, which creates `authorId_1`. This is right wherever the operation comes from, and also when another database has applied the migration. For a unique index, nothing refuses repeated values from the drop until the new index is built, so stop writes to the collection until then.
@@ -2727,6 +2729,8 @@ MongoDB cannot hold two indexes with the same keys and options, and cannot renam
 
 MongoDB creates this index itself, as `_id_`, and does not let anyone drop it.
 
+If the migration that stopped has already run an operation without a check, such as a `dropCollection`, running the command again repeats that operation. So before you do anything below, make sure that this does no harm.
+
 - **The contract has a second one.** Remove it from the contract source and run `contract emit`. After `db update` or `db init`, run the command again. After `db migrate`, [plan the stopped migration again](#planning-a-stopped-mongodb-migration-again), or [go around it](#going-around-a-mongodb-migration-that-a-database-has-applied) if a database has applied it or a later one.
 - **Only a `createIndex` call written by hand asks for it.** If [no database has applied](#whether-a-database-has-applied-a-migration) the migration, remove the call from its `migration.ts`, run the file with `node`, and run the command again. Otherwise go around it.
 - **The migration belongs to an extension.** Ask its author for a new version.
@@ -2734,6 +2738,8 @@ MongoDB creates this index itself, as `_id_`, and does not let anyone drop it.
 #### A MongoDB index exists with a collation that may be another one
 
 MongoDB fills in the collation fields that an index leaves out, and the check before a `createIndex` compares only the fields that are written. The index it finds can have another value than the usual one in a field that is left out, such as `strength: 2` where the migration writes only `locale`. MongoDB can then hold both indexes. The summary ends `has the same keys, and a collation that index exact does not say it differs from`.
+
+If the migration that stopped has already run an operation without a check, such as a `dropCollection`, running the command again repeats that operation. So before you do anything below, make sure that this does no harm.
 
 - **After `db init`,** keep the index, and go by [the part on `db init`](#a-mongodb-index-stops-db-init) below.
 - **After `db update` or `db migrate`, you need only the new index, and the contract doesn't have the other one.** Drop the other one and run the command again. For a unique index, nothing refuses repeated values from the drop until the new one is built, so stop writes to the collection until then.
