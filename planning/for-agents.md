@@ -15,7 +15,7 @@ generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:19:23Z" }
 
 **Halt lifted for three more, 2026-12-30:** prisma/orm#31646, #31648 and #31686 are updated and go through CodeRabbit and Steward, without merging. ceres-98 leads; #31648 is geronimo-11's.
 
-**Merging, 2026-12-30:** prisma/orm#31624 merged at 14:15 UTC, after Will approved it and allowed auto-merge. He allowed the last push to #31629. Each other merge still needs his word.
+**Merging, 2026-12-30:** Will: "you don't need to halt that. if it's approved, get it merged." What he has approved on GitHub gets auto-merge at once, in the agreed order, and without asking him again. The halt holds for everything that isn't approved and isn't named here. prisma/orm#31624 merged at 14:15 UTC.
 
 **Second exception, 2026-12-29:** Will allowed ceres-98 to update prisma/orm#31624 and put it through CodeRabbit and Steward, without merging it. #31646, #31648 and #31686 would follow, but Will hasn't lifted the halt for them. Steward passed eight checks at fa8767b858 on 2026-12-29 and escalated the ninth to an owner; Will has been asked to approve.
 
