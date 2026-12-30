@@ -427,11 +427,25 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
       const driver = open('pool', { batchSize: 1 });
 
       if (what !== 'a promise of the cursor') {
-        await expect(insert(driver)).rejects.toMatchObject({
+        const error: unknown = await insert(driver).catch((refused: unknown) => refused);
+        expect(error).toMatchObject({
           code: 'DRIVER.CURSOR_NOT_RETURNED',
-          message: expect.stringContaining('returned neither the cursor nor a result'),
-          fix: expect.stringContaining('return what'),
+          message:
+            'The pg client was given a cursor, and its query() returned neither the cursor nor a result. The statement may have run.',
+          why: 'Something that wraps the query() method of the pg client, such as a tracing library, does not return what pg returned.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: 'Check whether the statement has run before you run a write again.',
+            },
+            {
+              kind: 'edit-file',
+              label:
+                "Let the wrapper return what pg's query() returned, or create the Prisma client without the cursor option.",
+            },
+          ],
         });
+        expect(error).not.toHaveProperty('fix');
         expect(inserts).toBe(1);
         await insert(driver).catch(() => undefined);
         expect(inserts).toBe(2);

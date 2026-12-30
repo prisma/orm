@@ -1512,14 +1512,25 @@ function rethrowStatementError(client: PoolClient | Client): (error: unknown) =>
 }
 
 function cursorNotReturnedError(): DriverRuntimeError {
-  const fix =
-    "Let the wrapper return what pg's query() returned, or create the Prisma client without the cursor option.";
   return Object.assign(
     driverError(
       'DRIVER.CURSOR_NOT_RETURNED',
-      `The pg client was given a cursor, and its query() returned neither the cursor nor a result. Something that wraps query() does not return what pg returned. The statement may have run. ${fix}`,
+      'The pg client was given a cursor, and its query() returned neither the cursor nor a result. The statement may have run.',
     ),
-    { fix },
+    {
+      why: 'Something that wraps the query() method of the pg client, such as a tracing library, does not return what pg returned.',
+      nextActions: [
+        {
+          kind: 'user-choice' as const,
+          label: 'Check whether the statement has run before you run a write again.',
+        },
+        {
+          kind: 'edit-file' as const,
+          label:
+            "Let the wrapper return what pg's query() returned, or create the Prisma client without the cursor option.",
+        },
+      ],
+    },
   );
 }
 
