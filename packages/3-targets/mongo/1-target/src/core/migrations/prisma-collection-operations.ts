@@ -17,6 +17,7 @@ import {
   isPrismaCollection,
   isReservedCollectionName,
   PRISMA_COLLECTION_MARK,
+  RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
 import { migrationPlaceOf } from './mongo-ops-serializer';
 import { copyTargetOf, readPlanOperations } from './mongo-runner';
@@ -76,10 +77,12 @@ export async function ensureNoOperationOnPrismaCollections(
     'MIGRATION.CONTRACT_SPACE_VIOLATION',
     `Operation ${operation.id} is on collection "${collection}", in which Prisma keeps its own records in this database.`,
     {
-      why: `${place}The operation is for a collection of the project's own that had this name. In this database, ${
-        holdsPrismaRecords(collection)
-          ? 'the collection is one of those in which every release of Prisma 8 keeps its records'
-          : `a later release of Prisma has created the collection for itself, which the property "${PRISMA_COLLECTION_MARK}" in its validator shows`
+      why: `${place}The operation is for a collection of ${space === APP_SPACE_ID ? "the project's" : "the extension's"} own that had this name. In this database, ${
+        collection === RELEASE_CANDIDATE_COLLECTION_NAME
+          ? 'the collection is the one in which the release candidates of Prisma 8 kept its records'
+          : holdsPrismaRecords(collection)
+            ? 'the collection is one of those in which every release of Prisma 8 keeps its records'
+            : `a later release of Prisma has created the collection for itself, which the property "${PRISMA_COLLECTION_MARK}" in its validator shows`
       }. The operation would change Prisma's records. This command has changed none of the project's collections.`,
       ...(space === APP_SPACE_ID
         ? correctOrGoAround(

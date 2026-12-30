@@ -145,7 +145,7 @@ describe("collections of Prisma's names in a contract", () => {
     });
 
     const TIME_SERIES = { timeseries: { timeField: 'at' } } as const;
-    const MOVE_BY_HAND = `"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents of the project, move them by hand before you run a command with the new name, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say`;
+    const MOVE_BY_HAND = `"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents, move them by hand before you run a command with the new name, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say`;
 
     it.each([
       { from: 'the database', fromDatabase: true },
@@ -168,6 +168,17 @@ describe("collections of Prisma's names in a contract", () => {
       expect(whyOf(plan('prisma_locks', 'audit'))).toEqual([
         `${RESERVED} The contract is that of extension "audit", so only its author can change it. Ask the author of extension "audit" for a version that stores its documents in a collection of another name. Stop every write to "prisma_locks" until the application with that version is deployed, because a later write would create the old collection again. Once that version is installed, apply its migration with db update or db migrate, and not with db init, which refuses it because it only adds.`,
       ]);
+    });
+
+    it('is refused in an extension with the move by hand before the new version when it is a time-series collection', () => {
+      const [why] =
+        whyOf(
+          plan('prisma_locks', 'audit', null, true, contractWith('prisma_locks', TIME_SERIES)),
+        ) ?? [];
+
+      expect(why).toContain(
+        `"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents, move them by hand before you install that version, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say. Once that version is installed, apply its migration`,
+      );
     });
 
     it('sends an extension that takes one of the names of today to the earlier release', () => {
@@ -236,9 +247,10 @@ describe("collections of Prisma's names in a contract", () => {
           {
             kind: 'user-choice',
             label: expect.stringMatching(
-              /^Once there is such a version: If a database holds .* with the Prisma release the project used before/,
+              /^Once there is such a version, .* with the Prisma release the project used before/,
             ),
           },
+          { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
         ],
         meta: { spaceId: 'audit', collection: 'prisma_config' },
       });
@@ -252,23 +264,71 @@ describe("collections of Prisma's names in a contract", () => {
       expect(error).toMatchObject({
         code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
         why: RESERVED,
-        fix: 'If the contract source still maps a model to this collection, map it to another collection name, and run contract emit. Stop every write to "prisma_locks" until the application that uses the new name is deployed, because a later write would create the old collection again. Plan a migration that renames collection "prisma_locks", if the project has none yet, and apply it. The documents move with the collection. If the command was given an earlier contract as its destination, give it one that has the new name.',
         nextActions: [
-          { kind: 'edit-file' },
-          { kind: 'run-command', command: '{bin} contract emit' },
+          {
+            kind: 'edit-file',
+            label:
+              'If the contract source still stores a model in "prisma_locks", map every such model to one other collection name',
+          },
+          {
+            kind: 'run-command',
+            label:
+              'Once no model is stored in "prisma_locks" in the contract source, emit the contract. Add the --config of this command if it had one',
+            command: '{bin} contract emit',
+          },
           { kind: 'user-choice', label: expect.stringMatching(/^Stop every write/) },
+          {
+            kind: 'run-command',
+            label: expect.stringMatching(/^Once the emitted contract has the new name, plan/),
+            command: '{bin} migration plan --name <name>',
+          },
           {
             kind: 'user-choice',
             label: expect.stringMatching(
-              /^Once the emitted contract has the new name and nothing writes/,
+              /^Once that migration is planned and nothing writes .* with the same --db and --config/,
             ),
           },
-          { kind: 'user-choice' },
+          { kind: 'user-choice', label: expect.stringMatching(/^If the command was given/) },
           { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
         ],
       });
       expect(commands).toEqual([]);
     });
+
+    it.each(['prisma_signatures', '_prisma_migrations'])(
+      'gives the steps for %s, which holds records of Prisma',
+      async (collection) => {
+        const { error } = await refusalOf(collection, APP_SPACE_ID);
+
+        expect(error).toMatchObject({
+          code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+          why: expect.stringMatching(
+            /^Prisma keeps its own records in .* This command has changed none of the project's collections\.$/,
+          ),
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: expect.stringMatching(
+                /^If the contract a database is at maps a model .* with the Prisma release the project used before/,
+              ),
+            },
+            { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
+            { kind: 'edit-file', label: expect.stringMatching(/^If no database is at such/) },
+            {
+              kind: 'run-command',
+              label: expect.stringContaining(`Once no model is stored in "${collection}"`),
+              command: '{bin} contract emit',
+            },
+            {
+              kind: 'user-choice',
+              label: expect.stringContaining(
+                `db.getCollection("${collection}").renameCollection(<new name>)`,
+              ),
+            },
+          ],
+        });
+      },
+    );
 
     it('says to move the documents of a time-series collection by hand', async () => {
       const { error } = await refusalOf(
@@ -285,7 +345,7 @@ describe("collections of Prisma's names in a contract", () => {
           },
         ]),
       });
-      expect(JSON.stringify(error)).not.toContain('Plan a migration');
+      expect(JSON.stringify(error)).not.toContain('migration plan');
     });
 
     it('sends the user of an extension to its author', async () => {
@@ -293,21 +353,43 @@ describe("collections of Prisma's names in a contract", () => {
 
       expect(error).toMatchObject({
         why: `${RESERVED} The contract is that of extension "audit", so only its author can change it.`,
-        fix: 'Ask the author of extension "audit" for a version that stores its documents in a collection of another name. Install that version, and run contract emit. Stop every write to "prisma_locks" until the application with that version is deployed, because a later write would create the old collection again. Once that version is installed, apply its migration with db update or db migrate, and not with db init, which refuses it because it only adds.',
         nextActions: [
-          { kind: 'user-choice' },
+          { kind: 'user-choice', label: expect.stringMatching(/^Ask the author/) },
+          { kind: 'user-choice', label: expect.stringMatching(/^Stop every write/) },
           {
             kind: 'run-command',
-            label: 'Once that version is installed, write its new migration into your project',
+            label: expect.stringMatching(/^Once that version is installed/),
             command: '{bin} contract emit',
           },
-          { kind: 'user-choice', label: expect.stringMatching(/^Stop every write/) },
           {
             kind: 'user-choice',
             label: expect.stringMatching(
               /^Once its new migration is in your project and nothing writes to .* and not with db init/,
             ),
           },
+        ],
+      });
+    });
+
+    it('sends the user of an extension to move the documents of a time-series collection by hand before the new version is installed', async () => {
+      const { error } = await refusalOf(
+        'prisma_locks',
+        'audit',
+        contractWith('prisma_locks', { timeseries: { timeField: 'at' } }),
+      );
+
+      expect(error).toMatchObject({
+        nextActions: [
+          { kind: 'user-choice', label: expect.stringMatching(/^Ask the author/) },
+          { kind: 'user-choice', label: expect.stringMatching(/^Stop every write/) },
+          {
+            kind: 'user-choice',
+            label:
+              '"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents, move them by hand before you install that version',
+          },
+          { kind: 'run-command', command: '{bin} contract emit' },
+          { kind: 'user-choice', label: expect.stringMatching(/^Once its new migration/) },
+          { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
         ],
       });
     });

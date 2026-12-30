@@ -90,7 +90,7 @@ describe('Journey: MongoDB collection names that begin with prisma_', {
   describe('a collection that a later release added for Prisma', () => {
     /** A project at its contract, in a database to which a later release has added `prisma_later`. */
     async function setupLater(dataLoss: string) {
-      const { ctx, db } = await setup('locks');
+      const { ctx, db, storeIn } = await setup('locks');
       expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'first db update');
       await db.collection<{ _id: number; policies: object }>('prisma_config').insertOne({
         _id: 1,
@@ -109,7 +109,7 @@ describe('Journey: MongoDB collection names that begin with prisma_', {
         },
       });
       await db.collection<{ _id: number }>('prisma_later').insertOne({ _id: 1 });
-      return { ctx, db };
+      return { ctx, db, storeIn };
     }
 
     it.each(['data-loss-with-consent', 'data-loss-permitted'])(
@@ -128,6 +128,25 @@ describe('Journey: MongoDB collection names that begin with prisma_', {
           expect(run.stdout, what).not.toContain('prisma_later');
         }
         expect(await db.collection('prisma_later').countDocuments()).toBe(1);
+      },
+    );
+
+    it.each(['prisma_later', 'prisma_config'])(
+      'db sign and db verify report %s as missing when the contract declares it',
+      async (collection) => {
+        const { ctx, storeIn } = await setupLater('data-loss-with-consent');
+        await storeIn(collection);
+
+        const runs = {
+          sign: await runDbSign(ctx, ['--json']),
+          verify: await runDbVerify(ctx, ['--schema-only', '--json']),
+        };
+
+        for (const [what, run] of Object.entries(runs)) {
+          expect(run.exitCode, what).not.toBe(0);
+          expect(run.stdout, what).toContain(collection);
+          expect(run.stdout, what).toMatch(/missing/i);
+        }
       },
     );
   });

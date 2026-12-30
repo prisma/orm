@@ -95,10 +95,23 @@ describe('an operation on a collection a later release added for Prisma', () => 
     });
   });
 
+  it('names the release candidates as the reason for _prisma_migrations', async () => {
+    const { error } = await check([renameCollection('_prisma_migrations', 'app_migrations')], {
+      listed: [{ name: '_prisma_migrations', options: {} }],
+    });
+
+    expect(error).toMatchObject({
+      why: expect.stringContaining(
+        'In this database, the collection is the one in which the release candidates of Prisma 8 kept its records.',
+      ),
+    });
+  });
+
   it('is refused in an extension, whose author has to change it', async () => {
     const { error } = await check([indexLocks()], { space: 'audit' });
 
     expect(error).toMatchObject({
+      why: expect.stringContaining("The operation is for a collection of the extension's own"),
       fix: expect.stringContaining('Ask the author of the extension'),
       meta: { spaceId: 'audit' },
     });
