@@ -373,6 +373,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       code: 'MIGRATION.EXECUTION_FAILED',
       message:
         'Operation index.users.create(email_1) failed: the unique index email_1 cannot be built, because two documents in collection users hold the same value { email: "a" }',
+      why: 'A document without the field counts as holding null. The failed apply changed nothing.',
       meta: { operationId: 'index.users.create(email_1)', databaseUnchanged: true },
     });
   });
@@ -393,6 +394,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
 describe('MongoMigrationRunner, a stop at the first pending migration before anything changed', () => {
   const later = dropIndex('users', [{ field: 'name', direction: 1 }]);
   const refused = mongoError(13, 'Unauthorized', 'not authorized on shop to execute command');
+  const repeated = mongoError(11000, 'DuplicateKey');
   const unfinished = () => {
     const harness = makeHarness({
       ddlError: refused,
@@ -423,6 +425,7 @@ describe('MongoMigrationRunner, a stop at the first pending migration before any
     databases.flatMap((database) => [
       { ...database, stop: 'an unfinished index', harness: unfinished },
       { ...database, stop: 'a missing right', harness: () => makeHarness({ ddlError: refused }) },
+      { ...database, stop: 'repeated values', harness: () => makeHarness({ ddlError: repeated }) },
     ]),
   )(
     'warns first of an earlier stop, for $stop on a database $database',
@@ -1200,14 +1203,15 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       return harness;
     };
     /** Refuses the createIndex and no other command. */
-    const lackingRight = (harness: Harness) => {
+    const refusing = (error: Error, harness: Harness) => {
       const { executeDdl } = harness.deps;
       Object.assign(harness.deps, {
         executeDdl: (command: Parameters<typeof executeDdl>[0]) =>
-          command.kind === 'createIndex' ? Promise.reject(refusedRight) : executeDdl(command),
+          command.kind === 'createIndex' ? Promise.reject(error) : executeDdl(command),
       });
       return harness;
     };
+    const lackingRight = (harness: Harness) => refusing(refusedRight, harness);
 
     it.each([
       { stop: 'another name', harness: harnessWithOtherName, create: createEmailIndex, drops: 1 },
@@ -1233,6 +1237,12 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       {
         stop: 'no right',
         harness: () => lackingRight(makeHarness()),
+        create: createEmailIndex,
+        drops: 0,
+      },
+      {
+        stop: 'repeated values',
+        harness: () => refusing(mongoError(11000, 'DuplicateKey'), makeHarness()),
         create: createEmailIndex,
         drops: 0,
       },

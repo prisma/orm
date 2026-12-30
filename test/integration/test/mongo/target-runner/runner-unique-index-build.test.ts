@@ -1,10 +1,15 @@
 import { MongoCollection } from '@internal/mongo-contract';
 import { mongoTargetDescriptor } from '@internal/target-mongo/control';
+import type { NextAction } from '@internal/utils/structured-error';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { closedSchema, contract, useStatementsDatabase } from './runner-statements-fixtures';
 
 const live = useStatementsDatabase('runner_unique_index_build_test');
+
+function backfillSteps(steps: readonly NextAction[] | undefined): readonly string[] {
+  return (steps ?? []).flatMap(({ label }) => (label.includes('--backfill') ? [label] : []));
+}
 
 describe('MongoMigrationRunner, a new unique field on a collection with documents', () => {
   const users = (
@@ -57,11 +62,13 @@ describe('MongoMigrationRunner, a new unique field on a collection with document
         code: result.failure.code,
         message: result.failure.message,
         why: result.failure.why,
+        backfill: backfillSteps(result.failure.nextActions),
       }).toEqual({
         code: 'MIGRATION.EXECUTION_FAILED',
         message:
           'Operation index.users.create(code_1) failed: the unique index code_1 cannot be built, because two documents in collection users hold the same value { code: null }',
-        why: 'The documents that collide lack "code" or hold null in it, and a document without the field counts as holding null. Give each document its own value of the indexed fields, or remove the duplicates, then run the command again; operations that already ran are skipped. Under migration plan, --backfill User.code writes a slot to give each document its own value. The failed apply changed nothing.',
+        why: 'The documents that collide lack "code" or hold null in it, and a document without the field counts as holding null. The failed apply changed nothing.',
+        backfill: [expect.stringContaining('migration plan and --backfill User.code')],
       });
     },
     timeouts.spinUpMongoMemoryServer,
@@ -82,8 +89,9 @@ describe('MongoMigrationRunner, a new unique field on a collection with document
 
       if (result.ok) throw new Error('Expected the index build to fail');
       expect(result.failure.why).toBe(
-        'The documents that collide lack "code" or hold null in it, and a document without the field counts as holding null. Give each document its own value of the indexed fields, or remove the duplicates, then run the command again; operations that already ran are skipped. The failed apply changed nothing.',
+        'The documents that collide lack "code" or hold null in it, and a document without the field counts as holding null. The failed apply changed nothing.',
       );
+      expect(backfillSteps(result.failure.nextActions)).toEqual([]);
     },
     timeouts.spinUpMongoMemoryServer,
   );

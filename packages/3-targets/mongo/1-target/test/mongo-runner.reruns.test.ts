@@ -160,12 +160,6 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
       says: 'Change or remove the documents that would collide, then run the command again.',
     },
     {
-      stop: 'a unique index that cannot be built',
-      harness: { ddlError: mongoError(11000, 'DuplicateKey', { keyValue: { email: 'a' } }) },
-      operation: createIndex('orders', [{ field: 'email', direction: 1 }], { name: 'email_1' }),
-      says: 'Give each document its own value of the indexed fields, or remove the duplicates, then run the command again.',
-    },
-    {
       stop: 'a removed value that documents still hold',
       responses: [[{ _id: 1 }], [{ _id: 2 }], [{ documents: 2, documentId: 5 }]],
       operation: removeStoredValue({

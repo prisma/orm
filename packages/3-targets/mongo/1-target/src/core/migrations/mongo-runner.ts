@@ -154,6 +154,7 @@ import {
   createIndexRightSteps,
   idIndexSteps,
   otherNameSteps,
+  repeatedValuesSteps,
   unfinishedIndexSteps,
 } from './mongo-index-steps';
 import { deserializeMongoOps } from './mongo-ops-serializer';
@@ -2097,32 +2098,30 @@ function indexBuildFailure(
   command: CreateIndexCommand,
   error: object,
   backfill: (fields: readonly string[]) => readonly string[],
+  source: OperationSource,
   before: Ran,
 ): MongoMigrationRunnerResult {
   const reason = mongoErrorText(error);
   const duplicate = /dup key: (\{.*\})/.exec(reason)?.[1];
   const index = indexNameOf(command);
   const lacking = nullKeyFields(error);
-  const statements = backfill(lacking);
-  const why = [
+  const why = joinedSentences([
     lacking.length === 0
       ? 'A document without the field counts as holding null.'
       : `The documents that collide lack ${quotedList(lacking)} or hold null in ${lacking.length === 1 ? 'it' : 'them'}, and a document without the field counts as holding null.`,
-    rerunText(
-      'Give each document its own value of the indexed fields, or remove the duplicates, then run the command again',
-      before,
-    ),
-    ...(statements.length === 0
-      ? []
-      : [
-          `Under migration plan, ${statements.join(' ')} writes a slot to give each document its own value.`,
-        ]),
-  ].join(' ');
+    repeatedOperationsText(before),
+  ]);
   return runnerFailure(
     'MIGRATION.EXECUTION_FAILED',
     `Operation ${op.id} failed: the unique index ${index} cannot be built, because two documents in collection ${command.collection} hold the same value${duplicate === undefined ? '' : ` ${duplicate}`}`,
     {
-      why,
+      ...ifDefined('why', why),
+      ...repeatedValuesSteps({
+        source,
+        collection: command.collection,
+        statements: backfill(lacking),
+        rerunOnlyIf: rerunCondition(before),
+      }),
       meta: {
         operationId: op.id,
         mongoCode: MONGO_DUPLICATE_KEY,
@@ -3161,6 +3160,7 @@ export class MongoMigrationRunner {
         }
         if (!isDuplicateKeyError(error)) throw error;
         const inPlace = await this.collectionInPlace(command.collection);
+        progress.refusalBringsEveryStep = true;
         return indexBuildFailure(
           operation,
           command,
@@ -3173,6 +3173,7 @@ export class MongoMigrationRunner {
               new Map(),
               inPlace.rewrite,
             ).map(({ statement }) => `--backfill ${statement}`),
+          sourceOf({ space, dirName: migrationNameOf(migration) }),
           before,
         );
       }

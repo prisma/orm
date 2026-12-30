@@ -220,6 +220,32 @@ export function createIndexRightSteps(database: string, rerunOnlyIf?: string): A
   ]);
 }
 
+/** For a unique index that MongoDB can't build, because documents of `collection` hold the same value. `statements` are the `--backfill` flags that the planner accepts for the fields the documents lack. */
+export function repeatedValuesSteps(stop: {
+  readonly source: OperationSource;
+  readonly collection: string;
+  readonly statements: readonly string[];
+  readonly rerunOnlyIf?: string | undefined;
+}): Advice {
+  const { source, collection, statements, rerunOnlyIf } = stop;
+  const planned = `with migration plan and ${statements.join(' ')}, with the --config of this command if it had one, which writes a slot to give each document its own value`;
+  return adviceOfSteps([
+    choice(
+      `Give each document in collection ${collection} its own value of the indexed fields, or remove the documents that repeat one`,
+    ),
+    ...under(rerunOnlyIf, [runCommandAgain('Once no two documents hold the same value')]),
+    ...(statements.length === 0 || source === 'extensionMigration'
+      ? []
+      : [
+          choice(
+            source === 'appMigration'
+              ? `If no database has applied this migration or a later one, you can instead delete it, and plan it again ${planned}`
+              : `You can instead plan this change ${planned}`,
+          ),
+        ]),
+  ]);
+}
+
 const REPAIR_VALUES = choice(
   'If the build of the index failed because documents hold the same value, repair these documents',
 );

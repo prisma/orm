@@ -7,6 +7,7 @@ import {
   createIndexRightSteps,
   idIndexSteps,
   otherNameSteps,
+  repeatedValuesSteps,
   unfinishedIndexSteps,
 } from '../src/core/migrations/mongo-index-steps';
 import type { Advice } from '../src/core/mongo-target-errors';
@@ -305,6 +306,38 @@ describe('the steps for an index that is not finished', () => {
   });
 });
 
+describe('the steps for a unique index that repeated values keep from being built', () => {
+  const values =
+    'Give each document in collection users its own value of the indexed fields, or remove the documents that repeat one';
+  const again = runAgain('Once no two documents hold the same value');
+  const statements = ['--backfill User.code'];
+
+  it.each([
+    { source: 'extensionMigration', statements, steps: [values, again] },
+    { source: 'appMigration', statements: [], steps: [values, again] },
+    {
+      source: 'appMigration',
+      statements,
+      steps: [
+        values,
+        again,
+        'If no database has applied this migration or a later one, you can instead delete it, and plan it again with migration plan and --backfill User.code, with the --config of this command if it had one, which writes a slot to give each document its own value',
+      ],
+    },
+    {
+      source: 'contract',
+      statements,
+      steps: [
+        values,
+        again,
+        'You can instead plan this change with migration plan and --backfill User.code, with the --config of this command if it had one, which writes a slot to give each document its own value',
+      ],
+    },
+  ] as const)('fit for $source with $statements', ({ source, statements, steps }) => {
+    expect(labels(repeatedValuesSteps({ source, collection: 'users', statements }))).toEqual(steps);
+  });
+});
+
 describe('every step', () => {
   const contract = { source: 'contract', found: 'a', creates: 'b', unique: true } as const;
   const app = { ...contract, source: 'appMigration' } as const;
@@ -321,6 +354,7 @@ describe('every step', () => {
     collationSteps({ ...contract, ...collations }),
     collationSteps({ ...app, ...collations }),
     createIndexRightSteps('database shop'),
+    repeatedValuesSteps({ source: 'contract', collection: 'users', statements: [] }),
     unfinishedIndexSteps('gone', undefined),
     unfinishedIndexSteps('gone', 'database shop'),
     unfinishedIndexSteps('missingOnShards', undefined),
