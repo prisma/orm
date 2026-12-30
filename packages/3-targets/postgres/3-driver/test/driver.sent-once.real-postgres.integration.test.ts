@@ -75,6 +75,14 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
     for (const cleanup of cleanups.splice(0)) await cleanup();
   }
 
+  /** Runs once, when the test calls it or else before the drivers close, which wait for held connections. */
+  function atEnd(run: () => Promise<unknown>): () => Promise<unknown> {
+    let running: Promise<unknown> | undefined;
+    const once = () => (running ??= run());
+    cleanups.unshift(once);
+    return once;
+  }
+
   function open(
     kind: 'pool' | 'client',
     cursor: { batchSize: number } | { disabled: true },
@@ -135,12 +143,13 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
         { disabled: true },
       );
       const connection = await driver.acquireConnection();
+      const destroy = atEnd(() => connection.destroy());
       const starting = connection.beginTransaction().catch(() => undefined);
       const begins = () => query.mock.calls.filter(([sql]) => sql === 'BEGIN').length;
       for (let turn = 0; turn < 100 && begins() === 0; turn++) await undefined;
       expect(begins()).toBe(1);
 
-      await connection.destroy();
+      await destroy();
       await starting;
       await client.query(`INSERT INTO ${table} (value) VALUES ('kept')`);
 
@@ -173,12 +182,13 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
         async () => {
           const driver = open(kind, cursor, { query_timeout: 2 * QUERY_TIMEOUT_MILLIS });
           const connection = await driver.acquireConnection();
+          const release = atEnd(() => connection.release());
           const tx = await connection.beginTransaction();
           await holdTable();
 
           await expect(insert(tx, prepared)).rejects.toThrow(TIMED_OUT);
           await tx.rollback();
-          await connection.release();
+          await release();
 
           expect(await storedInTheEnd()).toEqual([]);
         },
@@ -212,6 +222,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
       async () => {
         const holder = new pg.Client({ connectionString: serverUrl });
         await holder.connect();
+        const free = atEnd(() => holder.end());
         await holder.query('SELECT pg_advisory_lock($1)', [process.pid]);
         const driver = open(kind, { batchSize: 1 }, { query_timeout: QUERY_TIMEOUT_MILLIS });
         const read: unknown[] = [];
@@ -222,8 +233,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
           })) {
             read.push(row.n);
             if (read.length === 2) {
-              const freed = sleep(3 * QUERY_TIMEOUT_MILLIS).then(() => holder.end());
-              cleanups.push(() => freed);
+              void sleep(3 * QUERY_TIMEOUT_MILLIS).then(free);
             }
           }
         })();
@@ -399,11 +409,15 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
     'when something wraps query() and returns %s',
     async (what, change) => {
       const query = pg.Client.prototype.query;
+      let inserts = 0;
       vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (
         this: pg.Client,
         first: unknown,
         ...rest: unknown[]
       ) {
+        const text =
+          typeof first === 'object' && first !== null && 'text' in first ? first.text : first;
+        if (String(text).startsWith('INSERT')) inserts++;
         const answer = Reflect.apply(query, this, [first, ...rest]);
         return typeof first === 'object' && first !== null && 'read' in first
           ? change(answer)
@@ -417,7 +431,10 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
           message: expect.stringContaining('returned neither the cursor nor a result'),
           fix: expect.stringContaining('return what'),
         });
+        expect(inserts).toBe(1);
         await insert(driver).catch(() => undefined);
+        expect(inserts).toBe(2);
+        expect(await storedInTheEnd()).toEqual([]);
       } else {
         expect(await insert(driver)).toEqual(['written']);
         await expect(
@@ -447,6 +464,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
       } as typeof query);
       const driver = open('pool', { batchSize: 1 });
       const connection = await driver.acquireConnection();
+      const release = atEnd(() => connection.release());
       const transaction = await connection.beginTransaction();
       const rows = transaction
         .query<{ value: string }>({
@@ -461,7 +479,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
         { done: false, value: { value: 'b' } },
         { done: true, value: undefined },
       ]);
-      await connection.release();
+      await release();
       expect(await stored()).toEqual(['a', 'b']);
     },
     timeouts.databaseOperation,
@@ -480,6 +498,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
         return undefined;
       };
       const connection = await driver.acquireConnection();
+      const release = atEnd(() => connection.release());
       const before = await session(connection);
       const transaction = await connection.beginTransaction();
       await insert(transaction);
@@ -500,7 +519,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
 
       await expect(transaction.rollback()).rejects.toMatchObject({ sqlState: '57014' });
       refusing.mockRestore();
-      await connection.release();
+      await release();
 
       expect(await session(driver)).not.toBe(before);
       expect(await insert(driver)).toEqual(['written']);

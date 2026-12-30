@@ -59,6 +59,18 @@ Here the work is a read, which the application knows is safe to run twice. For a
 
 **The PostgreSQL driver runs no more statements of a caller on a connection when the start or the end of an outermost transaction got no answer, or when the server refused its `ROLLBACK`.** It cannot tell whether the transaction is open. A later write could be reported as done and never be committed.
 
+```ts
+const db = postgres({ contract, pg: new pg.Client({ connectionString, query_timeout: 1_000 }) });
+
+await db.transaction(async (tx) => {
+  await tx.orm.public.User.create(alice);
+}); // rejects: the COMMIT was not answered within a second. Alice may be stored.
+
+await db.orm.public.User.create(bob); // rejects with DRIVER.NOT_CONNECTED, and is not sent
+```
+
+This client has only one connection, so the application creates a new one. With a pool, the driver takes another connection for Bob.
+
 What to use instead:
 
 - **A pooled driver checks an idle connection before it uses it.** It confirms that a pooled connection which sat idle is alive before it sends a caller's statement on it. The pooled Postgres driver does this itself, on a connection idle for a second or more. The MySQL and MariaDB drivers do it through their connector, which checks a connection idle for over 500 ms by default.

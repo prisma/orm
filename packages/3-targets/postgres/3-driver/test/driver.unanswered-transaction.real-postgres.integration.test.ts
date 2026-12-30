@@ -75,6 +75,14 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
     await admin?.end();
   }, timeouts.databaseOperation);
 
+  /** Runs once, when the test calls it or else before the driver closes, which waits for held connections. */
+  function atEnd(run: () => Promise<unknown>): () => Promise<unknown> {
+    let running: Promise<unknown> | undefined;
+    const once = () => (running ??= run());
+    cleanups.push(once);
+    return once;
+  }
+
   /** The server's URL through a proxy that holds back the first message with `text` for longer than `query_timeout`. */
   async function holdingBack(text: string): Promise<string> {
     const url = new URL(serverUrl);
@@ -251,6 +259,7 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
     async (end) => {
       const driver = await openPool('no message is held back');
       const connection = await driver.acquireConnection();
+      const release = atEnd(() => connection.release());
       const tx = await connection.beginTransaction();
       await expect(tx.execute({ sql: SLOW })).rejects.toThrow(TIMED_OUT);
       await expect(tx[end]()).rejects.toThrow(TIMED_OUT);
@@ -258,7 +267,7 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       const refused = { code: 'DRIVER.NOT_CONNECTED' };
       await expect(write(connection, 'refused')).rejects.toMatchObject(refused);
       await expect(tx.rollback()).rejects.toMatchObject(refused);
-      await connection.release();
+      await release();
       await write(driver, 'later');
 
       expect(await stored()).toEqual(['later']);
@@ -272,6 +281,7 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
     async () => {
       const driver = await openPool('no message is held back');
       const connection = await driver.acquireConnection();
+      const release = atEnd(() => connection.release());
       const tx = await connection.beginTransaction();
       const savepoint = await tx.savepoint('sp_1');
       await write(savepoint, 'to be undone');
@@ -279,7 +289,7 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       await expect(savepoint.rollback()).rejects.toThrow(TIMED_OUT);
 
       await expect(tx.commit()).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
-      await connection.release();
+      await release();
       await write(driver, 'later');
 
       expect(await stored()).toEqual(['later']);
@@ -301,6 +311,7 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
         await client.end();
       });
       const connection = await driver.acquireConnection();
+      const release = atEnd(() => connection.release());
       const tx = await connection.beginTransaction();
       await expect(
         tx.execute({ sql: `SELECT pg_sleep(${(5 * QUERY_TIMEOUT_MILLIS) / 1000})` }),
@@ -311,7 +322,7 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       });
       await rolledBack;
       await waiting;
-      await connection.release();
+      await release();
 
       await sleep(4 * QUERY_TIMEOUT_MILLIS);
       await noOpenTransaction();
