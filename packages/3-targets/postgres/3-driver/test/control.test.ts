@@ -142,6 +142,19 @@ describe('@internal/driver-postgres control', () => {
     await expect(driver.query('select 1')).rejects.toBe(cause);
   });
 
+  it('leaves the error of a query_timeout to the commands, which wrap it', async () => {
+    const cause = new Error('Query read timeout');
+    const driver = new PostgresControlDriver({
+      on: () => undefined,
+      query: vi.fn(async () => {
+        throw cause;
+      }),
+    } as unknown as Client);
+
+    await expect(driver.query('select 1')).rejects.toBe(cause);
+    expect(cause).not.toHaveProperty('code');
+  });
+
   describe('a connection given as { url, password }', () => {
     async function configsOf(...connections: unknown[]) {
       const configs: Array<{ readonly password?: unknown }> = [];

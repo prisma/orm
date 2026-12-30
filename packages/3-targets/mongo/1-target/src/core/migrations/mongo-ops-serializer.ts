@@ -1,5 +1,10 @@
 import type { PlanMeta } from '@internal/contract/types';
-import type { MigrationRunnerPerSpaceOptions } from '@internal/framework-components/control';
+import { decodeBsonValues } from '@internal/family-mongo/migration';
+import {
+  APP_SPACE_ID,
+  isPrismaContractSpace,
+  type MigrationRunnerPerSpaceOptions,
+} from '@internal/framework-components/control';
 import {
   type AnyMongoDdlCommand,
   type AnyMongoInspectionCommand,
@@ -48,11 +53,22 @@ import {
   RawUpdateManyCommand,
   RawUpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
+import { bsonClassTag } from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
+import {
+  isStructuredError,
+  type NextAction,
+  type StructuredError,
+} from '@internal/utils/structured-error';
 import { type } from 'arktype';
-import { mongoTargetError } from '../mongo-target-errors';
+import * as bson from 'bson';
+import {
+  type Advice,
+  ASK_EXTENSION_AUTHOR,
+  correctOrGoAround,
+  mongoTargetError,
+} from '../mongo-target-errors';
 
 const IndexKeyDirection = type('1 | -1 | "text" | "2dsphere" | "2d" | "hashed"');
 const IndexKeyJson = type({ '+': 'reject', field: 'string', direction: IndexKeyDirection });
@@ -507,6 +523,15 @@ function validate<T>(schema: { assert: (data: unknown) => T }, data: unknown, co
   }
 }
 
+function isBsonInstance(value: object): boolean {
+  return (
+    bsonClassTag(value) !== undefined ||
+    value instanceof Date ||
+    value instanceof RegExp ||
+    value instanceof Uint8Array
+  );
+}
+
 /**
  * Strip `undefined`-valued properties before they reach arktype's optional-key
  * assertions.
@@ -520,10 +545,8 @@ function validate<T>(schema: { assert: (data: unknown) => T }, data: unknown, co
  * recovers the JSON-round-tripped shape (undefined keys absent) without
  * forcing every caller to round-trip.
  *
- * Returns the original value reference whenever no change is needed.
- * That preserves prototype-bound payload values such as BSON wrappers
- * (`ObjectId`, `Decimal128`, `Binary`, …) which embed no `undefined`
- * own-enumerable properties and therefore never trigger a rebuild.
+ * Returns the original value reference whenever no change is needed, and
+ * for a BSON value (`ObjectId`, `Decimal128`, `Binary`, a date, …) always.
  * Top-level op IRs (class instances with `undefined` optional fields)
  * still get flattened to plain records as required by arktype.
  */
@@ -537,25 +560,20 @@ function stripUndefinedDeep(value: unknown): SerializedSlot {
     });
     return changed ? next : value;
   }
-  if (value === null || typeof value !== 'object') {
+  if (value === null || typeof value !== 'object' || isBsonInstance(value)) {
     return blindCast<SerializedSlot, 'primitive serialized values are valid operation JSON slots'>(
       value,
     );
   }
   const entries = Object.entries(value);
-  const out: Record<string, unknown> = {};
-  let changed = false;
-  for (const [key, val] of entries) {
-    if (val === undefined) {
-      changed = true;
-      continue;
-    }
-    const stripped = stripUndefinedDeep(val);
-    if (stripped !== val) changed = true;
-    out[key] = stripped;
-  }
+  const kept = entries.flatMap(([key, entry]) =>
+    entry === undefined ? [] : [[key, stripUndefinedDeep(entry)] as const],
+  );
+  const changed =
+    kept.length !== entries.length ||
+    kept.some(([key, entry]) => entry !== Reflect.get(value, key));
   return changed
-    ? out
+    ? Object.fromEntries(kept)
     : blindCast<SerializedSlot, 'object serialized values are valid operation JSON slots'>(value);
 }
 
@@ -932,10 +950,8 @@ function deserializeDmlOp(json: unknown): MongoDmlOperation {
 }
 
 export function deserializeMongoOp(json: unknown): AnyMongoMigrationOperation {
-  if (isDmlOperationJson(json)) {
-    return deserializeDmlOp(json);
-  }
-  return deserializeDdlOp(json);
+  const operation = decodeBsonValues(json, bson);
+  return isDmlOperationJson(operation) ? deserializeDmlOp(operation) : deserializeDdlOp(operation);
 }
 
 /** Which migrations the operations being read belong to, in order, so a refusal can name one. */
@@ -967,6 +983,38 @@ function operationIdOf(operation: unknown): string | undefined {
   return typeof id === 'string' ? id : undefined;
 }
 
+const RESTORE_OPS = 'If ops.json was edited by hand, restore it from version control';
+const UPGRADE_PRISMA =
+  'If a newer release of Prisma wrote this migration, upgrade Prisma to that release or a later one';
+const CHANGE_OPERATION =
+  'change the operation so that it holds only the fields the format defines, if the file builds it';
+
+function adviceOnRefusal(ofExtension: boolean): Advice {
+  const others: readonly NextAction[] = [
+    { kind: 'user-choice', label: RESTORE_OPS },
+    { kind: 'user-choice', label: UPGRADE_PRISMA },
+  ];
+  if (ofExtension) {
+    return {
+      fix: `${RESTORE_OPS}. ${UPGRADE_PRISMA}. Otherwise: ${ASK_EXTENSION_AUTHOR.fix}`,
+      nextActions: [...others, ...ASK_EXTENSION_AUTHOR.nextActions],
+    };
+  }
+  const correct = correctOrGoAround('MIGRATION.INVALID_OPERATION_ENTRY', CHANGE_OPERATION);
+  return {
+    fix: `${RESTORE_OPS}. ${UPGRADE_PRISMA}. Otherwise: ${correct.fix} If no migration.ts builds the operation, Prisma wrote one it cannot read, which is a bug in Prisma: please report it with the operation.`,
+    nextActions: [
+      ...others,
+      ...correct.nextActions,
+      {
+        kind: 'user-choice',
+        label:
+          'If no migration.ts builds the operation, Prisma wrote one it cannot read, which is a bug in Prisma: report it with the operation',
+      },
+    ],
+  };
+}
+
 function refusalOfOperation(
   error: StructuredError,
   operation: unknown,
@@ -982,9 +1030,11 @@ function refusalOfOperation(
       ? ''
       : `In migration "${migration}"${location?.space === undefined ? '' : ` of space "${location.space}"`}: `;
   const { at: _place, ...innerMeta } = error.meta ?? {};
+  const space = location?.space ?? APP_SPACE_ID;
+  const ofExtension = space !== APP_SPACE_ID && !isPrismaContractSpace(space);
   return mongoTargetError('MIGRATION.INVALID_OPERATION_ENTRY', error.message, {
     why: `${inMigration}Operation ${position}${named} is not in a format this release of Prisma reads: ${path === '' ? '' : `at ${path}: `}${error.message}.`,
-    fix: "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines, and emit the migration again. If ops.json was edited by hand, restore it from version control. Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation.",
+    ...adviceOnRefusal(ofExtension),
     meta: {
       ...innerMeta,
       index: position,
