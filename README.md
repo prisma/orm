@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 14:15 UTC. Work is halted since 28 December, except on [#31621](https://github.com/prisma/orm/pull/31621) and [#31629](https://github.com/prisma/orm/pull/31629).
+Updated 2026-12-30 14:20 UTC. Work is halted since 28 December, except on [#31621](https://github.com/prisma/orm/pull/31621) and [#31629](https://github.com/prisma/orm/pull/31629).
 
 **[Needs you](#what-needs-you):** 19 pull requests to approve, and 4 other things.
 
@@ -120,7 +120,7 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type, and MongoDB gets a UUID type | Its last fix waits for one message from you in the chat "reader-ids: implement": Make [#31629](https://github.com/prisma/orm/pull/31629) a draft, push the two local commits to wmadden-electric/mongo-reader-ids, and mark it ready again |
+| [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type, and MongoDB gets a UUID type | Its last fix waits for one message from you in the chat "reader-ids: implement": Make [#31629](https://github.com/prisma/orm/pull/31629) a draft, merge main into it, push your local commits to wmadden-electric/mongo-reader-ids without force, and mark it ready again |
 | [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Takes in [#31621](https://github.com/prisma/orm/pull/31621) first, then it is ready for you |
 | [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | Waits for your answer about nested transactions, see above |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Passed my check. Waits for [#31624](https://github.com/prisma/orm/pull/31624) to merge |
