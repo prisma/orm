@@ -309,7 +309,9 @@ describe('dropOfRenamedCollection', () => {
       expect(stop?.message).toContain('which may hold the documents of collection b');
       expect((stop?.why ?? '').split('\n')).toEqual([
         expect.stringMatching(/^Prisma could not count the documents .* one of two causes:$/),
-        expect.stringMatching(/^1\. A migration or a script filled b on purpose\. .*as a\.$/),
+        expect.stringMatching(
+          /^1\. A migration or a script filled b on purpose\. .*as the collection it was copied from\.$/,
+        ),
         expect.stringMatching(
           /^2\. An earlier db migrate .* a holds the only copy of those .* b\.$/,
         ),
@@ -328,7 +330,7 @@ describe('dropOfRenamedCollection', () => {
         /^Only if b was filled on purpose, and a pending migration reads or changes a before the drop, don't rename a, /,
       );
       expect(steps[3]).toMatch(
-        /^Only if b was filled on purpose, no pending migration reads .*: stop the application's writes to a, and keep them stopped until the run has finished\. Then compare the two, and bring into b what changed in a after the copy, .*\. Then rename a to an unused name, and run the command again, which then drops nothing\. Don't run db update while /,
+        /^Only if b was filled on purpose, no pending migration reads .*: stop the application's writes to a and .*, and keep them stopped until the run has finished\. Then compare b .*\. Then rename a to an unused name, and run the command again, which then drops nothing\. Don't run db update while /,
       );
       expect(steps[4]).toMatch(
         /^If an earlier run renamed the real b.* follow "mongo-recorded-migrations"/,
@@ -392,20 +394,35 @@ describe('dropOfRenamedCollection', () => {
     expect(stop?.why).not.toContain('the database has no b');
   });
 
-  it('compares a collection that a later rename leads to the freed name with the one it was copied from', async () => {
-    const stop = await stopOn([[DROP], [RENAME], [renameCollection('c', 'b')]], {
-      a: MANAGED,
-      b: MANAGED,
-      c: BARE,
-    });
+  it.each<[string, readonly (readonly AnyMongoMigrationOperation[])[], string, readonly string[]]>([
+    ['the only one', [[DROP], [RENAME]], 'b', []],
+    ['one before it', [[renameCollection('x', 'b')], [DROP], [RENAME]], 'x', []],
+    ['one after it', [[DROP], [RENAME], [renameCollection('c', 'b')]], 'c', ['b']],
+  ])(
+    'compares a collection filled on purpose with the one it was copied from, when its rename is %s',
+    async (_name, migrations, made, managed) => {
+      const stop = await stopOn(migrations, {
+        a: MANAGED,
+        ...Object.fromEntries(managed.map((name) => [name, MANAGED])),
+        [made]: BARE,
+      });
 
-    expect(stop?.why).toContain(
-      'filled c on purpose. Then it holds about as many documents as the collection it was copied from.',
-    );
-    expect(stepsOf(stop)[3]).toMatch(
-      /^Only if c was filled on purpose, .*: stop the application's writes to a and the collection that c was copied from, .*\. Then compare c with the collection it was copied from, which need not be a, and bring into c what changed there after the copy, .* If you don't know which collection that is, or a difference is unclear, stop here\. Then rename a to an unused name, /,
-    );
-  });
+      expect(stop?.why).toContain(
+        `filled ${made} on purpose. Then it holds about as many documents as the collection it was copied from.`,
+      );
+      const step = stepsOf(stop)[3];
+      expect(step).toContain(`Only if ${made} was filled on purpose, `);
+      expect(step).toContain(
+        `stop the application's writes to a and the collection that ${made} was copied from, `,
+      );
+      expect(step).toContain(
+        `Then compare ${made} with the collection it was copied from, which is often a, and bring into ${made} what changed there after the copy, `,
+      );
+      expect(step).toContain(
+        "If you don't know which collection that is, or a difference is unclear, stop here. Then rename a to an unused name, ",
+      );
+    },
+  );
 
   it('answers at once for many renames back and forth', async () => {
     const backAndForth = Array.from({ length: 40 }, () => [
