@@ -170,6 +170,14 @@ describe("collections of Prisma's names in a contract", () => {
       ]);
     });
 
+    it('sends an extension that takes one of the names of today to the earlier release', () => {
+      const [why] = whyOf(plan('prisma_config', 'audit')) ?? [];
+
+      expect(why).toContain('Ask the author of extension "audit"');
+      expect(why).toContain('with the Prisma release the project used before');
+      expect(why).not.toContain('db update or db migrate');
+    });
+
     it.each(['prisma_swap_users', 'prismatic', 'Prisma_locks'])('%s is a project name', (name) => {
       expect(plan(name, 'app').kind).toBe('success');
     });
@@ -223,8 +231,18 @@ describe("collections of Prisma's names in a contract", () => {
 
       expect(error).toMatchObject({
         code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+        nextActions: [
+          { kind: 'user-choice', label: expect.stringMatching(/^Ask the author/) },
+          {
+            kind: 'user-choice',
+            label: expect.stringMatching(
+              /^Once there is such a version: If a database holds .* with the Prisma release the project used before/,
+            ),
+          },
+        ],
         meta: { spaceId: 'audit', collection: 'prisma_config' },
       });
+      expect(JSON.stringify(error)).not.toContain('db update or db migrate');
       expect(commands).toEqual([]);
     });
 

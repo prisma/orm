@@ -63,7 +63,9 @@ interface ReservedCollectionUse {
 export function reservedCollectionWhy(name: string, use: ReservedCollectionUse): string {
   const { mappedBefore, spaceId } = use;
   if (spaceId !== APP_SPACE_ID) {
-    return `${holdsPrismaRecords(name) ? RECORDS_RESERVED : PREFIX_RESERVED} ${extensionText(spaceId)} ${askAuthor(spaceId)}. ${stopWrites(name, 'with that version')}. ${APPLY_EXTENSION}.`;
+    return holdsPrismaRecords(name)
+      ? `${RECORDS_RESERVED} ${extensionText(spaceId)} ${askAuthor(spaceId)}. ${applyWithEarlierRelease(name)}.`
+      : `${PREFIX_RESERVED} ${extensionText(spaceId)} ${askAuthor(spaceId)}. ${stopWrites(name, 'with that version')}. ${APPLY_EXTENSION}.`;
   }
   if (!holdsPrismaRecords(name)) return prefixWhy(name, use);
   const throughMigration = `rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, and not by hand, which would leave the contract signature at a collection that no longer exists; a database that records no contract signature for the contract space whose model maps to it may have it renamed by hand`;
@@ -97,6 +99,11 @@ function askAuthor(spaceId: string): string {
 const APPLY_EXTENSION =
   'Once that version is installed, apply its migration with db update or db migrate, and not with db init, which refuses it because it only adds';
 
+/** This release refuses every operation of an extension on the collections that hold Prisma's records, so it cannot run the migration that moves the extension's documents out of one. */
+function applyWithEarlierRelease(name: string): string {
+  return `If a database holds the extension's documents in "${name}", apply the migration of that version with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, because this release refuses it`;
+}
+
 /** `application` tells the application that has to be deployed before writes go on. */
 function stopWrites(name: string, application: string): string {
   return `Stop every write to "${name}" until the application ${application} is deployed, because a later write would create the old collection again`;
@@ -118,9 +125,20 @@ export function reservedCollectionRefusal(
 ): { readonly why: string } & Partial<Advice> {
   if (spaceId !== APP_SPACE_ID) {
     const ask = askAuthor(spaceId);
+    if (holdsPrismaRecords(name)) {
+      const apply = applyWithEarlierRelease(name);
+      return {
+        why: `${RECORDS_RESERVED} ${extensionText(spaceId)}`,
+        fix: `${ask}. ${apply}.`,
+        nextActions: [
+          { kind: 'user-choice', label: ask },
+          { kind: 'user-choice', label: `Once there is such a version: ${apply}` },
+        ],
+      };
+    }
     const stop = stopWrites(name, 'with that version');
     return {
-      why: `${holdsPrismaRecords(name) ? RECORDS_RESERVED : PREFIX_RESERVED} ${extensionText(spaceId)}`,
+      why: `${PREFIX_RESERVED} ${extensionText(spaceId)}`,
       fix: `${ask}. Install that version, and run contract emit. ${stop}. ${APPLY_EXTENSION}.`,
       nextActions: [
         { kind: 'user-choice', label: ask },
