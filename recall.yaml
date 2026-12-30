@@ -36,9 +36,16 @@ governing_types:
       - docs/architecture docs/adrs/**
       - docs/design/subjects/**
     gives_reasons: true
-  # Pages from before this structure. No new page gets this type.
+  # The design docs from before this structure. The design in them moves to the pages of their subjects.
+  Design Doc:
+    first_line: "This page is binding as the design of its subject. A detail of the code in it can be out of date. If the product differs from the design, one of the two is wrong: find out which before you change either."
+    at:
+      - docs/architecture docs/subsystems/**
+      - docs/Architecture Overview.md
+      - docs/design/10-domains/**
+  # Other pages from before this structure. No new page gets this type.
   Undivided Page:
-    first_line: "This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it."
+    first_line: "The rules on this page are binding. Its steps and its descriptions of the code are not."
 
 # Pages that aren't binding. None of them stands in docs/design/.
 other_types:
@@ -214,7 +221,6 @@ not_in_model:
   - "docs/architecture docs/adrs/ADR 215 - Runtime middleware lifecycle beforeExecute before encodeParams.md"
   - "docs/architecture docs/adrs/ADR 216 - CLI telemetry installation ID is a stored random UUID not a system fingerprint.md"
   - "docs/architecture docs/adrs/ADR 217 - CLI telemetry runs in a detached subprocess spawned at command start.md"
-  - "docs/architecture docs/adrs/ADR 218 - Refs with paired contract snapshots and universal graph-node invariant.md"
   - "docs/architecture docs/adrs/ADR 219 - Database driver coupling - framework owns user-facing types and driver is a single-major peer dependency.md"
   - "docs/architecture docs/adrs/ADR 221 - Contract IR two planes with uniform entity coordinate and pack-contributed entity kinds.md"
   - "docs/architecture docs/adrs/ADR 222 - Version support policy.md"
@@ -275,7 +281,6 @@ not_in_model:
   - "docs/architecture docs/adrs/ADR 278 - Each database's packages live in one folder.md"
   - "docs/architecture docs/adrs/ADR 279 - Convenience types choose an explicit type from their arguments.md"
   - "docs/architecture docs/adrs/ADR 286 - Prisma 8 does not fully manage native Postgres enums.md"
-  - "docs/architecture docs/adrs/ADR 287 - Prisma 8 has no db push to production.md"
   - "docs/architecture docs/adrs/ADR 289 - Prisma 8 has no $extends client extensions.md"
   - "docs/architecture docs/adrs/ADR 291 - Prisma 8 has no $on events.md"
   - "docs/architecture docs/adrs/ADR 293 - Validations, soft delete and lifecycle hooks are not in the core.md"
@@ -290,7 +295,6 @@ not_in_model:
   - "docs/architecture docs/adrs/ADR 304 - Prisma 8 has no automatic batching.md"
   - "docs/architecture docs/adrs/ADR 305 - Prisma 8 has no P2002-style error codes.md"
   - "docs/architecture docs/adrs/ADR 306 - One plain-data definition and one builder per family.md"
-  - "docs/architecture docs/adrs/ADR 307 - No recovery resets or drops a database.md"
   - "docs/architecture docs/adrs/ADR 308 - Community packages are named prisma-orm-name.md"
   - "docs/architecture docs/adrs/ADR 309 - Value objects are storage entities, and a discriminator column names a value set.md"
   - "docs/architecture docs/adrs/ADR 310 - Each generated identifier has a type alias for its column.md"
@@ -303,7 +307,6 @@ not_in_model:
   - "docs/architecture docs/adrs/ADR 317 - MongoDB indexes carry their names.md"
   - "docs/architecture docs/adrs/ADR 318 - MongoDB prepared statements.md"
   - "docs/architecture docs/adrs/ADR 319 - Prisma 8 never derives a back-reference.md"
-  - "docs/architecture docs/adrs/ADR 320 - Databases record a change policy and a data protection policy.md"
   - "docs/architecture docs/adrs/ADR 321 - An extension in the unbound namespace is found through the search_path, never in Prisma's schema.md"
   - "docs/architecture docs/adrs/ADR 322 - Each target declares the scalar convenience types over its own explicit types.md"
   - "docs/architecture docs/adrs/ADR 323 - Prisma 8 is not a package manager and does not second-guess one.md"
@@ -312,14 +315,12 @@ not_in_model:
   - "docs/architecture docs/adrs/ADR 325 - MariaDB is its own target that extends the MySQL target.md"
   - "docs/architecture docs/adrs/ADR 325 - init gets everything about a database from its facade.md"
   - "docs/architecture docs/adrs/ADR 326 - A nested transaction is a savepoint.md"
-  - "docs/architecture docs/adrs/ADR 327 - db migrate advances the db ref when the connection comes from the config.md"
   - "docs/architecture docs/adrs/ADR 328 - A library integration uses only published entrypoints and its models live in the application contract.md"
   - "docs/architecture docs/adrs/ADR 329 - An application lists the platform packages and our packages name each other as peers.md"
   - "docs/architecture docs/adrs/ADR 330 - A maturity level is written in a package's version and an API's name.md"
   - "docs/architecture docs/adrs/ADR 331 - Stored files carry a format version, and a reader refuses one it does not know.md"
   - "docs/architecture docs/adrs/ADR 332 - A hash covers what a contract means, by rules that do not change within a major.md"
   - "docs/architecture docs/adrs/ADR 333 - The runtime's contract signature check only warns.md"
-  - "docs/architecture docs/adrs/ADR 334 - A person changes the policies a ref declares by hand or with migration ref policy.md"
   - "docs/architecture docs/adrs/ADR 335 - A contract lists the capabilities it requires.md"
   - "docs/architecture docs/adrs/ADR 336 - CI finds breaking and accidental API changes against the last release.md"
   - "docs/architecture docs/adrs/ADR 337 - A SQL driver does not resend a statement after its connection fails.md"
@@ -328,20 +329,15 @@ not_in_model:
   - "docs/architecture docs/adrs/ADR 340 - The client logs to the console when given no log.md"
   - "docs/architecture docs/adrs/ADR 341 - A set of values that may grow is open, and its type says so.md"
   - "docs/architecture docs/adrs/ADR 342 - A name we add never hides or breaks a name a user or an extension chose.md"
-  - "docs/architecture docs/adrs/ADR 343 - db init and db update advance the db ref by the rule db migrate follows.md"
   - "docs/architecture docs/adrs/ADR 344 - Storing contracts in the database is a family capability that a project setting controls.md"
   - "docs/architecture docs/adrs/ADR 345 - A package publishes what someone outside it uses, and only a facade passes on another package's names.md"
   - "docs/architecture docs/adrs/ADR 346 - A PSL contract is every file its config's glob matches that opts in.md"
   - "docs/architecture docs/adrs/ADR 347 - An aggregate's result type is contributed per operation and input.md"
   - "docs/architecture docs/adrs/ADR 348 - Migration intent is stated on the command line, not in the contract.md"
-  - "docs/architecture docs/adrs/ADR 349 - A dry run takes exactly the inputs of the run it previews.md"
-  - "docs/architecture docs/adrs/ADR 350 - A person changes the invariants a ref requires with migration ref invariant, and a promotion keeps both refs' invariants.md"
   - "docs/architecture docs/adrs/ADR 351 - A filter value that is undefined is refused.md"
   - "docs/architecture docs/adrs/ADR 352 - init writes the package manager settings its packages need.md"
   - "docs/architecture docs/adrs/ADR 353 - A variant model's collection is its base narrowed to the variant.md"
   - "docs/architecture docs/adrs/ADR 362 - A SQL codec that never waits is used without a promise.md"
-  - "docs/architecture docs/adrs/ADR 364 - Prisma ORM does not use a shadow database.md"
-  - "docs/architecture docs/adrs/ADR 365 - The CLI and Prisma ORM provide no preflight service.md"
   - "docs/architecture docs/subsystems/1. Data Contract.md"
   - "docs/architecture docs/subsystems/10. MongoDB Family.md"
   - "docs/architecture docs/subsystems/2. Contract Emitter & Types.md"
@@ -362,9 +358,7 @@ not_in_model:
   - "docs/design/purpose.md"
   - "docs/design/subjects/command-line.md"
   - "docs/design/subjects/command-line/telemetry.md"
-  - "docs/design/subjects/declined-features.md"
   - "docs/design/subjects/errors.md"
-  - "docs/design/subjects/migrations.md"
   - "docs/design/subjects/migrations/drawing-the-graph.md"
   - "docs/design/subjects/packages-and-layering.md"
   - "docs/design/subjects/supported-platforms.md"

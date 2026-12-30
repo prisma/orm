@@ -381,7 +381,7 @@ A plan describes one MongoDB command here, instead of one SQL statement ([Querie
 - [ADR 353: A variant model's collection is its base narrowed to the variant](../../architecture%20docs/adrs/ADR%20353%20-%20A%20variant%20model%27s%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)
 - [ADR 359: The MongoDB ORM does not retry an upsert after a duplicate key](../../architecture%20docs/adrs/ADR%20359%20-%20The%20MongoDB%20ORM%20does%20not%20retry%20an%20upsert%20after%20a%20duplicate%20key.md)
 
-**Undivided Page**
+**Design Doc**
 
 - [Query Lanes](../../architecture%20docs/subsystems/3.%20Query%20Lanes.md): Decides what a query lane may do: it builds plans, runs nothing, and leaves differences between databases to the adapter. Also decides which query methods need a capability, and what a new lane has to keep to. Explains the SQL query builder, raw SQL, the ORM client and how a plan is run. Many examples show an API that no longer exists.
 

@@ -162,7 +162,7 @@ MongoDB can use transactions for changes to data, if it runs as a replica set or
 
 ## More on this subject
 
-**Undivided Page**
+**Design Doc**
 
 - [MongoDB Family](../../../architecture%20docs/subsystems/10.%20MongoDB%20Family.md): Decides how MongoDB fits into Prisma ORM: a family of its own, one storage location per model, what the contract builder refuses, which collections get validators, how generated values and ids are filled, and that each contract space is migrated by itself. Explains the packages, the query builder's states, the runtime and how migrations are written.
 

@@ -72,7 +72,7 @@ Before Prisma ORM *signs* a database, which means recording in it that it satisf
 
 **The commands check the `db.` keys.** `db sign`, every command that changes the schema for a contract, and `db verify`, unless it is to check only the signature, read the version of the database.[^POS-24456] They refuse if this version doesn't provide everything that the contract requires:[^POS-88275][^POS-24456]
 
-[^POS-88275]: **POS-88275.** A command must refuse a database whose server lacks a capability that the contract requires, before it runs the first operation on the user's schema. *Applies to:* `db migrate`, `db init`, `db update` and `db sign`, on every SQL database and for every contract space. `db migrate --dry-run` doesn't check it (POS-79473). *Why:* [Data contract](../data-contract.md#the-team-lists-the-required-capabilities-and-prisma-orm-adds-none), [Databases](../databases.md#the-contract-lists-the-capabilities-that-the-application-requires-such-as-returning)
+[^POS-88275]: **POS-88275.** A command must refuse a database whose server lacks a capability that the contract requires, before it runs the first operation on the user's schema. *Applies to:* `db migrate`, `db init`, `db update` and `db sign`, on every SQL database and for every contract space. `db migrate --dry-run` doesn't check it (POS-79473). *Why:* [Data contract](../data-contract.md#the-team-lists-the-required-capabilities-and-prisma-orm-adds-none), [Databases](../databases.md#the-contract-lists-the-capabilities-that-the-application-requires-such-as-returning), [Running a migration](../migrations/running.md#before-the-first-operation)
 
 ```text
 Your contract requires database capabilities first available in PostgreSQL 17 (db.mergeReturning), but this database runs PostgreSQL 15.4. Either upgrade the database, or remove them from your contract's required capabilities.
@@ -80,7 +80,7 @@ Your contract requires database capabilities first available in PostgreSQL 17 (d
 
 (`db.mergeReturning` is made up. The supported versions of PostgreSQL all provide the same capabilities today.) This refusal isn't reported as drift, and the message suggests no command, because none can upgrade a server.[^POS-95954][^POS-80263] No setting turns the check off.[^POS-24456]
 
-[^POS-95954]: **POS-95954.** A capability that the server lacks must be reported as a refusal of its own, and never as drift. *Applies to:* Every command that compares a database with a contract, on every SQL database.
+[^POS-95954]: **POS-95954.** A capability that the server lacks must be reported as a refusal of its own, and never as drift. *Applies to:* Every command that compares a database with a contract, on every SQL database. *Why:* [Running a migration](../migrations/running.md#before-the-first-operation)
 [^POS-80263]: **POS-80263.** The refusal of a database that lacks a capability must suggest no command, and advise to upgrade the database or to remove the capability from the contract. *Applies to:* Every command that checks the capabilities, because no command can upgrade a server. For a key that no known version provides, it advises only to remove it.
 
 - A key that no known version provides, such as a typing error, is refused in the same way.[^POS-84666] So Prisma ORM needs no list of all valid keys.[^POS-84666]

@@ -97,7 +97,7 @@ Two things here come from the package: the type `pgvector.Vector`, and `hnsw`, a
 [^POS-52371]: **POS-52371.** `contract emit` must already report an option of an index that the extension doesn't know. *Applies to:* Every kind of index that an extension adds, if the check that it brings for the options refuses unknown ones.
 [^POS-98158]: **POS-98158.** An extension may add new kinds of database objects to the contract, with a block of its own in the Prisma schema. *Applies to:* Every extension for a SQL database, for example for materialized views.
 
-In `contract.json`, all this stands as data, without any code of the package.[^POS-50681] So a tool can read and compare contracts without having the package. The commands that emit a contract or plan a migration need it, and so does the application, which builds and runs queries.[^POS-66304] Running migrations and verifying a database [don't](migrations/contract-spaces.md). With the same version of the package, the same models always give the same contract, because an extension may not use the network, the file system or the database while a contract is emitted.[^POS-29234]
+In `contract.json`, all this stands as data, without any code of the package.[^POS-50681] So a tool can read and compare contracts without having the package. The commands that emit a contract or plan a migration need it, and so does the application, which builds and runs queries.[^POS-66304] Running migrations and verifying a database [don't](migrations/contract-spaces.md#a-deploy-needs-only-the-repository).[^POS-37017] With the same version of the package, the same models always give the same contract, because an extension may not use the network, the file system or the database while a contract is emitted.[^POS-29234]
 
 [^POS-50681]: **POS-50681.** What an extension adds to a contract must stand in `contract.json` as data, without any code of the package, so that a tool can read and compare contracts without the package. *Applies to:* Every extension.
 [^POS-66304]: **POS-66304.** The commands that emit a contract or plan a migration, and the application that runs queries, need the package of each extension. *Applies to:* Every extension that the contract uses. Running planned migrations with `db migrate` and verifying a database with `db verify` don't need it.
@@ -115,10 +115,8 @@ In `extension vector {}`, the word has another meaning than elsewhere on this pa
 
 [^POS-85582]: **POS-85582.** The changes for the types and indexes of an extension must stand in the application's migration as finished SQL, which the team reviews. *Applies to:* Migrations on SQL databases that `migration plan` writes.
 
-An extension can also bring operations of its own, for what the ordinary ones can't express.[^POS-39643] They follow the same rules: they have checks for before and after, and stand in the migration as SQL.[^POS-25151] Any migration can contain them, also those of the application ([ADR 116](../../architecture%20docs/adrs/ADR%20116%20-%20Extension-aware%20migration%20ops.md)).
+An extension can also bring operations of its own, for what the ordinary ones can't express.[^POS-28812] They follow the same rules: they have checks for before and after, and stand in the migration as SQL.[^POS-28812] Any migration can contain them, also those of the application ([ADR 116](../../architecture%20docs/adrs/ADR%20116%20-%20Extension-aware%20migration%20ops.md)).
 
-[^POS-39643]: **POS-39643.** An extension may bring migration operations of its own for what the ordinary ones can't express. *Applies to:* Every extension. Any migration can contain them, also those of the application. *Why:* [Writing an extension](extensions/writing-an-extension.md#a-migration-operation-brings-its-own-checks-for-before-and-after-it-runs)
-[^POS-25151]: **POS-25151.** A migration operation that an extension brings must have checks for before and after it runs, and stand in the migration as finished statements. *Applies to:* Every such operation. *Why:* [Writing an extension](extensions/writing-an-extension.md#a-migration-operation-brings-its-own-checks-for-before-and-after-it-runs)
 
 Some extensions have work to do for each single column of their type. Suppose that an extension for encrypted values keeps a list of the columns that can be searched, in a table in the database. When the application gets such a column, somebody has to insert a row into this list. The extension can't do that in a migration of its own, because it doesn't know the application's models. So on PostgreSQL and SQLite, Prisma ORM calls a function of the extension while it plans a migration, whenever a column of its type is added, dropped or altered.[^POS-77863] The function returns the operations, and these become part of the application's migration, where the team reviews them.[^POS-49963] The function can't look into the database ([ADR 213](../../architecture%20docs/adrs/ADR%20213%20-%20Codec%20lifecycle%20hooks.md)).[^POS-36897]
 
@@ -126,9 +124,8 @@ Some extensions have work to do for each single column of their type. Suppose th
 [^POS-49963]: **POS-49963.** The operations that an extension returns for a column of its type must become part of the application's migration. *Applies to:* Codecs with the function `onFieldEvent`. `db init` and `db update` run them directly. *Why:* [Writing an extension](extensions/writing-an-extension.md#a-migration-operation-brings-its-own-checks-for-before-and-after-it-runs), [Adding a type](types-and-values/adding-a-type.md#a-codec-can-add-migration-operations-when-a-column-of-its-type-changes)
 [^POS-36897]: **POS-36897.** The function of an extension that Prisma ORM calls for each column of its type must not wait for anything, so it can't look into the database. *Applies to:* The function `onFieldEvent` of a codec. *Why:* [Writing an extension](extensions/writing-an-extension.md#a-migration-operation-brings-its-own-checks-for-before-and-after-it-runs), [Adding a type](types-and-values/adding-a-type.md#a-codec-can-add-migration-operations-when-a-column-of-its-type-changes)
 
-An extension can even offer a service that tries out a migration before the deploy. Prisma ORM hands the migration to it and shows the result ([ADR 365](../../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)).[^POS-22343]
+An extension can even offer a service that tries out a migration before the deploy. Prisma ORM hands the migration to it and shows the result ([ADR 365](../../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)).[^POS-26841]
 
-[^POS-22343]: **POS-22343.** An extension may offer a service that tries out a migration before the deploy, to which Prisma ORM hands the migration and whose result it shows. *Applies to:* Every extension. Prisma ORM itself provides no such service.
 
 ## An extension can add query functions such as `cosineDistance`, and methods of the ORM client
 
@@ -355,7 +352,7 @@ Prisma ORM doesn't aim to define every feature that an extension could have, and
 - [ADR 272: Packages contribute collection methods computed from a model](../../architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md)
 - [ADR 328: A library integration uses only published entrypoints, and its models live in the application's contract](../../architecture%20docs/adrs/ADR%20328%20-%20A%20library%20integration%20uses%20only%20published%20entrypoints%20and%20its%20models%20live%20in%20the%20application%20contract.md)
 
-**Undivided Page**
+**Design Doc**
 
 - [Ecosystem Extensions & Packs](../../architecture%20docs/subsystems/6.%20Ecosystem%20Extensions%20%26%20Packs.md): Decides what an extension may contribute, when it ships a contract of its own, how an application's foreign keys refer to an extension's tables, and that there are no feature flags. Explains how a pack is built and where its code is loaded.
 
