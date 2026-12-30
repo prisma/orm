@@ -74,7 +74,7 @@ Create the index in `mongosh`. `prisma db update` would also drop an index that 
    { "kind": "createIndex", "collection": "users", "keys": [{ "field": "email", "direction": 1 }], "unique": true, "name": "email_1" }
    ```
 
-   Take over every key and every other option of the operation too, such as `sparse`, `partialFilterExpression` or `collation`. If a migration that the database has finished has renamed the collection since, write its present name, here and in step 2. If the operation has `"valueFormat": "extendedJson"`, write `EJSON.deserialize(<filter>)` for its `partialFilterExpression`, in both steps, or a date in it stays an object.
+   Take over every key and every other option of the operation too, such as `sparse`, `partialFilterExpression` or `collation`. If a migration that the database has finished has renamed the collection since, write its present name, here and in step 2. If the operation has `"valueFormat": "extendedJson"`, write `EJSON.deserialize(<filter>, { relaxed: false })` for its `partialFilterExpression`, in both steps, or a date in it stays an object. Without the option, large whole numbers are rounded.
 2. **For a unique index, look for repeated values,** in `mongosh`, with a line for each field of the index:
 
    ```js
