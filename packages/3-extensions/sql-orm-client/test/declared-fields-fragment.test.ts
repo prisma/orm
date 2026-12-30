@@ -81,7 +81,7 @@ describe('client.fragment', () => {
     expect(body).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses a model without the field with why, fix and meta', () => {
+  it('refuses a model without the field with why, next actions and meta', () => {
     const { plain, runtime, notDeleted } = fragments();
     expect(() => untyped(notDeleted)(plain.Tag)).toThrow(
       expect.objectContaining({
@@ -111,7 +111,13 @@ describe('client.fragment', () => {
       expect.objectContaining({
         code: 'ORM.FIELD_UNKNOWN',
         why: 'The fragment was declared for models that have a field title with codec pg/timestamptz-temporal@1 that is never null. Post.title has codec pg/text@1 and is never null.',
-        fix: 'Apply the fragment to a model whose title field has that codec and nullability, or change the declaration in the fragment.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Apply the fragment to a model whose title field has that codec and nullability, or change the declaration in the fragment.',
+          },
+        ],
       }),
     );
     const titleNullable = client.fragment({ title: field.column(textColumn).optional() }, (rows) =>
@@ -166,7 +172,13 @@ describe('client.fragment', () => {
           message:
             'Cannot apply a fragment to Tag: its field labels does not match the declaration',
           why: 'The fragment was declared for models that have a field labels with codec pg/text@1 that is never null. Tag.labels is a list with codec pg/text@1 that is never null and whose elements are never null.',
-          fix: 'Apply the fragment to a model whose labels field holds one value, or declare labels as a list whose elements are never null, with .many() or many: { elementNullable: false }.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Apply the fragment to a model whose labels field holds one value, or declare labels as a list whose elements are never null, with .many() or many: { elementNullable: false }.',
+            },
+          ],
           meta: {
             model: 'Tag',
             namespace: 'public',
@@ -189,7 +201,13 @@ describe('client.fragment', () => {
         expect.objectContaining({
           code: 'ORM.FIELD_UNKNOWN',
           why: 'The fragment was declared for models that have a list field title with codec pg/text@1 that is never null and whose elements are never null. Post.title has codec pg/text@1 and is never null.',
-          fix: 'Apply the fragment to a model whose title field is a list whose elements are never null, or declare title as one value, without .many() or many.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Apply the fragment to a model whose title field is a list whose elements are never null, or declare title as one value, without .many() or many.',
+            },
+          ],
         }),
       );
     });
@@ -228,7 +246,13 @@ describe('client.fragment', () => {
             message:
               'Cannot apply a fragment to Tag: its field notes does not match the declaration',
             why: 'The fragment was declared for models that have a list field notes with codec pg/text@1 that is never null and whose elements are never null. Tag.notes is a list with codec pg/text@1 that is never null and whose elements may be null.',
-            fix: 'Apply the fragment to a model whose notes field is a list whose elements are never null, or declare notes as a list whose elements may be null, with .many({ elementsNullable: true }) or many: { elementNullable: true }.',
+            nextActions: [
+              {
+                kind: 'user-choice',
+                label:
+                  'Apply the fragment to a model whose notes field is a list whose elements are never null, or declare notes as a list whose elements may be null, with .many({ elementsNullable: true }) or many: { elementNullable: true }.',
+              },
+            ],
             meta: {
               model: 'Tag',
               namespace: 'public',
@@ -276,7 +300,13 @@ describe('client.fragment', () => {
           expect.objectContaining({
             code: 'ORM.FIELD_UNKNOWN',
             why: 'The fragment was declared for models that have a list field labels with codec pg/text@1 that is never null and whose elements may be null. Tag.labels is a list with codec pg/text@1 that is never null and whose elements are never null.',
-            fix: 'Apply the fragment to a model whose labels field is a list whose elements may be null, or declare labels as a list whose elements are never null, with .many() or many: { elementNullable: false }.',
+            nextActions: [
+              {
+                kind: 'user-choice',
+                label:
+                  'Apply the fragment to a model whose labels field is a list whose elements may be null, or declare labels as a list whose elements are never null, with .many() or many: { elementNullable: false }.',
+              },
+            ],
             meta: expect.objectContaining({ many: { elementNullable: true } }),
           }),
         );
@@ -310,7 +340,13 @@ describe('client.fragment', () => {
         expect.objectContaining({
           code: 'ORM.FIELD_UNKNOWN',
           why: 'The fragment was declared for models that have a field addresses with codec pg/jsonb@1 that is never null. Tag.addresses is a list with codec pg/jsonb@1 that is never null and whose elements are never null.',
-          fix: 'Apply the fragment to a model whose addresses field holds one value, or declare addresses as a list whose elements are never null, with .many() or many: { elementNullable: false }.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Apply the fragment to a model whose addresses field holds one value, or declare addresses as a list whose elements are never null, with .many() or many: { elementNullable: false }.',
+            },
+          ],
         }),
       );
     });
@@ -366,7 +402,13 @@ describe('client.fragment', () => {
           message:
             'Cannot define the fragment: the declaration of field title is not a field builder or { codecId, nullable }',
           why: `Each field of a fragment is declared with a field builder or with an object that has a string codecId, a boolean nullable and, for a list, many: { elementNullable } with a boolean elementNullable; received ${received} for title.`,
-          fix: 'Declare each field with a field builder, such as field.column(type.TimestamptzTemporal()).optional(), or with { codecId, nullable }. Declare a list with .many() or many: { elementNullable: false }, or, when its elements may be null, with .many({ elementsNullable: true }) or many: { elementNullable: true }.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Declare each field with a field builder, such as field.column(type.TimestamptzTemporal()).optional(), or with { codecId, nullable }. Declare a list with .many() or many: { elementNullable: false }, or, when its elements may be null, with .many({ elementsNullable: true }) or many: { elementNullable: true }.',
+            },
+          ],
         }),
       );
     });
@@ -385,7 +427,13 @@ describe('client.fragment', () => {
           message:
             'Cannot define the fragment: the field builder for labels builds a many that is not false or { elementNullable }',
           why: `A field builder's build() returns many as false or undefined for one value, or as { elementNullable } with a boolean elementNullable for a list; received ${received} for labels.`,
-          fix: 'Declare each field with a field builder, such as field.column(type.TimestamptzTemporal()).optional(), or with { codecId, nullable }. Declare a list with .many() or many: { elementNullable: false }, or, when its elements may be null, with .many({ elementsNullable: true }) or many: { elementNullable: true }.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Declare each field with a field builder, such as field.column(type.TimestamptzTemporal()).optional(), or with { codecId, nullable }. Declare a list with .many() or many: { elementNullable: false }, or, when its elements may be null, with .many({ elementsNullable: true }) or many: { elementNullable: true }.',
+            },
+          ],
           meta: { field: 'labels' },
         }),
       );
@@ -397,7 +445,13 @@ describe('client.fragment', () => {
         expect.objectContaining({
           code: 'ORM.ARGUMENT_INVALID',
           message: 'Cannot define the fragment: the field builder for kind names no column type',
-          fix: 'Declare the field with a builder that has a column type, such as field.column(type.String()) or field.column(textColumn), or with { codecId, nullable }.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Declare the field with a builder that has a column type, such as field.column(type.String()) or field.column(textColumn), or with { codecId, nullable }.',
+            },
+          ],
           meta: { field: 'kind' },
         }),
       );

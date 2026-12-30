@@ -91,7 +91,12 @@ export function assertWriteHasCondition(
     `Cannot ${method} ${modelName}: its filter has no condition`,
     {
       why: `${method} changes ${firstRow ? 'the first row' : 'every row'} that matches the filter, and this filter has no conditions.${variant}`,
-      fix: `Add a where with at least one condition. To ${firstRow ? 'choose from' : 'change'} every row on purpose, write where(all()) before ${method}().`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Add a where with at least one condition. To ${firstRow ? 'choose from' : 'change'} every row on purpose, write where(all()) before ${method}().`,
+        },
+      ],
       meta: { model: modelName, method },
     },
   );
@@ -119,7 +124,12 @@ export function assertBulkWriteIgnoresNothing(
     `Cannot ${method} ${modelName}: the collection has ${listed(nouns, 'and')}`,
     {
       why: `${method} changes every row that matches the filter. The statement it runs cannot apply ${listed(nouns, 'or')}, so it would change more rows than the chain asks for. ${HIDDEN_BY_A_FRAGMENT}`,
-      fix: `Remove ${listed(calls, 'and')} before ${method}, or read the rows first and change them by their ids.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Remove ${listed(calls, 'and')} before ${method}, or read the rows first and change them by their ids.`,
+        },
+      ],
       meta: {
         model: modelName,
         method,
@@ -155,7 +165,12 @@ export function assertRelationUpdateIgnoresNothing(
     `Cannot update ${modelName} with a relation mutation: the collection has ${listed(nouns, 'and')}`,
     {
       why: `An update that changes a relation finds its row by the filter alone. It would ignore ${listed(nouns, 'and')}, and could change another row than first() returns. ${HIDDEN_BY_A_FRAGMENT}`,
-      fix: `Remove ${listed(calls, 'and')} before updateFirst, or filter to the one row, such as by its id.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Remove ${listed(calls, 'and')} before updateFirst, or filter to the one row, such as by its id.`,
+        },
+      ],
       meta: {
         model: modelName,
         method: 'updateFirst',
@@ -193,7 +208,12 @@ export function assertCreateIgnoresNothing(
     `Cannot ${name} ${modelName}: the collection has ${listed(nouns, 'and')}`,
     {
       why: `${method} writes the rows it is given. ${listed(nouns, 'and')} says nothing about which row to write, so ${method} would ignore it. ${HIDDEN_BY_A_FRAGMENT}`,
-      fix: `Remove ${listed(calls, 'and')} before ${method}. A filter is kept: the rows ${method} writes must be inside it.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Remove ${listed(calls, 'and')} before ${method}. A filter is kept: the rows ${method} writes must be inside it.`,
+        },
+      ],
       meta: {
         model: modelName,
         method,
@@ -235,10 +255,15 @@ export function assertCreatesThroughVariant(
     `${method}() on polymorphic model "${modelName}" needs a variant: call variant(value) first`,
     {
       why: `Every row of model "${modelName}" is a row of one of its variants, and only a write through variant(value) sets the discriminator "${polymorphism.discriminatorField}" and writes the variant's own fields. A default on the discriminator does not choose a variant.`,
-      fix: `Call variant(value) before ${method}(). The values are ${listed(
-        variants.map((value) => `"${value}"`),
-        'and',
-      )}.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Call variant(value) before ${method}(). The values are ${listed(
+            variants.map((value) => `"${value}"`),
+            'and',
+          )}.`,
+        },
+      ],
       meta: { method, model: modelName, namespaceId, variants },
     },
   );
@@ -268,7 +293,12 @@ export function assertRequiredVariantFields(
     `${method}() on variant "${variant.modelName}" of model "${modelName}" has no value for the required field "${missing.name}"`,
     {
       why: `The contract declares "${missing.name}" required on "${variant.modelName}".`,
-      fix: `Give "${missing.name}" a value that is not null or undefined.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Give "${missing.name}" a value that is not null or undefined.`,
+        },
+      ],
       meta: { method, model: modelName, field: missing.name, variant: variant.value },
     },
   );

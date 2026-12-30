@@ -32,7 +32,13 @@ function bytesToWrite(value: unknown, ctx: SqlCodecCallContext): Uint8Array {
     received: describeReceived(value),
     column: ctx.column,
     holds: 'bytes, written as a Uint8Array',
-    fix: 'Pass the bytes as a Uint8Array, such as new TextEncoder().encode(text) for the UTF-8 bytes of text.',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label:
+          'Pass the bytes as a Uint8Array, such as new TextEncoder().encode(text) for the UTF-8 bytes of text.',
+      },
+    ],
   });
 }
 
@@ -52,7 +58,7 @@ function bytesOfBase64(text: string, ctx: SqlCodecCallContext): Uint8Array {
     column: ctx.column,
     notA: 'base64 text',
     reads: "a row's bytes, and in an include the base64 text TO_BASE64 writes",
-    fix: 'Read the column with its own query.',
+    nextActions: [{ kind: 'user-choice', label: 'Read the column with its own query.' }],
   });
 }
 

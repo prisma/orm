@@ -35,10 +35,13 @@ export function parseContractSignatureRow(row: unknown): ContractSignatureRecord
       `Invalid contract signature row: ${messages}`,
       {
         why: 'The contract signature row read from the database does not match the expected signature shape.',
-        fix: 'Re-sign the database with `prisma db sign`, or repair the signature table.',
         nextActions: [
-          { kind: 'run-command', label: 'Re-sign the database', command: '{bin} db sign' },
-          { kind: 'user-choice', label: 'Repair the signature table by hand', reason: messages },
+          {
+            kind: 'user-choice',
+            label:
+              'Re-sign the database with `{bin} db sign`, and the --db and --config that you gave, if any',
+          },
+          { kind: 'user-choice', label: 'Or repair the signature table by hand', reason: messages },
         ],
         meta: { issues: messages },
       },

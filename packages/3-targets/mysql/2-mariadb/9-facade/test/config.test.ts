@@ -84,7 +84,13 @@ describe('defineConfig for MariaDB', () => {
           code: 'CONFIG.VALIDATION_FAILED',
           message: `The config for target "mariadb" cannot read the contract "${contract}".`,
           why: 'A TypeScript contract must be a .ts file.',
-          fix: 'Rename the contract to a .ts file, or point `contract` at a Prisma schema: a .prisma file or a glob.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Rename the contract to a .ts file, or point `contract` at a Prisma schema: a .prisma file or a glob.',
+            },
+          ],
           meta: { contract },
         }),
       );

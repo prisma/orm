@@ -13,7 +13,7 @@ export function validateSqliteIsolationLevel(value: unknown): SqliteIsolationLev
   if (result instanceof type.errors) {
     throw structuredError('RUNTIME.ARGUMENT_INVALID', 'Invalid transaction isolation level', {
       why: result.summary,
-      fix: 'Use Serializable for SQLite transactions.',
+      nextActions: [{ kind: 'user-choice', label: 'Use Serializable for SQLite transactions.' }],
       meta: { argument: 'isolationLevel', received: value },
     });
   }

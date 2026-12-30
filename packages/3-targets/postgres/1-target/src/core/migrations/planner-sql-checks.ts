@@ -66,7 +66,13 @@ function quotedName(text: string): readonly string[] | undefined {
 function columnTypeUnreadable(type: string, where: string, reason: string): never {
   throw postgresError('MIGRATION.COLUMN_TYPE_UNREADABLE', `${where}: ${reason}`, {
     why: 'A column type change checks afterwards that the column has the new type, and finds the type through the data types the configured stack registers.',
-    fix: 'Write the type as a migration writes it, for example int4 or varchar(20), or an enum by its quoted name, such as "Mood". If the type comes from an extension, add that extension to the configuration.',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label:
+          'Write the type as a migration writes it, for example int4 or varchar(20), or an enum by its quoted name, such as "Mood". If the type comes from an extension, add that extension to the configuration.',
+      },
+    ],
     meta: { type, where },
   });
 }

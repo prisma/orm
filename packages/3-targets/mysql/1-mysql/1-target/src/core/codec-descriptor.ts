@@ -61,7 +61,7 @@ export abstract class MysqlCodecDescriptor<P = void>
         `Codec '${ref.codecId}' uses CodecRef.many, but MySQL and MariaDB have no stored scalar arrays.`,
         {
           why: 'The codec descriptors MySQL and MariaDB share project scalar values only.',
-          fix: 'Use a scalar CodecRef.',
+          nextActions: [{ kind: 'user-choice', label: 'Use a scalar CodecRef.' }],
           meta: { codecId: ref.codecId },
         },
       );
@@ -218,7 +218,12 @@ export function buildMysqlCodecDescriptorRegistry(
         `Codec descriptor '${codecId}' is not a codec descriptor of the MySQL and MariaDB targets.`,
         {
           why: 'The codec registries of MySQL and MariaDB require the mysql-codec discriminant and the methods of MysqlCodecDescriptor.',
-          fix: 'Extend MysqlCodecDescriptor or adapt a family descriptor with mysqlCodec().',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: 'Extend MysqlCodecDescriptor or adapt a family descriptor with mysqlCodec().',
+            },
+          ],
           meta: { codecId },
         },
       );
@@ -229,7 +234,12 @@ export function buildMysqlCodecDescriptorRegistry(
         `Duplicate codec descriptor id '${descriptor.codecId}' in a MySQL or MariaDB codec registry.`,
         {
           why: 'Each codecId must resolve to exactly one descriptor during registry composition.',
-          fix: 'Remove the duplicate target, adapter, or extension contribution.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: 'Remove the duplicate target, adapter, or extension contribution.',
+            },
+          ],
           meta: { codecId: descriptor.codecId },
         },
       );

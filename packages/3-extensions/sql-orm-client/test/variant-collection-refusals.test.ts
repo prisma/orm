@@ -2,6 +2,7 @@ import { textColumn } from '@internal/adapter-postgres/column-types';
 import { field } from '@internal/sql-contract-ts/contract-builder';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { blindCast } from '@internal/utils/casts';
+import type { NextAction } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import { fragmentMember } from '../src/fragments';
 import { orm } from '../src/orm';
@@ -32,11 +33,11 @@ async function refusalOf(run: () => unknown) {
   try {
     await run();
   } catch (error) {
-    const { message, fix, meta } = blindCast<
-      { message: string; fix?: string; meta: { model?: string } },
+    const { message, nextActions, meta } = blindCast<
+      { message: string; nextActions?: readonly NextAction[]; meta: { model?: string } },
       'the client throws structured errors'
     >(error);
-    return { message, fix, model: meta.model };
+    return { message, nextActions, model: meta.model };
   }
   throw new Error('expected the call to be refused');
 }
@@ -127,11 +128,17 @@ describe('a refusal names the variant, on its own collection and after variant()
     });
   });
 
-  it('and the fix for a fragment of a filtered collection works', async () => {
-    const { fix } = await refusalOf(() =>
+  it('and the advice for a fragment of a filtered collection works', async () => {
+    const { nextActions } = await refusalOf(() =>
       db.Bug['where']?.({ id: 1 })['fragment']?.((rows: unknown) => rows),
     );
-    expect(fix).toContain('db.orm.public.Bug.fragment(...)');
+    expect(nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label:
+          "Call fragment on the model's root collection, such as db.orm.public.Bug.fragment(...), and apply the other calls where the fragment is used.",
+      },
+    ]);
     const titled = db.Bug['fragment']?.((rows: Untyped) => rows['where']?.({ title: 'Crash' }));
     expect(db.Bug['where']?.({ id: 1 })['with']?.(titled)).toMatchObject({
       state: { variantValue: 'bug' },

@@ -225,7 +225,12 @@ describe('mysql/decimal@1', () => {
       await expect(decimal().toWire(value, {})).rejects.toMatchObject({
         code: 'RUNTIME.ENCODE_FAILED',
         message: `Cannot write "${value}" to a mysql/decimal@1 value declared without a precision: a value sent for it can have at most 35 digits before the point and 30 after it.`,
-        fix: `Round the value to at most 30 digits after the point and keep at most 35 digits before it. In a prepared statement, declare the parameter with the precision and scale of the column it is compared with or written to, as in { codecId: 'mysql/decimal@1', typeParams: { precision: 65, scale: 0 } }. In raw SQL, pass the value as text without param() and cast it in the SQL to the type of the column it is compared with or written to, as in CAST(\${value} AS DECIMAL(65,0)) for a decimal(65,0) column.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Round the value to at most 30 digits after the point and keep at most 35 digits before it. In a prepared statement, declare the parameter with the precision and scale of the column it is compared with or written to, as in { codecId: 'mysql/decimal@1', typeParams: { precision: 65, scale: 0 } }. In raw SQL, pass the value as text without param() and cast it in the SQL to the type of the column it is compared with or written to, as in CAST(\${value} AS DECIMAL(65,0)) for a decimal(65,0) column.`,
+          },
+        ],
       });
     },
   );
@@ -237,13 +242,25 @@ describe('mysql/decimal@1', () => {
     ).rejects.toMatchObject({
       code: 'RUNTIME.ENCODE_FAILED',
       message: `Cannot write "${tiny}" to column "Price"."amount": a decimal(40,2) column holds at most 38 digits before the point and 2 after it, and a value sent for it can have at most 38 digits before the point and 27 after it.`,
-      fix: 'Round the value to at most 27 digits after the point and keep at most 38 digits before it.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Round the value to at most 27 digits after the point and keep at most 38 digits before it.',
+        },
+      ],
       meta: { codecId: 'mysql/decimal@1', table: 'Price', column: 'amount' },
     });
     const past = `1.${'0'.repeat(30)}1`;
     await expect(decimal({ precision: 30, scale: 30 }).toWire(past, {})).rejects.toMatchObject({
       message: `Cannot write "${past}" to a mysql/decimal@1 value: a decimal(30,30) column holds no digits before the point and 30 after it, and a value sent for it can have at most 35 digits before the point and 30 after it.`,
-      fix: 'Round the value to at most 30 digits after the point and keep at most 35 digits before it.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Round the value to at most 30 digits after the point and keep at most 35 digits before it.',
+        },
+      ],
     });
   });
 
@@ -259,7 +276,9 @@ describe('mysql/decimal@1', () => {
       code: 'RUNTIME.ENCODE_FAILED',
       message:
         'Cannot write "0.5" to a mysql/decimal@1 value: a decimal(65,0) column holds a whole number of at most 65 digits, and a value sent for it can have at most 65 digits before the point and none after it.',
-      fix: 'Round the value to a whole number of at most 65 digits.',
+      nextActions: [
+        { kind: 'user-choice', label: 'Round the value to a whole number of at most 65 digits.' },
+      ],
     });
     await expect(fiftyFive.toWire(`0.${'1'.repeat(11)}`, {})).rejects.toMatchObject({
       message: `Cannot write "0.${'1'.repeat(11)}" to a mysql/decimal@1 value: a decimal(65,10) column holds at most 55 digits before the point and 10 after it, and a value sent for it can have at most 55 digits before the point and 10 after it.`,
@@ -271,7 +290,13 @@ describe('mysql/decimal@1', () => {
     expect(await column64.toWire('1.5', {})).toBe('1.5');
     await expect(column64.toWire('1.25', {})).rejects.toMatchObject({
       code: 'RUNTIME.ENCODE_FAILED',
-      fix: 'Round the value to at most 1 digit after the point and keep at most 64 digits before it.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Round the value to at most 1 digit after the point and keep at most 64 digits before it.',
+        },
+      ],
     });
   });
 
@@ -297,10 +322,10 @@ describe('mysql/decimal@1', () => {
     ],
   ])(
     'tells a decimal(%i,%i) value it cannot send, %s, how many digits to keep',
-    async (precision, scale, value, fix) => {
+    async (precision, scale, value, advice) => {
       await expect(decimal({ precision, scale }).toWire(value, {})).rejects.toMatchObject({
         code: 'RUNTIME.ENCODE_FAILED',
-        fix,
+        nextActions: [{ kind: 'user-choice', label: advice }],
       });
     },
   );

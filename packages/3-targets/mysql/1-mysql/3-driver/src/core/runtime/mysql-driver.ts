@@ -53,7 +53,13 @@ export interface MysqlDriverCreateOptions {
 
 function notConnected(message: string) {
   return errorRuntime('DRIVER.NOT_CONNECTED', message, {
-    fix: 'Call connect(binding) before running queries, and do not use the driver after close().',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label:
+          'Call connect(binding) before running queries, and do not use the driver after close().',
+      },
+    ],
   });
 }
 
@@ -117,14 +123,25 @@ function cancelNotConfirmed(displayName: string) {
     `A cancel on this ${displayName} connection could not be confirmed, so the connection can no longer be used`,
     {
       why: `The driver cancelled a stream the caller stopped early, and ${displayName} did not answer the KILL QUERY in time. It may still arrive and would interrupt whatever statement the connection runs then.`,
-      fix: `Release the connection, which closes it; ${displayName} rolls back an open transaction on it. Acquire another connection and run the work again.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Release the connection, which closes it; ${displayName} rolls back an open transaction on it. Acquire another connection and run the work again.`,
+        },
+      ],
     },
   );
 }
 
 function connectionReleased(displayName: string) {
   return errorRuntime('DRIVER.NOT_CONNECTED', `${displayName} connection was released`, {
-    fix: 'Send statements on a connection only until you release it, and await each one before release().',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label:
+          'Send statements on a connection only until you release it, and await each one before release().',
+      },
+    ],
   });
 }
 
@@ -688,7 +705,7 @@ export class MysqlDriver<TargetId extends string = 'mysql'>
         'DRIVER.ALREADY_CONNECTED',
         `${this.displayName} driver already connected`,
         {
-          fix: 'Call close() before connecting again.',
+          nextActions: [{ kind: 'user-choice', label: 'Call close() before connecting again.' }],
         },
       );
     }

@@ -1,0 +1,43 @@
+{
+  "before": "5717055976cef1ece9c8e272e33f3e57a49d8145",
+  "after": "8ed3ed4cefd4fafea9e549465e486b3cab8ca2dd",
+  "moved": [
+    {
+      "where": "packages/3-targets/postgres/1-target/src/core/psl-print/refusals.ts#unsupported",
+      "sentence": "${fix}",
+      "now": "${advice}",
+      "reason": "the parameter that hands the text on has a new name; every text that a caller passes is the same"
+    },
+    {
+      "where": "packages/3-targets/postgres/1-target/src/core/errors.ts#errorLcMonetaryNotC",
+      "sentence": "Warning: this locale stores money in whole units or in thousandths, so money values Prisma wrote while it was in effect are stored in its units (1234.56 is stored as 1235 under ja_JP).",
+      "now": "This locale stores money in whole units or in thousandths (1234.56 is stored as 1235 under ja_JP)",
+      "reason": "corrected: the old text said to change the setting first and mentioned the stored amounts last, and whoever followed that order read wrong amounts with no error; this now stands in the first step"
+    },
+    {
+      "where": "packages/3-targets/postgres/1-target/src/core/errors.ts#errorLcMonetaryNotC",
+      "sentence": "After lc_monetary is changed to C, those rows read back as wrong amounts, with no error.",
+      "now": "so once lc_monetary is C, the amounts written under this locale read back wrong, with no error",
+      "reason": "corrected: the old text said to change the setting first and mentioned the stored amounts last, and whoever followed that order read wrong amounts with no error; this now stands in the first step"
+    },
+    {
+      "where": "packages/3-targets/postgres/1-target/src/core/errors.ts#errorLcMonetaryNotC",
+      "sentence": "Check or correct the money rows written while this locale was in effect before you change the setting.",
+      "now": [
+        "Stop every program that uses the money columns",
+        "Then correct the stored amounts in SQL, once and not twice, before you change lc_monetary",
+        "Correct only amounts that read right today"
+      ],
+      "reason": "corrected: the old text said to change the setting first and mentioned the stored amounts last, and whoever followed that order read wrong amounts with no error; it is now a step before the change, and says how to correct the amounts"
+    },
+    {
+      "where": "packages/3-targets/postgres/3-driver/src/postgres-driver.ts#multipleStatementsError",
+      "sentence": "What the statements wrote is stored, unless the transaction they ran in is rolled back, so check that before you send them again.",
+      "now": [
+        "Check what the statements have stored before you send them again",
+        "What they wrote is stored, unless the transaction they ran in is rolled back"
+      ],
+      "reason": "the first action already said to check, so the reason for it now follows in the same label"
+    }
+  ]
+}

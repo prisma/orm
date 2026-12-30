@@ -211,7 +211,13 @@ describe('the MySQL number codecs name the column they cannot read', () => {
       ).rejects.toMatchObject({
         code: 'RUNTIME.DECODE_FAILED',
         message: `Column "Counter"."total" holds ${wire}, which is not an integer within the safe integer range. mysql/bigintnumber@1 reads a JavaScript number, an integer within ±(2^53 − 1).`,
-        fix: 'Read the column as BigInt, which reads a JavaScript bigint, or keep its values within ±(2^53 − 1).',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Read the column as BigInt, which reads a JavaScript bigint, or keep its values within ±(2^53 − 1).',
+          },
+        ],
         meta: { codecId: 'mysql/bigintnumber@1', table: 'Counter', column: 'total' },
       });
     },
@@ -228,7 +234,14 @@ describe('the MySQL number codecs name the column they cannot read', () => {
       ).rejects.toMatchObject({
         code: 'RUNTIME.DECODE_FAILED',
         message: `A mysql/bigintnumber@1 value is ${wire}, which is not an integer within the safe integer range. mysql/bigintnumber@1 reads a JavaScript number, an integer within ±(2^53 − 1).`,
-        fix: "The value does not fit a JavaScript number. Use an aggregate's BigInt form, such as sumBigInt or countBigInt; for a column's value, such as its min or max, declare the field BigInt, or read it as mysql/bigint@1 in a raw query.",
+        why: 'The value does not fit a JavaScript number.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "Use an aggregate's BigInt form, such as sumBigInt or countBigInt; for a column's value, such as its min or max, declare the field BigInt, or read it as mysql/bigint@1 in a raw query.",
+          },
+        ],
       });
     },
   );

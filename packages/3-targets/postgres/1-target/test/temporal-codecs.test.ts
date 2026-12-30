@@ -271,7 +271,13 @@ describe('encode refuses a value that is not the codec’s own Temporal type', (
   it('carries the code, the codec and the *String escape hatch as structured fields', async () => {
     await expect(timestampCodec.toWire(new Date() as never, callCtx)).rejects.toMatchObject({
       code: 'RUNTIME.ENCODE_FAILED',
-      fix: expect.stringContaining('TimestampString(p)'),
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass a Temporal.PlainDateTime, or author the column with its TimestampString(p) type to write ISO 8601 text.',
+        },
+      ],
       meta: { codecId: 'pg/timestamp-temporal@1', received: 'a Date' },
     });
   });

@@ -463,7 +463,9 @@ const asFloat4: Cast = (value) => {
     `${converted} is out of range: float4 holds a nonzero magnitude from about 1.4e-45 to 3.4e38.`,
     {
       why: 'float4 stores a single-precision float, which overflows past about 3.4e38 and rounds a magnitude below about 1.4e-45 to 0.',
-      fix: 'Use a number float4 holds, or a float8 or numeric column.',
+      nextActions: [
+        { kind: 'user-choice', label: 'Use a number float4 holds, or a float8 or numeric column.' },
+      ],
     },
   );
 };
@@ -536,7 +538,12 @@ const asUuid: Cast = (value) => {
     `${JSON.stringify(value)} is not a UUID: PostgreSQL reads 32 hexadecimal digits, with a hyphen after any group of four and optionally in braces.`,
     {
       why: 'A uuid column takes only text PostgreSQL reads as a UUID.',
-      fix: 'Write a UUID such as a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Write a UUID such as a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11.',
+        },
+      ],
     },
   );
 };
@@ -593,7 +600,12 @@ const asOid: Cast = (value) => {
     `${value} is out of range: oid holds a whole number from ${OID_RANGE.min} to ${OID_RANGE.max}.`,
     {
       why: 'oid stores an unsigned 32-bit integer.',
-      fix: `Use a whole number from ${OID_RANGE.min} to ${OID_RANGE.max}.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Use a whole number from ${OID_RANGE.min} to ${OID_RANGE.max}.`,
+        },
+      ],
     },
   );
 };
@@ -655,7 +667,9 @@ const asMoney: Cast = (value) => {
     `${text} is not a money value: money holds a number with at most two fraction digits, ${MONEY_RANGE_TEXT}.`,
     {
       why: 'money stores a whole number of cents, and PostgreSQL rounds a value with a third fraction digit.',
-      fix: 'Write the amount with at most two fraction digits.',
+      nextActions: [
+        { kind: 'user-choice', label: 'Write the amount with at most two fraction digits.' },
+      ],
     },
   );
 };
@@ -779,7 +793,9 @@ function pgInetStoredText(text: string): string {
     `${JSON.stringify(text)} is not an IP address: PostgreSQL reads an IPv4 address in decimal octets or an IPv6 address in hexadecimal groups, either optionally followed by / and a prefix length.`,
     {
       why: 'An inet column takes only text PostgreSQL reads as an IP address.',
-      fix: 'Write an address such as 192.168.0.1 or 2001:db8::1/64.',
+      nextActions: [
+        { kind: 'user-choice', label: 'Write an address such as 192.168.0.1 or 2001:db8::1/64.' },
+      ],
     },
   );
 }

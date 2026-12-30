@@ -47,7 +47,12 @@ describe('a fragment for any model checks what it is given and what its body ret
         code: 'ORM.ARGUMENT_INVALID',
         message: 'Cannot apply the fragment: it was not given a collection',
         why: `A fragment is applied to a collection, such as db.orm.public.Post; received ${received}.`,
-        fix: 'Pass the fragment to with on a collection: collection.with(fragment).',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Pass the fragment to with on a collection: collection.with(fragment).',
+          },
+        ],
       }),
     );
   });
@@ -213,7 +218,13 @@ describe('bulk writes refuse what they would ignore', () => {
         code: 'ORM.ARGUMENT_INVALID',
         message: 'Cannot deleteAll Post: the collection has a limit',
         why: 'deleteAll changes every row that matches the filter. The statement it runs cannot apply a limit, so it would change more rows than the chain asks for. A fragment passed to with can add one without showing it at the call site.',
-        fix: 'Remove limit() before deleteAll, or read the rows first and change them by their ids.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Remove limit() before deleteAll, or read the rows first and change them by their ids.',
+          },
+        ],
         meta: { model: 'Post', method: 'deleteAll', limit: 10 },
       }),
     );
@@ -264,7 +275,12 @@ describe('bulk writes refuse what they would ignore', () => {
           code: 'ORM.ARGUMENT_INVALID',
           message: `Cannot ${method} Post: the collection has ${noun}`,
           why: `${method} changes every row that matches the filter. The statement it runs cannot apply ${noun}, so it would change more rows than the chain asks for. A fragment passed to with can add one without showing it at the call site.`,
-          fix: `Remove ${call} before ${method}, or read the rows first and change them by their ids.`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Remove ${call} before ${method}, or read the rows first and change them by their ids.`,
+            },
+          ],
           meta: { model: 'Post', method, ...meta },
         });
       }
@@ -278,7 +294,13 @@ describe('bulk writes refuse what they would ignore', () => {
       expect.objectContaining({
         message: 'Cannot deleteAll Post: the collection has a limit, an offset and a cursor',
         why: 'deleteAll changes every row that matches the filter. The statement it runs cannot apply a limit, an offset or a cursor, so it would change more rows than the chain asks for. A fragment passed to with can add one without showing it at the call site.',
-        fix: 'Remove limit(), offset() and cursor() before deleteAll, or read the rows first and change them by their ids.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Remove limit(), offset() and cursor() before deleteAll, or read the rows first and change them by their ids.',
+          },
+        ],
       }),
     );
   });

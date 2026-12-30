@@ -131,7 +131,12 @@ function identicalWireNamedIndexesError(
     'CONTRACT.ARGUMENT_INVALID',
     `Indexes ${names} on table "${tableName}" are identical and both named with name:; the planner pairs wire-named indexes by their content, so it could not tell them apart.`,
     {
-      fix: 'Remove one of them, or name one with map: to keep both under exact names.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Remove one of them, or name one with map: to keep both under exact names.',
+        },
+      ],
       meta: { tableName, indexes: wireNamed.map((candidate) => writtenName(candidate.index)) },
     },
   );

@@ -86,7 +86,13 @@ describe('a comparison with an undefined operand', () => {
       await refusal(({ Post }) => Post.where((post: Row) => post['id']?.['in']?.([1, undefined]))),
     ).toMatchObject({
       message: 'Cannot compare Post.id with in: item 1 of the list is undefined',
-      fix: 'Remove undefined items before the call, as in values.filter((v) => v !== undefined).',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Remove undefined items before the call, as in values.filter((v) => v !== undefined).',
+        },
+      ],
     });
   });
 
@@ -114,14 +120,20 @@ describe('a comparison with an undefined operand', () => {
     ).toEqual(undefinedComparison({ model: 'Post', operator: 'in', item: 1 }));
   });
 
-  it('fns names the model and the fns call in its fix', async () => {
+  it('fns names the model and the fns call in its advice', async () => {
     expect(
       await refusal(({ Post }) =>
         Post.where((post: Row, { fns }: Tools) => fns['eq']?.(post['title'], undefined)),
       ),
     ).toMatchObject({
       message: 'Cannot filter Post with fns.eq: an operand is undefined',
-      fix: 'If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && q.where((row, { fns }) => fns.eq(row.field, value))), which matches more rows when there is no value. To compare with no value, pass null to fns.eq or fns.ne.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && q.where((row, { fns }) => fns.eq(row.field, value))), which matches more rows when there is no value. To compare with no value, pass null to fns.eq or fns.ne.',
+        },
+      ],
     });
   });
 
@@ -136,7 +148,12 @@ describe('a comparison with an undefined operand', () => {
       ),
     ).toMatchObject({
       meta: expect.objectContaining({ operator: 'fullTextRank' }),
-      fix: 'Check the value before the query, or leave the call out when there is no value.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Check the value before the query, or leave the call out when there is no value.',
+        },
+      ],
     });
   });
 
@@ -148,11 +165,16 @@ describe('a comparison with an undefined operand', () => {
     );
     expect(error).toMatchObject({
       meta: expect.objectContaining({ method }),
-      fix: `Check the value before the query: without it, ${method} could return any row. To compare with no value, pass null to eq or neq.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Check the value before the query: without it, ${method} could return any row. To compare with no value, pass null to eq or neq.`,
+        },
+      ],
     });
   });
 
-  it('inside a relation filter inside first, the fix does not suggest with', async () => {
+  it('inside a relation filter inside first, the advice does not suggest with', async () => {
     expect(
       await refusal(({ User }) =>
         User.first((user: Row) =>
@@ -161,7 +183,13 @@ describe('a comparison with an undefined operand', () => {
       ),
     ).toMatchObject({
       meta: expect.objectContaining({ model: 'Post', field: 'title', method: 'some' }),
-      fix: 'Check the value before the query: without it, first could return any row. To compare with no value, pass null to eq or neq.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Check the value before the query: without it, first could return any row. To compare with no value, pass null to eq or neq.',
+        },
+      ],
     });
   });
 
@@ -180,22 +208,33 @@ describe('a comparison with an undefined operand', () => {
     ).toMatchObject({
       message,
       meta: expect.objectContaining({ model: 'Post', method: 'having', operator: 'gt' }),
-      fix: 'Check the value before the query, and call having only when there is one.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Check the value before the query, and call having only when there is one.',
+        },
+      ],
     });
   });
 
-  it('names the field, the operator and the fix', async () => {
+  it('names the field, the operator and the advice', async () => {
     expect(
       await refusal(({ Post }) => Post.where((post: Row) => post['title']?.['eq']?.(undefined))),
     ).toMatchObject({
       message: 'Cannot compare Post.title with eq: the value is undefined',
       why: 'A comparison with undefined would match no row, or rows the filter does not name.',
-      fix: 'If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && q.where((row) => row.title.eq(value))), which matches more rows when there is no value. To compare with no value, pass null to eq or neq.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && q.where((row) => row.title.eq(value))), which matches more rows when there is no value. To compare with no value, pass null to eq or neq.',
+        },
+      ],
     });
   });
 
   it.each(['some', 'every', 'none'])(
-    'inside %s, the fix puts the whole relation condition inside with',
+    'inside %s, the advice puts the whole relation condition inside with',
     async (method) => {
       expect(
         await refusal(({ User }) =>
@@ -205,12 +244,17 @@ describe('a comparison with an undefined operand', () => {
         ),
       ).toMatchObject({
         meta: expect.objectContaining({ model: 'Post', field: 'title', method }),
-        fix: `If the value is required, check it before the query. If the filter is optional, put the whole relation condition inside with: .with((q) => value !== undefined && q.where((row) => row.posts.${method}((r) => r.title.eq(value)))). To compare with no value, pass null to eq or neq.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `If the value is required, check it before the query. If the filter is optional, put the whole relation condition inside with: .with((q) => value !== undefined && q.where((row) => row.posts.${method}((r) => r.title.eq(value)))). To compare with no value, pass null to eq or neq.`,
+          },
+        ],
       });
     },
   );
 
-  it('inside a relation filter inside another, the fix keeps the whole path', async () => {
+  it('inside a relation filter inside another, the advice keeps the whole path', async () => {
     expect(
       await refusal(({ User }) =>
         User.where((user: Row) =>
@@ -221,11 +265,17 @@ describe('a comparison with an undefined operand', () => {
       ),
     ).toMatchObject({
       meta: expect.objectContaining({ field: 'body', method: 'every' }),
-      fix: 'If the value is required, check it before the query. If the filter is optional, put the whole relation condition inside with: .with((q) => value !== undefined && q.where((row) => row.posts.some((r1) => r1.comments.every((r) => r.body.eq(value))))). To compare with no value, pass null to eq or neq.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'If the value is required, check it before the query. If the filter is optional, put the whole relation condition inside with: .with((q) => value !== undefined && q.where((row) => row.posts.some((r1) => r1.comments.every((r) => r.body.eq(value))))). To compare with no value, pass null to eq or neq.',
+        },
+      ],
     });
   });
 
-  it('inside count, the fix puts the whole order inside with', async () => {
+  it('inside count, the advice puts the whole order inside with', async () => {
     expect(
       await refusal(({ User }) =>
         User.orderBy((user: Row) =>
@@ -236,11 +286,17 @@ describe('a comparison with an undefined operand', () => {
       ),
     ).toMatchObject({
       meta: expect.objectContaining({ model: 'Post', field: 'title', method: 'count' }),
-      fix: 'If the value is required, check it before the query. If the filter is optional, put the whole order inside with: .with((q) => value !== undefined && q.orderBy((row) => row.posts.count((r) => r.title.eq(value)).desc())). To compare with no value, pass null to eq or neq.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'If the value is required, check it before the query. If the filter is optional, put the whole order inside with: .with((q) => value !== undefined && q.orderBy((row) => row.posts.count((r) => r.title.eq(value)).desc())). To compare with no value, pass null to eq or neq.',
+        },
+      ],
     });
   });
 
-  it("inside a nested write's where, the fix does not use with", async () => {
+  it("inside a nested write's where, the advice does not use with", async () => {
     type Mutator = { where(filter: unknown): { deleteAll(): unknown } };
     expect(
       await refusal(({ User }) =>
@@ -251,11 +307,17 @@ describe('a comparison with an undefined operand', () => {
       ),
     ).toMatchObject({
       meta: expect.objectContaining({ model: 'Post', field: 'id', method: 'where' }),
-      fix: 'If the value is required, check it before the query. If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.id.eq(value)).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none. To compare with no value, pass null to eq or neq.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'If the value is required, check it before the query. If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.id.eq(value)).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none. To compare with no value, pass null to eq or neq.',
+        },
+      ],
     });
   });
 
-  it("inside a relation filter inside a nested write's where, the fix does not use with", async () => {
+  it("inside a relation filter inside a nested write's where, the advice does not use with", async () => {
     type Mutator = { where(filter: unknown): { deleteAll(): unknown } };
     expect(
       await refusal(({ User }) =>
@@ -272,7 +334,13 @@ describe('a comparison with an undefined operand', () => {
       ),
     ).toMatchObject({
       meta: expect.objectContaining({ field: 'body', method: 'some' }),
-      fix: 'If the value is required, check it before the query. If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.comments.some((r) => r.body.eq(value))).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none. To compare with no value, pass null to eq or neq.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'If the value is required, check it before the query. If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.comments.some((r) => r.body.eq(value))).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none. To compare with no value, pass null to eq or neq.',
+        },
+      ],
     });
   });
 
@@ -380,7 +448,13 @@ describe('a callback or a part of a condition that is not a condition', () => {
     expect(await refusal(({ Post }) => Post.first(() => undefined))).toMatchObject({
       message:
         'Cannot filter Post: the function given to first returned undefined, not a condition',
-      fix: 'Return a condition from the function. Check the value before the query: without it, first could return any row. To read the first row, call first() without an argument.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Return a condition from the function. Check the value before the query: without it, first could return any row. To read the first row, call first() without an argument.',
+        },
+      ],
     });
   });
 
@@ -391,7 +465,13 @@ describe('a callback or a part of a condition that is not a condition', () => {
       ),
     ).toMatchObject({
       meta: { model: 'Post', method: 'some', problem: 'not-a-condition' },
-      fix: 'Return a condition from the function. Check the value before the query: without it, first could return any row.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Return a condition from the function. Check the value before the query: without it, first could return any row.',
+        },
+      ],
     });
   });
 
@@ -405,7 +485,13 @@ describe('a callback or a part of a condition that is not a condition', () => {
       ),
     ).toMatchObject({
       meta: { model: 'Post', method: 'where', problem: 'not-a-condition' },
-      fix: 'Return a condition from the function. If the value is required, check it before the query. If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.field.eq(value)).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Return a condition from the function. If the value is required, check it before the query. If the filter is optional, call where only when there is a value, as in value !== undefined ? rows.where((row) => row.field.eq(value)).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none.',
+        },
+      ],
     });
   });
 
@@ -413,7 +499,13 @@ describe('a callback or a part of a condition that is not a condition', () => {
     expect(await refusal(({ Post }) => Post.where(() => undefined))).toMatchObject({
       message:
         'Cannot filter Post: the function given to where returned undefined, not a condition',
-      fix: expect.stringContaining('.with((q) => value !== undefined && q.where('),
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Return a condition from the function. If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && q.where((row) => row.field.eq(value))), which matches more rows when there is no value.',
+        },
+      ],
     });
   });
 

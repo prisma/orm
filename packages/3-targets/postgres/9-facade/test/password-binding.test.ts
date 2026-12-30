@@ -24,13 +24,8 @@ function thrownBy(run: () => unknown): unknown {
 }
 
 function visibleTextOf(error: unknown): string {
-  const { message, why, fix, meta } = error as {
-    message?: string;
-    why?: string;
-    fix?: string;
-    meta?: unknown;
-  };
-  return JSON.stringify({ message, why, fix, meta });
+  expect(error).toBeInstanceOf(Error);
+  return JSON.stringify({ ...(error as Error), message: (error as Error).message });
 }
 
 function expectRefusalWithoutValues(error: unknown, values: readonly string[]) {
@@ -131,7 +126,12 @@ describe('a password without a url', () => {
 
     expect(error).toMatchObject({
       message: 'The password option is taken only with a url',
-      fix: "Pass the password inside the binding: binding: { kind: 'url', url, password }.",
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: "Pass the password inside the binding: binding: { kind: 'url', url, password }.",
+        },
+      ],
       meta: { extension: 'postgres', reason: 'password without url' },
     });
     expectRefusalWithoutValues(error, [secret, host]);

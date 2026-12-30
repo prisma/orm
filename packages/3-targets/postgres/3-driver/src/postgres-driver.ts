@@ -1313,20 +1313,22 @@ export function createBoundDriverFromBinding(
 
 /** pg answers a text with several statements with a list of results, once the server has run them all. */
 function multipleStatementsError(results: number): DriverRuntimeError {
-  const advice =
-    'Send one statement with each raw query, inside db.transaction() when they belong together.';
   return driverError(
     'DRIVER.MULTIPLE_STATEMENTS',
     `The SQL text of this query holds several statements. PostgreSQL has run them and answered with ${results} results, but a query can return the rows of only one.`,
     { results },
     {
-      fix: `${advice} What the statements wrote is stored, unless the transaction they ran in is rolled back, so check that before you send them again.`,
       nextActions: [
         {
           kind: 'user-choice',
-          label: 'Check what the statements have stored before you send them again',
+          label:
+            'Check what the statements have stored before you send them again. What they wrote is stored, unless the transaction they ran in is rolled back.',
         },
-        { kind: 'edit-file', label: advice },
+        {
+          kind: 'edit-file',
+          label:
+            'Send one statement with each raw query, inside db.transaction() when they belong together.',
+        },
       ],
     },
   );
@@ -1432,14 +1434,14 @@ function rethrowStatementError(client: PoolClient | Client): (error: unknown) =>
 }
 
 function transactionRolledBackError(cause: StatementFailure | undefined): DriverRuntimeError {
-  const fix =
+  const advice =
     'Let the error of the failed statement reject the transaction, or run a statement that may fail in a nested transaction (a savepoint), for example with tx.transaction(), and catch its error outside it.';
   return Object.assign(
     driverError(
       'DRIVER.TRANSACTION_ROLLED_BACK',
-      `PostgreSQL rolled back the transaction instead of committing it, because an earlier statement in it failed. Nothing the transaction wrote was saved. ${fix}`,
+      `PostgreSQL rolled back the transaction instead of committing it, because an earlier statement in it failed. Nothing the transaction wrote was saved. ${advice}`,
       undefined,
-      { fix },
+      { nextActions: [{ kind: 'user-choice', label: advice }] },
     ),
     ifDefined('cause', cause),
   );

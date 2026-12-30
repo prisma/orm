@@ -189,7 +189,12 @@ function extensionIndexTypeNotAccessMethod(entry: IndexTypeEntry, packId: string
     `Index type "${entry.type}" registered by ${pack} declares the access method "${accessMethod}", but an extension pack's index type must be an access method itself.`,
     {
       why: `An index type whose access method differs from its name is turned into an index of that access method by the target, which renders the index body from the options. Only the target provides that conversion, so the database would be asked for an access method named "${entry.type}".`,
-      fix: `Register the access method under its own name, or leave \`accessMethod\` out of the "${entry.type}" registration so the type name is the access method.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Register the access method under its own name, or leave \`accessMethod\` out of the "${entry.type}" registration so the type name is the access method.`,
+        },
+      ],
       meta: {
         indexType: entry.type,
         accessMethod,

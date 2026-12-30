@@ -782,7 +782,13 @@ export class CollectionBase<
             typeof result === 'number' || typeof result === 'bigint'
               ? 'with leaves the collection unchanged for undefined, null, false and an empty string only. A number that is 0 would drop a filter that was meant.'
               : 'with leaves the collection unchanged for undefined, null, false and an empty string only. Any other value that is not a collection is a mistake in the function.',
-          fix: 'Return the collection, or the result of a call that reads or writes. For a filter on a number, write .with((q) => value !== undefined && q.where({ field: value })).',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Return the collection, or the result of a call that reads or writes. For a filter on a number, write .with((q) => value !== undefined && q.where({ field: value })).',
+            },
+          ],
           meta: {
             method: 'with',
             model: this.#addressedModelName(),

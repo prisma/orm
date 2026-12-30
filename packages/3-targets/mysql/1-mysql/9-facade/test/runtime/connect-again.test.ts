@@ -197,7 +197,12 @@ describe('connect() on a mysql() client that is connected', () => {
       code: 'DRIVER.ALREADY_CONNECTED',
       message: 'MySQL client is already bound',
       why: 'connect() was given options after the client was bound to a database.',
-      fix: 'Call connect() without options, or create a new client for another database.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Call connect() without options, or create a new client for another database.',
+        },
+      ],
       meta: { extension: 'mysql' },
     });
     await db.close();

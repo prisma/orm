@@ -201,8 +201,18 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
           code: 'DRIVER.MULTIPLE_STATEMENTS',
           category: 'DRIVER',
           message: expect.stringContaining('PostgreSQL has run them'),
-          fix: expect.stringContaining('one statement'),
-          nextActions: [{ kind: 'user-choice' }, { kind: 'edit-file' }],
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Check what the statements have stored before you send them again. What they wrote is stored, unless the transaction they ran in is rolled back.',
+            },
+            {
+              kind: 'edit-file',
+              label:
+                'Send one statement with each raw query, inside db.transaction() when they belong together.',
+            },
+          ],
           details: { results: 2 },
         });
         expect(await stored(driver)).toEqual([{ id: '1' }, { id: '2' }]);
@@ -214,7 +224,7 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
         const error: unknown = await all(driver, { sql }).catch((refused: unknown) => refused);
 
         expect(inspect(new Error('outer', { cause: error }))).toContain(
-          "label: 'Check what the statements have stored before you send them again'",
+          "label: 'Check what the statements have stored before you send them again. What they wrote is stored, unless the transaction they ran in is rolled back.'",
         );
       });
     });

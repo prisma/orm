@@ -53,7 +53,16 @@ describe('BEGIN on a held connection where a statement is unanswered', () => {
       await connection[giveUp]();
 
       const error = await beginning;
-      expect(error).toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
+      expect(error).toMatchObject({
+        code: 'DRIVER.NOT_CONNECTED',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Await transaction(), and commit or roll back the transaction, before you release the connection.',
+          },
+        ],
+      });
       expect(error).not.toHaveProperty('cause');
       expect(names(events)).not.toContain('begin');
       expect(names(events)).toContain('destroy');

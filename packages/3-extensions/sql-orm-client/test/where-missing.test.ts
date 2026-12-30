@@ -79,7 +79,13 @@ describe('a write that changes the matching rows needs a condition', () => {
     expect(() => plain.Post.where({}).deleteAll()).toThrow(
       expect.objectContaining({
         why: 'deleteAll changes every row that matches the filter, and this filter has no conditions.',
-        fix: 'Add a where with at least one condition. To change every row on purpose, write where(all()) before deleteAll().',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Add a where with at least one condition. To change every row on purpose, write where(all()) before deleteAll().',
+          },
+        ],
       }),
     );
   });
@@ -89,7 +95,13 @@ describe('a write that changes the matching rows needs a condition', () => {
     await expect(plain.Post.where({}).updateFirst({ title: 'x' })).rejects.toThrow(
       expect.objectContaining({
         why: 'updateFirst changes the first row that matches the filter, and this filter has no conditions.',
-        fix: 'Add a where with at least one condition. To choose from every row on purpose, write where(all()) before updateFirst().',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Add a where with at least one condition. To choose from every row on purpose, write where(all()) before updateFirst().',
+          },
+        ],
       }),
     );
   });

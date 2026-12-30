@@ -130,7 +130,12 @@ function assertUniqueIds(contributions: ReadonlyArray<CollectionMethodContributi
         `Two collection method contributions have the id "${id}".`,
         {
           why: 'A contribution is registered under its id in CollectionMethodRegistry, so an id names one contribution.',
-          fix: 'List each extension once, or give one of the two contributions another id.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: 'List each extension once, or give one of the two contributions another id.',
+            },
+          ],
           meta: { id },
         },
       );
@@ -182,7 +187,12 @@ function methodsOf(
       `Collection method contribution "${contribution.id}" failed for model "${view.name}".`,
       {
         why: "The ORM client asks every contribution for every model's methods when it is created.",
-        fix: `Fix or remove the extension that contributes "${contribution.id}"; the cause is the contribution's own error.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Fix or remove the extension that contributes "${contribution.id}"; the cause is the contribution's own error.`,
+          },
+        ],
         meta: { model: view.name, contribution: contribution.id },
         cause,
       },
@@ -194,7 +204,12 @@ function methodsOf(
       `Collection method contribution "${contribution.id}" returned no object of methods for model "${view.name}".`,
       {
         why: "A contribution returns an object holding a model's methods by name, empty when it gives the model none.",
-        fix: `Fix or remove the extension that contributes "${contribution.id}".`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Fix or remove the extension that contributes "${contribution.id}".`,
+          },
+        ],
         meta: { model: view.name, contribution: contribution.id },
       },
     );
@@ -206,7 +221,12 @@ function methodsOf(
         `Collection method "${name}" that contribution "${contribution.id}" gives model "${view.name}" is not a function.`,
         {
           why: "A contribution returns each of a model's methods as a function of the collection and the caller's arguments.",
-          fix: `Fix or remove the extension that contributes "${contribution.id}".`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Fix or remove the extension that contributes "${contribution.id}".`,
+            },
+          ],
           meta: { model: view.name, method: name, contribution: contribution.id },
         },
       );
@@ -233,7 +253,12 @@ function mergedTable(
           `Collection method "${name}" of model "${view.name}" is contributed by both "${owner}" and "${contribution.id}".`,
           {
             why: 'A collection offers one method under each name in `using`.',
-            fix: 'Remove one of the extensions that contribute these methods.',
+            nextActions: [
+              {
+                kind: 'user-choice',
+                label: 'Remove one of the extensions that contribute these methods.',
+              },
+            ],
             meta: { model: view.name, method: name, contributions: [owner, contribution.id] },
           },
         );

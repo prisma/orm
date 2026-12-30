@@ -266,9 +266,9 @@ describe('the MySQL migration runner, when something throws', () => {
     },
   );
 
-  it('rethrows a structured error with its own code, fix and docs link, naming the space and whether the database changed', async () => {
+  it('rethrows a structured error with its own code, next actions and docs link, naming the space and whether the database changed', async () => {
     const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'Signature row is corrupt', {
-      fix: 'Delete the row, then run db sign.',
+      nextActions: [{ kind: 'user-choice', label: 'Delete the row, then run db sign.' }],
       docsUrl: 'https://pris.ly/signature',
       meta: { spaceId: 'app' },
     });
@@ -280,14 +280,14 @@ describe('the MySQL migration runner, when something throws', () => {
     expect({
       same: thrown === corrupt,
       code: corrupt.code,
-      fix: corrupt.fix,
+      nextActions: corrupt.nextActions,
       docsUrl: corrupt.docsUrl,
       meta: corrupt.meta,
       released: recorded.events.at(-1),
     }).toEqual({
       same: true,
       code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-      fix: 'Delete the row, then run db sign.',
+      nextActions: [{ kind: 'user-choice', label: 'Delete the row, then run db sign.' }],
       docsUrl: 'https://pris.ly/signature',
       meta: { spaceId: 'app', failingSpace: 'app', databaseUnchanged: false },
       released: 'RELEASE_LOCK',

@@ -75,7 +75,13 @@ export class ExistingRowCheck extends StatementNode<Inputs> {
         `upsert() on model "${owner.modelName}" would update a row outside the collection's filter, so it wrote nothing`,
         {
           why: 'A collection filtered with where() is a set of rows, and upsert() through it may only update a row inside that set. The row its conflict values match exists and is outside the filter.',
-          fix: 'Give conflict values of a row inside the filter, or call upsert() on the collection without the filter.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Give conflict values of a row inside the filter, or call upsert() on the collection without the filter.',
+            },
+          ],
           meta: {
             method: 'upsert()',
             model: owner.modelName,

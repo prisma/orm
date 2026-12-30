@@ -183,7 +183,13 @@ function assertExtensionsInOneNamespace(storage: SqlStorage): void {
       'CONTRACT.NAME_DUPLICATE',
       `Extension "${name}" is declared in namespaces ${namespaces.map((id) => `"${id}"`).join(' and ')}. An extension's name is unique in the database, so a contract declares it in one namespace only.`,
       {
-        fix: 'Re-emit the contract from its source, which refuses one extension declared in two namespaces.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Re-emit the contract from its source, which refuses one extension declared in two namespaces.',
+          },
+        ],
         meta: { kind: 'extension', name, namespaces },
       },
     );

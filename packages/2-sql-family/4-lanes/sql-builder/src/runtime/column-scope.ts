@@ -100,7 +100,13 @@ function columnOutsideQuery(column: ColumnRef, visible: ReadonlySet<string>) {
     'ORM.ARGUMENT_INVALID',
     `The query reads column "${column.column}" of "${column.table}", which is not one of its sources (${sources.map((source) => `"${source}"`).join(', ')}).`,
     {
-      fix: 'Read the column, or the index, from a table the query selects from or joins, under the alias it has in the query.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Read the column, or the index, from a table the query selects from or joins, under the alias it has in the query.',
+        },
+      ],
       meta: { alias: column.table, column: column.column, sources },
     },
   );

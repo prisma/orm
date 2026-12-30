@@ -181,7 +181,13 @@ describe('indexTypeRegistryOf', () => {
           code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
           message: expect.stringContaining('"search-pack"'),
           why: expect.stringContaining('target'),
-          fix: expect.stringContaining('accessMethod'),
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Register the access method under its own name, or leave `accessMethod` out of the "search" registration so the type name is the access method.',
+            },
+          ],
           meta: { indexType: 'search', accessMethod: 'gin', packId: 'search-pack' },
         }),
       );

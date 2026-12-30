@@ -78,7 +78,12 @@ function unsupportedAggregate(query: AggregateCodecQuery, input: CodecRef | unde
       : `The composed target declares no '${query.fn}' aggregate over codec '${input.codecId}' (column '${query.column}' of table '${query.tableName}').`,
     {
       why: 'An aggregate result decodes through the codec its target declares; an undeclared pair has no declared result to type or decode.',
-      fix: `Aggregate a column the target declares '${query.fn}' for, or contribute an aggregate descriptor for this pair.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Aggregate a column the target declares '${query.fn}' for, or contribute an aggregate descriptor for this pair.`,
+        },
+      ],
       meta: {
         operation: query.fn,
         table: query.tableName,

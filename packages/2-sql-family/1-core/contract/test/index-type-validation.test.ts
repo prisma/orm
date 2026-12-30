@@ -244,7 +244,13 @@ describe('validateIndexTypes', () => {
             message:
               'Index "doc_body_idx" of type "unsorted_am" orders the column "body", but an index of this type has no column order.',
             why: 'An index of type "unsorted_am" is created with the access method "unsorted_am", which has no column order, so the database would refuse the index.',
-            fix: 'Remove the ordering from the column "body", use an ordered index type such as "btree", or leave out `type`.',
+            nextActions: [
+              {
+                kind: 'user-choice',
+                label:
+                  'Remove the ordering from the column "body", use an ordered index type such as "btree", or leave out `type`.',
+              },
+            ],
             meta: { indexType: 'unsorted_am', index: 'doc_body_idx', column: 'body' },
           }),
         );

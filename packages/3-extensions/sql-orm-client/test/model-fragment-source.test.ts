@@ -20,7 +20,12 @@ const refusal = (model: string, state: string) =>
     code: 'ORM.ARGUMENT_INVALID',
     message: `Cannot define a fragment from a collection of ${model} that has ${state}`,
     why: 'A fragment for one model is built from the model alone, so the calls before .fragment(...) would be ignored.',
-    fix: `Call fragment on the model's root collection, such as db.orm.public.${model}.fragment(...), and apply the other calls where the fragment is used.`,
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label: `Call fragment on the model's root collection, such as db.orm.public.${model}.fragment(...), and apply the other calls where the fragment is used.`,
+      },
+    ],
     meta: { method: 'fragment', model, state },
   });
 

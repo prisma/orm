@@ -1,3 +1,4 @@
+import type { StructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import {
   errorDateStyleNotIso,
@@ -8,8 +9,12 @@ import {
 } from '../src/core/errors';
 import { postgresExplicitTypes } from '../src/core/type-constructors';
 
-function wordingOf(error: { message: string; why?: string; fix?: string }): string {
-  return [error.message, error.why ?? '', error.fix ?? ''].join(' ');
+function adviceOf({ nextActions }: Pick<StructuredError, 'nextActions'>): string {
+  return (nextActions ?? []).map(({ label }) => label).join(' ');
+}
+
+function wordingOf(error: StructuredError): string {
+  return [error.message, error.why ?? '', adviceOf(error)].join(' ');
 }
 
 describe('the wording that sends a user to a text date or time type', () => {
@@ -45,9 +50,13 @@ describe('the wording that sends a user to a text date or time type', () => {
     ['a codec', errorTemporalUnavailable('pg/date-temporal@1', 'decode')],
     ['a generator', errorTemporalUnavailableForDefault('instantNow')],
   ])('sends the missing Temporal error of %s to the convenience defaults', (_name, error) => {
-    expect(error.fix).toBe(
-      'Run on a runtime with Temporal available, install a Temporal polyfill before creating the client, or write the column as a convenience type at its default, which needs no Temporal: `DateTime` reads a JavaScript `Date`, and `Date`, `Time` and `Duration` read ISO 8601 strings.',
-    );
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label:
+          'Run on a runtime with Temporal available, install a Temporal polyfill before creating the client, or write the column as a convenience type at its default, which needs no Temporal: `DateTime` reads a JavaScript `Date`, and `Date`, `Time` and `Duration` read ISO 8601 strings.',
+      },
+    ]);
   });
 
   it('says the driver could not ensure DateStyle=ISO, names a pooler as one cause, and gives no advice to set startup options', () => {
@@ -55,7 +64,7 @@ describe('the wording that sends a user to a text date or time type', () => {
     expect({
       couldNotEnsure: error.message.includes('the driver could not ensure'),
       pooler: (error.why ?? '').includes('pooler'),
-      startupOptionAdvice: (error.fix ?? '').includes('options:'),
+      startupOptionAdvice: adviceOf(error).includes('options:'),
     }).toEqual({ couldNotEnsure: true, pooler: true, startupOptionAdvice: false });
   });
 

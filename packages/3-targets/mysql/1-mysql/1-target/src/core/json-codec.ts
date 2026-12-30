@@ -31,7 +31,13 @@ function documentToWrite(value: JsonValue, ctx: SqlCodecCallContext): JsonValue 
     'RUNTIME.ENCODE_FAILED',
     `Cannot write ${found.received} at ${path} to ${target}, which holds a JSON document.`,
     {
-      fix: 'Pass a plain JSON value: objects, arrays, strings, finite numbers, booleans and null. Write a date as an ISO 8601 string, a bigint as a number or decimal text, and leave out a key whose value is undefined.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass a plain JSON value: objects, arrays, strings, finite numbers, booleans and null. Write a date as an ISO 8601 string, a bigint as a number or decimal text, and leave out a key whose value is undefined.',
+        },
+      ],
       meta: {
         codecId: MYSQL_JSON_CODEC_ID,
         ...(ctx.column === undefined ? {} : { table: ctx.column.table, column: ctx.column.name }),
@@ -52,7 +58,12 @@ function documentOfText(text: string, ctx: SqlCodecCallContext): JsonValue {
       column: ctx.column,
       notA: 'JSON text',
       reads: 'JSON text as the document it holds',
-      fix: 'Rewrite the value as JSON text, or read the column as String(storage: text).',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Rewrite the value as JSON text, or read the column as String(storage: text).',
+        },
+      ],
     });
   }
 }

@@ -33,6 +33,8 @@ describe('mysql/boolean@1', () => {
       await expect(codec.fromWire(stored, ctx)).rejects.toMatchObject({
         code: 'RUNTIME.DECODE_FAILED',
         message: `Column "Flag"."on" holds ${stored}, which is not 0 or 1. mysql/boolean@1 reads 0 as false and 1 as true.`,
+        why: 'MySQL and MariaDB store any tinyint in the column, but only 1 equals TRUE.',
+        nextActions: [{ kind: 'user-choice', label: 'Rewrite the value as 0 or 1.' }],
         meta: { codecId: 'mysql/boolean@1', table: 'Flag', column: 'on', received: String(stored) },
       });
     },

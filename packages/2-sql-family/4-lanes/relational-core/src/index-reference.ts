@@ -189,7 +189,12 @@ function ambiguousIndexName(
     `Table "${input.tableName}" has more than one index named "${authoredName}".`,
     {
       why: 'An index is read by the name its contract source gave it, and these indexes share that name.',
-      fix: `Give each of these indexes of table "${input.tableName}" its own name in the contract source.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Give each of these indexes of table "${input.tableName}" its own name in the contract source.`,
+        },
+      ],
       meta: { namespaceId: input.namespaceId, tableName: input.tableName, index: authoredName },
     },
   );

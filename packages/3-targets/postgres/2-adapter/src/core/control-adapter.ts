@@ -142,7 +142,7 @@ import {
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isRecord } from '@internal/utils/guards';
-import { isStructuredError } from '@internal/utils/structured-error';
+import { isStructuredError, type NextAction } from '@internal/utils/structured-error';
 import { adapterError } from './adapter-errors';
 import { encodeControlQueryParams } from './control-codecs';
 import {
@@ -226,12 +226,12 @@ const LEDGER_READ: PrismaTableRead = {
 
 function errorConfigUnreadable(
   why: string,
-  options: { readonly fix?: string; readonly cause?: unknown } = {},
+  options: { readonly nextActions?: readonly NextAction[]; readonly cause?: unknown } = {},
 ) {
   return errorDatabasePoliciesReadFailed({
     why,
     databaseConfigLocation: POSTGRES_DATABASE_CONFIG_LOCATION,
-    ...ifDefined('fix', options.fix),
+    ...ifDefined('nextActions', options.nextActions),
     ...ifDefined('cause', options.cause),
   });
 }
@@ -252,7 +252,12 @@ async function assertPoliciesReadable(driver: SqlControlDriverInstance<'postgres
     throw errorConfigUnreadable(
       `The role that runs this command may not read ${POSTGRES_DATABASE_CONFIG_LOCATION}, which records the database's policies.`,
       {
-        fix: `Grant the role that runs this command SELECT on ${POSTGRES_DATABASE_CONFIG_LOCATION}, or run the command as a role that has it.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Grant the role that runs this command SELECT on ${POSTGRES_DATABASE_CONFIG_LOCATION}, or run the command as a role that has it.`,
+          },
+        ],
       },
     );
   }
@@ -260,7 +265,12 @@ async function assertPoliciesReadable(driver: SqlControlDriverInstance<'postgres
     throw errorConfigUnreadable(
       `Row-level security applies to the role that runs this command on ${POSTGRES_DATABASE_CONFIG_LOCATION}, which records the database's policies, so Prisma cannot tell whether it hides them.`,
       {
-        fix: `Run the command as a role that row-level security does not apply to on ${POSTGRES_DATABASE_CONFIG_LOCATION}, such as the table's owner, or disable row-level security on that table.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Run the command as a role that row-level security does not apply to on ${POSTGRES_DATABASE_CONFIG_LOCATION}, such as the table's owner, or disable row-level security on that table.`,
+          },
+        ],
       },
     );
   }

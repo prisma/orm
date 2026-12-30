@@ -73,7 +73,13 @@ const relationOtherSpace = {
   message:
     'Relation "user" on model "Profile" points to a model in contract space "supabase", so a query cannot follow it.',
   why: 'Querying across contract spaces is not supported. A relation into another contract space exists so the database enforces its foreign key.',
-  fix: 'Remove "user" from the include, filter or nested write, and use the field "userId" of Profile directly, by value.',
+  nextActions: [
+    {
+      kind: 'user-choice',
+      label:
+        'Remove "user" from the include, filter or nested write, and use the field "userId" of Profile directly, by value.',
+    },
+  ],
   meta: { model: 'Profile', relation: 'user', space: 'supabase' },
 };
 

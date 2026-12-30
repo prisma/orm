@@ -269,7 +269,13 @@ describe.each(['pooled', 'serverless'] as const)('%s transaction isolation', (tr
       expect.objectContaining({
         code: 'RUNTIME.ARGUMENT_INVALID',
         why: expect.any(String),
-        fix: expect.any(String),
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Pass an isolationLevel of ReadUncommitted, ReadCommitted, RepeatableRead, or Serializable, or leave it unset. Timeout must be an integer from 1 to 2147483647 milliseconds; null disables it.',
+          },
+        ],
       }),
     );
     expect(recorded.connections).toBe(0);
@@ -287,7 +293,13 @@ describe.each(['pooled', 'serverless'] as const)('%s transaction isolation', (tr
       ).rejects.toMatchObject({
         code: 'RUNTIME.ARGUMENT_INVALID',
         why: expect.any(String),
-        fix: expect.any(String),
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Pass an isolationLevel of ReadUncommitted, ReadCommitted, RepeatableRead, or Serializable, or leave it unset. Timeout must be an integer from 1 to 2147483647 milliseconds; null disables it.',
+          },
+        ],
       });
       expect(acquire).not.toHaveBeenCalled();
       expect(callback).not.toHaveBeenCalled();

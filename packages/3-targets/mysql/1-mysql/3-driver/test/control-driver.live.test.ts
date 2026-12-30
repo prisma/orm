@@ -461,7 +461,8 @@ function describeControlDriver(server: DriverServer): void {
             asUser.searchParams.set('allowPublicKeyRetrieval', 'true');
             const allowed = await server.control.create(asUser.toString());
             try {
-              const waysOut = expect.stringMatching(/allowPublicKeyRetrieval=true.*TLS/);
+              const waysOut =
+                'Add allowPublicKeyRetrieval=true to the URL, or connect over TLS with sslmode or ssl=true in the URL. Fetching the key over plain TCP lets a machine between the client and the server pose as the server and read the password; TLS does not.';
               expect({
                 refused,
                 pooledRefused,
@@ -469,12 +470,12 @@ function describeControlDriver(server: DriverServer): void {
               }).toEqual({
                 refused: expect.objectContaining({
                   code: 'DRIVER.CONNECTION_FAILED',
-                  fix: waysOut,
+                  nextActions: [{ kind: 'user-choice', label: waysOut }],
                 }),
                 pooledRefused: expect.objectContaining({
                   kind: 'sql_connection',
                   transient: false,
-                  message: waysOut,
+                  message: expect.stringContaining(waysOut),
                 }),
                 user: [{ u: `${user}@%` }],
               });
