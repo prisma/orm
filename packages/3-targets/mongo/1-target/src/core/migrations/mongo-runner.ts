@@ -3156,6 +3156,7 @@ export class MongoMigrationRunner {
         }
         if (!(command instanceof CreateIndexCommand)) throw error;
         if (isUnauthorizedError(error) && !repeated) {
+          progress.refusalBringsEveryStep = true;
           return createIndexUnauthorizedFailure(operation, command, error, before);
         }
         if (!isDuplicateKeyError(error)) throw error;
@@ -3180,7 +3181,7 @@ export class MongoMigrationRunner {
     const isDone = () =>
       this.allChecksSatisfied(operation.postcheck, inspectionExecutor, filterEvaluator);
     if (skips && (await isDone())) {
-      const failure = await this.waitForIndexBuilds(operation, before, (command) =>
+      const failure = await this.waitForIndexBuilds(operation, progress, before, (command) =>
         runStep(command, true),
       );
       if (failure !== undefined) return { executed: false, failure };
@@ -3275,6 +3276,7 @@ export class MongoMigrationRunner {
    */
   private async waitForIndexBuilds(
     operation: MongoMigrationPlanOperation,
+    progress: ApplyProgress,
     before: Ran,
     repeatStep: (command: CreateIndexCommand) => Promise<MongoMigrationRunnerResult | undefined>,
   ): Promise<MongoMigrationRunnerResult | undefined> {
@@ -3289,6 +3291,7 @@ export class MongoMigrationRunner {
         if (!isIndexConflictError(error) && !isUnauthorizedError(error)) throw error;
         const index = await this.indexAsRead(command);
         if (index === undefined || index.building || index.missingOnShards) {
+          progress.refusalBringsEveryStep = true;
           return unfinishedIndexFailure(operation, command, error, index, before);
         }
       }
@@ -3385,6 +3388,7 @@ export class MongoMigrationRunner {
       wrongName,
       droppedLater: later.dropsIndex,
     };
+    progress.refusalBringsEveryStep = true;
     if (onId) return idIndexRefusal(operation, create, existing);
     return mayHoldBoth
       ? unwrittenCollationRefusal(operation, create, found, unwritten, existing)

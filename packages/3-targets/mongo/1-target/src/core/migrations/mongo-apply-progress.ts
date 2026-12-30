@@ -44,6 +44,8 @@ export interface ApplyProgress {
   recorded: readonly PlannedMigration[];
   /** The migrations whose record was being written when the apply stopped: whether they are recorded is not known. */
   recording: readonly PlannedMigration[];
+  /** Whether the run stopped with a refusal of an index, whose steps, from `mongo-index-steps.ts`, name every way out, each with its conditions. */
+  refusalBringsEveryStep: boolean;
   /** What the run found out only while it recorded migrations after a stop: what another command changed, or an error of the record itself. The stop stays the failure, and this is added to it. */
   foundAfterStop:
     | { readonly of: 'signature' | 'policies' | 'record'; readonly why: string }
@@ -66,6 +68,7 @@ export function newApplyProgress(): ApplyProgress {
     skipped: 0,
     recorded: [],
     recording: [],
+    refusalBringsEveryStep: false,
     foundAfterStop: undefined,
   };
 }

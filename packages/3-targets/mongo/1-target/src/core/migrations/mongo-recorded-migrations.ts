@@ -73,11 +73,6 @@ function adviceAfter(first: NextAction, condition: string, steps: readonly NextA
   return adviceOfSteps([first, ...under(condition, steps)]);
 }
 
-/** Whether the failure is the refusal of an index, `mongo-index-steps.ts`: its steps name every way out, and each already has the condition that the operations without a check can run again. */
-function bringsEveryStep({ meta, nextActions }: MigrationRunnerFailure): boolean {
-  return nextActions !== undefined && meta['index'] !== undefined;
-}
-
 /** Whether the run began on a database without a signature, and has recorded a migration or changed the database since. `db sign` would then pass over the data changes that are left. */
 export function changedSinceUnsignedStart(progress: Readonly<ApplyProgress>): boolean {
   const { startedAt, recorded, operationsChangedDatabase } = progress;
@@ -116,7 +111,7 @@ export function unrecordedStop(
   space: string,
   policies: DatabasePolicies | undefined,
 ): { readonly why: string; readonly advice: Advice } | undefined {
-  const complete = bringsEveryStep(failure);
+  const complete = progress.refusalBringsEveryStep;
   if (
     (failure.code !== 'MIGRATION.PRECHECK_FAILED' && !complete) ||
     progress.operationsChangedDatabase ||
@@ -211,7 +206,7 @@ export function stopAfterUnsignedStart(
         ? undefined
         : 'The database has no contract signature yet, and this run has changed it. db sign compares only the schema, so it can record data changes that have not run.',
     advice: adviceOfSteps(
-      bringsEveryStep(failure)
+      progress.refusalBringsEveryStep
         ? remedy
         : [
             ...under(runsAgain ? IF_UNCHECKED_MAY_REPEAT : undefined, remedy),
