@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 16:15 UTC. Work is halted since 28 December, except on [#31629](https://github.com/prisma/orm/pull/31629), which goes to Steward again, and on the fix for the loss of documents: [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686).
+Updated 2026-12-30 16:20 UTC. Work is halted since 28 December, except on [#31629](https://github.com/prisma/orm/pull/31629), which goes to Steward again, and on the fix for the loss of documents: [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686).
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 4 other things.
 
