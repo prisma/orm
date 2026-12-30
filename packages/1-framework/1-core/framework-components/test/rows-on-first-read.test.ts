@@ -274,6 +274,27 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
       }
     });
 
+    it('tells close when ending the rows fails after a mapping threw in another loaded copy of the framework', async () => {
+      vi.resetModules();
+      const copy = await import('../src/execution/rows-on-first-read');
+      expect(copy.rowsOnFirstRead).not.toBe(rowsOnFirstRead);
+      const { result, trace } = withResource({ returnFailure: new Error('ending') });
+      const ends: string[] = [];
+      const outer = copy.rowsOnFirstRead(() => result, {
+        open: async () => undefined,
+        close: async (_nothing, end) => {
+          ends.push(end.outcome);
+        },
+      });
+      const mapped = mapRows(outer, () => {
+        throw new Error('mapping');
+      });
+
+      await expect(read(mapped)).rejects.toThrow('mapping');
+      expect(trace.at(-1)).toBe('close session failed: ending');
+      expect(ends).toEqual(['failed']);
+    });
+
     it('tells close when a mapping throws and ending the rows fails too, through every layer', async () => {
       const { result, trace } = withResource({ returnFailure: new Error('ending') });
       const ends: string[] = [];
