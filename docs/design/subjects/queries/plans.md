@@ -44,7 +44,7 @@ Raw SQL has a tree, too, with a single node for the text, its parameters and the
 
 **A function of an extension is a node as well.** The plan records which function is called with what.[^POS-98287] An extension registers its functions with a name, with types and with the way in which they become SQL.[^POS-30662] Where several functions have the same name, the type of the first argument decides which one is meant ([ADR 206](../../../architecture%20docs/adrs/ADR%20206%20-%20Operations%20as%20TypeScript%20functions.md), [ADR 113](../../../architecture%20docs/adrs/ADR%20113%20-%20Extension%20function%20&%20operator%20registry.md)).[^POS-79717]
 
-[^POS-98287]: **POS-98287.** The plan must record which function of an extension is called with what, so that middleware sees it without reading SQL. *Applies to:* Every function of an extension in a query, as a node of the syntax tree. *Why:* [Queries](../queries.md#an-extension-can-add-functions-and-even-a-new-way-to-write-queries)
+[^POS-98287]: **POS-98287.** The plan must record which function of an extension is called with what, so that middleware sees it without reading SQL. *Applies to:* Every function that an extension brings for queries on SQL databases. It is a node of the syntax tree. *Why:* [Queries](../queries.md#an-extension-can-add-functions-and-even-a-new-way-to-write-queries)
 [^POS-30662]: **POS-30662.** An extension must register its functions with a name, with types and with the way in which they become SQL. *Applies to:* Every function that an extension adds to queries on SQL databases.
 [^POS-79717]: **POS-79717.** Where several functions of extensions have the same name, the type of the first argument must decide which one is meant. *Applies to:* Functions that extensions register for queries on SQL databases.
 
@@ -71,7 +71,7 @@ Prisma ORM as a whole knows only what all plans have in common, such as the cont
 These are the rules:
 
 - **Its plans name the contract and the database** for which they were built, and never change.[^POS-88755][^POS-48914][^POS-90397]
-- **What builds the plans doesn't run them,** and manages no migrations.[^POS-99491][^POS-34264] So it can be tested without a database. The ORM client keeps to this, too: it is a layer above, which has a plan built and then gives it to the runtime.[^POS-34264]
+- **What builds the plans doesn't run them,** and manages no migrations.[^POS-99491][^POS-34264][^POS-81430] So it can be tested without a database. The ORM client keeps to this, too: it is a layer above, which has a plan built and then gives it to the runtime.[^POS-34264]
 - **It leaves the SQL to the adapter,** and goes by the capabilities in the contract where databases differ.[^POS-25954][^POS-72939] With the same version of the adapter, the same query always gives the same SQL.[^POS-33500]
 - **It says what it knows about the result,** as types of the rows.[^POS-47373] Where it knows less, it doesn't claim more.[^POS-47373]
 - **It uses no private parts of the runtime.**[^POS-87096]
@@ -79,7 +79,8 @@ These are the rules:
 
 [^POS-90397]: **POS-90397.** A plan must never change once it is built. *Applies to:* Every plan on every database, also in a runtime that somebody else has written. Whoever wants another query makes a new plan. *Why:* [Queries](../queries.md#a-plan-describes-exactly-one-statement-and-can-be-read-before-it-runs)
 [^POS-99491]: **POS-99491.** Building a plan must send nothing to the database. *Applies to:* Every plan on every database, whatever builds it. A test can look at a plan without a database. *Why:* [Queries](../queries.md#a-plan-describes-exactly-one-statement-and-can-be-read-before-it-runs)
-[^POS-34264]: **POS-34264.** What builds plans must not run them, and must manage no migrations. *Applies to:* The query builder, raw SQL and every way to write queries that a package adds. The ORM client has a plan built and then gives it to the runtime.
+[^POS-34264]: **POS-34264.** What builds plans must not run them. *Applies to:* The query builder, raw SQL and every way to write queries that a package adds. The ORM client has a plan built and then gives it to the runtime.
+[^POS-81430]: **POS-81430.** What builds plans must manage no migrations. *Applies to:* The ORM client, the query builder, raw SQL and every way to write queries that a package adds.
 [^POS-25954]: **POS-25954.** The adapter must write the SQL text of a statement, and what builds the plan must leave it to the adapter. *Applies to:* Every plan on SQL databases, from the ORM client, the query builder or a way to write queries that a package adds. In raw SQL, the user writes the text. *Why:* [Queries](../queries.md#a-plan-describes-exactly-one-statement-and-can-be-read-before-it-runs), [The ORM client](orm-client.md#the-orm-client)
 [^POS-72939]: **POS-72939.** What builds a query must go by the capabilities that the contract lists, and never by the name of the database. *Applies to:* The ORM client, the query builder and every way to write queries that a package adds, wherever databases differ. *Why:* [Queries](../queries.md#what-only-some-databases-can-do-is-available-only-if-the-contract-lists-it)
 [^POS-33500]: **POS-33500.** With the same version of the adapter, the same query must always give the same SQL. *Applies to:* Every query on SQL databases, also from a way to write queries that a package adds.
@@ -97,16 +98,16 @@ Its queries then pass the same checks and the same middleware as all others, and
 
 Somebody can also write another *runtime*, the part that runs plans.[^POS-54252] Such a runtime has to check the hash of the contract in each plan, leave plans unchanged, and document when it calls middleware and what for.[^POS-90397][^POS-11784][^POS-54252][^POS-59186]
 
-[^POS-54252]: **POS-54252.** Somebody else may write a runtime, which must check the hash of the contract in each plan and leave plans unchanged. *Applies to:* Every runtime that isn't Prisma ORM's own.
+[^POS-54252]: **POS-54252.** Somebody else may write a runtime, the part that runs plans. *Applies to:* Every runtime that isn't Prisma ORM's own. It has to check the hash of the contract in each plan, leave plans unchanged, and document when it calls middleware and what for.
 [^POS-59186]: **POS-59186.** A runtime that somebody else has written must document when it calls middleware and what for. *Applies to:* Every runtime that isn't Prisma ORM's own.
 
 ## TypedSQL is the design of a tool that would turn `.sql` files into plans
 
-Some teams would rather review files in SQL than long chains of TypeScript. TypedSQL is a design for them, and not a part of Prisma ORM.[^POS-97943] If it comes, it is a command-line tool of its own.[^POS-97943] It would read `.sql` files, check the types of the parameters and of the result against a database or the contract, and write a small function for each file.[^POS-65840][^POS-15347] Calling this function would return a plan.[^POS-15347]
+Some teams would rather review files in SQL than long chains of TypeScript. TypedSQL is a design for them, and not a part of Prisma ORM.[^POS-97943] If it comes, it is a command-line tool of its own.[^POS-97943] It would read `.sql` files, check the types of the parameters and of the result against a database or the contract, and write a small function for each file.[^POS-15347][^POS-65840] Calling this function would return a plan.[^POS-15347]
 
 [^POS-97943]: **POS-97943.** TypedSQL, a tool that would turn `.sql` files into plans, must be a command-line tool of its own if it comes, and stay outside the core. *Applies to:* TypedSQL, which is a design and not a part of Prisma ORM.
-[^POS-65840]: **POS-65840.** TypedSQL must check the types of the parameters and of the result against a database or the contract. *Applies to:* TypedSQL, if it comes.
 [^POS-15347]: **POS-15347.** TypedSQL must write a function for each `.sql` file, which returns a plan. *Applies to:* TypedSQL, if it comes. The plan passes through the same runtime as any other.
+[^POS-65840]: **POS-65840.** TypedSQL must check the types of the parameters and of the result against a database or the contract. *Applies to:* TypedSQL, if it comes.
 
 The SQL would stay exactly as it is in the file, and the plan would pass through the same runtime as any other.[^POS-15347][^POS-34893] The tool would generate no client that runs queries, so users wouldn't get back the step in which everything has to be generated anew.[^POS-47612] And it would stay outside the core, because the core would otherwise have to parse SQL ([ADR 019](../../../architecture%20docs/adrs/ADR%20019%20-%20TypedSQL%20as%20Separate%20CLI.md)).[^POS-47896][^POS-97943]
 
@@ -118,3 +119,4 @@ Any tool that generates such functions may write a file beside them that says wh
 
 [^POS-24423]: **POS-24423.** A tool that generates functions which return plans may write a file beside them that says where each one comes from, which contract it needs, and which parameters and results it has. *Applies to:* Every such tool, for example TypedSQL.
 [^POS-91609]: **POS-91609.** The runtime must never read the file that describes generated functions. *Applies to:* Every tool that generates functions which return plans. Only other tools read the file, for example in CI.
+
