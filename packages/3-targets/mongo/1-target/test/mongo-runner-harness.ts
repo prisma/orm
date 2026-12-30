@@ -87,11 +87,18 @@ export function rememberingSignatureOps(): PrismaCollectionOperations {
   };
 }
 
+const UPGRADE_SECTION = `"mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}) covers that case.`;
+
 /** What a check that stops `db migrate` on a database without a signature says first. */
-export const ADOPT_FIRST = `The database has no contract signature. If it was set up without db migrate and already matches the contract, adopt it with db sign, with the same --db and --config as this command. If a db migrate stopped on it, do not sign it, or the data changes that are left never run; if that was Prisma 8.0.1, first follow "mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}). Otherwise go on as follows.`;
+export const NO_SIGNATURE = `The database has no contract signature. If an earlier db migrate stopped part way on it, migrations that finished may not be recorded, and running them again can delete documents. db sign compares only the schema, so there it can also record data changes that never ran. ${UPGRADE_SECTION}`;
 
 /** The same where the database's policies do not permit `db sign`. */
-export const REPORT_FIRST = `The database has no contract signature. If it was set up without db migrate and already matches the contract, change nothing, and report it to whoever owns the database. If db migrate of Prisma 8.0.1 stopped on it, first follow "mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}). Otherwise go on as follows.`;
+export const NO_SIGNATURE_OR_SIGNING = `The database has no contract signature. If an earlier db migrate stopped part way on it, migrations that finished may not be recorded, and running them again can delete documents. ${UPGRADE_SECTION}`;
+
+/** The same text of the contract space of an extension. */
+export function ofSpace(space: string, text: string): string {
+  return text.replace('The database has', `Contract space "${space}" has`);
+}
 
 export class EventLog {
   readonly entries: string[] = [];

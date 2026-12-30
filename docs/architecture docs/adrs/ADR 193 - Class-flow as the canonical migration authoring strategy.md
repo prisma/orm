@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Class-flow as the canonical migration authoring strategy"
+description: "Every migration, for every database, is written as a TypeScript class that extends `Migration` and returns its operations. The class is the plan, and the file can be run to write `ops.json` and `migration.json`. By ADR 196, a function can take the place of the class. Lists of descriptors are gone, because they couldn't express data changes."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 193 — Class-flow as the canonical migration authoring strategy
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Status
 

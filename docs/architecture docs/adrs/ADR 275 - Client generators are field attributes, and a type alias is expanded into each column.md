@@ -1,9 +1,22 @@
+---
+type: ADR
+title: "Client generators are field attributes, and a type alias is expanded into each column"
+description: "`@default` is only what the database writes. The client's values are written `@onCreate(uuid())` or `@onUpdate(now())`, and the column's codec picks the generator. A type alias may carry these attributes, but not `@id` or `@unique`. The contract stores only the columns, not the alias. Field presets and `@updatedAt` are refused: write `@onCreate(now()) @onUpdate(now())` or `temporal.UpdatedAt`."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+  - "/design/subjects/declined-features.md"
+  - "/design/subjects/data-contract/prisma-schema-language.md"
+---
+
 # ADR 275 — Client generators are field attributes, and a type alias is expanded into each column
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 **Status:** Implemented
 **Date:** 2026-10-16
 **Builds on:** [ADR 158 — Execution mutation defaults](ADR%20158%20-%20Execution%20mutation%20defaults.md), [ADR 241 — Scalar types use the authoring type-constructor channel](ADR%20241%20-%20Scalar%20types%20use%20the%20authoring%20type-constructor%20channel.md), [ADR 269 — PSL mixins](ADR%20269%20-%20PSL%20mixins.md)
-**Supersedes:** the field-preset half of [ADR 170 — Pack-provided type constructors and field presets](ADR%20170%20-%20Pack-provided%20type%20constructors%20and%20field%20presets.md); [ADR 246 — Option arguments and select templates for authoring helpers](ADR%20246%20-%20Option%20arguments%20and%20select%20templates%20for%20authoring%20helpers.md), except its two omission rules
+**Supersedes:** the field-preset half of [ADR 170 — Pack-provided type constructors and field presets](ADR%20170%20-%20Pack-provided%20type%20constructors%20and%20field%20presets.md)
 **Amends:** [ADR 104](ADR%20104%20-%20PSL%20extension%20namespacing%20%26%20syntax.md), [ADR 158](ADR%20158%20-%20Execution%20mutation%20defaults.md), [ADR 169 — Declared applicability for mutation default generators](ADR%20169%20-%20Declared%20applicability%20for%20mutation%20default%20generators.md), [ADR 208 — Higher-order codecs for parameterized types](ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md), [ADR 212 — AST-bound codec resolution](ADR%20212%20-%20AST-bound%20codec%20resolution.md), [ADR 231](ADR%20231%20-%20Declarative%20attribute%20specifications.md), [ADR 241](ADR%20241%20-%20Scalar%20types%20use%20the%20authoring%20type-constructor%20channel.md), [ADR 249](ADR%20249%20-%20Central%20attribute-spec%20registry.md), [ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md)
 **Amended by [ADR 279](ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md) (2026-10-22):** the contributed `temporal.*` aliases are built on the convenience type `DateTime`, and their `String` and `JsDate` variants are not needed, because `now()` picks its generator from the field's final codec and a user writes `DateTime(as: string) @onCreate(now())` for another kind of value.
 **Amended 2026-10-21:** the TypeScript `types` key is renamed `databaseTypes` and registers database types only; a contributed alias is used as `field.column(type.temporal.UpdatedAt())`; a contributed alias carries no database default; Mongo's contributed aliases are on `Date`; the Mongo TypeScript builder gets no contributed aliases yet. Each change is marked "Amended 2026-10-21" below.
@@ -56,7 +69,7 @@ A field preset bundles a codec, its type parameters and its generators into one 
 
 First, the preset author pairs a codec with a generator by hand. A generator returns an in-memory value that the codec then encodes, and two codecs of one data type expect different values. `pg/timestamp-string@1` expects a string and `pg/timestamp-temporal@1` expects a `Temporal.PlainDateTime`, though both store `timestamp`. A string-timestamp preset was once paired with a generator that returns a `Date`. Resolving the generator from the column's codec removes that class of mistake: no author makes the pairing.
 
-Second, a preset is a second way to write what attributes already say. `@default(uuid())` and `id.uuidv4String()` both produce a client generator on create. Presets also brought their own vocabulary: an `option` argument kind for the bare token `now`, and a `select` template that maps that token to a generator id (ADR 246). `contract print` had to check that a preset call reads back as the stored column before writing it.
+Second, a preset is a second way to write what attributes already say. `@default(uuid())` and `id.uuidv4String()` both produce a client generator on create. Presets also brought their own vocabulary: an `option` argument kind for the bare token `now`, and a `select` template that maps that token to a generator id. `contract print` had to check that a preset call reads back as the stored column before writing it.
 
 Third, `@default(now())` and `@default(uuid())` look alike but do different things. The first is a database default. The second is a client generator. The reader cannot tell which from the attribute. After this decision, the attribute names who writes the value: `@default` is the database, `@onCreate` and `@onUpdate` are the client.
 
@@ -201,7 +214,7 @@ The Prisma 7 reader builds the contract directly and writes no aliases. It reads
 ## ADRs this changes
 
 - **ADR 170** — its field-preset half is superseded: the preset examples, the preset parts of "Why we need this" and "What we are doing", "What can a preset do?" and "How this fits TS and PSL together". Type constructors, names, namespaces and short names stand.
-- **ADR 246** — superseded. The `option` argument kind and the `select` template exist only for temporal presets and are removed. Its two omission rules (no empty `executionDefaults`, no empty `typeParams`) stand as canonicalization rules. (Amended by [ADR 279](ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md): a type choice declares its own `option` arguments, written as bare names; only a type choice takes them, and a type constructor still takes only `value` arguments.)
+- **[Data Contract](../subsystems/1.%20Data%20Contract.md#deterministic-emission)** — two omission rules that presets relied on stand as canonicalization rules: a contract has no empty `executionDefaults` and no empty `typeParams`.
 - **ADR 169 (Declared applicability for mutation default generators)** — §1 is amended: applicability is still keyed by codec id, but it is declared on the generator function entry, not on the generator. The §3 note and the `@default(uuid(7))` example are superseded by `@onCreate`.
 - **ADR 158** — §1's "onUpdate is future work" is done; §3's compatibility check is the codec map above; §4's precedence now covers `@default` with `@onCreate` in PSL.
 - **ADR 104** — "Named storage type for reuse" and "Enforceable coupling" are amended: a named type is expanded at authoring, and checks run on each expanded column.
@@ -216,6 +229,8 @@ The Prisma 7 reader builds the contract directly and writes no aliases. It reads
 ## Alternatives considered
 
 **Keep field presets.** Not chosen. A preset is a second way to write what attributes say, with its own argument vocabulary, and its author pairs codec and generator by hand, which is how a string codec got a `Date` generator. Aliases give the same reuse with one mechanism.
+
+**Extend field presets with enumerated arguments,** such as `temporal.timestamp(3, onCreate: now, onUpdate: now)`, declared with an `option` argument kind, and a `select` template node that maps the token `now` to a generator. Not chosen. It gives every preset its own words for what `@onCreate` and `@onUpdate` say for any field, and the equality of a preset and its short form, such as `temporal.updatedAt()`, holds only as long as tests check it. A choice of type by its arguments is a different need, and [ADR 279](ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md) covers it.
 
 **Check compatibility by data type, and cast the generated value.** Not chosen. A generator returns an in-memory value that the codec encodes. Two codecs of one data type expect different values, a string and a `Temporal.PlainDateTime` for `timestamp`, so a data-type check accepts pairs the codec cannot encode, and a cast would hide the mismatch until a write.
 

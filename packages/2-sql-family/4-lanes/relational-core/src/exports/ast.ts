@@ -23,6 +23,7 @@ export type {
   SqlExecuteRequest,
   SqlExplainResult,
   SqlQueryable,
+  SqlQueryResult,
   SqlStatementStats,
   SqlTransaction,
   SqlTransactionOptions,
@@ -67,6 +68,7 @@ export {
   sqlVarcharDescriptor,
 } from '../ast/sql-codecs';
 export { SyncCodecImpl } from '../ast/sync-codec';
+export { resultAfterTransactionClosedError } from '../ast/transaction-closed';
 export type {
   AggregateCountFn,
   AggregateFn,

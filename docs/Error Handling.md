@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "Error Handling: Failures, Operational Errors, and Bugs"
+description: "Decides how code tells expected failures, faults of external systems and bugs apart, and what it does with each: a structured error, a `Result` at the edge of the system, or an `InvariantError`. A plain `throw new Error` is banned. Also explains the `Result` type, and where commands, planning and execution build their errors."
+x-belongs-to: "/design/subjects/errors.md"
+---
+
 # Error Handling: Failures, Operational Errors, and Bugs
+
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Errors](design/subjects/errors.md). <!-- recall -->
 
 This document defines shared error concepts for Prisma 8 so we can be consistent across packages and planes (CLI, migration planning, query planning, runtime execution).
 
@@ -135,7 +144,7 @@ See:
 
 Plan-building failures are represented as a `RuntimeErrorEnvelope` with a dotted `NAMESPACE.SUBCODE` code (e.g. `PLAN.*`, `CONTRACT.*`, `DRIVER.*`, `MIGRATION.*`, `ORM.*`); see `RuntimeErrorEnvelope`/`runtimeError` in `packages/1-framework/1-core/framework-components/src/shared/runtime-error.ts`.
 
-Migration runner failures are structured errors with stable `MIGRATION.*` codes (e.g., `MIGRATION.EXECUTION_FAILED`, `MIGRATION.SCHEMA_VERIFY_FAILED`, `MIGRATION.PRECHECK_FAILED`, `MIGRATION.POSTCHECK_FAILED`), returned as the failure of the runner's `Result`. `MigrationRunnerFailure` declares the typed facts in their `meta`. `db init`, `db update` and `db migrate` report a runner failure with its own code and `meta`, adding only their advice.
+Migration runner failures are structured errors with stable `MIGRATION.*` codes (e.g., `MIGRATION.EXECUTION_FAILED`, `MIGRATION.SCHEMA_VERIFY_FAILED`, `MIGRATION.PRECHECK_FAILED`, `MIGRATION.POSTCHECK_FAILED`), returned as the failure of the runner's `Result`. `MigrationRunnerFailure` declares the typed facts in their `meta`. `db init`, `db update` and `db migrate` report a runner failure with its own code and `meta`, adding only their advice. `db update` and `db migrate` add none to a failure that has `nextActions` of its own.
 
 See:
 - `packages/2-sql-family/9-family/src/core/migrations/types.ts` (`SqlMigrationRunnerErrorCode`, `SqlMigrationRunnerFailure`)

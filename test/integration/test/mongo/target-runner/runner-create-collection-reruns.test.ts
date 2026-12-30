@@ -107,7 +107,7 @@ describe('a migration that creates a collection, run again', {
         code: 'MIGRATION.PRECHECK_FAILED',
         message:
           'Operation collection.members.create stopped: collection members already exists without the options this migration creates it with',
-        why: `If members holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection members the options the createCollection call of this migration's migration.ts sets, its validator among them; then run the command again, which skips the creation. ${nextRunText('20261201T0000_members', { from: 'from' })} The failed apply changed nothing.`,
+        why: `If members holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection members the options the createCollection call of this migration's migration.ts sets, its validator among them; then run the command again, which skips the creation. ${nextRunText('20261201T0000_members', 'from')} The failed apply changed nothing.`,
       },
       members: {},
     });

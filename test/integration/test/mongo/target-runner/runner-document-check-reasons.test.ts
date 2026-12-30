@@ -84,7 +84,7 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
         await advice({ dirName: '20261201T0000_plan', spaceId: 'audit' }),
       ]).toEqual([
         `${found} To give "plan" values you choose, plan the change with --backfill User.plan, as the steps to take describe. ${BY_HAND_IN_MIGRATION} You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run that migration.ts with node; then run the command again. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. ${nextRunText('20261201T0000_plan')} The failed apply changed nothing.`,
-        `${found} ${BY_HAND} This migration belongs to an extension, so only a new version of the extension can change its operations. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. ${nextRunText('20261201T0000_plan', { extension: true })} The failed apply changed nothing.`,
+        `${found} ${BY_HAND} This migration belongs to an extension, so only a new version of the extension can change its operations. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. ${nextRunText('20261201T0000_plan')} The failed apply changed nothing.`,
       ]);
     },
     timeouts.spinUpMongoMemoryServer,

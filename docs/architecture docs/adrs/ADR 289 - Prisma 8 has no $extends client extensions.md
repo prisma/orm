@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Prisma 8 has no `$extends` client extensions"
+description: "Prisma 8 never gets `$extends`, because packages and middleware cover it. Use middleware to log, cache, trace or rewrite queries, an extension package for new types, functions and operators, and a collection class for query methods of your own. A package can also add methods to every collection of a model."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 289 — Prisma 8 has no `$extends` client extensions
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-22

@@ -1,8 +1,4 @@
-import {
-  docsUrlFor,
-  type NextAction,
-  type StructuredError,
-} from '@internal/utils/structured-error';
+import { docsUrlFor, type NextAction } from '@internal/utils/structured-error';
 
 /** What to do about a failure, as prose and as steps. Somebody may read and do one step alone, so each begins with the condition it is right under. The terminal prints no `reason`, so a warning belongs in the label. */
 export interface Advice {
@@ -28,11 +24,6 @@ function adviceOf(steps: readonly NextAction[]): Advice {
       .join(' '),
     nextActions: steps,
   };
-}
-
-/** The steps a failure carries, to put them on another one made from it. */
-export function carriedAdvice({ fix, nextActions }: StructuredError): Advice | undefined {
-  return fix === undefined || nextActions === undefined ? undefined : { fix, nextActions };
 }
 
 function choice(label: string, reason?: string): NextAction {

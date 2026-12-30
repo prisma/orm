@@ -1,4 +1,13 @@
+---
+type: Reference
+title: "Mongo pipeline builder"
+description: "How to read, aggregate, join and write on MongoDB with the typed query builder: its stages, which terminal is allowed after which stage, where values are encoded by codecs and where not, what the types guarantee, how to send raw stages and commands, and its limitations."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # Mongo pipeline builder
+
+> **This page isn't binding.** It belongs to [Queries](../design/subjects/queries.md), where you find what has been decided. <!-- recall -->
 
 The Mongo pipeline builder is a typed query API that turns chained method calls into MongoDB aggregation pipelines. It is the entry point for reads, writes, and find-and-modify operations on a Mongo-backed Prisma 8 contract.
 
@@ -263,10 +272,10 @@ Codecs are how the contract translates between BSON wire values and TypeScript v
 | Site | Codec applied? | What this means in practice |
 | --- | --- | --- |
 | Read terminal results | Yes | `.build()` / `.aggregate()` / `.findOneAndUpdate(...)` return TypeScript values, not raw BSON. |
-| Write inputs (insert / set / push) | **No** | `insertOne({...})`, `f.amount.set(123)`, `f.tags.push('x')` send the value as it is given. A string given for an ObjectId field is refused by the collection's validator, or stored as a string where there is none. Give the BSON value: `f.ownerId.set(new ObjectId(id))`, or `new MongoParamRef(new ObjectId(id))` inside a document or an array, whose types accept no bare `ObjectId`. |
-| `match(...)` filter values | **No** | Filter values are passed through as-is. ObjectId fields, in particular, must be filtered with already-encoded values; passing a string where an ObjectId is expected will not match. |
+| Write inputs (insert / set / push) | **No** | `insertOne({...})`, `f.amount.set(123)`, `f.tags.push('x')` send the value as it is given. A string given for an ObjectId field is refused by the collection's validator, or stored as a string where there is none. Give the BSON value: `f.ownerId.set(new ObjectId(id))`, `f.deviceId.set(new UUID(text))` for a `Uuid` field, or `new MongoParamRef(new ObjectId(id))` inside a document or an array, whose types accept no bare `ObjectId`. |
+| `match(...)` filter values | **No** | Filter values are passed through as-is. ObjectId and `Uuid` fields, in particular, must be filtered with already-encoded values, `new ObjectId(id)` and `new UUID(text)`; a string will not match. |
 
-That filters and writes are not encoded is a known limitation; in practice it is mostly visible with ObjectId fields. Until it is closed, build a small wrapper or use a `MongoParamRef` with the appropriate `codecId`.
+That filters and writes are not encoded is a known limitation; in practice it is mostly visible with ObjectId and `Uuid` fields. Until it is closed, build a small wrapper or use a `MongoParamRef` with the appropriate `codecId`.
 
 For the codec model see [Subsystem 5 — Adapters & Targets](../architecture%20docs/subsystems/5.%20Adapters%20%26%20Targets.md) and the [Codec authoring guide](./codec-authoring-guide.md).
 
@@ -334,7 +343,7 @@ The full reasoning, including the criteria the decision was evaluated against, i
 
 - [Subsystem 10 — MongoDB Family](../architecture%20docs/subsystems/10.%20MongoDB%20Family.md) — architectural overview, lane contract, runtime layering.
 - [ADR 183 — Aggregation pipeline only, never `find()` API](../architecture%20docs/adrs/ADR%20183%20-%20Aggregation%20pipeline%20only,%20never%20find%20API.md) — the read-API decision.
-- [ADR 184 — Codec-owned value serialization](../architecture%20docs/adrs/ADR%20184%20-%20Codec-owned%20value%20serialization.md) — how codecs encode values.
+- [ADR 254 — Data types and casts](../architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md) — how codecs convert values.
 - [ADR 201 — State-machine pattern for typed DSL builders](../architecture%20docs/adrs/ADR%20201%20-%20State-machine%20pattern%20for%20typed%20DSL%20builders.md) — the marker types behind state transitions.
 - [Codec authoring guide](./codec-authoring-guide.md) — author codecs that flow through the builder.
 - [MongoDB primitives reference](./mongodb-primitives-reference.md) — wire-level filter, expression, and accumulator nodes.

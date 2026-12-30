@@ -1,4 +1,5 @@
-import { bsonScalarKey, documentEntries } from '@internal/mongo-value';
+import { documentEntries } from '@internal/mongo-value';
+import { bsonScalarKey } from '@internal/mongo-value/bson-scalar-key';
 
 /** Text that two values share when they are equal whatever the order of their keys: for plain JSON, the JSON with its keys sorted. BSON scalars are compared by value, and numbers by their numeric value. */
 export function canonicalize(obj: unknown): string {

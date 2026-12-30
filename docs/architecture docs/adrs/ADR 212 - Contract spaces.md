@@ -1,8 +1,20 @@
+---
+type: ADR
+title: "Contract spaces"
+description: "An extension that installs tables or other objects ships its own contract and migrations, a *contract space*. Prisma plans, applies and verifies it like the application's, but before it. The project's repository holds a copy of its files, so applying and verifying don't need the package. Each space has its own signature in the database. Removing an extension drops nothing that it created."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/migrations.md"
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 212 — Contract spaces
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 ## Status
 
-Accepted (TML-2397). Supersedes the schema-contribution half of [ADR 154 — Component-owned database dependencies](./ADR%20154%20-%20Component-owned%20database%20dependencies.md). The `databaseDependencies` mechanism described there is removed from the framework as part of this work.
+Accepted.
 
 ## The CipherStash example is historical
 
@@ -205,7 +217,7 @@ Three properties hold:
 
 1. **The signature is the truth-of-record** for the live database's per-space applied state.
 2. **The set of signature rows must equal the set of loaded spaces** (`'app'` plus every entry in `extensions`), with the Prisma contract space's row counted as declared. The commands that write signatures keep it true. A row of a space the project used to have is a *leftover row*: its space is not in the aggregate, and the contract it records is in the repository's snapshot store. Every successful runner apply (in `db init`, `db update` and `db migrate`, including a run that only records the database's policies) and every `db sign` that signs every space remove each leftover row in the same write, under the same lock, only while it still holds the hash the command read, and never the Prisma contract space's row. Removing a row drops nothing the space created; a space with no row is at the empty contract. A `db migrate` that calls no runner ("Already up to date"), a failed apply, and a `db sign` in which a space fails verification remove nothing, so until the next write the row stays, and `db verify` passes and names it. A row that another process changed after the command read it is left, and so is every row on MySQL, MariaDB and MongoDB when the removal fails after the apply committed: the command succeeds and names the rows it did not remove. A row whose contract the repository never held is an *orphan row*, not a leftover row: another version of the project sharing the database may own it. `db verify` reports it and `db init` and `db update` refuse it, in a dry run too, with advice naming both ways it arises: another version of the project uses the database, or the snapshot under `migrations/snapshots/<hash>/` is missing.
-3. **A signature never records migrations that did not apply.** On a target whose DDL is transactional, a multi-space apply runs in one outer transaction, so either every application and extension space's signature advances or none does. The Prisma contract space's signature is not part of that transaction: it is brought up to date and committed before the apply starts, and stays when the apply fails ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). On MySQL and MariaDB, whose DDL is not, a space's signature advances only after its operations ran and its schema verified. On MongoDB it advances after the operations of each migration, and to the space's last contract only after its schema verified ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md)).
+3. **A signature never records migrations that did not apply.** On a target whose DDL is transactional, a multi-space apply runs in one outer transaction, so either every application and extension space's signature advances or none does. The Prisma contract space's signature is not part of that transaction: it is brought up to date and committed before the apply starts, and stays when the apply fails ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). On a target whose DDL is not, a space's signature advances only after its operations ran and its schema verified; on MongoDB it advances after the operations of each migration, and only its last step waits for the schema check ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#one-signature-write-for-each-migration)).
 
 ### Per-space planner, runner, verifier
 
@@ -224,7 +236,7 @@ The producer-side helpers (`planAllSpaces`, `concatenateSpaceApplyInputs`, `veri
 The runner's `execute({ driver, perSpaceOptions })` takes every space's plan in one call.
 
 - **Targets whose DDL is transactional** (Postgres, SQLite). `execute` opens **one** outer transaction and calls `executeOnConnection`, the runner body without `BEGIN`/`COMMIT`, for each space inside it. A failure on any space rolls back every space's writes and reports `databaseUnchanged: true`.
-- **Targets whose DDL is not** (MySQL, MongoDB). The runner applies one space at a time. MySQL's verifies the space's schema and then writes its contract signature, once. MongoDB's writes the signature after each migration of the space, and verifies the schema before the last of these writes. A failure reports whether the database changed. The operations that already ran stay applied, including those of the failing space, and the spaces before it keep their advanced signatures. Running the apply again finishes the rest: on MySQL it starts at the space's first migration and skips each operation whose check holds, and on MongoDB it starts at the migration that stopped.
+- **Targets whose DDL is not** (MySQL, MongoDB). The runner applies one space at a time, verifies its schema, and only then writes its contract signature; MongoDB's also writes it after each migration before the last. A failure reports whether the database changed. The operations that already ran stay applied, including those of the failing space, and the spaces before it keep their advanced signatures. Running the apply again skips what already holds and finishes the rest.
 
 Either way the failure's payload names the space that failed (`failingSpace`) and says whether the database changed (`databaseUnchanged`). The CLI's `why` names the space when it is not the application's own.
 
@@ -240,7 +252,7 @@ Both layers enforce the same invariant — disjoint per-space ownership — at d
 
 ### `db init` and `db update`: planning each space
 
-Both commands plan every loaded space with the aggregate planner and apply the plans in the cross-space ordering convention. The application space is planned from the diff between the emitted contract and the introspected live schema. The plan asserts no origin, so the runner does not compare it with the space's signature, which is rewritten to the new contract whatever it named before. `db update` also gives the planner the contract the signature names, read from the snapshot store when it can be, to name what an operation would lose and to resolve renames; `db init` gives it none. Each extension space walks its migration graph under `migrations/<space-id>/` from its signature to its pinned head ref, because a plan synthesised from the contract cannot express what an extension's migrations create, such as functions and operators. The [Migration System subsystem doc](../subsystems/7.%20Migration%20System.md#db-init) has the details.
+Both commands plan every loaded space with the aggregate planner and apply the plans in the cross-space ordering convention. The application space is planned from the diff between the emitted contract and the introspected live schema. The plan asserts no origin, so the runner does not compare it with the space's signature, except on MongoDB ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#one-signature-write-for-each-migration)), and the signature is rewritten to the new contract whatever it named before. `db update` also gives the planner the contract the signature names, read from the snapshot store when it can be, to name what an operation would lose and to resolve renames; `db init` gives it none. Each extension space walks its migration graph under `migrations/<space-id>/` from its signature to its pinned head ref, because a plan synthesised from the contract cannot express what an extension's migrations create, such as functions and operators. The [Migration System subsystem doc](../subsystems/7.%20Migration%20System.md#db-init) has the details.
 
 ### Descriptor self-consistency
 
@@ -366,10 +378,15 @@ The asymmetry between `migrate` (authoring) and the apply/verify path is what ma
 - **Cross-space codec hooks.** Codec-emitted ops are app-space-bound by API shape — the hook signature has no parameter for cross-space context. See [ADR 213](./ADR%20213%20-%20Codec%20lifecycle%20hooks.md).
 - **`migrations/refs/head.json` ergonomics.** Today the extension author hand-pins `migrations/refs/head.json` after running `migration plan` (copy `to` from the latest migration's metadata; copy `providedInvariants` from the same). Adding a `prisma-next refs update` (or equivalent) command that emits/refreshes head pins from the latest migration is a small follow-up.
 
+## Alternatives considered
+
+- **Each component declares its database dependencies,** `databaseDependencies.init`, with an id such as `postgres.extension.vector`, a label and the operations that install it. The planner emits the operations whose id is missing from the introspected database. It needs no list of extensions in the target, but the framework only learns whether an id is there. It can't say what an extension installed, verify its structure, or move it to a new version, and an offline plan has to guess the state from the components that are configured now.
+- **On every target whose DDL is not transactional, advance a space's signature only after its schema verified.** Rejected for MongoDB, where a run that stops would then repeat finished migrations ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#alternatives-considered)).
+- **Infer what a database needs from the extensions a contract lists,** or map a component's name to a database object in the target. Rejected: it ties the target to extensions it can't know, and matching by name is fragile.
+
 ## Related
 
 - [ADR 021 — Contract Signature Storage](./ADR%20021%20-%20Contract%20Signature%20Storage.md) — signature schema gain of `space` column; PK change to `(space)`.
-- [ADR 154 — Component-owned database dependencies](./ADR%20154%20-%20Component-owned%20database%20dependencies.md) — superseded by this ADR.
 - [ADR 197 — Migration packages snapshot their own contract](./ADR%20197%20-%20Migration%20packages%20snapshot%20their%20own%20contract.md) — per-package metadata shape used by `MigrationPackage`.
 - [ADR 208 — Invariant-aware migration routing](./ADR%20208%20-%20Invariant-aware%20migration%20routing.md) — `findPathWithDecision`, which `db init` and `db update` use to walk an extension space's migration graph.
 - [ADR 169 — On-disk migration persistence](./ADR%20169%20-%20On-disk%20migration%20persistence.md) — the migration directory shape extended per-space.

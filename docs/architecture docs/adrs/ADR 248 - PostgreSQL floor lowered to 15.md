@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "PostgreSQL floor lowered to 15"
+description: "The oldest supported version of PostgreSQL is 15, not 17, because it is the oldest one that CI runs, and the SQL that Prisma sends needs no newer one. If a feature of PostgreSQL 16 or 17 becomes useful, it is added as a capability that a contract can require, and the minimum stays."
+x-belongs-to: "/design/subjects/supported-platforms.md"
+---
+
 # ADR 248 — PostgreSQL floor lowered to 15
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Supported platforms](../../design/subjects/supported-platforms.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-08-11

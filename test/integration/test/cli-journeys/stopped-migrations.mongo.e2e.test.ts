@@ -7,6 +7,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { timeouts } from '@repo/test-utils';
 import { MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -218,32 +219,160 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     }).toEqual({ signed: 0, migrated: 0, counters: { done: false, runs: 1 } });
   });
 
-  it('advises db sign on every run for a database that is ahead and has no signature', async () => {
-    startProject('ahead_without_signature');
+  /** The steps an error gives, in the JSON and in the terminal. */
+  async function reportedStop() {
+    const json = engineError(await runMigrate(ctx, ['--json']));
+    const terminal = await runMigrate(ctx);
+    return {
+      json,
+      terminal: stripVTControlCharacters(`${terminal.stdout}\n${terminal.stderr}`),
+    };
+  }
+
+  it('begins the steps with an earlier stop, and offers no command, when a check stops a database that an earlier run may have left unrecorded', async () => {
+    startProject('ahead_of_its_signature');
     const from = () => ['--from', latestMigrationToHash(ctx)];
     await planMigration('initial', '', '', []);
+    const atInitial = latestMigrationToHash(ctx);
     await planMigration('index', '\n  @@index([name])', '', from());
     await planMigration('unique', '\n  @@unique([name])', '', from());
     const applied = await runMigrate(ctx);
     expect(applied.exitCode, `db migrate: ${applied.stdout}\n${applied.stderr}`).toBe(0);
-    const db = client.db('ahead_without_signature');
-    const signatures = db.collection<{ _id: string }>('prisma_signatures');
-    await signatures.deleteOne({ _id: 'app' });
+    const signatures = client
+      .db('ahead_of_its_signature')
+      .collection<{ _id: string; storageHash: string }>('prisma_signatures');
+    const upgradeStep = expect.objectContaining({
+      kind: 'open-url',
+      label: expect.stringContaining('first follow "mongo-recorded-migrations"'),
+    });
 
+    await signatures.updateOne({ _id: 'app' }, { $set: { storageHash: atInitial } });
+    const signed = await reportedStop();
+    expect(signed.json).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      why: expect.stringMatching(/^If db migrate of Prisma 8\.0\.1 stopped on this database/),
+      meta: {
+        failingSpace: 'app',
+        databaseUnchanged: true,
+        failedCheck: expect.objectContaining({ phase: 'precheck' }),
+      },
+    });
+    expect(signed.json?.nextActions[0]).toEqual(upgradeStep);
+    expect(signed.terminal).toMatch(/→ If db migrate of Prisma 8\.0\.1 ever stopped/);
+    expect(signed.terminal).not.toContain('db sign');
+
+    await signatures.deleteOne({ _id: 'app' });
     for (const run of ['first', 'second']) {
-      const stopped = engineError(await runMigrate(ctx, ['--json']));
-      expect({
+      const unsigned = await reportedStop();
+      expect({ run, signature: await signatures.findOne({ _id: 'app' }) }).toEqual({
         run,
-        code: stopped?.code,
-        signature: await signatures.findOne({ _id: 'app' }),
-      }).toEqual({ run, code: 'MIGRATION.PRECHECK_FAILED', signature: null });
-      expect(stopped?.why).toMatch(
-        /^The database has no contract signature\. If it was set up without db migrate and already matches the contract, adopt it with db sign/,
+        signature: null,
+      });
+      expect(unsigned.json).toMatchObject({
+        code: 'MIGRATION.PRECHECK_FAILED',
+        why: expect.stringMatching(/^The database has no contract signature\. .*db sign compares/),
+      });
+      expect(unsigned.json?.nextActions[0]).toEqual(upgradeStep);
+      expect(unsigned.terminal).toMatch(
+        /→ If a db migrate ever stopped part way[\s\S]*→ If no db migrate ever stopped part way on this database: if it was set up another way[^\n]*with the same --db and --config as this command/,
       );
+      expect(unsigned.terminal).not.toMatch(/prisma\S* db sign/);
+      for (const { command, commands } of [
+        ...(signed.json?.nextActions ?? []),
+        ...(unsigned.json?.nextActions ?? []),
+      ]) {
+        expect({ command, commands }).toEqual({ command: undefined, commands: undefined });
+      }
     }
 
-    const signed = await runDbSign(ctx);
-    expect(signed.exitCode, `db sign: ${signed.stdout}\n${signed.stderr}`).toBe(0);
+    const adopted = await runDbSign(ctx);
+    expect(adopted.exitCode, `db sign: ${adopted.stdout}\n${adopted.stderr}`).toBe(0);
     expect((await runMigrate(ctx)).exitCode).toBe(0);
   });
+
+  it('offers no db sign after a first run that recorded a migration and then stopped at a check', async () => {
+    startProject('stopped_first_run');
+    const first = await planMigration(
+      'initial',
+      '',
+      "createIndex('users', [{ field: 'name', direction: 1 }], { name: 'name_1', unique: true }),",
+      [],
+    );
+    const second = await planMigration('index', '\n  @@index([name])', '', [
+      '--from',
+      latestMigrationToHash(ctx),
+    ]);
+
+    const terminal = await runMigrate(ctx);
+    const shown = stripVTControlCharacters(`${terminal.stdout}\n${terminal.stderr}`);
+    const signatures = client.db('stopped_first_run').collection('prisma_signatures');
+    expect(shown).toContain(
+      `Migration "${first}" is recorded, so the next run starts at migration "${second}". The database has a contract signature now.`,
+    );
+    expect(shown).toContain(
+      `→ Change what the check names in the database, or correct migration "${second}" if no database has applied it. Then run the command again`,
+    );
+    expect(shown).not.toMatch(/prisma\S* db sign|no contract signature/);
+
+    await signatures.deleteOne({ _id: 'app' as never });
+    await client.db('stopped_first_run').collection('users').drop();
+    const json = engineError(await runMigrate(ctx, ['--json']));
+    expect(json).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      meta: { failingSpace: 'app' },
+    });
+    expect(json?.nextActions.map(({ kind }) => kind)).toEqual([
+      'user-choice',
+      'user-choice',
+      'open-url',
+    ]);
+    expect(JSON.stringify(json?.nextActions)).not.toMatch(/db sign|"command"/);
+  });
+
+  it.each([
+    {
+      stopped: 'only added something',
+      fields: '  a Int?\n\n  @@index([name])',
+      comma: ',',
+      signs: true,
+    },
+    {
+      stopped: 'changed a validator',
+      fields: '  a Int?\n  b Int?',
+      comma: '',
+      signs: false,
+    },
+  ])(
+    'records the finished migrations of a run of 8.0.1 with db sign: $signs, when the migration that stopped had $stopped',
+    async ({ fields, comma, signs }) => {
+      const dbName = `signed_by_command_${signs}`;
+      startProject(dbName);
+      const db = client.db(dbName);
+      const signatures = db.collection<{ _id: string; storageHash: string }>('prisma_signatures');
+      const from = () => ['--from', latestMigrationToHash(ctx)];
+      await planMigration('initial', '', '', []);
+      const atInitial = latestMigrationToHash(ctx);
+      expect((await runMigrate(ctx)).exitCode).toBe(0);
+      const first = await planMigration('first', '  a Int?', countRun('first'), from());
+      const atFirst = latestMigrationToHash(ctx);
+      const stop = `createIndex('counters', [{ field: 'n', direction: 1 }], { name: 'n_unique', unique: true }),`;
+      await planMigration('second', fields, comma + stop, from());
+      const counters = db.collection('counters');
+      await counters.insertMany([{ n: 1 }, { n: 1 }]);
+      expect((await runMigrate(ctx)).exitCode).not.toBe(0);
+      await signatures.updateOne({ _id: 'app' }, { $set: { storageHash: atInitial } });
+
+      const signed = await runDbSign(ctx, [first, '--no-advance-ref']);
+
+      expect({
+        exitCode: signed.exitCode,
+        signature: (await signatures.findOne({ _id: 'app' }))?.storageHash,
+      }).toEqual({ exitCode: signs ? 0 : 2, signature: signs ? atFirst : atInitial });
+      if (!signs) return;
+      await counters.updateOne({ n: 1 }, { $set: { n: 2 } });
+      const finished = await runMigrate(ctx);
+      expect(finished.exitCode, `db migrate: ${finished.stdout}\n${finished.stderr}`).toBe(0);
+      expect((await counters.findOne({}))?.['first']).toBe(1);
+    },
+  );
 });

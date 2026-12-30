@@ -1,10 +1,21 @@
+---
+type: ADR
+title: "A dry run takes exactly the inputs of the run it previews"
+description: "`db migrate --dry-run` and `migration status` read the real database and have no `--from`, because only the database knows where it is. There is no offline preview of a deploy: use the dry run with a role that may read only Prisma's own tables. It writes nothing, takes no locks, and refuses almost everything that the run would refuse at its start. For the migrations alone, use `migration graph`."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 349 — A dry run takes exactly the inputs of the run it previews
 
-**Status:** Proposed
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
+
+**Status:** Accepted
 
 ## A worked example
 
-A [ref](../subsystems/7.%20Migration%20System.md#refs-environment-targets) names the contract an environment's deploy migrates to, and the data changes the environment must have had, by the ids data migrations declare for them, called [invariants](../../glossary.md#invariant).
+A [ref](../subsystems/7.%20Migration%20System.md#refs-environment-targets) names the contract an environment's deploy migrates to, and the data changes the environment must have had, by the ids data migrations declare for them, called [invariants](../../design/glossary.md#invariant).
 
 Production is at the contract named by the `production` ref on main, and has run two data migrations, `backfill-prices` and `normalize-emails`. A branch adds two migrations: one that adds a column, and a third data migration, `split-names`. The branch's `production` ref names the new contract and requires all three data changes. Before merging, CI asks what the deploy will do:
 

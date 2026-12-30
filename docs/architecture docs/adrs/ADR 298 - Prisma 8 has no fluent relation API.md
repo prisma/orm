@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Prisma 8 has no fluent relation API"
+description: "Related rows can't be loaded by a call on a query, as in Prisma 7's `findUnique(...).posts()`, because this belongs to the query style of Prisma 7. Use `.include(...)` instead."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 298 — Prisma 8 has no fluent relation API
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-22

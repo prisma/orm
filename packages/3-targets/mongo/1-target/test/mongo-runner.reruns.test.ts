@@ -1,9 +1,13 @@
+import { encodeBsonValues } from '@internal/family-mongo/migration';
 import {
   type AnyMongoMigrationOperation,
+  ListIndexesCommand,
   MongoExistsExpr,
+  type MongoFilterExpr,
+  MongoNotExpr,
 } from '@internal/mongo-query-ast/control';
 import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
-import { MinKey, MongoServerError } from 'mongodb';
+import { Binary, MinKey, MongoServerError, ObjectId, Timestamp } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
   castField,
@@ -54,7 +58,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     ]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      'Once the documents are fixed, run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.',
+      'Once the documents are fixed, run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.',
     );
   });
 
@@ -65,7 +69,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     const result = await execute(harness, [copy, renameCollection('events', 'occasions')]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      'If occasions holds nothing you need, drop it, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.',
+      'If occasions holds nothing you need, drop it, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.',
     );
   });
 
@@ -114,14 +118,14 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     ]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      'If occasions holds nothing you need, drop it, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.',
+      'If occasions holds nothing you need, drop it, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.',
     );
   });
 
   const mongoError = (code: number, codeName: string, extra: Record<string, unknown> = {}) =>
     new MongoServerError({ ok: 0, code, codeName, errmsg: `${codeName} error`, ...extra });
   const runsAgain =
-    'An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.';
+    'An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.';
   const stillMatching = [[{ _id: 1 }], [], [{ _id: 1 }], [{ documents: 1, documentId: 3 }]];
 
   it.each<{
@@ -272,9 +276,9 @@ describe("MongoMigrationRunner, a data transform's failure in an extension's mig
       failureFields((await fromExtension(failing, [update])).assertNotOk()).why,
       failureFields((await fromExtension(stillMatching, [copy, checked])).assertNotOk()).why,
     ]).toEqual([
-      "MongoDB stopped the data transform's update: ConversionFailure error. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix the value MongoDB names in the database; then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
-      "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix what MongoDB names in the database. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
-      'It has _id 3. Find them all with db.getCollection("users").find({"status":"old"}) in mongosh. This migration belongs to an extension, so only a new version of the extension can change its operations. Change them in mongosh so the check no longer finds them; then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.',
+      "MongoDB stopped the data transform's update: ConversionFailure error. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix the value MongoDB names in the database; then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
+      "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix what MongoDB names in the database. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
+      'It has _id 3. Find them all with db.getCollection("users").find({"status":"old"}) in mongosh. This migration belongs to an extension, so only a new version of the extension can change its operations. Change them in mongosh so the check no longer finds them; then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.',
     ]);
   });
 });
@@ -288,7 +292,7 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
       run: () => makeRunPlan(),
     });
   const runsAgain =
-    '. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.';
+    '. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.';
   const skipped = '; operations that already ran are skipped.';
   const changesTheRest =
     'When the command runs again, this update changes only the documents its filter still selects, the same documents its check finds. A document it already took out of that filter is not changed again. A document it changed but left inside that filter, as an update of only other fields does, is changed again.';
@@ -446,23 +450,97 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
   );
 });
 
-it('names the operation whose check compares in a way the evaluator does not support', async () => {
-  const harness = makeHarness();
-  harness.driver.queueResponse([{ _id: 1, at: null }]);
-  const operation = dataTransform('fill at', {
-    check: {
-      source: () => rawAggregate('posts', []),
-      filter: MongoFieldFilter.of('at', '$gt', new MinKey() as never),
-    },
+describe('a check that compares in a way the evaluator does not support', () => {
+  const refused = MongoFieldFilter.of('at', '$gt', new MinKey() as never);
+  const fillAt = dataTransform('fill at', {
+    check: { source: () => rawAggregate('posts', []), filter: refused },
     run: () => rawUpdateMany('posts', {}, { $set: { at: 1 } }),
   });
+  const withIndexCheck = (filter: MongoFilterExpr) =>
+    encodeBsonValues({
+      ...createIndex('posts', [{ field: 'at', direction: 1 }]),
+      precheck: [
+        {
+          description: 'no such index',
+          source: new ListIndexesCommand('posts'),
+          filter,
+          expect: 'notExists' as const,
+        },
+      ],
+      postcheck: [],
+    });
+  const harnessWithIndex = () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.indexes = [{ name: 'other', key: { b: 1 } }];
+    return harness;
+  };
 
-  await expect(execute(harness, [operation])).rejects.toMatchObject({
-    code: 'MIGRATION.OPERATION_UNSUPPORTED',
-    message: expect.stringMatching(
-      /^A check of operation "data_transform\.fill at" cannot be evaluated\. Unsupported filter operator in migration check: \$gt with/,
+  it('names the operation, and says to let MongoDB compare in the query of the check', async () => {
+    const harness = makeHarness();
+    harness.driver.queueResponse([{ _id: 1, at: null }]);
+
+    await expect(execute(harness, [fillAt])).rejects.toMatchObject({
+      code: 'MIGRATION.OPERATION_UNSUPPORTED',
+      message: expect.stringMatching(
+        /^A check of operation "data_transform\.fill at" cannot be evaluated\. Unsupported filter operator in migration check: \$gt with/,
+      ),
+      fix: expect.stringContaining("in the $match of the check's query"),
+      nextActions: [
+        { kind: 'edit-file' },
+        { kind: 'run-command' },
+        { kind: 'user-choice' },
+        { kind: 'open-url' },
+      ],
+      meta: { operator: expect.stringMatching(/^\$gt with/) },
+    });
+  });
+
+  it('says which comparisons a check on a list of indexes can make', async () => {
+    const run = execute(harnessWithIndex(), [withIndexCheck(refused)]);
+
+    await expect(run).rejects.toMatchObject({
+      fix: expect.not.stringContaining('$match'),
+      nextActions: [
+        { kind: 'edit-file', label: expect.stringContaining('$exists, $eq, $ne or $in') },
+        { kind: 'run-command' },
+        { kind: 'user-choice' },
+        { kind: 'open-url' },
+      ],
+    });
+  });
+
+  it.each([
+    MongoExistsExpr.exists('at'),
+    MongoFieldFilter.of('at', '$eq', 1),
+    new MongoNotExpr(MongoFieldFilter.of('at', '$ne', 1)),
+    MongoFieldFilter.of('at', '$in', [1, 2]),
+    ...(['$gt', '$gte', '$lt', '$lte'] as const).flatMap((op) =>
+      [1, 'a', true, new Date(0), new ObjectId(), new Timestamp({ t: 1, i: 1 }), new Binary()].map(
+        (value) => MongoFieldFilter.of('at', op, value as never),
+      ),
     ),
-    fix: expect.stringContaining("in the $match of the check's query"),
-    meta: { operationId: 'data_transform.fill at' },
+  ])('makes the comparison it advises there: %j', async (filter) => {
+    const result = await execute(harnessWithIndex(), [withIndexCheck(filter)]);
+
+    expect(result.ok).toBe(true);
+  });
+
+  it('names no migration.ts for a migration that an extension ships', async () => {
+    const harness = makeHarness();
+    harness.driver.queueResponse([{ _id: 1, at: null }]);
+    const run = executeFromMigrationDirectory(harness, [fillAt], {
+      dirName: '20261201T0000_audit',
+      spaceId: 'audit',
+    });
+
+    await expect(run).rejects.toMatchObject({
+      message: expect.stringContaining('data_transform.fill at'),
+      fix: expect.stringMatching(/^(?!.*migration\.ts).*a migration that goes around this one/),
+      nextActions: [
+        { label: expect.stringMatching(/^Ask the author of the extension for a release/) },
+        { label: 'Install that release' },
+        { command: '{bin} contract emit' },
+      ],
+    });
   });
 });

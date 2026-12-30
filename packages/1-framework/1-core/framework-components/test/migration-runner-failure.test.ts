@@ -1,6 +1,7 @@
 import { isStructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import {
+  type MigrationRunnerFailure,
   migrationRunnerFailure,
   withDatabaseUnchanged,
   withFailingSpace,
@@ -117,5 +118,25 @@ describe('withDatabaseUnchanged', () => {
         meta: { databaseUnchanged: true },
       },
     ]);
+  });
+});
+
+describe.each([
+  ['withFailingSpace', (failure: MigrationRunnerFailure) => withFailingSpace(failure, 'app')],
+  [
+    'withDatabaseUnchanged',
+    (failure: MigrationRunnerFailure) => withDatabaseUnchanged(failure, true),
+  ],
+])('%s', (_name, changed) => {
+  it('keeps the steps a failure has of its own, and gives none to one without', () => {
+    const nextActions = [{ kind: 'user-choice' as const, label: 'Look at the documents first' }];
+    const fix = 'Look at the documents first.';
+
+    expect(
+      changed(migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'Stopped', { fix, nextActions })),
+    ).toMatchObject({ fix, nextActions });
+    expect(
+      changed(migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'Stopped')),
+    ).not.toHaveProperty('nextActions');
   });
 });

@@ -25,7 +25,6 @@ import {
   renameCollection,
 } from '../src/core/migrations/migration-factories';
 import {
-  ADOPT_FIRST,
   ALL_POLICY,
   execute,
   executeFromMigrationDirectory,
@@ -35,6 +34,8 @@ import {
   makeHarness,
   makePlan,
   makeRunPlan,
+  NO_SIGNATURE,
+  ofSpace,
   synthEdges,
 } from './mongo-runner-harness';
 
@@ -47,6 +48,7 @@ const nameIs = (name: string) => MongoFieldFilter.eq('name', name);
 const createEmailIndex = createIndex('users', [{ field: 'email', direction: 1 }]);
 const mongoError = (code: number, codeName: string, errmsg = codeName) =>
   new MongoServerError({ ok: 0, code, codeName, errmsg });
+const unsignedExtension = ofSpace('audit', NO_SIGNATURE);
 
 function usersIndexedBy(
   state: Pick<MongoSchemaIndexOptions, 'building' | 'missingOnShards'>,
@@ -457,8 +459,6 @@ async function runDirectories(
 
 const startsAgain =
   'The database is recorded at contract c0, so the next run starts at migration "001" again.';
-const editIt =
-  'If "001" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from c0. Do not change a recorded migration.';
 const unchanged = 'The failed apply changed nothing.';
 const extensionOnly =
   'This migration belongs to an extension, so only a new version of the extension can change its operations.';
@@ -486,12 +486,12 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
       when: 'the contract has the index and the database has no signature',
       run: () =>
         runDirectories(harnessWithIdIndex(), [[createIdIndex]], { contract, signed: false }),
-      why: `${ADOPT_FIRST} ${always} ${asked} ${unchanged}`,
+      why: `${NO_SIGNATURE} ${always} ${asked} ${unchanged}`,
     },
     {
       when: 'only the migration.ts asks for the index',
       run: () => runDirectories(harnessWithIdIndex(), [[createIdIndex]]),
-      why: `${always} The contract does not have this index, so only the createIndex call in this migration's migration.ts asks for it. ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${always} The contract does not have this index, so only the createIndex call in this migration's migration.ts asks for it. ${startsAgain} ${unchanged}`,
     },
     {
       when: 'the migration belongs to an extension',
@@ -500,7 +500,7 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
           dirName: '001',
           spaceId: 'audit',
         }),
-      why: `${always} ${extensionOnly} ${unchanged}`,
+      why: `${unsignedExtension} ${always} ${extensionOnly} ${unchanged}`,
     },
     {
       when: 'db update planned it',
@@ -604,7 +604,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
   const dropEmailIndex = dropIndex('users', [{ field: 'email', direction: 1 }]);
   const named = contractWithIndex('users_email', 'email');
   const otherInContract = `${blocked} The contract has an index named users_email on this collection too.`;
-  const stoppedBefore = `If db migrate of Prisma 8.0.1 stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}).`;
+  const stoppedBefore = `If db migrate of Prisma 8.0.1 stopped on this database, migrations that finished are not recorded, and running them again can delete documents: "mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}) covers that case.`;
   const foundDone = createIndex('users', [{ field: 'email', direction: 1 }], {
     name: 'users_email',
   });
@@ -626,12 +626,12 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
         runDirectories(harnessWithOtherName(), [[foundDone], [createEmailIndex]], {
           signed: false,
         }),
-      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${blocked} ${notInContract} ${unchanged}`,
+      why: `${NO_SIGNATURE} ${cannotHoldBoth} ${blocked} ${notInContract} ${unchanged}`,
     },
     {
       when: 'the same on a database without a signature',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex]], { signed: false }),
-      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${blocked} ${notInContract} ${unchanged}`,
+      why: `${NO_SIGNATURE} ${cannotHoldBoth} ${blocked} ${notInContract} ${unchanged}`,
     },
     {
       when: 'the same for a unique index',
@@ -641,7 +641,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     {
       when: 'to correct the call when only its name differs from the contract',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex]], { contract: named }),
-      why: `${cannotHoldBoth} ${misnamed} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${cannotHoldBoth} ${misnamed} ${startsAgain} ${unchanged}`,
     },
     {
       when: 'to correct the call when an earlier migration of the run made the index under the name the contract has',
@@ -650,7 +650,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           contract: named,
           signed: false,
         }),
-      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${misnamed} ${unchanged}`,
+      why: `${NO_SIGNATURE} ${cannotHoldBoth} ${misnamed} ${unchanged}`,
     },
     {
       when: 'to correct the call when the partial filter has its fields in another order in the contract',
@@ -660,7 +660,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           [[createFiltered()]],
           { contract: contractFiltered },
         ),
-      why: `${cannotHoldBoth} ${misnamed} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${cannotHoldBoth} ${misnamed} ${startsAgain} ${unchanged}`,
     },
     {
       when: 'to correct the call and to remove a later drop of the index',
@@ -675,7 +675,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           ],
           { contract: named },
         ),
-      why: `${cannotHoldBoth} ${misnamed} A later dropIndex call of this run would drop users_email. ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${cannotHoldBoth} ${misnamed} A later dropIndex call of this run would drop users_email. ${startsAgain} ${unchanged}`,
     },
     {
       when: "to wait for a new version of the extension when only the name in the extension's call differs from the contract",
@@ -689,7 +689,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           frameworkComponents: [],
         });
       },
-      why: `${cannotHoldBoth} ${misnamed} ${extensionOnly} ${unchanged}`,
+      why: `${unsignedExtension} ${cannotHoldBoth} ${misnamed} ${extensionOnly} ${unchanged}`,
     },
     {
       when: 'that the contract has the name too, when a later migration creates it again under that name',
@@ -697,7 +697,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
         runDirectories(harnessWithOtherName(), [[createEmailIndex], [dropEmailIndex, foundDone]], {
           contract: named,
         }),
-      why: `${stoppedBefore} ${cannotHoldBoth} ${otherInContract} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${stoppedBefore} ${cannotHoldBoth} ${otherInContract} ${startsAgain} ${unchanged}`,
     },
     {
       when: 'the same when a later operation renames the collection first',
@@ -713,7 +713,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           ],
           { contract: contractWithIndex('users_email', 'email', { collection: 'members' }) },
         ),
-      why: `${cannotHoldBoth} ${otherInContract} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${cannotHoldBoth} ${otherInContract} ${startsAgain} ${unchanged}`,
     },
     {
       when: "that the contract has the name too, when the contract's index of that name has other keys",
@@ -721,7 +721,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
         runDirectories(harnessWithOtherName(), [[createEmailIndex]], {
           contract: contractWithIndex('users_email', 'name'),
         }),
-      why: `${cannotHoldBoth} ${otherInContract} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${cannotHoldBoth} ${otherInContract} ${startsAgain} ${unchanged}`,
     },
     {
       when: "that the contract has the name too, when the contract's index of that name has the same keys and other options",
@@ -729,7 +729,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
         runDirectories(harnessWithOtherName(), [[createEmailIndex]], {
           contract: contractWithIndex('users_email', 'email', { unique: true }),
         }),
-      why: `${cannotHoldBoth} ${otherInContract} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${cannotHoldBoth} ${otherInContract} ${startsAgain} ${unchanged}`,
     },
     {
       when: 'that only a new version of the extension can change its migration',
@@ -738,7 +738,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           dirName: '001',
           spaceId: 'audit',
         }),
-      why: `${cannotHoldBoth} ${blocked} ${notInContract} ${extensionOnly} ${unchanged}`,
+      why: `${unsignedExtension} ${cannotHoldBoth} ${blocked} ${notInContract} ${extensionOnly} ${unchanged}`,
     },
     {
       when: 'the same when db update planned the index',
@@ -899,7 +899,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
             dirName: '001',
             spaceId: 'audit',
           }),
-        why: `${says} ${bothIf} ${notInContract} ${extensionOnly} ${unchanged}`,
+        why: `${unsignedExtension} ${says} ${bothIf} ${notInContract} ${extensionOnly} ${unchanged}`,
       },
       {
         source: 'db update',
@@ -946,7 +946,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       {
         source: "an extension's migration whose contract has both",
         run: () => runFor('audit', '001'),
-        why: `${says} ${bothIf} ${contractToo} ${extensionOnly} ${unchanged}`,
+        why: `${unsignedExtension} ${says} ${bothIf} ${contractToo} ${extensionOnly} ${unchanged}`,
       },
       {
         source: 'db update when the contract has both',
@@ -959,7 +959,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           runDirectories(harnessWithIndexes(inheriting), [[createExact]], {
             contract: contractWithIndex('any_case', 'name'),
           }),
-        why: `${says} ${bothIf} The contract has an index named any_case on this collection too. ${startsAgain} ${editIt} ${unchanged}`,
+        why: `${says} ${bothIf} The contract has an index named any_case on this collection too. ${startsAgain} ${unchanged}`,
       },
     ])(
       'names the collation field that is not written, and what MongoDB needs to hold both, for $source',
@@ -985,7 +985,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
   it.each([
     {
       when: 'the index has another name',
-      run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex], [later]]),
+      run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex]]),
       first:
         'To have the index as email_1, drop users_email, and run the command again, which creates email_1',
     },

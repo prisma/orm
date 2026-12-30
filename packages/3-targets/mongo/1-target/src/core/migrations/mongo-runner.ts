@@ -89,7 +89,7 @@ import {
 } from '@internal/mongo-query-ast/execution';
 import type { MongoSchemaIndex } from '@internal/mongo-schema-ir';
 import type { MongoCollation } from '@internal/mongo-value';
-import { mongoshText } from '@internal/mongo-value/extended-json';
+import { mongoshText } from '@internal/mongo-value/bson-text';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
@@ -99,12 +99,18 @@ import {
   type StructuredError,
   structuredError,
 } from '@internal/utils/structured-error';
-import { type MongoMigrationRunnerErrorCode, mongoTargetError } from '../mongo-target-errors';
+import {
+  type Advice,
+  ASK_EXTENSION_AUTHOR,
+  EXTENSION_MIGRATION_TEXT,
+  type MongoMigrationRunnerErrorCode,
+  mongoTargetError,
+} from '../mongo-target-errors';
 import {
   PRISMA_COLLECTIONS_LOCATIONS,
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
-import { FilterEvaluator } from './filter-evaluator';
+import { COMPARE_LISTED, FilterEvaluator } from './filter-evaluator';
 import { IndexFilterEvaluator } from './index-filter-evaluator';
 import {
   createIndex,
@@ -135,8 +141,6 @@ import {
   signatureNotAtPlanStart,
 } from './mongo-apply-records';
 import {
-  type Advice,
-  carriedAdvice,
   collationSteps,
   createIndexRightSteps,
   idIndexSteps,
@@ -163,7 +167,12 @@ import {
   type PlannedMigration,
   plannedMigrationsOf,
 } from './mongo-planned-migrations';
-import { adviceBeforeRepair, recordedMigrationsText } from './mongo-recorded-migrations';
+import {
+  changedSinceUnsignedStart,
+  recordedMigrationsText,
+  stopAfterUnsignedStart,
+  unrecordedStop,
+} from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import {
@@ -298,19 +307,19 @@ function withSentence(why: string | undefined, sentence: string): string {
   return `${/[.!?]$/.test(why) ? why : `${why}.`} ${sentence}`;
 }
 
-/** The same thrown error, with another message, why or meta. */
+/** The same thrown error, with another message, why or advice. */
 function rewritten(
   error: StructuredError,
-  changes: Partial<Pick<StructuredError, 'message' | 'why' | 'meta'>>,
+  changes: Partial<Pick<StructuredError, 'message' | 'why'> & Advice>,
 ): StructuredError {
-  const { message, why, meta } = { ...error, message: error.message, ...changes };
+  const { message, why, fix, nextActions } = { ...error, message: error.message, ...changes };
   const advised = structuredError(error.code, message, {
     ...ifDefined('why', why),
-    ...ifDefined('fix', error.fix),
-    ...ifDefined('nextActions', error.nextActions),
+    ...ifDefined('fix', fix),
+    ...ifDefined('nextActions', nextActions),
     ...ifDefined('where', error.where),
     ...ifDefined('severity', error.severity),
-    ...ifDefined('meta', meta),
+    ...ifDefined('meta', error.meta),
     ...ifDefined('docsUrl', error.docsUrl),
     ...ifDefined('cause', error.cause),
   });
@@ -318,12 +327,20 @@ function rewritten(
   return advised;
 }
 
-/** An error the filter evaluator threw, naming the operation whose check it evaluated; any other error as it is. */
-function namingOperation(error: unknown, { id }: AnyMongoMigrationOperation): unknown {
-  return isStructuredError(error) && error.code === 'MIGRATION.OPERATION_UNSUPPORTED'
+function isUnsupportedCheck(error: unknown): error is StructuredError {
+  return isStructuredError(error) && error.code === 'MIGRATION.OPERATION_UNSUPPORTED';
+}
+
+/** An error the filter evaluator threw, naming the operation whose check it evaluated, with advice for an extension's migration if it is one; any other error as it is. */
+function namingOperation(
+  error: unknown,
+  { id }: AnyMongoMigrationOperation,
+  ofExtension: boolean,
+): unknown {
+  return isUnsupportedCheck(error)
     ? rewritten(error, {
         message: `A check of operation "${id}" cannot be evaluated. ${error.message}`,
-        meta: { ...error.meta, operationId: id },
+        ...(ofExtension ? ASK_EXTENSION_AUTHOR : {}),
       })
     : error;
 }
@@ -352,9 +369,19 @@ function thrownFailure(
   );
 }
 
+/** What `thrown` says, as a sentence. */
+function messageOf(thrown: unknown): string {
+  return asSentence(thrown instanceof Error ? thrown.message : String(thrown));
+}
+
 function asSentence(text: string): string {
   const trimmed = text.trimEnd();
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+/** An error the MongoDB driver or its BSON library threw, for itself or for the server. By name, since a project can hold a second copy of the driver. */
+function isMongoError(error: unknown): error is Error {
+  return error instanceof Error && /^(Mongo|BSON)[A-Z]/.test(error.name);
 }
 
 /** A command the server refused: it took no effect, unlike one whose reply was lost or that failed only to reach its write concern. */
@@ -890,9 +917,6 @@ function sourceOf(migration: MigrationOfOperation): OperationSource {
   return migration.space === APP_SPACE_ID ? 'appMigration' : 'extensionMigration';
 }
 
-const EXTENSION_MIGRATION_TEXT =
-  'This migration belongs to an extension, so only a new version of the extension can change its operations';
-
 /**
  * For a data operation of an extension's migration, which has no migration.ts in the project, why
  * the advice names none, as a sentence lead. Only a dataTransform in a migration.ts makes an
@@ -926,10 +950,11 @@ function uncheckedCreateOf(
 /**
  * The way past a create with no after-check that leaves the migration as it is: apply what did not
  * run by hand, then sign. `db sign` needs `reconcile`, so the way is left out on a database whose
- * policies permit only migrations (ADR 320).
+ * policies permit only migrations (ADR 320), and `offered` is false for a run that began without a
+ * signature and has changed the database, where `db sign` is not offered at all (ADR 038).
  */
-function signedByHandText(policies: DatabasePolicies | undefined): string {
-  if (policies !== undefined && !policies.change.includes('reconcile')) return '';
+function signedByHandText(policies: DatabasePolicies | undefined, offered: boolean): string {
+  if (!offered || (policies !== undefined && !policies.change.includes('reconcile'))) return '';
   return " Or, without moving the documents, leave the migration as it is: apply by hand the operations of this migration that did not run; then run db sign with the name of this migration's directory. db sign checks the collections, their validators and their indexes against the contract this migration leads to, not the documents, so first check yourself that the documents are as the operations you applied leave them. It then records the database at that contract, so the next run starts after this migration. migration status then shows the database as up to date, but does not mark this migration as applied, since no run of it is recorded.";
 }
 
@@ -943,6 +968,7 @@ function uncheckedCreateTargetExistsRefusal(
   create: CreateCollectionCommand,
   before: Ran,
   policies: DatabasePolicies | undefined,
+  signingOffered: boolean,
   migration: MigrationOfOperation,
 ): MongoMigrationRunnerResult {
   const name = create.collection;
@@ -962,7 +988,7 @@ function uncheckedCreateTargetExistsRefusal(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${name} already exists, and this migration's create has no after-check that lets a run skip it`,
     {
-      why: `This migration's ops.json was written before a creation had an after-check, so the runner cannot tell whether an earlier run of this migration made collection ${name}. ${emittedAgain} ${droppedText(name, before)} ${movedAsideText(name, { space: migration.space, dirName })}${source === 'appMigration' ? signedByHandText(policies) : ''}${NEXT_STOP_TEXT}`,
+      why: `This migration's ops.json was written before a creation had an after-check, so the runner cannot tell whether an earlier run of this migration made collection ${name}. ${emittedAgain} ${droppedText(name, before)} ${movedAsideText(name, { space: migration.space, dirName })}${source === 'appMigration' ? signedByHandText(policies, signingOffered) : ''}${NEXT_STOP_TEXT}`,
       meta: { operationId: op.id },
     },
   );
@@ -977,11 +1003,19 @@ function uncheckedCreateRefusal(
   failed: MongoMigrationCheck,
   before: Ran,
   policies: DatabasePolicies | undefined,
+  signingOffered: boolean,
   migration: MigrationOfOperation,
 ): MongoMigrationRunnerResult | undefined {
   const create = uncheckedCreateOf(op);
   if (create === undefined || failed.expect !== 'notExists') return undefined;
-  return uncheckedCreateTargetExistsRefusal(op, create, before, policies, migration);
+  return uncheckedCreateTargetExistsRefusal(
+    op,
+    create,
+    before,
+    policies,
+    signingOffered,
+    migration,
+  );
 }
 
 /**
@@ -1054,7 +1088,7 @@ function rerunText(runAgain: string, before: Ran): string {
     return `${runAgain}. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again.`;
   }
   return before.operations.some((operation) => operation.postcheck.length === 0)
-    ? `${runAgain}. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.`
+    ? `${runAgain}. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.`
     : `${runAgain}; operations that already ran are skipped.`;
 }
 
@@ -2468,12 +2502,12 @@ function adviceAfterStop(
   space: string,
   concurrentChange?: 'signature' | 'policies',
 ): string | undefined {
-  const { changeFoundAfterStop } = progress;
-  const signatureMoved = changeFoundAfterStop?.of === 'signature' ? 'signature' : undefined;
+  const { foundAfterStop } = progress;
+  const signatureMoved = foundAfterStop?.of === 'signature' ? 'signature' : undefined;
   return joinedSentences([
     outCopyRerunText(progress),
     recordedMigrationsText(progress, space, concurrentChange ?? signatureMoved),
-    changeFoundAfterStop?.why,
+    foundAfterStop?.why,
   ]);
 }
 
@@ -2586,13 +2620,14 @@ export class MongoMigrationRunner {
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
       if (stopped === undefined) throw thrown;
-      const error = namingOperation(thrown, stopped);
-      // An error between two operations, such as one of a callback, is passed on as it is, unless the run leaves something the user has to know: a recorded migration, or a copy that would run twice.
+      const ofExtension = !prismaContractSpace && space !== APP_SPACE_ID;
+      const error = namingOperation(thrown, stopped, ofExtension);
+      // An error that neither MongoDB nor its driver raised, such as one of a callback, is not known to be a failed migration, so it is passed on as it is (ADR 245), unless a copy would run twice.
       const reported =
-        inFlight ||
-        progress.recording.length > 0 ||
-        progress.recorded.length > 0 ||
-        copyText !== undefined;
+        copyText !== undefined ||
+        isMongoError(error) ||
+        (isStructuredError(error) &&
+          (inFlight || progress.recording.length > 0 || progress.recorded.length > 0));
       const copy =
         copyText === undefined && inFlight && !isStructuredError(error)
           ? copyTargetOfTransform(stopped)
@@ -2620,9 +2655,12 @@ export class MongoMigrationRunner {
     }
     if (result.ok) return ok({ ...result.value, changedDatabase: progress.changedDatabase });
     const { failure } = result;
+    const refusal =
+      unrecordedStop(failure, progress, space, options.policiesInForce) ??
+      stopAfterUnsignedStart(failure, progress, space);
     const reported = withDatabaseUnchanged(
       withAdvice(
-        withLead(failure, adviceBeforeRepair(failure, progress, space, options.policiesInForce)),
+        withLead(failure, refusal?.why),
         adviceAfterStop(progress, space, concurrentChangeOf(failure)),
       ),
       options.databaseChangedBefore !== true &&
@@ -2630,7 +2668,13 @@ export class MongoMigrationRunner {
         !progress.recordWriteUnresolved &&
         !(progress.inFlight && progress.inFlightMayHaveWritten),
     );
-    return notOk(Object.assign(reported, carriedAdvice(failure)));
+    const { fix, nextActions } = refusal?.advice ?? failure;
+    return notOk(
+      Object.assign(reported, {
+        ...ifDefined('fix', fix),
+        ...ifDefined('nextActions', nextActions),
+      }),
+    );
   }
 
   /** Applies the plan's migrations one after the other, recording in `progress` how far it got. */
@@ -2778,7 +2822,7 @@ export class MongoMigrationRunner {
           ? await this.runDmlOperation(run, migration, operation, operationIndex)
           : await this.executeDdlOperation(run, migration, operation, operationIndex);
         if (result.failure) {
-          await this.recordFoundDoneAfterStop(run);
+          await this.recordFoundDoneAfterStop(run, result.failure);
           return result.failure;
         }
         if (result.executed) operationsExecuted += 1;
@@ -2786,10 +2830,10 @@ export class MongoMigrationRunner {
         progress.finished = operationIndex + 1;
       } catch (error) {
         progress.inFlight = true;
-        await this.recordFoundDoneAfterStop(run);
+        await this.recordFoundDoneAfterStop(run, error);
         throw error;
       } finally {
-        reportCompleted(options, operation, progress.finished > operationIndex);
+        await this.reportOperation(run, operation, progress.finished > operationIndex);
       }
       if (progress.operationsChangedDatabase) {
         const failure = await recordFoundDone(this.deps.prismaCollectionOps, run);
@@ -2799,18 +2843,43 @@ export class MongoMigrationRunner {
     return ok({ operationsPlanned: operations.length, operationsExecuted });
   }
 
-  /** Records the migrations found done when the operation that stopped may have changed the database. The stop is what the user has to act on, so what this write finds, or an error of it, does not replace it. */
-  private async recordFoundDoneAfterStop(run: SpaceRun): Promise<void> {
+  /** Reports the operation to the caller. An error of the caller's callback stops the run like one of an operation. */
+  private async reportOperation(
+    run: SpaceRun,
+    operation: AnyMongoMigrationOperation,
+    finished: boolean,
+  ): Promise<void> {
+    try {
+      reportCompleted(run.options, operation, finished);
+    } catch (error) {
+      await this.recordFoundDoneAfterStop(run, error);
+      throw error;
+    }
+  }
+
+  /** Records the migrations found done when the operation that stopped may have changed the database. The stop is what the user has to act on, so what this write finds, or an error of it that has a name, is added to the stop. An error nobody named is thrown (ADR 245), together with the stop. */
+  private async recordFoundDoneAfterStop(run: SpaceRun, stop: unknown): Promise<void> {
     const { operationsChangedDatabase, inFlight, inFlightMayHaveWritten } = run.progress;
     if (!operationsChangedDatabase && !(inFlight && inFlightMayHaveWritten)) return;
     try {
       const failure = await recordFoundDone(this.deps.prismaCollectionOps, run);
       const of = failure === undefined ? undefined : concurrentChangeOf(failure);
       if (failure?.why !== undefined && of !== undefined) {
-        run.progress.changeFoundAfterStop = { of, why: failure.why };
+        run.progress.foundAfterStop = { of, why: failure.why };
       }
     } catch (error) {
       if (isInvariantError(error)) throw error;
+      if (!isStructuredError(error) && !isMongoError(error)) {
+        throw new AggregateError(
+          [error, stop],
+          `${messageOf(error)} This happened while the run recorded the migrations it had found done, after it had stopped: ${messageOf(stop)}`,
+        );
+      }
+      const why = isStructuredError(error) ? error.why : undefined;
+      run.progress.foundAfterStop = {
+        of: 'record',
+        why: `Recording the migrations found done stopped, too: ${messageOf(error)}${why === undefined ? '' : ` ${why}`}`,
+      };
     }
   }
 
@@ -2918,7 +2987,14 @@ export class MongoMigrationRunner {
           failure:
             renameTargetExistsRefusal(operation, failing, before, source) ??
             createTargetExistsRefusal(operation, failing, before, source) ??
-            uncheckedCreateRefusal(operation, failing, before, options.policiesInForce, source) ??
+            uncheckedCreateRefusal(
+              operation,
+              failing,
+              before,
+              options.policiesInForce,
+              !changedSinceUnsignedStart(progress),
+              source,
+            ) ??
             (await this.sameIndexRefusal(
               run,
               migration,
@@ -3079,9 +3155,6 @@ export class MongoMigrationRunner {
           unwritten.length === 0 &&
           unwrittenIn(contractIndex.collation, live).length === 0));
     const mayHoldBoth = !onId && !wrongName && unwritten.length > 0;
-    progress.repairChangesContract = onId
-      ? inContract
-      : !inContract || (mayHoldBoth && asInContract);
     const source = sourceOf({ space, dirName: migrationNameOf(migration) });
     const existing: ExistingIndex = {
       source,
@@ -3770,7 +3843,9 @@ export class MongoMigrationRunner {
               check.source,
               inspectionExecutor,
               filterEvaluator,
-            )
+            ).catch((error: unknown) => {
+              throw isUnsupportedCheck(error) ? rewritten(error, COMPARE_LISTED) : error;
+            })
           ).length > 0
         : await this.documentsMatch(check, check.source, filterEvaluator);
       const passed = check.expect === 'exists' ? matchFound : !matchFound;

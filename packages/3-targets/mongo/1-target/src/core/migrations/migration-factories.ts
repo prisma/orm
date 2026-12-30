@@ -50,10 +50,10 @@ import {
 import { createFieldAccessor } from '@internal/mongo-query-builder';
 import { collection } from '@internal/mongo-query-builder/contract-free';
 import type { BsonInputValue, Document, MongoCollation, MongoValue } from '@internal/mongo-value';
-import { mongoshText } from '@internal/mongo-value/extended-json';
+import { mongoshText } from '@internal/mongo-value/bson-text';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { mongoTargetError } from '../mongo-target-errors';
+import { correctOrGoAround, mongoTargetError } from '../mongo-target-errors';
 import { convertKeepsEveryValue, isConvertTarget } from './bson-convert';
 import type { CollModMeta } from './op-factory-call';
 import {
@@ -907,6 +907,9 @@ function isStoredValue(value: unknown): value is StoredValue {
     : typeof value === 'string' || typeof value === 'boolean';
 }
 
+const SEARCH_WITH_RAW_UPDATE =
+  'write this change as a dataTransform whose run is rawUpdateMany(…), which can search for any MongoDB value';
+
 function storedValuePlace(
   factory: string,
   options: StoredValueOptions,
@@ -918,6 +921,7 @@ function storedValuePlace(
       'MIGRATION.INVALID_OPERATION_ENTRY',
       `${factory} cannot match value ${mongoshText(value)} in field ${field} of collection ${collectionName}: it compares only strings, booleans, and numbers other than NaN, the infinities and -0.`,
       {
+        ...correctOrGoAround('MIGRATION.INVALID_OPERATION_ENTRY', SEARCH_WITH_RAW_UPDATE),
         meta: {
           context: factory,
           collection: collectionName,

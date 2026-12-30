@@ -52,7 +52,7 @@ Out of scope (please do not file vulnerability reports for these):
 
 Prisma 7 is maintained on the [`v7` branch](https://github.com/prisma/orm/tree/v7) of this repository. Report against the latest `7.x` release, and expect the fix to land there.
 
-For the supply-chain practices that protect published `@internal/*` packages — license declarations, npm provenance attestations, the Dependabot cooldown window, and the `NOTICE`-propagation audit — see [`docs/oss/supply-chain.md`](./docs/oss/supply-chain.md).
+For the supply-chain practices that protect published `@internal/*` packages — license declarations, npm provenance attestations, the Dependabot cooldown window, and the `NOTICE`-propagation audit — see [`docs/design/policies/releases/supply-chain.md`](./docs/design/policies/releases/supply-chain.md).
 
 ## What this document does *not* commit to
 

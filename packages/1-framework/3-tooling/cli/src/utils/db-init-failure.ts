@@ -111,7 +111,7 @@ export function dbInitPlanningFailedError(
   });
 }
 
-/** A failed `db init` apply as the CLI reports it. */
+/** A failed `db init` apply as the CLI reports it, always with the CLI's advice: on a conflict the contract gives way and not the database, and a runner that gives a failure steps of its own does not know which command runs it. */
 export function dbInitRunnerFailureError(
   failure: MigrationRunnerFailure,
   facts: RunnerFailureFacts,
@@ -137,5 +137,5 @@ export function dbInitRunnerFailureError(
                   `Fix the schema mismatch (db init is additive-only), or bring the database to the contract with \`${cliCommand(invocation, 'db update')}\`, which moves the database without a reset, and asks before losing data unless the database permits it`,
                 ),
               ];
-  return runnerFailureError(failure, advice, facts);
+  return runnerFailureError(failure, advice, facts, { keepOwnSteps: false });
 }
