@@ -15,6 +15,7 @@ type Directory = { readonly dirName: string; readonly spaceId?: string };
 const STRING = { bsonType: 'string' };
 const DIRECTORY: Directory = { dirName: '20261201T0000_plan' };
 const FILE = 'migrations/app/20261201T0000_plan/migration.ts';
+const MIGRATION_MODULE = '@prisma/orm-mongo/migration';
 
 const KEEP = 'If the values were stored under an old name, the next steps say how to keep them.';
 const MAY_BE_REMOVED =
@@ -137,7 +138,7 @@ describe('MongoMigrationRunner, a document that only fields unknown to the new v
         nextActions: [
           {
             kind: 'edit-file',
-            label: `If "title" was renamed, add renameField("items", "title", "<new name>") to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameField to the import from "@prisma/orm-mongo/migration". All names are those stored in the database`,
+            label: `If "title" was renamed, add renameField("items", "title", "<new name>") to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameField to the import from "${MIGRATION_MODULE}". All names are those stored in the database`,
           },
           {
             kind: 'run-command',
@@ -192,7 +193,7 @@ describe('MongoMigrationRunner, a document that only fields unknown to the new v
           MAY_BE_REMOVED,
           ...END,
         ].join(' '),
-        edit: `If "title" was renamed, add renameField("items", "title", "<new name>", { filter: <filter> }) to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameField to the import from "@prisma/orm-mongo/migration". All names are those stored in the database. For <filter>, write one that selects only the documents of model "Post": other documents of the collection may need their "title", and a rename without a filter changes those too`,
+        edit: `If "title" was renamed, add renameField("items", "title", "<new name>", { filter: <filter> }) to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameField to the import from "${MIGRATION_MODULE}". All names are those stored in the database. For <filter>, write one that selects only the documents of model "Post": other documents of the collection may need their "title", and a rename without a filter changes those too`,
       });
 
       await live.db().collection('items').insertOne({ path: '/', title: 'p' });
@@ -276,7 +277,7 @@ describe('MongoMigrationRunner, a document that only fields unknown to the new v
       );
 
       expect(nextActions?.[0]?.label).toBe(
-        `For each of "home.street" and "stops.street" that was renamed, add renameStoredKey({ collection: "items", field: "home", path: "$.street", to: "<new name>" }) and renameStoredKey({ collection: "items", field: "stops", path: "$[*].street", to: "<new name>" }) to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameStoredKey to the import from "@prisma/orm-mongo/migration". All names are those stored in the database`,
+        `For each of "home.street" and "stops.street" that was renamed, add renameStoredKey({ collection: "items", field: "home", path: "$.street", to: "<new name>" }) and renameStoredKey({ collection: "items", field: "stops", path: "$[*].street", to: "<new name>" }) to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameStoredKey to the import from "${MIGRATION_MODULE}". All names are those stored in the database`,
       );
       const result = await run(
         [
