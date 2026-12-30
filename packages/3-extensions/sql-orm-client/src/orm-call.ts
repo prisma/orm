@@ -14,8 +14,10 @@ import {
   type PreparedStatement,
 } from '@internal/sql-runtime';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
+import { ifDefined } from '@internal/utils/defined';
 import { isRecord } from '@internal/utils/guards';
 import { hashContent } from '@internal/utils/hash-content';
+import type { NonExhaustive } from '@internal/utils/types';
 import { ormError } from './orm-errors';
 import type { CollectionQueryable } from './types';
 
@@ -190,15 +192,15 @@ export function streamOrmCall<Row>(
 
 async function endOrmCall<Row>(
   { handle, collected }: RunningCall<Row>,
-  end:
+  end: NonExhaustive<
     | { readonly outcome: 'succeeded' | 'stopped' }
     | { readonly outcome: 'failed'; readonly error: unknown },
+    'outcome'
+  >,
 ): Promise<void> {
   if (end.outcome === 'failed') return tryEndAsFailed(handle, end.error);
-  if (end.outcome === 'succeeded' && collected !== undefined) {
-    return handle.end({ outcome: 'succeeded', result: collected });
-  }
-  return handle.end({ outcome: end.outcome });
+  if (end.outcome !== 'succeeded') return handle.end({ outcome: 'stopped' });
+  return handle.end({ outcome: 'succeeded', ...ifDefined('result', collected) });
 }
 
 const preparedOrmCall = Symbol('preparedOrmCall');

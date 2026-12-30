@@ -37,7 +37,7 @@ return rowsOnFirstRead((session: RoleSession) => session.query(plan), {
 
 A layer that does more than open something can implement `RowSource` itself. That is the interface of an object that hands over rows one by one or all at once. `StatementRows`, which runs a statement, does so in the framework. Outside it, such a layer costs a loop a promise for each row. [Reading the rows](../subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md#reading-the-rows) has the exact rules.
 
-**How `close` learns the outcome.** It gets `succeeded` after the last row. It gets `stopped` when the caller stopped, or a function that the caller gave to `mapRows` threw. Otherwise it gets `failed` with the error, also when closing the query fails after such a stop. One rare case is an exception, in which it gets `stopped` although closing the query failed. All of this has to come together:[^POS-68106]
+**How `close` learns the outcome.** A later release may add an outcome, so the type has a member for it ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)), and a `switch` needs a default branch. Today, `close` gets `succeeded` after the last row. It gets `stopped` when the caller stopped, or a function that the caller gave to `mapRows` threw. Otherwise it gets `failed` with the error, also when closing the query fails after such a stop. One rare case is an exception, in which it gets `stopped` although closing the query failed. All of this has to come together:[^POS-68106]
 
 - The caller awaits the result. In a loop, `close` gets `failed`.
 - A function that the caller gave to `mapRows` throws, and closing the query then fails, too.
@@ -58,6 +58,8 @@ A layer could then give a broken connection back.
 **The exception rests on the method for loops.** Without it, a loop would be as fast with a `RowSource` in each layer. The rows of an ORM call and of `tx.query()` come from the function for the same reason: a `RowSource` of their own would cost a loop a promise for each row.
 
 **Why it also takes `assertCanRead`.** Without it, `db.transaction()` would need a layer of its own to refuse rows, outside the framework. Loops over many rows in a transaction would then gain nothing.
+
+**The exception is for this one function.** For all other code, the rule holds as it stands, also for code that several families would like to share.[^POS-39610]
 
 ## Consequences
 

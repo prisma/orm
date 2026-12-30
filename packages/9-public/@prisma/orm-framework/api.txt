@@ -1708,7 +1708,7 @@
 ./components/runtime: function isRuntimeError(error: unknown): error is RuntimeErrorEnvelope
 ./components/runtime: function mapRows<Row, Out>(result: AsyncIterableResult<Row>, map: (row: Row) => Out): AsyncIterableResult<Out>
 ./components/runtime: function raceAgainstAbort<T>(work: Promise<T>, signal: AbortSignal | undefined, phase: RuntimeAbortedPhase): Promise<T>
-./components/runtime: function rowsOnFirstRead<Row, Resource>(getRows: (resource: Resource) => AsyncIterableResult<Row> | readonly Row[], lifecycle: { open(): Promise<Resource>; close?(resource: Resource, end: { readonly outcome: 'failed'; readonly error: unknown; } | { readonly outcome: 'stopped' | 'succeeded'; }): Promise<void>; }): AsyncIterableResult<Row>
+./components/runtime: function rowsOnFirstRead<Row, Resource>(getRows: (resource: Resource) => AsyncIterableResult<Row> | readonly Row[], lifecycle: { open(): Promise<Resource>; close?(resource: Resource, end: NonExhaustive<{ readonly outcome: 'failed'; readonly error: unknown; } | { readonly outcome: 'stopped' | 'succeeded'; }, 'outcome'>): Promise<void>; }): AsyncIterableResult<Row>
 ./components/runtime: function rowsOnFirstRead<Row>(getRows: () => AsyncIterableResult<Row> | readonly Row[], options?: { assertCanRead(): void; }): AsyncIterableResult<Row>
 ./components/runtime: function runtimeError(code: string, message: string, details?: Record<string, unknown>): RuntimeErrorEnvelope
 ./components/runtime: function startClientActivity<K extends ClientActivityKind, TContext extends ActivityContext = ActivityContext>(activity: StartActivity<K>, options: ClientActivityOptions<TContext>): Promise<ClientActivityRun<K, TContext>>
@@ -2177,7 +2177,7 @@
 ./components: function resolveEnumCodecId(block: ParsedPslExtensionBlock, ctx: AuthoringEntityContext): undefined | { readonly codecId: string; readonly codecSpan: PslSpan; }
 ./components: function resolveTemplateTagEscapes(raw: string): string
 ./components: function resolveTypeAliasGenerators(input: { readonly path: string; readonly descriptor: AuthoringTypeAliasDescriptor; readonly generatorFunctions: GeneratorFunctionRegistry; readonly length: number | undefined; }): ExecutionMutationDefaultPhases | undefined
-./components: function rowsOnFirstRead<Row, Resource>(getRows: (resource: Resource) => AsyncIterableResult<Row> | readonly Row[], lifecycle: { open(): Promise<Resource>; close?(resource: Resource, end: { readonly outcome: 'failed'; readonly error: unknown; } | { readonly outcome: 'stopped' | 'succeeded'; }): Promise<void>; }): AsyncIterableResult<Row>
+./components: function rowsOnFirstRead<Row, Resource>(getRows: (resource: Resource) => AsyncIterableResult<Row> | readonly Row[], lifecycle: { open(): Promise<Resource>; close?(resource: Resource, end: NonExhaustive<{ readonly outcome: 'failed'; readonly error: unknown; } | { readonly outcome: 'stopped' | 'succeeded'; }, 'outcome'>): Promise<void>; }): AsyncIterableResult<Row>
 ./components: function rowsOnFirstRead<Row>(getRows: () => AsyncIterableResult<Row> | readonly Row[], options?: { assertCanRead(): void; }): AsyncIterableResult<Row>
 ./components: function runtimeError(code: string, message: string, details?: Record<string, unknown>): RuntimeErrorEnvelope
 ./components: function sameContractSignatureHashes(a: ContractSignatureHashes | null, b: ContractSignatureHashes | null): boolean
