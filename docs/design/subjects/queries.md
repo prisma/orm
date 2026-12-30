@@ -58,7 +58,7 @@ A query is written in a *lane*, such as the SQL query builder, the ORM client or
 - [ADR 351: A filter value that is `undefined` is refused](../../architecture%20docs/adrs/ADR%20351%20-%20A%20filter%20value%20that%20is%20undefined%20is%20refused.md): In both ORM clients, `undefined` as a filter value is an error, at compile time where the types show it and always at run time. It means neither "leave this out", as in Prisma 7, nor "is null". Use `with` for an optional filter, and `null` for rows without a value. In written data, it leaves the field out, but a prepared parameter refuses it.
 - [ADR 353: A variant model's collection is its base narrowed to the variant](../../architecture%20docs/adrs/ADR%20353%20-%20A%20variant%20model%27s%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md): In the SQL ORM, `db.Bug` is the same collection as `db.Task.variant('bug')`, also as the target of a relation: only bugs, with the fields of both models. If a variant has its own table, writes reach that and the base's. A variant is no filter, so updating or deleting all bugs needs `where(all())`. In MongoDB, a variant is reached only through `variant()` on its base.
 
-**Undivided Page**
+**Design Doc**
 
 - [Query Lanes](../../architecture%20docs/subsystems/3.%20Query%20Lanes.md): Decides what a query lane may do: it builds plans, runs nothing, and leaves differences between databases to the adapter. Also decides which query methods need a capability, and what a new lane has to keep to. Explains the SQL query builder, raw SQL, the ORM client and how a plan is run. Many examples show an API that no longer exists.
 

@@ -141,7 +141,7 @@ A [contract](../glossary.md#contract) declares what a database must contain. Whe
 - [ADR 364: Prisma ORM does not use a shadow database](../../architecture%20docs/adrs/ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)
 - [ADR 365: The CLI and Prisma ORM provide no preflight service](../../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)
 
-**Undivided Page**
+**Design Doc**
 
 - [Migration System](../../architecture%20docs/subsystems/7.%20Migration%20System.md): Decides what a command must ask before it loses data or changes access, when a plan is refused, which operations count as destructive, and who may remove a contract signature. Explains how planner, runner and contract spaces work today, what each `--rename`, `--delete`, `--convert` and `--backfill` plans on each database, and how migration files, refs and the commands work.
 - [CI Integration](../../architecture%20docs/subsystems/8.%20CI%20Integration.md): Decides that Prisma ORM never uses a shadow database, because each migration records the contracts it starts and ends at, that a preflight service comes from the user's stack, and that CI always emits the contract again and never trusts the committed copy. Explains how a pipeline checks migrations offline with `migration check`, previews a deploy with `db migrate --dry-run`, and checks the database afterwards with `db verify`.

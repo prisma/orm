@@ -1,5 +1,5 @@
 ---
-type: Undivided Page
+type: Design Doc
 title: "Migration domain"
 description: "Explains the terms of the migration system, what each command does, and which questions the commands answer. Decides how a database is initialized or signed, and some words, such as when to say \"schema\" or \"state\". `migrate` is now `db migrate`, and `ref` is `migration ref`. `migration compile`, `contract show`, `contract diff` don't exist."
 x-belongs-to: "/design/subjects/migrations.md"
@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/migrations.md"
 
 # Migration domain
 
-> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Migrations](../../subjects/migrations.md). <!-- recall -->
+> This page is binding as the design of its subject. A detail of the code in it can be out of date. If the product differs from the design, one of the two is wrong: find out which before you change either. It belongs to [Migrations](../../subjects/migrations.md). <!-- recall -->
 
 What every author has to know about migrations stands on [Migrations](../../subjects/migrations.md) and the pages below it, such as [Changing a database](../../subjects/migrations/changing-a-database.md) and [Refs](../../subjects/migrations/refs.md). If this page says something else, those are right. Here are the terms of the migration system, what each command does, and the questions that the commands answer.
 

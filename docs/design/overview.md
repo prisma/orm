@@ -37,9 +37,12 @@ The code for migrations and the code for queries never import each other ([ADR 1
 - [Supported platforms](subjects/supported-platforms.md): On which runtimes, databases and versions of TypeScript Prisma 8 runs, with the oldest supported version, and what an application's `tsconfig.json` has to set. For example, PostgreSQL 15 is the oldest supported version, and Deno isn't supported. The oldest versions of MySQL, MariaDB and SQLite are in ADR 222. How such a minimum may change belongs to "Versions and support", and so does how mature the package for a database is. That packages contain ES modules only belongs to "Packages and layering".
 - [Types and values](subjects/types-and-values.md): Which scalar types there are, what they are called, how a value is converted between database and application (codecs), and how values are generated and defaulted. For example: a scalar type is named after what the database stores.
 
-**Undivided Page**
+**Design Doc**
 
 - [Prisma 8 — Architecture Overview](../Architecture%20Overview.md): Decides the guiding principles, such as contract first, thin core and fat targets, explicit over implicit, and that no warning gives advice that the user can't follow. It also decides which way packages may depend on each other. Explains the control plane and the execution plane, the subsystems, how a migration and a query run, and the folders. The raw SQL shown is old.
+
+**Undivided Page**
+
 - [TypeScript and Architecture Patterns](../reference/typescript-patterns.md): It decides how the classes for nodes of a contract or a syntax tree are built: when a node has a `kind` of its own, that it is frozen, and how it is written to JSON and read back. It explains how contributors write TypeScript here, such as generics without defaults, no blind casts, static imports, and mocks in tests. Some examples use packages that no longer exist.
 
 **Pages that aren't binding**

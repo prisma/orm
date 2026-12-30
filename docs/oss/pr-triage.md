@@ -7,7 +7,7 @@ x-belongs-to: "/design/policies/governance.md"
 
 # Triaging external contributor PRs
 
-> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Governance](../design/policies/governance.md). <!-- recall -->
+> The rules on this page are binding. Its steps and its descriptions of the code are not. It belongs to [Governance](../design/policies/governance.md). <!-- recall -->
 
 This page is the criteria a maintainer — or an agent working for one — applies to an unsolicited pull request from [outside the maintainer team](#who-counts-as-external). It covers the decision, not the mechanics of reviewing code: once a PR passes triage it goes into ordinary review.
 

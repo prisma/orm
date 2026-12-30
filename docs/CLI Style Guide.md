@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/command-line.md"
 
 # Prisma 8 CLI Style Guide
 
-> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Command line](design/subjects/command-line.md). <!-- recall -->
+> The rules on this page are binding. Its steps and its descriptions of the code are not. It belongs to [Command line](design/subjects/command-line.md). <!-- recall -->
 
 This guide defines how Prisma 8's CLI behaves and looks. It exists to keep our developer experience consistent across commands and packages while aligning with our architecture: contract‑first, deterministic, agent‑friendly.
 
