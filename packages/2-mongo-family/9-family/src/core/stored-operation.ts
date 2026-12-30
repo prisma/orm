@@ -266,28 +266,36 @@ const DROP_IN_MONGOSH =
   'If your project has no migrations, drop the index in mongosh, and run db update again';
 
 const DROP_BY_NAME =
-  'In its migration.ts, return { ...dropIndex(collection, keys, { name }), precheck: [] }, without the filter';
+  'In its migration.ts, return [{ ...dropIndex(collection, keys, { name }), precheck: [] }], without the filter';
 
 /** For an index an earlier release made with a filter that is refused now. The check before the drop compares the filter, so it has to go, too. */
-const DROP_BY_HAND: Advice = {
-  fix: `${DROP_IN_MONGOSH}. Otherwise write the drop of this index by hand. ${ONLY_THIS_INDEX}. Run migration new. ${DROP_BY_NAME}, run the file, and then run db migrate.`,
-  nextActions: [
-    { kind: 'user-choice', label: DROP_IN_MONGOSH },
-    { kind: 'edit-file', label: `Otherwise write the drop by hand. ${ONLY_THIS_INDEX}` },
-    {
-      kind: 'run-command',
-      label: 'Write an empty migration',
-      command: '{bin} migration new --name drop-index',
-    },
-    { kind: 'edit-file', label: DROP_BY_NAME },
-    {
-      kind: 'run-command',
-      label: 'Run the file',
-      command: 'node <migration folder>/migration.ts',
-    },
-    { kind: 'run-command', label: 'Apply the migration', command: '{bin} db migrate' },
-  ],
-};
+function dropByHand(change: string): Advice {
+  const inMigration = changeMigrationTs(change);
+  return {
+    fix: `${DROP_IN_MONGOSH}. Otherwise write the drop of this index by hand. ${ONLY_THIS_INDEX}. Run migration new, from the contract that still has the index. ${DROP_BY_NAME}, run the file, and then run db migrate. If you wrote this dropIndex in migration.ts yourself: ${inMigration.fix}`,
+    nextActions: [
+      { kind: 'user-choice', label: DROP_IN_MONGOSH },
+      { kind: 'edit-file', label: `Otherwise write the drop by hand. ${ONLY_THIS_INDEX}` },
+      {
+        kind: 'run-command',
+        label: 'Write an empty migration from the contract that still has the index',
+        command: '{bin} migration new --from <contract> --name drop-index',
+      },
+      { kind: 'edit-file', label: DROP_BY_NAME },
+      {
+        kind: 'run-command',
+        label: 'Run the file',
+        command: 'node <migration folder>/migration.ts',
+      },
+      { kind: 'run-command', label: 'Apply the migration', command: '{bin} db migrate' },
+      {
+        kind: 'user-choice',
+        label: 'If you wrote this dropIndex in migration.ts yourself, take these steps instead',
+      },
+      ...inMigration.nextActions,
+    ],
+  };
+}
 
 const RENAME_IN_VALIDATOR =
   'Or, if you wrote the validator in migration.ts, and no database has applied that migration, change the name there';
@@ -309,7 +317,9 @@ const RENAME_FIELD: Advice = {
 function adviceOn(owner: string, place: string, refusal: ExtendedJsonRefusal): Advice {
   if (refusal.kind === 'fieldName') return RENAME_FIELD;
   if (refusal.kind === 'extendedJsonKey' && place === 'partialFilterExpression') {
-    return owner.startsWith('dropIndex ') ? DROP_BY_HAND : changeIndexFilter(refusal.fix);
+    return owner.startsWith('dropIndex ')
+      ? dropByHand(refusal.fix)
+      : changeIndexFilter(refusal.fix);
   }
   const isWholeFilter =
     refusal.kind === 'undefined' && refusal.path === '' && /(?:^|\.)filter$/.test(place);

@@ -290,16 +290,23 @@ describe('Extended JSON in the documents a factory is given', () => {
   it('says how to drop an index with such a filter, which stays refused when the contract loses it', () => {
     refusal('partialFilterExpression', 'dropIndex').toThrow(
       expect.objectContaining({
-        fix: expect.stringContaining(
-          '{ ...dropIndex(collection, keys, { name }), precheck: [] }, without the filter',
+        fix: expect.stringMatching(
+          /return \[\{ \.\.\.dropIndex\(collection, keys, \{ name \}\), precheck: \[\] \}\], without the filter.* yourself: .*write new Date\("…"\)/,
         ),
         nextActions: [
           { kind: 'user-choice', label: expect.stringContaining('drop the index in mongosh') },
           { kind: 'edit-file', label: expect.stringContaining('the only change of the contract') },
-          expect.objectContaining({ command: '{bin} migration new --name drop-index' }),
+          expect.objectContaining({
+            command: '{bin} migration new --from <contract> --name drop-index',
+          }),
           { kind: 'edit-file', label: expect.stringContaining('precheck: []') },
           expect.objectContaining({ command: 'node <migration folder>/migration.ts' }),
           expect.objectContaining({ command: '{bin} db migrate' }),
+          { kind: 'user-choice', label: expect.stringContaining('in migration.ts yourself') },
+          { kind: 'edit-file', label: expect.stringContaining('write new Date("…")') },
+          expect.objectContaining({ command: 'node <migration folder>/migration.ts' }),
+          { kind: 'user-choice', label: expect.stringContaining('goes around it') },
+          expect.objectContaining({ kind: 'open-url' }),
         ],
       }),
     );

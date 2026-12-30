@@ -334,13 +334,11 @@ describe('the documents an operation factory is given', () => {
     );
   });
 
-  it.each(operations)('%s refuses Extended JSON written by hand', (factory, build) => {
+  it.each(operations)('%s refuses Extended JSON written by hand', (_factory, build) => {
     expect(() => build({ ref: { $oid: '64b000000000000000000001' } })).toThrow(
       expect.objectContaining({
         message: expect.stringContaining('holds a document with the key "$oid"'),
-        fix: expect.stringContaining(
-          factory === 'dropIndex' ? 'precheck: []' : 'write new ObjectId("…") instead',
-        ),
+        fix: expect.stringContaining('write new ObjectId("…") instead'),
       }),
     );
   });
