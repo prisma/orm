@@ -67,7 +67,7 @@ export function emitContract(after: string): NextAction {
 
 /** The condition of a step that deletes a migration or plans it again. That no database has finished it is not enough: the new migration starts before what the stopped one has changed, so it can drop a collection that holds renamed documents. */
 export const AFTER_A_LOOK_AT_THE_STOPPED =
-  'but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out';
+  'but only after a look at what the stopped one has already changed in every database where it stopped, and not if that one has renamed documents into a collection that the new migration would drop';
 
 /** What to do about an error, as prose and as steps. */
 export interface Advice {
