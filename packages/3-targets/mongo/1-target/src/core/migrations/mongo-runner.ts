@@ -100,6 +100,7 @@ import {
   edit,
   emitContract,
   FLAGS,
+  goAroundLink,
   type MongoMigrationRunnerErrorCode,
   mongoTargetError,
   runMigrationTs,
@@ -614,6 +615,9 @@ function checkBeforeRenameSteps(
         choice(
           `If such an operation reads ${from}, and a database has applied the migration, don't rename ${from}, and go around the migration`,
         ),
+        goAroundLink(
+          `an operation without a check reads ${from}, and a database has applied the migration`,
+        ),
       ]
     : [
         choice(
@@ -659,8 +663,12 @@ function renameTargetExistsRefusal(
   const steps: readonly NextAction[] =
     kind === 'contract'
       ? [
+          choice(`Look at ${to}, and export what you need of it with mongodump`),
           choice(
-            `Look at ${to}, and export what you need of it with mongodump. Then drop it, run the command again, and import the documents into ${to}`,
+            `Only once you have exported what you need of ${to}, drop it, and run the command again`,
+          ),
+          choice(
+            `Once the command has finished, import the documents you exported from ${to} into the new ${to}`,
           ),
           edit(`${temporary}, you can instead ${newTemporaryName(to)}`),
           emitted,
@@ -671,7 +679,7 @@ function renameTargetExistsRefusal(
       : [
           ...(readsAgain ? checkBeforeRenameSteps(from, kind) : []),
           choice(
-            `${look}, copy what you need of ${from} into ${to}, and rename ${from} to an unused name. If it does not, rename ${to} to an unused name. Then run the command again`,
+            `${look}, copy what you need of ${from} into ${to}, and rename ${from} to an unused name. If it does not, rename ${to} to an unused name. Then run the command again. Don't run db update before you have what you need of the renamed collection, because it drops a collection that no contract has`,
           ),
           ...(kind === 'appMigration'
             ? [
@@ -3560,7 +3568,7 @@ export class MongoMigrationRunner {
       : { target, selected };
   }
 
-  /** The number of documents in `collection`, for a message: `undefined` when it cannot be read. It comes from the collection's metadata, so it takes no longer for a large collection, but can be a little off after a crash; that a collection is empty is checked. */
+  /** The number of documents in `collection`, for a message: `undefined` when MongoDB does not let it be read. It comes from the collection's metadata, so it takes no longer for a large collection, but can be a little off after a crash; that a collection is empty is checked. */
   private async countDocuments(collection: string): Promise<number | undefined> {
     try {
       const row = await this.firstRow(
@@ -3573,18 +3581,20 @@ export class MongoMigrationRunner {
       if (documents !== 0) return documents;
       const first = await this.firstRow(rawAggregate(collection, [{ $limit: 1 }]));
       return first === undefined ? 0 : undefined;
-    } catch {
+    } catch (error) {
+      if (!isMongoError(error)) throw error;
       return undefined;
     }
   }
 
-  /** The name of the database that `collection` is in, or `undefined` when it cannot be read. A database's name has no dot. */
+  /** The name of the database that `collection` is in, or `undefined` when MongoDB does not let it be read. A database's name has no dot. */
   private async databaseOf(collection: string): Promise<string | undefined> {
     try {
       const row = await this.firstRow(rawAggregate(collection, [{ $collStats: {} }]));
       const namespace = row?.['ns'];
       return typeof namespace === 'string' ? namespace.split('.', 1)[0] : undefined;
-    } catch {
+    } catch (error) {
+      if (!isMongoError(error)) throw error;
       return undefined;
     }
   }

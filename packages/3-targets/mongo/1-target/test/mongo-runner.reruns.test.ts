@@ -81,7 +81,8 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     expect(steps[checkFirst + 2]).toMatch(
       /a database has applied the migration, don't rename events, and go around the migration$/,
     );
-    expect(steps[checkFirst + 3]).toMatch(
+    expect(steps[checkFirst + 3]).toMatch(/follow the steps for going around that migration$/);
+    expect(steps[checkFirst + 4]).toMatch(
       /^Only once no operation that ran before the rename reads events without a check: look at occasions\. If it holds the documents/,
     );
   });

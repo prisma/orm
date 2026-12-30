@@ -62,7 +62,7 @@ const REFUSED: readonly Refused[] = [
     operation: renameCollection('events', 'occasions'),
     collections: ['events', 'occasions'],
     steps: [
-      /^look at occasions\. If it holds the documents that were in events, .*If it does not, rename occasions to an unused name\. Then run the command again$/,
+      /^look at occasions\. If it holds the documents that were in events, .*If it does not, rename occasions to an unused name\. Then run the command again\. Don't run db update before /,
       /^if an earlier operation .*occasions holds no documents, and no database has applied the migration, change its migration\.ts: put renameCollection.* before every other operation$/,
       /^after you moved the rename in migration\.ts, run the file/,
       /^once the file with the moved rename has run, drop occasions only if it holds no documents, and run the command again$/,

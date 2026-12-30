@@ -89,6 +89,15 @@ export function goAroundSteps(
   ];
 }
 
+/** The link to the steps for going around a migration, for when `condition` holds. */
+export function goAroundLink(condition: string): NextAction {
+  return {
+    kind: 'open-url',
+    label: `If ${condition}, follow the steps for going around that migration`,
+    url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
+  };
+}
+
 /** For a wrong migration of the application: `change`, which continues "in migration.ts, ", only if no database has applied it. */
 export function correctOrGoAround(
   code: 'MIGRATION.INVALID_OPERATION_ENTRY' | 'MIGRATION.OPERATION_UNSUPPORTED',

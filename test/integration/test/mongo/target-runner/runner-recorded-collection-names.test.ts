@@ -212,7 +212,10 @@ describe('two pending migrations, the first dropping a collection and the second
         expect.stringMatching(/^Look at what notes holds, and run neither db sign nor db update/),
         expect.stringContaining('follow "mongo-recorded-migrations" in the upgrade instructions'),
         expect.stringMatching(
-          /^Only if notes does not hold the documents that were in memos, restore memos/,
+          /^If db migrate of Prisma 8\.0\.1 ever stopped on this database, follow/,
+        ),
+        expect.stringMatching(
+          /^Only if no db migrate of Prisma 8\.0\.1 has stopped on this database, and notes does not hold the documents that were in memos, restore memos/,
         ),
       ]);
       expect(await database()).toEqual(before);

@@ -248,7 +248,7 @@ describe('dropOfRenamedCollection', () => {
   });
 
   it.each([
-    ['two migrations', [[DROP], [RENAME]], ['user-choice', 'open-url', 'user-choice']],
+    ['two migrations', [[DROP], [RENAME]], ['user-choice', 'open-url', 'open-url', 'user-choice']],
     [
       'one migration',
       [[DROP, RENAME]],
@@ -258,7 +258,9 @@ describe('dropOfRenamedCollection', () => {
         'edit-file',
         'run-command',
         'user-choice',
+        'open-url',
         'user-choice',
+        'open-url',
         'user-choice',
       ],
     ],
@@ -275,12 +277,14 @@ describe('dropOfRenamedCollection', () => {
       expect(steps[0]).toMatch(/^Look at what a holds, and run neither db sign nor db update/);
       expect(steps[1]).toMatch(/^If a holds .* follow "mongo-recorded-migrations"/);
       expect(steps.at(-1)).toBe(
-        'Only if a does not hold the documents that were in b, restore b, or create it empty if it held nothing, and run the command again, which then drops a',
+        'Only if no db migrate of Prisma 8.0.1 has stopped on this database, and a does not hold the documents that were in b, restore b, or create it empty if it held nothing, and run the command again, which then drops a',
       );
       const goOn = steps.filter((step) => step.includes('run the command again'));
       expect(goOn).toHaveLength(migrations.length === 2 ? 1 : 2);
       for (const step of goOn) {
-        expect(step).toMatch(/^Only if a (holds|does not hold) the documents that were in b, /);
+        expect(step).toMatch(
+          /^Only if (a holds the documents that were in b, no|no) db migrate of Prisma 8\.0\.1 has stopped on this database, /,
+        );
       }
       expect(JSON.stringify(stop?.nextActions)).not.toContain('{bin} db');
     },
@@ -315,10 +319,16 @@ describe('dropOfRenamedCollection', () => {
       ]);
       const steps = stepsOf(stop);
       expect(steps[0]).toMatch(
-        /^Find out which cause it is, and count the documents in mongosh, .*If you cannot tell, change nothing, and run neither db sign nor db update$/,
+        /^Find out whether b was filled on purpose, by a migration or a script, or whether MongoDB made it again .* the real one, and count the documents in mongosh, .*If you cannot tell, change nothing, and run neither db sign nor db update$/,
       );
       expect(steps[1]).toMatch(
-        /^Only if b was filled on purpose, keep it\. .*8\.0\.1 ever stopped .*If none does, rename a to an unused name .*compare the two/,
+        /^Only if b was filled on purpose, and db migrate of Prisma 8\.0\.1 ever stopped .* first follow "mongo-recorded-migrations"/,
+      );
+      expect(steps[2]).toMatch(
+        /^Only if b was filled on purpose, and a pending migration reads or changes a before the drop, don't rename a, /,
+      );
+      expect(steps[3]).toMatch(
+        /^Only if b was filled on purpose, no pending migration reads .*: rename a to an unused name, .*compare the two .* don't run db update until then/,
       );
       expect(steps[2]).toMatch(
         /^If an earlier run renamed the real b.* follow "mongo-recorded-migrations"/,
@@ -376,7 +386,9 @@ describe('dropOfRenamedCollection', () => {
     expect(stop?.why).toMatch(
       /rename collection b to a, which the pending migrations make from x\. But x has no validator /,
     );
-    expect(stepsOf(stop)[1]).toMatch(/^Only if x was filled on purpose, keep it\. /);
+    expect(stepsOf(stop)[1]).toMatch(
+      /^Only if x was filled on purpose, and db migrate of Prisma 8\.0\.1 ever stopped/,
+    );
     expect(stop?.why).not.toContain('the database has no b');
   });
 

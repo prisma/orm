@@ -17,13 +17,14 @@ import { RawAggregateCommand } from '@internal/mongo-query-ast/execution';
 import { MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { ObjectId, UUID } from 'bson';
-import { MongoServerError } from 'mongodb';
+import { MongoNetworkError, MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
   castField,
   createCollection,
   createIndex,
   dataTransform,
+  dropCollection,
   rawAggregate,
   rawUpdateMany,
   renameCollection,
@@ -847,7 +848,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       ['user-choice', expect.stringContaining('adopt it with db sign')],
       [
         'user-choice',
-        'If no db migrate ever stopped part way on this database: look at occasions. If it holds the documents that were in events, copy what you need of events into occasions, and rename events to an unused name. If it does not, rename occasions to an unused name. Then run the command again',
+        "If no db migrate ever stopped part way on this database: look at occasions. If it holds the documents that were in events, copy what you need of events into occasions, and rename events to an unused name. If it does not, rename occasions to an unused name. Then run the command again. Don't run db update before you have what you need of the renamed collection, because it drops a collection that no contract has",
       ],
       [
         'edit-file',
@@ -899,9 +900,14 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       'The database has both events and occasions, and this migration gives events the name occasions, which has to be free for that. After an earlier run that stopped, occasions may hold the documents that were in events. The next run starts at the first operation of this migration; operations that already ran are skipped. A collection under an unused name stays until somebody drops it, but no contract has it, so db update drops it. The failed apply changed nothing.',
     );
     expect(nextActions?.map(({ kind, label }) => [kind, label])).toEqual([
+      ['user-choice', 'Look at occasions, and export what you need of it with mongodump'],
       [
         'user-choice',
-        'Look at occasions, and export what you need of it with mongodump. Then drop it, run the command again, and import the documents into occasions',
+        'Only once you have exported what you need of occasions, drop it, and run the command again',
+      ],
+      [
+        'user-choice',
+        'Once the command has finished, import the documents you exported from occasions into the new occasions',
       ],
       [
         'edit-file',
@@ -910,6 +916,34 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       ['run-command', expect.stringContaining('emit the contract')],
       ['user-choice', expect.stringContaining('run the command again')],
     ]);
+  });
+});
+
+describe('MongoMigrationRunner, a drop that would probably delete renamed documents', () => {
+  const stopWith = (error: Error) => {
+    const harness = makeHarness({ signed: true });
+    harness.inspectionExecutor.collections = [
+      { name: 'notes', type: 'collection', options: { validator: {} } },
+      { name: 'memos', type: 'collection', options: {} },
+    ];
+    harness.driver.failAggregateWith(error);
+    return executeFromMigrationDirectory(
+      harness,
+      [dropCollection('notes'), renameCollection('memos', 'notes')],
+      { dirName: '20261201T0000_notes' },
+    );
+  };
+
+  it('stops also when MongoDB does not let the documents be counted', async () => {
+    const result = await stopWith(new MongoNetworkError('connection closed'));
+
+    expect(result.assertNotOk().why).toMatch(/^Prisma could not count the documents/);
+  });
+
+  it('passes on an error that MongoDB did not raise while it counts', async () => {
+    const bug = new TypeError('undefined is not a function');
+
+    await expect(stopWith(bug)).rejects.toBe(bug);
   });
 });
 

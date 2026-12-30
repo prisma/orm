@@ -19,6 +19,7 @@ import {
   choice,
   EXTENSION_MIGRATION_TEXT,
   edit,
+  goAroundLink,
   runMigrationTs,
 } from '../mongo-target-errors';
 import type { MongoMigrationRunnerFailure } from './mongo-apply-records';
@@ -329,8 +330,9 @@ export async function dropOfRenamedCollection(
                 `Look at what ${name} holds, and run neither db sign nor db update before you know whether it holds the documents that were in ${from}`,
               ),
               ...undo(holdsThem),
+              followStep('db migrate of Prisma 8.0.1 ever stopped on this database'),
               choice(
-                `Only if ${name} does not hold the documents that were in ${from}, restore ${failing.from}, or create it empty if it held nothing, and run the command again, which then drops ${name}`,
+                `Only if no db migrate of Prisma 8.0.1 has stopped on this database, and ${name} does not hold the documents that were in ${from}, restore ${failing.from}, or create it empty if it held nothing, and run the command again, which then drops ${name}`,
               ),
             ],
           }
@@ -360,6 +362,9 @@ export async function dropOfRenamedCollection(
             ),
             runMigrationTs('After you took the name of the database out of the copy'),
             choice('Once the file with the changed copy has run, run the command again'),
+            goAroundLink(
+              'the copy that names a database writes into this one, and a database has applied its migration',
+            ),
           ]
         : [
             choice(
@@ -438,7 +443,7 @@ function madeByWriteStop(stop: {
     ].join('\n'),
     steps: [
       choice(
-        `Find out which cause it is${
+        `Find out whether ${made} was filled on purpose, by a migration or a script, or whether MongoDB made it again for a write after an earlier run had renamed the real one${
           counted
             ? ''
             : `, and count the documents in mongosh, with db.getCollection(${JSON.stringify(name)}).countDocuments() and db.getCollection(${JSON.stringify(made)}).countDocuments()`
@@ -451,8 +456,18 @@ function madeByWriteStop(stop: {
             ),
           ]
         : []),
+      {
+        kind: 'open-url',
+        label: `Only if ${made} was filled on purpose, and db migrate of Prisma 8.0.1 ever stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions`,
+        url: APP_UPGRADE_GUIDES_URL,
+      },
+      {
+        kind: 'open-url',
+        label: `Only if ${made} was filled on purpose, and a pending migration reads or changes ${name} before the drop, don't rename ${name}, and follow "A MongoDB collection whose documents a drop would delete"`,
+        url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PRECHECK_FAILED',
+      },
       choice(
-        `Only if ${made} was filled on purpose, keep it. If db migrate of Prisma 8.0.1 ever stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions. If a pending migration reads or changes ${name} before the drop, follow MIGRATION.PRECHECK_FAILED in the error reference. If none does, rename ${name} to an unused name and run the command again, which then drops nothing. ${name} may hold documents written after the copy, so compare the two before you drop it`,
+        `Only if ${made} was filled on purpose, no pending migration reads or changes ${name} before the drop, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database: rename ${name} to an unused name, and run the command again, which then drops nothing. ${name} may hold documents written after the copy, so compare the two before you drop the one set aside, and don't run db update until then, because it drops that one`,
       ),
       ...undo,
     ],
@@ -489,6 +504,9 @@ function sameMigrationSteps(
           runMigrationTs('After you added the checks and filters in migration.ts'),
           choice(
             'If a database has applied the migration, and one of its data transforms needs a check or a filter, stop here and go around the migration',
+          ),
+          goAroundLink(
+            'a database has applied the migration, and one of its data transforms needs a check or a filter',
           ),
         ]
       : [
