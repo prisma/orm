@@ -11,7 +11,7 @@ x-belongs-to: /README.md
 
 Prisma ORM connects a TypeScript application to its database. Users describe their data as models. Prisma ORM changes the schema of the database to match, and lets the application query it with types that come from the models.
 
-What is particular about Prisma ORM is that people and programs can see beforehand what it will do. The *contract*, a file, describes the data that the application needs. A *migration*, a few more files, contains the operations that will change the database. And each query first becomes a *plan*, a value in the application that says which single statement will run. The reason is that Prisma ORM is designed for software agents, and for the people who work with them. Both have to know what an operation will do, why it is safe, and how to adapt it.
+What is particular about Prisma ORM is that people and programs can see beforehand what it will do. The *contract*, a file, describes the data that the application needs. A *migration* consists of a few more files, with the operations that will change the database. And each query first becomes a *plan*, a value in the application that says which single statement will run. The reason is that Prisma ORM is designed for software agents, and for the people who work with them. Both have to know what an operation will do, why it is safe, and how to adapt it.
 
 This page follows an example from the model to the result of a query. An application has a `User` model, and the team adds a field for the country:
 
@@ -32,11 +32,11 @@ The *[contract](glossary.md#contract)* is made from the user's models, which are
 - `contract.json` says which models there are, and how they are stored. The new field stands there twice: as the field `country` of the model `User`, and as a column of its table.
 - `contract.d.ts` has the types for TypeScript.
 
-Prisma ORM generates no client code ([ADR 007](../architecture%20docs/adrs/ADR%20007%20-%20Types%20Only%20Emission.md)). All other parts work from the contract, and don't read the models again. So it makes no difference to them in which language the models were written ([Data contract](subjects/data-contract.md)).
+Prisma ORM generates no client code: the client works from the contract itself, while the application runs ([ADR 007](../architecture%20docs/adrs/ADR%20007%20-%20Types%20Only%20Emission.md)). All other parts work from the contract, and don't read the models again. So it makes no difference to them in which language the models were written ([Data contract](subjects/data-contract.md)).
 
 ## Migrations change the database so that it satisfies the contract
 
-After the change to the model, the contract lists a column that the database doesn't have yet. Prisma ORM compares the contract from before with the new one, and writes a *[migration](glossary.md#migration-noun)* with the operation that adds the column. The team can review it like any other change to the code.
+After the change to the model, the contract lists a column that the database doesn't have yet. The repository also keeps the contract that the database satisfies so far. Prisma ORM compares it with the new one, and writes a *[migration](glossary.md#migration-noun)* with the operation that adds the column. The team can review it like any other change to the code.
 
 When the migration runs, each operation is checked in the database, before and after it. Then Prisma ORM records in the database which contract it now satisfies. This record is the *[contract signature](glossary.md#contract-signature)*.
 
@@ -50,7 +50,7 @@ The *[ORM client](glossary.md#orm-client)* queries models. With it, the applicat
 const users = await db.orm.public.User.where({ country: 'DE' }).all();
 ```
 
-Prisma ORM first turns this into a *[plan](glossary.md#plan)*. The plan describes one statement, which reads like this on PostgreSQL:
+`public` is the schema in PostgreSQL in which the table is. Prisma ORM first turns this call into a *[plan](glossary.md#plan)*, which describes a single statement. In the SQL of PostgreSQL, it reads like this:
 
 ```sql
 SELECT "User"."country" AS "country", "User"."email" AS "email", "User"."id" AS "id"
@@ -67,7 +67,7 @@ TypeScript knows the type of the result before anything runs, because it follows
 
 The *runtime* is the part of Prisma ORM that runs plans, inside the application. These parts work together in it:
 
-- The *[adapter](glossary.md#adapter)* writes the statement in the language of the application's database, here the SQL of PostgreSQL.
+- The *[adapter](glossary.md#adapter)* writes the statement from the plan in the language of the application's database, here the SQL of PostgreSQL. For raw SQL, it puts in the placeholders of the parameters.
 - *[Codecs](glossary.md#codec)* convert the values, on the way to the database and back.
 - The *[driver](glossary.md#driver)* sends the statement and receives the rows.
 - *[Middleware](glossary.md#middleware)*, which the user can add, sees each query. It can pass on another plan, answer a query from a cache, or stop it.
@@ -83,9 +83,9 @@ The *core* has what applies to every database: what a contract and a plan are, t
 
 The query builders and the ORM client stand outside the core, too. So do packages such as pgvector, which adds vector search. An *[extension](glossary.md#extension)* is a package that adds something to Prisma ORM, as pgvector does. But the support for a database, the query builders and the ORM client are built on the same public interface as pgvector. So in a wider sense, every part is an extension ([Extensions](subjects/extensions.md)).
 
-A feature that not every database or connection offers is a *[capability](glossary.md#capability)*, such as `RETURNING` in SQL, by which a statement returns the rows that it has written. The contract lists the capabilities that the application requires, and a feature is available only if its capability is on the list. Prisma ORM checks that a database provides them before it signs it, and the client checks its connection.
+A feature that not every database or connection offers is a *[capability](glossary.md#capability)*, such as `RETURNING` in SQL, by which a statement returns the rows that it has written. The contract lists the capabilities that the application requires, and a feature is available only if its capability is on the list. Prisma ORM checks that a database provides them before it writes a signature there, and the client checks its connection.
 
-This design also answers the largest weakness of Prisma 7, its monolithic, tightly coupled codebase. There, a new feature needed changes in several layers. In Prisma 8, it is added as a package, and the core stays as it is ([Packages and layering](subjects/packages-and-layering.md)).
+This design also answers the largest weakness of Prisma 7, its monolithic, tightly coupled codebase. There, a new feature needed changes in several layers. In Prisma 8, it is added as a package, instead of by a change to the core ([Packages and layering](subjects/packages-and-layering.md)).
 
 ## The code that changes the schema and the code that runs queries are kept apart
 
@@ -111,13 +111,13 @@ flowchart TB
   R -- "reads the signature, runs statements" --> D
 ```
 
-Neither plane imports the code of the other. They share only the contract and the contract signature: the control plane writes them, and the execution plane reads them. So an application doesn't carry the code for migrations. What both need, such as the types of a contract and the code that validates one, is in the *shared plane* ([ADR 140](../architecture%20docs/adrs/ADR%20140%20-%20Package%20Layering%20%26%20Target-Family%20Namespacing.md)).
+Neither plane imports the code of the other. They meet in the contract and the contract signature: the control plane writes them, and the execution plane reads them. So an application doesn't carry the code for migrations. What both need, such as the types of a contract and the code that validates one, is in the *shared plane* ([ADR 140](../architecture%20docs/adrs/ADR%20140%20-%20Package%20Layering%20%26%20Target-Family%20Namespacing.md)).
 
 ## Agents and people can predict what Prisma ORM does, and learn early what is wrong
 
 The architecture has three aims, which every part serves:
 
-- **Deterministic behavior.** The contract, the migrations and the plans define everything that runs, and are verified first.
+- **Deterministic behavior.** The contract, the migrations and the plans define everything that runs, and Prisma ORM verifies them before data is touched. The table below shows how.
 - **Explicit contracts that a machine can read.** The contract is the boundary of the system. It describes the models and how they are stored, the capabilities, and what is allowed, for queries and for migrations alike.
 - **Guardrails with frequent feedback.** At each step, Prisma ORM shows what an operation is meant to do, whether it is valid, and which policies concern it, before the database and the contract can drift apart.
 
@@ -129,7 +129,7 @@ Both planes go through the same five stages, and something is checked or reporte
 | Planning | Each operation of a migration gets its checks | A plan gets the hash of its contract |
 | Verification | `migration check` checks the files of migrations without a database, and `db verify` compares a live database with the contract | The SQL runtime compares the contract signature with the contract, and warns |
 | Execution | Each operation is checked before and after it runs | Middleware sees each query, and can change or stop it |
-| Feedback | The database records what has run. An error is traced back to the statement of the contract, or to the extension, from which it came | Success, failure, a missing capability or a wrong contract is reported at once |
+| Feedback | The database records what has run. An error is tied back to a statement of the contract, or to an extension | Success, failure, a missing capability or a wrong contract is reported at once |
 
 A difference between contract and database is called *[drift](glossary.md#drift)*. Prisma ORM looks for signs of it at several moments. When the application first uses the database, the SQL runtime compares the signature with the contract. Before a query, it checks the hash in the plan, and doesn't run a plan that was built for another contract. Before a migration, `db migrate` checks the signature. And `db verify` compares the schema itself with the contract, so it also finds a change by hand after which the database no longer satisfies the contract.
 

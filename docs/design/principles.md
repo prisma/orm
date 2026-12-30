@@ -17,33 +17,33 @@ The [overview](overview.md) explains how the parts of Prisma ORM work together. 
 
 ### Contract-first: every part works from one description of the data
 
-`contract.json` defines what exists in the database, what is allowed there, and what the application expects. The code that changes the schema and the code that runs queries work from the same contract, so there is one place that says how the database is meant to be.
+`contract.json` defines what is to exist in the database, what is allowed there, and what the application expects. The code that changes the schema and the code that runs queries work from the same contract, so there is one place that says how the database is meant to be.
 
-The contract also decides whether something may go on. The database records with which contract it was last signed. Before a migration runs, Prisma ORM compares this record with the contract from which the migration starts, and stops if they differ. The SQL runtime makes the comparison when it first uses the database, and warns.
+The contract also decides whether something may go on. The database records with which contract it was last signed. Before a migration runs, Prisma ORM compares this *contract signature* with the contract from which the migration starts, and stops if they differ. The SQL runtime makes the comparison when it first uses the database, and warns.
 
-A contract contains data and no code. So every tool can read it without running the application, and Prisma ORM can compare two contracts and see what has changed. The price is that something which only a function could decide has no place in the contract ([ADR 096](../architecture%20docs/adrs/ADR%20096%20-%20TS-authored%20contract%20parity%20%26%20purity%20rules.md), [Data contract](subjects/data-contract.md)).
+A contract contains data and no code. So every tool can read it without running the application, and Prisma ORM can compare two contracts and see what has changed. The price is that something which only a function could decide has no place in the contract, for example a default value that the application's own code works out ([ADR 096](../architecture%20docs/adrs/ADR%20096%20-%20TS-authored%20contract%20parity%20%26%20purity%20rules.md), [Data contract](subjects/data-contract.md)).
 
 ### Plans are the product: each query and each migration is written out before it runs
 
-Prisma ORM first works out what has to be done, and writes it down as a *plan*. Only then does something run. In this principle, a plan is meant in a wide sense. For a query, it is the plan that the overview shows, with its one statement. For a migration, it is the list of operations by which a database that satisfies one contract comes to satisfy another, with checks before and after each.
+What Prisma ORM makes from a query or a change to the models isn't yet an effect in the database. Its product is a *plan*, in which everything that has to be done is written down. Only then does something run. In this principle, a plan is meant in a wide sense. For a query, it is the plan that the overview shows, with its one statement. For a migration, it is the list of operations by which a database that satisfies one contract comes to satisfy another, with checks before and after each.
 
 A plan is immutable. So it can be shown to somebody, identified by a hash, logged and audited, and it can be carried to another environment and still be the same. A call that did its work step by step could only be watched while it runs, and then it is too late to object.
 
-That a plan for a query is only one statement makes the query predictable: there is nothing behind it that somebody would have to know about. The price is that whatever needs several statements needs several plans, and a query builder doesn't hide this ([ADR 002](../architecture%20docs/adrs/ADR%20002%20-%20Plans%20are%20Immutable.md), [ADR 003](../architecture%20docs/adrs/ADR%20003%20-%20One%20Query%20One%20Statement.md), [ADR 001](../architecture%20docs/adrs/ADR%20001%20-%20Migrations%20as%20Edges.md)).
+That a plan for a query is only one statement makes the query predictable. Whoever reads the plan sees everything that Prisma ORM will do in the database for it, unless middleware changes it. The price is that whatever needs several statements needs several plans, and a query builder doesn't hide this ([ADR 002](../architecture%20docs/adrs/ADR%20002%20-%20Plans%20are%20Immutable.md), [ADR 003](../architecture%20docs/adrs/ADR%20003%20-%20One%20Query%20One%20Statement.md), [ADR 001](../architecture%20docs/adrs/ADR%20001%20-%20Migrations%20as%20Edges.md)).
 
 ## Prisma ORM tells users what it does, and what is wrong
 
 ### Explicit over implicit: no hidden queries, no fallbacks, no guesses
 
-Code must be explicit and unambiguous, and never magical. The person who reads it, and the agent that changes it, should see what it does. So the query builder and raw SQL never send a second query on their own, never fall back to another strategy, and leave no choice to the adapter. If there are several strategies, the user chooses one with a hint or an annotation, or it follows from the capabilities in the contract.
+Code must be explicit and unambiguous, and never magical. We design the interfaces of Prisma ORM so that the code which uses them shows what it does, to the person who reads it and to the agent that changes it. So the query builder and raw SQL never send a second query on their own, never switch to another way of getting a result, and leave to the adapter only how a statement is written, and not what it does or how many run. If a result can be reached in several ways, the user chooses one in the query, with a hint or an annotation, or it follows from the capabilities in the contract.
 
-The [ORM client](glossary.md#orm-client) is a layer above this. One of its calls can run several statements, such as a write to several tables, or one query for each relation if the contract lacks the capabilities to load them together. It doesn't guess either: which statements it runs follows from the call and the contract, and middleware sees each of them ([ADR 164](../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)). Everywhere else, the code shows several steps as a transaction or a pipeline.
+The [ORM client](glossary.md#orm-client) is a layer above this. One of its calls can run several statements, such as a write to several tables, or one query for each relation if the contract lacks the capabilities to load them together. This is no fallback and no guess: which way it takes follows from the call and the contract, before anything runs, and middleware sees each statement ([ADR 164](../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)). Everywhere else, the code shows several steps as a transaction or a pipeline.
 
 The same applies to migrations. If the field `name` is gone and `fullName` is new, Prisma ORM doesn't take this for a rename. It asks. The price is that users write down some things that another tool would assume.
 
 ### Feedback before execution: a mistake is found as early as possible
 
-Each step on the way to production looks for the mistakes that can already be seen there. TypeScript marks a misspelled field while somebody types. `migration check` finds a damaged migration in the pull request, without a database. `db verify` stops a deploy if the database doesn't satisfy the contract. Each says what is wrong and how to correct it.
+Prisma ORM has checks for the time when code is written, for the pull request, and for the deploy. TypeScript marks a misspelled field while somebody types. `migration check` finds a damaged migration in the pull request, without a database. `db verify` stops a deploy if the database doesn't satisfy the contract. Each says what is wrong and how to correct it.
 
 The later a mistake is found, the more it has already caused. And agents work in short rounds: they try something, read the answer, and try again.
 
@@ -51,15 +51,15 @@ When an application first uses an SQL database, the runtime compares its contrac
 
 ### Safe to delegate to: Prisma ORM shows what it will do, checks its work, and asks before it destroys anything
 
-A change to the schema can cost all the data in a table. So people can leave such work to a tool, or to an agent that uses the tool, only if they see beforehand what will happen, and if nothing is lost without their consent.
+This is above all about changes to the schema, because one can cost all the data in a table. So people can leave such work to a tool, or to an agent that uses the tool, only if they see beforehand what will happen, and if nothing is lost without their consent.
 
-Prisma ORM therefore shows the operations before they run, and checks afterwards that they have had their effect. Before it writes a migration that would lose data, or loses data itself with `db update`, it asks about each loss. The user can also answer in advance, in the command. If nobody can answer, the command stops.
+Prisma ORM therefore shows the operations before they run, and checks afterwards that they have had their effect. If a migration that it plans would lose data, it asks about each loss before it writes the migration. `db update` asks as well, unless the policy of the database permits or forbids all losses. The user can also answer in advance, in the command. If nobody can answer, the command stops. A loss that somebody writes into a migration by hand isn't asked about, so the review has to find it.
 
-How strict the guardrails are depends on the database. Development databases are meant to be changed automatically, and staging and production only with strict guardrails and the approval of a person. The approval is the review of a migration. The guardrails are policies, which a team records in the database itself: that only migrations may change its schema, and whether a change may lose data, or widen who can read or write rows: never, only with consent, or freely ([ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)).
+How strict the guardrails are depends on the database. Development databases are meant to be changed automatically, and staging and production only with strict guardrails and the approval of a person. The place for the approval is the review of a migration. The guardrails are two policies, which the team records in the database itself. The *change policy* says whether only migrations may change the schema. The *data protection policy* says whether a change may lose data, or widen who can read or write rows: never, only with consent, or freely. If a team records nothing, a production database is treated like any other: `db update` may change it, and a loss of data needs consent ([ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)).
 
 ### Advice the user can follow: a warning advises only what its reader can do
 
-If a warning advises something that the user can't do, nothing makes it go away. It teaches them to ignore warnings, also those that matter. So Prisma ORM gives no such advice.
+If a warning advises something that its reader can't do, it comes back whatever they do. It teaches them to ignore warnings, also those that matter. So Prisma ORM gives no such advice.
 
 This limits advice, and not information. Prisma ORM still reports every error. If the user can deal with a fault in another way, the warning names that way. Prisma ORM also says what it has left out or couldn't check, because the user would otherwise take the result for complete. And a warning that only states a fact, and advises nothing, is still given ([ADR 224](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20%E2%80%94%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md)).
 
@@ -67,9 +67,9 @@ This limits advice, and not information. Prisma ORM still reports every error. I
 
 ### Domain-first surfaces: users write about models, fields and relations, and not about tables
 
-What an application is about is its *domain*. For a shop, that is customers and orders, and so its contract has the models `Customer` and `Order`. Users define these models and query them, and don't have to think about tables for it.
+What an application is about is its *domain*. For a shop, that is customers and orders, and so its contract has the models `Customer` and `Order`. The *surfaces* of Prisma ORM are what its users work with, above all the contract and the ORM client. There, they define and query these models, and don't have to think about tables. For whoever wants to work with tables, there is the SQL query builder.
 
-Details of the database can be set, too: the names of tables, the types of columns, indexes, or the names of foreign keys. But they come second. They have a place of their own, or belong to the package for one database, and don't mix with what the user wants to say about the domain. So a contract can be read as a description of the domain, and moves more easily from one database to another ([ADR 172](../architecture%20docs/adrs/ADR%20172%20-%20Contract%20domain-storage%20separation.md), [ADR 178](../architecture%20docs/adrs/ADR%20178%20-%20Value%20objects%20in%20the%20contract.md)).
+Details of the database can be set, too: the names of tables, the types of columns, indexes, or the names of foreign keys. But they come second. They have attributes and types of their own, such as `@@map` for the name of a table, or belong to the package for one database, and don't mix with what the user wants to say about the domain. So a contract can be read as a description of the domain, and moves more easily from one database to another ([ADR 172](../architecture%20docs/adrs/ADR%20172%20-%20Contract%20domain-storage%20separation.md), [ADR 178](../architecture%20docs/adrs/ADR%20178%20-%20Value%20objects%20in%20the%20contract.md)).
 
 ### Familiar with one database, fluent in another: the interface is as similar as the databases allow
 
@@ -79,7 +79,7 @@ They differ in two cases only: where the database itself makes a feature impossi
 
 ### Escape hatches: what an abstraction can't express, users can still write themselves
 
-No abstraction covers every case. A query that the query builder can't express is written in SQL. It becomes a plan like any other, and the same runtime and middleware handle it ([ADR 247](../architecture%20docs/adrs/ADR%20247%20-%20Whole-query%20raw%20SQL%20is%20the%20fragment%20mechanism%20at%20statement%20position.md)). Without such a way out, users would have to leave Prisma ORM for a single query. So every abstraction on a high level needs one.
+No abstraction covers every case. A query that the query builder can't express is written in raw SQL. It becomes a plan like any other, and the same runtime and middleware handle it ([ADR 247](../architecture%20docs/adrs/ADR%20247%20-%20Whole-query%20raw%20SQL%20is%20the%20fragment%20mechanism%20at%20statement%20position.md)). Without such a way out, users would have to leave Prisma ORM for a single query. So every abstraction on a high level needs one.
 
 ### Prisma ORM must run wherever its users' JavaScript runs
 
@@ -109,13 +109,13 @@ The framework never asks which target it is working with, has no fields that onl
 
 ### Familiar with one target, fluent in another: whoever builds targets finds them all in the same form
 
-All targets fill in the same interfaces. So a developer who knows the code of one can read the next in the same way, and has to learn only its specifics, and not a new architecture. A schema is verified through the same interface on SQL and on MongoDB, and a stored contract is read back in the same way. And the idea of a namespace, a group of tables or collections with names of its own, is the same everywhere, although it is a schema on PostgreSQL and a database on MySQL.
+All targets fill in the same interfaces. So a developer who knows the code of one can read the next in the same way, and has to learn only its specifics, and not a new architecture. A schema is verified through the same interface on SQL and on MongoDB, and a stored contract is read back in the same way. And the idea of a *namespace*, a group of tables or collections with names of its own, is the same, whether it is a schema of PostgreSQL, a database of MySQL or one of MongoDB.
 
 This is what lets an ecosystem grow. Somebody can build a target for CockroachDB that extends PostgreSQL's, or one for MongoDB Atlas that extends MongoDB's. It takes over the form, and its author doesn't have to invent an architecture ([Databases](subjects/databases.md)).
 
 ### Compose, don't configure: users add behavior by adding a part, and not by setting a switch
 
-Behavior that an application needs beyond the core comes from adapters, extensions and middleware. There are no global flags, and no magic modes that change what the rest of the code does. So the code shows which parts are in use, and a new one needs no change in the core. An extension can add types, functions and operations, and middleware can log queries or cache their results.
+Behavior that an application needs beyond the core comes from targets with their adapters, from extensions and from middleware. There are no global flags, and no magic modes that change what the rest of the code does. So the code shows which parts are in use, and a new one needs no change in the core. An extension can add types, functions and operations, and middleware can log queries or cache their results.
 
 The ORM client is such a part, too. It is optional, and builds the same kind of query tree as the SQL query builder. So an application can use either, or both ([ADR 015](../architecture%20docs/adrs/ADR%20015%20-%20ORM%20as%20Optional%20Extension.md)). What we gave up for this is some convenience: users assemble a few things themselves. To log every query, for example, they add a middleware.
 
@@ -127,7 +127,7 @@ We ship ES modules, and the TypeScript source with them, because modern build to
 
 ### No advantage for Prisma's own products
 
-Prisma's hosted products are built on the same foundation as every other extension, with the same access and no more. So everybody can build what we can build, and nobody depends on a door that only we can open. The price is that if one of our products needs something new from Prisma ORM, we have to make it available to all. If a Prisma product tries out migrations before a deploy, for example, it uses an interface that is open to every other such service ([ADR 365](../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)).
+All of Prisma's products build on the same interfaces of Prisma ORM that are available to everybody else. No interface is reserved for them. If one of our products needs an interface that Prisma ORM doesn't have, we add it for everybody. A service that tries out a migration before a deploy, for example, can come from Prisma or from anybody else, and has to use the same interface ([ADR 365](../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)).
 
 <!-- recall:begin -->
 
