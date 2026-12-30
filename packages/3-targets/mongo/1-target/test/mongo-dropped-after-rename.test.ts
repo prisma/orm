@@ -354,7 +354,7 @@ describe('dropOfRenamedCollection', () => {
       const stop = await stopOn([[DROP, RENAME]], { a: MANAGED, b: BARE });
 
       expect(stepsOf(stop).at(-1)).toMatch(
-        /^Only if an earlier run renamed the real b, no db migrate of Prisma 8\.0\.1 .* still needs a check: rename b to an unused name, .*; then undo the rename in mongosh with db\.getCollection\("a"\)\.renameCollection\("b"\)/,
+        /^Only if an earlier run renamed the real b, no db migrate of Prisma 8\.0\.1 .* still needs a check or a filter: rename b to an unused name, .*; then undo the rename in mongosh with db\.getCollection\("a"\)\.renameCollection\("b"\)/,
       );
     });
   });
@@ -433,7 +433,7 @@ describe('dropOfRenamedCollection', () => {
 
     const steps = stepsOf(stop).join('\n');
     expect(steps).toContain(
-      'only a new version of the extension can change its operations: stop here until you have a version that adds the check\nOnly if a holds the documents that were in b, no db migrate',
+      'only a new version of the extension can change its operations: stop here until you have a version that adds these\nOnly if a holds the documents that were in b, no db migrate',
     );
     expect(`${stop?.why}${steps}`).not.toContain('migration.ts');
   });
