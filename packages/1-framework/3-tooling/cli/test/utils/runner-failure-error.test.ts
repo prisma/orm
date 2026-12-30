@@ -47,18 +47,35 @@ describe('a failure with steps of its own', () => {
       dbInitRunnerFailureError(failure, facts, invocation),
   };
 
-  it.each(
-    Object.entries(commands).flatMap(([command, report]) => [
-      { command, report, database: 'MongoDB', failure: mongo },
-      { command, report, database: 'a SQL database', failure: sql },
-    ]),
-  )('keeps them under $command on $database, and gets no advice', ({ report, failure }) => {
-    const error = report(failure);
+  it.each([
+    { command: 'db migrate', database: 'MongoDB', failure: mongo },
+    { command: 'db migrate', database: 'a SQL database', failure: sql },
+    { command: 'db update', database: 'MongoDB', failure: mongo },
+    { command: 'db update', database: 'a SQL database', failure: sql },
+  ] as const)(
+    'keeps them under $command on $database, and gets no advice',
+    ({ command, failure }) => {
+      const error = commands[command](failure);
 
-    expect({ fix: error.fix, envelope: error.toEnvelope().nextActions }).toEqual({
-      fix: 'Look at the documents first.',
-      envelope: nextActions,
-    });
+      expect({ fix: error.fix, envelope: error.toEnvelope().nextActions }).toEqual({
+        fix: 'Look at the documents first.',
+        envelope: nextActions,
+      });
+    },
+  );
+
+  it.each([
+    ['MongoDB', mongo],
+    ['a SQL database', sql],
+  ])('gives way to the advice of db init on %s', (_database, failure) => {
+    const error = commands['db init'](failure);
+    const without = commands['db init'](
+      migrationRunnerFailure(failure.code, failure.message, { meta: failure.meta }),
+    );
+
+    expect(error.fix).toBe(without.fix);
+    expect(error.toEnvelope()).toEqual(without.toEnvelope());
+    expect(error.toEnvelope().nextActions).not.toEqual(nextActions);
   });
 
   it.each(Object.entries(commands))(
