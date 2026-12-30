@@ -30,17 +30,11 @@ export type MongoMigrationRunnerErrorCode =
   | (`MIGRATION.${string}` & {});
 
 /** The step after a change in a `migration.ts`. */
-export const RUN_MIGRATION_TS: NextAction = {
+const RUN_MIGRATION_TS: NextAction = {
   kind: 'run-command',
   label: 'Run the file again',
   command: 'node <migration folder>/migration.ts',
 };
-
-export const IF_APPLIED =
-  'If a database has applied this migration, correct it only where a new migration cannot help: that changes its hash, and `migration status` no longer shows it as applied there.';
-
-export const NEW_HASH_ELSEWHERE =
-  'If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there.';
 
 /** What to do about an error, as prose and as steps. */
 export interface Advice {
@@ -48,26 +42,49 @@ export interface Advice {
   readonly nextActions: readonly NextAction[];
 }
 
+const GO_AROUND =
+  'If a database has applied it, leave its files as they are, and write a new migration that goes around it';
+
+/** For a wrong migration of the application: `change`, which continues "in migration.ts, ", only if no database has applied it. */
+export function correctOrGoAround(
+  code: 'MIGRATION.INVALID_OPERATION_ENTRY' | 'MIGRATION.OPERATION_UNSUPPORTED',
+  change: string,
+): Advice {
+  const correct = `If no database has applied this migration, correct it: in migration.ts, ${change}`;
+  return {
+    fix: `${correct}. Then run the file again. ${GO_AROUND}.`,
+    nextActions: [
+      { kind: 'edit-file', label: correct },
+      RUN_MIGRATION_TS,
+      { kind: 'user-choice', label: GO_AROUND },
+      {
+        kind: 'open-url',
+        label: 'The steps for going around a migration',
+        url: `https://www.prisma.io/docs/orm/reference/error-reference/${code}`,
+      },
+    ],
+  };
+}
+
 export const EXTENSION_MIGRATION_TEXT =
   'This migration belongs to an extension, so only a new version of the extension can change its operations';
 
-/** For a migration an extension ships: the project's copy has no `migration.ts`, and `contract emit` writes a migration only where its folder is missing. */
+const ASK_FOR_RELEASE =
+  'Ask the author of the extension for a release with a migration that goes around this one';
+
+/** For a migration an extension ships, which the application can neither change nor go around. */
 export const ASK_EXTENSION_AUTHOR: Advice = {
-  fix: `${EXTENSION_MIGRATION_TEXT}. Report this error to the author of the extension. When a version with a corrected migration is out, install it, delete the folder of this migration in your project, run contract emit, and run the command again. ${NEW_HASH_ELSEWHERE}`,
+  fix: `This migration belongs to an extension, so leave its files as they are. ${ASK_FOR_RELEASE}. Install that release, run contract emit, and run the command again.`,
   nextActions: [
-    { kind: 'user-choice', label: 'Report this error to the author of the extension' },
     {
       kind: 'user-choice',
-      label: 'When a version of the extension with a corrected migration is out, install it',
+      label: ASK_FOR_RELEASE,
+      reason: 'This migration belongs to an extension, so leave its files as they are.',
     },
-    {
-      kind: 'user-choice',
-      label: 'Then delete the folder of this migration in your project',
-      reason: NEW_HASH_ELSEWHERE,
-    },
+    { kind: 'user-choice', label: 'Install that release' },
     {
       kind: 'run-command',
-      label: 'Write the corrected migration into your project, and then run the command again',
+      label: 'Write the new migration into your project, and then run the command again',
       command: '{bin} contract emit',
     },
   ],

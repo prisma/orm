@@ -15,12 +15,7 @@ import {
   documentEntries,
   type MongoValue,
 } from '@internal/mongo-value';
-import {
-  type Advice,
-  mongoTargetError,
-  NEW_HASH_ELSEWHERE,
-  RUN_MIGRATION_TS,
-} from '../mongo-target-errors';
+import { type Advice, correctOrGoAround, mongoTargetError } from '../mongo-target-errors';
 import { isPlainObject } from '../value-walk';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -111,15 +106,8 @@ const SUPPORTED_FIELD_OPERATORS: ReadonlySet<string> = new Set([
   '$in',
 ]);
 
-function changeCheck(change: string): Advice {
-  return {
-    fix: `In migration.ts, ${change}, and run the file again. ${NEW_HASH_ELSEWHERE}`,
-    nextActions: [
-      { kind: 'edit-file', label: `In migration.ts, ${change}`, reason: NEW_HASH_ELSEWHERE },
-      RUN_MIGRATION_TS,
-    ],
-  };
-}
+const changeCheck = (change: string): Advice =>
+  correctOrGoAround('MIGRATION.OPERATION_UNSUPPORTED', change);
 
 const LET_MONGODB_COMPARE = changeCheck(
   "put the condition in the $match of the check's query, where MongoDB evaluates it",

@@ -151,9 +151,10 @@ describe('the operations a migration.ts gives', () => {
           {
             kind: 'edit-file',
             label: expect.stringContaining('encodeBsonValues(…)'),
-            reason: expect.stringContaining('no longer shows it as applied there'),
           },
           { kind: 'run-command', command: 'node <migration folder>/migration.ts' },
+          { kind: 'user-choice', label: expect.stringContaining('goes around it') },
+          { kind: 'open-url', label: 'The steps for going around a migration' },
         ],
       });
     });

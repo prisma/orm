@@ -160,12 +160,22 @@ describe('stored value refusals', () => {
             {
               kind: 'edit-file',
               label: expect.stringContaining('rawUpdateMany(…)'),
-              reason: expect.stringContaining('no longer shows it as applied there'),
             },
             {
               kind: 'run-command',
               label: 'Run the file again',
               command: 'node <migration folder>/migration.ts',
+            },
+            {
+              kind: 'user-choice',
+              label: expect.stringMatching(
+                /^If a database has applied it, leave its files as they are/,
+              ),
+            },
+            {
+              kind: 'open-url',
+              label: 'The steps for going around a migration',
+              url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
             },
           ],
         }),

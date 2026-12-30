@@ -286,13 +286,13 @@ The version describes how the JSON is written, not what the migration does. The 
 
 What only a family or target below [Generally Available (GA)](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md) writes into a stored file becomes final when that family or target is GA. What counts is the level when the file was written, so a release in which it is GA still reads the older files.
 
-For a file written before that, a release may change the format without a new format version, if an earlier release refuses the changed file or reads it with the same meaning, and a later release reads an earlier file with the same meaning. The only exception to both conditions is the correction of a defect, which is a reading that contradicts our documentation or the database. The upgrade instructions tell users when they have to upgrade, and what a correction changes.
+For a file written before that, a release may change the format without a new format version, if an earlier release refuses the changed file or reads it with the same meaning, and a later release reads an earlier file with the same meaning. The only exception to both conditions is the correction of a defect, which is a reading that contradicts our documentation or the database. The refusal of an earlier release can be an ordinary validation error that doesn't say to upgrade, so the upgrade instructions say when users have to. They also say what a correction changes.
 
-For example, a MongoDB operation that holds a date has the field `"valueFormat": "extendedJson"`, and its `migration.json` stays at format version 1. `8.0.1` does not know that field, so it refuses the operation.
+For example, a MongoDB operation that holds a date has the field `"valueFormat": "extendedJson"`, and its `migration.json` stays at format version 1. `8.0.1` does not know that field, so it refuses the operation. No reader is given a format version for such a change.
 
 After such a change, running an unchanged `migration.ts` again can write another hash. So a damaged file of a migration that a database has applied is restored from version control, also where the table under rule 3 says that `migration.ts` writes the same hash.
 
-The [compatibility policy](../../oss/versioning.md#what-stays-compatible) covers only what is GA, and an application pins what is below GA to one minor release, so its files are seldom read by two releases. Raising the format version for every change was rejected: the framework's migration writer would have to ask the family which version an operation needs, and that is a new framework interface for a period that ends at GA.
+The [compatibility policy](../../oss/versioning.md#what-stays-compatible) covers only what is GA, and an application pins what is below GA to one minor release, so two releases seldom read its files at the same time. Raising the format version for every change was rejected: the framework's migration writer would have to ask the family which version an operation needs, and that is a new framework interface for a period that ends at GA.
 
 ## How the code is arranged
 

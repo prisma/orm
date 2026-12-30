@@ -66,9 +66,8 @@ import * as bson from 'bson';
 import {
   type Advice,
   ASK_EXTENSION_AUTHOR,
+  correctOrGoAround,
   mongoTargetError,
-  NEW_HASH_ELSEWHERE,
-  RUN_MIGRATION_TS,
 } from '../mongo-target-errors';
 
 const IndexKeyDirection = type('1 | -1 | "text" | "2dsphere" | "2d" | "hashed"');
@@ -988,31 +987,32 @@ const RESTORE_OPS = 'If ops.json was edited by hand, restore it from version con
 const UPGRADE_PRISMA =
   'If a newer release of Prisma wrote this migration, upgrade Prisma to that release or a later one';
 const CHANGE_OPERATION =
-  "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines";
+  'change the operation so that it holds only the fields the format defines, if the file builds it';
 
 function adviceOnRefusal(ofExtension: boolean): Advice {
   const others: readonly NextAction[] = [
     { kind: 'user-choice', label: RESTORE_OPS },
     { kind: 'user-choice', label: UPGRADE_PRISMA },
   ];
-  return ofExtension
-    ? {
-        fix: `${RESTORE_OPS}. ${UPGRADE_PRISMA}. Otherwise: ${ASK_EXTENSION_AUTHOR.fix}`,
-        nextActions: [...others, ...ASK_EXTENSION_AUTHOR.nextActions],
-      }
-    : {
-        fix: `${CHANGE_OPERATION}, and emit the migration again. ${NEW_HASH_ELSEWHERE} ${RESTORE_OPS}. ${UPGRADE_PRISMA}. Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation.`,
-        nextActions: [
-          { kind: 'edit-file', label: CHANGE_OPERATION, reason: NEW_HASH_ELSEWHERE },
-          RUN_MIGRATION_TS,
-          ...others,
-          {
-            kind: 'user-choice',
-            label:
-              'Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: report it with the operation',
-          },
-        ],
-      };
+  if (ofExtension) {
+    return {
+      fix: `${RESTORE_OPS}. ${UPGRADE_PRISMA}. Otherwise: ${ASK_EXTENSION_AUTHOR.fix}`,
+      nextActions: [...others, ...ASK_EXTENSION_AUTHOR.nextActions],
+    };
+  }
+  const correct = correctOrGoAround('MIGRATION.INVALID_OPERATION_ENTRY', CHANGE_OPERATION);
+  return {
+    fix: `${RESTORE_OPS}. ${UPGRADE_PRISMA}. Otherwise: ${correct.fix} If no migration.ts builds the operation, Prisma wrote one it cannot read, which is a bug in Prisma: please report it with the operation.`,
+    nextActions: [
+      ...others,
+      ...correct.nextActions,
+      {
+        kind: 'user-choice',
+        label:
+          'If no migration.ts builds the operation, Prisma wrote one it cannot read, which is a bug in Prisma: report it with the operation',
+      },
+    ],
+  };
 }
 
 function refusalOfOperation(

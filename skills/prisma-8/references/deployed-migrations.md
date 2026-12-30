@@ -10,6 +10,7 @@ This reference covers what to do once a migration has reached a deployed databas
 - Someone changed a deployed database by hand, or another tool did, and the next deploy refuses.
 - A column, table or stored value that a migration on `main` created has to be different.
 - Someone proposes editing a migration that is already on `main`.
+- A database has applied a migration that must not run, or stops, on another database that still has to run it. An error or the upgrade instructions of a release can send you here.
 
 ## When Not to Use
 
@@ -26,7 +27,6 @@ This reference covers what to do once a migration has reached a deployed databas
 - **Two kinds of edit.**
   - **A repair** keeps the migration's end contract, and leaves a database that ran the old version with the same schema, and needs no data change that such a database would also need. It changes only how a database at the migration's start reaches its end, so it is safe whichever databases ran the old version: they are already at that end, with that schema. `migration status` on such a database then shows the edited migration as neither applied nor pending, because the ledger names the old version's hash; that is expected.
   - **Any other edit** changes what a database that ran the migration ends with, and that database never gets it. If the end contract changes and no later migration starts at the old one, a database at the old end contract drops out of the graph (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`). If later migrations start at the old end contract, a new database can no longer reach them. Make such an edit only when no `migrate`-only database has passed the migration, and bring the `reconcile` databases that passed it along with `prisma db update`. Otherwise add a new migration.
-- **An exception for a migration written when its database's packages were below Generally Available (GA),** such as `-ea.0` in the version of `@prisma/orm-mongo`. The version at the time of writing counts, not today's. The upgrade instructions of a release, or an error, can say to correct a migration that a database has applied. Do that only where a new migration cannot help another database, which still has to run the wrong one first: the wrong one does harm there that the new one cannot undo, it stops there, or a migration between the two depends on what it did wrongly. Otherwise add a new migration. Tell the user what it costs: `migration status` no longer shows the migration as applied on the databases that ran it. If the user agrees, change its `migration.ts`, keep its `invariantId` if it has one, and run the file. The correction does not make the migration run again on the databases that ran the old version, so they also keep what it did wrongly. If it runs again for another reason, such as a rollback, the corrected version runs: `migration status` marks it as pending then. Whether to correct their data is a separate decision of the user, and the correction goes in a new migration.
 
 ## Workflow — A deploy refused because the database already has part of a migration
 
@@ -81,7 +81,7 @@ On Postgres and SQLite the failed run rolled back, so the database is still at t
 
 This is a one-safe-path case, so the steps are fixed: a change made any other way never reaches the databases that ran the migration.
 
-Use it when a column, table or stored value that a migration on `main` created has to be different, and a `migrate`-only database has passed that migration, or you cannot tell (*Key Concepts*). Leave its files as they are and add a new migration, unless the exception in *Key Concepts* holds.
+Use it when a column, table or stored value that a migration on `main` created has to be different, and a `migrate`-only database has passed that migration, or you cannot tell (*Key Concepts*). Leave its files as they are and add a new migration.
 
 1. Change the contract source and run `prisma contract emit`. If only rows change, the contract stays as it is.
 2. Plan from the contract the deploy's ref names: `prisma migration plan --from <ref> --name <name>`. When several refs deploy the migration (`staging` and `production`, say) and name different contracts, plan from the one furthest along, the ref the team deploys first; the others reach the new migration later through the migrations already between them, when the team promotes them with `prisma migration ref set <next> <ref>`, which also carries the ids that ref requires. That is the contract the deployed database is at, if its last deploy succeeded; `prisma migration status --to <ref> --db <url>` shows whether it is. The plan holds only this change. When only rows change, `migration plan` finds no changes: run `prisma migration new --from <ref> --name <name>` instead. That migration starts and ends at the same contract, so it must have a data step (step 3).
@@ -129,9 +129,30 @@ Use it when a column, table or stored value that a migration on `main` created h
 6. Bring your development database along with `prisma db migrate`. If it refuses, because `db update` moved it to a contract no migration ends at, use `prisma db update`.
 7. Make the change on a new branch from `main`, commit, and open a pull request.
 
+## Workflow — Go around a migration that a database has applied
+
+Use it when a database has applied a migration, and another database still has to run it, where it does harm or stops. Leave the files of the old migration as they are: they are the record of what ran, and an edit never reaches the database that ran it. If no database has applied the migration, correct its `migration.ts` and run the file instead.
+
+Don't run `db migrate` on the other database before step 4 shows the new route: a migration that writes wrong values does so without an error. Below, `<old>` is the folder of the old migration, `<url>` the connection string of the other database, and `<ref>` the ref your deploy goes to. If your deploy uses no ref, leave out `--to <ref>`.
+
+1. **Decide whether an ordinary new migration is enough.** If it can correct afterwards what the old one does, let the old one run, and follow *Workflow — Change what a deployed migration did* instead of the steps below. It isn't enough if the old migration stops on the other database, does harm there that can't be undone, such as changing or deleting documents that nobody can tell apart afterwards, or a migration between the two depends on what the old one did wrongly.
+2. **Plan a new migration from the contract where the old one starts to the newest one:** `prisma migration plan --from <old>^ --name <name>`. If the old migration is the first one, use `--from @empty`. If `<ref>` names an earlier contract than the newest one, add `--to <ref>`. A database that is at an earlier contract gets there through the migrations before the old one. If the plan finds no changes, because the old migration changes only data, run `prisma migration new --from <old>^ --name <name>`. The questions that the plan asks about data are those of the skipped migrations, so answer them the same way.
+3. **Copy the data steps by hand.** The new migration skips the old one and every migration after it, up to the newest contract, and `migration plan` writes only schema changes and doesn't warn about a missing data step. Read the `migration.ts` of each skipped migration. Copy each data step, and each other operation that somebody wrote by hand, that the other database still needs: the wrong one in its right form, the others as they are, each with its `invariantId`. Give each data step a `check`, so that it is safe on a database where the old migration stopped part way. Then run `node <new migration>/migration.ts`.
+4. **Look at the route before anybody runs it:** `prisma db migrate --dry-run --to <ref> --db <url>`, with the same `--to` as the real run. It has to list the new migration, and not the old one. `prisma migration check` can't tell you this. If the route is right, commit the new migration, and run `db migrate` as usual. A database that has applied the old migration doesn't run the new one, unless it starts at the contract where that database is and provides an invariant that the ref requires and the database lacks.
+5. **Only if the dry run still lists the old migration,** find out why. `db migrate` takes a route that provides each invariant which the ref requires and the database lacks. Among these it takes the one with the fewest migrations, and if two have equally many, the older one.
+   - The ref requires an invariant that a skipped migration provides and the new one doesn't: go back to step 3, and copy that data step with its `invariantId`.
+   - Otherwise both routes are equally long, for example because the old migration is the last one. Then the ref has to require something that only the new route provides:
+     1. Add a second data step to the new migration, with a new `invariantId`. Let it correct what the old migration did wrongly, or, if nobody can tell that data apart, repeat the right change. Its `check` has to find only data that still needs it, so on the other database it finds nothing to do. Run the `migration.ts` again.
+     2. If the new migration starts and ends at different contracts, a database that has applied the old one can't run it, and lacks the new invariant. So write a second migration for it, `prisma migration new --from <ref> --name <name>`, with the same second data step and the same `invariantId`, and run its `migration.ts`.
+     3. Run `prisma migration ref invariant add <ref> <invariantId>`. If your deploy uses no ref, make one that declares no policies (`prisma migration ref set <ref> <new migration>`), add to it the new id and the ids of the data steps that the skipped migrations provide, and give each `db migrate` from now on `--to <ref>`: without it, a new database still runs the old migration.
+     4. Do the dry run of step 4 again, on the other database and on one that has applied the old migration.
+6. **If the dry run still lists the old migration, stop.** Tell the user what it would do on that database, and don't run `db migrate` there.
+
+**A migration of an extension,** in `migrations/<extension id>/`, can't be changed or gone around in your project. Don't run `db migrate` on the other database: it always runs the extensions' migrations, too. Ask the extension's author for a release with a migration that goes around the old one. Install that release, run `prisma contract emit`, which adds the new migration to your project, and go on with step 4.
+
 ## Common Pitfalls
 
-1. **Editing a migration on `main` to change its result.** A database that passed it never gets the edit. Add a new migration. *Key Concepts* has one exception, for a migration written below GA.
+1. **Editing a migration on `main` to change its result.** A database that passed it never gets the edit. Add a new migration.
 2. **Deciding from `migration log` alone.** A database that `db sign` or `db update` moved has passed migrations its ledger does not name. Go by the contract `migration status` shows.
 3. **Getting a refused deploy through with `db sign`.** It records the migration as run, and its data transforms never run.
 4. **Treating staging like production.** A database whose change policy includes `reconcile` does not keep its history; `db update` brings it to the new graph.
@@ -146,4 +167,5 @@ Use it when a column, table or stored value that a migration on `main` created h
 
 - [ ] Read the change policy and the contract of each database the deploy reaches, or treated every migration on `main` as passed and said so.
 - [ ] For a refused deploy: kept the migration's end contract, made no change by hand on the refused database, did not `db sign` it, rehearsed on a scratch database, and branched from `main`.
-- [ ] For a change to a deployed migration, unless the exception in *Key Concepts* holds and the user agreed to it: added a new migration from the deploy's ref, put each `invariantId` on the refs pointed at the new migration, and pointed each of them there.
+- [ ] For a migration that must not run on another database: left its files as they are, copied each data step that is still needed, and saw the new route in `db migrate --dry-run` with the `--to` of the real run.
+- [ ] For a change to a deployed migration: added a new migration from the deploy's ref, put each `invariantId` on the refs pointed at the new migration, and pointed each of them there.

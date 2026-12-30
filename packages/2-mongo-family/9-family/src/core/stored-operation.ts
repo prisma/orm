@@ -212,27 +212,37 @@ function invalidEntry(
   return structuredError('MIGRATION.INVALID_OPERATION_ENTRY', message, { ...advice, meta });
 }
 
-const IF_APPLIED =
-  'If a database has applied this migration, correct it only where a new migration cannot help: that changes its hash, and `migration status` no longer shows it as applied there.';
+const GO_AROUND =
+  'If a database has applied it, leave its files as they are, and write a new migration that goes around it';
 
-const RUN_MIGRATION_TS: NextAction = {
-  kind: 'run-command',
-  label: 'Run the file again',
-  command: 'node <migration folder>/migration.ts',
-};
+const CORRECT = 'If no database has applied this migration, correct it: in migration.ts, ';
+
+const AFTER_CORRECTION: readonly NextAction[] = [
+  {
+    kind: 'run-command',
+    label: 'Run the file again',
+    command: 'node <migration folder>/migration.ts',
+  },
+  { kind: 'user-choice', label: GO_AROUND },
+  {
+    kind: 'open-url',
+    label: 'The steps for going around a migration',
+    url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
+  },
+];
 
 function changeMigrationTs(change: string): Advice {
   return {
-    fix: `In migration.ts, ${change}. Then run the file again. ${IF_APPLIED}`,
-    nextActions: [
-      { kind: 'edit-file', label: `In migration.ts, ${change}`, reason: IF_APPLIED },
-      RUN_MIGRATION_TS,
-    ],
+    fix: `${CORRECT}${change}. Then run the file again. ${GO_AROUND}.`,
+    nextActions: [{ kind: 'edit-file', label: `${CORRECT}${change}` }, ...AFTER_CORRECTION],
   };
 }
 
+const RENAME_IN_VALIDATOR =
+  'Or, if you wrote the validator in migration.ts, and no database has applied that migration, change the name there';
+
 const RENAME_FIELD: Advice = {
-  fix: `In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. Prisma does not move the values stored under the old name. Or, if you wrote the validator in migration.ts, change the name there, and run the file again. ${IF_APPLIED}`,
+  fix: `In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. Prisma does not move the values stored under the old name. ${RENAME_IN_VALIDATOR}, and run the file again. ${GO_AROUND}.`,
   nextActions: [
     {
       kind: 'edit-file',
@@ -244,12 +254,8 @@ const RENAME_FIELD: Advice = {
       label: 'Emit the contract, and then run the command again',
       command: '{bin} contract emit',
     },
-    {
-      kind: 'edit-file',
-      label: 'Or, if you wrote the validator in migration.ts, change the name there',
-      reason: IF_APPLIED,
-    },
-    RUN_MIGRATION_TS,
+    { kind: 'edit-file', label: RENAME_IN_VALIDATOR },
+    ...AFTER_CORRECTION,
   ],
 };
 

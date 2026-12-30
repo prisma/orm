@@ -1,10 +1,10 @@
 /**
- * Correcting a MongoDB migration that an extension has shipped, for a database that has not applied it.
+ * Going around a MongoDB migration that an extension has shipped, for a database that has not applied it.
  *
- * The extension ships the `ops.json` that 8.0.1 wrote, and an application applies it to one database. Then the extension ships the same migration corrected, with another hash. `contract emit` keeps the copy in the application's repository until its folder is deleted. On the first database `db migrate` runs nothing again, applies only a later migration, and `db verify` passes. The other database applies the corrected one.
+ * The extension ships the `ops.json` that 8.0.1 wrote, and an application applies it to one database. Then the extension ships a later migration, and one that goes around the first. `contract emit` adds both to the application's repository and leaves the first as it is. The database that applied the first runs only the later one, and the other database only the one that goes around.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { timeouts } from '@repo/test-utils';
@@ -43,7 +43,7 @@ const INVARIANT = 'events-pack:events-done';
 
 /** 8.0.1 wrote `{ name: undefined }` as `{}`, which selects every document. */
 const AS_STORED = '{}';
-const CORRECTED = '{ name: /^a/ }';
+const CORRECT = '{ name: /^a/ }';
 
 const model = (name: string, fields: string) => `// use prisma-8
 
@@ -61,7 +61,7 @@ const sorted = (names: readonly string[]) => [...names].sort();
 
 const byId = (events: Collection<Event>) => events.find().sort({ _id: 1 }).toArray();
 
-describe('Journeys (MongoDB): correcting a migration that an extension has shipped', {
+describe('Journeys (MongoDB): going around a migration that an extension has shipped', {
   timeout: timeouts.spinUpMongoMemoryServer,
 }, () => {
   let replSet: MongoMemoryReplSet;
@@ -106,7 +106,7 @@ describe('Journeys (MongoDB): correcting a migration that an extension has shipp
   it.each([
     ['with an invariantId', true],
     ['without an invariantId', false],
-  ])('%s: runs nothing again', async (_name, invariant) => {
+  ])('%s', async (_name, invariant) => {
     const id = Math.random().toString(36).slice(2);
     const [appliedDb, otherDb] = [`extension_${id}`, `extension_other_${id}`];
     const pack = project(`test-mongo-extension-pack-${id}`, (dir) =>
@@ -132,7 +132,7 @@ describe('Journeys (MongoDB): correcting a migration that an extension has shipp
       return latestMigrationDirName(ctx);
     };
     /** Ships the pack's contract and migrations to the application, which emits its contract again. */
-    const release = async () => {
+    const release = async (head = latestMigrationDirName(pack)) => {
       const migrationsDir = join(pack.testDir, 'migrations/app');
       const dirNames = readdirSync(migrationsDir).filter((name) =>
         existsSync(join(migrationsDir, name, 'ops.json')),
@@ -153,7 +153,7 @@ describe('Journeys (MongoDB): correcting a migration that an extension has shipp
         migrations,
         headRef: {
           formatVersion: 1,
-          hash: latestMigrationToHash(pack),
+          hash: readJson(join(migrationsDir, head, 'migration.json')).to,
           invariants: invariant ? [INVARIANT] : [],
         },
       };
@@ -178,10 +178,10 @@ describe('Journeys (MongoDB): correcting a migration that an extension has shipp
       'values',
       latestMigrationToHash(pack),
     );
-    const valuesDir = join(pack.testDir, 'migrations/app', values);
-    const scaffold = readFileSync(join(valuesDir, 'migration.ts'), 'utf-8');
-    const module = scaffold.match(/from ['"]([^'"]*\/migration)['"]/)?.[1];
-    const write = async (filter: string): Promise<string> => {
+    const write = async (dirName: string, filter: string) => {
+      const dir = join(pack.testDir, 'migrations/app', dirName);
+      const scaffold = readFileSync(join(dir, 'migration.ts'), 'utf-8');
+      const module = scaffold.match(/from ['"]([^'"]*\/migration)['"]/)?.[1];
       const options = `${invariant ? `invariantId: '${INVARIANT}', ` : ''}run: () => rawUpdateMany('events', ${filter}, { $set: { done: true } })`;
       const source = scaffold
         .replace(
@@ -189,12 +189,11 @@ describe('Journeys (MongoDB): correcting a migration that an extension has shipp
           () => `import { dataTransform, rawUpdateMany } from '${module}';\nimport `,
         )
         .replace('return [', () => `return [\ndataTransform('events', { ${options} }),\n`);
-      writeFileSync(join(valuesDir, 'migration.ts'), source, 'utf-8');
-      await ok(selfEmitMigration(pack, ['--dir', valuesDir, '--config', pack.configPath]));
-      return readJson(join(valuesDir, 'migration.json')).migrationHash;
+      writeFileSync(join(dir, 'migration.ts'), source, 'utf-8');
+      await ok(selfEmitMigration(pack, ['--dir', dir, '--config', pack.configPath]));
     };
 
-    const storedHash = await write(AS_STORED);
+    await write(values, AS_STORED);
     writeFileSync(join(app.testDir, 'contract.prisma'), model('User', '  name String?'), 'utf-8');
     await release();
     await ok(runMigrationPlan(app, ['--name', 'users']));
@@ -213,35 +212,22 @@ describe('Journeys (MongoDB): correcting a migration that an extension has shipp
     expect(await byId(events)).toEqual(applied);
     expect(await statusOf(appliedDb, values)).toBe('applied');
 
-    const late = { _id: 3, name: 'abe' };
-    await events.insertOne(late);
-    const correctedHash = await write(CORRECTED);
-    expect(correctedHash).not.toBe(storedHash);
-    const copy = join(app.testDir, 'migrations', SPACE, values);
-    const hashOfCopy = () => readJson(join(copy, 'migration.json')).migrationHash;
-    await release();
-    expect(hashOfCopy(), 'contract emit keeps the copy the application has').toBe(storedHash);
-    rmSync(copy, { recursive: true });
-    await ok(runContractEmit(app));
-    expect(hashOfCopy(), 'and writes a deleted one again').toBe(correctedHash);
+    const copyOfOld = () =>
+      readFileSync(join(app.testDir, 'migrations', SPACE, values, 'migration.json'), 'utf-8');
+    const old = copyOfOld();
+    const contractOfLater = model('Audit', '  name String?\n  age Int?\n  email String?');
+    const later = await plan(pack, contractOfLater, 'later', latestMigrationToHash(pack));
+    const around = await plan(pack, contractOfLater, 'around', `${values}^`);
+    await write(around, CORRECT);
+    await release(later);
+    expect(copyOfOld()).toBe(old);
 
-    expect(await migratedBy(appliedDb), 'before there is a later migration').toEqual([]);
-    expect(await statusOf(appliedDb, values), 'what correcting it costs').toBeUndefined();
-    await ok(runDbVerify(app));
-
-    const later = await plan(
-      pack,
-      model('Audit', '  name String?\n  age Int?\n  email String?'),
-      'later',
-      latestMigrationToHash(pack),
-    );
-    await release();
     expect(await migratedBy(appliedDb)).toEqual([later]);
+    expect(await statusOf(appliedDb, values)).toBe('applied');
     await ok(runDbVerify(app));
-    expect(await byId(events)).toEqual([...applied, late]);
-    expect(await migratedBy(appliedDb), 'a second run').toEqual([]);
+    expect(await byId(events)).toEqual(applied);
 
-    expect(sorted(await migratedBy(otherDb))).toEqual(sorted([initial, values, later, users]));
+    expect(sorted(await migratedBy(otherDb))).toEqual(sorted([initial, around, users]));
     await ok(runDbVerify(app, ['--db', urlOf(otherDb)]));
     expect(await byId(otherEvents)).toEqual([{ _id: 1, name: 'ann', done: true }, documents[1]]);
   });

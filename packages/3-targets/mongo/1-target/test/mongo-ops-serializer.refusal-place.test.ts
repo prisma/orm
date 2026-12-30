@@ -52,9 +52,15 @@ describe('a refused Mongo operation names where it is', () => {
         ),
         nextActions: [
           {
+            kind: 'user-choice',
+            label: expect.stringContaining('restore it from version control'),
+          },
+          { kind: 'user-choice', label: expect.stringContaining('upgrade Prisma') },
+          {
             kind: 'edit-file',
-            label: expect.stringMatching(/the fields the format defines$/),
-            reason: expect.stringContaining('no longer shows it as applied there'),
+            label: expect.stringMatching(
+              /^If no database has applied this migration.*the fields the format defines/,
+            ),
           },
           {
             kind: 'run-command',
@@ -63,9 +69,15 @@ describe('a refused Mongo operation names where it is', () => {
           },
           {
             kind: 'user-choice',
-            label: expect.stringContaining('restore it from version control'),
+            label: expect.stringMatching(
+              /^If a database has applied it, leave its files as they are/,
+            ),
           },
-          { kind: 'user-choice', label: expect.stringContaining('upgrade Prisma') },
+          {
+            kind: 'open-url',
+            label: 'The steps for going around a migration',
+            url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
+          },
           { kind: 'user-choice', label: expect.stringContaining('report it') },
         ],
       }),
@@ -81,17 +93,13 @@ describe('a refused Mongo operation names where it is', () => {
     }
     expect(caught).toMatchObject({
       fix: expect.stringMatching(
-        /Report this error to the author of the extension.*no longer shows it as applied there/,
+        /leave its files as they are\. Ask the author of the extension for a release with a migration that goes around this one/,
       ),
       nextActions: [
         { label: expect.stringContaining('restore it from version control') },
         { label: expect.stringContaining('upgrade Prisma') },
-        { label: 'Report this error to the author of the extension' },
-        { label: expect.stringContaining('install it') },
-        {
-          label: expect.stringContaining('delete the folder of this migration'),
-          reason: expect.stringContaining('no longer shows it as applied there'),
-        },
+        { label: expect.stringMatching(/^Ask the author of the extension for a release/) },
+        { label: 'Install that release' },
         { command: '{bin} contract emit' },
       ],
     });

@@ -485,7 +485,12 @@ describe('a check that compares in a way the evaluator does not support', () => 
         /^A check of operation "data_transform\.fill at" cannot be evaluated\. Unsupported filter operator in migration check: \$gt with/,
       ),
       fix: expect.stringContaining("in the $match of the check's query"),
-      nextActions: [{ kind: 'edit-file' }, { kind: 'run-command' }],
+      nextActions: [
+        { kind: 'edit-file' },
+        { kind: 'run-command' },
+        { kind: 'user-choice' },
+        { kind: 'open-url' },
+      ],
       meta: { operator: expect.stringMatching(/^\$gt with/) },
     });
   });
@@ -498,6 +503,8 @@ describe('a check that compares in a way the evaluator does not support', () => 
       nextActions: [
         { kind: 'edit-file', label: expect.stringContaining('$exists, $eq, $ne or $in') },
         { kind: 'run-command' },
+        { kind: 'user-choice' },
+        { kind: 'open-url' },
       ],
     });
   });
@@ -528,14 +535,10 @@ describe('a check that compares in a way the evaluator does not support', () => 
 
     await expect(run).rejects.toMatchObject({
       message: expect.stringContaining('data_transform.fill at'),
-      fix: expect.stringMatching(/^(?!.*migration\.ts).*no longer shows it as applied there/),
+      fix: expect.stringMatching(/^(?!.*migration\.ts).*a migration that goes around this one/),
       nextActions: [
-        { label: 'Report this error to the author of the extension' },
-        { label: expect.stringContaining('install it') },
-        {
-          label: expect.stringContaining('delete the folder of this migration'),
-          reason: expect.stringContaining('no longer shows it as applied there'),
-        },
+        { label: expect.stringMatching(/^Ask the author of the extension for a release/) },
+        { label: 'Install that release' },
         { command: '{bin} contract emit' },
       ],
     });
