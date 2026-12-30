@@ -35,7 +35,7 @@ Every package has a place on three independent axes:
 ### What may import what
 
 - **The framework imports no other domain.** A family imports only the framework, and never another family. Targets import the framework and the families. Extensions may import from any domain.
-- **A layer imports only itself and layers closer to the core,** and never one further out. So dependencies point one way, as in Clean Architecture.
+- **A layer imports only itself and layers closer to the core,** and never one further out. So dependencies point one way, as in Clean Architecture. Extensions have no order of layers.
 - **The packages of one database are ordered, too:** each imports only those that come before it, so its target, adapter and driver, and the *facade*, which an application installs and which puts them together, stay separate, and an application can replace one of them ([Databases](databases.md#the-design) says what each does). They stand in one folder ([ADR 278](../../architecture%20docs/adrs/ADR%20278%20-%20Each%20database%27s%20packages%20live%20in%20one%20folder.md)).
 - **The control plane and the execution plane never import each other's code.** They communicate through artifacts: the execution plane reads what the control plane produces, such as `contract.json`. The shared plane imports neither. A package that belongs to both has an entry point for each, and no module that mixes them.
 - **Examples, integration tests and scripts have no layer.** They use many layers, so the rules don't bind them.
@@ -141,7 +141,7 @@ export class CreateTable extends OperationNode {
   readonly kind = 'createTable' as const;
   constructor(readonly table: string) {
     super();
-    Object.freeze(this);
+    freezeNode(this);
   }
   accept<R>(visitor: OperationVisitor<R>): R {
     return visitor.createTable(this);
@@ -167,7 +167,7 @@ export interface OperationVisitor<R> {
 - **A tree with one consumer,** however many kinds it has. A union of plain objects and a single `switch` are cheaper to read.
 - **Structures on a hot path, where allocation dominates.** An instance for each node costs measurably more than a plain object. Measure first.
 
-**Take care** that no constructor forgets to freeze, and don't export the abstract base: consumers see the framework's interface and the union of the concrete classes.
+**Take care** that no constructor forgets to freeze, and don't offer the abstract base to consumers: they see the framework's interface and the union of the concrete classes. The base of a family is exported only for the targets, which have to extend it.
 
 ### One tree on three levels: framework, family and target
 

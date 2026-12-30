@@ -28,7 +28,7 @@ The tradeoff would be dangerous if every lane owned its own execution semantics.
 - **Relations are nodes of the tree that all lanes share.** This doesn't make the tree "ORM-shaped". It preserves enough structure for adapters to render relations safely, without making every lane reinvent the same traversal.
 - **Raw mode is explicit, not magical.** Nothing parses the SQL that a user writes. So the system knows less about such a query, and must never pretend to know more than it does. A raw statement is an escape hatch from the builder, and not from the runtime ([ADR 247](../../architecture%20docs/adrs/ADR%20247%20-%20Whole-query%20raw%20SQL%20is%20the%20fragment%20mechanism%20at%20statement%20position.md)).
 - **A name is resolved once,** where the query is written. The plan carries the full coordinate of the table, and nothing derives it again when SQL is rendered. Two places that resolve a name could choose differently.
-- **The same result, whatever the lane.** Every lane returns rows as a stream that can also be collected, and the row type follows from what the query selects. Types come from the contract, and never from what is registered at run time.
+- **The same result, whatever the lane.** If a query returns rows, every lane gives them as a stream that can also be collected, and the row type follows from what the query selects. Types come from the contract, and never from what is registered at run time.
 
 ### The ORM client
 

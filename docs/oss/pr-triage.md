@@ -108,7 +108,7 @@ Give the PR, or the feature request, one of these four verdicts, with one senten
 
 | Direction | When |
 | --- | --- |
-| `aligned` | It advances a value or a durable theme of the vision |
+| `aligned` | It advances a value or a durable theme of the vision that names the kind of work asked for |
 | `rejected` | It conflicts with a value or an accepted ADR, or it belongs elsewhere: in an extension, in user code or in another repository |
 | `unclear` | The documents do not clearly speak to it, or they point in different directions |
 | `not_applicable` | A bug, or anything else where direction means nothing |

@@ -16,7 +16,7 @@ The Prisma schema language, PSL for short, is one way of writing a contract. It 
 - **The framework doesn't know PSL by configuration.** The config supplies a provider, and the framework only sees the contract that it returns. This keeps the framework independent of the source, while validation and canonicalization still give every contract the same meaning.
 - **The grammar is fixed.** Packs add attributes, blocks and types under names of their own, and never extend the lexer or the parser. So a tool can read every schema, also one with a pack that it doesn't know, and no pack can change what the text of another means ([ADR 104](../../../architecture%20docs/adrs/ADR%20104%20-%20PSL%20extension%20namespacing%20%26%20syntax.md)).
 - **What a pack adds is described as data,** and its meaning is checked in validation, not while the text is read. The same description serves for reading, checking and printing the block ([ADR 126](../../../architecture%20docs/adrs/ADR%20126%20-%20PSL%20top-level%20block%20SPI.md), [ADR 236](../../../architecture%20docs/adrs/ADR%20236%20-%20Target-contributed%20model%20attributes.md)).
-- **An attribute changes an entity that exists, and a block adds a new one** with its own name.
+- **An attribute changes an entity that exists, and a block adds a new one** with its own name. For example, `@map` gives a field another name in the database, and a `role` block declares a role.
 - **Feedback comes while the schema is written.** Each diagnostic is tied to the place in the source, long before a plan runs against a database.
 
 ## More rules

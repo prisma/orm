@@ -29,7 +29,7 @@ This section explains how Prisma ORM treats what goes wrong. The rules in full s
 ### Principles
 
 - **Returning a result is a policy for boundaries, and not a rule for every function.** Inside a package, code may throw a structured error to stop early and keep its context. At the edge of the system, such as a command, the migration runner or a public entry point, an expected failure becomes a returned result, so that applications, commands and agents can handle it. A stream of rows throws.
-- **Catch only what you intend to handle.** Unknown errors aren't wrapped, and fail fast.
+- **Catch only what you intend to handle.** Unknown errors aren't wrapped, and fail fast. Only the outermost boundary, such as a command, reports whatever reaches it.
 - **Codes are what programs match on,** and never the text. The namespace of a code answers "what went wrong", and not "which package said so".
 - **An error is recognized by its form, and not by its class,** because it has to survive a network, two copies of a library, and the boundary between planes.
 - **What to do next is data, not prose.** Agents would otherwise have to take a sentence apart to find a command in it.

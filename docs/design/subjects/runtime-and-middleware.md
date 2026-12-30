@@ -15,10 +15,10 @@ The *runtime* executes queries. A query arrives as a *[plan](../glossary.md#plan
 
 ### The way of one query
 
-1. **Middleware sees the plan.** It can observe, change the statement, supply its result, or stop it.
+1. **Middleware sees the plan.** It can observe, rewrite the query, change its parameters, or stop it.
 2. **The [adapter](databases.md) renders the plan** as the statement that the database understands, and *codecs* turn the parameters into values that it takes.
 3. **Before the first use of the database, once,** the runtime compares the contract with the *[contract signature](../glossary.md#contract-signature)*, the database's record of the contract that it was last signed with. **This check only compares and warns. It never stops the application,** because refusing to run would turn a diagnostic into an outage. The check that fails is `prisma db verify`, in the deploy ([ADR 333](../../architecture%20docs/adrs/ADR%20333%20-%20The%20runtime%27s%20contract%20signature%20check%20only%20warns.md)).
-4. **The driver sends the statement.** One plan is exactly one statement, so whatever fails points to one statement.
+4. **The driver sends the statement,** unless middleware supplies the result in its place. One plan is exactly one statement, so whatever fails points to one statement.
 5. **Rows come back as a stream,** and codecs turn each value into what the application holds. An application can start processing at once, or collect all rows if it wants to ([ADR 124](../../architecture%20docs/adrs/ADR%20124%20-%20Unified%20Async%20Iterable%20Execution%20Surface.md)).
 6. **Middleware learns how it ended,** and later whether its effects are final.
 
@@ -26,7 +26,7 @@ The *runtime* executes queries. A query arrives as a *[plan](../glossary.md#plan
 
 ### Activities
 
-What the runtime does is made of *[activities](../glossary.md#activity)*. An activity is one act: a statement that is sent, a transaction, or an act that a client starts itself, such as a call of the ORM. Activities form a tree: a statement in a transaction is a child of the transaction, and the statements of one ORM call are children of that call. So middleware sees what belongs together, without knowing the ORM ([ADR 271](../../architecture%20docs/adrs/ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md)).
+What the runtime does is made of *[activities](../glossary.md#activity)*. An activity is one act: a statement that is sent, a transaction, or an act that a client starts itself, such as a call of the ORM. Activities form a tree: a statement in a transaction is a child of the transaction, and what one ORM call does is beneath that call: its statements, or the transaction in which they run. So middleware sees what belongs together, without knowing the ORM ([ADR 271](../../architecture%20docs/adrs/ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md)).
 
 Each activity starts, ends and is *[finalized](../glossary.md#finalized)*, exactly once, also if it fails. **That it has ended doesn't mean that its effects are final:** a statement in a transaction ends before the commit. So finalizing reports separately whether the effects were committed, rolled back, or are unknown, and it says "unknown" where the runtime can't tell. Whoever acts on a write, such as a cache, waits for this.
 
@@ -44,7 +44,7 @@ Middleware has two kinds of hooks. *[Lifecycle events](../glossary.md#lifecycle-
 
 - **Middleware runs in the order in which it is registered,** and each one sees what the one before it returned. If one hides deleted rows and the next one limits queries to one tenant, the second gets a query that already leaves out the deleted rows, and adds its own condition. **Rewriting is no protection by itself:** it belongs to the SQL family and covers queries that are built as a tree, from the query builder and the ORM client. Raw SQL bypasses it. Whoever must keep tenants apart needs a safeguard that also covers raw SQL, such as row-level security in the database.
 - **No plan is changed in place.** Whoever changes one passes on a new one.
-- **Middleware that supplies a result doesn't skip the check of the signature,** which comes before it. The warning is given all the same.
+- **Middleware that supplies the result of a statement doesn't skip the check of the signature,** which comes before it. The warning is given all the same. If the result of a whole ORM call is supplied, no statement starts, and nothing is checked for it.
 - **An error in middleware fails the activity until its effects are final.** What this means depends on the moment:
   - **Before the statement is sent,** nothing reaches the database. This is how middleware refuses a statement.
   - **When the statement has ended,** the caller gets the error, although the statement has run. Outside a transaction, its write is in the database, and it is finalized as committed. A caller who takes the error for a failed write and repeats it writes twice. So a middleware that only observes shouldn't throw there. If a commit has gone through, no error can undo it either.
@@ -58,7 +58,7 @@ An annotation is how a user opts a single query in to a middleware, for example 
 
 ### Transactions
 
-- **A transaction is a callback.** It commits when the callback returns, and gives back what it returned. It rolls back when the callback throws, and passes on the original error. So no code path can forget to end one.
+- **A transaction is a callback.** It commits when the callback returns, and gives back what it returned. It rolls back when the callback throws, and passes on the original error. If rolling back fails, too, the error says so and wraps the original one. So no code path can forget to end one.
 - **Inside it, the same interfaces are there as outside:** the ORM client, the query builder and raw SQL, all on the connection of the transaction. What belongs to the client as a whole, such as closing it, isn't.
 - **A result has to be read while its transaction is open.** Results are lazy, so one that escapes from the callback fails clearly when it is read, instead of using a connection that somebody else has by now. A statement that hasn't been sent when the transaction closes isn't sent any more.
 - **A transaction in a transaction is a savepoint** ([ADR 326](../../architecture%20docs/adrs/ADR%20326%20-%20A%20nested%20transaction%20is%20a%20savepoint.md)).
@@ -72,7 +72,7 @@ Some values are generated by Prisma and not by the database, such as a UUID or t
 
 ### Prepared statements
 
-A query can be compiled once and run many times. Preparing it sends nothing to the database. Each run gives its values, and names where it runs: on the client, on a connection or in a transaction. A run passes the same middleware as any other statement, from the point at which it has values ([ADR 210](../../architecture%20docs/adrs/ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md)).
+A query can be compiled once and run many times. Preparing it sends nothing to the database. Each run gives its values, and names where it runs: on the client, on a connection or in a transaction. Middleware rewrites the query once, when it is prepared, because the result is kept. Everything that concerns the values and the rows runs for each run, as for any other statement ([ADR 210](../../architecture%20docs/adrs/ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md)).
 
 ### Opening and closing
 

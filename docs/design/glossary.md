@@ -56,7 +56,7 @@ At the framework level, middleware is defined by the `RuntimeMiddleware` interfa
 
 ### Activity
 
-One act the runtime's middleware observes: a statement sent to the database (`kind: 'statement'`), a transaction from `transaction()` to its `commit()` or `rollback()` (`kind: 'transaction'`), or an act that a client starts itself, such as a call of the ORM (`kind: 'orm-call'`; the kind of a client always contains a hyphen). An activity has an `id`, a `kind`, the `annotations` the user put on it, and may have a parent: a statement sent on an open transaction is that transaction's child, and the statements of an ORM call are that call's children. Every hook of one activity receives the same context, with `ctx.state(key)` for per-activity state. See ADR 271.
+One act the runtime's middleware observes: a statement sent to the database (`kind: 'statement'`), a transaction from `transaction()` to its `commit()` or `rollback()` (`kind: 'transaction'`), or an act that a client starts itself, such as a call of the ORM (`kind: 'orm-call'`; the kind of a client always contains a hyphen). An activity has an `id`, a `kind`, the `annotations` the user put on it, and may have a parent: a statement sent on an open transaction is that transaction's child, and what an ORM call does is beneath that call: its statements, or the transaction in which they run. Every hook of one activity receives the same context, with `ctx.state(key)` for per-activity state. See ADR 271.
 
 ### Lifecycle event
 

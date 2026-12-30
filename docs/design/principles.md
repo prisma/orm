@@ -19,13 +19,13 @@ What the architecture is for stands in the [Overview](overview.md#what-the-archi
 
 The contract is the center of gravity. A single canonical `contract.json` defines what exists, what's allowed, and what's expected. Both planes ingest the same deterministic data: the *control plane*, which changes databases, and the *execution plane*, which runs queries. The control plane verifies two hashes of the contract, the *storage hash* and the *profile hash* of the capabilities that it requires, against the *contract signature*, the record in the database of the contract that it matches, before acting. The runtime compares the storage hash, and the profile hash when the contract has one, once, on its first use of the database, and warns on a difference. Contracts carry no executable logic; they are data that gates execution ([ADR 006](../architecture%20docs/adrs/ADR%20006%20-%20Dual%20Authoring%20Modes.md), [ADR 010](../architecture%20docs/adrs/ADR%20010%20-%20Canonicalization%20Rules.md), [ADR 021](../architecture%20docs/adrs/ADR%20021%20-%20Contract%20Signature%20Storage.md), [ADR 096](../architecture%20docs/adrs/ADR%20096%20-%20TS-authored%20contract%20parity%20%26%20purity%20rules.md)).
 
-This rules out, for example, a contract with a function in it, and a tool that runs the application's code to learn what its database looks like. If two parts need the same fact about the database, it belongs in the contract.
+This rules out, for example, a contract with a function in it, and a tool that runs the application's code to learn what its database looks like. Only emitting the contract runs a contract that is written in TypeScript, and everything after that reads the JSON. If two parts need the same fact about the database, it belongs in the contract.
 
 ### Plans are the product
 
 We don't execute intent directly; we compile it into immutable plans. Every query plan lowers to one statement for predictability, and every migration is a contract→contract edge, a step from one contract to the next, with verifiable pre- and postconditions. Plans are hashable, auditable, and portable across environments ([ADR 001](../architecture%20docs/adrs/ADR%20001%20-%20Migrations%20as%20Edges.md), [ADR 002](../architecture%20docs/adrs/ADR%20002%20-%20Plans%20are%20Immutable.md), [ADR 003](../architecture%20docs/adrs/ADR%20003%20-%20One%20Query%20One%20Statement.md), [ADR 011](../architecture%20docs/adrs/ADR%20011%20-%20Unified%20Plan%20Model.md)).
 
-"Plan" has a wide sense here: whatever is compiled before it runs. For a query, this is the [plan](glossary.md#plan) in the narrower sense of the glossary, and for a change of the schema, it is the [migration](glossary.md#migration-noun). In both cases, somebody can look at what will run before it runs, and what runs is what they have seen.
+"Plan" has a wide sense here: whatever is compiled before it runs. For a query, this is the [plan](glossary.md#plan) in the narrower sense of the glossary, and for a change of the schema, it is the [migration](glossary.md#migration-noun). In both cases, somebody can look at what will run before it runs.
 
 ### Thin core, fat targets
 
