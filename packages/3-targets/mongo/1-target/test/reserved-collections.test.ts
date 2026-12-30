@@ -13,7 +13,11 @@ import {
   type MongoContract,
   MongoStorage,
 } from '@internal/mongo-contract';
-import { MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
+import {
+  MongoSchemaCollection,
+  MongoSchemaCollectionOptions,
+  MongoSchemaIR,
+} from '@internal/mongo-schema-ir';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { describe, expect, it } from 'vitest';
 import { mongoTargetDescriptor } from '../src/core/migrations/control-target';
@@ -62,15 +66,12 @@ function plan(
   fromContract: MongoContract | null = null,
   fromDatabase = true,
   contract = contractWith(collection),
-  live: readonly string[] = [],
+  live: readonly MongoSchemaCollection[] = [],
 ) {
   return new MongoMigrationPlanner().plan({
     spaceId,
     contract,
-    schema: new MongoSchemaIR(
-      live.map((name) => new MongoSchemaCollection({ name })),
-      { fromDatabase },
-    ),
+    schema: new MongoSchemaIR([...live], { fromDatabase }),
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
     fromContract,
     origin: null,
@@ -169,26 +170,43 @@ describe("collections of Prisma's names in a contract", () => {
     });
 
     it.each([
-      { case: 'managed', policy: undefined, move: /rename it by hand, with db\.getCollection/ },
+      {
+        case: 'managed',
+        policy: undefined,
+        timeseries: false,
+        move: /rename it by hand, with db\.getCollection/,
+      },
       {
         case: 'tolerated',
         policy: 'tolerated' as const,
+        timeseries: false,
         move: /is tolerated, so Prisma does not rename it\. .* rename it by hand/,
+      },
+      {
+        case: 'a time-series collection that the contract declares as an ordinary one',
+        policy: undefined,
+        timeseries: true,
+        move: /"prisma_locks" is a time-series collection, which Prisma does not rename\. .* move them by hand/,
       },
     ])(
       'is refused with what the database has when the application made the collection itself, $case',
-      ({ policy, move }) => {
+      ({ policy, timeseries, move }) => {
         const declared = contractWith('prisma_locks', undefined, policy);
 
         const [why] =
           whyOf(
             plan('prisma_locks', APP_SPACE_ID, contractWith('locks'), true, declared, [
-              'prisma_locks',
+              new MongoSchemaCollection({
+                name: 'prisma_locks',
+                options: new MongoSchemaCollectionOptions(
+                  timeseries ? { timeseries: { timeField: 'at' } } : {},
+                ),
+              }),
             ]),
           ) ?? [];
 
         expect(why).toMatch(
-          /The database has a collection "prisma_locks" that is not Prisma's, although the contract the plan starts from maps no model to it\..* Do not run this command again yet, .* db update can plan to drop it\. Stop every write to "prisma_locks" .* Once nothing writes to "prisma_locks", and if it holds documents of the project, .* before you run a command that changes the database\. Then run this command again\.$/,
+          /The database has a collection "prisma_locks" that is not Prisma's, although the contract the plan starts from maps no model to it\..* Do not run this command again yet, .* db update can plan to drop it\. Stop every write to "prisma_locks" .* Once nothing writes to "prisma_locks", and if it holds documents of the project, .* before you run a command that changes the database(, as the upgrade instructions at \S+ say)?\. Then run this command again\.$/,
         );
         expect(why).toMatch(move);
       },
@@ -198,7 +216,7 @@ describe("collections of Prisma's names in a contract", () => {
       const [why] = whyOf(plan('prisma_locks', APP_SPACE_ID, contractWith('locks'), false)) ?? [];
 
       expect(why).toMatch(
-        /A database can have a collection "prisma_locks" that the application made itself, .* For such a database: Stop every write .* rename it by hand/,
+        /A database can have a collection "prisma_locks" that the application made itself, .* For such a database: Stop every write .* rename it by hand, .* If the migration creates the new collection, db migrate stops until the renamed one has the validator/,
       );
     });
 

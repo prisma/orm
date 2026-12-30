@@ -276,6 +276,12 @@ function planMongoCalls(
   return { kind: 'success', calls: allCalls, warnings };
 }
 
+/** What a refusal of a reserved name reads of the database that the command plans from. */
+function liveCollection(schema: MongoSchemaIR, name: string) {
+  const live = schema.fromDatabase ? schema.collection(name) : undefined;
+  return live && { timeSeries: live.options?.timeseries !== undefined };
+}
+
 export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'> {
   planCalls(options: {
     readonly contract: unknown;
@@ -302,9 +308,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
             spaceId,
             contract: mongoContractOf(options.contract),
             fromDatabase: mongoSchemaOf(options.schema).fromDatabase,
-            inDatabase:
-              mongoSchemaOf(options.schema).fromDatabase &&
-              mongoSchemaOf(options.schema).collection(collection) !== undefined,
+            live: liveCollection(mongoSchemaOf(options.schema), collection),
           }),
         })),
       };
