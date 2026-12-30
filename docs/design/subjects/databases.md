@@ -9,9 +9,88 @@ x-belongs-to: /design/overview.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
 
-The code for one database consists of a *target*, an *adapter* and a *driver*. On SQL databases, for example, the adapter turns a query into SQL and its parameters ([ADR 016](../../architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)).
+The code for one database keeps everything that is specific to it out of the runtime, the core and the query lanes. That is what makes the core portable. This section explains the design, which stands in full in [Adapters & Targets](../../architecture%20docs/subsystems/5.%20Adapters%20%26%20Targets.md).
 
-- **An application names them in one place,** its `prisma.config.ts`. The commands discover nothing, and import no code for a database themselves ([ADR 150](../../architecture%20docs/adrs/ADR%20150%20-%20Family-Agnostic%20CLI%20and%20Pack%20Entry%20Points.md)).
+## The design
+
+**The goals:** adding a new SQL dialect or a database of another kind is straightforward and doesn't touch the core. The core of the contract stays thin. And all plans stay alike, so that lanes are portable and verification works across them.
+
+Each part has one responsibility:
+
+| Part | Is responsible for | Leaves to others |
+| --- | --- | --- |
+| *Family*, such as SQL | What databases with a common query language and model share | Everything about a single dialect |
+| *Target* | What the database is: its types and values, its kinds of entities, its migrations, and which capabilities each version provides | Rendering queries |
+| *Adapter* | Turning a query into what the database understands, always in the same way. On SQL, parameters are passed safely, and names are quoted and escaped by fixed rules. It maps the database's errors to Prisma's, and brings what the database explains about a query into one form | Connections and transactions. It declares no capabilities |
+| *Driver* | Connections, transactions and sending; whether several streams run at the same time; which capabilities the connection provides | Anything about the dialect |
+| *Extension pack* | Codecs and operations | Capabilities, of which it declares none |
+| *Lane* | Plans | Executing them |
+| *Runtime* | Orchestrating all of these | Dialect and transport |
+
+**What this layer doesn't do:** the runtime and the adapter own no pools and no sockets. The adapter never splits one plan into several statements: what needs several steps emits several plans. And nothing here changes the contract or computes one of its hashes again.
+
+### Principles
+
+- **Thin core, fat targets.** The core defines stable abstractions and validation, and targets and adapters implement the specifics.
+- **Branch on capabilities, not on the target.** Lanes and the runtime read the capabilities that the contract requires, and remain unaware of the database. The components for MongoDB declare none, so its contracts require none. Even a branch on a capability is the second choice: a lane rather states what it means, and the adapter renders it. Code that needs a certain extension uses the typed helpers that this extension exports.
+- **The contract, the adapter and the driver must agree on the target.** The contract names its target and family, and each component names its own. A combination that doesn't match is refused, and never tried. Which adapter and driver are used is a matter of configuration, and not part of the contract.
+- **Deterministic lowering.** For the same contract and the same query, an adapter must always render the same output. Hashes of plans, tests that compare the exact SQL, and agents who predict a result all depend on it ([ADR 016](../../architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)).
+- **One call, one execution unit.** A plan is one SQL statement, or one command on MongoDB. This makes execution predictable and lets it be verified.
+- **A reader who breaks off leaves nothing behind.** If an application breaks out of the loop over the rows or calls `return()`, the driver closes what is still open on the server, and gives back the connection if it took one for this query. Doing so twice does no harm. A write runs to its end. Nobody notices a reader who only stops reading.
+- **A target that extends another replaces only what differs.** It reuses the other's implementations and copies no code. MariaDB is built this way on MySQL ([ADR 325](../../architecture%20docs/adrs/ADR%20325%20-%20MariaDB%20is%20its%20own%20target%20that%20extends%20the%20MySQL%20target.md)).
+- **A database gets a family of its own unless it shares a real interface with others.** SQL databases share a query language and the relational model. "Document databases" share no such thing, so MongoDB is its own family.
+
+### How the framework gets behavior that only a target knows
+
+PostgreSQL writes a cast as `expr::type`, and SQLite as `CAST(expr AS type)`. The code that needs to know can't ask `if (target === 'postgres')`, because the framework is target-agnostic by design, and the set of targets is open. So the decision lives in the adapter. The framework defines one interface, each target ships an object that implements it, and everything that is specific to a dialect goes through it: rendering, mapping errors, reading the contract signature.
+
+```ts
+export interface Adapter<Query, Contract, Statement> {
+  lower(query: Query, contract: Contract): Statement;
+  readContractSignature(database: Queryable): Promise<ContractSignature>;
+}
+```
+
+An adapter is a service: the package of a target exports a function that creates it, and its class stays private ([Packages and layering](packages-and-layering.md#a-service-with-state-interface-and-factory-function)).
+
+**One descriptor brings all of this together.** Each target describes itself in a single object, with one property for each interface that the framework may call: planning migrations, reading and writing contracts, verifying a schema. There is no second register beside it. If the framework needs another interface, the descriptor gets one more property, and the targets and the code that exist stay as they are. A target that is built on another can take over its descriptor and replace single properties.
+
+**Use an adapter** when shared code needs behavior at run time that varies with the target. **Don't use one** in these cases:
+
+- The answer is the same on every target. The adapter exists to capture variation, and code without variation stays flat.
+- The framework can model the variation itself, as a method of a class that it owns. The adapter is for behavior that the framework cannot model. If it can model it, it should ([Packages and layering](packages-and-layering.md#one-tree-on-three-levels-framework-family-and-target)).
+- It is a single branch in one subsystem, and no second adopter is plausible. An adapter interface with a single permanent implementer is over-abstracted: use a concrete type until the second target exists.
+
+Four mistakes defeat this design:
+
+- **Asking the adapter who it is.** `adapter.profile.target === 'postgres'` is the same branch with an extra hop. Shared code calls the adapter's methods, and never uses its identity.
+- **An interface that grows with every caller** becomes hard to implement. Ask whether the new caller is really framework code, and divide the interface.
+- **An interface for one target only,** as above.
+- **An adapter that checks for its own target.** PostgreSQL's adapter *is* PostgreSQL. If it has to ask, the wrong abstraction is in play.
+
+### How a feature that not every database has is used
+
+PostgreSQL and SQLite support `RETURNING` on `INSERT`, and MySQL doesn't. The framework can't pretend that the feature is universal, and it can't check for the database wherever `RETURNING` might apply. Instead, it asks whether the contract requires the capability `db.returning`. If it does, the clause is there. If not, the ORM client reads the rows with a separate `SELECT`, and the query builder, whose plans are one statement each, refuses the method. The ORM client refuses, too, where a `SELECT` can't find the rows: creating several rows whose keys the database generates, and returning them, would need all of these keys, and a database without `RETURNING` reports at most one for each statement ([ADR 164](../../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)).
+
+The gate stands where the feature is used, and names a capability, never a target. The check for a target looks similar, but only the capability is honest about what the code depends on. Who declares a capability, and where it is checked, is in [ADR 335](../../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md).
+
+**When a capability is absent, the framework falls back or refuses honestly. It never silently assumes.** A gate that falls back without telling the caller is a trap, because operators discover the difference only when results diverge. So a degradation is surfaced, through a structured warning or a guardrail. If there is no safe fallback, the feature is refused with a clear error ([ADR 016](../../architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)).
+
+This is about a degradation that nobody chose. The author of a contract can also leave a capability out in order to get another strategy, for example `db.jsonAgg`, so that the ORM client loads related rows with one query per relation. That choice is explicit, and needs no warning ([ADR 335](../../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
+
+**Use a capability** for a feature that some databases lack, or that depends on the version of the database or on the connection. **Don't use one** in these cases:
+
+- **Every supported database has the feature.** The gate then adds noise without signal, and should be removed.
+- **Without it, the contract would be broken,** and not only a feature unavailable. That belongs into the type of the contract.
+- **It only selects an implementation.** Whether rows are fetched with a cursor, for example, is a configuration option, with no fact about the database behind it. A choice that does follow from such a fact is a capability: the ORM client loads an include in one query only if the contract requires what this needs from the database.
+
+A key names what the database or connection can do, not how Prisma uses it, and begins with who must provide it, `db.` or `conn.`, so that each is checked by whoever can see it. Two facts get two keys, even if one method uses both: that a database can skip rows that collide on insert is one capability, and that it can do so without a named constraint is another. This leaves room for a database that has only the first: the method has an optional argument for the constraint, and such a database can require it through the second key, without a change of the API.
+
+**A key never changes its meaning once it is published.** A new meaning needs a new key. The lists of what a version of a database or a driver provides don't change within a major version either, so a contract that nobody edits goes on requiring the same.
+
+## More rules
+
+- **An application names target, adapter and driver in one place,** its `prisma.config.ts`. The commands discover nothing, and import no code for a database themselves ([ADR 150](../../architecture%20docs/adrs/ADR%20150%20-%20Family-Agnostic%20CLI%20and%20Pack%20Entry%20Points.md)).
 - **Each is described by a plain object** with a function that creates it. Importing one has no side effects ([ADR 151](../../architecture%20docs/adrs/ADR%20151%20-%20Control%20Plane%20Descriptors%20and%20Instances.md), [ADR 152](../../architecture%20docs/adrs/ADR%20152%20-%20Execution%20Plane%20Descriptors%20and%20Instances.md)).
 - **The application installs the library that connects to its database,** such as `pg` or `mongodb`, as a peer dependency ([ADR 219](../../architecture%20docs/adrs/ADR%20219%20-%20Database%20driver%20coupling%20-%20framework%20owns%20user-facing%20types%20and%20driver%20is%20a%20single-major%20peer%20dependency.md)).
 

@@ -11,6 +11,8 @@ import {
   makeContract,
   makeHarness,
   makePlan,
+  rememberingSignatureOps,
+  SIGNED_AT_START,
   synthEdges,
 } from './mongo-runner-harness';
 
@@ -28,8 +30,11 @@ const NEXT_STOP =
 const SIGNED_BY_HAND =
   "Or, without moving the documents, leave the migration as it is: apply by hand the operations of this migration that did not run; then run db sign with the name of this migration's directory. db sign checks the collections, their validators and their indexes against the contract this migration leads to, not the documents, so first check yourself that the documents are as the operations you applied leave them. It then records the database at that contract, so the next run starts after this migration. migration status then shows the database as up to date, but does not mark this migration as applied, since no run of it is recorded.";
 
+const NEXT_START = (migration: string) =>
+  `The database is recorded at contract empty, so the next run starts at migration "${migration}" again. The failed apply changed nothing.`;
+
 async function executeUnderChange(change: readonly ('migrate' | 'reconcile')[], spaceId?: string) {
-  const harness = makeHarness();
+  const harness = makeHarness({ signed: true });
   harness.inspectionExecutor.collections = [{ name: 'orders' }];
   const plan = {
     ...makePlan([{ ...createCollection('orders'), postcheck: [] }]),
@@ -39,10 +44,7 @@ async function executeUnderChange(change: readonly ('migrate' | 'reconcile')[], 
   if (edge === undefined) throw new Error('synthEdges made no edge');
   return harness.runner.execute({
     plan,
-    migrationEdges: [
-      { ...edge, dirName: '20261101T0000_empty', operationCount: 0 },
-      { ...edge, dirName: '20261127T0000_orders', operationCount: 1 },
-    ],
+    migrationEdges: [{ ...edge, dirName: '20261127T0000_orders', operationCount: 1 }],
     destinationContract: makeContract('dest'),
     policy: ALL_POLICY,
     frameworkComponents: [],
@@ -52,7 +54,7 @@ async function executeUnderChange(change: readonly ('migrate' | 'reconcile')[], 
 
 describe('MongoMigrationRunner, a create whose collection already exists', () => {
   it('says the runner did not compare the options, and that only postchecks and idempotency checks skip the create, when they are off', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
     const result = await executeFromMigrationDirectory(
@@ -65,13 +67,13 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     expect(failureFields(result.assertNotOk())).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
       message: 'Operation collection.orders.create stopped: collection orders already exists',
-      why: "Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection orders with the options the createCollection call of this migration's migration.ts sets, and no validator, since that call sets none. If orders holds nothing you need, drop it, then run the command again. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. Otherwise give collection orders those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection orders has them. The failed apply changed nothing.",
+      why: `Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection orders with the options the createCollection call of this migration's migration.ts sets, and no validator, since that call sets none. If orders holds nothing you need, drop it, then run the command again. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. Otherwise give collection orders those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection orders has them. ${NEXT_START('20261127T0000_orders')}`,
       meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
     });
   });
 
   it('names the validator among the options when the create sets one, and that the create is then skipped', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
     const result = await executeFromMigrationDirectory(
@@ -81,12 +83,12 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     );
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      "If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection call of this migration's migration.ts sets, its validator among them; then run the command again, which skips the creation. The failed apply changed nothing.",
+      `If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection call of this migration's migration.ts sets, its validator among them; then run the command again, which skips the creation. ${NEXT_START('20261127T0000_orders')}`,
     );
   });
 
   it("names the extension's operation, not a migration.ts, for an extension's migration", async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
     const result = await executeFromMigrationDirectory(harness, [createCollection('orders')], {
@@ -98,13 +100,13 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         'Operation collection.orders.create stopped: collection orders already exists without the options this migration creates it with',
-      why: "If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection operation of this migration sets in the extension's package, and no validator, since that operation sets none; then run the command again, which skips the creation. The failed apply changed nothing.",
+      why: `If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection operation of this migration sets in the extension's package, and no validator, since that operation sets none; then run the command again, which skips the creation. ${NEXT_START('20261127T0000_orders')}`,
       meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
     });
   });
 
   it('says to run again, and never to change the collection, when db init or db update planned the create', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
     const checked = await execute(harness, [createCollection('orders')]);
@@ -119,7 +121,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
         code: 'MIGRATION.CONCURRENT_CHANGE',
         message:
           'Operation collection.orders.create stopped: orders already exists in the database',
-        why: 'This command planned to create collection orders, because the database had none when it was read. Another program has created it since, or orders is a view, which Prisma does not read. Run the command again, which plans from what the database has now; operations that already ran are skipped. If it stops here again, map the model to another collection name in the contract source, and run contract emit first. The failed apply changed nothing.',
+        why: 'This command planned to create collection orders, because the database had none when it was read. Another program has created it since. Run the command again, which plans from what the database has now; operations that already ran are skipped. If it stops here again, map the model to another collection name in the contract source, and run contract emit first. The failed apply changed nothing.',
         meta: {
           reason: 'collectionExists',
           operationId: 'collection.orders.create',
@@ -130,7 +132,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
         code: 'MIGRATION.CONCURRENT_CHANGE',
         message:
           'Operation collection.orders.create stopped: orders already exists in the database',
-        why: 'This command planned to create collection orders, because the database had none when it was read. Another program has created it since, or orders is a view, which Prisma does not read. Run the command again, which plans from what the database has now. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. If it stops here again, map the model to another collection name in the contract source, and run contract emit first. The failed apply changed nothing.',
+        why: 'This command planned to create collection orders, because the database had none when it was read. Another program has created it since. Run the command again, which plans from what the database has now. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. If it stops here again, map the model to another collection name in the contract source, and run contract emit first. The failed apply changed nothing.',
         meta: {
           reason: 'collectionExists',
           operationId: 'collection.orders.create',
@@ -140,8 +142,55 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     ]);
   });
 
+  const FLAGS = 'with the same --db and --config as this command';
+
+  it('gives a step to run again when another program created the collection, with no word on the signature', async () => {
+    const harness = makeHarness({ signed: true });
+    harness.inspectionExecutor.collections = [
+      { name: 'orders', type: 'collection', options: { capped: true, size: 4096 } },
+    ];
+
+    const failure = (await execute(harness, [createCollection('orders')])).assertNotOk();
+
+    expect(failure.nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label: `Run the command again, which plans from what the database has now, ${FLAGS}`,
+      },
+    ]);
+    expect(failure.why).not.toMatch(/signature|recorded/);
+  });
+
+  it('says to map the model to another collection name when a view has the name', async () => {
+    const harness = makeHarness({ signed: true });
+    harness.inspectionExecutor.collections = [{ name: 'orders', type: 'view' }];
+
+    const failure = (await execute(harness, [createCollection('orders')])).assertNotOk();
+
+    expect(failure).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      message: 'Operation collection.orders.create stopped: orders already exists in the database',
+      why: expect.stringMatching(
+        /^A view has the name orders, so MongoDB cannot create a collection of that name\. Prisma does not read views, so this command planned the creation\./,
+      ),
+      nextActions: [
+        {
+          kind: 'edit-file',
+          label: 'Map the model stored in orders to another collection name in the contract source',
+        },
+        { kind: 'run-command', command: '{bin} contract emit' },
+        {
+          kind: 'user-choice',
+          label: `Once the contract with the other collection name is emitted, run the command again, ${FLAGS}`,
+        },
+      ],
+      meta: { operationId: 'collection.orders.create' },
+    });
+    expect(failure.meta).not.toHaveProperty('reason');
+  });
+
   it('says the runner cannot tell who made the collection when the create has no after-check, and gives the three ways on', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
     const result = await executeFromMigrationDirectory(
@@ -154,13 +203,13 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         "Operation collection.orders.create stopped: collection orders already exists, and this migration's create has no after-check that lets a run skip it",
-      why: `${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${SIGNED_BY_HAND} ${NEXT_STOP} The failed apply changed nothing.`,
+      why: `${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${SIGNED_BY_HAND} ${NEXT_STOP} ${NEXT_START('20261127T0000_orders')}`,
       meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
     });
   });
 
   it('treats a create with no after-check and no migration directory as a defect, since only an ops.json an earlier release wrote has one', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
     await expect(
@@ -172,7 +221,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     const result = await executeUnderChange(['migrate', 'reconcile']);
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      `${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${SIGNED_BY_HAND} ${NEXT_STOP} The failed apply changed nothing.`,
+      `${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${SIGNED_BY_HAND} ${NEXT_STOP} ${NEXT_START('20261127T0000_orders')}`,
     );
   });
 
@@ -181,7 +230,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
 
     const { why } = failureFields(result.assertNotOk());
     expect(why).toBe(
-      `${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${NEXT_STOP} The failed apply changed nothing.`,
+      `${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${NEXT_STOP} ${NEXT_START('20261127T0000_orders')}`,
     );
     expect(why).not.toMatch(/db sign|permit-policy-change|reconcile|policy/);
   });
@@ -190,7 +239,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     const result = await executeUnderChange(['migrate'], 'audit');
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      `${EXTENSION_FIRST_TWO_WAYS} ${EXTENSION_MOVED_ASIDE} ${NEXT_STOP} The failed apply changed nothing.`,
+      `${EXTENSION_FIRST_TWO_WAYS} ${EXTENSION_MOVED_ASIDE} ${NEXT_STOP} ${NEXT_START('20261127T0000_orders')}`,
     );
   });
 
@@ -200,7 +249,13 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     existing: readonly string[],
     spaceId?: string,
   ) {
-    const harness = makeHarness();
+    const policies = { ...DEFAULT_DATABASE_POLICIES, change: ['migrate' as const] };
+    const harness = makeHarness({
+      prismaCollectionOps: {
+        ...rememberingSignatureOps(SIGNED_AT_START),
+        readDatabaseConfig: async () => ({ policies }),
+      },
+    });
     harness.inspectionExecutor.collections = existing.map((name) => ({ name }));
     const plan = { ...makePlan(migrations.flat()), ...ifDefined('spaceId', spaceId) };
     const [edge] = synthEdges(plan);
@@ -209,13 +264,15 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
       plan,
       migrationEdges: migrations.map((operations, index) => ({
         ...edge,
+        from: index === 0 ? edge.from : `c${index}`,
+        to: index === migrations.length - 1 ? edge.to : `c${index + 1}`,
         dirName: `20261127T000${index}_m${index}`,
         operationCount: operations.length,
       })),
       destinationContract: makeContract('dest'),
       policy: ALL_POLICY,
       frameworkComponents: [],
-      policiesInForce: { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] },
+      policiesInForce: policies,
     });
   }
 
@@ -231,20 +288,20 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
 
     const { why } = failureFields(result.assertNotOk());
     expect(why).toContain(
-      `Drop orders only if it holds nothing you need, even when an earlier run of this command created it: an operation of that run may have moved documents into it from a collection it then deleted them from, and those documents are only in orders. After you drop it, run the command that stopped again, as you ran it. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. ${MOVED_ASIDE('20261127T0001_m1')} ${NEXT_STOP} The operations that ran before the failure stay applied.`,
+      `Drop orders only if it holds nothing you need, even when an earlier run of this command created it: an operation of that run may have moved documents into it from a collection it then deleted them from, and those documents are only in orders. After you drop it, run the command that stopped again, as you ran it. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again. ${MOVED_ASIDE('20261127T0001_m1')} ${NEXT_STOP} Migration "20261127T0000_m0" is recorded, so the next run starts at migration "20261127T0001_m1".`,
     );
     expect(why).not.toMatch(/users|tags|notes|items|logs|archive/);
   });
 
   it("names no other collection for an extension's migration either", async () => {
     const result = await executeMigrations(
-      [[unchecked('orders')], [unchecked('users'), unchecked('items')]],
+      [[], [unchecked('orders')], [unchecked('users'), unchecked('items')]],
       ['orders', 'items'],
       'audit',
     );
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      `${EXTENSION_FIRST_TWO_WAYS} ${EXTENSION_MOVED_ASIDE} ${NEXT_STOP} The failed apply changed nothing.`,
+      `${EXTENSION_FIRST_TWO_WAYS} ${EXTENSION_MOVED_ASIDE} ${NEXT_STOP} Migration "20261127T0000_m0" is recorded, so the next run starts at migration "20261127T0001_m1". The operations that ran before the failure stay applied.`,
     );
   });
 });

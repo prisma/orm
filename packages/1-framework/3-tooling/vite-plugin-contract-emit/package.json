@@ -27,6 +27,7 @@
   "devDependencies": {
     "@internal/config": "workspace:8.0.1",
     "@internal/utils": "workspace:8.0.1",
+    "@repo/test-utils": "workspace:8.0.1",
     "@repo/tsconfig": "workspace:8.0.1",
     "@repo/tsdown": "workspace:8.0.1",
     "@types/node": "catalog:",

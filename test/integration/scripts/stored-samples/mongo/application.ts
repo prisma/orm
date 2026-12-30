@@ -58,6 +58,7 @@ export const rows = {
   orders: [
     {
       id: '65f000000000000000000004',
+      tracking: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
       userId: user.id,
       history: [{ status: 'placed', timestamp: new Date('2027-01-02T03:04:05.678Z') }],
     },

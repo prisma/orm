@@ -115,7 +115,14 @@ describe('Journey: a unique index that the documents of a MongoDB collection do 
       expect(error).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED' });
       expect(error?.why).toContain(says);
       expect(error?.why).toContain(NEEDS);
-      expect(stopped.stdout).toContain('change the contract source to match the database');
+      expect(error?.nextActions).toMatchObject([
+        {
+          kind: 'edit-file',
+          label: expect.stringContaining('change the contract source to match the database'),
+        },
+        { kind: 'run-command', command: 'prisma-test contract emit' },
+        { kind: 'run-command', command: 'prisma-test db init' },
+      ]);
       expect(stopped.stdout).not.toMatch(/duplicates|--backfill|db update|migration plan/);
 
       await declare('');
@@ -138,7 +145,18 @@ describe('Journey: a unique index that the documents of a MongoDB collection do 
         expect(error).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED' });
         expect(error?.why).toContain(says);
         expect(error?.why).toContain(NEEDS);
-        expect(error?.nextActions).not.toEqual([]);
+        expect(error?.nextActions).toEqual([
+          {
+            kind: 'user-choice',
+            label:
+              'Give each document in collection items its own value of "code", or remove the duplicates',
+          },
+          {
+            kind: 'user-choice',
+            label:
+              'Once no two documents in collection items hold the same value of "code", run the command again, with the same --db and --config as this command',
+          },
+        ]);
       }
 
       for (const { _id } of await items.find().toArray()) {

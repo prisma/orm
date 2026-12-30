@@ -18,7 +18,7 @@ import {
 type AnyField = ContractField | ContractValueObjectField;
 
 const NOT_A_STATEMENT =
-  'No statement (--rename, --delete, --convert, --backfill) covers this change, so the plan does not rewrite the documents. Write a dataTransform in migration.ts, before the validator change, that rewrites them to fit; until they fit, the validator change checks the documents and fails the apply. With db update, plan the change with migration plan instead.';
+  'No statement (--rename, --delete, --convert, --backfill) covers this change, so the plan does not rewrite the documents. Write a dataTransform in migration.ts, before the validator change, that rewrites them to fit; where the validator can tell the old values from the new ones, it checks the documents and fails the apply until they fit. With db update, plan the change with migration plan instead.';
 
 function warning(summary: string): MongoPlannerConflict {
   return { kind: 'MIGRATION.DOCUMENTS_NOT_REWRITTEN', summary, why: NOT_A_STATEMENT };
@@ -88,8 +88,8 @@ function embeddedModelChanges(
 /**
  * The changes the plan does not rewrite the documents for, and that are not statements: a type change of a field of an embedded model, a field of a value object whose type changes, a field that moves to
  * another value object or between a scalar and a value object, and a field that gains an enum or
- * changes enum. Each is a warning that names the field; the validator change's document check then
- * fails the apply until the documents fit.
+ * changes enum. Each is a warning that names the field; where the validator can tell the old
+ * values from the new ones, its document check then fails the apply until the documents fit.
  */
 export function documentsNotRewrittenWarnings(
   input: ModelMatchInput,

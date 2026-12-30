@@ -156,7 +156,7 @@ function extensionSpaceAdvice(spaceId: string, invocation: CliInvocation): Runne
   ];
 }
 
-/** A failed `db init` apply as the CLI reports it. */
+/** A failed `db init` apply as the CLI reports it, always with the CLI's advice: on a conflict the contract gives way and not the database, and a runner that gives a failure steps of its own does not know which command runs it. */
 export function dbInitRunnerFailureError(
   failure: MigrationRunnerFailure,
   facts: RunnerFailureFacts,
@@ -187,5 +187,8 @@ export function dbInitRunnerFailureError(
                   'If the contract conflicts with what the database has, change the contract source to match the database',
                   context,
                 );
-  return runnerFailureError(failure, advice, facts, stepsText);
+  return runnerFailureError(failure, advice, facts, {
+    keepOwnSteps: false,
+    adviceProse: stepsText,
+  });
 }

@@ -144,6 +144,11 @@ describe('mongoJsonCodec encode refusals say how to store the value', () => {
       'Store the bytes as a base64 string, or declare the field Bytes or Bson.',
     ],
     [
+      'Binary',
+      new Binary(new Uint8Array([1])),
+      'Store the bytes as a base64 string, or declare the field Bytes, Uuid or Bson.',
+    ],
+    [
       'ObjectId',
       new ObjectId('65f000000000000000000009'),
       'Store its hex string, or declare the field ObjectId or Bson.',
@@ -163,6 +168,7 @@ describe('mongoJsonCodec encode refusals say how to store the value', () => {
   ])('%s', async (received, value, fix) => {
     await expect(mongoJsonCodec.toWire(notJson({ at: value }), {})).rejects.toMatchObject({
       message: `mongo/json@1 value must be a JSON value; received ${received} at at. ${fix}`,
+      nextActions: [{ kind: 'edit-file', label: fix }],
     });
   });
 });
