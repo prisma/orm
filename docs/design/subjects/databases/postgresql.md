@@ -10,14 +10,14 @@ x-belongs-to: /design/subjects/databases.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Databases](../databases.md). <!-- recall -->
 
-PostgreSQL's target belongs to the SQL family, and is the reference for all other targets.[^POS-12533] They follow its patterns, and are meant to support all features of PostgreSQL, except where the database itself makes something impossible, or where another way is usual there ([Vision](../../00-purpose/vision.md#values)).[^POS-12533][^POS-24950]
+The PostgreSQL target belongs to the SQL family, and is the reference for all other targets.[^POS-12533] They follow its patterns, and are meant to support all features of PostgreSQL, except where the database itself makes something impossible, or where another way is usual there ([Vision](../../00-purpose/vision.md#values)).[^POS-12533][^POS-24950]
 
-[^POS-12533]: **POS-12533.** PostgreSQL's target must be the reference for all other targets, which follow its patterns. *Applies to:* Every target.
+[^POS-12533]: **POS-12533.** The PostgreSQL target must be the reference for all other targets, which follow its patterns. *Applies to:* Every target.
 [^POS-24950]: **POS-24950.** The other targets are meant to support all features of PostgreSQL. *Applies to:* Every target, except where the database itself makes something impossible, or where another way is usual there.
 
 Most of what applies to PostgreSQL is therefore explained on the other pages. This page is about something that only PostgreSQL has: *row-level security*. It shows how a target can add a kind of object of which the shared code knows nothing.
 
-## Users write policies in the contract, and only PostgreSQL's target knows what they mean
+## Row-level security policies are part of the contract, and only the PostgreSQL target interprets them
 
 With row-level security, PostgreSQL decides for each row whether a user of the database may read or change it. The rules for this are *policies*. An application can state them together with its models:
 
@@ -36,10 +36,10 @@ policy_select profile_owner_read {
 }
 ```
 
-The code that all databases share doesn't know the words `@@rls` and `policy_select`.[^POS-67617] PostgreSQL's target describes them as data: what the block and the attribute are called, what they may contain, and that a policy can only stand on a model with `@@rls`.[^POS-86036] The shared code reads such descriptions, and works in the same way for every target and every extension that brings some ([ADR 236](../../../architecture%20docs/adrs/ADR%20236%20-%20Target-contributed%20model%20attributes.md)).[^POS-67617] In a contract in TypeScript, there are functions for the same purpose. Both ways use the same code of the target, so the same policy gives exactly the same `contract.json`.[^POS-88684]
+The code that all databases share doesn't know the words `@@rls` and `policy_select`.[^POS-67617] The PostgreSQL target describes them as data: what the block and the attribute are called, what they may contain, and that a policy can only stand on a model with `@@rls`.[^POS-86036] The shared code reads such descriptions, and works in the same way for every target and every extension that brings some ([ADR 236](../../../architecture%20docs/adrs/ADR%20236%20-%20Target-contributed%20model%20attributes.md)).[^POS-67617] In a contract in TypeScript, there are functions for the same purpose. Both ways use the same code of the target, so the same policy gives exactly the same `contract.json`.[^POS-88684]
 
-[^POS-67617]: **POS-67617.** A target must add the kinds of objects that only its database has through interfaces that every target and extension can use, and the framework and the family must have no word for them. *Applies to:* Every such kind in the contract and in migrations, for example the policies for row-level security on PostgreSQL. *Why:* [Data contract](../data-contract.md#the-support-for-a-database-or-an-extension-such-as-postgis-can-add-column-types-and-other-entries-to-the-contract), [Databases](../databases.md#the-target-descriptor-says-which-types-objects-and-features-a-database-has)
-[^POS-86036]: **POS-86036.** A policy may stand only on a model with `@@rls`. *Applies to:* PostgreSQL. *Why:* [Prisma Schema Language](../data-contract/prisma-schema-language.md#extensions-and-targets-add-to-the-language-and-never-change-its-grammar)
+[^POS-67617]: **POS-67617.** A target must add the kinds of objects that only its database has through interfaces that every target and extension can use, and the framework and the family must have no word for them. *Applies to:* Every such kind in the contract and in migrations, for example the policies for row-level security on PostgreSQL. *Why:* [Data contract](../data-contract.md#targets-and-extensions-can-add-column-types-and-database-objects-to-the-contract), [Databases](../databases.md#the-target-descriptor-supplies-a-databases-types-migration-operations-and-capabilities)
+[^POS-86036]: **POS-86036.** A policy may stand only on a model with `@@rls`. *Applies to:* PostgreSQL. *Why:* [Prisma Schema Language](../data-contract/prisma-schema-language.md#targets-and-extensions-can-add-blocks-and-types-but-cant-change-the-grammar)
 [^POS-88684]: **POS-88684.** The same policy must give exactly the same `contract.json`, whether it is written in the Prisma schema or in TypeScript. *Applies to:* PostgreSQL. Both ways use the same code of the target.
 
 In a migration, too, policies are treated like other objects.[^POS-46004] They hang below their table in the description of the schema that the shared code compares.[^POS-46004]
@@ -58,7 +58,7 @@ If a policy exists already, its author can state the exact name with `@@map`. It
 
 [^POS-61863]: **POS-61863.** A policy whose exact name the author states with `@@map` must get no hash, and Prisma ORM must compare its content as well, the condition character by character. *Applies to:* PostgreSQL, for policies that exist already. If the author writes such a condition by hand, Prisma ORM warns, because only the text as PostgreSQL prints it is compared reliably.
 
-## When a policy or a table is removed, Prisma ORM doesn't open rows to more users by itself
+## Prisma ORM doesn't drop a policy unasked if that could expose rows
 
 A role in PostgreSQL is a user or a group of users, and a policy applies to certain roles. Whoever removes a policy can thereby change who sees which rows. So these rules apply:
 
@@ -70,4 +70,4 @@ A role in PostgreSQL is a user or a group of users, and a policy applies to cert
 [^POS-27266]: **POS-27266.** Row-level security must stay on for a table that loses its last policy, as long as its model has `@@rls`. *Applies to:* PostgreSQL. Without a policy, no row is visible to those to whom row-level security applies.
 [^POS-33021]: **POS-33021.** If the contract doesn't have a table, `db update` must plan to drop its policies only together with the table. *Applies to:* PostgreSQL. `db verify` doesn't report such a policy by itself either. A table of another contract space, such as that of an extension, is left alone.
 [^POS-30933]: **POS-30933.** If a policy of another table uses a table that is to be dropped, Prisma ORM must not write the plan, and must name the policy. *Applies to:* PostgreSQL, for policies in the schemas that the contract names. With one in another schema, the migration fails when it runs, and is undone.
-[^POS-34087]: **POS-34087.** Prisma ORM must check that a role that the contract names exists, and never create or change a role. *Applies to:* PostgreSQL. If the role is missing, `db verify` fails, also if the contract leaves the role to somebody else to manage. Other roles in the database are ignored. *Why:* [Data contract](../data-contract.md#the-contract-says-which-tables-and-indexes-the-database-must-have-and-not-how-prisma-orm-creates-or-queries-them)
+[^POS-34087]: **POS-34087.** Prisma ORM must check that a role that the contract names exists, and never create or change a role. *Applies to:* PostgreSQL. If the role is missing, `db verify` fails, also if the contract leaves the role to somebody else to manage. Other roles in the database are ignored. *Why:* [Data contract](../data-contract.md#the-contract-says-what-the-database-must-have-not-how-to-create-it)

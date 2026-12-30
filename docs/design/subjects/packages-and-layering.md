@@ -36,7 +36,7 @@ Every package has a place on three independent axes:
 
 - **The framework imports no other domain.** A family imports only the framework, and never another family. Targets import the framework and the families. Extensions may import from any domain.
 - **A layer imports only itself and layers closer to the core,** and never one further out. So dependencies point one way, as in Clean Architecture. Extensions have no order of layers.
-- **The packages of one database are ordered, too:** each imports only those that come before it, so its target, adapter and driver, and the *facade*, which an application installs and which puts them together, stay separate, and an application can replace one of them ([Databases](databases.md#the-target-of-a-database-consists-of-a-target-descriptor-an-adapter-and-a-driver) says what each does). They stand in one folder ([ADR 278](../../architecture%20docs/adrs/ADR%20278%20-%20Each%20database%27s%20packages%20live%20in%20one%20folder.md)).
+- **The packages of one database are ordered, too:** each imports only those that come before it, so its target, adapter and driver, and the *facade*, which an application installs and which puts them together, stay separate, and an application can replace one of them ([Databases](databases.md#a-database-target-consists-of-a-target-descriptor-an-adapter-and-a-driver) says what each does). They stand in one folder ([ADR 278](../../architecture%20docs/adrs/ADR%20278%20-%20Each%20database%27s%20packages%20live%20in%20one%20folder.md)).
 - **The control plane and the execution plane never import each other's code.** They communicate through artifacts: the execution plane reads what the control plane produces, such as `contract.json`. The shared plane imports neither. A package that belongs to both has an entry point for each, and no module that mixes them. The config imports the entry points of the control plane, so emitting a contract loads no code of the runtime.
 - **Examples, integration tests and scripts have no layer.** They use many layers, so the rules don't bind them.
 
@@ -66,8 +66,8 @@ A structure belongs here if all of this is true:
 | You have this situation | Use |
 | --- | --- |
 | Code calls something that is implemented further from the core, and importing it would make a cycle | [An interface at the lowest place that can name its types](#an-interface-that-is-implemented-further-out) |
-| Shared code needs behavior that differs by target | [An adapter](databases.md#shared-code-calls-an-interface-that-each-target-implements-and-never-asks-which-database-it-is) |
-| A feature that not every database has | [A capability](databases.md#the-orm-client-plans-a-query-with-the-features-in-the-contract-and-no-others) |
+| Shared code needs behavior that differs by target | [An adapter](databases.md#the-framework-and-the-families-never-check-which-database-they-work-with) |
+| A feature that not every database has | [A capability](databases.md#if-the-contract-lacks-a-capability-the-orm-client-falls-back-to-another-plan-or-refuses-the-call) |
 | A service with state, such as a registry, a runtime, an adapter or a driver | [An interface and a factory function](#a-service-with-state-interface-and-factory-function) |
 | A tree with many kinds of nodes and several consumers, each of which must notice a new kind | [Frozen classes and a visitor](#a-tree-of-many-kinds-frozen-classes-and-a-visitor) |
 | Such a tree crosses from the framework to a target, and targets add kinds of their own | [Three levels](#one-tree-on-three-levels-framework-family-and-target) |
@@ -87,7 +87,7 @@ The framework's emitter has to call something that SQL does in one way and Mongo
 
 - **The framework can model the variation itself,** as an abstract method of a class. Prefer that. An SPI that is declared only to avoid extending a class is over-abstraction.
 - **There is exactly one implementer, and no plausible second one.** Such an SPI is a misnamed concrete type.
-- **The variation is the behavior of a target.** That is what an [adapter](databases.md#shared-code-calls-an-interface-that-each-target-implements-and-never-asks-which-database-it-is) is for, which is an SPI with a stronger naming convention.
+- **The variation is the behavior of a target.** That is what an [adapter](databases.md#the-framework-and-the-families-never-check-which-database-they-work-with) is for, which is an SPI with a stronger naming convention.
 
 **Take care** that no type which only implementers need gets into the interface, because every implementer then has to know it. Whatever it names should be something that the caller uses. An SPI can also be a visitor: the migration runner depends on a visitor interface, and the adapter implements it, so the runner never imports the driver ([ADR 198](../../architecture%20docs/adrs/ADR%20198%20-%20Runner%20decoupled%20from%20driver%20via%20visitor%20SPIs.md)).
 
@@ -183,7 +183,7 @@ So such a tree is built on three levels. The ADRs call this the *three-layer* IR
 
 - **Every target produces the same shape.** The [plan](queries/plans.md#a-query-plan-says-what-a-query-means-and-an-execution-plan-has-the-sql-text) is the example: each family has its own, every target of the family lowers into it, and none extends it ([ADR 011](../../architecture%20docs/adrs/ADR%20011%20-%20Unified%20Plan%20Model.md)).
 - **Types that only the framework has, or that never leave a target.** The other levels would add nothing.
-- **Services.** And if what varies is behavior and not the shape of data, it is an [adapter](databases.md#shared-code-calls-an-interface-that-each-target-implements-and-never-asks-which-database-it-is).
+- **Services.** And if what varies is behavior and not the shape of data, it is an [adapter](databases.md#the-framework-and-the-families-never-check-which-database-they-work-with).
 
 **Take care** in three ways:
 

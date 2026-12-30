@@ -37,7 +37,7 @@ The part of your config that tells Prisma 8 where your contract source lives and
 | ---------------------- | ---------------------------------------- |
 | `prismaContract()`     | Reads the `.prisma` files that match a pattern and begin with `// use prisma-8` |
 | `typescriptContract()` | Accepts a TypeScript-defined contract    |
-| `prisma7Schema()`, on MongoDB `prisma6Schema()` | Reads the schema of a project on an earlier version of Prisma ([From a source to the files](subjects/data-contract/emitting.md#prisma-8-can-read-the-schema-of-a-prisma-7-project-as-the-source-of-its-contract)) |
+| `prisma7Schema()`, on MongoDB `prisma6Schema()` | Reads the schema of a project on an earlier version of Prisma ([From a source to the files](subjects/data-contract/emitting.md#prisma-8-can-use-a-prisma-7-schema-as-its-contract-source)) |
 
 Configured via the `contract:` property in `prisma.config.ts`.
 
@@ -85,11 +85,11 @@ The part of a [target](#target) that connects to the database. It wraps a librar
 
 ### Target
 
-The component of the Prisma ORM stack that provides support for one database — Postgres, MySQL, MongoDB, etc. Its npm package is the [target package](#target-package). Each target belongs to a family (e.g., Postgres is a SQL target; MongoDB is a Mongo target) and supports a specific set of capabilities.
+The component of the Prisma ORM stack that provides support for one database — Postgres, MySQL, MongoDB, etc. In full, it is called a *database target*. Its npm package is the [target package](#target-package). Each target belongs to a family (e.g., Postgres is a SQL target; MongoDB is a Mongo target) and supports a specific set of capabilities.
 
 ### Target descriptor
 
-The part of a [target](#target) that describes the database: its types, the kinds of objects in it, its migrations, and the [capabilities](#capability) of each version. The other parts are the [adapter](#adapter) and the [driver](#driver). See [Databases](subjects/databases.md#the-target-of-a-database-consists-of-a-target-descriptor-an-adapter-and-a-driver).
+The part of a [target](#target) that describes the database: its types, the kinds of objects in it, its migrations, and the [capabilities](#capability) of each version. The other parts are the [adapter](#adapter) and the [driver](#driver). See [Databases](subjects/databases.md#a-database-target-consists-of-a-target-descriptor-an-adapter-and-a-driver).
 
 ### Target package
 

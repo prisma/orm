@@ -1,7 +1,7 @@
 ---
 type: Subject Page
 title: "MySQL and MariaDB"
-description: "How MariaDB's target reuses MySQL's, what differs between the two and in which part each difference stands, and what is the same for both. For example: MariaDB has a target of its own, and isn't an option of MySQL's. How the two differ from other databases in one respect belongs to the subject of this respect, and which versions are supported belongs to \"Supported platforms\"."
+description: "How the MariaDB target reuses MySQL's, what differs between the two and in which part each difference stands, and what is the same for both. For example: MariaDB has a target of its own, and isn't an option of MySQL's. How the two differ from other databases in one respect belongs to the subject of this respect, and which versions are supported belongs to \"Supported platforms\"."
 x-presents: [POS-83930]
 x-belongs-to: /design/subjects/databases.md
 ---
@@ -10,11 +10,11 @@ x-belongs-to: /design/subjects/databases.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Databases](../databases.md). <!-- recall -->
 
-MySQL and MariaDB each have a target, and both belong to the SQL family. MariaDB's target reuses MySQL's, and replaces only what differs.[^POS-64716] [Databases](../databases.md#mariadbs-target-reuses-mysqls-and-replaces-only-what-differs) shows this with one statement. This page has the other differences, and says why the design is this way ([ADR 325](../../../architecture%20docs/adrs/ADR%20325%20-%20MariaDB%20is%20its%20own%20target%20that%20extends%20the%20MySQL%20target.md)).
+MySQL and MariaDB each have a target, and both belong to the SQL family. The MariaDB target reuses MySQL's, and replaces only what differs.[^POS-64716] [Databases](../databases.md#the-mariadb-target-extends-the-mysql-target) shows this with one statement. This page has the other differences, and says why the design is this way ([ADR 325](../../../architecture%20docs/adrs/ADR%20325%20-%20MariaDB%20is%20its%20own%20target%20that%20extends%20the%20MySQL%20target.md)).
 
-[^POS-64716]: **POS-64716.** A target may use another target of its family, and then must not copy its code, but replace only what differs. *Applies to:* Every target, such as that of MariaDB, which uses MySQL's. A correction of the one then reaches the other. *Why:* [Databases: Databases with the same data model and query language belong to one family](../databases.md#databases-with-the-same-data-model-and-query-language-belong-to-one-family), [Databases: MariaDB's target reuses MySQL's and replaces only what differs](../databases.md#mariadbs-target-reuses-mysqls-and-replaces-only-what-differs), [Databases: Somebody who adds a database writes a target, and at most a family](../databases.md#somebody-who-adds-a-database-writes-a-target-and-at-most-a-family)
+[^POS-64716]: **POS-64716.** A target may use another target of its family, and then must not copy its code, but replace only what differs. *Applies to:* Every target, such as that of MariaDB, which uses MySQL's. A correction of the one then reaches the other. *Why:* [Databases: The SQL databases share one family, and MongoDB has its own](../databases.md#the-sql-databases-share-one-family-and-mongodb-has-its-own), [Databases: The MariaDB target extends the MySQL target](../databases.md#the-mariadb-target-extends-the-mysql-target), [Databases: A new database needs a new target, and sometimes a new family](../databases.md#a-new-database-needs-a-new-target-and-sometimes-a-new-family)
 
-## MariaDB's target replaces a few methods of the adapter, the list of capabilities, and how a schema is read
+## The MariaDB target overrides some adapter methods, the capabilities and schema introspection
 
 **The adapter** writes some statements differently, or refuses others:
 
@@ -24,7 +24,7 @@ MySQL and MariaDB each have a target, and both belong to the SQL family. MariaDB
 | An update or delete whose filter or values read the table that it changes | Is refused. MySQL accepts it only in a form that copies and locks the whole table, so that writes at the same time can block each other for good[^POS-59318] | Is written |
 | Related records as an ordered list in JSON | Is written | Is refused, because MariaDB lacks what this needs[^POS-44333] |
 
-[^POS-83199]: **POS-83199.** In an upsert, MySQL's adapter must read the values of the new row with the name `new`, and MariaDB's with `VALUES()`. *Applies to:* Every upsert on the two databases, because MariaDB doesn't accept a name there. *Why:* [Databases](../databases.md#mariadbs-target-reuses-mysqls-and-replaces-only-what-differs)
+[^POS-83199]: **POS-83199.** In an upsert, MySQL's adapter must read the values of the new row with the name `new`, and MariaDB's with `VALUES()`. *Applies to:* Every upsert on the two databases, because MariaDB doesn't accept a name there. *Why:* [Databases](../databases.md#the-mariadb-target-extends-the-mysql-target)
 [^POS-59318]: **POS-59318.** MySQL's adapter must refuse an update or delete whose filter or values read the table that it changes. *Applies to:* MySQL, which accepts it only in a form that copies and locks the whole table, so that writes at the same time can block each other for good. MariaDB's adapter writes it.
 [^POS-44333]: **POS-44333.** MariaDB's adapter must refuse related records as an ordered list in JSON, because the database lacks what this needs. *Applies to:* MariaDB. MySQL's adapter writes them.
 
@@ -40,7 +40,7 @@ Without these capabilities, the ORM client loads related records with a query fo
 
 MariaDB also has `RETURNING` for `INSERT` and `DELETE`, but not for `UPDATE`. The key `db.returning` stands for all three, so it isn't on MariaDB's list.[^POS-83633] MySQL has no `RETURNING` at all.
 
-[^POS-83633]: **POS-83633.** The key `db.returning` must stand for `RETURNING` on `INSERT`, `UPDATE` and `DELETE` together. *Applies to:* Every SQL database. MariaDB has it only for `INSERT` and `DELETE`, so it doesn't provide the capability. *Why:* [Databases](../databases.md#mariadbs-target-reuses-mysqls-and-replaces-only-what-differs)
+[^POS-83633]: **POS-83633.** The key `db.returning` must stand for `RETURNING` on `INSERT`, `UPDATE` and `DELETE` together. *Applies to:* Every SQL database. MariaDB has it only for `INSERT` and `DELETE`, so it doesn't provide the capability. *Why:* [Databases](../databases.md#the-mariadb-target-extends-the-mysql-target)
 
 **The code that reads a schema from the database** deals with the fact that MariaDB describes some columns and default values in other words, for example `int(11)` where MySQL says `int`. It turns MariaDB's answer into MySQL's form, so all code that works with the schema can be shared.[^POS-41472] MySQL also has indexes on expressions, which MariaDB doesn't have.
 
@@ -54,16 +54,16 @@ The same tests of the ORM client run against both databases.[^POS-15451] Where t
 
 [^POS-15451]: **POS-15451.** The same tests of the ORM client must run against MySQL and MariaDB, and state what each database should do where the results differ. *Applies to:* MySQL and MariaDB.
 
-## MariaDB has its own target, so that a contract says which of the two databases it is for
+## MariaDB is a separate target, and not an option of MySQL
 
-The contract names its target.[^POS-36459] If MariaDB were an option of MySQL's target, the contract for a MariaDB database would say `mysql`, and nothing could notice that it is used with the wrong server.[^POS-83930] Nor could the client find out in time by asking the server: it chooses how to query from the contract, before it connects.
+The contract names its target.[^POS-36459] If MariaDB were an option of the MySQL target, the contract for a MariaDB database would say `mysql`, and nothing could notice that it is used with the wrong server.[^POS-83930] Nor could the client find out in time by asking the server: it chooses how to query from the contract, before it connects.
 
-[^POS-36459]: **POS-36459.** The contract must name its target. *Applies to:* Every contract. MySQL and MariaDB are two targets. *Why:* [Databases: An application names its database in two files, and a mismatch is refused](../databases.md#an-application-names-its-database-in-two-files-and-a-mismatch-is-refused), [Databases: MariaDB's target reuses MySQL's and replaces only what differs](../databases.md#mariadbs-target-reuses-mysqls-and-replaces-only-what-differs)
-[^POS-83930]: **POS-83930.** MariaDB must have a target of its own, and not be an option of MySQL's. *Applies to:* Every project on MariaDB, so that the contract says for which of the two databases it was made. *Why:* [Databases](../databases.md#mariadbs-target-reuses-mysqls-and-replaces-only-what-differs)
+[^POS-36459]: **POS-36459.** The contract must name its target. *Applies to:* Every contract. MySQL and MariaDB are two targets. *Why:* [Databases: An application imports its database target through a facade such as `@prisma/orm-mysql`](../databases.md#an-application-imports-its-database-target-through-a-facade-such-as-prismaorm-mysql), [Databases: The MariaDB target extends the MySQL target](../databases.md#the-mariadb-target-extends-the-mysql-target)
+[^POS-83930]: **POS-83930.** MariaDB must have a target of its own, and not be an option of MySQL's. *Applies to:* Every project on MariaDB, so that the contract says for which of the two databases it was made. *Why:* [Databases](../databases.md#the-mariadb-target-extends-the-mysql-target)
 
 So the client for each of the two refuses a contract that was made for the other.[^POS-93258] A project that moves from MySQL to MariaDB emits its contract again.[^POS-73362]
 
-[^POS-93258]: **POS-93258.** A client and every command must refuse a contract that names another target than their own. *Applies to:* Every client, and every command for the contract of the application and those of its extensions. This says nothing about the snapshots of contracts in migrations. *Why:* [The contents of contract.json](../data-contract/contract-json.md#contractjson-leaves-out-entries-that-say-nothing-new-so-equal-contracts-have-equal-hashes), [Databases: An application names its database in two files, and a mismatch is refused](../databases.md#an-application-names-its-database-in-two-files-and-a-mismatch-is-refused), [Databases: MariaDB's target reuses MySQL's and replaces only what differs](../databases.md#mariadbs-target-reuses-mysqls-and-replaces-only-what-differs)
+[^POS-93258]: **POS-93258.** A client and every command must refuse a contract that names another target than their own. *Applies to:* Every client, and every command for the contract of the application and those of its extensions. This says nothing about the snapshots of contracts in migrations. *Why:* [The contents of contract.json](../data-contract/contract-json.md#contractjson-has-a-canonical-form-so-equal-contracts-have-equal-hashes), [Databases: An application imports its database target through a facade such as `@prisma/orm-mysql`](../databases.md#an-application-imports-its-database-target-through-a-facade-such-as-prismaorm-mysql), [Databases: The MariaDB target extends the MySQL target](../databases.md#the-mariadb-target-extends-the-mysql-target)
 [^POS-73362]: **POS-73362.** A project that moves from MySQL to MariaDB has to emit its contract again. *Applies to:* Projects that change between the two, because the contract names its target.
 
 Two other ways were considered:
@@ -71,9 +71,9 @@ Two other ways were considered:
 - **To copy MySQL's code.** The copies would drift apart, and each correction would have to be made twice.
 - **To build both on a common base.** This base would be MySQL with a few methods missing. For each later change to MySQL, somebody would first have to decide whether it belongs there. As it is, MariaDB shares whatever it doesn't replace.[^POS-51856]
 
-[^POS-51856]: **POS-51856.** MariaDB's target must build on MySQL's, and not both on a common base. *Applies to:* MySQL and MariaDB, because MariaDB then shares whatever it doesn't replace.
+[^POS-51856]: **POS-51856.** The MariaDB target must build on MySQL's, and not both on a common base. *Applies to:* MySQL and MariaDB, because MariaDB then shares whatever it doesn't replace.
 
-## On both, a failed migration isn't undone, and an upsert reacts to every unique key
+## Neither database can roll back a schema change, and an upsert matches any unique key
 
 **A change of the schema can't be undone by a transaction.** Both databases make each such statement permanent at once. If a migration fails, the operations before that point stay.[^POS-19523] The application and each extension with tables of its own have separate migrations, a [contract space](../migrations/contract-spaces.md) each, and these are completed one after the other ([Running a migration](../migrations/running.md)).[^POS-19523]
 
@@ -81,7 +81,7 @@ Two other ways were considered:
 
 **An upsert can't be limited to certain columns.** `ON DUPLICATE KEY UPDATE` updates the existing row if any unique key is taken. So the ORM client allows `upsert` only if the contract shows that no unique key but the named one can be taken.[^POS-56711] This is right only if the contract lists every unique index of the table. If the database has one that the contract doesn't list, an upsert can change another row than the one that was meant, without an error. `db verify --strict` finds such an index.
 
-[^POS-56711]: **POS-56711.** If the contract lacks `db.insertOnConflictTarget`, the ORM client must refuse an `upsert` when another unique key than the named one could be taken. *Applies to:* Every SQL database, whether it lacks the capability, as MySQL and MariaDB do, or the author has left it out. A key that the database generates can't be taken. The ORM client knows only the unique indexes that the contract lists. *Why:* [Databases](../databases.md#the-orm-client-plans-a-query-with-the-features-in-the-contract-and-no-others)
+[^POS-56711]: **POS-56711.** If the contract lacks `db.insertOnConflictTarget`, the ORM client must refuse an `upsert` when another unique key than the named one could be taken. *Applies to:* Every SQL database, whether it lacks the capability, as MySQL and MariaDB do, or the author has left it out. A key that the database generates can't be taken. The ORM client knows only the unique indexes that the contract lists. *Why:* [Databases](../databases.md#if-the-contract-lacks-a-capability-the-orm-client-falls-back-to-another-plan-or-refuses-the-call)
 
 **Rows that collide can't be skipped safely.** There is `INSERT IGNORE`, but it also turns other errors into warnings, for example a violated foreign key. Therefore the adapter doesn't use it, and neither database has the capability for skipping.[^POS-65190]
 

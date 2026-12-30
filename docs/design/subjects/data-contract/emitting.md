@@ -21,9 +21,9 @@ The team writes its models in the *source*, a Prisma schema or a file in TypeScr
 
 This page explains the steps, for whoever wants to use one of them alone, or to support another language for the source.
 
-## `contract emit` reads the source through a provider, which returns a contract or a list of errors
+## `contract emit` reads the source through a contract provider
 
-A *[contract provider](../../glossary.md#contract-provider)* is a function that the config names. Prisma ORM calls it, and it reads the source and returns either the contract or a list of what is wrong, with the place of each mistake if it is known.[^POS-48943] Everything after this step is the same for every source.[^POS-36483] Prisma ORM brings providers for the Prisma Schema Language, for TypeScript, and [for a schema of Prisma 7](#prisma-8-can-read-the-schema-of-a-prisma-7-project-as-the-source-of-its-contract), and a package can bring another[^POS-48943].
+A *[contract provider](../../glossary.md#contract-provider)* is a function that the config names. Prisma ORM calls it, and it reads the source and returns either the contract or a list of what is wrong, with the place of each mistake if it is known.[^POS-48943] Everything after this step is the same for every source.[^POS-36483] Prisma ORM brings providers for the Prisma Schema Language, for TypeScript, and [for a schema of Prisma 7](#prisma-8-can-use-a-prisma-7-schema-as-its-contract-source), and a package can bring another[^POS-48943].
 
 [^POS-48943]: **POS-48943.** `contract emit` must read the source through a contract provider that the config names, which returns the contract or a list of what is wrong, with the place of each mistake if it is known. *Applies to:* Every source. A package can bring another provider.
 [^POS-36483]: **POS-36483.** Everything after the contract provider must be the same for every source. *Applies to:* Every step of emitting.
@@ -40,7 +40,7 @@ What a provider returns already has the form of a contract. The later steps chec
 
 [^POS-16500]: **POS-16500.** No later step of emitting may convert the contract of the provider into something else. *Applies to:* Every step after the provider. The steps check it, leave out what says nothing new, and sort it.
 
-## Tools and tests can run one step of emitting without the others
+## Emitting consists of separate steps, which can run alone
 
 Each step has a single task. So a tool, a test or the author of an extension can check a contract, for example, without writing a file.[^POS-82685]
 
@@ -54,26 +54,26 @@ Emitting only prepares the files, and other parts of Prisma ORM use them. It pla
 
 [^POS-34191]: **POS-34191.** Emitting must plan no migration, translate no query, not check whether a database or connection provides the capabilities, and enforce no policy. *Applies to:* Every step of emitting.
 
-## `contract emit` checks what the source says, without a database
+## `contract emit` validates the contract without a database
 
 Whether a database satisfies the contract is a later question, for `db verify`.[^POS-54679] Here, Prisma ORM only looks for mistakes in the contract itself. Some checks apply to every contract, for example whether a foreign key leads to a table that exists. Others concern what an extension has brought. Each extension says which arguments its types and blocks take, and Prisma ORM checks the contract against this.[^POS-92113] It also refuses a prefix that belongs to nobody, for example because the extension isn't in the config, and a reference to an entry that isn't there.[^POS-92113] An extension describes its types and blocks as data.[^POS-53174] It also brings functions that turn a block into an entry of the contract, or refuse what can't be valid ([ADR 225](../../../architecture%20docs/adrs/ADR%20225%20-%20Three-layer%20extensibility%20for%20pack-contributed%20entity%20kinds.md)).[^POS-92113]
 
-[^POS-54679]: **POS-54679.** `contract emit` must check the contract itself without a database. *Applies to:* Every contract, for example that a relation leads to a model that exists. Whether a database satisfies the contract is a question for `db verify`. *Why:* [Data contract](../data-contract.md#contract-emit-writes-the-contract-to-one-file-and-its-types-to-a-second-one)
+[^POS-54679]: **POS-54679.** `contract emit` must check the contract itself without a database. *Applies to:* Every contract, for example that a relation leads to a model that exists. Whether a database satisfies the contract is a question for `db verify`. *Why:* [Data contract](../data-contract.md#contract-emit-writes-contractjson-and-its-types-to-contractdts)
 [^POS-92113]: **POS-92113.** Prisma ORM must check what an extension has brought into the contract against the description that the extension gives. *Applies to:* The arguments of types and blocks. A name that nothing in the config brings, and a reference to an entry that isn't there, are refused. The functions of an extension that turn a block into an entry of the contract can also refuse what can't be valid.
-[^POS-53174]: **POS-53174.** A target or an extension must describe as data what it adds to the Prisma Schema Language. *Applies to:* Every block, attribute and type that it adds: how it is called, and which values it takes. The description can also demand that a block and an attribute go together. For a block or an attribute, it also brings a function that makes entries of the contract from it. *Why:* [Prisma Schema Language](prisma-schema-language.md#extensions-and-targets-add-to-the-language-and-never-change-its-grammar)
+[^POS-53174]: **POS-53174.** A target or an extension must describe as data what it adds to the Prisma Schema Language. *Applies to:* Every block, attribute and type that it adds: how it is called, and which values it takes. The description can also demand that a block and an attribute go together. For a block or an attribute, it also brings a function that makes entries of the contract from it. *Why:* [Prisma Schema Language](prisma-schema-language.md#targets-and-extensions-can-add-blocks-and-types-but-cant-change-the-grammar)
 
 The same mistake always gives the same message.[^POS-10519] It says what can be done, and names the line in the Prisma schema or the call in TypeScript.[^POS-35112][^POS-10519] Such places appear in messages only. They never get into `contract.json`, and no hash covers them.[^POS-97115]
 
 [^POS-10519]: **POS-10519.** The same mistake in a contract must always give the same message, which says what can be done. *Applies to:* Every error of `contract emit`.
-[^POS-35112]: **POS-35112.** An error of `contract emit` or of the editor must name the place in the source. *Applies to:* Every mistake whose place is known: the line in the Prisma schema, or the call in TypeScript. *Why:* [Data contract](../data-contract.md#contract-emit-writes-the-contract-to-one-file-and-its-types-to-a-second-one), [Prisma Schema Language](prisma-schema-language.md#the-editor-reports-the-same-mistakes-as-contract-emit-because-both-use-the-same-descriptions)
-[^POS-97115]: **POS-97115.** `contract.json` must not say in which language or where its source was written, so that no other part of Prisma ORM has to know it. *Applies to:* Every contract. Neither a path nor a line number gets into it, and support for a further language can be added without a change to the other parts. *Why:* [Data contract: `contract emit` writes the contract to one file, and its types to a second one](../data-contract.md#contract-emit-writes-the-contract-to-one-file-and-its-types-to-a-second-one), [Data contract: Emitting the same source again gives the same files, so CI can check the committed ones](../data-contract.md#emitting-the-same-source-again-gives-the-same-files-so-ci-can-check-the-committed-ones)
+[^POS-35112]: **POS-35112.** An error of `contract emit` or of the editor must name the place in the source. *Applies to:* Every mistake whose place is known: the line in the Prisma schema, or the call in TypeScript. *Why:* [Data contract](../data-contract.md#contract-emit-writes-contractjson-and-its-types-to-contractdts), [Prisma Schema Language](prisma-schema-language.md#the-editor-reports-the-same-mistakes-as-contract-emit)
+[^POS-97115]: **POS-97115.** `contract.json` must not say in which language or where its source was written, so that no other part of Prisma ORM has to know it. *Applies to:* Every contract. Neither a path nor a line number gets into it, and support for a further language can be added without a change to the other parts. *Why:* [Data contract: `contract emit` writes `contract.json`, and its types to `contract.d.ts`](../data-contract.md#contract-emit-writes-contractjson-and-its-types-to-contractdts), [Data contract: Emitting is deterministic, so CI can check the committed files](../data-contract.md#emitting-is-deterministic-so-ci-can-check-the-committed-files)
 
-## `contract.d.ts` leaves to TypeScript whatever TypeScript can work out by itself
+## `contract.d.ts` names the models, and TypeScript computes the field types
 
 The file describes the type of the contract, with the exact names of its models, tables and columns. From this, TypeScript computes the types of the fields and columns by general rules that come with Prisma ORM.[^POS-24851] For a source in TypeScript, it applies the same rules, so both kinds of source give the same types.[^POS-74986]
 
 [^POS-24851]: **POS-24851.** `contract.d.ts` must leave to TypeScript whatever TypeScript can compute by the general rules of Prisma ORM, and write out only the rest. *Applies to:* Every `contract.d.ts`. For example, the permitted values of an enum are written out.
-[^POS-74986]: **POS-74986.** The types of a contract must follow the same rules whether they come from a TypeScript source or from `contract.d.ts`. *Applies to:* Every contract. *Why:* [Data contract](../data-contract.md#typescript-takes-the-types-of-queries-from-the-contract-and-prisma-orm-generates-no-client-code)
+[^POS-74986]: **POS-74986.** The types of a contract must follow the same rules whether they come from a TypeScript source or from `contract.d.ts`. *Applies to:* Every contract. *Why:* [Data contract](../data-contract.md#queries-take-their-types-from-the-contract-without-generated-client-code)
 
 What these rules can't compute is written out, such as the permitted values of an enum as `'admin' | 'user'`.[^POS-24851] The types of single values, such as a date, come from the packages for the database and the extensions, and are imported. The import names a package, or a name that is private to the package in which the files lie, such as `#contract-types`.[^POS-68432] It never names a path, because the same types are also written beside each migration, where the path would be wrong ([ADR 324](../../../architecture%20docs/adrs/ADR%20324%20-%20Generated%20files%20import%20from%20the%20module%20the%20facade%20names.md)).[^POS-68432]
 
@@ -87,12 +87,12 @@ The application itself connects the types with `contract.json`, with `contractFr
 
 [^POS-80754]: **POS-80754.** The application must connect the types with `contract.json` itself, with `contractFromJson<Contract>(contractJson)`, and Prisma ORM must not write a third file for this. *Applies to:* Every application that uses the emitted contract, because such a file would need a special setting of the compiler.
 
-## Code in a TypeScript source may only build plain data
+## A TypeScript source has to be deterministic and build plain data
 
 The contract that it builds in memory consists of values that JSON can hold.[^POS-84006] Functions, dates and instances of classes are not among them, and neither is anything that depends on the environment, the time or chance.[^POS-13354] Once the contract is built, nobody changes it.[^POS-13354] Otherwise, the same source could give one contract on the machine of its author and another in CI ([ADR 096](../../../architecture%20docs/adrs/ADR%20096%20-%20TS-authored%20contract%20parity%20%26%20purity%20rules.md)).
 
 [^POS-84006]: **POS-84006.** A contract must contain only data and no executable logic. *Applies to:* Every contract. *Why:* [Data contract](../data-contract.md#tools-read-contractjson-without-running-any-code-of-the-application)
-[^POS-13354]: **POS-13354.** A contract source in TypeScript may only build plain data, and nothing in it may depend on the time, chance or the environment. *Applies to:* Every such source. Functions, dates and instances of classes are no plain data. Once the contract is built, nobody changes it. *Why:* [Data contract](../data-contract.md#emitting-the-same-source-again-gives-the-same-files-so-ci-can-check-the-committed-ones)
+[^POS-13354]: **POS-13354.** A contract source in TypeScript may only build plain data, and nothing in it may depend on the time, chance or the environment. *Applies to:* Every such source. Functions, dates and instances of classes are no plain data. Once the contract is built, nobody changes it. *Why:* [Data contract](../data-contract.md#emitting-is-deterministic-so-ci-can-check-the-committed-files)
 
 To emit such a contract, its source has to be run. When CI does this, it treats the code as untrusted input.[^POS-65796] So it runs the source in a sandbox, with fixed versions of the tools ([ADR 100](../../../architecture%20docs/adrs/ADR%20100%20-%20CI%20contract%20emission%20trust%20model.md)):[^POS-65796]
 
@@ -106,7 +106,7 @@ To emit such a contract, its source has to be run. When CI does this, it treats 
 [^POS-79338]: **POS-79338.** In the sandbox of CI, a contract source must by default not read or write files, start processes or threads, or have other side effects, and must never write outside the folder of the run. *Applies to:* Every contract source in TypeScript.
 [^POS-41477]: **POS-41477.** In the sandbox of CI, a contract source must not use the network, unless the team allows it explicitly for single modules. *Applies to:* Every contract source in TypeScript. The decision is audited.
 
-## In development a plugin emits after each change, and in CI the pipeline runs `contract emit`
+## A build plugin emits during development, and CI runs `contract emit`
 
 The plugin belongs to the build tool, such as Vite. It emits when the development server starts, and whenever the source or the config changes.[^POS-67342] It waits briefly, so that several changes give one run, and shows errors where the build tool shows its own.[^POS-96097][^POS-67342] For a build tool without a plugin, developers run `contract emit` themselves.[^POS-67342] In Prisma 7, everybody had to run `prisma generate` by hand, and whoever forgot it worked with types that no longer matched the models.
 
@@ -119,7 +119,7 @@ The plugin never leaves two files on the disk that come from different versions 
 
 CI needs a result that doesn't depend on what is on somebody's machine. So the pipeline emits over the committed files, and then checks whether something has changed:[^POS-31151]
 
-[^POS-31151]: **POS-31151.** CI must run `contract emit` again and fail if a committed file changes. *Applies to:* Every project, because somebody may have forgotten to emit or edited the files by hand. Only files that CI has checked in this way can be relied on. *Why:* [Data contract](../data-contract.md#emitting-the-same-source-again-gives-the-same-files-so-ci-can-check-the-committed-ones)
+[^POS-31151]: **POS-31151.** CI must run `contract emit` again and fail if a committed file changes. *Applies to:* Every project, because somebody may have forgotten to emit or edited the files by hand. Only files that CI has checked in this way can be relied on. *Why:* [Data contract](../data-contract.md#emitting-is-deterministic-so-ci-can-check-the-committed-files)
 
 ```bash
 prisma contract emit
@@ -128,7 +128,7 @@ git diff --exit-code
 
 Only the committed files that CI has checked in this way can be relied on ([ADR 008](../../../architecture%20docs/adrs/ADR%20008%20-%20Dev%20Auto%20Emit%20CI%20Explicit%20Emit.md)).[^POS-31151]
 
-## Prisma 8 can read the schema of a Prisma 7 project as the source of its contract
+## Prisma 8 can use a Prisma 7 schema as its contract source
 
 A project on PostgreSQL that still runs Prisma 7 can name its present `schema.prisma` in the config of Prisma 8.[^POS-92082] This is meant for the transition. It is offered as long as Prisma 7 is supported ([Versions and support](../../../oss/versioning.md#supported-versions)).[^POS-92082] When the project stops running Prisma 7, it converts its schema to the language of Prisma 8.[^POS-92082]
 
