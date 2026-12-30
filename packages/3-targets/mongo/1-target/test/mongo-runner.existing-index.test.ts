@@ -528,8 +528,7 @@ describe('MongoMigrationRunner, the rights of the database user', () => {
         meta: { right: 'collStats' },
       },
     );
-    const again =
-      'Once the user has that right, run the command again, with the same --db and --config as this command';
+    const again = 'Once the user has that right, run the command again';
     const failing = (
       migrations: AnyMongoMigrationOperation[][],
       options?: Parameters<typeof runDirectories>[2],
@@ -1192,7 +1191,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       when: 'the call has the wrong name',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex]], { contract: named }),
       first:
-        'If no database has applied this migration, give its createIndex call the name users_email',
+        'If no database has finished this migration, give its createIndex call the name users_email',
     },
     {
       when: 'the user may not create it',
@@ -1226,7 +1225,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       first: /^If a db migrate ever stopped part way on this database, first follow/,
       condition: 'If no db migrate ever stopped part way on this database: ',
       adopt: [
-        'if it was set up another way than with db migrate, and already matches the contract, adopt it with db sign, with the same --db and --config as this command',
+        'if it was set up another way than with db migrate, and already matches the contract, adopt it with db sign, with the same --db and --config as this command, and with --no-advance-ref unless this is your development database',
       ],
     },
   ])(

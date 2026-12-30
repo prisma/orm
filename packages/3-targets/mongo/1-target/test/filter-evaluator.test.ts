@@ -548,23 +548,23 @@ describe('FilterEvaluator', () => {
           {
             kind: 'edit-file',
             label:
-              "If no database has applied this migration, correct it: in migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it",
+              "If no database has finished this migration, correct it: in migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it",
           },
           {
             kind: 'run-command',
             label:
-              'After you corrected migration.ts, which is right only if no database has applied the migration, run the file, which writes ops.json again',
+              'After you corrected the migration.ts of a migration that no database has finished, run the file, which writes ops.json again',
             command: 'node <migration folder>/migration.ts',
           },
           {
             kind: 'user-choice',
             label: expect.stringMatching(
-              /^If a database has applied the migration, leave its files as they are/,
+              /^If a database has finished the migration, leave its files as they are/,
             ),
           },
           {
             kind: 'open-url',
-            label: 'If a database has applied the migration, follow the steps for going around it',
+            label: 'If a database has finished the migration, follow the steps for going around it',
             url: 'https://www.prisma.io/docs/orm/reference/error-reference#going-around-a-mongodb-migration-that-a-database-has-applied',
           },
         ],

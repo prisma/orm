@@ -381,7 +381,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       'Migration "001_first" is recorded, so the next run starts at migration "002_second". MongoDB now refuses writes to collection users that do not fit the new validator, also from a version of the application that still runs.',
     );
     expect(whyOf(again)).toContain(
-      'The database is recorded at contract first, so the next run starts at migration "002_second" again. This run skipped 2 of the 4 operations of migration "002_second", whose result the database already held.',
+      'The database is recorded at contract first, so the next run starts at migration "002_second" again. This run skipped 2 of the 4 ops of migration "002_second", whose result the database already held.',
     );
   });
 
@@ -586,7 +586,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         outcome: 'MIGRATION.CONCURRENT_CHANGE',
         completed: 1,
       });
-      expect(whyOf(loser)).toContain("None of this run's operations had changed anything.");
+      expect(whyOf(loser)).toContain("None of this run's ops had changed anything.");
     });
 
     it('stops at its next operation when its signature is moved under it, and names what db verify shows and what only the data shows', async () => {
@@ -612,7 +612,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         counts: {},
       });
       expect(whyOf(loser)).toBe(
-        `Another command moved the contract signature of space "app" from start to second while this run was applying migrations. Both ran operations at the same time, so this run may have undone part of the other's work, which db verify shows once the other command has ended. A data transform that is not safe to run twice may have run twice, with or without a check, which only the data shows. The operations that ran before the failure stay applied.`,
+        `Another command moved the contract signature of space "app" from start to second while this run was running migrations. Both ran ops at the same time, so this run may have undone part of the other's work, which db verify shows once the other command has ended. A data transform that is not safe to run twice may have run twice, with or without a check, which only the data shows. The operations that ran before the failure stay applied.`,
       );
     });
 

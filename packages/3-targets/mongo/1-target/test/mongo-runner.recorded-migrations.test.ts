@@ -119,7 +119,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     expect(why).not.toContain('with no check');
     expect(nextActions?.map(({ label }) => label)).toEqual([
       'Give each document in collection users its own value of the indexed fields, or remove the documents that repeat one',
-      'Once no two documents hold the same value, run the command again, with the same --db and --config as this command',
+      'Once no two documents hold the same value, run the command again',
     ]);
   });
 
@@ -380,7 +380,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       migrations: [[unchecked('first'), renameCollection('missing', 'renamed')]],
       written: [],
       why: /^The database has no contract signature yet, and this run has changed it\. db sign compares only the schema/,
-      step: 'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm: change the database so that this holds: collection missing exists',
+      step: 'Only if the ops without a check that this migration has already run, such as a dropCollection, can run again without harm: change the database so that this holds: collection missing exists',
     },
   ])(
     'carries steps without db sign when a check stops a run that began without a signature and $state',
@@ -496,7 +496,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       ])
     ).assertNotOk();
 
-    expect(failure.why).toContain('This run skipped 1 of the 2 operations of migration "001"');
+    expect(failure.why).toContain('This run skipped 1 of the 2 ops of migration "001"');
   });
 
   it('does not say where the next run starts when the write of its record got no answer', async () => {

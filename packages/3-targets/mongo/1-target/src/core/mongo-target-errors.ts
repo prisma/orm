@@ -48,9 +48,8 @@ export function edit(label: string): NextAction {
 /** How a step in words says which flags a command that acts on the database takes. */
 export const FLAGS = 'with the same --db and --config as this command';
 
-/** For `runMigrationTs`: running the file of an applied migration can give it another hash. */
-export const CORRECTED =
-  'After you corrected migration.ts, which is right only if no database has applied the migration';
+/** The same for `db sign`, which moves the project's `db` ref unless it is told not to. */
+export const SIGN_FLAGS = `${FLAGS}, and with --no-advance-ref unless this is your development database`;
 
 /** The step after a change in a `migration.ts`. `after` names the change, since somebody may read only this step. */
 export function runMigrationTs(after: string): NextAction {
@@ -60,6 +59,10 @@ export function runMigrationTs(after: string): NextAction {
     command: 'node <migration folder>/migration.ts',
   };
 }
+
+/** The edit before {@link runMigrationTs} when a wrong migration was corrected, with the condition of that edit. */
+export const CORRECTED_MIGRATION_TS =
+  'After you corrected the migration.ts of a migration that no database has finished';
 
 /** The step after a change of the contract source. `after` names the change. */
 export function emitContract(after: string): NextAction {
@@ -78,7 +81,7 @@ export interface Advice {
 
 /** The condition of a step that runs the command again, when an operation without a check ran before the stop: the next run repeats it. */
 export const IF_UNCHECKED_MAY_REPEAT =
-  'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm';
+  'Only if the ops without a check that this migration has already run, such as a dropCollection, can run again without harm';
 
 /** The words of a step after a condition. */
 function continued(label: string): string {
@@ -97,9 +100,9 @@ export function under(
     : steps.map((step) => ({ ...step, label: `${condition}: ${continued(step.label)}` }));
 }
 
-/** The step that ends most ways out, once `when` holds. The command stands in words, because whoever makes the step doesn't know the `--db` and `--config` of the run. */
+/** The step that ends most ways out, once `when` holds. The command stands in words, because whoever makes the step doesn't know its flags, and it names none, because a list that isn't complete would leave out others, such as `--to`. */
 export function runCommandAgain(when: string): NextAction {
-  return choice(`${when}, run the command again, ${FLAGS}`);
+  return choice(`${when}, run the command again`);
 }
 
 /** Steps as advice: the same steps as prose, one sentence each. */
@@ -110,32 +113,32 @@ export function adviceOfSteps(steps: readonly NextAction[]): Advice {
   };
 }
 
-const APPLIED = 'If a database has applied the migration';
+const FINISHED = 'If a database has finished the migration';
 
-function goAround(applied: string): string {
-  return `${applied}, leave its files as they are, and write a new migration that goes around it`;
+function goAround(finished: string): string {
+  return `${finished}, leave its files as they are, and write a new migration that goes around it`;
 }
 
-/** The way out when a database has applied the migration, which `applied` says. */
-export function goAroundSteps(applied = APPLIED): readonly NextAction[] {
+/** The way out when a database has finished the migration, which `finished` says. */
+export function goAroundSteps(finished = FINISHED): readonly NextAction[] {
   return [
-    { kind: 'user-choice', label: goAround(applied) },
+    { kind: 'user-choice', label: goAround(finished) },
     {
       kind: 'open-url',
-      label: `${applied}, follow the steps for going around it`,
+      label: `${finished}, follow the steps for going around it`,
       url: docsUrlFor('going-around-a-mongodb-migration-that-a-database-has-applied'),
     },
   ];
 }
 
-/** For a wrong migration of the application: `change`, which continues "in migration.ts, ", only if no database has applied it. */
+/** For a wrong migration of the application: `change`, which continues "in migration.ts, ", only if no database has finished it. */
 export function correctOrGoAround(change: string): Advice {
-  const correct = `If no database has applied this migration, correct it: in migration.ts, ${change}`;
+  const correct = `If no database has finished this migration, correct it: in migration.ts, ${change}`;
   return {
-    fix: `${correct}. Then run the file again. ${goAround(APPLIED)}.`,
+    fix: `${correct}. Then run the file again. ${goAround(FINISHED)}.`,
     nextActions: [
       { kind: 'edit-file', label: correct },
-      runMigrationTs(CORRECTED),
+      runMigrationTs(CORRECTED_MIGRATION_TS),
       ...goAroundSteps(),
     ],
   };

@@ -214,21 +214,21 @@ function invalidEntry(
 }
 
 const GO_AROUND =
-  'If a database has applied the migration, leave its files as they are, and write a new migration that goes around it';
+  'If a database has finished the migration, leave its files as they are, and write a new migration that goes around it';
 
-const CORRECT = 'If no database has applied this migration, correct it: in migration.ts, ';
+const CORRECT = 'If no database has finished this migration, correct it: in migration.ts, ';
 
 const AFTER_CORRECTION: readonly NextAction[] = [
   {
     kind: 'run-command',
     label:
-      'After you corrected migration.ts, which is right only if no database has applied the migration, run the file, which writes ops.json again',
+      'After you corrected the migration.ts of a migration that no database has finished, run the file, which writes ops.json again',
     command: 'node <migration folder>/migration.ts',
   },
   { kind: 'user-choice', label: GO_AROUND },
   {
     kind: 'open-url',
-    label: 'If a database has applied the migration, follow the steps for going around it',
+    label: 'If a database has finished the migration, follow the steps for going around it',
     url: docsUrlFor('going-around-a-mongodb-migration-that-a-database-has-applied'),
   },
 ];
@@ -310,7 +310,7 @@ function dropByHand(change: string): Advice {
 }
 
 const RENAME_IN_VALIDATOR =
-  'Or, if you wrote the validator in migration.ts, and no database has applied that migration, change the name there';
+  'Or, if you wrote the validator in migration.ts, and no database has finished that migration, change the name there';
 
 const RENAME_FIELD: Advice = {
   fix: `In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. Prisma does not move the values stored under the old name. ${RENAME_IN_VALIDATOR}, and run the file again. ${GO_AROUND}.`,

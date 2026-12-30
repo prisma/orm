@@ -3,7 +3,7 @@ import {
   type Advice,
   adviceOfSteps,
   askExtensionAuthor,
-  CORRECTED,
+  CORRECTED_MIGRATION_TS,
   choice,
   edit,
   emitContract,
@@ -24,7 +24,7 @@ const AFTER_A_LOOK =
 /** Whoever plans again without looking at what the stopped migration has changed can lose data. */
 const PLAN_AGAIN: NextAction = {
   kind: 'open-url',
-  label: `Once the contract has changed, and if no database has applied this migration or a later one, plan a new migration in its place, ${AFTER_A_LOOK}`,
+  label: `Once the contract has changed, and if no database has finished this migration or a later one, plan a new migration in its place, ${AFTER_A_LOOK}`,
   url: PLANNING_AGAIN,
 };
 
@@ -37,10 +37,10 @@ function waysOut(heading: string, section: string): NextAction {
   };
 }
 
-/** What to do after a change in the `migration.ts` that stopped, and what to do instead when a database has applied it. `rerunOnlyIf`, here and below, is the condition of every step that runs the command again or prepares for it by a drop: an operation that ran before the stop would run a second time. */
+/** What to do after a change in the `migration.ts` that stopped, and what to do instead when a database has finished it. `rerunOnlyIf`, here and below, is the condition of every step that runs the command again or prepares for it by a drop: an operation that ran before the stop would run a second time. */
 function correctedOrGoAround(
   rerunOnlyIf: string | undefined,
-  corrected = CORRECTED,
+  corrected = CORRECTED_MIGRATION_TS,
 ): readonly NextAction[] {
   return [
     runMigrationTs(corrected),
@@ -66,7 +66,7 @@ function changeContract(
         EMIT_CONTRACT,
         PLAN_AGAIN,
         ...goAroundSteps(
-          'Once the contract has changed, and if a database has applied this migration or a later one',
+          'Once the contract has changed, and if a database has finished this migration or a later one',
         ),
       ];
 }
@@ -104,7 +104,7 @@ export function idIndexSteps(
         ? changeContract(REMOVE_ID_INDEX, source, rerunOnlyIf)
         : [
             edit(
-              'If no database has applied this migration, remove the createIndex call on only _id from its migration.ts',
+              'If no database has finished this migration, remove the createIndex call on only _id from its migration.ts',
             ),
             ...correctedOrGoAround(rerunOnlyIf),
           ];
@@ -134,13 +134,13 @@ export function otherNameSteps(index: {
         ? [
             edit(
               droppedLater
-                ? `If no database has applied this migration or a later one, give its createIndex call the name ${found}, and remove the later dropIndex call of ${found}`
-                : `If no database has applied this migration, give its createIndex call the name ${found}`,
+                ? `If no database has finished this migration or a later one, give its createIndex call the name ${found}, and remove the later dropIndex call of ${found}`
+                : `If no database has finished this migration, give its createIndex call the name ${found}`,
             ),
             ...correctedOrGoAround(
               rerunOnlyIf,
               droppedLater
-                ? 'For each migration.ts that you corrected, which is right only if no database has applied its migration'
+                ? 'For each migration.ts that you corrected, of a migration that no database has finished'
                 : undefined,
             ),
           ]
@@ -156,7 +156,7 @@ export function otherNameSteps(index: {
                   )
                 : [
                     edit(
-                      `To keep ${found}, and if no database has applied this migration or a later one, give the index that name in the contract source`,
+                      `To keep ${found}, and if no database has finished this migration or a later one, give the index that name in the contract source`,
                     ),
                     EMIT_CONTRACT,
                     PLAN_AGAIN,

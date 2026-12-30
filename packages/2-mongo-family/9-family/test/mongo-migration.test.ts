@@ -156,7 +156,7 @@ describe('the operations a migration.ts gives', () => {
           { kind: 'user-choice', label: expect.stringContaining('goes around it') },
           {
             kind: 'open-url',
-            label: 'If a database has applied the migration, follow the steps for going around it',
+            label: 'If a database has finished the migration, follow the steps for going around it',
           },
         ],
       });
@@ -306,7 +306,10 @@ describe('Extended JSON in the documents a factory is given', () => {
           }),
           { kind: 'edit-file', label: expect.stringContaining('precheck: []') },
           expect.objectContaining({ command: 'node <migration folder>/migration.ts' }),
-          expect.objectContaining({ command: '{bin} db migrate' }),
+          {
+            kind: 'user-choice',
+            label: expect.stringContaining('run the migration with db migrate'),
+          },
           { kind: 'user-choice', label: expect.stringContaining('in migration.ts yourself') },
           { kind: 'edit-file', label: expect.stringContaining('write new Date("…")') },
           expect.objectContaining({ command: 'node <migration folder>/migration.ts' }),
