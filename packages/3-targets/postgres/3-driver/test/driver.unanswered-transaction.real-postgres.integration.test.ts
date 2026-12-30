@@ -132,6 +132,17 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
 
   const write = (on: SqlQueryable, value: string) =>
     on.execute({ sql: `INSERT INTO ${table} (value) VALUES ('${value}')` });
+  const refusal = (lastStep: string) => ({
+    code: 'DRIVER.NOT_CONNECTED',
+    why: 'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open.',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label: 'Check whether the work of that transaction was stored before you run it again.',
+      },
+      { kind: 'user-choice', label: lastStep },
+    ],
+  });
   const readWithCursor = async (on: SqlQueryable) => {
     for await (const _row of on.query({ sql: 'SELECT 1 AS n' })) {
       // read to the end
@@ -264,7 +275,9 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       await expect(tx.execute({ sql: SLOW })).rejects.toThrow(TIMED_OUT);
       await expect(tx[end]()).rejects.toThrow(TIMED_OUT);
 
-      const refused = { code: 'DRIVER.NOT_CONNECTED' };
+      const refused = refusal(
+        'Release this connection and take another one. When the client has only one connection, create a new client.',
+      );
       await expect(write(connection, 'refused')).rejects.toMatchObject(refused);
       await expect(tx.rollback()).rejects.toMatchObject(refused);
       await release();
@@ -348,7 +361,14 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       await expect(readWithCursor(driver)).rejects.toThrow(TIMED_OUT);
 
       expect(driver.state).toBe('closed');
-      await expect(write(driver, 'later')).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
+      const refused = refusal('Create a new client.');
+      await expect(write(driver, 'later')).rejects.toMatchObject(refused);
+      expect(() =>
+        createBoundDriverFromBinding(
+          { kind: 'pgClient', client, ownedByDriver },
+          { disabled: true },
+        ),
+      ).toThrow(expect.objectContaining(refused));
       await sleep(2 * HELD_BACK_MILLIS);
       expect(await openTransactions()).toEqual([]);
       expect(await stored()).toEqual([]);

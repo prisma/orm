@@ -16,6 +16,7 @@ import type {
 import { validatePostgresIsolationLevel } from '@internal/target-postgres/transaction-isolation';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import type { NextAction } from '@internal/utils/structured-error';
 import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import type {
   Client,
@@ -28,7 +29,14 @@ import type {
 } from 'pg';
 import Cursor from 'pg-cursor';
 import { callbackToPromise } from './callback-to-promise';
-import { type DriverRuntimeError, driverError } from './driver-error';
+import {
+  CHECK_WHAT_WAS_STORED,
+  CREATE_A_NEW_CLIENT,
+  type DriverRuntimeError,
+  driverError,
+  notConnectedError,
+  TAKE_ANOTHER_CONNECTION,
+} from './driver-error';
 import { closeHalfReadQueries, HalfReadQuery, isTransactionClosedError } from './half-read-queries';
 import { livenessCheckLimits, type PoolLastUse, poolLastUse } from './liveness-check';
 import { NamedCursor } from './named-cursor';
@@ -243,9 +251,30 @@ function unansweredTransactionClosure(): SqlConnectionError {
   );
 }
 
+/** Says why no statement can be sent on a client, and what to do instead, with `next` as the last step. */
+function clientRefusedError(
+  client: ClientBase,
+  message: string,
+  next: NextAction,
+): DriverRuntimeError {
+  return mayHoldTransaction.has(client)
+    ? notConnectedError(
+        message,
+        'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open.',
+        [CHECK_WHAT_WAS_STORED, next],
+      )
+    : notConnectedError(message, 'The connection was lost, closed or given up by a driver.', [
+        next,
+      ]);
+}
+
 function assertClientUsable(client: ClientBase): void {
   if (hasLostConnection(client) || mayHoldTransaction.has(client))
-    throw driverError('DRIVER.NOT_CONNECTED', 'Postgres connection is no longer usable.');
+    throw clientRefusedError(
+      client,
+      'Postgres connection is no longer usable.',
+      TAKE_ANOTHER_CONNECTION,
+    );
 }
 
 async function closeClientStreams(client: ClientBase): Promise<void> {
@@ -1281,9 +1310,10 @@ class PostgresDirectDriverImpl
       throw this.#connectFailure;
     }
     if (this.#closed || hasLostConnection(this.directClient)) {
-      throw driverError(
-        'DRIVER.NOT_CONNECTED',
+      throw clientRefusedError(
+        this.directClient,
         'Postgres connection lost or closed. Create a new client to reconnect.',
+        CREATE_A_NEW_CLIENT,
       );
     }
     if (!this.#connected) await this.#connectDirectClient();
@@ -1361,9 +1391,10 @@ export function createBoundDriverFromBinding(
       });
     case 'pgClient':
       if (hasLostConnection(binding.client)) {
-        throw driverError(
-          'DRIVER.NOT_CONNECTED',
+        throw clientRefusedError(
+          binding.client,
           'This pg client lost its connection or was given up by an earlier driver. Create a new client to reconnect.',
+          CREATE_A_NEW_CLIENT,
         );
       }
       return new PostgresDirectDriverImpl({

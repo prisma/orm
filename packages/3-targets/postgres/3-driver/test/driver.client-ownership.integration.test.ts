@@ -229,6 +229,8 @@ describe('postgres driver client ownership', () => {
     expect(driver.state).toBe('closed');
     await expect(queryRows(driver, 'select 1')).rejects.toMatchObject({
       code: 'DRIVER.NOT_CONNECTED',
+      why: 'The connection was lost, closed or given up by a driver.',
+      nextActions: [{ kind: 'user-choice', label: 'Create a new client.' }],
     });
   });
 

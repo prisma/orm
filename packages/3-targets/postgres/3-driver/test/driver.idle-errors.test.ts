@@ -106,8 +106,17 @@ describe('idle connection errors', () => {
     client.emit('error', new Error('connection terminated unexpectedly'));
     await connection.release();
 
-    await expect(driver.acquireConnection()).rejects.toThrow(
-      'Postgres connection lost or closed. Call connect(binding) to reconnect.',
-    );
+    await expect(driver.acquireConnection()).rejects.toMatchObject({
+      code: 'DRIVER.NOT_CONNECTED',
+      message: 'Postgres connection lost or closed. Call connect(binding) to reconnect.',
+      why: 'The driver had only one connection. It was lost, or it was closed because a transaction on it may still have been open.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Check whether the last transaction was stored before you run it again.',
+        },
+        { kind: 'user-choice', label: 'Create a new client.' },
+      ],
+    });
   });
 });
