@@ -12,7 +12,7 @@ x-belongs-to: /design/subjects/runtime-and-middleware.md
 
 To run a query, its SQL has to be written, its parameters have to be converted, and the database has to parse the SQL and plan its work. If the same query runs ten thousand times, all of this happens ten thousand times. `db.prepare` saves the first step.[^POS-74518] It can also save the parsing: most SQL databases can keep a parsed statement under a name for as long as the connection lives. This page speaks of SQL databases ([ADR 210](../../../architecture%20docs/adrs/ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md)).
 
-[^POS-74518]: **POS-74518.** A query that is run many times must need its SQL written only once, if the application prepares it with `db.prepare`. *Applies to:* SQL databases, without any capability. On MongoDB, it is the command that is written only once.
+[^POS-74518]: **POS-74518.** A query that is run many times must need its SQL written only once, if the application prepares it with `db.prepare`. *Applies to:* SQL databases. `db.prepare` itself needs no capability. A list as a parameter needs `db.scalarList`, and a read of the ORM client with `include` needs those with which related records are loaded in the same statement. On MongoDB, it is the command that is written only once.
 
 ## `db.prepare` takes the types of the parameters, and a function that builds the query with them
 
