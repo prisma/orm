@@ -9,15 +9,21 @@ x-presents: [POS-90780, POS-50413, POS-74593]
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
-A *ref* is a named pointer at a contract: a file in the repository, beside the migrations, versioned and reviewed like them. It can stand wherever a command takes a contract.[^POS-24128] It has two uses:
+A *ref* is a named, persisted, file-backed pointer to a contract. It stands in the repository, beside the migrations, is versioned and reviewed like them, and can be used wherever a command takes a contract.[^POS-24128]
 
 [^POS-24128]: **POS-24128.** Every argument that takes a contract must accept the same forms: a full hash, at least six characters from the beginning of a hash, the name of a ref, and a migration directory by name or path, with `^` after it for the contract at its start. *Applies to:* Every command. A directory without `^` means the contract at the end of its migration. `@contract`, `@db` and `@empty` are accepted only by some arguments.
 
-- **A ref with the name of an environment, such as `production`, declares what the database of this environment *should* have.**[^POS-24573] It names the contract to which a deploy migrates this database, with `db migrate --to production`. So it is a promise that the repository makes about the next deploy, and that is why such refs are named after environments, and not after branches or releases.[^POS-93170]
-- **The `db` ref records the contract with which the development database was last signed.** `migration plan` and `migration new` start there, unless `--from` names another start, or `migration plan` gets one from `--advance`.[^POS-13214] They work offline, so this file is all that they know about the database.
+**Refs are defined by CD behavior, not Git habit.** The load-bearing semantics of a ref is **"the contract CD will `db migrate --to` in this environment."** Everything else (naming, on-disk form, PR conventions) derives from that primitive.
 
-[^POS-24573]: **POS-24573.** A ref for an environment must say what its database should have: the contract, the data invariants and the policies. *Applies to:* Every ref of the application except `db`. `db init`, `db update`, `db migrate` and `db sign`, for example with `--advance-ref production`, write the contract with which they signed the database into the `hash` of a ref, and leave its invariants and policies, which go on saying what the database should have.
+- **Refs are environment-named** (`production`, `staging`, ...).[^POS-93170] A ref is a *promise* the repo makes about the next CD run. The PR is the moment that promise is staked.
+
+  *Explanation:* CD is continuous delivery, which deploys to the environment. Such a ref says what the database of this environment *should* have: the contract, and also the data invariants and the policies.[^POS-24573]
+- **The `db` ref differs in meaning, not mechanics.** It has two roles: it is the default origin of `migration plan`, and it is the checkpoint of the contract the project's dev database was last brought to.[^POS-13214] A default name, not a magic one.
+
+  *Explanation:* `migration new` starts there, too. `--from` names another start for both, and `--advance` one for `migration plan`. They work offline, so this file is all that they know about the database.
+
 [^POS-93170]: **POS-93170.** A ref should be named after the environment whose database a deploy migrates to its contract. *Applies to:* Every ref that users create. No command enforces it. The names `db`, for the development database, and `head`, which the tools keep, are exceptions.
+[^POS-24573]: **POS-24573.** A ref for an environment must say what its database should have: the contract, the data invariants and the policies. *Applies to:* Every ref of the application except `db`. `db init`, `db update`, `db migrate` and `db sign`, for example with `--advance-ref production`, write the contract with which they signed the database into the `hash` of a ref, and leave its invariants and policies, which go on saying what the database should have.
 [^POS-13214]: **POS-13214.** The `db` ref records the contract with which the development database was last signed, and `migration plan` and `migration new` must start from it unless `--from` names another start, or `migration plan` gets one from `--advance`. *Applies to:* Every project that has a `db` ref. On an empty migration graph, `migration new` refuses to start there.
 
 Each contract space has its refs. Users name only those of the application.[^POS-79266] The tools write those of extensions, among them `head`.
@@ -147,7 +153,7 @@ In the control API, by which programs such as Prisma Composer, our deployment to
 
 **Why the connection decides.** The connection in `prisma.config.ts` is what the project calls its development database, and `db` records the contract of this one. To reconcile another database, or to run in a pipeline, is not a checkpoint of the project's development. An earlier design didn't move `db` after `db migrate`, because this command is also used for deploys. So the ref stayed behind, and the next `migration plan` repeated a change that was there already, without any warning.
 
-**Why CI is different.** In a pipeline, these three commands must not rewrite a file that Git tracks, unless `--advance-ref` tells them to.[^POS-50413] If they did, the next `git pull` in a checkout that stays would fail, and a job that commits its results would commit a `db` ref for a database that isn't the development database.
+**A pipeline must not rewrite a tracked file.** So in CI, these three commands move no ref, unless `--advance-ref` tells them to.[^POS-50413] If they did, the next `git pull` in a checkout that stays would fail, and a job that commits its results would commit a `db` ref for a database that isn't the development database.
 
 **CI is detected as the command line does everywhere:** if `CI` or a variable that CI services set, such as `GITHUB_ACTIONS` or `BUILD_NUMBER`, isn't empty, unless `CI` is `false`.[^POS-51767] A shell, a `.env` file or a coding agent can set `CI` by accident, and then `db` stays where it was. The notice says only that CI was detected and how to silence it, because every pipeline prints it on every run.[^POS-83455] See the [error reference](../../../reference/error-reference.md#migrationref_not_advanced_in_ci).
 
@@ -172,7 +178,7 @@ In the control API, by which programs such as Prisma Composer, our deployment to
 
 #### The empty contract
 
-**No command writes a ref to the empty contract.**[^POS-50036] With `--advance-ref <name>`, a `db migrate` that would end there is refused before it applies anything. Without the flag, it runs, and `db` keeps a contract that the signature no longer names. So the run warns, and names `migration ref delete db`, unless there is no `db` ref, or `--db` or `--no-advance-ref` is given. It doesn't delete the file itself, because nobody asked for this change to the repository. In CI, the warning takes the place of the notice about CI.
+**No command writes a ref at the empty contract.**[^POS-50036] With `--advance-ref <name>`, a `db migrate` that would end there is refused before it applies anything. Without the flag, it runs, and `db` keeps a contract that the signature no longer names. So the run warns, and names `migration ref delete db`, unless there is no `db` ref, or `--db` or `--no-advance-ref` is given. It doesn't delete the file itself, because nobody asked for this change to the repository. In CI, the warning takes the place of the notice about CI.
 
 [^POS-50036]: **POS-50036.** No command may write a ref that points to the empty contract, or delete a ref because a run ended there. *Applies to:* `migration ref set` and `db migrate --advance-ref <name>` refuse it. Without this flag, `db migrate` leaves `db` as it is. It warns if a `db` ref exists, the connection comes from `prisma.config.ts` and `--no-advance-ref` isn't given.
 
@@ -208,7 +214,7 @@ Git tracks `db.json`, so after a `git pull` it can name the contract of a collea
 
 ### `migration plan --advance <ref>`
 
-**With `--advance <ref>`, `migration plan` starts at the contract of this ref, and points the ref to the contract at which the new migration ends.**[^POS-51225] `migration plan --advance production`, for example, plans what leads from the contract that `production` names to the emitted one, wherever the development database is. To write a migration and to promise it to an environment are one act. So this is the normal way to move such a ref, and `migration ref set` is rarely used by hand. Without the flag, `migration plan` moves no ref.
+**With `--advance <ref>`, `migration plan` starts at the contract of this ref, and points the ref to the contract at which the new migration ends.**[^POS-51225] `migration plan --advance production`, for example, plans what leads from the contract that `production` names to the emitted one, wherever the development database is. Producing the migration package and writing the ref pointer are one act, committed in one PR. So this is the normal way to move such a ref, and `migration ref set` is rarely used by hand. Without the flag, `migration plan` moves no ref.
 
 [^POS-51225]: **POS-51225.** With `--advance <ref>`, `migration plan` must start at the contract of the ref, write the migration, and point the ref to the contract at which it ends, as one act. *Applies to:* The refs of environments. Without the flag, `migration plan` moves no ref.
 
@@ -220,7 +226,7 @@ Git tracks `db.json`, so after a `git pull` it can name the contract of a collea
 [^POS-52602]: **POS-52602.** `migration ref set` must not have a default for the contract. *Applies to:* Every ref.
 
 
-**If `<contract>` is another ref, this is a promotion, and the ref then requires the invariants of both.**[^POS-73218] Suppose that `production` requires the data invariant of a hotfix that never went through `staging`. `migration ref set production staging` keeps it, adds those that `staging` requires, and names what it added. A copy of `staging`'s list would silently drop the hotfix, and `production`'s own list alone would let a deploy skip a data invariant that `staging` required. The ref keeps its own policies.[^POS-64511] If `<contract>` is a hash or a migration, the invariants stay as they are.
+**A promotion keeps both refs' invariants.**[^POS-73218] It is a promotion if `<contract>` is another ref. Suppose that `production` requires the data invariant of a hotfix that never went through `staging`. `migration ref set production staging` keeps it, adds those that `staging` requires, and names what it added. A copy of `staging`'s list would silently drop the hotfix, and `production`'s own list alone would let a deploy skip a data invariant that `staging` required. The ref keeps its own policies.[^POS-64511] If `<contract>` is a hash or a migration, the invariants stay as they are.
 
 [^POS-73218]: **POS-73218.** `migration ref set <ref> <other ref>` must give the ref the contract of the other one and the invariants of both, and name those that it added. *Applies to:* Only if the second argument is a ref. For a hash or a migration, the invariants stay as they are.
 
@@ -232,7 +238,7 @@ Git tracks `db.json`, so after a `git pull` it can name the contract of a collea
 
 ## Who changes what a ref declares
 
-**A person changes a ref's invariants and policies: in the file, or with `migration ref invariant` and `migration ref policy`.** No command changes them as a side effect,[^POS-63256] except that a promotion adds invariants.
+**A person changes a ref's policies, by hand or with the `migration ref policy` commands, and no command changes a ref's policies as a side effect of doing something else.**[^POS-63256] The same holds for its invariants, with `migration ref invariant`, except that a promotion adds some.
 
 [^POS-63256]: **POS-63256.** No command may change the policies or invariants of a ref as a side effect of something else. *Applies to:* Every command that writes a ref, such as `db migrate`, `db update` and `db sign`. A promotion with `migration ref set <ref> <other ref>` adds the other ref's invariants.
 
@@ -248,7 +254,7 @@ dataProtection.dataLoss:  data-loss-with-consent (default)  →  data-loss-forbi
 - **These commands change only the file, and never connect to a database.**[^POS-68309] The database takes on the policies [in a run with `--permit-policy-change`](changing-a-database.md#how-the-policies-change).
 - **They aren't part of the control API,** because a pipeline only deploys.[^POS-24100]
 - **`migration ref policy set` labels each setting that it writes as `tightens`, `loosens` or `unchanged`,** and refuses an invalid value before it touches the file.[^POS-19487]
-- **Every command that writes a ref keeps the fields that it doesn't change,**[^POS-64511] and sorts the invariants, one on each line.[^POS-79730] So two branches that add the same ids write the same file.
+- **Every ref writer keeps the `hash`, `invariants` and `policies` it does not change,**[^POS-64511] and sorts the invariants, one on each line.[^POS-79730] So two branches that add the same ids write the same file.
 
 [^POS-68309]: **POS-68309.** `migration ref policy` and `migration ref invariant` must change only the file of the ref, and never connect to a database. *Applies to:* All of their subcommands.
 [^POS-24100]: **POS-24100.** What `migration ref policy` and `migration ref invariant` do must not be part of the control API. *Applies to:* All of their subcommands.
@@ -258,17 +264,17 @@ dataProtection.dataLoss:  data-loss-with-consent (default)  →  data-loss-forbi
 
 ### Invariants
 
-**`migration ref invariant add` refuses an id that no migration provides.**[^POS-94753] Each deploy to a ref that requires such an id would fail. So a typing error shows where it is made, and an agent that wrote a data transform but hasn't run its `migration.ts` learns what is missing.
+**`migration ref invariant add` refuses an id no migration on disk provides.**[^POS-94753] Each deploy to a ref that requires such an id would fail. So a typing error shows where it is made, and an agent that wrote a data transform but hasn't run its `migration.ts` learns what is missing.
 
 [^POS-94753]: **POS-94753.** `migration ref invariant add` must refuse an id that no migration on disk provides, and leave the file as it is. *Applies to:* Every ref of the application. A migration provides an id once its `migration.ts` has been run.
 
 
-**Except for a promotion, a command that moves a ref adds no invariants to it.**[^POS-84377] They say what the team requires. Which ones the database has is in its signature.
+**Advancing a ref adds no invariants.**[^POS-84377] A ref's invariants say what the team requires of an environment. The data changes a database has had are recorded in the database itself, in its contract signature.
 
 [^POS-84377]: **POS-84377.** A command that writes into a ref the contract with which it signed a database must not add invariants to the ref. *Applies to:* `db init`, `db update`, `db migrate` and `db sign`, also with `--advance-ref`.
 
 
-**No error, output or skill advises to delete an invariant that a migration provides.**[^POS-39032] A deploy that refuses because no path provides a data invariant protects the data, and an agent that was just refused does whatever the error offers. The exception is a misspelt id, which no migration provides: `MIGRATION.UNKNOWN_INVARIANT` advises to replace it. The skill and the documents may describe `migration ref invariant delete` as reference.[^POS-39032] Its help says that a refused deploy is no reason to delete an id.[^POS-38361]
+**No advice suggests deleting an invariant a migration provides,** in an error, an output or the skill.[^POS-39032] A deploy that refuses because no path provides a data invariant protects the data, and an agent that was just refused does whatever the error offers. The exception is a misspelt id, which no migration provides: `MIGRATION.UNKNOWN_INVARIANT` advises to replace it. The skill and the documents may describe `migration ref invariant delete` as reference.[^POS-39032] Its help says that a refused deploy is no reason to delete an id.[^POS-38361]
 
 [^POS-39032]: **POS-39032.** No error, next action, command output or skill may advise to delete an invariant that a migration provides from a ref. *Applies to:* Everything that Prisma 8 tells a user or agent. The skill and documents may describe `migration ref invariant delete` as reference. For a misspelt id, which no migration provides, `MIGRATION.UNKNOWN_INVARIANT` advises to replace it.
 [^POS-38361]: **POS-38361.** The help of `migration ref invariant delete` must say that a refused deploy is no reason to delete an id. *Applies to:* This command.
