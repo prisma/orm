@@ -132,7 +132,7 @@ The runtime driver sends these on its own account. The last column says what hap
 | The messages that close a cursor | At the end of its rows, or when the caller stops early | The driver waits, without a time limit. When the connection is lost, the wait ends, and the caller gets the error. If the caller stopped early inside a transaction, the next call on it fails instead |
 | `ROLLBACK` on a single `pg.Client` the application supplied | When the driver gives the client up while a transaction the driver began may be open on the server. It discards that transaction's uncommitted writes | The driver doesn't wait for it, and `pg` sends it before anything the application sends on the client later |
 
-A connection that is closed leaves its pool. A direct client cannot be replaced, so the driver closes: create a new client.
+Where the table says that a connection is closed, a pooled one leaves its pool. A direct client cannot be replaced, so the driver closes instead: create a new client.
 
 ## Related Subsystems
 
