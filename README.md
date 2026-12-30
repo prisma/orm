@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 17:45 UTC. You halted the work on 28 December. It goes on for [#31629](https://github.com/prisma/orm/pull/31629), for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
+Updated 2026-12-30 17:50 UTC. You halted the work on 28 December. It goes on for [#31629](https://github.com/prisma/orm/pull/31629), for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
 
 **[Needs you](#what-needs-you):** 1 pull request to approve, and 3 other things.
 
@@ -100,7 +100,7 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations. PostgreSQL and SQLite record each migration when it has finished, too | Complete, with PostgreSQL and your framework change. A second review, CI and CodeRabbit run now, then Steward |
+| [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations. PostgreSQL and SQLite record each migration when it has finished, too | Four small points of its second review are left. Then Steward and you. Steward will object to the ADRs that are changed in place until #31766 has merged |
 | [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build before it signs | Prepared. Follows [#31646](https://github.com/prisma/orm/pull/31646), and both ship together |
 | [#31686](https://github.com/prisma/orm/pull/31686) | `db migrate` stops before it drops a collection that 8.0.1 already renamed into place | Prepared. Follows [#31648](https://github.com/prisma/orm/pull/31648), and all three ship together |
 | [#31696](https://github.com/prisma/orm/pull/31696) | A MongoDB migration that stopped in the middle can be finished by running `db migrate` again, without losing documents | Has taken in #31707. Goes on after the fix for the loss of documents |
