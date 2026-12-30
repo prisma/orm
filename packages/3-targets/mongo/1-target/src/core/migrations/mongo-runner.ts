@@ -110,6 +110,7 @@ import {
   edit,
   emitContract,
   FLAGS,
+  goAroundSteps,
   type MongoMigrationRunnerErrorCode,
   mongoTargetError,
   runMigrationTs,
@@ -1405,6 +1406,7 @@ function documentCheckRemedy({
   source,
   hadValidator,
   mayBeRemoved,
+  mayLoseData,
   uncheckable,
   ownSteps,
   mayPassOver,
@@ -1415,6 +1417,8 @@ function documentCheckRemedy({
   readonly hadValidator: boolean;
   /** Whether the document may be of a model that the contract no longer has. */
   readonly mayBeRemoved: boolean;
+  /** Whether the policy of the database allows a loss of data. */
+  readonly mayLoseData: boolean;
   /** The fields that the validator cannot check, when they are all that is wrong. */
   readonly uncheckable: readonly string[];
   /** The steps that put the fields right in the migration, if there are any. */
@@ -1455,7 +1459,7 @@ function documentCheckRemedy({
     ...(mayBeRemoved
       ? [
           choice(
-            'If a document that does not fit is of a model that is no longer in the contract, delete it or move it to another collection instead of changing it',
+            `If a document that does not fit is of a model that is no longer in the contract, ${mayLoseData ? 'delete it or move it' : 'move it'} to another collection instead of changing it`,
           ),
         ]
       : []),
@@ -1473,14 +1477,7 @@ function documentCheckRemedy({
             ),
           ]
         : []),
-      ...ownSteps.map((step) =>
-        step.kind === 'edit-file'
-          ? {
-              ...step,
-              label: `If no database has applied the migration, you can change it. ${step.label}`,
-            }
-          : step,
-      ),
+      ...ownSteps,
     ];
   }
   return [
@@ -2913,6 +2910,7 @@ export class MongoMigrationRunner {
                 ...position,
                 migration: source,
                 startsFromContract: !(options.plan instanceof PlanWithoutOriginContract),
+                policies: options.policiesInForce,
                 contractAfter: contractAfter(migration, options.destinationContract),
               },
             )) ??
@@ -3228,6 +3226,7 @@ export class MongoMigrationRunner {
       readonly startsFromContract: boolean;
       /** The contract this migration leads to, which names its models; `undefined` when the run does not have it. */
       readonly contractAfter: Pick<MongoContract, 'domain'> | undefined;
+      readonly policies: DatabasePolicies | undefined;
     },
   ): Promise<MongoMigrationRunnerResult | undefined> {
     const { operationIndex, plan } = position;
@@ -3297,6 +3296,7 @@ export class MongoMigrationRunner {
         ? undefined
         : kindName(misfit.shape);
     const { dirName } = position.migration;
+    const mayLoseData = position.policies?.dataProtection.dataLoss !== 'forbidden';
     const uncheckable =
       misfits.length > 0 &&
       misfits.every(({ problems }) => problems.every(({ kind }) => kind === 'unaddressableName'));
@@ -3340,6 +3340,7 @@ export class MongoMigrationRunner {
       ...removableValuesText(collection, unknownFields, model, {
         hadValidator,
         inMigration: source === 'appMigration',
+        mayLoseData,
       }),
       `Find them all with ${query} in mongosh.`,
     ];
@@ -3370,6 +3371,7 @@ export class MongoMigrationRunner {
       source,
       hadValidator,
       mayBeRemoved,
+      mayLoseData,
       uncheckable: uncheckable
         ? [
             ...new Set(
@@ -3397,7 +3399,7 @@ export class MongoMigrationRunner {
       ...advice,
       ...(mayBeRemoved
         ? [
-            'If that document is of a model that is no longer in the contract, delete it or move it to another collection instead of changing it.',
+            `If that document is of a model that is no longer in the contract, ${mayLoseData ? 'delete it or move it' : 'move it'} to another collection instead of changing it.`,
           ]
         : []),
       ...{
@@ -3420,7 +3422,18 @@ export class MongoMigrationRunner {
     return precheckRefusal(
       `Operation ${op.id} stopped: ${documents} ${one ? 'document' : 'documents'} in collection ${collection} ${one ? 'does' : 'do'} not fit the new validator`,
       ran,
-      { why, cause, remedy, advice: ownSteps },
+      {
+        why,
+        cause,
+        remedy,
+        advice:
+          ownSteps !== undefined && source === 'appMigration'
+            ? adviceOfSteps([
+                ...ownSteps.nextActions,
+                ...goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY'),
+              ])
+            : ownSteps,
+      },
       {
         operationId: op.id,
         documentsFailingValidator: {

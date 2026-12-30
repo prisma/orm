@@ -193,14 +193,22 @@ function removeCall(collection: string, { path, steps, mayBeNeeded }: UnknownFie
     : `removeStoredKey({ collection: ${target}, field: ${field}, path: ${JSON.stringify(jsonPathText(steps))}${mayBeNeeded ? ', filter: <filter>' : ''} })`;
 }
 
-/** Which values can go when nobody needs them, and from which documents. It is no step of its own, because only the user knows that the values are not needed. */
+/** Which values can go when nobody needs them, and from which documents. It is no step of its own, because only the user knows that the values are not needed. A database that forbids the loss of data gets none: `db migrate` would refuse a migration that removes them. */
 export function removableValuesText(
   collection: string,
   fields: readonly UnknownField[],
   model: string | undefined,
-  { hadValidator, inMigration }: { readonly hadValidator: boolean; readonly inMigration: boolean },
+  {
+    hadValidator,
+    inMigration,
+    mayLoseData,
+  }: {
+    readonly hadValidator: boolean;
+    readonly inMigration: boolean;
+    readonly mayLoseData: boolean;
+  },
 ): readonly string[] {
-  if (fields.length === 0) return [];
+  if (fields.length === 0 || !mayLoseData) return [];
   const free = fields.filter(({ mayBeNeeded }) => !mayBeNeeded);
   const needed = fields.filter(({ mayBeNeeded }) => mayBeNeeded);
   const functions = new Set(
@@ -208,7 +216,7 @@ export function removableValuesText(
   );
   const how = inMigration
     ? [
-        `This migration can do that with ${joinedList(fields.map((field) => removeCall(collection, field)))}, directly before its collMod(, and with ${joinedList([...functions])} in the import from "@prisma/orm-mongo/migration".`,
+        `If no database has applied this migration, it can do that with ${joinedList(fields.map((field) => removeCall(collection, field)))}, directly before its collMod(, and with ${joinedList([...functions])} in the import from "@prisma/orm-mongo/migration".`,
       ]
     : hadValidator
       ? [
@@ -278,6 +286,8 @@ function ifNeeded(fields: readonly UnknownField[]): string {
     : `If one of ${namesOf(fields)} was not renamed, and its values are needed`;
 }
 
+const IF_NOT_APPLIED = 'If no database has applied the migration, you can change it.';
+
 /** Adds `lines` to the operations of a migration, and `functions` to its import. */
 function addLines(
   lines: readonly string[],
@@ -289,7 +299,7 @@ function addLines(
 }
 
 /**
- * How to make the documents fit in the migration that stopped, which is on disk. It leads to the new contract already, so no plan would find a rename, and it must not be deleted to plan it again: later migrations may start from it, and it can hold code the user wrote.
+ * How to make the documents fit in the migration that stopped, which is on disk. It leads to the new contract already, so no plan would find a rename, and it must not be deleted to plan it again: later migrations may start from it, and it can hold code the user wrote. A change gives it a new hash, so each step that changes it says that no database may have applied it (ADR 331).
  */
 export function changeMigrationSteps(
   collection: string,
@@ -330,7 +340,7 @@ export function changeMigrationSteps(
       : [
           {
             kind: 'edit-file' as const,
-            label: `${ifRenamed(unknown)}, ${addLines(
+            label: `${IF_NOT_APPLIED} ${ifRenamed(unknown)}, ${addLines(
               unknown.map((field) => renameLine(collection, field)),
               place,
               unknown.map(({ steps }) => rename(steps)),
@@ -343,7 +353,7 @@ export function changeMigrationSteps(
       : [
           {
             kind: 'edit-file' as const,
-            label: `${unknown.length === 0 ? `To give ${namesOf(missing)} a value` : `If ${namesOf(missing)} is not the new name of another field, but needs a value`}, ${addLines(
+            label: `${IF_NOT_APPLIED} ${unknown.length === 0 ? `To give ${namesOf(missing)} a value` : `If ${namesOf(missing)} is not the new name of another field, but needs a value`}, ${addLines(
               missing.map((field) => fillLine(collection, field)),
               place,
               missing.map(({ steps }) => fill(steps)),
@@ -356,7 +366,7 @@ export function changeMigrationSteps(
       : [
           {
             kind: 'edit-file' as const,
-            label: `${ifNeeded(unknown)}, set checkDocuments to false in ${collMod} in ${file}: it then changes the validator without looking at any document. Once this migration is applied, declare the field in the contract source, optional unless every document has it, run contract emit, and plan and apply the next migration. Until that one is applied, MongoDB refuses updates of the documents that have the field`,
+            label: `${IF_NOT_APPLIED} ${ifNeeded(unknown)}, set checkDocuments to false in ${collMod} in ${file}: it then changes the validator without looking at any document. Once this migration is applied, declare the field in the contract source, optional unless every document has it, run contract emit, and plan and apply the next migration. Until that one is applied, MongoDB refuses updates of the documents that have the field`,
           },
         ]),
     {

@@ -1,3 +1,7 @@
+import {
+  type DatabasePolicies,
+  DEFAULT_DATABASE_POLICIES,
+} from '@internal/framework-components/control';
 import { MongoCollection } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { collMod, fillField, renameField, renameStoredKey } from '@internal/target-mongo/migration';
@@ -14,6 +18,7 @@ type Directory = {
   readonly dirName: string;
   readonly spaceId?: string;
   readonly unsigned?: boolean;
+  readonly policies?: DatabasePolicies;
 };
 
 const STRING = { bsonType: 'string' };
@@ -24,6 +29,7 @@ const MIGRATION_MODULE = '@prisma/orm-mongo/migration';
 const PLACE = `to the operations in ${FILE}, directly before the collMod( of collection "items"`;
 const EXAMPLE =
   'such as { <field>: { $exists: true } } with a field that only they have, or { <field>: { $exists: false } } with one that only the others have';
+const CHANGE_IT = 'If no database has applied the migration, you can change it.';
 const RUN_STEPS = [
   {
     kind: 'user-choice',
@@ -31,12 +37,22 @@ const RUN_STEPS = [
       'When you have changed that migration.ts, run it with node, which writes its ops.json; until then, the same error comes back',
   },
   { kind: 'user-choice', label: 'When it has run, run the command again' },
+  {
+    kind: 'user-choice',
+    label:
+      'If a database has applied the migration, leave its files as they are, and write a new migration that goes around it',
+  },
+  {
+    kind: 'open-url',
+    label: 'If a database has applied the migration, follow the steps for going around it',
+    url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
+  },
 ];
 
 const KEEP = 'The next steps say how to keep the values, whether or not the field was renamed.';
 const QUERY = 'Find them all with <query>.';
 const canRemove = (call: string) =>
-  `This migration can do that with ${call}, directly before its collMod(, and with unsetField in the import from "${MIGRATION_MODULE}".`;
+  `If no database has applied this migration, it can do that with ${call}, directly before its collMod(, and with unsetField in the import from "${MIGRATION_MODULE}".`;
 const MAY_BE_REMOVED =
   'If that document is of a model that is no longer in the contract, delete it or move it to another collection instead of changing it.';
 const END =
@@ -45,12 +61,12 @@ const END =
 /** The step that adds `line`, which calls `name`, to the migration that stopped. */
 const added = (condition: string, line: string, name: string, after: string) => ({
   kind: 'edit-file',
-  label: `${condition}, add this line ${PLACE}:\n${line}\nand add ${name} to the import from "${MIGRATION_MODULE}". ${after}`,
+  label: `${CHANGE_IT} ${condition}, add this line ${PLACE}:\n${line}\nand add ${name} to the import from "${MIGRATION_MODULE}". ${after}`,
 });
 const STORED_NAMES = 'All names are those stored in the database';
 const unchecked = (field: string) => ({
   kind: 'edit-file',
-  label: `If "${field}" was not renamed, and its values are needed, set checkDocuments to false in the collMod( of collection "items" in ${FILE}: it then changes the validator without looking at any document. Once this migration is applied, declare the field in the contract source, optional unless every document has it, run contract emit, and plan and apply the next migration. Until that one is applied, MongoDB refuses updates of the documents that have the field`,
+  label: `${CHANGE_IT} If "${field}" was not renamed, and its values are needed, set checkDocuments to false in the collMod( of collection "items" in ${FILE}: it then changes the validator without looking at any document. Once this migration is applied, declare the field in the contract source, optional unless every document has it, run contract emit, and plan and apply the next migration. Until that one is applied, MongoDB refuses updates of the documents that have the field`,
 });
 
 function closed(properties: Record<string, object>, required = Object.keys(properties)) {
@@ -580,7 +596,7 @@ describe('MongoMigrationRunner, a document that lacks a required field, in a mig
 
       expect(await fillStepOf(strings('title'), after, { title: 'a' })).toEqual({
         deletes: false,
-        steps: 3,
+        steps: 5,
         step: added(
           'To give "plan" a value',
           'fillField({ collection: "items", field: "plan", value: <value> }),',
@@ -680,7 +696,7 @@ describe('MongoMigrationRunner, a document that lacks a required field, in a mig
       ]).toEqual([
         {
           deletes: false,
-          steps: 3,
+          steps: 5,
           step: added(
             'To give "plan" a value',
             'fillField({ collection: "items", field: "plan", value: <value>, filter: <filter> }),',
@@ -690,7 +706,7 @@ describe('MongoMigrationRunner, a document that lacks a required field, in a mig
         },
         {
           deletes: false,
-          steps: 3,
+          steps: 5,
           step: added(
             'To give "type" a value',
             'fillField({ collection: "items", field: "type", value: <value>, filter: <filter> }),',
@@ -733,6 +749,42 @@ describe('MongoMigrationRunner, a document that lacks a required field, in a mig
       expect(why).toContain('That document has no "headline" and has "title"');
       expect(why).toContain('This operation did not change the validator.');
       expect(why).not.toMatch(/no longer in the contract|run the command again/);
+    },
+    SPIN_UP,
+  );
+
+  it(
+    'offers no removal on a database that forbids the loss of data, and still the ways that keep the values',
+    async () => {
+      const { why, nextActions = [] } = await errorOf(
+        anyOf(strings('title'), strings('path')),
+        strings('headline'),
+        { title: 'a' },
+        {},
+        {
+          ...DIRECTORY,
+          policies: {
+            ...DEFAULT_DATABASE_POLICIES,
+            dataProtection: { ...DEFAULT_DATABASE_POLICIES.dataProtection, dataLoss: 'forbidden' },
+          },
+        },
+      );
+
+      expect(`${why} ${JSON.stringify(nextActions)}`).not.toMatch(
+        /unsetField|removeStoredKey|remove them|delete|polic/,
+      );
+      expect(why).toContain(
+        'If that document is of a model that is no longer in the contract, move it to another collection instead of changing it.',
+      );
+      expect(nextActions.map(({ kind }) => kind)).toEqual([
+        'edit-file',
+        'edit-file',
+        'edit-file',
+        'user-choice',
+        'user-choice',
+        'user-choice',
+        'open-url',
+      ]);
     },
     SPIN_UP,
   );
