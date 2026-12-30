@@ -167,6 +167,27 @@ describe('a refused index through the ORM', () => {
 });
 
 describe('the second argument of a callback', () => {
+  it('has the functions of its own client', () => {
+    const inferred: string[] = [];
+    const contextOf = (client: string): ReturnType<typeof getTestContext> => ({
+      ...getTestContext(),
+      rawCodecInferer: {
+        inferCodec: () => {
+          inferred.push(client);
+          return 'pg/int4@1';
+        },
+      },
+    });
+    const contexts = [contextOf('first'), contextOf('second')];
+
+    for (const context of [...contexts, ...contexts]) {
+      const { fns } = createCallbackTools(context, () => ({}));
+      fns.raw`${1} + 1`.returns('pg/int4@1');
+    }
+
+    expect(inferred).toEqual(['first', 'second', 'first', 'second']);
+  });
+
   it('reads indexes once, when they are first read, and keeps them in a copy that spreads it', () => {
     const read = vi.fn(() => ({}));
     const tools = createCallbackTools(getTestContext(), read);
@@ -181,6 +202,67 @@ describe('the second argument of a callback', () => {
       same: copy.indexes === tools.indexes,
       reads: read.mock.calls.length,
     }).toEqual({ keys: ['fns', 'indexes'], readsBefore: 0, same: true, reads: 1 });
+  });
+});
+
+describe('the tools of callbacks on one model', () => {
+  const context = getTestContext();
+  const inContext = (of: typeof context) => {
+    const options = { namespaceId: 'public' } as const;
+    return {
+      posts: new Collection({ runtime: createMockRuntime(), context: of }, 'Post', options),
+      users: new Collection({ runtime: createMockRuntime(), context: of }, 'User', options),
+    };
+  };
+  const { posts, users } = inContext(context);
+  const toolsOf = (use: (see: (tools: unknown) => void) => unknown) => {
+    let seen: unknown;
+    use((tools) => {
+      seen = tools;
+    });
+    return seen;
+  };
+  const ofWhere = (collection: typeof posts) =>
+    toolsOf((see) =>
+      collection.where((post, tools) => {
+        see(tools);
+        return post.id.eq(1);
+      }),
+    );
+  const inRelation = () =>
+    toolsOf((see) =>
+      posts.where((post) =>
+        post.comments.some((comment, tools) => {
+          see(tools);
+          return comment.id.eq(1);
+        }),
+      ),
+    );
+
+  it('are made once for each model and each method', () => {
+    const ofOrderBy = toolsOf((see) =>
+      posts.orderBy((post, tools) => {
+        see(tools);
+        return post.id.asc();
+      }),
+    );
+    const ofUsers = toolsOf((see) =>
+      users.where((user, tools) => {
+        see(tools);
+        return user.id.eq(1);
+      }),
+    );
+
+    expect(ofWhere(posts)).toBe(ofWhere(posts));
+    expect(new Set([ofWhere(posts), ofOrderBy, ofUsers]).size).toBe(3);
+  });
+
+  it('belong to one client', () => {
+    expect(ofWhere(inContext({ ...context }).posts)).not.toBe(ofWhere(posts));
+  });
+
+  it('are made anew inside a relation filter, whose errors name the path to it', () => {
+    expect(inRelation()).not.toBe(inRelation());
   });
 });
 

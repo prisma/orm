@@ -13,7 +13,7 @@ import type {
   SqlCodecCallContext,
   SyncCodecImpl,
 } from '@internal/sql-relational-core/ast';
-import { readsDirectly } from '@internal/sql-relational-core/family-wiring';
+import { type ColumnNames, readsDirectly } from '@internal/sql-relational-core/family-wiring';
 import { blindCast } from '@internal/utils/casts';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { isThenable } from '@internal/utils/promise';
@@ -256,6 +256,8 @@ type Cells = Readonly<Record<string | number, unknown>>;
 
 interface ColumnBase {
   readonly alias: string;
+  /** The key of the column's value in the decoded row. */
+  readonly name: string;
   readonly cell: string | number;
 }
 
@@ -282,23 +284,24 @@ export type RowDecoder<Source> = (row: Source) => DecodedRow | Promise<DecodedRo
  */
 function describeColumn(
   alias: string,
+  name: string,
   cell: string | number,
   decodeCtx: DecodeContext,
   noColumnCtx: SqlCodecCallContext,
 ): Column {
-  if (decodeCtx.includeAliases.has(alias)) return { kind: 'include', alias, cell };
+  if (decodeCtx.includeAliases.has(alias)) return { kind: 'include', alias, name, cell };
 
   const codec = decodeCtx.codecs.get(alias);
-  if (!codec) return { kind: 'unchanged', alias, cell };
+  if (!codec) return { kind: 'unchanged', alias, name, cell };
 
   const ref = decodeCtx.columnRefs.get(alias);
   const ctx: SqlCodecCallContext = ref
     ? { ...noColumnCtx, column: { table: ref.table, name: ref.column } }
     : noColumnCtx;
-  if (decodeCtx.manyAliases.has(alias)) return { kind: 'list', alias, cell, codec, ref, ctx };
+  if (decodeCtx.manyAliases.has(alias)) return { kind: 'list', alias, name, cell, codec, ref, ctx };
   return readsDirectly(codec)
-    ? { kind: 'direct', alias, cell, codec, ref, ctx }
-    : { kind: 'waits', alias, cell, codec, ref, ctx };
+    ? { kind: 'direct', alias, name, cell, codec, ref, ctx }
+    : { kind: 'waits', alias, name, cell, codec, ref, ctx };
 }
 
 function describeColumns(
@@ -306,10 +309,13 @@ function describeColumns(
   cellOf: (alias: string) => string | number,
   decodeCtx: DecodeContext,
   rowCtx: SqlCodecCallContext,
+  names: ColumnNames | undefined,
 ): readonly Column[] {
   const { signal } = rowCtx;
   const noColumnCtx = signal === undefined ? {} : { signal };
-  return aliases.map((alias) => describeColumn(alias, cellOf(alias), decodeCtx, noColumnCtx));
+  return aliases.map((alias) =>
+    describeColumn(alias, names?.[alias] ?? alias, cellOf(alias), decodeCtx, noColumnCtx),
+  );
 }
 
 /**
@@ -397,19 +403,19 @@ function decodeCells(
   let waiting: WaitingColumn[] | undefined;
   let includes: ColumnBase[] | undefined;
   for (const column of columns) {
-    const { alias, kind } = column;
+    const { name, kind } = column;
     const wireValue = cells[column.cell];
-    // Every alias is set here, so that the row's keys keep the order of its columns.
+    // Every name is set here, so that the row's keys keep the order of its columns.
     if (kind === 'include') {
-      decoded[alias] = undefined;
+      decoded[name] = undefined;
       includes ??= [];
       includes.push(column);
     } else if (wireValue === null || kind === 'unchanged') {
-      decoded[alias] = wireValue;
+      decoded[name] = wireValue;
     } else if (kind === 'direct') {
-      decoded[alias] = decodeDirectly(column, wireValue);
+      decoded[name] = decodeDirectly(column, wireValue);
     } else {
-      decoded[alias] = undefined;
+      decoded[name] = undefined;
       waiting ??= [];
       waiting.push(column);
     }
@@ -427,8 +433,8 @@ function decodeIncludes(
   includes: readonly ColumnBase[] | undefined,
 ): DecodedRow {
   if (includes === undefined) return decoded;
-  for (const { alias, cell } of includes) {
-    decoded[alias] = decodeIncludeAggregate(alias, cells[cell]);
+  for (const { alias, name, cell } of includes) {
+    decoded[name] = decodeIncludeAggregate(alias, cells[cell]);
   }
   return decoded;
 }
@@ -449,8 +455,8 @@ async function decodeWaitingCells(
     ),
   );
   const settled = await raceAgainstAbort(work, signal, 'decode');
-  waiting.forEach(({ alias }, index) => {
-    decoded[alias] = settled[index];
+  waiting.forEach(({ name }, index) => {
+    decoded[name] = settled[index];
   });
   return decodeIncludes(cells, decoded, includes);
 }
@@ -469,18 +475,46 @@ export async function awaitRowValues(
   return Object.fromEntries(aliases.map((alias, index) => [alias, settled[index]]));
 }
 
+/** The names for the decoder to use itself, when it knows every column beforehand and each has one. */
+function namesInDecoder(
+  aliases: readonly string[] | undefined,
+  names: ColumnNames | undefined,
+): ColumnNames | undefined {
+  return names !== undefined && aliases?.every((alias) => Object.hasOwn(names, alias)) === true
+    ? names
+    : undefined;
+}
+
+/** `decode`, followed by a copy of the row that has only the columns with a name. */
+function renamedAfter<Source>(decode: RowDecoder<Source>, names: ColumnNames): RowDecoder<Source> {
+  const rename = (row: DecodedRow): DecodedRow => {
+    const renamed: DecodedRow = {};
+    for (const alias of Object.keys(row)) {
+      const name = Object.hasOwn(names, alias) ? names[alias] : undefined;
+      if (name !== undefined) renamed[name] = row[alias];
+    }
+    return renamed;
+  };
+  return (row) => {
+    const decoded = decode(row);
+    return isThenable(decoded) ? decoded.then(rename) : rename(decoded);
+  };
+}
+
 /** Decodes rows that arrive as records, keyed by column name. */
 export function recordDecoder(
   decodeCtx: DecodeContext,
   rowCtx: SqlCodecCallContext,
   listDecoder: ListDecoder,
+  names?: ColumnNames,
 ): RowDecoder<Readonly<Record<string, unknown>>> {
   const { aliases, aliasSource } = decodeCtx;
-  const describe = (names: readonly string[]) =>
-    describeColumns(names, (name) => name, decodeCtx, rowCtx);
+  const inDecoder = namesInDecoder(aliases, names);
+  const describe = (columns: readonly string[]) =>
+    describeColumns(columns, (column) => column, decodeCtx, rowCtx, inDecoder);
   let declared: readonly Column[] | undefined;
 
-  return (row) => {
+  const decode: RowDecoder<Readonly<Record<string, unknown>>> = (row) => {
     checkAborted(rowCtx, 'decode');
     for (const alias of aliases ?? []) {
       if (!Object.hasOwn(row, alias)) {
@@ -491,6 +525,7 @@ export function recordDecoder(
     const columns = declared ?? describe(Object.keys(row));
     return decodeCells(row, columns, rowCtx.signal, listDecoder);
   };
+  return names === inDecoder || names === undefined ? decode : renamedAfter(decode, names);
 }
 
 /** The record that a driver would build from the values of `columns`. When a name repeats, its last value counts. */
@@ -520,21 +555,24 @@ export function valuesDecoder(
   decodeCtx: DecodeContext,
   rowCtx: SqlCodecCallContext,
   listDecoder: ListDecoder,
+  names?: ColumnNames,
 ): RowDecoder<readonly unknown[]> {
-  const names = () => [...new Set(columns)];
-  const { aliases = names(), aliasSource } = decodeCtx;
+  const present = () => [...new Set(columns)];
+  const { aliases = present(), aliasSource } = decodeCtx;
+  const inDecoder = namesInDecoder(aliases, names);
   let missing: string | undefined;
   const position = (alias: string): number => {
     const index = columns.lastIndexOf(alias);
     if (index === -1) missing ??= alias;
     return index;
   };
-  const positions = describeColumns(aliases, position, decodeCtx, rowCtx);
+  const positions = describeColumns(aliases, position, decodeCtx, rowCtx, inDecoder);
 
-  return (values) => {
+  const decode: RowDecoder<readonly unknown[]> = (values) => {
     checkAborted(rowCtx, 'decode');
-    if (missing !== undefined) throw missingAliasError(aliasSource, missing, aliases, names());
+    if (missing !== undefined) throw missingAliasError(aliasSource, missing, aliases, present());
     const cells = blindCast<Cells, 'a list is read at the positions of its values'>(values);
     return decodeCells(cells, positions, rowCtx.signal, listDecoder);
   };
+  return names === inDecoder || names === undefined ? decode : renamedAfter(decode, names);
 }

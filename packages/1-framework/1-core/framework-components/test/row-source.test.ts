@@ -374,6 +374,8 @@ describe('the answer of a driver', () => {
   const answers: ReadonlyArray<readonly [string, () => Answer | Promise<Answer>]> = [
     ['rows it fetches as they are read', fetched],
     ['every row at once', () => values],
+    // As `for await` does over an iterable that is not asynchronous.
+    ['every row at once, as promises', () => values.map(async (row) => row) as never],
     ['a promise of rows it fetches', async () => fetched()],
     ['a promise of every row', async () => values],
     ['the result of another query', () => new AsyncIterableResult(fetched())],
@@ -479,10 +481,12 @@ describe('a result that was read and is kept', () => {
     };
     const { result, held } = begin();
     await read(result);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    collectGarbage();
 
-    expect(held.deref()).toBeUndefined();
+    // V8 may still compile code in the background, which holds what the code last worked with.
+    await vi.waitFor(() => {
+      collectGarbage();
+      expect(held.deref() === undefined).toBe(true);
+    });
     expect(result).toBeInstanceOf(AsyncIterableResult);
   });
 });

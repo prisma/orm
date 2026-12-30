@@ -18,7 +18,7 @@ import type {
   StatementActivity,
   StatementEnded,
 } from './runtime-middleware';
-import { SourceSteps, type StatementSteps } from './statement-steps';
+import { ArraySteps, SourceSteps, type StatementSteps } from './statement-steps';
 
 /** How a family runtime starts one statement activity. */
 export interface StatementOptions<
@@ -152,7 +152,11 @@ export class StatementActivityRunImpl<
 
     const stepsOf = (rows: AsyncIterable<Raw> | Iterable<Raw>): StatementSteps<Row> => {
       const observers = this.#middleware.filter((mw) => mw.onRow !== undefined);
-      if (observers.length === 0) return new SourceSteps(rows, count).start();
+      if (observers.length === 0) {
+        return Array.isArray(rows)
+          ? new ArraySteps<Raw, Row>(rows, count)
+          : new SourceSteps(rows, count).start();
+      }
       return new SourceSteps(rows, async (raw: Raw) => {
         const record = toRecord(raw);
         for (const mw of observers) await mw.onRow?.(record, exec, this.ctx);

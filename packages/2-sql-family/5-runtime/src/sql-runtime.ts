@@ -48,6 +48,10 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
 import {
+  columnNamesOf,
+  hasOwnQuery,
+  type OwnQueryTarget,
+  ownQuery,
   type PreparedExecuteRequest,
   sharedGetter,
 } from '@internal/sql-relational-core/family-wiring';
@@ -296,6 +300,13 @@ export interface ActivityRoute {
   ) => Promise<R>;
   /** Whether an open activity on the route is runtime work that `close()` waits for. */
   readonly runtimeWork: boolean;
+}
+
+/** The member of a route that this file makes, with the route's own `query`. A route by somebody else lacks it, and one made from ours has another `query`: its author may drop options that they don't know, or read and keep rows by column. */
+const ownRouteQuery = Symbol('ownRouteQuery');
+
+interface OwnRoute extends ActivityRoute {
+  readonly [ownRouteQuery]?: ActivityRoute['query'];
 }
 
 function isExecutionPlan(plan: SqlExecutionPlan | SqlQueryPlan): plan is SqlExecutionPlan {
@@ -706,19 +717,32 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     return computeSqlContentHash(await this.encodeDraftParams(this.lowerToDraft(compiled), {}));
   }
 
+  /** Taken when the module loads, because a tracing tool may replace the method on the class. */
+  static readonly #builtInQuery = SqlRuntimeBase.prototype.ea_queryAgainstQueryable;
+
+  /** Whether only our own code handles the rows of `route`: neither the route nor the way this runtime sends a query is somebody else's. */
+  #handlesRowsOf(route: OwnRoute): boolean {
+    return (
+      route[ownRouteQuery] === route.query &&
+      this.ea_queryAgainstQueryable === SqlRuntimeBase.#builtInQuery
+    );
+  }
+
   /** An activity route whose statements run on `queryable`. */
   private queryableRoute(
     queryable: SqlQueryable,
     scope: ActivityRoute['scope'],
     parent: () => ActivityParent | undefined,
     options: Pick<ActivityRoute, 'transaction' | 'runtimeWork'>,
-  ): ActivityRoute {
+  ): OwnRoute {
+    const query = <Row>(plan: SqlOrmPlan<Row>, executeOptions: ActivityExecuteOptions) =>
+      this.ea_queryAgainstQueryable<Row>(plan, queryable, { ...executeOptions, scope });
     return {
       scope,
       parent,
       ...options,
-      query: <Row>(plan: SqlOrmPlan<Row>, executeOptions: ActivityExecuteOptions) =>
-        this.ea_queryAgainstQueryable<Row>(plan, queryable, { ...executeOptions, scope }),
+      query,
+      [ownRouteQuery]: query,
       execute: (plan, executeOptions) =>
         this.ea_executeStatisticsAgainstQueryable(plan, queryable, { ...executeOptions, scope }),
       preparedQuery: <Params, Row>(
@@ -903,10 +927,16 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     };
     // Assigned and not written in the literal: V8 defines a member with a computed key at run time, which cost more than the rest of the handle.
     const handle = blindCast<
-      Writable<ActivityHandle<K> & PreparedStatementQueryTarget & PreparedStatementExecuteTarget>,
-      'the three members it lacks are assigned next'
+      Writable<
+        ActivityHandle<K> &
+          Partial<OwnQueryTarget> &
+          PreparedStatementQueryTarget &
+          PreparedStatementExecuteTarget
+      >,
+      'the members it lacks are assigned next'
     >(members);
     handle[activitySource] = { startActivity, planContentHash };
+    if (this.#handlesRowsOf(route)) handle[ownQuery] = members.query;
     handle[preparedStatementQuery] = queryPrepared;
     handle[preparedStatementExecute] = executePrepared;
     return handle;
@@ -1101,7 +1131,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         },
         open: (run) =>
           bind(run, codecCtx, async ({ exec, request, decodeContext }) => {
-            const decodeRow = recordDecoder(decodeContext, codecCtx, this.getListDecoder());
+            const names = columnNamesOf(options);
+            const decodeRow = recordDecoder(decodeContext, codecCtx, this.getListDecoder(), names);
             transaction?.assertOpen();
             await this.setupDriverExecution(exec);
             sent = { exec, at: Date.now() };
@@ -1133,6 +1164,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
                     decodeContext,
                     codecCtx,
                     this.getListDecoder(),
+                    names,
                   );
                   whole = { columns, decode };
                   return rows;
@@ -2122,7 +2154,10 @@ function guardedTransactionContext(
 
   function guardedHandle<K extends ClientActivityKind>(
     handle: ActivityHandle<K>,
-  ): ActivityHandle<K> & PreparedStatementQueryTarget & PreparedStatementExecuteTarget {
+  ): ActivityHandle<K> &
+    Partial<OwnQueryTarget> &
+    PreparedStatementQueryTarget &
+    PreparedStatementExecuteTarget {
     const source = guardedSource(handle);
     const queryable = guardedQueryable(handle);
     const members: Omit<ActivityHandle<K>, typeof activitySource> = {
@@ -2140,10 +2175,16 @@ function guardedTransactionContext(
       end: (end) => handle.end(end),
     };
     const guarded = blindCast<
-      Writable<ActivityHandle<K> & PreparedStatementQueryTarget & PreparedStatementExecuteTarget>,
+      Writable<
+        ActivityHandle<K> &
+          Partial<OwnQueryTarget> &
+          PreparedStatementQueryTarget &
+          PreparedStatementExecuteTarget
+      >,
       'the members it lacks are assigned next'
     >(members);
     guarded[activitySource] = source;
+    if (hasOwnQuery(handle)) guarded[ownQuery] = queryable.query;
     guarded[preparedStatementQuery] = queryable[preparedStatementQuery];
     guarded[preparedStatementExecute] = queryable[preparedStatementExecute];
     return guarded;

@@ -136,17 +136,42 @@ function logical<CT extends CodecTypes>(
   };
 }
 
+function makeFunctions<TContract extends Contract<SqlStorage>>(
+  context: ExecutionContext<TContract>,
+) {
+  const booleanCodecId = booleanCodecIdOf(context);
+  const fns = createFunctions<{
+    readonly codecTypes: ExtractCodecTypes<TContract>;
+    readonly queryOperationTypes: ExtractQueryOperationTypes<TContract>;
+  }>(
+    context.queryOperations,
+    context.rawCodecInferer ?? rawCodecInfererUnavailable,
+    booleanCodecId,
+  );
+  return { fns, booleanCodecId };
+}
+
+const functionsByContext = new WeakMap<ExecutionContext, unknown>();
+
+/** The functions without what belongs to one callback. They depend on the context alone, and making the built-in ones costs more than the rest of a callback's tools. */
+function functionsOf<TContract extends Contract<SqlStorage>>(context: ExecutionContext<TContract>) {
+  let functions = functionsByContext.get(context);
+  if (functions === undefined) {
+    functions = makeFunctions(context);
+    functionsByContext.set(context, functions);
+  }
+  return blindCast<
+    ReturnType<typeof makeFunctions<TContract>>,
+    'the functions are kept under the context they were made for'
+  >(functions);
+}
+
 function createOrmFunctions<TContract extends Contract<SqlStorage>>(
   context: ExecutionContext<TContract>,
   place: ComparisonPlace,
 ): OrmFunctions<TContract> {
-  type CT = ExtractCodecTypes<TContract>;
   const operations = context.queryOperations;
-  const booleanCodecId = booleanCodecIdOf(context);
-  const fns = createFunctions<{
-    readonly codecTypes: CT;
-    readonly queryOperationTypes: ExtractQueryOperationTypes<TContract>;
-  }>(operations, context.rawCodecInferer ?? rawCodecInfererUnavailable, booleanCodecId);
+  const { fns, booleanCodecId } = functionsOf(context);
   const raw = orderableRaw(fns.raw, context, place);
   return new Proxy(
     blindCast<OrmFunctions<TContract>, 'the handler answers every function name'>({}),
