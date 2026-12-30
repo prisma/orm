@@ -318,7 +318,7 @@ The documents in an operation can hold BSON values, in a query of the typed quer
 - **One value has one stored form, and the reader accepts no other,** because the migration hash is taken from the text. A number that JSON holds, so not `-0`, `NaN` or an infinity, stays a JSON number. So a migration whose values JSON holds exactly keeps its hash. (One exception: when a check reads with the typed query builder, running the `migration.ts` again writes another hash once, because the `resultShape` of the query is no longer stored.) A date is written so that a reviewer can read it.
 - **A value that would lose its meaning is refused when `migration.ts` runs,** and never replaced by another: `undefined`, for example, or Extended JSON written by hand. (In an operation that has `valueFormat` already, Extended JSON is taken for a stored value, and refused only if it is not in the one form.) For the same reason Prisma writes no validator for a collection that has a field whose stored name is a key of Extended JSON, such as `$date`, because the validator would hold that key.
 
-This form becomes final when MongoDB is Generally Available ([ADR 366](ADR%20366%20-%20What%20a%20family%20or%20target%20below%20GA%20stores%20is%20not%20final.md)).
+This form becomes final when MongoDB is Generally Available ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md#what-only-a-family-or-target-below-ga-writes)).
 
 ## Composability
 
