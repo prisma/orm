@@ -49,6 +49,7 @@ async function runMigrations(
   migrations: readonly (readonly AnyMongoMigrationOperation[])[],
   spaceId = 'app',
   policiesInForce?: DatabasePolicies,
+  callbacks: Parameters<Harness['runner']['execute']>[0]['callbacks'] = {},
 ) {
   const contracts = [EMPTY_CONTRACT_HASH, ...migrations.map((_, index) => `c${index + 1}`)];
   contracts[contracts.length - 1] = 'dest';
@@ -65,6 +66,7 @@ async function runMigrations(
     policy: ALL_POLICY,
     ...ifDefined('policiesInForce', policiesInForce),
     frameworkComponents: [],
+    callbacks,
   });
 }
 
@@ -183,7 +185,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     [
       'another run signed the database first',
       { policies: DEFAULT_DATABASE_POLICIES, signs: false },
-      /Another command moved the contract signature of space "app" from nothing to elsewhere.*A data transform without a check may have run twice/,
+      /Another command moved the contract signature of space "app" from nothing to elsewhere.*A data transform that is not safe to run twice may have run twice/,
     ],
   ])(
     'keeps the stop as the failure, and adds that %s, when it finds that out while it records a migration found done',
@@ -312,6 +314,21 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
         cause: error,
       });
     }
+  });
+
+  it('records the migrations found done when a callback throws after an operation that changed the database', async () => {
+    const { harness, written } = harnessWithSignature();
+    const broke = new Error('the progress display broke');
+
+    await expect(
+      runMigrations(harness, [[checked('first')], [unchecked('second')]], 'app', undefined, {
+        onOperationComplete: ({ id }) => {
+          if (id === 'data_transform.second') throw broke;
+        },
+      }),
+    ).rejects.toBe(broke);
+
+    expect(written).toEqual(['c1']);
   });
 
   describe('when recording the migrations found done stops, too,', () => {

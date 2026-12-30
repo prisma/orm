@@ -2452,7 +2452,7 @@ export class MongoMigrationRunner {
         await this.recordFoundDoneAfterStop(run, error);
         throw error;
       } finally {
-        reportCompleted(options, operation, progress.finished > operationIndex);
+        await this.reportOperation(run, operation, progress.finished > operationIndex);
       }
       if (progress.operationsChangedDatabase) {
         const failure = await recordFoundDone(this.deps.prismaCollectionOps, run);
@@ -2460,6 +2460,20 @@ export class MongoMigrationRunner {
       }
     }
     return ok({ operationsPlanned: operations.length, operationsExecuted });
+  }
+
+  /** Reports the operation to the caller. An error of the caller's callback stops the run like one of an operation. */
+  private async reportOperation(
+    run: SpaceRun,
+    operation: AnyMongoMigrationOperation,
+    finished: boolean,
+  ): Promise<void> {
+    try {
+      reportCompleted(run.options, operation, finished);
+    } catch (error) {
+      await this.recordFoundDoneAfterStop(run, error);
+      throw error;
+    }
   }
 
   /** Records the migrations found done when the operation that stopped may have changed the database. The stop is what the user has to act on, so what this write finds, or an error of it that has a name, is added to the stop. An error nobody named is thrown (ADR 245), together with the stop. */

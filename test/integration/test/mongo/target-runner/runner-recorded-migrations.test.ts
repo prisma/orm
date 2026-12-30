@@ -549,7 +549,9 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         outcome: 'MIGRATION.CONCURRENT_CHANGE',
         completed: 1,
       });
-      expect(whyOf(loser)).toContain('A data transform without a check may have run twice');
+      expect(whyOf(loser)).toContain(
+        'A data transform that is not safe to run twice may have run twice',
+      );
     });
 
     it('says that its operations changed nothing when it had only recorded a migration found done', async () => {
@@ -602,7 +604,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         counts: {},
       });
       expect(whyOf(loser)).toBe(
-        `Another command moved the contract signature of space "app" from start to second while this run was applying migrations. Both ran operations at the same time, so this run may have undone part of the other's work, which db verify shows once the other command has ended. A data transform without a check may have run twice, which only the data shows. The operations that ran before the failure stay applied.`,
+        `Another command moved the contract signature of space "app" from start to second while this run was applying migrations. Both ran operations at the same time, so this run may have undone part of the other's work, which db verify shows once the other command has ended. A data transform that is not safe to run twice may have run twice, with or without a check, which only the data shows. The operations that ran before the failure stay applied.`,
       );
     });
 

@@ -57,7 +57,7 @@ Do this first, because `db migrate`, `migration status`, `migration plan` and `m
 
 ### Repair group 2
 
-Ask the user which databases the project has. For each, run `prisma migration status --db <url>`, which marks each migration as applied or pending. One marked `pending, runs again` has been applied there before, so treat it as applied.
+Ask the user which databases the project has. For each, run `prisma migration status --db <url>`, which marks each migration as applied or pending, and shows the contract the database is at. A migration also counts as applied without the mark when it leads to that contract or comes before it: the mark is missing after `prisma db sign`, `prisma db update` or a signature written by hand. One marked `pending, runs again` has been applied there before, so treat it as applied.
 
 - **Every database shows the migration as pending.** Repair it as in group 1. First ask the user whether `db migrate` ever stopped part way in this migration: on MongoDB, the operations before the failure then stay applied, with the wrong value. If it did, look at that database's data as in steps 1 and 2 below, and correct it before `db migrate` runs the repaired migration there.
 - **A database has applied it.** Leave its files as they are, and do not run its `migration.ts` again. Then:
