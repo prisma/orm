@@ -862,7 +862,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
         'edit-file',
         expect.stringMatching(/no database has finished this migration, .*delete the migration/),
       ],
-      ['run-command', expect.stringContaining('emit the contract')],
+      ['user-choice', expect.stringContaining('run contract emit, with the --config')],
       ['user-choice', expect.stringContaining('plan the migration again')],
       ['user-choice', expect.stringContaining('a database has finished the migration')],
       ['open-url', expect.stringContaining('follow the steps for going around it')],
@@ -916,7 +916,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
         'edit-file',
         expect.stringMatching(/^If occasions is a temporary name .*another temporary name/),
       ],
-      ['run-command', expect.stringContaining('emit the contract')],
+      ['user-choice', expect.stringContaining('run contract emit, with the --config')],
       ['user-choice', expect.stringContaining('run the command again')],
     ]);
   });
