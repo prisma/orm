@@ -136,7 +136,7 @@ The same applies to the *[variants](../glossary.md#variant)* of a model. Suppose
 
 The contract also states what enforces an enum: for example an enum type of PostgreSQL, or a check constraint, which Prisma ORM adds to the tables that it manages.[^POS-17520] If it left this open, the same contract could mean different schemas ([ADR 157](../../architecture%20docs/adrs/ADR%20157%20-%20Execution%20enums.md), [Types and values](types-and-values.md)).
 
-[^POS-17520]: **POS-17520.** The contract must state what enforces an enum, if something does. *Applies to:* Every enum. On PostgreSQL, this is a native enum type, or a check constraint in the tables that Prisma ORM manages in full. On MySQL and MariaDB, it is a column of the type `enum(…)`, which an enum with text as its values gets. On MongoDB, it is the validator, in the collections that Prisma ORM manages, but not with the schema of a Prisma 6 project. In all other cases, nothing in the database enforces the enum, for example on SQLite and for an enum of integers on MySQL and MariaDB. *Why:* [Types and values](types-and-values.md#on-postgresql-a-check-constraint-enforces-an-enum)
+
 
 The contract doesn't say how a database gets to this schema.[^POS-58799] If `Customer` was called `User` before, the team states this on the command line of `migration plan`, with `--rename User:Customer`.[^POS-58516] Whoever reads a contract doesn't have to know about migrations ([ADR 348](../../architecture%20docs/adrs/ADR%20348%20-%20Migration%20intent%20is%20stated%20on%20the%20command%20line%2C%20not%20in%20the%20contract.md)).
 
@@ -144,8 +144,7 @@ The contract doesn't say how a database gets to this schema.[^POS-58799] If `Cus
 
 If the application writes a record and leaves out a field, one of three *defaults* can supply the value. A fixed value, as in `@default("open")`, and a function of the database, as in `@default(now())`, are defaults of the column. They stand in `storage`, and the database applies them.[^POS-74365] The third kind is made by the client: `@onCreate(uuid())` gives a new order its id. The database knows nothing of it, so it stands in a section of its own, `execution`, which names the field and the generator that makes the value ([Types and values](types-and-values.md)).[^POS-22880]
 
-[^POS-74365]: **POS-74365.** A fixed default and a default from a function of the database must stand in `storage`, and the database must apply them. *Applies to:* Every default on a SQL database, such as `@default("open")` and `@default(now())`. *Why:* [Types and values](types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
-[^POS-22880]: **POS-22880.** A default that the client makes must stand in the section `execution`, with the field and the name of the generator. *Applies to:* Every such value. For example, `@onCreate(uuid(7))` becomes the generator `uuidv7`. *Why:* [Types and values](types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client), [Generated values](types-and-values/generated-values.md#the-contract-names-the-generator-and-the-client-refuses-to-start-without-it)
+
 
 The contract doesn't manage the roles of the database.[^POS-34378] It can refer to one, for example in a policy that says which rows this role may read.[^POS-34378] Prisma ORM then checks that the role exists, but never creates a role or grants it privileges.[^POS-34087][^POS-34378] It could also be taken for a catalogue that says which data a company has and who is responsible for it, or for a way to combine the databases of several tenants into one. It is neither.[^POS-91822][^POS-27232]
 
@@ -248,7 +247,7 @@ model Customer {
 `extension` is a kind of entry that only the PostgreSQL target has. Because of it, a migration can install PostGIS before it adds the column.[^POS-94466] It is no capability, and neither are the types that an extension brings, because their codecs come with them.[^POS-39994][^POS-58086]
 
 [^POS-94466]: **POS-94466.** A migration must install the PostgreSQL extensions that the contract declares before it creates the tables and columns that use their types. *Applies to:* PostgreSQL.
-[^POS-58086]: **POS-58086.** Neither an adapter nor an extension may declare capabilities. *Applies to:* Every adapter and every extension. What an extension brings is there as soon as the team has added it. *Why:* [The contents of contract.json](data-contract/contract-json.md#the-prefix-of-a-capability-says-whether-the-database-or-the-connection-must-provide-it), [Capabilities](databases/capabilities.md#the-target-descriptor-declares-the-capabilities-of-a-database-and-the-driver-those-of-a-connection), [Extensions](extensions.md#an-extension-cant-replace-an-existing-type-or-function)
+
 
 In `contract.json`, such an entry stands beside the tables, under the name of its kind.[^POS-38239] The core of Prisma ORM treats it like a table, without knowing what it means, so nothing in the core has to change for it ([ADR 225](../../architecture%20docs/adrs/ADR%20225%20-%20Three-layer%20extensibility%20for%20pack-contributed%20entity%20kinds.md), [Extensions](extensions.md)).[^POS-67617][^POS-38239]
 
