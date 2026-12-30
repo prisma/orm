@@ -163,7 +163,7 @@ So in each of these cases, first count what the field holds, with `count` of `mo
 
 #### If the programs can't be stopped
 
-Declare the field `Bson` instead, and leave the values as they are. It reads every form as the driver's `Binary`, and a filter asks for each:
+Declare the field `Bson` instead, and leave the values as they are. It reads UUIDs and plain bytes as the driver's `Binary`, and a filter asks for each:
 
 ```ts
 import { UUID } from '@prisma/orm-mongo/bson';
@@ -175,9 +175,9 @@ const forms = [uuid, uuid.buffer].map((form) => new MongoParamRef(form)); // a U
 await db.orm.users.where(MongoFieldFilter.in('deviceId', forms)).first();
 ```
 
-This, and what follows, is for UUIDs and plain bytes in the usual byte order. If an older driver wrote some of the values, so that `count` of `mongo-uuids.mjs` shows subtype 3, or if they are in that driver's order, both filters and writes differ: follow "Leave the field as it is" in the instructions of that script instead.
+This is for UUIDs and plain bytes in the usual byte order. If the field also holds text, it reads that as a string, and the filter needs the text too: `[uuid, uuid.buffer, uuid.toString()]`. That finds only lower-case text with hyphens, as `uuid()` of Prisma 6 writes it. It doesn't find another spelling, such as upper case or without hyphens, and gives no error, so add each spelling that the field holds. If an older driver wrote some of the values, so that `count` of `mongo-uuids.mjs` shows subtype 3, or if they are in that driver's order, both filters and writes differ: follow "Leave the field as it is" in the instructions of that script instead.
 
-Write `uuid`, so that other programs find it, but plain bytes, `uuid.buffer`, as long as an old version of your application with a `Bytes` field runs. A unique index takes the two forms for two values, so look for both before you insert. An `include` finds only documents that hold the same form on both sides. An `_id` can't be `Bson`: read documents with such an `_id` with `db.raw`.
+Write `uuid`, so that other programs find it, but plain bytes, `uuid.buffer`, as long as an old version of your application with a `Bytes` field runs, or text if its field is a `String`. A unique index takes each form for a value of its own, so look for all of them before you insert. An `include` finds only documents that hold the same form on both sides. An `_id` can't be `Bson`: read documents with such an `_id` with `db.raw`.
 
 ### Values through the Mongo ORM
 

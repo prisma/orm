@@ -42,7 +42,7 @@ Subtype 0 read in the usual byte order: 35 of 35 have a valid UUID version and v
 
 Run it for every `Bytes` field, and for every field related to it, on both sides. An `include` finds nothing when one side holds plain bytes and the other UUIDs, so related fields change together, or not at all.
 
-A filter gives no error either: a `Bytes` field doesn't find a stored UUID, and a `Uuid` field doesn't find plain bytes, so an `upsert` inserts a second document.
+A filter for an equal value gives no error either: a `Bytes` field doesn't find a stored UUID, and a `Uuid` field doesn't find plain bytes, so an `upsert` inserts a second document. A filter such as `$ne` can match them, and then reading the document fails.
 
 If the contract comes from `prisma6Schema(...)`, go to "The contract comes from a Prisma 6 schema". Otherwise, what the field and all its related fields hold decides:
 
@@ -100,7 +100,7 @@ It exits with 1 and says why. Values that are no UUID, such as other text, stay 
 
 ### Leave the field as it is
 
-This is for values that are no UUIDs, for programs that can't be stopped, and for a byte order that nobody knows. Declare the field `Bson`, emit and migrate. It reads every subtype as the driver's `Binary`, and writes it back unchanged. Code that used the `Uint8Array` now calls `.value()` on it.
+This is for values that are no UUIDs, for programs that can't be stopped, and for a byte order that nobody knows. Declare the field `Bson`, emit and migrate. It reads binary data of every subtype as the driver's `Binary`, and writes it back unchanged. Code that used the `Uint8Array` now calls `.value()` on it. Text stays a string.
 
 Deploy a version whose filters ask for every form that `count` shows. It still writes plain bytes, because an old version that is still running finds nothing else:
 
@@ -121,10 +121,12 @@ That is for the usual byte order. What an older driver wrote, and copies of it, 
 ```ts
 const bytes = Buffer.from(uuid.buffer); // a copy, in the order of C#
 for (const [start, end] of [[0, 4], [4, 6], [6, 8]]) bytes.subarray(start, end).reverse();
-const forms = [new Binary(bytes, 3), bytes];
+const forms = [uuid, new Binary(bytes, 3), bytes]; // subtypes 4 and 3, and plain bytes
 ```
 
 For Java, reverse `[0, 8]` and `[8, 16]`. Without knowing the order, you can't look up a document by the text of its UUID, only by bytes read from a stored value.
+
+If `count` shows text, add it to `forms` in each spelling that the field holds: `uuid.toString()` finds only lower-case text with hyphens.
 
 - **If another program looks for UUIDs,** it doesn't find the documents with plain bytes. Once no old version runs, write the form that it looks for: `uuid`, or `new Binary(bytes, 3)` if it uses the order of an older driver. Before that, make sure that `forms` in your own filters has that form, too.
 - **A unique index** takes each form for a value of its own. Look for every form that `count` shows, and the one you write, before you insert.
@@ -157,7 +159,7 @@ const write = db.raw.collection('User').updateOne({ name: 'Ada' }, { $set: { dev
 await runtime.execute(write.build());
 ```
 
-A model whose `Bytes` `@id` holds UUIDs can't be used through the ORM: a read refuses the id, also in an `include`, and a filter by it finds nothing, so an `upsert` inserts a second document. Keep that model on Prisma 6 until the move, or use `db.raw`.
+A model whose `Bytes` `@id` holds UUIDs can't be used through the ORM: a read refuses the id, also in an `include`, and a filter for an equal id finds nothing, so an `upsert` inserts a second document. Keep that model on Prisma 6 until the move, or use `db.raw`.
 
 When the project moves to a Prisma 8 schema, follow the steps above from `count` on.
 
