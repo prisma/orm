@@ -16,6 +16,7 @@ import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import {
   type Advice,
   adviceOfSteps,
+  choice,
   FLAGS,
   goAroundSteps,
   SIGN_FLAGS,
@@ -81,6 +82,34 @@ function under(condition: string, steps: readonly NextAction[]): readonly NextAc
 /** `first`, the step about an earlier stop, and then `steps` under `condition`, that there was no such stop. */
 function adviceAfter(first: NextAction, condition: string, steps: readonly NextAction[]): Advice {
   return adviceOfSteps([first, ...under(condition, steps)]);
+}
+
+/**
+ * What a stop says when the run found out only afterwards, while it recorded migrations, that another command had moved the signature. The stop's own text can say to run the command again, which must wait for the other command, so `lead` comes before it, and the steps are the stop's own, under that condition, and those about the other command.
+ */
+export function stopBesideOtherCommand(
+  message: string,
+  { fix, nextActions }: Partial<Advice>,
+  { foundAfterStop }: Readonly<ApplyProgress>,
+): { readonly lead: string; readonly advice: Advice } | undefined {
+  if (foundAfterStop?.of !== 'signature') return undefined;
+  const own = nextActions ?? (fix === undefined ? [] : [choice(fix.replace(/\.$/, ''))]);
+  return {
+    lead: 'Another command changed this database at the same time. If that one stopped with an error, first do what its error says. Run the command again only once it has ended.',
+    advice: adviceOfSteps([
+      ...(own.length === 0
+        ? [
+            choice(
+              `Once the other command has ended, and what its error says is done if it stopped with one, fix what stopped this run: ${message.replace(/\.$/, '')}`,
+            ),
+          ]
+        : under(
+            'Only once the other command has ended, what its error says is done if it stopped with one, and the schema and the data are as they should be',
+            own,
+          )),
+      ...(foundAfterStop.nextActions ?? []),
+    ]),
+  };
 }
 
 /** Whether the run began on a database without a signature, and has recorded a migration or changed the database since. `db sign` would then pass over the data changes that are left. */

@@ -60,7 +60,7 @@ function matchDatabaseAdvice(changeContract: string, context: DbInitFailureConte
     ...(canInferContract
       ? [
           runCommandAction(
-            `To see what the database has, write a contract from it to ${inferredFile}, and copy from there what your contract source needs to match`,
+            `To see what the database has, write a contract from it to ${inferredFile}, copy from there what your contract source needs to match, and delete ${inferredFile} before you emit the contract`,
             cliCommand(invocation, 'contract infer', ['--output', inferredFile]),
           ),
         ]

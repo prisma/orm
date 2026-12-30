@@ -72,7 +72,7 @@ describe('dbInitPlanningFailedError', () => {
       {
         kind: 'run-command',
         label:
-          'To see what the database has, write a contract from it to database-contract.psl, and copy from there what your contract source needs to match',
+          'To see what the database has, write a contract from it to database-contract.psl, copy from there what your contract source needs to match, and delete database-contract.psl before you emit the contract',
         command: '{bin} contract infer --output database-contract.psl',
       },
       ...emitAndRerun,
