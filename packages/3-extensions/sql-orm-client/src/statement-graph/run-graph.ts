@@ -43,7 +43,7 @@ export function queryGraph<Row>(
 ): AsyncIterableResult<Row> {
   graph.removeUnreadFinds();
   returnCallerColumns(graph, callerRows);
-  const entries = graph.entriesWithoutAddingStates();
+  const entries = graph.currentEntries();
   const statementEntry = entryOfOnlyStatement(entries);
   if (statementEntry === undefined || statementEntry.id !== graph.result) {
     return new AsyncIterableResult(rowsOfAllNodes<Row>(graph, ctx, callerRows));
@@ -99,7 +99,7 @@ async function runAllNodes<Row>(
   ctx: Context,
   callerRows: DescribeCollectionRowsOptions | undefined,
 ): Promise<Outcome<Row>> {
-  const entries = graph.entriesWithoutAddingStates();
+  const entries = graph.currentEntries();
   checkNodes(graph, entries, ctx);
   const { runtime } = ctx;
   const check = entries.find(({ node }) => node instanceof WrittenRowCheck)?.node;
@@ -127,12 +127,12 @@ async function runNodesInOrder<Row>(
   let rows: readonly Row[] = [];
   let count = 0;
   const [first] = entries;
-  const statesLeftOut = first?.statesLeftOut
+  const { statesBefore, statesAfter } = first?.statesLeftOut
     ? graph.countStatesLeftOut(first)
-    : { positionsBefore: 0, positionsAfter: 0 };
+    : { statesBefore: 0, statesAfter: 0 };
 
   // Running a `State` node does nothing, but awaiting it lets other calls run for some turns of the microtask queue. Each await of `rowsResult([])`, before and after the write, stands for one that was left out. Without them the write would be sent before the statements of calls that started earlier, for example in one Promise.all, and it would end sooner than they do.
-  for (let state = 0; state < statesLeftOut.positionsBefore; state++) await rowsResult([]);
+  for (let state = 0; state < statesBefore; state++) await rowsResult([]);
   for (const entry of entries) {
     const { id, node } = entry;
     const executed = await node.execute(outputsOf(entry, collected), run);
@@ -146,7 +146,7 @@ async function runNodesInOrder<Row>(
       rows = await shapeRows<Row>(graph, id, rowsResult(storageRows), callerRows).toArray();
     }
   }
-  for (let state = 0; state < statesLeftOut.positionsAfter; state++) await rowsResult([]);
+  for (let state = 0; state < statesAfter; state++) await rowsResult([]);
 
   return { rows, count };
 }

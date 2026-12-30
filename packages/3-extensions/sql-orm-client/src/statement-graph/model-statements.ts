@@ -101,7 +101,7 @@ export function addInsert(
     owner,
     junction,
   );
-  return graph.addInsertOrUpdate(inserted, {
+  return graph.addInsert(inserted, {
     payload: keys.map(({ from, columns }) => new PayloadData(from, columns)),
     requires: [...requires],
   });
@@ -163,7 +163,7 @@ export function updateRows(
     link,
     payload: payloads.map(({ from, columns }) => new PayloadData(from, columns)),
   };
-  const updated = graph.addInsertOrUpdate(update, inputs);
+  const updated = graph.addUpdate(update, inputs);
   afterWrite?.(updated);
   return readBackRows(b, model, updated, { returns, shape, by: 'filter', owner });
 }

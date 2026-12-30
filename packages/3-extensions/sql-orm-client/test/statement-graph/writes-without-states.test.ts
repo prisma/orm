@@ -5,7 +5,7 @@ import { type Entry, Graph } from '../../src/statement-graph/graph';
 import { State } from '../../src/statement-graph/state';
 import { createCollectionFor } from '../collection-fixtures';
 import { getTestContract, statedCapabilities, withCapabilities } from '../helpers';
-import { addInsertOrUpdateWithStates } from './add-insert-or-update-with-states';
+import { addWithStates } from './add-with-states';
 
 const capabilitiesOf = {
   ...statedCapabilities,
@@ -15,12 +15,12 @@ const capabilitiesOf = {
   ),
 };
 
-type Contracts = keyof typeof capabilitiesOf;
+type CapabilitySetName = keyof typeof capabilitiesOf;
 
 const ada = { id: 1, name: 'Ada', email: 'ada@example.com' };
 const row = { ...ada, invited_by_id: null, address: null };
 
-function usersWithRuntime(capabilities: Contracts) {
+function usersWithRuntime(capabilities: CapabilitySetName) {
   const contract: Contract<SqlStorage> = withCapabilities(getTestContract(), [
     ...capabilitiesOf[capabilities],
     'conn.interactiveTransactions',
@@ -33,21 +33,19 @@ function usersWithRuntime(capabilities: Contracts) {
   return { collection, runtime };
 }
 
-const usersOn = (capabilities: Contracts) => usersWithRuntime(capabilities).collection;
+const usersOn = (capabilities: CapabilitySetName) => usersWithRuntime(capabilities).collection;
 
 type Users = ReturnType<typeof usersOn>;
 
 /** The class names of the nodes, each time the runner asks a graph for them. `State` is among them unless the `State` nodes were left out. */
 async function namesOfNodesRunBy(
   call: (users: Users) => PromiseLike<unknown>,
-  capabilities: Contracts,
+  capabilities: CapabilitySetName,
 ) {
   const ran: string[][] = [];
-  const entriesWithoutAddingStates = Graph.prototype.entriesWithoutAddingStates;
-  vi.spyOn(Graph.prototype, 'entriesWithoutAddingStates').mockImplementation(function (
-    this: Graph,
-  ) {
-    const entries: readonly Entry[] = entriesWithoutAddingStates.call(this);
+  const currentEntries = Graph.prototype.currentEntries;
+  vi.spyOn(Graph.prototype, 'currentEntries').mockImplementation(function (this: Graph) {
+    const entries: readonly Entry[] = currentEntries.call(this);
     ran.push(entries.map(({ node }) => node.constructor.name));
     return entries;
   });
@@ -58,7 +56,7 @@ async function namesOfNodesRunBy(
 /** Tells in which turn of the microtask queue each statement of a call is sent, and in which one the call ends. */
 async function turnsOfSendsAndEnd(
   call: (users: Users) => PromiseLike<unknown>,
-  capabilities: Contracts,
+  capabilities: CapabilitySetName,
 ) {
   const { collection, runtime } = usersWithRuntime(capabilities);
   const turns: string[] = [];
@@ -82,7 +80,7 @@ async function turnsOfSendsAndEnd(
 
 afterEach(() => vi.restoreAllMocks());
 
-/** When some code makes a graph add `State` nodes that nobody needs, a call stays correct and only costs more. The comparison in `skipped-steps-cases.ts` notices it only when no case of an operation runs without them any more. */
+/** When some code makes a graph add `State` nodes that nobody needs, a call stays correct and only costs more. `skipped-steps-cases.ts` misses this as long as one case of an operation still leaves its `State` nodes out, so these tests look at each call by itself. */
 describe('the State nodes of a write', () => {
   it.each<[string, string, (users: Users) => PromiseLike<unknown>]>([
     ['create()', 'Insert', (users) => users.create(ada)],
@@ -104,7 +102,7 @@ describe('the State nodes of a write', () => {
     expect(await namesOfNodesRunBy(call, 'returning')).toEqual([[node]]);
   });
 
-  it.each<[string, Contracts, (users: Users) => PromiseLike<unknown>]>([
+  it.each<[string, CapabilitySetName, (users: Users) => PromiseLike<unknown>]>([
     ['create() with include', 'returning', (users) => users.include('posts').create(ada)],
     ['create() on a filtered collection', 'returning', (users) => users.where(ada).create(ada)],
     [
@@ -146,7 +144,8 @@ describe('the turn in which a write sends its statements and ends', () => {
     ['deleteAndCount()', (users) => byName(users).deleteAndCount()],
   ])('is the same whether State nodes are left out or not: %s', async (name, call) => {
     const turns = await turnsOfSendsAndEnd(call, 'withoutDefaultInInsert');
-    vi.spyOn(Graph.prototype, 'addInsertOrUpdate').mockImplementation(addInsertOrUpdateWithStates);
+    vi.spyOn(Graph.prototype, 'addInsert').mockImplementation(addWithStates);
+    vi.spyOn(Graph.prototype, 'addUpdate').mockImplementation(addWithStates);
 
     expect(turns).toEqual(await turnsOfSendsAndEnd(call, 'withoutDefaultInInsert'));
     expect(turns).toHaveLength(name.endsWith('different fields') ? 3 : 2);

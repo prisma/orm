@@ -19,7 +19,7 @@ import { StatementNode } from '../../src/statement-graph/statement-node';
 import { UnionAll } from '../../src/statement-graph/union-all';
 import { Update } from '../../src/statement-graph/update';
 import { getTestContract } from '../helpers';
-import { addInsertOrUpdateWithStates } from './add-insert-or-update-with-states';
+import { addWithStates } from './add-with-states';
 import { cascadeContract } from './cascade-contract';
 import { printGraph } from './print-graph';
 import {
@@ -46,8 +46,9 @@ const posts = { namespaceId: 'public', tableName: 'posts' };
 const users = { namespaceId: 'public', tableName: 'users' };
 
 type Add = (graph: Graph, node: Insert | Update) => NodeId;
-const leavingStatesOut: Add = (graph, node) => graph.addInsertOrUpdate(node, {});
-const withStates: Add = (graph, node) => addInsertOrUpdateWithStates.call(graph, node, {});
+const leavingStatesOut: Add = (graph, node) =>
+  node instanceof Insert ? graph.addInsert(node, {}) : graph.addUpdate(node, {});
+const withStates: Add = (graph, node) => addWithStates.call(graph, node, {});
 const graphOf = (
   add: Add,
   node: Insert | Update,
@@ -149,7 +150,7 @@ describe('Graph', () => {
     });
   });
 
-  describe('addInsertOrUpdate', () => {
+  describe('addInsert and addUpdate', () => {
     it.each<[string, Contract<SqlStorage>, () => Insert | Update]>([
       ['an insert', getTestContract(), insertUser],
       ['an update', getTestContract(), () => updateUsers({ email: 'a' })],
@@ -160,15 +161,15 @@ describe('Graph', () => {
         const left = graphOf(leavingStatesOut, node(), contract);
         const full = graphOf(withStates, node(), contract);
 
-        expect(
-          left.graph.entriesWithoutAddingStates().map(({ statesLeftOut }) => statesLeftOut),
-        ).toEqual([true]);
-        expect(full.graph.entriesWithoutAddingStates()).toEqual(full.graph.entries());
+        expect(left.graph.currentEntries().map(({ statesLeftOut }) => statesLeftOut)).toEqual([
+          true,
+        ]);
+        expect(full.graph.currentEntries()).toEqual(full.graph.entries());
         expect(left.id).toBe(full.id);
         expect(printGraph(left.graph, { state: true })).toBe(
           printGraph(full.graph, { state: true }),
         );
-        expect(left.graph.entriesWithoutAddingStates()).toEqual(left.graph.entries());
+        expect(left.graph.currentEntries()).toEqual(left.graph.entries());
       },
     );
 
@@ -187,19 +188,19 @@ describe('Graph', () => {
         const graph = newGraph();
         addWithState(graph, findUsers());
         add(graph, updateUsers({ email: 'a' }));
-        return graph.entriesWithoutAddingStates();
+        return graph.currentEntries();
       });
 
       expect(left).toEqual(full);
     });
   });
 
-  describe('isLastWriteTo', () => {
+  describe('isLastToChange', () => {
     it('is true for the table that a write names and for those a foreign key changes with it, and for no other', () => {
       const asked = (add: Add) =>
         ['Org', 'Team', 'Member'].map((tableName) => {
           const { graph, id } = graphOf(add, updateOrg(), cascadeContract);
-          return graph.isLastWriteTo(id, { namespaceId: 'public', tableName });
+          return graph.isLastToChange(id, { namespaceId: 'public', tableName });
         });
 
       expect(asked(leavingStatesOut)).toEqual([true, true, false]);

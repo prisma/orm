@@ -34,7 +34,6 @@ function setup() {
 
 const post = (id: number) => ({ id, title: 'Hello', userId: 1, views: 0 });
 
-/** Calls that send one statement, by what they return. */
 const callsWithOneStatement: Record<
   'one record' | 'a list' | 'a count',
   Record<string, (tx: Pick<Db, 'orm'>, id: number) => Promise<unknown>>
@@ -65,7 +64,7 @@ const callsWithOneStatement: Record<
   },
 };
 
-/** We promise nobody this order. But when it changes, an application that starts two calls at once can store or read something else than before. */
+/** Our documentation does not promise in which order calls that start together send their statements. But when that changes, an application that starts two calls at once can store or read something else than before. */
 describe('calls that start together in a transaction', () => {
   const calls = Object.values(callsWithOneStatement).flatMap((callsOfKind, turn) =>
     Object.entries(callsOfKind).map(([name, start]) => ({ name, turn, start })),

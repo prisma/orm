@@ -27,15 +27,18 @@ import {
   statedCapabilities,
   withCapabilities,
 } from '../helpers';
-import { addInsertOrUpdateWithStates } from './add-insert-or-update-with-states';
+import { addWithStates } from './add-with-states';
 import { route } from './skipped-steps-switch';
 
-const { addInsertOrUpdate, entriesWithoutAddingStates } = Graph.prototype;
-vi.spyOn(Graph.prototype, 'addInsertOrUpdate').mockImplementation(function (this: Graph, ...args) {
-  return (route.full ? addInsertOrUpdateWithStates : addInsertOrUpdate).apply(this, args);
+const { addInsert, addUpdate, currentEntries } = Graph.prototype;
+vi.spyOn(Graph.prototype, 'addInsert').mockImplementation(function (this: Graph, ...args) {
+  return (route.full ? addWithStates : addInsert).apply(this, args);
 });
-vi.spyOn(Graph.prototype, 'entriesWithoutAddingStates').mockImplementation(function (this: Graph) {
-  const entries = entriesWithoutAddingStates.call(this);
+vi.spyOn(Graph.prototype, 'addUpdate').mockImplementation(function (this: Graph, ...args) {
+  return (route.full ? addWithStates : addUpdate).apply(this, args);
+});
+vi.spyOn(Graph.prototype, 'currentEntries').mockImplementation(function (this: Graph) {
+  const entries = currentEntries.call(this);
   if (entries.some(({ statesLeftOut }) => statesLeftOut)) route.ranWithoutStates = true;
   return entries;
 });
@@ -431,7 +434,7 @@ const capabilitySets = {
   'no RETURNING': statedCapabilities.withoutReturning,
 };
 
-/** Plans and runs every case twice, once as in production and once with `route.full`, where no step and no `State` node is left out, and expects the same from both. Returns the steps that were left out in production, whether some case left none out, and whether some case ran a write whose `State` nodes were left out. */
+/** Plans and runs every case twice, once as in production and once with `route.full`, where no step and no `State` node is left out, and expects the same from both. From the runs as in production it returns `skipped`, the steps that were left out, `builtInFull`, whether at least one case left out no step, and `ranWithoutStates`, whether at least one case ran a write without its `State` nodes. */
 export async function compareRoutes(
   calls: (subject: Subject) => readonly Call[],
   capabilities: keyof typeof capabilitySets,
@@ -467,7 +470,9 @@ export async function compareRoutes(
           route.ranWithoutStates = false;
           const full = await outcomeOf(call, chain);
           if (route.ranWithoutStates)
-            expect.fail(`${name}; call ${index}: with route.full, State nodes were left out`);
+            expect.fail(
+              `${name}; call ${index}: the graph left State nodes out although route.full is set, so the two runs may be the same and prove nothing`,
+            );
           if (!isDeepStrictEqual(skipping, full)) {
             const label = `${name}; call ${index}; ${found ? 'a row' : 'no row'}`;
             expect(skipping, label).toStrictEqual(full);

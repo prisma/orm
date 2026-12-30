@@ -17,7 +17,7 @@ import { Update } from './update';
 
 export type Write = Insert | Update | Delete;
 
-/** A read of the rows that `write` wrote to `table`, found by the values that the write has for `columns`. */
+/** A read of the rows that `write` wrote to `table`. It finds them by the values that `columns` have in the written rows. */
 export interface ReadOfWrittenRows {
   readonly table: TableSource;
   readonly columns: readonly ColumnMapping[];
@@ -29,7 +29,7 @@ export interface ReadOfWrittenRows {
  *
  * With `RETURNING` the write reports those rows itself, so the read-back is not needed. A read-back that loads includes stays, since `RETURNING` cannot load related rows.
  *
- * No builder reaches this rule: each asks `writeThatCanReturn` first and leaves such a read-back out. The rule is for a builder that adds one without asking, and for `skipped-steps-cases.ts` in the tests, which plans every write with its read-back built and compares.
+ * No builder reaches this rule: each asks `lastWriteOfRowsReadByKey` first and leaves such a read-back out. The rule is for a builder that adds one without asking, and for `skipped-steps-cases.ts` in the tests, which runs every write with and without building its read-back, and expects the same from both.
  */
 export function readBackRule(contract: Contract<SqlStorage>): Rule {
   return (graph, node, inputs) => {
@@ -64,14 +64,14 @@ export function readBackRule(contract: Contract<SqlStorage>): Rule {
   };
 }
 
-/** The write that can give the rows of `read` itself with `RETURNING`, or undefined when a later node can have changed them or the read is not by a unique key. Ask only when the contract requires `db.returning`: this does not check it. */
-export function writeThatCanReturn(
+/** The write that `read` names, or undefined when a later node can have changed its rows or the read is not by a unique key. The write can then give these rows itself, if the contract requires `db.returning`, which this does not check. */
+export function lastWriteOfRowsReadByKey(
   graph: Graph,
   contract: Contract<SqlStorage>,
   read: ReadOfWrittenRows,
 ): Write | undefined {
   const write = writeOfRowsReadByKey(graph, contract, read);
-  return write !== undefined && graph.isLastWriteTo(read.write, storageOf(read.table))
+  return write !== undefined && graph.isLastToChange(read.write, storageOf(read.table))
     ? write
     : undefined;
 }

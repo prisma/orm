@@ -14,7 +14,7 @@ export const stepsLeftOutBy: Record<string, readonly Step[]> = {
 };
 
 /** The operations of which some case runs a write whose `State` nodes were left out. */
-export const operationsWithoutStates = {
+export const operationsThatCanRunWithoutStates = {
   withReturning: [
     'create',
     'createAll',
@@ -23,6 +23,6 @@ export const operationsWithoutStates = {
     'updateAll',
     'updateAndCount',
   ],
-  /** Without `RETURNING`, a write that returns rows needs a second node, which reads them back. A table without a key has no read-back, so there the write is the single node. `updateFirst()` on such a table is refused. */
+  /** `create`, `createAll` and `updateAll` are here only because of tables without a key. For other tables, a second node reads the rows back. `updateFirst` is missing, because it is refused for a table without a key. */
   withoutReturning: ['create', 'createAll', 'createAndCount', 'updateAll', 'updateAndCount'],
 };

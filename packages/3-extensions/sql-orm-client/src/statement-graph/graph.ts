@@ -40,20 +40,12 @@ interface WriteWithoutStates {
   readonly tablesRead: readonly TableStorageCoordinate[];
 }
 
-/** The edges that an insert or an update can have, apart from those to `State` nodes. */
-export type InsertOrUpdateInputs = InputEdges<{
-  payload: PayloadData[];
-  filter: FilterData[];
-  link: JunctionFilterData[];
-  requires: Requires[];
-}>;
-
 /**
  * The nodes of one call of the ORM, and the edges between them. An edge says what a node needs from another one. The nodes run in the order in which they were added.
  *
- * Each version of a table is a `State` node. A statement has an edge from the version of every table it reads, and it reads every table in it, also the one it writes to. A write has an edge to each new version that it makes. By these edges a rule sees whether a write came in between two reads.
+ * Each version of a table is a `State` node. A statement has an edge from the current version of every table it names. The table it writes to counts as read, too. A write has an edge to each new version that it makes. By these edges a rule sees whether a write came in between two reads.
  *
- * Most writes are a single statement, for which nobody asks that. When the first node is an insert or an update, the graph therefore leaves its `State` nodes out. It adds them, in the positions kept free for them, as soon as another node is added or a method needs the edges.
+ * Most writes are a single statement, so no rule has to know whether another write came in between. When the first node is an insert or an update, the graph therefore leaves its `State` nodes out. It adds them, in the positions kept free for them, as soon as another node is added or a method needs the edges.
  */
 export class Graph {
   readonly #contract: Contract<SqlStorage>;
@@ -85,18 +77,30 @@ export class Graph {
     this.#result = this.#present(node);
   }
 
-  /**
-   * Adds an insert or an update. When it is the first node, its `State` nodes are left out for now. Otherwise it gets an edge from the current `State` of each table it reads.
-   *
-   * No rule runs for a first node: the rules look at the edges from other nodes, and it has none. A delete and an upsert are added with `add`, also when they come first.
-   */
-  addInsertOrUpdate(node: Insert | Update, inputs: InsertOrUpdateInputs): NodeId {
-    if (this.#nodes.length === 0 && edgesIn(inputs).length === 0) {
-      return this.#addWithoutStates(node);
-    }
-    return this.add<Slots>(node, { ...inputs, state: this.stateEdgesFor(node, inputs.link) });
+  /** Adds an insert. An upsert is an `Insert`, too, but it is added with `add`. */
+  addInsert(
+    node: Insert,
+    inputs: InputEdges<{ payload: PayloadData[]; requires: Requires[] }>,
+  ): NodeId {
+    return edgesIn(inputs).length === 0 && this.#nodes.length === 0
+      ? this.#addWithoutStates(node)
+      : this.add(node, { ...inputs, state: this.stateEdgesFor(node) });
   }
 
+  addUpdate(
+    node: Update,
+    inputs: InputEdges<{
+      payload: PayloadData[];
+      filter: FilterData[];
+      link: JunctionFilterData[];
+    }>,
+  ): NodeId {
+    return edgesIn(inputs).length === 0 && this.#nodes.length === 0
+      ? this.#addWithoutStates(node)
+      : this.add(node, { ...inputs, state: this.stateEdgesFor(node, inputs.link) });
+  }
+
+  /** Adds the first node of the graph. No rule runs for it: the rules look at the edges from other nodes, and it has none. */
   #addWithoutStates(node: Insert | Update): NodeId {
     const tablesRead = tablesReadBy(node.statements);
     for (const _table of tablesRead) this.#reservePosition();
@@ -105,7 +109,7 @@ export class Graph {
     return id;
   }
 
-  /** Adds the `State` nodes that `addInsertOrUpdate` left out. Does nothing when there are none. */
+  /** Adds the `State` nodes that `addInsert` or `addUpdate` left out. Does nothing when there are none. */
   #addStatesLeftOut(): void {
     const write = this.#writeWithoutStates;
     if (write === undefined) return;
@@ -114,12 +118,12 @@ export class Graph {
       const state = new State(table);
       const stateId = idAt(position);
       this.#nodes[position] = state;
-      this.#inputs[position] = inputsWithoutEdges(state);
+      this.#inputs[position] = emptyInputsFor(state);
       this.#states.set(tableKey(table), stateId);
       this.#connect(write.id, 'state', new StateEdge(stateId, table));
     });
     const node = this.#nodes[write.id];
-    if (node instanceof StatementNode) this.#addStatesWrittenBy(write.id, node);
+    if (node instanceof StatementNode) this.#addStatesChangedBy(write.id, node);
   }
 
   add<Inputs extends Slots>(node: Node<Inputs>, inputs: NoInfer<InputEdges<Inputs>>): NodeId {
@@ -189,7 +193,7 @@ export class Graph {
   }
 
   /** True when `id` can have changed the rows of `table`, also through a foreign key, and no later node can have changed them. */
-  isLastWriteTo(id: NodeId, table: TableStorageCoordinate): boolean {
+  isLastToChange(id: NodeId, table: TableStorageCoordinate): boolean {
     if (this.#writeWithoutStates?.id === id && this.#writesDirectlyTo(id, table)) return true;
     this.#addStatesLeftOut();
     const state = this.#states.get(tableKey(table));
@@ -245,7 +249,7 @@ export class Graph {
   }
 
   /** The same as {@link entries}, but `State` nodes that were left out stay out. The write they belong to is then the only entry. */
-  entriesWithoutAddingStates(): readonly Entry[] {
+  currentEntries(): readonly Entry[] {
     const id = this.#writeWithoutStates?.id;
     const node = id === undefined ? undefined : this.#nodes[id];
     return id === undefined || node === undefined
@@ -255,11 +259,11 @@ export class Graph {
 
   /** How many `State` nodes were left out before the write, one for each table it reads, and after it, one for each table it changes. Only for an entry with `statesLeftOut`. */
   countStatesLeftOut({ id, node }: Entry): {
-    readonly positionsBefore: number;
-    readonly positionsAfter: number;
+    readonly statesBefore: number;
+    readonly statesAfter: number;
   } {
     const statements = node instanceof StatementNode ? node.statements : [];
-    return { positionsBefore: id, positionsAfter: this.#tablesWrittenBy(statements).length };
+    return { statesBefore: id, statesAfter: this.#tablesWrittenBy(statements).length };
   }
 
   inputsOf(id: NodeId): Slots {
@@ -310,11 +314,11 @@ export class Graph {
 
   #addNode<Inputs extends Slots>(node: Node<Inputs>): NodeId<Inputs> {
     const id = this.#append(node);
-    if (node instanceof StatementNode) this.#addStatesWrittenBy(id, node);
+    if (node instanceof StatementNode) this.#addStatesChangedBy(id, node);
     return id;
   }
 
-  #addStatesWrittenBy(id: NodeId, node: StatementNode): void {
+  #addStatesChangedBy(id: NodeId, node: StatementNode): void {
     for (const table of this.#tablesWrittenBy(node.statements)) {
       const state = this.#append(new State(table));
       this.#connect(state, 'write', new StateEdge(id, table));
@@ -331,7 +335,7 @@ export class Graph {
   #append<Inputs extends Slots>(node: Node<Inputs>): NodeId<Inputs> {
     const id = idAt<Inputs>(this.#nodes.length);
     this.#nodes.push(node);
-    this.#inputs.push(inputsWithoutEdges(node));
+    this.#inputs.push(emptyInputsFor(node));
     this.#readers.push([]);
     return id;
   }
@@ -389,8 +393,7 @@ function edgesIn(slots: InputEdges<Slots>): readonly Edge<unknown>[] {
   return Object.values(slots).flatMap((slot) => slot ?? []);
 }
 
-/** The inputs of a node without edges: an empty list for each slot that takes a list, and nothing for a slot that takes one edge. */
-function inputsWithoutEdges<Inputs extends Slots>(node: Node<Inputs>): Record<string, Slot> {
+function emptyInputsFor<Inputs extends Slots>(node: Node<Inputs>): Record<string, Slot> {
   const inputs: Record<string, Slot> = {};
   for (const [name, kind] of Object.entries(node.slots)) {
     if (kind === 'list') inputs[name] = [];

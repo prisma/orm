@@ -15,7 +15,7 @@ import { Find } from '../../src/statement-graph/find';
 import { FindByKeys } from '../../src/statement-graph/find-by-keys';
 import { Graph } from '../../src/statement-graph/graph';
 import { Insert } from '../../src/statement-graph/insert';
-import { writeThatCanReturn } from '../../src/statement-graph/read-back-rule';
+import { lastWriteOfRowsReadByKey } from '../../src/statement-graph/read-back-rule';
 import { Requires } from '../../src/statement-graph/requires';
 import { Rows } from '../../src/statement-graph/rows';
 import { createCollectionFor } from '../collection-fixtures';
@@ -303,23 +303,23 @@ describe('the rules, on a contract without returning', () => {
   });
 });
 
-describe('writeThatCanReturn() for the first node of a graph', () => {
+describe('lastWriteOfRowsReadByKey() for the first node of a graph', () => {
   const posts = TableSource.named('posts', undefined, 'public');
   const users = TableSource.named('users', undefined, 'public');
   const graphWithOneInsert = () => {
     const graph = newGraph();
     const insert = new Insert([insertInto('users', [{ email: 'a' }])], insertOwner);
-    return { graph, write: graph.addInsertOrUpdate(insert, {}) };
+    return { graph, write: graph.addInsert(insert, {}) };
   };
 
   it.each([
     ['the rows it wrote, by their key', users, sameId, true],
     ['rows of another table', posts, sameId, false],
     ['rows by a column that is no key', users, sameName, false],
-  ])('answers for %s', (_name, table, columns, reports) => {
+  ])('answers for %s', (_name, table, columns, found) => {
     const { graph, write } = graphWithOneInsert();
     const read = { table, columns, write };
 
-    expect(writeThatCanReturn(graph, getTestContract(), read) !== undefined).toBe(reports);
+    expect(lastWriteOfRowsReadByKey(graph, getTestContract(), read) !== undefined).toBe(found);
   });
 });
