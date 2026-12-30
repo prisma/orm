@@ -2,7 +2,7 @@
   hash: "8f918fd2"
   entries: "POS-90894 dfc4ff7a"
 - heading: "The ORM client"
-  hash: "a295f010"
+  hash: "6c2945a1"
   entries: "POS-25954 87ca16b3, POS-39847 b831e353, POS-79202 16095106, POS-89531 53946ba2"
 - heading: "A read is one statement wherever the database can load related records in it"
   hash: "617f46ee"

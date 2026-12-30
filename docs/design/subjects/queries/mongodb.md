@@ -77,7 +77,7 @@ await db.orm.posts
 
 [^POS-53624]: **POS-53624.** The ORM client must refuse two operations for the same field in one update, and not combine them. *Applies to:* Updates with field operations in the ORM client on MongoDB.
 
-**An `upsert` that MongoDB refuses isn't sent again.** If several calls insert the same new document at once, MongoDB can refuse one of them because the key is taken. The error then reaches the application, which decides what to do ([ADR 359](../../../architecture%20docs/adrs/ADR%20359%20-%20The%20MongoDB%20ORM%20does%20not%20retry%20an%20upsert%20after%20a%20duplicate%20key.md)).[^POS-79672]
+**An `upsert` that MongoDB refuses because of a duplicate key isn't sent again.** If several calls insert the same new document at once, MongoDB can refuse one of them because the key is taken. The error then reaches the application, which decides what to do ([ADR 359](../../../architecture%20docs/adrs/ADR%20359%20-%20The%20MongoDB%20ORM%20does%20not%20retry%20an%20upsert%20after%20a%20duplicate%20key.md)).[^POS-79672]
 
 [^POS-79672]: **POS-79672.** The MongoDB ORM must not send an `upsert` again after a duplicate-key error: the error reaches the caller. *Applies to:* every `upsert` of the MongoDB ORM client. *Why:* [ADR 359](../../../architecture%20docs/adrs/ADR%20359%20-%20The%20MongoDB%20ORM%20does%20not%20retry%20an%20upsert%20after%20a%20duplicate%20key.md)
 

@@ -14,7 +14,7 @@
   hash: "526d05ed"
   entries: "POS-29041 7e76dca8, POS-50753 e4505693, POS-71475 26d77c8f, POS-76464 83463451, POS-96728 af29d336"
 - heading: "An update can add to a number or a list in the document itself"
-  hash: "42da299c"
+  hash: "ab37e2e2"
   entries: "POS-53624 da2f6a86, POS-79672 3cb3ace8, POS-81610 21a73632, POS-88626 3f64f18d, POS-88806 11eba760"
 - heading: "The query builder offers a call only if MongoDB can carry it out"
   hash: "ae021220"
