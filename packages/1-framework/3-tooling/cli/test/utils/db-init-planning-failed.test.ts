@@ -120,9 +120,9 @@ describe('dbInitPlanningFailedError', () => {
     });
   });
 
-  it("leaves out a planner's why for a conflict with the database, and keeps it for the others", () => {
-    const { why: _policy, ...refusedWithoutWhy } = refused('widening');
-    const { why: _migrationNew, ...cannotBePlannedWithoutWhy } = cannotBePlanned;
+  it("gives a conflict with the database a why of its own in place of the planner's, and keeps the others", () => {
+    const why =
+      '`db init` only adds what the database lacks, so the contract has to match what the database has.';
 
     const error = dbInitPlanningFailedError(
       [reservedName, refused('widening'), cannotBePlanned],
@@ -130,7 +130,7 @@ describe('dbInitPlanningFailedError', () => {
     );
 
     expect(error.meta).toEqual({
-      conflicts: [reservedName, refusedWithoutWhy, cannotBePlannedWithoutWhy],
+      conflicts: [reservedName, { ...refused('widening'), why }, { ...cannotBePlanned, why }],
     });
   });
 

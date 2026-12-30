@@ -274,7 +274,7 @@ describe('a failed schema check after apply', () => {
       );
 
       expect(dbInitError(failure).fix).toBe(
-        'Contract space "audit" comes with an extension, so a change to your own contract does not help. If the extension\'s contract conflicts with the database, or its migrations do more than add, install another version of the extension. Once another version of the extension of contract space "audit" is installed, emit the contract. Once the changed contract is emitted, run `db init` again.',
+        'Contract space "audit" comes with an extension, so a change to your own contract does not help. If the extension\'s contract conflicts with the database, or its migrations do more than add, install another version of the extension. If something else stopped it, such as a privilege that the role lacks, resolve that, and then run `db init` again. Once another version of the extension of contract space "audit" is installed, emit the contract. Once the changed contract is emitted, run `db init` again.',
       );
     });
 

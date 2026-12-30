@@ -268,16 +268,17 @@ function planMongoCalls(
   );
   const refusedValidators = refusedCalls.filter((call) => addedValidators.has(call));
   for (const call of refusedCalls) {
-    const wayOut =
-      call === refusedValidators.at(-1)
-        ? `. ${noValidatorText(refusedValidators.flatMap((refused) => addedValidators.get(refused) ?? []))}`
-        : '';
     conflicts.push({
       kind: 'MIGRATION.POLICY_VIOLATION',
-      summary: `${call.operationClass} operation disallowed: ${call.label}${wayOut}`,
+      summary: `${call.operationClass} operation disallowed: ${call.label}`,
       why: `Policy does not allow '${call.operationClass}' operations`,
       refusedOperationClass: call.operationClass,
     });
+  }
+  if (refusedValidators.length > 0) {
+    conflicts.push(
+      noValidatorConflict(refusedValidators.flatMap((call) => addedValidators.get(call) ?? [])),
+    );
   }
 
   if (conflicts.length > 0) {
@@ -287,13 +288,20 @@ function planMongoCalls(
   return { kind: 'success', calls: allCalls, warnings };
 }
 
-/** What a plan that may not add a validator, such as that of `db init`, says once about the collections that have none. */
-function noValidatorText(collections: readonly string[]): string {
-  const [named, theCollection] =
+/**
+ * What a plan that may not add a validator, such as that of `db init`, says once about the collections that have none. It is a conflict of its own because its way out is a change to the contract alone: `db init` keeps the `why` of such a conflict and gives it as a step.
+ */
+function noValidatorConflict(collections: readonly string[]): MongoPlannerConflict {
+  const names = quotedList(collections);
+  const [have, leave, onModels] =
     collections.length === 1
-      ? [`Collection ${quotedList(collections)} has`, 'the collection']
-      : [`Collections ${quotedList(collections)} have`, 'such a collection'];
-  return `${named} no validator, and a contract in Prisma's schema language always describes one, so it cannot be changed to match. A TypeScript contract can leave ${theCollection} as it is, with \`controlPolicy: 'tolerated'\` on a model stored in it. Declare on that model only the indexes that the collection has, because Prisma then creates neither a validator nor an index there.`;
+      ? [`Collection ${names} has`, `collection ${names}`, 'on a model stored in it']
+      : [`Collections ${names} have`, `collections ${names}`, 'on a model stored in each of them'];
+  return {
+    kind: 'MIGRATION.COLLECTION_WITHOUT_VALIDATOR',
+    summary: `${have} no validator, and a contract in Prisma's schema language always describes one, so such a contract cannot match`,
+    why: `To leave ${leave} without a validator, write the contract in TypeScript, with \`controlPolicy: 'tolerated'\` ${onModels}. Declare there only the indexes that the database has, because Prisma then creates neither a validator nor an index.`,
+  };
 }
 
 export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'> {

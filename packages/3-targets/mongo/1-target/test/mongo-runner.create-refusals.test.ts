@@ -116,18 +116,26 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
 
     expect([checked.assertNotOk(), unchecked.assertNotOk()].map(failureFields)).toEqual([
       {
-        code: 'MIGRATION.PRECHECK_FAILED',
+        code: 'MIGRATION.CONCURRENT_CHANGE',
         message:
           'Operation collection.orders.create stopped: orders already exists in the database',
         why: 'This command planned to create collection orders, because the database had none when it was read. Another program has created it since, or orders is a view, which Prisma does not read. Run the command again, which plans from what the database has now; operations that already ran are skipped. If it stops here again, map the model to another collection name in the contract source, and run contract emit first. The failed apply changed nothing.',
-        meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
+        meta: {
+          reason: 'collectionExists',
+          operationId: 'collection.orders.create',
+          databaseUnchanged: true,
+        },
       },
       {
-        code: 'MIGRATION.PRECHECK_FAILED',
+        code: 'MIGRATION.CONCURRENT_CHANGE',
         message:
           'Operation collection.orders.create stopped: orders already exists in the database',
         why: 'This command planned to create collection orders, because the database had none when it was read. Another program has created it since, or orders is a view, which Prisma does not read. Run the command again, which plans from what the database has now. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. If it stops here again, map the model to another collection name in the contract source, and run contract emit first. The failed apply changed nothing.',
-        meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
+        meta: {
+          reason: 'collectionExists',
+          operationId: 'collection.orders.create',
+          databaseUnchanged: true,
+        },
       },
     ]);
   });

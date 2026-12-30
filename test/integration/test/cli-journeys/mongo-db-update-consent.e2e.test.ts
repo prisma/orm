@@ -156,8 +156,12 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
     expect(init.exitCode).toBe(2);
     expect(engineError(init)).toMatchObject({
       code: 'MIGRATION.PLANNING_FAILED',
-      why: expect.stringContaining("`controlPolicy: 'tolerated'` on a model stored in it"),
+      why: expect.stringContaining('Collection "events" has no validator'),
       nextActions: [
+        {
+          kind: 'user-choice',
+          label: expect.stringContaining("`controlPolicy: 'tolerated'` on a model stored in it"),
+        },
         {
           kind: 'edit-file',
           label:

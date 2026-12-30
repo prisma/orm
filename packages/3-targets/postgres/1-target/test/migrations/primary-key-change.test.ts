@@ -439,7 +439,7 @@ describe('a primary key change the plan cannot make', () => {
           kind: 'MIGRATION.POLICY_VIOLATION',
           summary:
             'Primary key "user_pkey" on "public"."user" cannot change while foreign key "post_authorId_fkey" on "public"."post" references it, and the contract does not declare "public"."post".',
-          why: 'This plan allows only additive changes, as `prisma db init` does, so it cannot change a primary key. In the contract source, give "public"."user" the primary key it has in the database; then run `prisma contract emit`; then run the command again.',
+          why: 'This plan allows only additive changes, so it cannot change a primary key.',
           location: { entityKind: 'table', entityName: 'post', constraint: 'post_authorId_fkey' },
           refusedOperationClass: 'destructive',
         },
@@ -459,7 +459,7 @@ describe('a primary key change the plan cannot make', () => {
           kind: 'MIGRATION.POLICY_VIOLATION',
           summary:
             'Primary key "user_pkey" on "public"."user" cannot change while foreign key "post_authorId_fkey" on "public"."post" references it, and the contract leaves that foreign key out of "public"."post".',
-          why: 'This plan allows only additive changes, as `prisma db init` does, so it can neither drop that foreign key nor change a primary key. In the contract source, give "public"."user" the primary key it has in the database; then run `prisma contract emit`; then run the command again.',
+          why: 'This plan allows only additive changes, so it can neither drop that foreign key nor change a primary key.',
           location: { entityKind: 'table', entityName: 'post', constraint: 'post_authorId_fkey' },
           refusedOperationClass: 'widening',
         },

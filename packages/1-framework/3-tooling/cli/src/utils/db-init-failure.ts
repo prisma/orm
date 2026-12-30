@@ -97,10 +97,12 @@ function isDatabaseConflict(conflict: MigrationPlannerConflict): boolean {
   );
 }
 
-/** A conflict with the database without its `why`. A planner writes that text for every command that plans, so it can advise what `db init` does not: a migration, or a change to the database. The cause is in the `summary`. */
-function withoutPlannerAdvice(conflict: MigrationPlannerConflict): MigrationPlannerConflict {
-  const { why: _why, ...rest } = conflict;
-  return rest;
+const MATCH_THE_DATABASE =
+  '`db init` only adds what the database lacks, so the contract has to match what the database has.';
+
+/** A conflict with the database as `db init` reports it. A planner writes its `why` for every command that plans, so that text can advise what `db init` does not: a migration, or a change to the database. The cause is in the `summary`. */
+function withDbInitWhy(conflict: MigrationPlannerConflict): MigrationPlannerConflict {
+  return { ...conflict, why: MATCH_THE_DATABASE };
 }
 
 /** `db init`'s planning failure: when the contract conflicts with the database, it says to change the contract. */
@@ -114,7 +116,7 @@ export function dbInitPlanningFailedError(
   for (const { kind } of conflicts) plannerConflictCode(kind, context.targetId, 'refusal');
   const planningFailed = errorMigrationPlanningFailed({
     conflicts: conflicts.map((conflict) =>
-      isDatabaseConflict(conflict) ? withoutPlannerAdvice(conflict) : conflict,
+      isDatabaseConflict(conflict) ? withDbInitWhy(conflict) : conflict,
     ),
   });
   if (!conflicts.some(isDatabaseConflict)) {
@@ -142,6 +144,10 @@ function extensionSpaceAdvice(spaceId: string, invocation: CliInvocation): Runne
   return [
     chooseAction(
       `Contract space "${spaceId}" comes with an extension, so a change to your own contract does not help. If the extension's contract conflicts with the database, or its migrations do more than add, install another version of the extension`,
+    ),
+    runCommandAction(
+      'If something else stopped it, such as a privilege that the role lacks, resolve that, and then run `db init` again',
+      cliCommand(invocation, 'db init', invocation.rerunArgs ?? []),
     ),
     ...afterContractChange(
       invocation,

@@ -439,8 +439,17 @@ describe('MongoMigrationPlanner', () => {
       });
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
-      expect(result.conflicts.map(({ summary }) => summary)).toEqual([
-        "widening operation disallowed: Add validator on users. Collection \"users\" has no validator, and a contract in Prisma's schema language always describes one, so it cannot be changed to match. A TypeScript contract can leave the collection as it is, with `controlPolicy: 'tolerated'` on a model stored in it. Declare on that model only the indexes that the collection has, because Prisma then creates neither a validator nor an index there.",
+      expect(result.conflicts).toEqual([
+        expect.objectContaining({
+          summary: 'widening operation disallowed: Add validator on users',
+          refusedOperationClass: 'widening',
+        }),
+        {
+          kind: 'MIGRATION.COLLECTION_WITHOUT_VALIDATOR',
+          summary:
+            'Collection "users" has no validator, and a contract in Prisma\'s schema language always describes one, so such a contract cannot match',
+          why: 'To leave collection "users" without a validator, write the contract in TypeScript, with `controlPolicy: \'tolerated\'` on a model stored in it. Declare there only the indexes that the database has, because Prisma then creates neither a validator nor an index.',
+        },
       ]);
     });
 
@@ -469,10 +478,10 @@ describe('MongoMigrationPlanner', () => {
         kind: 'failure',
         conflicts: [
           { summary: 'widening operation disallowed: Add validator on posts' },
+          { summary: 'widening operation disallowed: Add validator on users' },
           {
-            summary: expect.stringMatching(
-              /^widening operation disallowed: Add validator on users\. Collections "posts" and "users" have no validator, /,
-            ),
+            kind: 'MIGRATION.COLLECTION_WITHOUT_VALIDATOR',
+            summary: expect.stringMatching(/^Collections "posts" and "users" have no validator, /),
           },
         ],
       });

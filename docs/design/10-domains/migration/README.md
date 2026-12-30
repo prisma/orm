@@ -191,7 +191,7 @@ The wrong advice would be to run `db update`, which would convert the column. Ad
 
 The advice never points to a command that would change or delete what is there. Somebody can still want the database to change, and [other commands](#mutating-a-live-database) do that, but it is a decision of its own, and `db init` doesn't suggest it.
 
-Judge every change to what `db init` does, or to what it says when it stops on a conflict, by these four points. When it stops for another reason, the error says itself what to do. Examples are a [change policy](../../glossary.md#change-policy) that permits only migrations, a server that lacks something the contract requires, and a conflict with an extension's contract, which the user can't change.
+Judge every change to what `db init` does, or to what it says when it stops on a conflict, by these four points. When it stops for another reason, the error says itself what to do. Examples are a [change policy](../../glossary.md#change-policy) that permits only migrations, a server that lacks something the contract requires, a name reserved for Prisma, whose advice is about the contract and can name a rename in the database, and a conflict with an extension's contract, which the user can't change.
 
 ##### Where `db init` doesn't keep the rule today
 
@@ -199,7 +199,8 @@ These don't fit it, so don't take them as examples:
 
 - On PostgreSQL and SQLite, a new required column of a simple type, such as text or a number, writes a temporary value into the rows that exist, for example an empty string. On PostgreSQL, `db init` also switches on row-level security for a table that exists, which can hide rows from a role that saw them. Whether `db init` should stop in both cases is open (TML-4616).
 - On SQLite, some additions rebuild the table, such as a new required column without a default. The rebuild loses the indexes and triggers that the contract doesn't declare, and `db init` doesn't say so. That is a defect (TML-4618). A column that only the database has is safe: `db init` then refuses the rebuild.
-- On PostgreSQL, one text still advises to change the database. When a column becomes `autoincrement()` and another table or sequence has the name that its new sequence would get, the description of the check that fails ends with "(rename that relation, or write this migration with migration new)". The description is part of the hash of every migration that has the check, so changing it would give those migrations another hash when their `migration.ts` runs again. The next actions of `db init` say to change the contract.
+- On PostgreSQL, the explanation of an extension in the wrong schema can advise to move it, with `db update` or by dropping it and creating it again. `db init` shows it when the check at its end fails, for example because the connecting role is named `prisma`, so that PostgreSQL creates an extension declared in `namespace unbound` in Prisma's own schema. `db verify` and `db update` need the same text, which gives the cause and the advice together. The next actions of `db init` say to change the contract.
+- On PostgreSQL, the description of a check still advises to change the database. When a column becomes `autoincrement()` and another table or sequence has the name that its new sequence would get, the description of the check that fails ends with "(rename that relation, or write this migration with migration new)". The description is part of the hash of every migration that has the check, so changing it would give those migrations another hash when their `migration.ts` runs again. The next actions of `db init` say to change the contract.
 
 ### Anti-patterns (rejected by name)
 

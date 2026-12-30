@@ -117,8 +117,11 @@ describe('a migration that creates a collection, run again', {
     await initSignature(from);
     const result = await runOperations([createMembers], from, to);
     expect(
-      result.ok ? undefined : { message: result.failure.message, why: result.failure.why },
+      result.ok
+        ? undefined
+        : { code: result.failure.code, message: result.failure.message, why: result.failure.why },
     ).toEqual({
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       message:
         'Operation collection.members.create stopped: members already exists in the database',
       why: 'This command planned to create collection members, because the database had none when it was read. Another program has created it since, or members is a view, which Prisma does not read. Run the command again, which plans from what the database has now; operations that already ran are skipped. If it stops here again, map the model to another collection name in the contract source, and run contract emit first. The failed apply changed nothing.',

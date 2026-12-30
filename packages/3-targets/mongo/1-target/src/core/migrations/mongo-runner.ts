@@ -635,11 +635,11 @@ function createTargetExistsRefusal(
   const source = sourceOf(migration);
   if (source === 'contract') {
     return runnerFailure(
-      'MIGRATION.PRECHECK_FAILED',
+      'MIGRATION.CONCURRENT_CHANGE',
       `Operation ${op.id} stopped: ${name} already exists in the database`,
       {
         why: `This command planned to create collection ${name}, because the database had none when it was read. Another program has created it since, or ${name} is a view, which Prisma does not read. ${rerunText('Run the command again, which plans from what the database has now', before)} If it stops here again, map the model to another collection name in the contract source, and run contract emit first.`,
-        meta: { operationId: op.id },
+        meta: { reason: 'collectionExists', operationId: op.id },
       },
     );
   }

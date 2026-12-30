@@ -160,14 +160,21 @@ describe('Journey: a unique index that the documents of a MongoDB collection do 
     expect(engineError(refused)).toMatchObject({
       code: 'MIGRATION.PLANNING_FAILED',
       why: summary,
-      meta: { conflicts: [{ kind: 'MIGRATION.POLICY_VIOLATION', summary }] },
+      meta: {
+        conflicts: [
+          {
+            kind: 'MIGRATION.POLICY_VIOLATION',
+            summary,
+            why: '`db init` only adds what the database lacks, so the contract has to match what the database has.',
+          },
+        ],
+      },
       nextActions: [
         { kind: 'edit-file', label: expect.stringContaining('the name of an index') },
         { kind: 'run-command', command: 'prisma-test contract emit' },
         { kind: 'run-command', command: 'prisma-test db init' },
       ],
     });
-    expect(engineError(refused)?.meta).not.toHaveProperty('conflicts.0.why');
     expect(refused.stdout).not.toMatch(/db update|migration (plan|new)/);
     expect(await indexNames()).toEqual(['_id_', 'by_code']);
 
