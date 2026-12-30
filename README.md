@@ -1,8 +1,8 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 19:00 UTC. You halted the work on 28 December. It goes on for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
+Updated 2026-12-30 19:03 UTC. You halted the work on 28 December. It goes on for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
 
-**[Needs you](#what-needs-you):** 0 pull requests to approve, and 5 other things.
+**[Needs you](#what-needs-you):** 0 pull requests to approve, and 6 other things.
 
 ## How far from GA
 
@@ -82,6 +82,7 @@ Nothing to approve.
 
 | What | When |
 | --- | --- |
+| **May [#31769](https://github.com/prisma/orm/pull/31769) make a small change in the framework folder?** About 15 lines in two files, so that `db migrate` reports nothing as applied when another replica has already done all of it. Without that, its output lists migrations that it never ran. I recommend yes | Now: the fix for the loss of rows on PostgreSQL needs it |
 | **May the halted pull requests go on?** Eight could: [#31620](https://github.com/prisma/orm/pull/31620), [#31625](https://github.com/prisma/orm/pull/31625), [#31633](https://github.com/prisma/orm/pull/31633), [#31641](https://github.com/prisma/orm/pull/31641), [#31651](https://github.com/prisma/orm/pull/31651), [#31655](https://github.com/prisma/orm/pull/31655), [#31657](https://github.com/prisma/orm/pull/31657) and [#31658](https://github.com/prisma/orm/pull/31658). The other seven wait for a pull request before them, or for your answer below. I recommend yes for all. They would go through review a few at a time, after the fix for the loss of documents. No new pull request starts | Now: nothing else moves these |
 | **Nested transactions on MongoDB.** [#31627](https://github.com/prisma/orm/pull/31627) said that there are none, and you rejected that. The session vader-75 discusses it with you in its own chat (workspace `mongo-transactions`) | Soon: [#31627](https://github.com/prisma/orm/pull/31627) and [#31643](https://github.com/prisma/orm/pull/31643) wait |
 | **A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it | Soon: it holds up each review |
