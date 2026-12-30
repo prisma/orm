@@ -367,7 +367,7 @@ class RowsWithResource<Resource, Row> implements QueueSkippableRowSource<Row> {
  * `close` is called once, when the reading has ended:
  * - `succeeded`: after the last row.
  * - `stopped`: the caller stopped, or a function that the caller passed to `mapRows` threw.
- * - `failed`: anything else failed, also closing the rows after such a stop, or the caller called `throw()`.
+ * - `failed`: anything else failed, also closing the rows after such a stop, or the caller called `throw()`. ADR 366 names one rare exception, for awaited rows of a `RowSource` outside the framework: `stopped`, although closing them failed.
  *
  * The caller gets the first error. When nothing failed before, that is the error of `close`.
  */
