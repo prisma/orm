@@ -42,7 +42,7 @@ Configured via the `contract:` property in `prisma.config.ts`.
 
 ### Extension
 
-A component, installed from an npm package, that adds features to Prisma 8 — new data types, database-specific operations, or custom behavior. For example, the pgvector extension adds vector search support. Extensions integrate across the full stack: they can extend the contract language, contribute types and operations, and provide runtime behavior. They declare no [capabilities](#capability).
+In the wide sense, every part of Prisma 8 that is built on its public interface: the support for each database, the ORM client and the query builders are extensions, too ([Purpose](purpose.md#what-this-project-is)). Usually, and everywhere below, the word has a narrower sense: a component, installed from an npm package, that adds features to Prisma 8 — new data types, database-specific operations, or custom behavior. For example, the pgvector extension adds vector search support. Extensions integrate across the full stack: they can extend the contract language, contribute types and operations, and provide runtime behavior. They declare no [capabilities](#capability).
 
 Most packages hold one extension; `@prisma/orm-postgres-contrib` holds one for each trusted PostgreSQL contrib module it supports, under its own entrypoints. A Prisma extension does not declare the PostgreSQL extension its types need. The application declares it in its own contract, for example `extension citext {}`, so the planner creates it in the schema the application chooses and `db sign` checks a database has it there.
 
@@ -56,7 +56,7 @@ At the framework level, middleware is defined by the `RuntimeMiddleware` interfa
 
 ### Activity
 
-One act the runtime's middleware observes: a statement sent to the database (`kind: 'statement'`), or a transaction from `transaction()` to its `commit()` or `rollback()` (`kind: 'transaction'`). An activity has an `id`, a `kind`, the `annotations` the user put on it, and may have a parent: a statement sent on an open transaction is that transaction's child. Every hook of one activity receives the same context, with `ctx.state(key)` for per-activity state. See ADR 271.
+One act the runtime's middleware observes: a statement sent to the database (`kind: 'statement'`), a transaction from `transaction()` to its `commit()` or `rollback()` (`kind: 'transaction'`), or an act that a client starts itself, such as a call of the ORM (`kind: 'orm-call'`; the kind of a client always contains a hyphen). An activity has an `id`, a `kind`, the `annotations` the user put on it, and may have a parent: a statement sent on an open transaction is that transaction's child, and what an ORM call does is beneath that call: its statements, or the transaction in which they run. Every hook of one activity receives the same context, with `ctx.state(key)` for per-activity state. See ADR 271.
 
 ### Lifecycle event
 
@@ -72,7 +72,7 @@ An activity is finalized when its effects are final, and `activityFinalized` rep
 
 ### Plan
 
-The compiled form of a query. Before anything touches the database, Prisma 8 compiles your query into a plan — the query payload, parameters, and metadata. Plans are inspectable, so you (or your tooling) can see exactly what will execute. Middleware operates on plans, not raw queries. Each family has its own plan type — `SqlQueryPlan` carries a SQL string and parameters; `MongoQueryPlan` carries a command (find, insert, update, delete, or aggregate pipeline).
+The compiled form of a query. Before anything touches the database, Prisma 8 compiles your query into a plan — the query payload, parameters, and metadata. Plans are inspectable, so you (or your tooling) can see exactly what will execute. Middleware operates on plans, not raw queries. A plan has two levels. The *query plan* is what a query surface builds. The runtime lowers it into the *execution plan*, which is what the driver sends. Each family has its own types for both: on SQL, `SqlQueryPlan` carries the query as a tree and `SqlExecutionPlan` the SQL text and its parameters. On MongoDB, `MongoQueryPlan` carries a typed command and `MongoExecutionPlan` the command in the form that is sent.
 
 ### Adapter
 
@@ -141,11 +141,11 @@ Framework components are composed into stacks via `create*Stack()` functions. Th
 
 ### Contract IR
 
-The in-memory intermediate representation of a contract, produced by authoring (PSL parsing or TypeScript builders) and consumed by the emitter. Contract IR contains models, fields, relations, storage mappings, and metadata — everything needed to generate the emitted artifacts. It is not the same as `contract.json`: the IR may include transient state (e.g., authoring metadata) that is stripped during emission, and `contract.json` includes derived fields (e.g., hashes) that are computed during emission.
+The [contract](#contract) in memory, as a tree of frozen class instances, while `contract.json` is the same contract on disk. It isn't a second representation with a content of its own: authoring produces it directly, validation and emission work on it, and reading `contract.json` back gives it again without loss. `contract.json` has no trace of the source from which it was made. What a target adds to its instances only for behavior at run time isn't written to the file. See [ADR 182](../architecture%20docs/adrs/ADR%20182%20-%20Unified%20contract%20representation.md).
 
 ### Emission
 
-The process of generating `contract.json` and `contract.d.ts` from a Contract IR. The emitter validates the IR, computes hashes, resolves type imports from the control stack, and writes the two output files. Emission is a control-plane concern — it runs at build time, not at runtime. The control plane orchestrates emission through `ControlFamilyInstance.emitContract()`.
+The process of generating `contract.json` and `contract.d.ts` from a Contract IR. The emitter validates the IR, computes hashes, resolves type imports from the control stack, and returns the texts of the two files. It reads and writes no files itself: its caller, such as the command line, does. Emission is a control-plane concern — it runs at build time, not at runtime. The control plane orchestrates emission through `ControlFamilyInstance.emitContract()`.
 
 ---
 
@@ -163,9 +163,7 @@ A data description with unique identity and a lifecycle. Models appear in the co
 
 An object defined entirely by its field values, with no separate identity. Two instances with the same values are interchangeable — an Address with the same street/city/state is the same Address regardless of which User it belongs to. This is the key distinction from models (entities), which have identity independent of their fields.
 
-Value objects are a future concept in the contract; currently they're represented as models with empty storage. A dedicated contract section would make the distinction explicit.
-
-> **Status:** Not yet implemented in the contract. Tracked as an open question.
+In the contract, a value object is an entity of the storage part, with a name of its own, because its fields are the keys that every row or document stores: a change to them changes the storage hash. A field refers to it by its full coordinate. It has no entry point for queries and no referential integrity. See [ADR 178](../architecture%20docs/adrs/ADR%20178%20-%20Value%20objects%20in%20the%20contract.md) and [ADR 309](../architecture%20docs/adrs/ADR%20309%20-%20Value%20objects%20are%20storage%20entities%2C%20and%20a%20discriminator%20column%20names%20a%20value%20set.md).
 
 ### Owner
 
@@ -318,7 +316,11 @@ Whether a change to a database may lose data or widen who can read or write rows
 
 ### Namespace
 
-A unique name that identifies an extension. Namespaces keep extensions from colliding with each other and with built-in features. You'll see them in PSL constructor expressions (`pgvector.Vector(...)`) and in the contract (`extensions.pgvector`).
+The word has two meanings.
+
+**In a contract,** a group of entities, such as models, tables or collections, with names of its own. It is part of the address of every entity, so `auth.User` and `public.User` are two distinct models. What a namespace is in the database differs by target: a schema on PostgreSQL, a database on MySQL and on MongoDB. See [ADR 221](../architecture%20docs/adrs/ADR%20221%20-%20Contract%20IR%20two%20planes%20with%20uniform%20entity%20coordinate%20and%20pack-contributed%20entity%20kinds.md).
+
+**Of an extension,** a unique name that identifies it. Namespaces keep extensions from colliding with each other and with built-in features. You'll see them in PSL constructor expressions (`pgvector.Vector(...)`) and in the contract (`extensions.pgvector`).
 
 ### Naming Mode
 

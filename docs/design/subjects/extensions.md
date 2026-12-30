@@ -9,11 +9,48 @@ x-belongs-to: /design/overview.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
 
-An *extension* is a package that adds something to Prisma ORM, such as the types and functions of pgvector. The core contains none of this ([ADR 112](../../architecture%20docs/adrs/ADR%20112%20-%20Target%20Extension%20Packs.md)).
+**In Prisma ORM, every part is an extension.** Support for each database, the ORM client and the query builders are extensions. They are built on the same public interface that any extension author uses. So this interface has to be good enough for the core team itself, and nothing that Prisma ships has an access that others lack ([Purpose](../purpose.md), [Principles](../principles.md#no-advantage-for-prismas-own-products)).
 
-- **An extension that installs tables brings a contract and migrations for them,** its *contract space*. Prisma applies these before the application's ([ADR 212](../../architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md)).
-- **The application can refer to an extension's tables, but not the other way round** ([ADR 226](../../architecture%20docs/adrs/ADR%20226%20-%20Cross-contract%20foreign-key%20references.md)).
-- **An extension can't replace a built-in operator.** If `eq` would give wrong results on its data type, it offers an operator under a name of its own ([ADR 214](../../architecture%20docs/adrs/ADR%20214%20-%20Extension%20operator%20surface%20namespaced%20replacement%20operators.md)).
+In this wide sense, a target, an adapter and a query builder are extensions, too. Their design stands in [Databases](databases.md) and [Queries](queries.md). This page uses the word in its narrower sense: an *extension*, also called an *extension pack*, is a package that an application adds to its config for what only some applications need, such as vector search. This section explains the design, which stands in full in [Ecosystem Extensions & Packs](../../architecture%20docs/subsystems/6.%20Ecosystem%20Extensions%20%26%20Packs.md).
+
+## The design
+
+Extensions are a disciplined way to add features of a domain without bloating the core, which contains nothing of them ([ADR 112](../../architecture%20docs/adrs/ADR%20112%20-%20Target%20Extension%20Packs.md)). An extension contributes data to the contract that is always the same, surfaces for queries that are type-safe, codecs for its values, and migrations of its own if it owns storage. The contract stays free of code and portable, and the extension supplies the code at the edges where it is needed.
+
+**What an extension can bring.** It has up to four parts, one for each phase, and any of them can be missing:
+
+| Part | Used when | Contributes |
+| --- | --- | --- |
+| Contract | The contract is written and emitted | Types, attributes and blocks, as pure data |
+| Queries | A query is built | Functions and operators, and how they become SQL, always in the same way and without side effects |
+| Runtime | A query runs | Codecs for parameters and results, and middleware |
+| Migration | A migration is planned and run | The contract and the migrations for its own storage |
+
+**What this is not for.** It doesn't define every possible feature of an extension. It ships no global registry service. And it doesn't allow arbitrary network access or cloning of repositories where a host runs an extension's code.
+
+### Principles
+
+- **The contract travels without code.** Whoever only reads it needs no package of an extension. A context that builds, renders or executes a feature needs the extension's code, and says clearly if it is missing.
+- **An extension is a plain object** that the config lists. Importing it has no side effects, and nothing is discovered or activated behind the user's back ([ADR 112](../../architecture%20docs/adrs/ADR%20112%20-%20Target%20Extension%20Packs.md)).
+- **An extension declares no capabilities.** A capability is a fact about a database or a connection, and the target or the driver knows it. What an extension brings exists if the extension is installed ([ADR 335](../../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
+- **An extension that owns storage is planned, run and verified like the application.** It has a contract space with the same planner, runner and verifier, and not a side channel that nobody sees. Running and verifying read only the user's repository, so they work where the package isn't installed. A new version shows in a pull request as a change that can be reviewed ([ADR 212](../../architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md)).
+- **An extension brings a contract space only for what it installs itself.** What the application decides, such as in which schema a PostgreSQL extension is created, stands in the application's contract ([ADR 312](../../architecture%20docs/adrs/ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity%2C%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md)). So do the models of a library whose tables depend on the application's configuration ([ADR 328](../../architecture%20docs/adrs/ADR%20328%20-%20A%20library%20integration%20uses%20only%20published%20entrypoints%20and%20its%20models%20live%20in%20the%20application%20contract.md)).
+- **References follow the dependencies.** The application can refer to tables of an extension, and never the other way round. A cycle is refused when the contracts are loaded. Several contracts may add to one namespace, but each model, enum and type has one owner, and two with one name are refused, with both contributors named. This shows a conflict of ownership while the contract is written, and not when a migration runs. The types of the two sides of a foreign key have to match: the author states them, and Prisma doesn't convert them ([ADR 226](../../architecture%20docs/adrs/ADR%20226%20-%20Cross-contract%20foreign-key%20references.md)).
+- **A relation to an extension's table can be declared, but not followed.** It is written like a relation to the application's own table, and gives the foreign key, with its referential actions. What a developer writes there explicitly, such as deleting rows along with a row of the extension, is permitted without a warning, because writing it is the decision. This is the rule everywhere in Prisma ORM: what somebody has chosen explicitly normally gets no warning. A query that tries to include related rows across contract spaces is a type error. Following such relations is put off until there is a model for queries across contract spaces ([ADR 226](../../architecture%20docs/adrs/ADR%20226%20-%20Cross-contract%20foreign-key%20references.md)).
+- **What depends on the user's schema is planned in the user's migration.** An extension that has to do something for each column that uses it, such as registering it for search, adds operations through its codec ([ADR 213](../../architecture%20docs/adrs/ADR%20213%20-%20Codec%20lifecycle%20hooks.md)).
+- **No feature flags in the core.** What isn't ready ships as a package below General Availability, or as a function whose name says so. There is one scale: Early Access, Preview, Release Candidate and Generally Available, and the version of a package or the name of a function shows the level. A capability has the level of the package that publishes it. An application gets such a feature only by installing or calling it ([ADR 330](../../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package%27s%20version%20and%20an%20API%27s%20name.md)).
+- **Extending isn't only for this repository.** A database, a tool or a library can be added by anyone. What makes this possible are packages in plain TypeScript, interfaces for adapters that stay stable, a documented schema for the contract, and a test kit with which an author can show that an adapter works ([ADR 026](../../architecture%20docs/adrs/ADR%20026%20-%20Conformance%20Kit%20Certification.md)). A community package is found by its name and keyword ([ADR 308](../../architecture%20docs/adrs/ADR%20308%20-%20Community%20packages%20are%20named%20prisma-orm-name.md)).
+
+### What an extension owes its users
+
+Extensions follow semantic versioning. They state with which versions of an adapter they work, offer a way off a feature that is deprecated, and break something only in a new major version. They are pure ES modules, also in what they depend on.
+
+An extension also has limits on what it may cost. Emitting a contract takes time in proportion to the schema, however much code the extensions contain. Rendering a query takes time in proportion to the query. And codecs stay within the small overhead that the [runtime](runtime-and-middleware.md) allows itself.
+
+## More rules
+
+- **Prisma changes the storage of extensions before the application's** ([ADR 212](../../architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md)).
+- **An extension can't replace a built-in operator.** If `eq` would give wrong results on its data type, it offers an operator under a name of its own ([ADR 214](../../architecture%20docs/adrs/ADR%20214%20-%20Extension%20operator%20surface%20namespaced%20replacement%20operators.md)). Two extensions can use one name for operators on different codecs, but not on the same one ([ADR 342](../../architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md)).
 
 <!-- recall:begin -->
 
