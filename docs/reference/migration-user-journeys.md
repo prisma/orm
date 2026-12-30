@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: "Migration user journeys"
-description: "Which commands does a user run, in which order, to start a project, change the contract, plan and review a migration, deploy it, promote a data change, adopt an existing database, or go back to an earlier contract? Each with the user's question and the tests that cover it. Two commands in it don't exist: `migration compile` and `migration plan --advance`."
+description: "Which commands does a user run, in which order, to start a project, change the contract, plan and review a migration, deploy it, promote a data change, adopt an existing database, or go back to an earlier contract? Each with the user's question and the tests that cover it."
 x-belongs-to: "/design/subjects/migrations.md"
 ---
 
@@ -21,7 +21,7 @@ The journeys are grouped by the user's *posture*, not by namespace:
 - **Adopting** — bringing pre-existing state into the migration graph
 - **Recovering** — undoing or reconciling history
 
-The CLI verb taxonomy ([namespacing rule](../design/10-domains/migration/README.md#namespacing-rule-subject-not-surface)) intentionally cuts across postures: a single posture pulls verbs from several namespaces. That is correct — the namespaces describe what a verb's *subject* is, not what the user's posture is.
+The CLI verb taxonomy ([namespacing rule](../design/subjects/migrations/commands.md#the-first-word-names-the-subject)) intentionally cuts across postures: a single posture pulls verbs from several namespaces. That is correct — the namespaces describe what a verb's *subject* is, not what the user's posture is.
 
 ---
 
@@ -53,7 +53,7 @@ contract emit
 db update               # off-graph reconciliation; rebuild from desired state
 ```
 
-`db update` is *not* the dev-DB equivalent of `migrate`. It does not produce a migration and does not walk the graph. It compares the live database with the contract and applies the difference, asking before any operation that would lose data, and against the configured URL outside CI it advances the `db` ref to record the contract the dev database now satisfies — the checkpoint `migration plan` chains from (see [ADR 218](../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)). That makes it the right verb during iteration (no junk migrations in the PR) and the wrong verb for a database that changes only through migrations, such as production (it leaves no migration behind).
+`db update` is *not* the dev-DB equivalent of `migrate`. It does not produce a migration and does not walk the graph. It compares the live database with the contract and applies the difference, asking before any operation that would lose data, and against the configured URL outside CI it advances the `db` ref to record the contract the dev database now satisfies — the checkpoint `migration plan` chains from (see [ADR 218](../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)). That makes it the right verb during iteration (no junk migrations in the PR) and the wrong verb where schema changes have to be controlled, as in production (nobody can review its operations beforehand).
 
 A rewind during iteration is also `db update --to <contract>` — same verb, parameterised by target.
 
@@ -66,18 +66,18 @@ A rewind during iteration is also `db update --to <contract>` — same verb, par
 
 ```bash
 # contract.json reflects the new desired state
-migration plan --advance <ref>  # diff the ref's contract against current,
-                                # scaffold the migration package,
-                                # advance the ref in one act
+migration plan --advance-ref <ref>  # diff the ref's contract against current,
+                                    # scaffold the migration package,
+                                    # advance the ref in one act
 # review the generated migration.ts, edit ops if needed
-migration compile               # lower migration.ts -> ops.json (if you edited)
+node migrations/app/<dir>/migration.ts  # write ops.json again (if you edited)
 ```
 
-This is the "freeze + promise" verb: producing the migration package and writing the ref pointer are one act, committed in one PR. `ref set` writes a ref directly: to create one, to correct a wrong pointer after the fact, or to promote one environment's ref to another's (see *Record a data change and promote it* below). The normal authoring path is `migration plan --advance <ref>`.
+This is the "freeze + promise" verb: producing the migration package and writing the ref pointer are one act, committed in one PR. `ref set` writes a ref directly: to create one, to correct a wrong pointer after the fact, or to promote one environment's ref to another's (see *Record a data change and promote it* below). The normal authoring path is `migration plan --advance-ref <ref>`.
 
 `migration new` is the sibling for hand-authored migrations: scaffolds an empty package with `from`/`to` set, ops blank, ready for the user to write by hand.
 
-> **Status:** `--advance <ref>` is the resolved authoring path in the domain model but is not yet implemented in `migration plan`. Tracked under [TML-2560](https://linear.app/prisma-company/issue/TML-2560).
+> **Status:** `--advance-ref <ref>` is the resolved authoring path in the domain model but is not yet implemented in `migration plan`. Tracked under [TML-2560](https://linear.app/prisma-company/issue/TML-2560).
 
 **Exercised by:** `schema-evolution-migrations.e2e.test.ts`, `multi-step-migration.e2e.test.ts`, `migration-plan-details.e2e.test.ts`, `migration-round-trip.e2e.test.ts`.
 
@@ -96,7 +96,7 @@ migration ref set production staging                     # production takes stag
 db migrate --to production --db $PRODUCTION_DATABASE_URL # runs the data changes production has not had
 ```
 
-A ref's `invariants` say which data changes a database must have had to reach its contract; a deploy to the ref takes a route that runs the ones the database has not had. `ref invariant add` refuses an id no migration provides. A promotion takes the union of both refs' ids, so it never drops a data change production required, such as a hotfix's. Deleting an id takes `ref invariant delete`, and a refused deploy is not a reason for it ([ADR 350](../architecture%20docs/adrs/ADR%20350%20-%20A%20person%20changes%20the%20invariants%20a%20ref%20requires%20with%20migration%20ref%20invariant%2C%20and%20a%20promotion%20keeps%20both%20refs'%20invariants.md)).
+A ref's `invariants` say which data changes a database must have had to reach its contract; a deploy to the ref takes a route that runs the ones the database has not had. `ref invariant add` refuses an id no migration provides. A promotion takes the union of both refs' ids, so it never drops a data change production required, such as a hotfix's. Deleting an id takes `ref invariant delete`, and a refused deploy is not a reason for it ([Refs](../design/subjects/migrations/refs.md#invariants)).
 
 **Exercised by:** `ref-invariant-add.test.ts`, `ref-invariant-delete.test.ts`, `ref-set.test.ts` (the ref commands; the deploys are covered by the `db migrate --to <ref>` journeys above).
 
@@ -136,7 +136,7 @@ db migrate --dry-run --to production --db <read-only url>
 db migrate --to production  # the actual execution
 ```
 
-The preview is required to be **rock solid** — it is the go/no-go signal. `migration check` covers artifact and graph integrity, offline. The dry run previews the deploy against production itself, with a connection whose role may only read: it takes exactly the inputs of the deploy, so it starts where production is and takes into account the data changes production has had, and exits `2` when the deploy would be refused before it runs any operation. Some checks are left to the deploy, because they live in each target's runner, such as the one that the database server provides each capability the contract requires (`MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`). [ADR 349](../architecture%20docs/adrs/ADR%20349%20-%20A%20dry%20run%20takes%20exactly%20the%20inputs%20of%20the%20run%20it%20previews.md) names them. Without a connection to production there is no preview, because nothing offline knows where production is; the deploy is then the check: for every reason the dry run gives except a database a Prisma 8 release candidate left behind, it refuses before it applies any migration. There is still no sandbox execution and no shadow database. The behavioural half of the question is enforced at apply time — the runner checks each operation's pre/post invariants and the destination hash, and refuses to advance the contract signature on violation.
+The preview is required to be **rock solid** — it is the go/no-go signal. `migration check` covers artifact and graph integrity, offline. The dry run previews the deploy against production itself, with a connection whose role may only read: it takes exactly the inputs of the deploy, so it starts where production is and takes into account the data changes production has had, and exits `2` when the deploy would be refused before it runs any operation. Some checks are left to the deploy, because they live in each target's runner, such as the one that the database server provides each capability the contract requires (`MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`). [Changing a database](../design/subjects/migrations/changing-a-database.md#what-a-dry-run-that-passes-doesnt-promise) names them. Without a connection to production there is no preview, because nothing offline knows where production is; the deploy is then the check: for every reason the dry run gives except a database a Prisma 8 release candidate left behind, it refuses before it applies any migration. There is still no sandbox execution and no shadow database. The behavioural half of the question is enforced at apply time — the runner checks each operation's pre/post invariants and the destination hash, and refuses to advance the contract signature on violation.
 
 **Exercised by:** `migration-check.e2e.test.ts` (integrity); the operational side rolls up through every end-to-end migration journey.
 
@@ -225,7 +225,7 @@ contract infer            # capture current production state as a contract
 # commit the contract; review it
 db sign --contract <contract>   # contract signature now points at the captured state
 # subsequent PRs author migrations forward from this point
-migration plan --advance production
+migration plan --advance-ref production
 ```
 
 The trick is that the production DB and the inferred contract must already match — `db sign` performs no structural changes and refuses if the DB does not already satisfy the contract. That is the safety pivot the verb is named for.
@@ -245,8 +245,8 @@ The trick is that the production DB and the inferred contract must already match
 # in the schema
 # rewrite contract back to the earlier shape (e.g. via git revert of schema)
 contract emit
-migration plan --advance <ref>    # produces a new forward migration
-                                   # whose to-contract is the earlier shape
+migration plan --advance-ref <ref>    # produces a new forward migration
+                                      # whose to-contract is the earlier shape
 # review the generated ops carefully; they describe how to *undo*
 migrate --to <ref>                # apply forward
 ```

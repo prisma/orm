@@ -33,7 +33,7 @@ const ENCODE_FIX_BY_RECEIVED: Readonly<Record<string, string>> = {
   undefined: 'Leave the key out, or store null.',
   Uint8Array: 'Store the bytes as a base64 string, or declare the field Bytes or Bson.',
   Buffer: 'Store the bytes as a base64 string, or declare the field Bytes or Bson.',
-  Binary: 'Store the bytes as a base64 string, or declare the field Bytes or Bson.',
+  Binary: 'Store the bytes as a base64 string, or declare the field Bytes, Uuid or Bson.',
   ObjectId: 'Store its hex string, or declare the field ObjectId or Bson.',
   Long: 'Store a number in the safe-integer range or decimal text, or declare the field BigInt or Bson.',
   Decimal128: 'Store the decimal text, or declare the field Decimal or Bson.',
@@ -56,10 +56,14 @@ function encodeFix(received: string): string {
 }
 
 function encodeRefused(received: string, path: string): never {
+  const fix = encodeFix(received);
   throw mongoTargetError(
     'RUNTIME.ENCODE_FAILED',
-    `${MONGO_JSON_CODEC_ID} value must be a JSON value; received ${received} at ${where(path)}. ${encodeFix(received)}`,
-    { meta: { codecId: MONGO_JSON_CODEC_ID, received, valuePath: path } },
+    `${MONGO_JSON_CODEC_ID} value must be a JSON value; received ${received} at ${where(path)}. ${fix}`,
+    {
+      nextActions: [{ kind: 'edit-file', label: fix }],
+      meta: { codecId: MONGO_JSON_CODEC_ID, received, valuePath: path },
+    },
   );
 }
 

@@ -1,0 +1,8 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model unbound {
+  id Int @id
+}

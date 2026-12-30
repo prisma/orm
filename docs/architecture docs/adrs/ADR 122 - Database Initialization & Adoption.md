@@ -403,7 +403,7 @@ const db_b = connect({
 ### Checks before the apply
 
 - `migration check` verifies the baseline and every later migration offline
-- `db migrate --dry-run` previews the apply where the target database can be reached, and changes nothing. Without that access there is no preview, and the apply is the check ([ADR 349](ADR%20349%20-%20A%20dry%20run%20takes%20exactly%20the%20inputs%20of%20the%20run%20it%20previews.md))
+- `db migrate --dry-run` previews the apply where the target database can be reached, and changes nothing. Without that access there is no preview, and the apply is the check ([Changing a database](../../design/subjects/migrations/changing-a-database.md#what-a-dry-run-shows))
 - Nothing is applied to a shadow database ([ADR 364](ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)); the runner enforces each operation's checks during the real apply
 
 ### Rollback Paths
