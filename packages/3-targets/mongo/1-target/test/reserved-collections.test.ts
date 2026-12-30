@@ -400,6 +400,40 @@ describe('a project whose documents are in a collection whose name is now reserv
       expect(conflicts[0]?.why).not.toContain('renameCollection');
     });
 
+    it('it renames the collection when only an embedded model changes its owner', () => {
+      const withPart = (name: string, collection: string, owner: string) =>
+        contract(
+          name,
+          {
+            Lock: { collection, fields: FIELDS },
+            Log: { collection: 'logs', fields: FIELDS },
+            Part: { fields: ['name'], owner },
+          },
+          { [collection]: {}, logs: {} },
+        );
+
+      expect(
+        planMove({
+          from: withPart('part of Lock', 'prisma_locks', 'Lock'),
+          to: withPart('part of Log', 'app_locks', 'Log'),
+          live: ['logs'],
+        }),
+      ).toEqual(refused);
+    });
+
+    it('it prints no rename when the model becomes embedded in another', () => {
+      const result = planMove({
+        to: contract(
+          'Lock in Log',
+          { Log: { collection: 'logs', fields: FIELDS }, Lock: { fields: ['name'], owner: 'Log' } },
+          { logs: {} },
+        ),
+      });
+
+      expect(result).toMatchObject(warned);
+      expect(JSON.stringify(result)).not.toContain('renameCollection');
+    });
+
     it('it renames a collection whose models stay together', () => {
       const [conflict] = conflictsOf(
         planMove({ from: shared, to: stored('together', { Lock: 'items', Log: 'items' }) }),

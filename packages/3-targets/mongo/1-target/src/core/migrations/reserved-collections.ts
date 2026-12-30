@@ -1,10 +1,10 @@
-import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { asNamespaceId, type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   isPrismaContractSpace,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { collectionOfModel, type MongoContract, mongoModelsOf } from '@internal/mongo-contract';
+import { type MongoContract, mongoModelsOf } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import type { Advice } from '../mongo-target-errors';
@@ -16,6 +16,7 @@ import {
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
 import { collectionControlOf, plansChangesTo } from './mongo-control-policy';
+import { documentCollectionOf } from './mongo-model-coordinates';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
 
 /**
@@ -165,7 +166,7 @@ function collectionsLeftBehind({
   );
   const models = Object.keys(mongoModelsOf(from.domain, UNBOUND_NAMESPACE_ID));
   const collectionIn = (contract: Contract, model: string) =>
-    collectionOfModel(contract.domain, { namespaceId: UNBOUND_NAMESPACE_ID, model });
+    documentCollectionOf(contract, { namespaceId: asNamespaceId(UNBOUND_NAMESPACE_ID), model });
   const moves = models.flatMap((model) => {
     const source = collectionIn(from, model);
     const target = collectionIn(destination, renamed.get(model) ?? model);
