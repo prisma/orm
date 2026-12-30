@@ -262,7 +262,7 @@ The classes below describe how operations behave on replay. The runner does not 
 
 - Every postcheck must be reviewed against the rule; a weak postcheck silently skips work
 - Some operations carry no postcheck and rely on the final check against the end contract
-- Replaying migrations without a contract signature on a database that is already ahead of a migration fails with `MIGRATION.PRECHECK_FAILED` at that migration, where a looser postcheck would have skipped it. For example, a migration that adds `x int4` fails on a database that already has `x int8`. Such a database is adopted with `db sign`, not by replaying history. When the run has no signature, the precheck failure points to `db sign`. On MongoDB it does so only after asking whether an earlier run stopped part way on the database, and not at all once this run has changed the database, because `db sign` compares only the schema and would record data changes that never ran.
+- Replaying migrations without a contract signature on a database that is already ahead of a migration fails with `MIGRATION.PRECHECK_FAILED` at that migration, where a looser postcheck would have skipped it. For example, a migration that adds `x int4` fails on a database that already has `x int8`. Such a database is adopted with `db sign`, not by replaying history. When the run has no signature, the precheck failure points to `db sign`. On MongoDB, when a migration stops under `db migrate` or `db update`, it does so only after asking whether an earlier run stopped part way on the database, and not at all once this run has changed the database, because `db sign` compares only the schema and would record data changes that never ran.
 
 ## Implementation notes
 

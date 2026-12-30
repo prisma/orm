@@ -13,7 +13,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import type { NextAction } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
-import { type Advice, adviceOfSteps, goAroundSteps } from '../mongo-target-errors';
+import { type Advice, adviceOfSteps, FLAGS, goAroundSteps } from '../mongo-target-errors';
 import type { ApplyProgress } from './mongo-apply-progress';
 import { joinedList, quotedList } from './mongo-plan-text';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
@@ -60,8 +60,6 @@ function migrationsText(names: readonly string[]): string {
 
 const UPGRADE_SECTION = `"mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL})`;
 
-export const FLAGS = 'with the same --db and --config as this command';
-
 /** The words of a step after a condition. */
 function continued(label: string): string {
   return /^(?!Prisma\b)[A-Z][a-z]*\b/.test(label)
@@ -86,7 +84,7 @@ export function changedSinceUnsignedStart(progress: Readonly<ApplyProgress>): bo
 }
 
 /**
- * Whether the runner itself gives the steps when a check stops the run where `progress` stands: on a database that had no signature when the run began, and when a stop of 8.0.1 may explain the failed check. A failed check then carries its remedy as steps. Otherwise the CLI gives the steps, and the remedy stands in the why.
+ * Whether the runner itself gives the steps when a check stops the run where `progress` stands: on a database that had no signature when the run began, and when a stop of 8.0.1 may explain the failed check. A failed check then carries its remedy as steps.
  */
 export function givesOwnSteps(progress: Readonly<ApplyProgress>, space: string): boolean {
   const { startedAt, migrations, current, operationsChangedDatabase } = progress;
@@ -105,7 +103,7 @@ export function givesOwnSteps(progress: Readonly<ApplyProgress>, space: string):
  *
  * `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, so on such a database the check fails for a migration that has finished, and doing what the check says would run it again. The database doesn't show who stopped on it, so this is said whenever several migrations are pending, since a run of 8.0.1 that stopped past its first migration left at least two, and whenever there is no signature.
  *
- * The CLI would advise `db sign`, or a change of the database or the migration, without asking about an earlier stop, so the failure carries its own steps, which the CLI then reports instead. The remedy of the failed check follows the ones about an earlier stop. None carries a command to copy: the runner doesn't know the values of `--db` and `--config`, and a command without them would act on another database. So a step names such a command in words, and says that it takes the flags of the run.
+ * The CLI would advise `db sign`, or a change of the database or the migration, without asking about an earlier stop, so the failure carries its own steps, which the CLI then reports instead. The remedy of the failed check follows the ones about an earlier stop. None holds a command to copy that acts on the database: the runner doesn't know the values of `--db` and `--config`, and a command without them would act on another database. So a step names such a command in words, and says that it takes the same flags. `contract emit` is a command, and its label says when it needs `--config`.
  */
 export function unrecordedStop(
   failure: MigrationRunnerFailure,
@@ -170,6 +168,7 @@ export function unrecordedStop(
             : 'If it was set up another way than with db migrate, report it to whoever owns the database, because its change policy permits only migrations',
         },
         ...remedy,
+        ...(ofApplication ? goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY') : []),
       ],
     ),
   };
