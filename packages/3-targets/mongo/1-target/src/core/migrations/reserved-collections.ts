@@ -62,6 +62,8 @@ interface ReservedCollectionUse {
   readonly contract: Contract;
   /** Whether the command plans from a database, as `db init` and `db update` do, and not from a contract. */
   readonly fromDatabase: boolean;
+  /** Whether the database that the command plans from has the collection. Its reading leaves out Prisma's own collections, so this one is the project's, whatever a contract says. `false` for a plan from a contract. */
+  readonly inDatabase: boolean;
 }
 
 /** Why a contract may not map a model to the collection `name`, and what to do instead. */
@@ -108,7 +110,7 @@ function askAuthor(spaceId: string): string {
 /** `db init` runs only additive operations, and the new version's migration moves the documents. */
 const NOT_WITH_DB_INIT = 'and not with db init, which refuses it because it only adds';
 function runExtension(name: string): string {
-  return `Once that version is installed, look into the ops.json of its new migration, which contract emit writes into your project. If it does not rename "${name}", documents can be left behind there: once nothing writes to "${name}", and if ${holdsDocumentsOf('extension')}, rename it ${renameByHand(name)}. Then run the migration with db update or db migrate, ${NOT_WITH_DB_INIT}`;
+  return `Once that version is installed, look into the ops.json of its new migration, which contract emit writes into your project. If it neither renames "${name}" nor copies its documents, they would be left behind there: once nothing writes to "${name}", and if ${holdsDocumentsOf('extension')}, rename it ${renameByHand(name)}. Then run the migration with db update or db migrate, ${NOT_WITH_DB_INIT}`;
 }
 
 /** For documents that were moved by hand: after the installation nothing stops the migration, and it may drop the old collection. */
@@ -157,6 +159,13 @@ function moveBeforeCommand(name: string, contract: Contract): string {
     ? 'move them by hand'
     : `rename it ${renameByHand(name)},`;
   return `${becauseMovedByHand(name, contract)}. Once nothing writes to "${name}", and if ${holdsDocumentsOf('project')}, ${move} before you run a command that changes the database`;
+}
+
+/** The same for a collection that Prisma does not move because no contract of the database declares it. */
+function moveOwnBeforeCommand(name: string, contract: Contract): string {
+  return movedByHand(contract, name) === undefined
+    ? `Once nothing writes to "${name}", and if ${holdsDocumentsOf('project')}, rename it ${renameByHand(name)}, before you run a command that changes the database`
+    : moveBeforeCommand(name, contract);
 }
 
 function moveBeforeInstallation(name: string, contract: Contract): string {
@@ -210,7 +219,7 @@ function extensionSteps(name: string, spaceId: string, contract: Contract): read
       ? []
       : [
           choice(
-            `Once its new migration is in your project, look into its ops.json. If it does not rename "${name}": once nothing writes to "${name}", and if ${holdsDocumentsOf('extension')}, rename it ${renameByHand(name)} before you run the migration, because its documents would stay behind`,
+            `Once its new migration is in your project, look into its ops.json. If it neither renames "${name}" nor copies its documents: once nothing writes to "${name}", and if ${holdsDocumentsOf('extension')}, rename it ${renameByHand(name)} before you run the migration, because they would stay behind`,
           ),
         ]),
     choice(
@@ -273,7 +282,10 @@ function prefixSteps(name: string, contract: Contract): readonly NextAction[] {
             command: '{bin} migration plan --name <name>',
           },
           choice(
-            `Once that migration is planned, renames "${name}" and drops nothing, and nothing writes to "${name}", run it with db migrate, ${FLAGS}. The documents move with the collection`,
+            `Once that migration is planned, look into it. If it does not rename "${name}", because the contract it starts from maps no model to it: once nothing writes to "${name}", and if ${holdsDocumentsOf('project')}, rename it ${renameByHand(name)}, before you run the migration`,
+          ),
+          choice(
+            `Once that migration is planned, drops nothing, and either renames "${name}" or starts after you renamed it by hand, and nothing writes to "${name}", run it with db migrate, ${FLAGS}. The documents move with the collection`,
           ),
         ]),
     choice(
@@ -317,11 +329,17 @@ export function reservedCollectionRefusal(
 /** {@link reservedCollectionWhy} for a name of the application's that is reserved only for a later release: no release keeps records there, so this one can move the project's documents out of it. */
 function prefixWhy(
   name: string,
-  { mappedBefore, contract, fromDatabase }: ReservedCollectionUse,
+  { mappedBefore, contract, fromDatabase, inDatabase }: ReservedCollectionUse,
 ): string {
   const map = `map every model stored in "${name}" to one other collection name in the contract source, and run \`prisma contract emit\``;
-  if (mappedBefore === false) return `${PREFIX_RESERVED} So ${map}. Then run the command again.`;
   const stop = stopWrites(name, 'that uses the new name');
+  if (mappedBefore === false) {
+    if (inDatabase) {
+      return `${PREFIX_RESERVED} The database has a collection "${name}" that is not Prisma's, although the contract the plan starts from maps no model to it. The application can have made it itself. So ${map}. Do not run this command again yet, because it does not move documents out of a collection that no contract declares, and db update plans to drop it. ${stop}. ${moveOwnBeforeCommand(name, contract)}. Then run this command again.`;
+    }
+    if (fromDatabase) return `${PREFIX_RESERVED} So ${map}. Then run the command again.`;
+    return `${PREFIX_RESERVED} So ${map}. Then run the command again. A database can have a collection "${name}" that the application made itself, although the contract the plan starts from maps no model to it. For such a database: ${stop}. ${moveOwnBeforeCommand(name, contract)}.`;
+  }
   if (movedByHand(contract, name) !== undefined) {
     return `${PREFIX_RESERVED} So ${map}. ${stop}. ${moveBeforeCommand(name, contract)}, ${AS_THE_INSTRUCTIONS_SAY}.`;
   }

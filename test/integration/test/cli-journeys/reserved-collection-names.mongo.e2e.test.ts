@@ -263,6 +263,35 @@ describe('Journey: MongoDB collection names that begin with prisma_', {
     },
   );
 
+  it('says to rename a collection that the application made itself before db update drops it, and keeps its documents', async () => {
+    const { ctx, db } = await setup('locks');
+    /** The contract with a new model, stored in `collection`. */
+    const storeBookingsIn = async (collection: string) => {
+      const booking = `\nmodel Booking {\n  id   ObjectId @id @map("_id")\n  name String\n\n  @@map("${collection}")\n}\n`;
+      writeFileSync(join(ctx.testDir, 'contract.prisma'), `${LOCK_IN('locks')}${booking}`, 'utf-8');
+      expectSuccess(await runContractEmit(ctx), `contract emit with ${collection}`);
+    };
+    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'first db update');
+    await db.collection('prisma_bookings').insertOne({ name: 'kept' });
+    await storeBookingsIn('prisma_bookings');
+
+    const refused = await runDbUpdate(ctx, ['--no-interactive', '--json']);
+
+    expect(engineError(refused)?.meta).toMatchObject({
+      conflicts: [
+        {
+          why: expect.stringMatching(
+            /The database has a collection "prisma_bookings" that is not Prisma's, .* Do not run this command again yet, .* rename it by hand/,
+          ),
+        },
+      ],
+    });
+    await storeBookingsIn('app_bookings');
+    await db.collection('prisma_bookings').rename('app_bookings');
+    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update after the rename');
+    expect(await db.collection('app_bookings').find().toArray()).toMatchObject([{ name: 'kept' }]);
+  });
+
   it('a project that comes from Prisma 6 signs its database, maps the model to another name, and db update renames the collection', async () => {
     const { ctx, db } = await setup('locks');
     const config = readFileSync(

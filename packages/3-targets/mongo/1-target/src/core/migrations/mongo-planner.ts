@@ -302,6 +302,9 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
             spaceId,
             contract: mongoContractOf(options.contract),
             fromDatabase: mongoSchemaOf(options.schema).fromDatabase,
+            inDatabase:
+              mongoSchemaOf(options.schema).fromDatabase &&
+              mongoSchemaOf(options.schema).collection(collection) !== undefined,
           }),
         })),
       };
