@@ -57,6 +57,12 @@ A file with any other field is refused.[^POS-64511]
 
 [^POS-64511]: **POS-64511.** A command that writes a ref must keep the fields `hash`, `invariants` and `policies` that it doesn't mean to change. *Applies to:* Every command that writes a ref. A file with a field that the format doesn't define is refused. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
 
+A command that points a ref to a contract stores the contract's snapshot first, and the ref afterwards.[^POS-17206] If it is interrupted in between, there is at worst a snapshot that nothing uses, and never a ref without its contract. `migration ref delete` removes only the ref,[^POS-97116] because other refs and migrations can use the same snapshot. If the snapshot of a ref is missing nevertheless, `migration plan` fails, and doesn't take another contract in its place.[^POS-23629]
+
+[^POS-17206]: **POS-17206.** A command that points a ref to a contract must store the snapshot of the contract first, and the ref afterwards. *Applies to:* Every command that writes a ref, in every contract space.
+[^POS-97116]: **POS-97116.** `migration ref delete` must remove only the ref, and never the snapshot of its contract. *Applies to:* Every ref, because other refs and migrations can use the same snapshot.
+[^POS-23629]: **POS-23629.** If the snapshot of a ref is missing, `migration plan` must fail, and never take another contract in its place. *Applies to:* Every ref from which a plan starts or to which it leads.
+
 
 **A ref can't say what a database has now,** because the database may have changed since the file was written. Only the database can: its [signature](../../glossary.md#contract-signature) names the contract and the data invariants, and its [database config](../../glossary.md#database-config) the policies.
 
@@ -220,7 +226,7 @@ Git tracks `db.json`, so after a `git pull` it can name the contract of a collea
 
 ### `migration ref set`
 
-**`migration ref set <ref> <contract>` points a ref to a contract in the migration graph.**[^POS-96249] The user always has to name the contract,[^POS-52602] because a default could change `production` by mistake. The command is called `set`, because a ref is a stored value that somebody writes.
+**`migration ref set <ref> <contract>` points a ref to a contract in the migration graph.**[^POS-96249] The user always has to name the contract,[^POS-52602] because a default could change `production` by mistake. The command is called `set` and not `move`, because a ref is a stored value that somebody writes, and nothing that moves through the migration graph. That is what a database does, with `migrate`. If these pages say that a command *moves* a ref, they mean only that it writes another contract into the file.
 
 [^POS-96249]: **POS-96249.** `migration ref set` must refuse a contract that is not in the migration graph. *Applies to:* Every ref of the application. *Why:* [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
 [^POS-52602]: **POS-52602.** `migration ref set` must not have a default for the contract. *Applies to:* Every ref.

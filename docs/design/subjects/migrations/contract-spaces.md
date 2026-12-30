@@ -14,7 +14,7 @@ A *contract space* is a contract with its migrations, and with a [signature](../
 
 ## Each table has one owner
 
-No table, column or other object belongs to two spaces.[^POS-95021] A command that works on one space leaves alone what another one owns. Without this, `db update` would find the tables of an extension, see that the application's contract doesn't mention them, and plan to drop them.
+No table, column or other object belongs to two spaces.[^POS-95021] A command that works on one space leaves alone what another one owns. Without this, `db update` would find the tables of an extension, see that the application's contract doesn't mention them, and plan to drop them. The planner does see all tables, because a foreign key of the application can lead to a table of an extension. It is told who owns each, and plans no change for those of another space.[^POS-95021]
 
 [^POS-95021]: **POS-95021.** Contract spaces must be disjoint: no storage element belongs to two of them, and work on one space must leave alone what another one owns. *Applies to:* The spaces of the application, of extensions and of Prisma itself, in planning, running and verifying, on every target.
 
@@ -32,14 +32,15 @@ Whoever writes an extension also writes its migrations, and ships both. An exten
 
 [^POS-25785]: **POS-25785.** The contract space of an extension must be changed only by the migrations that the extension brings, up to its newest contract. *Applies to:* `db migrate`, `db init` and `db update`. The last two do so also if the change policy permits only `reconcile`, but refuse a migration with an operation of a class that they don't allow: `db init` allows only additive ones, and `db update` none of the class `data`, such as data transforms. An extension that ships no migrations, because Prisma changes nothing that it declares, is only signed. *Why:* [Migrations](../migrations.md#an-extension-of-prisma-orm-can-bring-its-own-contract-and-migrations), [Changing a database](changing-a-database.md#the-two-strategies)
 
-The user of an extension never plans for it. So `migration plan`, `migration new`, and every argument that names a contract or a [ref](refs.md), such as `--from` and `--to`, concern the application's space alone.[^POS-79266] For an extension, a run always makes the database satisfy the newest contract that the repository has of it. Only `db sign` moves refs in the spaces of extensions, too, one in each space that it signs.
+The user of an extension never plans for it. So `migration plan`, `migration new`, and every argument that names a contract or a [ref](refs.md), such as `--from` and `--to`, concern the application's space alone.[^POS-79266] For an extension, a run always makes the database satisfy the newest contract that the repository has of it. Of the commands that change or sign a database, only `db sign` also moves refs in the spaces of extensions, one in each space that it signs.
 
 [^POS-79266]: **POS-79266.** Planning a migration and every argument that names a contract or a ref concern only the contract space of the application. *Applies to:* `migration plan`, `migration new`, `migration ref`, `--from`, `--to` and `--advance-ref`. `db sign` is the exception: it moves the ref in each contract space that it signs. *Why:* [Migrations](../migrations.md#an-extension-of-prisma-orm-can-bring-its-own-contract-and-migrations), [Refs](refs.md#refs)
 
 ## Extensions come first
 
-A run changes the spaces of the extensions first, in alphabetical order, and the application's last.[^POS-71322] The application may build on what an extension provides, and never the other way round. A column can have a type of the extension, and the contract can name one of its models in a foreign key, such as `supabase:auth.AuthUser` ([ADR 226](../../../architecture%20docs/adrs/ADR%20226%20-%20Cross-contract%20foreign-key%20references.md)).
+A run changes the spaces of the extensions first, in alphabetical order,[^POS-88114] and the application's last.[^POS-71322] The application may build on what an extension provides, and never the other way round. A column can have a type of the extension, and the contract can name one of its models in a foreign key, such as `supabase:auth.AuthUser` ([ADR 226](../../../architecture%20docs/adrs/ADR%20226%20-%20Cross-contract%20foreign-key%20references.md)).
 
+[^POS-88114]: **POS-88114.** The contract spaces of extensions must be changed in alphabetical order. *Applies to:* `db migrate`, `db init` and `db update`, on every target. The space of the application comes after them (POS-71322).
 [^POS-71322]: **POS-71322.** The contract spaces of extensions must be changed before that of the application. *Applies to:* `db migrate`, `db init` and `db update`, on every target. The schema of the application may refer to what an extension provides.
 
 ## A deploy needs only the repository
@@ -47,6 +48,14 @@ A run changes the spaces of the extensions first, in alphabetical order, and the
 `contract emit` copies the contract and migrations of each extension into the repository. Running and verifying read these copies and never the package.[^POS-37017] So a deploy works where the package isn't installed, and a review shows what an update of the extension will do to the database.
 
 [^POS-37017]: **POS-37017.** Running and verifying the migrations of an extension must work from the files in the repository of the user, without the package of the extension. *Applies to:* Every extension with a contract space, in CI and in production.
+
+An extension also states the hash of its newest contract. If the two don't match, because its author has changed one and forgotten the other, Prisma ORM refuses the extension when it loads it.[^POS-88416]
+
+[^POS-88416]: **POS-88416.** An extension whose stated hash doesn't match its newest contract must be refused when it is loaded. *Applies to:* Every extension with a contract space.
+
+If the project no longer uses an extension, `contract emit` and `migration plan` remove its copy. They remove only folders that they have written themselves,[^POS-46023] and never one that the user keeps beside them.
+
+[^POS-46023]: **POS-46023.** `contract emit` and `migration plan` must remove the copy of an extension that the project no longer uses, and never a folder that they haven't written themselves. *Applies to:* The folder `migrations/` of every project. The snapshots of the extension's contracts stay.
 
 ## If an extension is removed
 
@@ -60,5 +69,10 @@ A signature is removed only if the project once had the contract that it names.[
 
 The signatures themselves are in tables, and so are the policies and the [ledger](../../glossary.md#ledger). These tables have a space, too, the *[Prisma contract space](../../glossary.md#prisma-contract-space)*, and a new release may bring them a migration. This space differs from the others ([ADR 339](../../../architecture%20docs/adrs/ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma's%20own%20tables.md)):
 
-- **Its migrations come from the installed release and not from the repository,** because the tables have to fit the release that reads them.
-- **Every command that changes a database brings this space up to date first,** before it reads a signature or checks a policy. So even a command that then refuses can have changed these tables. A command that only reads changes nothing, and reports that they are behind.
+- **Its migrations come from the installed release and not from the repository,**[^POS-45879] because the tables have to fit the release that reads them.
+- **Every command that changes a database brings this space up to date first,** before it reads a signature or checks a policy.[^POS-29329] So even a command that then refuses can have changed these tables. A command that only reads changes nothing. It reports tables that are still as a release candidate left them, and `db verify` also those of an earlier release.[^POS-29027][^POS-39098]
+
+[^POS-45879]: **POS-45879.** The migrations for Prisma's own tables must come from the installed release, and never from the repository. *Applies to:* The Prisma contract space, on every target. The migrations of an extension do come from the repository.
+[^POS-29329]: **POS-29329.** Every command that changes a database must first bring Prisma's own tables up to date, before it reads the signature of another contract space or checks a policy. *Applies to:* `db init`, `db update`, `db migrate` and `db sign`, on every target, also if the command then refuses. A dry run changes nothing.
+[^POS-29027]: **POS-29027.** A command that only reads a database must not change Prisma's own tables. *Applies to:* `db verify`, `migration status`, `migration log` and every dry run, on every target.
+[^POS-39098]: **POS-39098.** A command that only reads a database must report if Prisma's own tables are behind. *Applies to:* Every target. `db verify`, `migration status`, `migration log` and every dry run report it if the tables are still as a release candidate left them. If an earlier release left them behind, `db verify` reports it.

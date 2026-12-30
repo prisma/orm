@@ -85,7 +85,7 @@ The author replaces the two placeholders with queries. `check` looks for users w
 
 The operations that will run stand in the file `ops.json` as finished SQL, or on MongoDB as finished commands. The author writes this file by running `migration.ts` when the queries are complete. `db migrate` runs the operations in `ops.json` and no others.[^POS-52617] So the reviewers of the pull request see the query that will fill in the countries in production, and can ask what happens to a user with two addresses.
 
-[^POS-52617]: **POS-52617.** What `db migrate` runs against the database must come from `ops.json` alone. *Applies to:* Every migration on every target. `migration.ts` is evaluated only before the run, for the comparison in POS-99938.
+[^POS-52617]: **POS-52617.** What `db migrate` runs against the database must come from `ops.json` alone. *Applies to:* Every migration on every target. `migration.ts` is evaluated only before the run, for the comparison in POS-99938. *Why:* [Running a migration](migrations/running.md#a-deploy-needs-no-typescript)
 
 The TypeScript file alone couldn't show them that, because its result can depend on installed packages or on the day.
 
@@ -178,7 +178,7 @@ Each command looks for the mistakes that can be found at its point on the way to
 
 An error message says what the reader can do.[^POS-75084] On staging, after the two branches were merged, it says that the database satisfies B, that the code needs D, and which command plans the missing migration.
 
-[^POS-75084]: **POS-75084.** An error of a migration command must lead its reader to a concrete remedy. *Applies to:* Every command of the subject Migrations. The reader is often an agent, which does what the error offers. If no command can help, for example because the version of the server lacks a capability, the error says what is missing. Resetting or dropping the database is never a remedy.
+[^POS-75084]: **POS-75084.** An error of a migration command must lead its reader to a concrete remedy. *Applies to:* Every command of the subject Migrations. The reader is often an agent, which does what the error offers. If no command can help, for example because the version of the server lacks a capability, the error says what is missing. Resetting or dropping the database is never a remedy. *Why:* [Running a migration](migrations/running.md#before-the-first-operation)
 
 No error message ever suggests resetting the database, and there is no command for it.[^POS-37063] The reader is often an agent, and an agent does what the message says. A reset would make nearly every error go away, and the data with it.
 
@@ -190,7 +190,9 @@ The contract doesn't describe the data, so it can't show whether a change of dat
 
 The author therefore gives the change an id, `country-codes`. Prisma ORM calls it a *data invariant*. When the migration has run, the signature lists the id. A ref lists the ids that its environment needs, so the author adds `country-codes` to `production`. The next deploy finds that the signature lacks it, and runs the migration that provides it.
 
-This migration changes only data, so its `from`-contract and its `to`-contract are the same. A migration that also changes the schema can have a data invariant, too. One that has the same contract on both sides and changes no data isn't allowed, because it would do nothing.
+This migration changes only data, so its `from`-contract and its `to`-contract are the same. A migration that also changes the schema can have a data invariant, too. One that has the same contract on both sides and changes no data isn't allowed,[^POS-52868] because it would do nothing.
+
+[^POS-52868]: **POS-52868.** A migration whose `from`-contract and `to`-contract are the same must change data. *Applies to:* Every migration on every target. It needs at least one operation of the class `data`, and is refused otherwise.
 
 A data invariant says that the change was made once. It doesn't stop anybody from writing "Germany" again tomorrow. If that has to be impossible, the contract has to forbid it.
 

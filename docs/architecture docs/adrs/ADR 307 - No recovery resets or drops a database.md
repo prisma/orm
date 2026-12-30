@@ -27,7 +27,7 @@ No error, document or skill recommends resetting or dropping a database to fix a
 - **`reconcile`, with `db update`.** It plans the operations that make the live database satisfy a contract, runs them, and signs the database. It isn't only for local development.[^POS-76903]
 - **`migrate`, with `db migrate`.** It runs the migrations in the repository, which are planned with `migration plan`. They are for a database whose schema changes have to be controlled, above all to preserve its data.
 
-[^POS-76903]: **POS-76903.** No text may call `db update` a command for local databases or development only. *Applies to:* Documents, skills, help and messages, on every target. It runs on every database whose change policy permits `reconcile`, shared or not.
+[^POS-76903]: **POS-76903.** `db update` runs on every database whose change policy permits `reconcile`, and isn't only for local databases or development. *Applies to:* Every target, on shared databases, too.
 
 
 Each database records in its change policy which strategies it permits.[^POS-51379] A database that records none permits both, and then `db update` is the shorter way. If the policy permits only `migrate`, it has to be migrations.
