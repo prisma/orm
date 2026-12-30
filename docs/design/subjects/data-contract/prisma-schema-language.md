@@ -18,11 +18,11 @@ The Prisma Schema Language is one of the two ways to write a contract, and the o
 
 Only Prisma ORM itself reads the text of a Prisma schema.[^POS-87871] No target, which is the support for one database, and no extension can bring code for this.[^POS-87871] So every Prisma schema can be read by the same rules, and no extension can change what the text of another one means.
 
-[^POS-87871]: **POS-87871.** Only Prisma ORM itself may read the text of a Prisma schema, and no target or extension may bring code for this or change the grammar. *Applies to:* Every target and every extension.
+[^POS-87871]: **POS-87871.** Only Prisma ORM itself may read the text of a Prisma schema, and no target or extension may bring code for this or change the grammar. *Applies to:* Every target and every extension. The exception is the text of a literal with a tag, which the type of the tag reads.
 
 A target or an extension describes as data what it adds to the language: how the new block, attribute or type is called, and which values it takes.[^POS-53174] How these become entries of the contract is a function that it brings.[^POS-53174] The target for PostgreSQL, for example, brings the attribute `@@rls` and blocks for the policies of row-level security. The core of Prisma ORM doesn't know either of them:
 
-[^POS-53174]: **POS-53174.** A target or an extension must describe as data what it adds to the Prisma Schema Language. *Applies to:* Every block, attribute and type that it adds: how it is called, and which values it takes. The description can also demand that a block and an attribute go together. For a block or an attribute, it also brings a function that makes entries of the contract from it.
+[^POS-53174]: **POS-53174.** A target or an extension must describe as data what it adds to the Prisma Schema Language. *Applies to:* Every block, attribute and type that it adds: how it is called, and which values it takes. The description can also demand that a block and an attribute go together. For a block or an attribute, it also brings a function that makes entries of the contract from it. *Why:* [From a source to the files](emitting.md#contract-emit-checks-what-the-source-says-without-a-database)
 
 ```prisma
 model Profile {
