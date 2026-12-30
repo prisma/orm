@@ -3,7 +3,7 @@ import type {
   StructuredError,
   StructuredErrorOptions,
 } from '@internal/utils/structured-error';
-import { structuredError } from '@internal/utils/structured-error';
+import { docsUrlFor, structuredError } from '@internal/utils/structured-error';
 
 export type MongoTargetErrorCode =
   | `MIGRATION.${MigrationSubcode}`
@@ -29,14 +29,24 @@ export type MongoMigrationRunnerErrorCode =
   | 'MIGRATION.SCHEMA_VERIFY_FAILED'
   | (`MIGRATION.${string}` & {});
 
-/** The step after a change in a `migration.ts`. */
-const RUN_MIGRATION_TS: NextAction = {
-  kind: 'run-command',
-  label: 'Run the file again',
-  command: 'node <migration folder>/migration.ts',
-};
+/**
+ * What advice can ask the user to change for an operation: the `migration.ts` of an application
+ * migration on disk; nothing in this project for an extension's migration, whose operations come
+ * from its package; or the contract, for an operation planned from it with no migration directory,
+ * as under `db update` and `db init`.
+ */
+export type OperationSource = 'appMigration' | 'extensionMigration' | 'contract';
 
-/** What to do about an error, as prose and as steps. */
+/** The step after a change in a `migration.ts`: `run` says what to run. */
+export function runMigrationTs(run = 'run the file again'): NextAction {
+  return {
+    kind: 'run-command',
+    label: `Once you have corrected migration.ts, which is right only if no database has applied the migration, ${run}`,
+    command: 'node <migration folder>/migration.ts',
+  };
+}
+
+/** What to do about an error, as prose and as steps. Somebody may read and do one step alone, so each begins with the condition it is right under. The terminal prints no `reason`, so a warning belongs in the label. */
 export interface Advice {
   readonly fix: string;
   readonly nextActions: readonly NextAction[];
@@ -50,19 +60,23 @@ export function adviceOfSteps(steps: readonly NextAction[]): Advice {
   };
 }
 
-const GO_AROUND =
-  'If a database has applied it, leave its files as they are, and write a new migration that goes around it';
+const APPLIED = 'If a database has applied this migration';
 
-/** The way out when a database has applied the migration: the steps stand in the error reference under `code`. */
+function goAround(applied: string): string {
+  return `${applied}, leave its files as they are, and write a new migration that goes around it`;
+}
+
+/** The way out when a database has applied the migration, which `applied` says: the steps stand in the error reference under `code`. */
 export function goAroundSteps(
   code: 'MIGRATION.INVALID_OPERATION_ENTRY' | 'MIGRATION.OPERATION_UNSUPPORTED',
+  applied = APPLIED,
 ): readonly NextAction[] {
   return [
-    { kind: 'user-choice', label: GO_AROUND },
+    { kind: 'user-choice', label: goAround(applied) },
     {
       kind: 'open-url',
       label: 'The steps for going around a migration',
-      url: `https://www.prisma.io/docs/orm/reference/error-reference/${code}`,
+      url: docsUrlFor(code),
     },
   ];
 }
@@ -74,8 +88,8 @@ export function correctOrGoAround(
 ): Advice {
   const correct = `If no database has applied this migration, correct it: in migration.ts, ${change}`;
   return {
-    fix: `${correct}. Then run the file again. ${GO_AROUND}.`,
-    nextActions: [{ kind: 'edit-file', label: correct }, RUN_MIGRATION_TS, ...goAroundSteps(code)],
+    fix: `${correct}. Then run the file again. ${goAround(APPLIED)}.`,
+    nextActions: [{ kind: 'edit-file', label: correct }, runMigrationTs(), ...goAroundSteps(code)],
   };
 }
 
@@ -83,21 +97,22 @@ export const EXTENSION_MIGRATION_TEXT =
   'This migration belongs to an extension, so only a new version of the extension can change its operations';
 
 const ASK_FOR_RELEASE =
-  'Ask the author of the extension for a release with a migration that goes around this one';
+  'This migration belongs to an extension, so leave its files as they are, and ask the author of the extension for a release with a migration that goes around this one';
 
 /** For a migration an extension ships, which the application can neither change nor go around. */
 export const ASK_EXTENSION_AUTHOR: Advice = {
-  fix: `This migration belongs to an extension, so leave its files as they are. ${ASK_FOR_RELEASE}. Install that release, run contract emit, and run the command again.`,
+  fix: `${ASK_FOR_RELEASE}. Install that release, run contract emit, and run the command again.`,
   nextActions: [
+    { kind: 'user-choice', label: ASK_FOR_RELEASE },
     {
       kind: 'user-choice',
-      label: ASK_FOR_RELEASE,
-      reason: 'This migration belongs to an extension, so leave its files as they are.',
+      label:
+        'Once the extension has a release that goes around this migration, install that release',
     },
-    { kind: 'user-choice', label: 'Install that release' },
     {
       kind: 'run-command',
-      label: 'Write the new migration into your project, and then run the command again',
+      label:
+        'Once a release that goes around this migration is installed, write its new migration into your project, and then run the command again',
       command: '{bin} contract emit',
     },
   ],

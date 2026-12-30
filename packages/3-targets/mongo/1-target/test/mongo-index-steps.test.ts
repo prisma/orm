@@ -1,23 +1,37 @@
 import { docsUrlFor } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import {
-  type Advice,
   collationSteps,
   createIndexRightSteps,
   idIndexSteps,
   otherNameSteps,
   unfinishedIndexSteps,
 } from '../src/core/migrations/mongo-index-steps';
+import type { Advice } from '../src/core/mongo-target-errors';
 
 const labels = ({ nextActions }: Advice) => nextActions.map(({ label }) => label);
-const goAround =
-  'If a database has applied this migration, leave its files as they are, and write a new migration that goes around it';
-const plannedAnew = [
-  'Once the contract has changed, and if no database has applied this migration or a later one, plan it again by the steps under "Planning a stopped MongoDB migration again" in the error reference',
-  'Once the contract has changed, and if a database has applied this migration or a later one, leave its files as they are, and write a new migration that goes around it',
+const goAroundWays = 'The steps for going around a migration';
+const goAround = [
+  'If a database has applied this migration, leave its files as they are, and write a new migration that goes around it',
+  goAroundWays,
 ];
-const askAuthor =
-  'Ask the author of the extension for a release with a migration that goes around this one';
+const emit = 'Once the contract source has changed, emit the contract';
+const emitAndRun = `${emit}, and then run the command again`;
+const planAgain =
+  'Once the contract has changed, and if no database has applied this migration or a later one, plan it again by the steps under "Planning a stopped MongoDB migration again" in the error reference';
+const plannedAnew = [
+  emit,
+  planAgain,
+  'Once the contract has changed, and if a database has applied this migration or a later one, leave its files as they are, and write a new migration that goes around it',
+  goAroundWays,
+];
+const runFile = (file: string) =>
+  `Once you have corrected migration.ts, which is right only if no database has applied the migration, run ${file} again, and then run the command again`;
+const askAuthor = [
+  'This migration belongs to an extension, so leave its files as they are, and ask the author of the extension for a release with a migration that goes around this one',
+  'Once the extension has a release that goes around this migration, install that release',
+  'Once a release that goes around this migration is installed, write its new migration into your project, and then run the command again',
+];
 const everyStep = (heading: string) => `Every step is under "${heading}" in the error reference`;
 
 describe('the steps for an index to create that exists under another name', () => {
@@ -55,7 +69,9 @@ describe('the steps for an index to create that exists under another name', () =
       change: {},
       steps: [
         drop,
-        'To keep by_email, and if no database has applied this migration or a later one, give the index that name in the contract source, run contract emit, and plan this migration again by the steps under "Planning a stopped MongoDB migration again" in the error reference',
+        'To keep by_email, and if no database has applied this migration or a later one, give the index that name in the contract source',
+        emit,
+        planAgain,
       ],
     },
     {
@@ -63,7 +79,8 @@ describe('the steps for an index to create that exists under another name', () =
       change: { source: 'contract' },
       steps: [
         drop,
-        'To keep by_email, give the index that name in the contract source, run contract emit, and run the command again',
+        'To keep by_email, give the index that name in the contract source',
+        emitAndRun,
       ],
     },
     {
@@ -80,22 +97,24 @@ describe('the steps for an index to create that exists under another name', () =
       when: 'the call has the wrong name',
       change: { inContract: true, wrongName: true },
       steps: [
-        'If no database has applied this migration, give its createIndex call the name by_email, run each file you changed with node, and run the command again',
-        goAround,
+        'If no database has applied this migration, give its createIndex call the name by_email',
+        runFile('the file'),
+        ...goAround,
       ],
     },
     {
       when: 'the call has the wrong name and a later call drops the index',
       change: { inContract: true, wrongName: true, droppedLater: true },
       steps: [
-        'If no database has applied this migration, give its createIndex call the name by_email, remove the later dropIndex call of by_email, run each file you changed with node, and run the command again',
-        goAround,
+        'If no database has applied this migration or a later one, give its createIndex call the name by_email, and remove the later dropIndex call of by_email',
+        runFile('each file you changed'),
+        ...goAround,
       ],
     },
     {
       when: "the call of an extension's migration has the wrong name",
       change: { source: 'extensionMigration', inContract: true, wrongName: true },
-      steps: [askAuthor],
+      steps: askAuthor,
     },
   ] as const)('fit when $when', ({ change, steps }) => {
     expect(labels(otherNameSteps({ ...stop, ...change }))).toEqual([...steps, all]);
@@ -122,12 +141,12 @@ describe('the steps for an index with a collation that may be another one', () =
     {
       when: 'an application migration creates it',
       change: {},
-      steps: [drop, `To keep both, write ${write}, and run contract emit`, ...plannedAnew],
+      steps: [drop, `To keep both, write ${write}`, ...plannedAnew],
     },
     {
       when: 'db update creates it',
       change: { source: 'contract' },
-      steps: [drop, `To keep both, write ${write}, run contract emit, and run the command again`],
+      steps: [drop, `To keep both, write ${write}`, emitAndRun],
     },
     {
       when: "an extension's migration creates it",
@@ -142,12 +161,12 @@ describe('the steps for an index with a collation that may be another one', () =
     {
       when: 'the contract has both',
       change: { inContract: true, asInContract: true },
-      steps: [`Write ${write}, and run contract emit`, ...plannedAnew],
+      steps: [`Write ${write}`, ...plannedAnew],
     },
     {
       when: "the contract has both, for an extension's migration",
       change: { source: 'extensionMigration', inContract: true, asInContract: true },
-      steps: [askAuthor],
+      steps: askAuthor,
     },
   ] as const)('fit when $when', ({ change, steps }) => {
     expect(labels(collationSteps({ ...stop, ...change }))).toEqual([...steps, all]);
@@ -161,26 +180,22 @@ describe('the steps for an index on only _id', () => {
     {
       source: 'appMigration',
       inContract: true,
-      steps: [
-        'Remove the index on only _id from the contract source, and run contract emit',
-        ...plannedAnew,
-      ],
+      steps: ['Remove the index on only _id from the contract source', ...plannedAnew],
     },
     {
       source: 'appMigration',
       inContract: false,
       steps: [
-        'If no database has applied this migration, remove the createIndex call on only _id from its migration.ts, run that file with node, and run the command again',
-        goAround,
+        'If no database has applied this migration, remove the createIndex call on only _id from its migration.ts',
+        runFile('the file'),
+        ...goAround,
       ],
     },
-    { source: 'extensionMigration', inContract: true, steps: [askAuthor] },
+    { source: 'extensionMigration', inContract: true, steps: askAuthor },
     {
       source: 'contract',
       inContract: true,
-      steps: [
-        'Remove the index on only _id from the contract source, run contract emit, and run the command again',
-      ],
+      steps: ['Remove the index on only _id from the contract source', emitAndRun],
     },
   ] as const)('fit for $source, in the contract: $inContract', ({ source, inContract, steps }) => {
     expect(labels(idIndexSteps(source, inContract))).toEqual([...steps, all]);
@@ -189,7 +204,7 @@ describe('the steps for an index on only _id', () => {
 
 describe('the steps for an index that is not finished', () => {
   const right =
-    'Give the database user a role that includes createIndex on database shop, or have somebody else build the index; then run the command again';
+    'Give the database user a role that includes createIndex on database shop, such as readWrite, or have somebody else build the index; then run the command again';
   const repairFirst =
     'First repair the documents that hold the same value, if the build of the index failed because of them; then';
 

@@ -105,6 +105,7 @@ import {
   EXTENSION_MIGRATION_TEXT,
   type MongoMigrationRunnerErrorCode,
   mongoTargetError,
+  type OperationSource,
 } from '../mongo-target-errors';
 import {
   PRISMA_COLLECTIONS_LOCATIONS,
@@ -144,7 +145,6 @@ import {
   collationSteps,
   createIndexRightSteps,
   idIndexSteps,
-  type OperationSource,
   otherNameSteps,
   unfinishedIndexSteps,
 } from './mongo-index-steps';
@@ -511,7 +511,8 @@ function runnerFailure(
     readonly advice?: Advice;
   },
 ): MongoMigrationRunnerResult {
-  return notOk(Object.assign(migrationRunnerFailure(code, summary, options), options?.advice));
+  const { advice, ...rest } = options ?? {};
+  return notOk(migrationRunnerFailure(code, summary, { ...rest, ...advice }));
 }
 
 /** The mongosh query that finds the documents a DML operation's first precheck matches. */

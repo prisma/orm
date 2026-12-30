@@ -552,19 +552,20 @@ describe('FilterEvaluator', () => {
           },
           {
             kind: 'run-command',
-            label: 'Run the file again',
+            label:
+              'Once you have corrected migration.ts, which is right only if no database has applied the migration, run the file again',
             command: 'node <migration folder>/migration.ts',
           },
           {
             kind: 'user-choice',
             label: expect.stringMatching(
-              /^If a database has applied it, leave its files as they are/,
+              /^If a database has applied this migration, leave its files as they are/,
             ),
           },
           {
             kind: 'open-url',
             label: 'The steps for going around a migration',
-            url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.OPERATION_UNSUPPORTED',
+            url: 'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.OPERATION_UNSUPPORTED',
           },
         ],
         meta: { operator: '$regex' },

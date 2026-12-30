@@ -8,6 +8,7 @@ import {
 } from '@internal/mongo-value/extended-json';
 import { blindCast } from '@internal/utils/casts';
 import {
+  docsUrlFor,
   type NextAction,
   type StructuredError,
   structuredError,
@@ -213,21 +214,22 @@ function invalidEntry(
 }
 
 const GO_AROUND =
-  'If a database has applied it, leave its files as they are, and write a new migration that goes around it';
+  'If a database has applied this migration, leave its files as they are, and write a new migration that goes around it';
 
 const CORRECT = 'If no database has applied this migration, correct it: in migration.ts, ';
 
 const AFTER_CORRECTION: readonly NextAction[] = [
   {
     kind: 'run-command',
-    label: 'Run the file again',
+    label:
+      'Once you have corrected migration.ts, which is right only if no database has applied the migration, run the file again',
     command: 'node <migration folder>/migration.ts',
   },
   { kind: 'user-choice', label: GO_AROUND },
   {
     kind: 'open-url',
     label: 'The steps for going around a migration',
-    url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
+    url: docsUrlFor('MIGRATION.INVALID_OPERATION_ENTRY'),
   },
 ];
 
@@ -305,8 +307,8 @@ const RENAME_FIELD: Advice = {
   nextActions: [
     {
       kind: 'edit-file',
-      label: 'In the contract, give the field another stored name (@map in a Prisma schema)',
-      reason: 'Prisma does not move the values stored under the old name.',
+      label:
+        'In the contract, give the field another stored name (@map in a Prisma schema); Prisma does not move the values stored under the old name',
     },
     EMIT_CONTRACT,
     { kind: 'edit-file', label: RENAME_IN_VALIDATOR },

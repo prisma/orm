@@ -537,9 +537,20 @@ describe('a check that compares in a way the evaluator does not support', () => 
       message: expect.stringContaining('data_transform.fill at'),
       fix: expect.stringMatching(/^(?!.*migration\.ts).*a migration that goes around this one/),
       nextActions: [
-        { label: expect.stringMatching(/^Ask the author of the extension for a release/) },
-        { label: 'Install that release' },
-        { command: '{bin} contract emit' },
+        {
+          label: expect.stringMatching(
+            /^This migration belongs to an extension, so leave its files as they are, and ask the author/,
+          ),
+        },
+        {
+          label:
+            'Once the extension has a release that goes around this migration, install that release',
+        },
+        {
+          label:
+            'Once a release that goes around this migration is installed, write its new migration into your project, and then run the command again',
+          command: '{bin} contract emit',
+        },
       ],
     });
   });

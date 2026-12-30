@@ -993,14 +993,14 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       when: 'the call has the wrong name',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex]], { contract: named }),
       first:
-        'If no database has applied this migration, give its createIndex call the name users_email, run each file you changed with node, and run the command again',
+        'If no database has applied this migration, give its createIndex call the name users_email',
     },
     {
       when: 'the user may not create it',
       run: () =>
         execute(makeHarness({ ddlError: mongoError(13, 'Unauthorized') }), [createEmailIndex]),
       first:
-        'Give the database user a role that includes createIndex on the database, or have somebody else build the index; then run the command again',
+        'Give the database user a role that includes createIndex on the database, such as readWrite, or have somebody else build the index; then run the command again',
     },
   ])('carries its steps out of the run when $when', async ({ run, first }) => {
     const { nextActions, fix } = (await run()).assertNotOk();

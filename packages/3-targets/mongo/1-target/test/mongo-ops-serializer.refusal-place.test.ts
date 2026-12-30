@@ -64,19 +64,20 @@ describe('a refused Mongo operation names where it is', () => {
           },
           {
             kind: 'run-command',
-            label: 'Run the file again',
+            label:
+              'Once you have corrected migration.ts, which is right only if no database has applied the migration, run the file again',
             command: 'node <migration folder>/migration.ts',
           },
           {
             kind: 'user-choice',
             label: expect.stringMatching(
-              /^If a database has applied it, leave its files as they are/,
+              /^If a database has applied this migration, leave its files as they are/,
             ),
           },
           {
             kind: 'open-url',
             label: 'The steps for going around a migration',
-            url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
+            url: 'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.INVALID_OPERATION_ENTRY',
           },
           { kind: 'user-choice', label: expect.stringContaining('report it') },
         ],
@@ -93,14 +94,25 @@ describe('a refused Mongo operation names where it is', () => {
     }
     expect(caught).toMatchObject({
       fix: expect.stringMatching(
-        /leave its files as they are\. Ask the author of the extension for a release with a migration that goes around this one/,
+        /leave its files as they are, and ask the author of the extension for a release with a migration that goes around this one/,
       ),
       nextActions: [
         { label: expect.stringContaining('restore it from version control') },
         { label: expect.stringContaining('upgrade Prisma') },
-        { label: expect.stringMatching(/^Ask the author of the extension for a release/) },
-        { label: 'Install that release' },
-        { command: '{bin} contract emit' },
+        {
+          label: expect.stringMatching(
+            /^This migration belongs to an extension, so leave its files as they are, and ask the author/,
+          ),
+        },
+        {
+          label:
+            'Once the extension has a release that goes around this migration, install that release',
+        },
+        {
+          label:
+            'Once a release that goes around this migration is installed, write its new migration into your project, and then run the command again',
+          command: '{bin} contract emit',
+        },
       ],
     });
     expect(JSON.stringify(caught)).not.toContain('migration.ts');
