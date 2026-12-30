@@ -48,7 +48,7 @@ changes:
 
 The runtime gives a middleware no transaction, so this concerns only a middleware that gets hold of one itself, for example through `AsyncLocalStorage`. In each file matched by `detection`, look at the hooks `activityStarted`, `beforeCompile`, `beforeEncode`, `intercept.onQuery` and `intercept.onExecute`, and at the functions they call, also in other files. If one awaits `transaction()` on the transaction or connection its statement runs on, or an ORM write of several statements there, such as a create with a nested create, move that work to `activityEnded`. That hook runs after the database has answered.
 
-`activityEnded` doesn't receive the SQL: `activity.plan` is the plan that the caller sent, and that of a builder query or an ORM call has no `sql` and no `params`. So keep what the work needs from `plan` in `ctx.state()` while the earlier hook runs. Both hooks of a statement get the same state:
+`activityEnded` can't rely on `activity.plan` for the SQL. That is the plan that the caller sent, and it has `sql` and `params` only if the caller sent a `SqlExecutionPlan`; the plan of a builder query or an ORM call has neither. So keep what the work needs from `plan` in `ctx.state()` while the earlier hook runs. Both hooks of a statement get the same state:
 
 ```ts
 // before
@@ -158,8 +158,7 @@ await tx.commit();
 await reading;
 // after
 const reading = readAll(tx.query(plan));
-await otherWork();
-await reading;
+await Promise.all([reading, otherWork()]);
 await tx.commit();
 ```
 
