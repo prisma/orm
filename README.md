@@ -1,8 +1,8 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 17:00 UTC. Halted since 28 December, except for [#31629](https://github.com/prisma/orm/pull/31629), for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
+Updated 2026-12-30 17:05 UTC. Halted since 28 December, except for [#31629](https://github.com/prisma/orm/pull/31629), for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
 
-**[Needs you](#what-needs-you):** 0 pull requests to approve, and 6 other things.
+**[Needs you](#what-needs-you):** 0 pull requests to approve, and 4 other things.
 
 ## How far from GA
 
@@ -82,8 +82,6 @@ Nothing to approve.
 
 | What | When |
 | --- | --- |
-| **May an exception to a decision go into its old ADR?** Our governance page asks for a new ADR each time, so Steward objects when we do what you wanted for ADR 331. I would change one sentence: a limit or an exception that leaves the decision standing goes into its ADR, and a new ADR is for a decision that replaces another | Soon: Steward objects to it on [#31646](https://github.com/prisma/orm/pull/31646) |
-| **May MongoDB migration errors carry their next steps as typed actions? It needs a small change in the framework folder (TML-4625, TML-4626).** Today an agent that reads such an error as JSON finds the command that repairs it only inside a sentence. ADR 239 asks for typed steps, and only the command line may write them, from facts that the database's code reports. So the framework needs those facts and the code that turns them into steps. I recommend yes | **Now:** the fix for the loss of documents, [#31646](https://github.com/prisma/orm/pull/31646), waits for it, and Steward objects to it on [#31655](https://github.com/prisma/orm/pull/31655) and [#31626](https://github.com/prisma/orm/pull/31626) |
 | **Decide who fixes a loss of data on MySQL (TML-4479).** In 8.0.1-ea.0, a second `db migrate` after a stop drops a table or column again. Nobody works on MySQL. I suggest one session for it, once the same fix for MongoDB has merged | Soon: it is in the released version |
 | **Nested transactions on MongoDB.** [#31627](https://github.com/prisma/orm/pull/31627) said that there are none, and you rejected that. The session vader-75 discusses it with you in its own chat (workspace `mongo-transactions`) | Soon: [#31627](https://github.com/prisma/orm/pull/31627) and [#31643](https://github.com/prisma/orm/pull/31643) wait |
 | **A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it | Soon: it holds up each review |
@@ -101,7 +99,7 @@ Nothing to approve.
 | Pull request | What changes | State |
 | --- | --- | --- |
 | [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type, and MongoDB gets a UUID type | First in priority. Gets two sentences in the documents, then Steward judges it |
-| [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations | Its author corrects what a review against the design documents found. Two points need your answer on typed next steps |
+| [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations | Being corrected with your two answers of today, then Steward |
 | [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build before it signs | Prepared beside [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31686](https://github.com/prisma/orm/pull/31686) | `db migrate` stops before it drops a collection that 8.0.1 already renamed into place | Prepared beside [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31696](https://github.com/prisma/orm/pull/31696) | A MongoDB migration that stopped in the middle can be finished by running `db migrate` again, without losing documents | Takes in [#31707](https://github.com/prisma/orm/pull/31707). Goes on after the fix for the loss of documents |
