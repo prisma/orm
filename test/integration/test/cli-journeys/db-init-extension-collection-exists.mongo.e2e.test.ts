@@ -37,7 +37,7 @@ model ${name} {
 `;
 
 /** An application that leaves collections alone which its contract doesn't name, so that `db init` gets past its plan. */
-const APP_CONTRACT = `import { defineContract, field, model, type } from '@internal/mongo/contract-builder';
+const APP_CONTRACT = `import { defineContract, field, model, type } from '@prisma/orm-mongo/contract-builder';
 
 export const contract = defineContract({
   defaultControlPolicy: 'external',
