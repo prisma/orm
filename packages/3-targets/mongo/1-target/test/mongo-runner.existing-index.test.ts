@@ -24,6 +24,8 @@ import {
   dropIndex,
   renameCollection,
 } from '../src/core/migrations/migration-factories';
+import { otherNameSteps } from '../src/core/migrations/mongo-index-steps';
+import { adviceOfSteps } from '../src/core/mongo-target-errors';
 import {
   ALL_POLICY,
   execute,
@@ -1010,6 +1012,55 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       inProse: true,
     });
   });
+
+  it.each([
+    {
+      database: 'with the signature of 8.0.1 and several pending migrations',
+      migrations: [[createUniqueIndex], [later]],
+      signed: true,
+      first: /^If db migrate of Prisma 8\.0\.1 ever stopped on this database, first follow/,
+      condition: 'If db migrate of Prisma 8.0.1 never stopped on this database: ',
+      adopt: [],
+    },
+    {
+      database: 'without a signature',
+      migrations: [[createUniqueIndex]],
+      signed: false,
+      first: /^If a db migrate ever stopped part way on this database, first follow/,
+      condition: 'If no db migrate ever stopped part way on this database: ',
+      adopt: [
+        'if it was set up another way than with db migrate, and already matches the contract, adopt it with db sign, with the same --db and --config as this command',
+      ],
+    },
+  ])(
+    'puts the warning about an earlier stop first, and makes each own step depend on it, on a database $database',
+    async ({ migrations, signed, first, condition, adopt }) => {
+      const result = await runDirectories(harnessWithOtherName({ unique: true }), migrations, {
+        signed,
+      });
+
+      const { nextActions = [], fix } = result.assertNotOk();
+      const own = otherNameSteps({
+        source: 'appMigration',
+        found: 'users_email',
+        creates: 'email_1',
+        unique: true,
+        inContract: false,
+        wrongName: false,
+        droppedLater: false,
+      }).nextActions;
+      const [warning, ...steps] = nextActions;
+      expect(warning).toMatchObject({ kind: 'open-url', label: expect.stringMatching(first) });
+      expect(steps.map(({ label }) => label)).toEqual([
+        ...adopt.map((label) => `${condition}${label}`),
+        ...own.map(({ label }) => `${condition}${label.charAt(0).toLowerCase()}${label.slice(1)}`),
+      ]);
+      expect(
+        steps.slice(adopt.length).map(({ kind, command, url }) => ({ kind, command, url })),
+      ).toEqual(own.map(({ kind, command, url }) => ({ kind, command, url })));
+      expect(fix).toBe(adviceOfSteps(nextActions).fix);
+    },
+  );
 
   it('keeps the general message when the operation creates several indexes', async () => {
     const createName = createIndex('users', [{ field: 'name', direction: 1 }]);
