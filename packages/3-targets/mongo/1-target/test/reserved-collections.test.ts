@@ -153,14 +153,14 @@ describe("collections of Prisma's names in a contract", () => {
       'is refused in a plan from the database, which says to rename before the command runs again, when the starting contract $case',
       ({ from }) => {
         expect(whyOf(plan('prisma_locks', APP_SPACE_ID, from))).toEqual([
-          `${RESERVED} ${MAP} If "prisma_locks" holds documents of the project, do not run this command again yet: without a copy of the contract the database was signed with, it does not see that the collection has a new name. It then creates the new one empty and plans to drop the old one with its documents. Stop every write to "prisma_locks" until the application that uses the new name is deployed, because a later write would create the old collection again. Then rename the collection: with \`prisma migration plan\` and \`prisma db migrate\` when Prisma's migrations already change this database, otherwise by hand, with db.getCollection("prisma_locks").renameCollection(<new name>). Then run this command again, and deploy the application.`,
+          `${RESERVED} ${MAP} If "prisma_locks" holds documents of the project, do not run this command again yet: without a copy of the contract the database was signed with, it does not see that the collection has a new name. It then creates the new one empty and plans to drop the old one with its documents. Stop every write to "prisma_locks" until the application that uses the new name is deployed, because a later write would create the old collection again. Then rename the collection: with \`prisma migration plan\` and \`prisma db migrate\` when Prisma's migrations already change this database (check that the plan renames it, and drops nothing, before you run it), otherwise by hand, with db.getCollection("prisma_locks").renameCollection(<new name>), unless its validator has the property "_prisma", which marks it as Prisma's own. Then run this command again, and deploy the application.`,
         ]);
       },
     );
 
     it('is refused in a plan from the contracts, which says to stop the writes before the migration runs', () => {
       expect(whyOf(plan('prisma_locks', APP_SPACE_ID, null, false))).toEqual([
-        `${RESERVED} ${MAP} Then run the command again. For a database that holds documents in "prisma_locks": Stop every write to "prisma_locks" until the application that uses the new name is deployed, because a later write would create the old collection again. If the database is at a contract that declares "prisma_locks", a migration planned from that contract renames the collection with its documents; check that it does, and drops nothing, before you run it. If Prisma's migrations have not changed the database yet, rename the collection by hand, with db.getCollection("prisma_locks").renameCollection(<new name>), and then sign the database with \`prisma db sign\`, and with \`--no-advance-ref\` unless it is your development database or the project has neither migrations nor a \`db\` ref yet.`,
+        `${RESERVED} ${MAP} Then run the command again. For a database that holds documents in "prisma_locks": Stop every write to "prisma_locks" until the application that uses the new name is deployed, because a later write would create the old collection again. If the database is at a contract that declares "prisma_locks", a migration planned from that contract renames the collection with its documents; check that it does, and drops nothing, before you run it. If Prisma's migrations have not changed the database yet, rename the collection by hand, with db.getCollection("prisma_locks").renameCollection(<new name>), unless its validator has the property "_prisma", which marks it as Prisma's own, and then sign the database with \`prisma db sign\`, and with \`--no-advance-ref\` unless it is your development database or the project has neither migrations nor a \`db\` ref yet.`,
       ]);
     });
 
@@ -171,7 +171,7 @@ describe("collections of Prisma's names in a contract", () => {
     });
 
     const TIME_SERIES = { timeseries: { timeField: 'at' } } as const;
-    const MOVE_BY_HAND = `"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents, move them by hand before you run a command that changes the database, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say`;
+    const MOVE_BY_HAND = `"prisma_locks" is a time-series collection, which Prisma does not rename. Once nothing writes to "prisma_locks", and if it holds documents of the project, unless its validator has the property "_prisma", which marks it as Prisma's own, move them by hand before you run a command that changes the database, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say`;
 
     it.each([
       { from: 'the database', fromDatabase: true },
@@ -192,7 +192,7 @@ describe("collections of Prisma's names in a contract", () => {
 
     it('is refused in an extension, whose author has to change it', () => {
       expect(whyOf(plan('prisma_locks', 'audit'))).toEqual([
-        `${RESERVED} The contract is that of extension "audit", so only its author can change it. Ask the author of extension "audit" for a version that stores its documents in a collection of another name. Stop every write to "prisma_locks" until the application with that version is deployed, because a later write would create the old collection again. Once that version is installed, look into the ops.json of its new migration, which contract emit writes into your project. If it does not rename "prisma_locks", first rename "prisma_locks" by hand, with db.getCollection("prisma_locks").renameCollection(<new name>), so that no documents are left behind. Then run the migration with db update or db migrate, and not with db init, which refuses it because it only adds.`,
+        `${RESERVED} The contract is that of extension "audit", so only its author can change it. Ask the author of extension "audit" for a version that stores its documents in a collection of another name. Stop every write to "prisma_locks" until the application with that version is deployed, because a later write would create the old collection again. Once that version is installed, look into the ops.json of its new migration, which contract emit writes into your project. If it does not rename "prisma_locks", documents can be left behind there: once nothing writes to "prisma_locks", and if it holds documents of the extension, unless its validator has the property "_prisma", which marks it as Prisma's own, rename it by hand, with db.getCollection("prisma_locks").renameCollection(<new name>). Then run the migration with db update or db migrate, and not with db init, which refuses it because it only adds.`,
       ]);
     });
 
@@ -203,18 +203,18 @@ describe("collections of Prisma's names in a contract", () => {
         ) ?? [];
 
       expect(why).toContain(
-        `"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents, move them by hand before you install that version, into a collection with the name and the options that its author gives for it, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say. Once the documents of "prisma_locks" are in the new collection and that version is installed, run its migration`,
+        `"prisma_locks" is a time-series collection, which Prisma does not rename. Once nothing writes to "prisma_locks", and if it holds documents of the extension, unless its validator has the property "_prisma", which marks it as Prisma's own, move them by hand before you install that version, into a collection with the name and the options that its author gives for it, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say. Once the documents of "prisma_locks" are in the new collection and that version is installed, run its migration`,
       );
     });
 
     it.each([
       {
         space: APP_SPACE_ID,
-        says: /So map every model .* Stop every write to .* The control policy of "prisma_locks" is tolerated, so Prisma does not rename it\. If it holds documents, rename it by hand, with db\.getCollection\("prisma_locks"\)\.renameCollection\(<new name>\), before you run a command that changes the database/,
+        says: /So map every model .* Stop every write to .* The control policy of "prisma_locks" is tolerated, so Prisma does not rename it\. Once nothing writes to "prisma_locks", and if it holds documents of the project, unless its validator has the property "_prisma", .*, rename it by hand, with db\.getCollection\("prisma_locks"\)\.renameCollection\(<new name>\), before you run a command that changes the database/,
       },
       {
         space: 'audit',
-        says: /Stop every write to .* The control policy of "prisma_locks" is tolerated, so Prisma does not rename it\. If it holds documents, rename it by hand, .* before you install that version.* Once the documents of "prisma_locks" are in the new collection and that version is installed/,
+        says: /Stop every write to .* The control policy of "prisma_locks" is tolerated, so Prisma does not rename it\. Once nothing writes to .* documents of the extension, unless .* rename it by hand, .*, to the name that its author gives for the new version, before you install that version.* Once the documents of "prisma_locks" are in the new collection and that version is installed/,
       },
     ])(
       'is refused in space $space with a rename by hand when the control policy is not managed, since a plan then creates the new collection empty',
@@ -474,7 +474,7 @@ describe("collections of Prisma's names in a contract", () => {
           {
             kind: 'user-choice',
             label: expect.stringMatching(
-              /^Once its new migration is in your project, look into its ops\.json\. If it does not rename "prisma_locks", .* rename it by hand/,
+              /^Once its new migration is in your project, look into its ops\.json\. If it does not rename "prisma_locks": .* unless .* rename it by hand/,
             ),
           },
           {
@@ -505,8 +505,7 @@ describe("collections of Prisma's names in a contract", () => {
           },
           {
             kind: 'user-choice',
-            label:
-              '"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents, move them by hand before you install that version, into a collection with the name and the options that its author gives for it',
+            label: `"prisma_locks" is a time-series collection, which Prisma does not rename. Once nothing writes to "prisma_locks", and if it holds documents of the extension, unless its validator has the property "_prisma", which marks it as Prisma's own, move them by hand before you install that version, into a collection with the name and the options that its author gives for it`,
           },
           { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
           { kind: 'run-command', command: '{bin} contract emit' },

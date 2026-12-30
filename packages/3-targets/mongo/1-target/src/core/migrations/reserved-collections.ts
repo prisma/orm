@@ -8,6 +8,7 @@ import {
   holdsPrismaRecords,
   holdsPrismaRecordsToday,
   isReservedCollectionName,
+  PRISMA_COLLECTION_MARK,
   PRISMA_COLLECTION_NAMES,
   PRISMA_COLLECTION_PREFIX,
   RELEASE_CANDIDATE_COLLECTION_NAME,
@@ -107,7 +108,7 @@ function askAuthor(spaceId: string): string {
 /** `db init` runs only additive operations, and the new version's migration moves the documents. */
 const NOT_WITH_DB_INIT = 'and not with db init, which refuses it because it only adds';
 function runExtension(name: string): string {
-  return `Once that version is installed, look into the ops.json of its new migration, which contract emit writes into your project. If it does not rename "${name}", first rename "${name}" ${renameByHand(name)}, so that no documents are left behind. Then run the migration with db update or db migrate, ${NOT_WITH_DB_INIT}`;
+  return `Once that version is installed, look into the ops.json of its new migration, which contract emit writes into your project. If it does not rename "${name}", documents can be left behind there: once nothing writes to "${name}", and if ${holdsDocumentsOf('extension')}, rename it ${renameByHand(name)}. Then run the migration with db update or db migrate, ${NOT_WITH_DB_INIT}`;
 }
 
 /** For documents that were moved by hand: after the installation nothing stops the migration, and it may drop the old collection. */
@@ -132,41 +133,44 @@ function renameByHand(name: string): string {
 const AS_THE_INSTRUCTIONS_SAY = `as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say`;
 
 /**
- * Why Prisma does not rename collection `name` with its documents, and how its user does it by hand; `undefined` when Prisma does. A plan has a rename only for a collection that is `managed` in both contracts. Under another control policy it leaves the documents where they are, and says so only in a warning.
+ * Why Prisma does not rename collection `name` with its documents; `undefined` when it does. A plan has a rename only for a collection that is `managed` in both contracts. Under another control policy it leaves the documents where they are, and says so only in a warning.
  */
-function movedByHand(
-  contract: Contract,
-  name: string,
-): { readonly because: string; readonly move: string } | undefined {
+function movedByHand(contract: Contract, name: string): { readonly because: string } | undefined {
   if (isTimeSeries(contract, name)) {
-    return {
-      because: `"${name}" is a time-series collection, which Prisma does not rename`,
-      move: 'move them by hand',
-    };
+    return { because: `"${name}" is a time-series collection, which Prisma does not rename` };
   }
   const policy = collectionControlPolicy(contract, name);
-  if (policy === 'managed') return undefined;
-  return {
-    because: `The control policy of "${name}" is ${policy}, so Prisma does not rename it`,
-    move: `rename it ${renameByHand(name)},`,
-  };
+  return policy === 'managed'
+    ? undefined
+    : { because: `The control policy of "${name}" is ${policy}, so Prisma does not rename it` };
 }
 
-function moveByHand(name: string, contract: Contract, before: string): string {
+const MARKED = `its validator has the property ${JSON.stringify(PRISMA_COLLECTION_MARK)}, which marks it as Prisma's own`;
+
+/** A name of this kind can belong to a collection that a later release of Prisma has made in this database, with documents of its own. */
+function holdsDocumentsOf(owner: 'project' | 'extension'): string {
+  return `it holds documents of the ${owner}, unless ${MARKED}`;
+}
+
+function moveBeforeCommand(name: string, contract: Contract): string {
+  const move = isTimeSeries(contract, name)
+    ? 'move them by hand'
+    : `rename it ${renameByHand(name)},`;
+  return `${becauseMovedByHand(name, contract)}. Once nothing writes to "${name}", and if ${holdsDocumentsOf('project')}, ${move} before you run a command that changes the database`;
+}
+
+function moveBeforeInstallation(name: string, contract: Contract): string {
+  const move = isTimeSeries(contract, name)
+    ? 'move them by hand before you install that version, into a collection with the name and the options that its author gives for it'
+    : `rename it ${renameByHand(name)}, to the name that its author gives for the new version, before you install that version`;
+  return `${becauseMovedByHand(name, contract)}. Once nothing writes to "${name}", and if ${holdsDocumentsOf('extension')}, ${move}`;
+}
+
+function becauseMovedByHand(name: string, contract: Contract): string {
   const moved = movedByHand(contract, name);
   invariant(moved !== undefined, `Prisma renames collection "${name}" itself`);
-  return `${moved.because}. If it holds documents, ${moved.move} before you ${before}`;
+  return moved.because;
 }
-
-const moveBeforeCommand = (name: string, contract: Contract) =>
-  moveByHand(name, contract, 'run a command that changes the database');
-
-const moveBeforeInstallation = (name: string, contract: Contract) =>
-  moveByHand(
-    name,
-    contract,
-    'install that version, into a collection with the name and the options that its author gives for it',
-  );
 
 const UPGRADE_INSTRUCTIONS: NextAction = {
   kind: 'open-url',
@@ -206,7 +210,7 @@ function extensionSteps(name: string, spaceId: string, contract: Contract): read
       ? []
       : [
           choice(
-            `Once its new migration is in your project, look into its ops.json. If it does not rename "${name}", and "${name}" holds documents, rename it ${renameByHand(name)} before you run the migration, because its documents would stay behind`,
+            `Once its new migration is in your project, look into its ops.json. If it does not rename "${name}": once nothing writes to "${name}", and if ${holdsDocumentsOf('extension')}, rename it ${renameByHand(name)} before you run the migration, because its documents would stay behind`,
           ),
         ]),
     choice(
@@ -322,7 +326,7 @@ function prefixWhy(
     return `${PREFIX_RESERVED} So ${map}. ${stop}. ${moveBeforeCommand(name, contract)}, ${AS_THE_INSTRUCTIONS_SAY}.`;
   }
   if (!fromDatabase) {
-    return `${PREFIX_RESERVED} So ${map}. Then run the command again. For a database that holds documents in "${name}": ${stop}. If the database is at a contract that declares "${name}", a migration planned from that contract renames the collection with its documents; check that it does, and drops nothing, before you run it. If Prisma's migrations have not changed the database yet, rename the collection ${renameByHand(name)}, and then sign the database with \`prisma db sign\`, and with \`--no-advance-ref\` unless it is your development database or the project has neither migrations nor a \`db\` ref yet.`;
+    return `${PREFIX_RESERVED} So ${map}. Then run the command again. For a database that holds documents in "${name}": ${stop}. If the database is at a contract that declares "${name}", a migration planned from that contract renames the collection with its documents; check that it does, and drops nothing, before you run it. If Prisma's migrations have not changed the database yet, rename the collection ${renameByHand(name)}, unless ${MARKED}, and then sign the database with \`prisma db sign\`, and with \`--no-advance-ref\` unless it is your development database or the project has neither migrations nor a \`db\` ref yet.`;
   }
-  return `${PREFIX_RESERVED} So ${map}. If "${name}" holds documents of the project, do not run this command again yet: without a copy of the contract the database was signed with, it does not see that the collection has a new name. It then creates the new one empty and plans to drop the old one with its documents. ${stop}. Then rename the collection: with \`prisma migration plan\` and \`prisma db migrate\` when Prisma's migrations already change this database, otherwise ${renameByHand(name)}. Then run this command again, and deploy the application.`;
+  return `${PREFIX_RESERVED} So ${map}. If "${name}" holds documents of the project, do not run this command again yet: without a copy of the contract the database was signed with, it does not see that the collection has a new name. It then creates the new one empty and plans to drop the old one with its documents. ${stop}. Then rename the collection: with \`prisma migration plan\` and \`prisma db migrate\` when Prisma's migrations already change this database (check that the plan renames it, and drops nothing, before you run it), otherwise ${renameByHand(name)}, unless ${MARKED}. Then run this command again, and deploy the application.`;
 }
