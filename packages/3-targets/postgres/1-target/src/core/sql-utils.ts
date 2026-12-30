@@ -46,7 +46,7 @@ export function quoteIdentifier(identifier: string): string {
       `Identifier "${identifier.slice(0, 20)}..." exceeds PostgreSQL's ${MAX_IDENTIFIER_BYTES}-byte limit and will be truncated`,
     );
   }
-  return `"${identifier.replace(/"/g, '""')}"`;
+  return identifier.includes('"') ? `"${identifier.replaceAll('"', '""')}"` : `"${identifier}"`;
 }
 
 /**
