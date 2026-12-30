@@ -23,14 +23,14 @@ These classes are an option of the client, and no part of the contract.[^POS-194
 
 [^POS-19431]: **POS-19431.** An application's own collection classes must be an option of the client, and no part of the contract. *Applies to:* The ORM client on SQL databases, because the contract is data and the classes are code.
 
-A contract is validated once, however many clients are made from it.[^POS-36205] So nobody may change the value afterwards.[^POS-11007]
+A contract is validated once, however many clients are made from it.[^POS-36205] So nobody may change the value afterwards, or the JSON from which it was made.[^POS-11007]
 
 [^POS-36205]: **POS-36205.** A contract must be validated only once, however many clients are made from it. *Applies to:* Every contract value. A second installed version of Prisma ORM validates it again.
 [^POS-11007]: **POS-11007.** Nobody may change a contract value after it was validated, nor the JSON from which it was made. *Applies to:* Every contract value that is given to a client, and the JSON that was passed to `contractFromJson`, because a client that is created later doesn't validate them again.
 
 ## A client can't change its database once it is connected
 
-On PostgreSQL, the address of the database is a URL, or a pool or a client of the library `pg` that the application has already. Other databases have forms of their own, such as the path of a file for SQLite. The address is an option of the client, or it is passed to `connect`, as in `db.connect({ url })`.[^POS-43173] The client takes on its address with the first query or the first `connect`. From then on, it stays the same for the life of the client.[^POS-29388]
+On PostgreSQL, the address of the database is a URL, or a pool or a client of the library `pg` that the application has already. Other databases have forms of their own, such as the path of a file for SQLite. The address is an option of the client, or it is passed to `connect`, as in `db.connect({ url })`.[^POS-43173] The client takes on its address with the first query, `db.runtime()` or `connect`. From then on, it stays the same for the life of the client.[^POS-29388]
 
 [^POS-43173]: **POS-43173.** An application must be able to give a client the address of its database either as an option of the client or to `connect`. *Applies to:* Every client on every database, with two exceptions: the serverless client takes the address only with `connect`, and the client for Supabase only as an option, because it has no `connect`.
 [^POS-29388]: **POS-29388.** A client can't change its database once it has taken on an address, with the first query, the first `connect` or the first `db.runtime()`. *Applies to:* Every client on every database. The client for Supabase has neither `connect` nor `runtime()`, and takes on its address with the first query. If the first `connect` has failed, a client for MySQL, MariaDB, SQLite or MongoDB can try again.
@@ -166,6 +166,6 @@ A client can be closed or not connected, or its transaction has ended. A method 
 
 [^POS-84094]: **POS-84094.** If a client is closed or not connected, or its transaction has ended, a method that returns a promise or a result must report this through it, and not throw at the call. *Applies to:* Every client on every database. A method that returns a plain value throws, such as `db.runtime()` on a SQL database. On MongoDB, `db.runtime()` returns a promise, which rejects.
 
-A mistake in the call itself, such as a query that needs a capability which isn't in the contract, throws at the call.[^POS-79272]
+A mistake in the call itself, such as a query that needs a capability which isn't in the contract, normally throws at the call.[^POS-79272]
 
 [^POS-79272]: **POS-79272.** A mistake in the call itself must throw at the call, and not only when the result is read. *Applies to:* Every client on a SQL database, for example a query of the ORM client that needs a capability which isn't in the contract, or a prepared statement that is given something other than a runtime, a connection or a transaction. There are exceptions. `connect`, `db.transaction` and `db.prepare` reject their promise, for example for a wrong address, for wrong options, for a capability that isn't in the contract, or for a declared parameter that isn't used. A plan that was built for another contract, and a missing or `undefined` value for a prepared statement, are reported when the statement runs.

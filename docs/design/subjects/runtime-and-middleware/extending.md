@@ -94,6 +94,7 @@ const call = await startActivityOn(runtime, {
   annotations,
 });
 if (call.intercepted) {
+  // first check that call.intercepted.result is a possible result of this call
   await call.end({ outcome: 'succeeded' });
   return call.intercepted.result;
 }
@@ -109,7 +110,7 @@ Any other package can do the same, because these functions are public.[^POS-7137
 [^POS-71370]: **POS-71370.** The functions with which a package reports its work as an activity must be public, and the ORM client must use the same ones. *Applies to:* SQL databases. The ORM client has no way of its own into the runtime.
 [^POS-96813]: **POS-96813.** The kind of an activity that a package has defined must contain a hyphen, and one that the runtime has defined must not. *Applies to:* Every activity. The kinds of the runtime are `statement` and `transaction` so far, and a later release can add others. A package that breaks this gets an error, from TypeScript and at run time. *Why:* [Writing a middleware](writing-middleware.md#middleware-sees-statements-transactions-and-calls-of-the-orm-client-as-a-tree-of-activities)
 
-If a middleware has already answered the call, the package returns this answer and sends nothing.[^POS-50198] `contentHash` gives a hash of what the call does, for a cache that needs a key. It is computed only if a middleware asks.[^POS-48214]
+If a middleware has already answered the call, the package checks that the answer is a possible result of this call, returns it, and sends nothing.[^POS-50198] `contentHash` gives a hash of what the call does, for a cache that needs a key. It is computed only if a middleware asks.[^POS-48214]
 
 [^POS-50198]: **POS-50198.** If a middleware has answered an activity, the package that started it has to check the answer, return it and send nothing. *Applies to:* Every activity that a package starts, on SQL databases. The framework doesn't know the type of the answer, so only the package can tell whether it fits. The package still has to end the activity.
 [^POS-48214]: **POS-48214.** The hash of an activity's content must be computed only if a middleware asks for it. *Applies to:* Every activity that a package starts, on SQL databases. The package supplies the function `contentHash` for it.
@@ -123,7 +124,7 @@ The types that applications see don't show these functions, because an applicati
 These are:
 
 - **A statement for an activity that has already ended,** or whose transaction is being committed or rolled back. Nothing is sent.[^POS-15886]
-- **A statement that would run in a transaction to which its activity doesn't belong.**[^POS-45755] Suppose that a package has started an activity on a connection, and then a transaction is opened there. A statement of the activity would run in the transaction, but would be reported as committed before the transaction has committed. Middleware relies on this outcome, for example to remove an entry from a cache.
+- **A statement of an activity on a connection, if a transaction has been opened there since the activity started, and is still open.**[^POS-45755] Suppose that a package has started an activity on a connection, and then a transaction is opened there. A statement of the activity would run in the transaction, but would be reported as committed before the transaction has committed. Middleware relies on this outcome, for example to remove an entry from a cache.
 - **Ending an activity while a statement of it is still running.** The activity then fails, and the error says how many statements or activities are open.[^POS-94976] This is a mistake in the package. If the runtime ended them silently, nobody would find it.
 
 [^POS-15886]: **POS-15886.** The runtime must refuse a statement for an activity that has already ended, or whose transaction is being committed or rolled back. *Applies to:* SQL databases, and just so a new activity or transaction beneath it. Nothing is sent.
@@ -138,6 +139,6 @@ The ORM client is `db.orm`, a part of the client `db`. It sends its plans to the
 [^POS-21693]: **POS-21693.** The ORM client may ask only whether a transaction is open, and must otherwise not distinguish where it sends its plans. *Applies to:* The ORM client on SQL databases, for a write that takes several statements and then needs a savepoint.
 [^POS-19465]: **POS-19465.** The ORM client must take the interface through which it runs plans from the same place as the runtime, and declare none of its own. *Applies to:* The ORM client on SQL databases.
 
-Some code wraps a runtime, for example to record each statement. If it replaces these two functions, it also has to wrap the member `activitySource`, through which activities are started.[^POS-32660] The ORM client sends its statements by way of an activity, and they would otherwise go past the wrapper.
+Some code wraps a runtime, for example to record each statement. If it replaces these two functions, it also has to wrap the member `activitySource`, through which activities are started, each activity that this starts, and the `tx` of the activity's transactions.[^POS-32660] The ORM client sends its statements by way of an activity, and they would otherwise go past the wrapper.
 
 [^POS-32660]: **POS-32660.** Code that wraps a runtime and replaces its two functions for running plans also has to wrap the member `activitySource`, each activity that it starts, and the `tx` of a transaction that is opened on such an activity. *Applies to:* SQL databases, because the statements of the ORM client would otherwise go past the wrapper.

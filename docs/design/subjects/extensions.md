@@ -1,7 +1,8 @@
 ---
 type: Subject Page
 title: "Extensions"
-description: "What a Prisma extension may contribute and rely on, also in its contract (contract spaces). Integrations with other libraries and services, such as Supabase. For example: the contract of an extension can't refer to models of the application. The names of its packages belong to \"Packages and layering\"."
+description: "What an extension can add to Prisma ORM: types in the contract, functions in queries, operations and tables in migrations, and conversion of values in the running application. Also how an application adds one, what an extension can't replace, and how packages for Supabase and for libraries such as Better Auth work. For example: a function of an extension is used like a built-in one, but can't replace one. How an extension's tables are kept apart belongs to \"Contract spaces\", and how somebody writes the support for another database to \"Databases\"."
+x-presents: [POS-47442, POS-37567]
 x-belongs-to: /design/overview.md
 ---
 
@@ -9,103 +10,205 @@ x-belongs-to: /design/overview.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
 
-**In Prisma ORM, every part is an extension.** Support for each database, the ORM client and the query builders are extensions. They are built on the same public interface that any extension author uses. So this interface has to be good enough for the core team itself, and nothing that Prisma ships has an access that others lack ([Purpose](../purpose.md), [Principles](../principles.md#no-advantage-for-prismas-own-products)).
+An extension adds to Prisma ORM what only some applications need, such as vector search or support for Supabase.[^POS-18797] Most are installed as npm packages, and one package can contain several. The core of Prisma ORM contains nothing of it, so the core stays small, and an application carries only the extensions that it uses ([ADR 112](../../architecture%20docs/adrs/ADR%20112%20-%20Target%20Extension%20Packs.md)).[^POS-77132]
 
-In this wide sense, a target, an adapter and a query builder are extensions, too. Their design stands in [Databases](databases.md) and [Queries](queries.md). This page uses the word in its narrower sense: an *extension*, also called an *extension pack*, is a package that an application adds to its config for what only some applications need, such as vector search. This section explains the design, which stands in full in [Ecosystem Extensions & Packs](../../architecture%20docs/subsystems/6.%20Ecosystem%20Extensions%20%26%20Packs.md).
+An extension only adds. It can't replace what Prisma ORM or another extension already has, so an application can use several together.[^POS-37567] It can bring:
 
-## The design
+- types, kinds of indexes and other database objects for the *contract*, the file that describes the data that the application needs
+- functions for queries, and methods for the ORM client
+- operations for migrations, and tables of its own
+- *codecs*, which convert values between the database and the application, and *middleware*, which observes and changes queries
 
-Extensions are a disciplined way to add features of a domain without bloating the core, which contains nothing of them ([ADR 112](../../architecture%20docs/adrs/ADR%20112%20-%20Target%20Extension%20Packs.md)). An extension contributes data to the contract that is always the same, surfaces for queries that are type-safe, codecs for its values, and migrations of its own if it owns storage. The contract stays free of code and portable, and the extension supplies the code at the edges where it is needed.
+In a wider sense, the support for each database, the query builders and the ORM client are extensions, too, because they are built on the same public interfaces.[^POS-36793] This page means only what an application adds beyond them. [Databases](databases.md) explains how somebody writes the support for another database, and [Plans, and new ways to write a query](queries/plans.md) how a package adds a query interface. A *library integration* is a related kind of package, and has [a section of its own](#a-library-integration-connects-a-library-such-as-better-auth-to-the-applications-client).
 
-**What an extension can bring.** It has up to four parts, one for each phase, and any of them can be missing:
+The example is the application from [Queries](queries.md), on PostgreSQL. Its users write posts, and the team wants to show five similar posts beside each post. For this, a language model computes an *embedding* from the text of each post: a list of 1,536 numbers. The more similar two posts are, the smaller is the distance between their embeddings. PostgreSQL can search by this distance only with *pgvector*, an addition to the database server. The package `@prisma/orm-extension-pgvector` is the Prisma ORM extension that lets the application use pgvector in its models and queries.
 
-| Part | Used when | Contributes |
+## A team adds an extension by naming it in the config and in the client
+
+The config, `prisma.config.ts`, is for commands such as `contract emit`, which writes the contract from the team's models. The client runs the application's queries. Both have a list `extensions`:[^POS-14178]
+
+```ts
+// prisma.config.ts
+import pgvector from '@prisma/orm-extension-pgvector/control';
+
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: './src/prisma/contract.prisma',
+    extensions: [pgvector],
+  }),
+});
+```
+
+```ts
+// src/prisma/db.ts
+import pgvector from '@prisma/orm-extension-pgvector/runtime';
+
+export const db = postgres({ contract, url, extensions: [pgvector] });
+```
+
+The two files import different parts of the package, so the application doesn't load code that only the commands use.[^POS-35616] A contract that is written in TypeScript names the extension as well.
+
+This is the normal way, and two kinds of extensions differ from it:
+
+| Extension | In the config | In the application |
 | --- | --- | --- |
-| Contract | The contract is written and emitted | Types, attributes and blocks, as pure data |
-| Queries | A query is built | Functions and operators, and how they become SQL, always in the same way and without side effects |
-| Runtime | A query runs | Codecs for parameters and results, and middleware |
-| Migration | A migration is planned and run | The contract and the migrations for its own storage |
+| Most, such as the one for pgvector | in the list `extensions` | in the client's list `extensions` |
+| Middleware, such as Prisma ORM's cache | not named | in the client's list `middleware` |
+| The one for Supabase | in the list `extensions` | its own function `supabase()` creates the client, instead of `postgres()` |
 
-**What this is not for.** It doesn't define every possible feature of an extension. It ships no global registry service. And it doesn't allow arbitrary network access or cloning of repositories where a host runs an extension's code.
+In each case, the code of the project names the extension.[^POS-74716] Installing or importing the package doesn't add it, and Prisma ORM doesn't search for packages.[^POS-53372] A Prisma schema can use what an extension adds, but can't add an extension.[^POS-16721] So whoever reads the config and the client sees which extensions are in use ([ADR 104](../../architecture%20docs/adrs/ADR%20104%20-%20PSL%20extension%20namespacing%20&%20syntax.md), [ADR 308](../../architecture%20docs/adrs/ADR%20308%20-%20Community%20packages%20are%20named%20prisma-orm-name.md)). If the config lacks one that the models use, `contract emit` names it and says what to do.[^POS-38610]
 
-### Principles
+## The contract can contain column types and index types from an extension
 
-- **The contract travels without code.** Whoever only reads it needs no package of an extension. A context that builds, renders or executes a feature needs the extension's code, and says clearly if it is missing.
-- **An extension is a plain object** that the config lists. Importing it has no side effects, and nothing is discovered or activated behind the user's back ([ADR 112](../../architecture%20docs/adrs/ADR%20112%20-%20Target%20Extension%20Packs.md)).
-- **An extension declares no capabilities.** A capability is a fact about a database or a connection, and the target or the driver knows it. What an extension brings exists if the extension is installed ([ADR 335](../../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
-- **An extension that owns storage is planned, run and verified like the application.** It has a contract space with the same planner, runner and verifier, and not a side channel that nobody sees. Running and verifying read only the user's repository, so they work where the package isn't installed. A new version shows in a pull request as a change that can be reviewed ([ADR 212](../../architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md)).
-- **An extension brings a contract space only for what it installs itself.** What the application decides, such as in which schema a PostgreSQL extension is created, stands in the application's contract ([ADR 312](../../architecture%20docs/adrs/ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity%2C%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md)). So do the models of a library whose tables depend on the application's configuration ([ADR 328](../../architecture%20docs/adrs/ADR%20328%20-%20A%20library%20integration%20uses%20only%20published%20entrypoints%20and%20its%20models%20live%20in%20the%20application%20contract.md)).
-- **References follow the dependencies.** The application can refer to tables of an extension, and never the other way round. A cycle is refused when the contracts are loaded. Several contracts may add to one namespace, but each model, enum and type has one owner, and two with one name are refused, with both contributors named. This shows a conflict of ownership while the contract is written, and not when a migration runs. The types of the two sides of a foreign key have to match: the author states them, and Prisma doesn't convert them ([ADR 226](../../architecture%20docs/adrs/ADR%20226%20-%20Cross-contract%20foreign-key%20references.md)).
-- **A relation to an extension's table can be declared, but not followed.** It is written like a relation to the application's own table, and gives the foreign key, with its referential actions. What a developer writes there explicitly, such as deleting rows along with a row of the extension, is permitted without a warning, because writing it is the decision. This is the rule everywhere in Prisma ORM: what somebody has chosen explicitly normally gets no warning. A query that tries to include related rows across contract spaces is a type error. Following such relations is put off until there is a model for queries across contract spaces ([ADR 226](../../architecture%20docs/adrs/ADR%20226%20-%20Cross-contract%20foreign-key%20references.md)).
-- **What depends on the user's schema is planned in the user's migration.** An extension that has to do something for each column that uses it, such as registering it for search, adds operations through its codec ([ADR 213](../../architecture%20docs/adrs/ADR%20213%20-%20Codec%20lifecycle%20hooks.md)).
-- **No feature flags in the core.** What isn't ready ships as a package below General Availability, or as a function whose name says so. There is one scale: Early Access, Preview, Release Candidate and Generally Available, and the version of a package or the name of a function shows the level. A capability has the level of the package that publishes it. An application gets such a feature only by installing or calling it ([ADR 330](../../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package%27s%20version%20and%20an%20API%27s%20name.md)).
-- **Extending isn't only for this repository.** A database, a tool or a library can be added by anyone. What makes this possible are packages in plain TypeScript, interfaces for adapters that stay stable, a documented schema for the contract, and a test kit with which an author can show that an adapter works ([ADR 026](../../architecture%20docs/adrs/ADR%20026%20-%20Conformance%20Kit%20Certification.md)). A community package is found by its name and keyword ([ADR 308](../../architecture%20docs/adrs/ADR%20308%20-%20Community%20packages%20are%20named%20prisma-orm-name.md)).
+The team adds a field for the embedding to the model `Post`. The first line is about PostgreSQL, and is explained below:
 
-### What an extension owes its users
+```prisma
+extension vector {}
 
-Extensions follow semantic versioning. They state with which versions of an adapter they work, offer a way off a feature that is deprecated, and break something only in a new major version. They are pure ES modules, also in what they depend on.
+model Post {
+  // … the fields from before
+  embedding pgvector.Vector(1536)?
 
-An extension also has limits on what it may cost. Emitting a contract takes time in proportion to the schema, however much code the extensions contain. Rendering a query takes time in proportion to the query. And codecs stay within the small overhead that the [runtime](runtime-and-middleware.md) allows itself.
+  @@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", name: "post_embedding")
+  @@map("posts")
+}
+```
 
-## More rules
+Two things here come from the package: the type `pgvector.Vector`, and `hnsw`, a kind of index that speeds up the search. `vector_cosine_ops` is pgvector's own word, and prepares the index for the cosine distance, by which the application will search. The package says how the type and the index are called, and which arguments they take, and Prisma ORM checks the models against this.[^POS-53174][^POS-92113] So `contract emit` already reports a misspelled option of the index, and not only the database ([ADR 210](../../architecture%20docs/adrs/ADR%20210%20-%20Index-type%20registry.md)).[^POS-52371] An extension can also add other kinds of database objects, such as views, with a block of its own in the Prisma schema ([The Prisma Schema Language](data-contract/prisma-schema-language.md), [ADR 225](../../architecture%20docs/adrs/ADR%20225%20-%20Three-layer%20extensibility%20for%20pack-contributed%20entity%20kinds.md)).[^POS-98158]
 
-- **Prisma changes the storage of extensions before the application's** ([ADR 212](../../architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md)).
-- **An extension can't replace a built-in operator.** If `eq` would give wrong results on its data type, it offers an operator under a name of its own ([ADR 214](../../architecture%20docs/adrs/ADR%20214%20-%20Extension%20operator%20surface%20namespaced%20replacement%20operators.md)). Two extensions can use one name for operators on different codecs, but not on the same one ([ADR 342](../../architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md)).
+In `contract.json`, all this stands as data, without any code of the package.[^POS-50681] So a tool can read and compare contracts without having the package. The commands that emit a contract or plan a migration need it, and so does the application, which builds and runs queries.[^POS-66304] Running migrations and verifying a database [don't](migrations/contract-spaces.md#a-deploy-needs-only-the-repository). With the same version of the package, the same models always give the same contract, because an extension may not use the network, the file system or the database while a contract is emitted.[^POS-29234]
 
-<!-- recall:begin -->
+In `extension vector {}`, the word has another meaning than elsewhere on this page. PostgreSQL calls additions to the server extensions, too, and knows pgvector by the name `vector`. The line says that the application's database must have it.[^POS-42494] The team has to write this itself, and Prisma ORM refuses a package that declares it.[^POS-89367] A database can have pgvector only once, and in which schema it belongs is a decision of the project, which the package can't know ([ADR 312](../../architecture%20docs/adrs/ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity,%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md)).
 
-## More on this subject
+## `migration plan` writes the migration for an extension's types and indexes
 
-**ADR**
+`migration plan` compares the old contract with the new one, and writes a migration with three operations: enable pgvector in the database, add the column, and create the index. They stand in the migration as finished SQL, which the team reviews ([Migrations](migrations.md)).[^POS-85582] All three are ordinary operations for PostgreSQL.
 
-- [ADR 017: Extension and Alternate Runtime Compatibility Policy](../../architecture%20docs/adrs/ADR%20017%20-%20Extension%20Compatibility%20Policy.md): A query lane or runtime written by somebody else has to keep to the contract, the plan model and the middleware interface: plans stay immutable, and a runtime checks the contract's hash before it executes one. Package versions, listed as peer dependencies, say what works together. A hosted runtime reads only JSON contracts. The levels L0 to L2 are meant to say how much an implementation supports.
-- [ADR 026: Conformance Kit & Certification Levels](../../architecture%20docs/adrs/ADR%20026%20-%20Conformance%20Kit%20Certification.md): An official test kit is meant to prove that a community adapter for a database works, with three levels. L0 runs plans, L1 also supports migrations, and L2 adds advanced features. Every required test of a level has to pass, and an adapter publishes its result in a manifest.
-- [ADR 105: Contract extension encoding](../../architecture%20docs/adrs/ADR%20105%20-%20Contract%20extension%20encoding.md): What an extension adds to a contract stands as plain JSON under `extensions.<namespace>`, without code. Extensions don't override core types and declare no capabilities. What the record says of decorations and constructs no longer holds: what an extension adds are entities of the contract (ADR 225).
-- [ADR 106: Canonicalization for extensions](../../architecture%20docs/adrs/ADR%20106%20-%20Canonicalization%20for%20extensions.md): What extensions put in a contract is written in one fixed form, so that the same content always gives the same hash: sorted keys, defaults left out, and a schema that says whether the order of a list matters. The rules are for the decorations and constructs of ADR 105, which no longer hold.
-- [ADR 112: Target Extension Packs](../../architecture%20docs/adrs/ADR%20112%20-%20Target%20Extension%20Packs.md): Features of one database, such as pgvector, come in optional packages and not in the core. A pack exports plain descriptor objects, and importing it has no side effects. A pack isn't required to ship migrations, and declares no capabilities. If a contract needs a pack that is missing, the client fails with a clear error.
-- [ADR 113: Extension function & operator registry](../../architecture%20docs/adrs/ADR%20113%20-%20Extension%20function%20%26%20operator%20registry.md): Extensions contribute database functions and operators to a registry, with their types and the SQL that they produce, so the core contains none of them. Queries call them by a bare name, on a field or as `fns.<name>`. A function exists only if its pack is loaded. Two packs can use one name for different codecs, but not for the same one, and never the name of a built-in function (ADR 342).
-- [ADR 114: Extension codecs & branded types](../../architecture%20docs/adrs/ADR%20114%20-%20Extension%20codecs%20%26%20branded%20types.md): An extension brings codecs for its data types, which convert values between database and application, and TypeScript types that tell these values apart, such as `Vector<1536>`. The core contains none of them, and a query plan's identity doesn't depend on a codec's implementation. The codec interface and the error codes in the record no longer hold: ADR 208 describes a codec.
-- [ADR 118: Bundle inclusion policy for packs](../../architecture%20docs/adrs/ADR%20118%20-%20Bundle%20inclusion%20policy%20for%20packs.md): A bundle for a hosted preflight service would only list the extensions that a project needs, with their versions. It would contain no program files of database extensions, no code from packs except custom migration operations, and no network addresses. The host would have its own catalogue, and refuse a bundle whose extension is missing there.
-- [ADR 212: Contract spaces](../../architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md): An extension that installs tables or other objects ships its own contract and migrations, a *contract space*. Prisma plans, applies and verifies it like the application's, but before it. The project's repository holds a copy of its files, so applying and verifying don't need the package. Each space has its own signature in the database. Removing an extension drops nothing that it created.
-- [ADR 214: Extension operator surface: namespaced replacement operators and the predicate/helper split](../../architecture%20docs/adrs/ADR%20214%20-%20Extension%20operator%20surface%20namespaced%20replacement%20operators.md): If a built-in operator such as `eq` would give wrong results on an extension's data type, the type doesn't declare the trait that offers it, and the extension ships its own operator under a prefixed name, such as `cipherstashEq`. An extension can't replace a built-in name. Conditions are methods on a field, and this record makes sort orders and other expressions separate functions.
-- [ADR 226: Cross-contract foreign-key references](../../architecture%20docs/adrs/ADR%20226%20-%20Cross-contract%20foreign-key%20references.md): An application can declare a foreign key to a table that an extension owns, such as `supabase:auth.AuthUser`, in the same way as to its own. The database then enforces it. The ORM can't follow such a relation: this is a type error, and refused at run time. An extension can never refer to the application's models, and extensions can't depend on each other in a circle.
-- [ADR 237: Supabase-internal access is a `service_role`-only secondary root](../../architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md): Applications query Supabase's own tables, such as `auth.users`, only through `db.asServiceRole().supabase`, a separate client for the extension's contract. Its queries run as the role that logs in, and not as `service_role`. The two contracts are never merged, so no query or transaction spans both. It is meant for reading: use Supabase's admin API to manage users.
-- [ADR 272: Packages contribute collection methods computed from a model](../../architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md): A package can add methods to the ORM client's collections, worked out from each model, such as a search for each full-text index. They stand under `using`: `db.orm.public.Post.using.post_search(q)`. The package chooses the names, and the same name from two packages is an error. It may only use contract data that it introduces or that every contract of its target has. Only for SQL databases.
-- [ADR 328: A library integration uses only published entrypoints, and its models live in the application's contract](../../architecture%20docs/adrs/ADR%20328%20-%20A%20library%20integration%20uses%20only%20published%20entrypoints%20and%20its%20models%20live%20in%20the%20application%20contract.md): A package that connects an outside library, such as `@prisma/orm-better-auth`, imports only packages that Prisma publishes, as exact peer dependencies. The library's tables are models in the application's own contract, not in a contract space. The package reports missing models, and adds them to the Prisma schema only when the developer asks. It never changes the database's tables.
+An extension can also bring operations of its own, for what the ordinary ones can't express.[^POS-39643] They follow the same rules: they have checks for before and after, and stand in the migration as SQL.[^POS-25151] Any migration can contain them, also those of the application ([ADR 116](../../architecture%20docs/adrs/ADR%20116%20-%20Extension-aware%20migration%20ops.md)).
 
-**Undivided Page**
+Some extensions have work to do for each single column of their type. Suppose that an extension for encrypted values keeps a list of the columns that can be searched, in a table in the database. When the application gets such a column, somebody has to insert a row into this list. The extension can't do that in a migration of its own, because it doesn't know the application's models. So Prisma ORM calls a function of the extension while it plans a migration, whenever a column of its type is added, dropped or altered.[^POS-77863] The function returns the operations, and these become part of the application's migration, where the team reviews them.[^POS-49963] The function can't look into the database ([ADR 213](../../architecture%20docs/adrs/ADR%20213%20-%20Codec%20lifecycle%20hooks.md)).[^POS-36897]
 
-- [Ecosystem Extensions & Packs](../../architecture%20docs/subsystems/6.%20Ecosystem%20Extensions%20%26%20Packs.md): Decides what an extension may contribute, when it ships a contract of its own, how an application's foreign keys refer to an extension's tables, and that there are no feature flags. Explains how a pack is built and where its code is loaded.
+An extension can even offer a service that tries out a migration before the deploy. Prisma ORM hands the migration to it and shows the result ([ADR 365](../../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)).[^POS-22343]
 
-**Pages of other subjects that concern this one**
+## An extension can add query functions such as `cosineDistance`, and methods of the ORM client
 
-- [ADR 104: PSL extension namespacing & syntax](../../architecture%20docs/adrs/ADR%20104%20-%20PSL%20extension%20namespacing%20%26%20syntax.md) (Prisma Schema Language): An extension adds to the Prisma schema language under a namespace of its own, as in `pgvector.Vector(...)`. It is composed in `prisma.config.ts` and never activated in the schema, and emitting runs none of its code. The contract lists it with its version under `extensions`, which no hash covers. The attributes in its examples, such as `@vector.column`, no longer hold.
-- [ADR 116: Extension-aware migration ops](../../architecture%20docs/adrs/ADR%20116%20-%20Extension-aware%20migration%20ops.md) (Migrations): An extension such as pgvector brings its own migration operations, with checks and names that don't depend on chance. Its checks are in the form of the database family. A PostgreSQL extension that they need is an entity of the contract, and nothing infers it (ADR 312). A vector index is declared as an expression index, with an index type that the pgvector package registers.
-- [ADR 126: PSL top-level block SPI](../../architecture%20docs/adrs/ADR%20126%20-%20PSL%20top-level%20block%20SPI.md) (Prisma Schema Language): An extension or target adds a new kind of top-level block to the Prisma schema language, such as `policy_select`, by describing it as data: a descriptor claims the keyword, and a factory turns the block into a contract entity. Only the framework parses. Each keyword is claimed once. A block whose valid keys depend on a case gets several keywords. How it declares its values is in ADR 262.
-- [ADR 170: Pack-provided type constructors and field presets](../../architecture%20docs/adrs/ADR%20170%20-%20Pack-provided%20type%20constructors%20and%20field%20presets.md) (Types and values): Families, targets and extensions contribute the type constructors with which a schema names a column's type. The framework defines only their shape and how they combine. Two contributors with the same name are an error, and no one overrides another. Only a family or target may use a name without a namespace; an extension writes `pgvector.Vector(1536)`. Field presets no longer exist: see ADR 275.
-- [ADR 206: Operations as TypeScript functions](../../architecture%20docs/adrs/ADR%20206%20-%20Operations%20as%20TypeScript%20functions.md) (Queries): Who adds a query operation, such as `cosineDistance`, writes a TypeScript function: its signature is the type that users see, and its body builds the syntax tree. The hint `self` says on which fields the ORM client offers it. A database's own operations come from its target, not its adapter. Overloads say when the result can be null, and the one for nullable operands comes last.
-- [ADR 210: Index-type registry](../../architecture%20docs/adrs/ADR%20210%20-%20Index-type%20registry.md) (Data contract): The database target and the extensions of a contract register which types of index it can name, each with a validator for its options. An unknown type or a wrong option is refused when the contract is built, and not when it is loaded. An extension can only register an access method of the database, such as `bm25`, and brings no code that writes SQL. A changed index is dropped and created again.
-- [ADR 213: Codec lifecycle hooks](../../architecture%20docs/adrs/ADR%20213%20-%20Codec%20lifecycle%20hooks.md) (Migrations): A codec can add its own operations to a migration when a column that uses it is added, dropped or altered, with the hook `onFieldEvent`. The hook runs only while planning, can't read the database, and adds operations to the application's migration only, after those that change the structure. PostgreSQL and SQLite call it.
-- [ADR 221: Contract IR is structured as two planes (`domain` and `storage`) with a uniform entity coordinate and a pack-contributed entity-kind mechanism](../../architecture%20docs/adrs/ADR%20221%20-%20Contract%20IR%20two%20planes%20with%20uniform%20entity%20coordinate%20and%20pack-contributed%20entity%20kinds.md) (Data contract): Everything in a contract stands in `domain`, what the application models, or in `storage`, what the database holds. In both it is identified by plane, namespace, kind and name. So `auth.User` and `public.User` are two models. References are objects, never strings with dots. `domain` may refer to `storage`, but not the reverse. Database packages can add kinds, such as policies.
-- [ADR 224: Control policy: a framework-locked vocabulary with family-owned dispatch](../../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20%E2%80%94%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md) (Migrations): Each stored object in a contract has a control policy, which says whether Prisma may change it and how strictly it is checked: `managed` (the default), `tolerated`, `external` or `observed`. It comes from the object, or else from the contract's default. Only the framework adds values. Under the default `external`, no object can be managed. Columns and namespaces have no policy of their own.
-- [ADR 225: Three-layer extensibility for pack-contributed entity kinds](../../architecture%20docs/adrs/ADR%20225%20-%20Three-layer%20extensibility%20for%20pack-contributed%20entity%20kinds.md) (Data contract): An extension or target can add a new kind of thing to the contract, such as a row-level security policy. It registers a class, a factory and, if users write it in the Prisma schema language, a description of the block there. One string, the discriminator, connects the three, and loading fails if a block has no factory. The framework never contains the name of a contributed kind.
-- [ADR 230: Runtime target layer: session-coupled connections](../../architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md) (Runtime and middleware): On Supabase, the user's role is set on the connection, not on each call, so no query on the application's own contract can run without it (exception: ADR 237). The client for a role never hands out a connection without one. After use, the connection is reset, or destroyed if that fails. Each target has its own runtime class, which extensions may extend. All other code depends on the interfaces.
-- [ADR 254: Data types and casts](../../architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md) (Types and values): Each value has a data type, such as `pg/int8`. It alone defines the type's name in the database, its parameters, and the one form of a value in the contract. A codec only converts this value for the application and the database. A written value needs the column's type, or a cast that this type declares, and is never rounded. Dates, JSON and bytes have a tag, but MongoDB's calendar date is text.
-- [ADR 270: ORM queries use the query builder's functions and a model's indexes](../../architecture%20docs/adrs/ADR%20270%20-%20ORM%20queries%20use%20the%20query%20builder%27s%20functions%20and%20a%20model%27s%20indexes.md) (Queries): In the SQL ORM, the callbacks of `where` and `orderBy` get a second argument, `{ fns, indexes }`: the functions of the SQL query builder, also those of extensions, and the model's indexes by name. So an ORM query can search a full-text index over several fields without repeating its definition. Both query interfaces share this code. MongoDB has neither.
-- [ADR 289: Prisma 8 has no `$extends` client extensions](../../architecture%20docs/adrs/ADR%20289%20-%20Prisma%208%20has%20no%20%24extends%20client%20extensions.md) (Runtime and middleware): Prisma 8 never gets `$extends`, because packages and middleware cover it. Use middleware to log, cache, trace or rewrite queries, an extension package for new types, functions and operators, and a collection class for query methods of your own. A package can also add methods to every collection of a model.
-- [ADR 308: Community packages are named `prisma-orm-<name>`](../../architecture%20docs/adrs/ADR%20308%20-%20Community%20packages%20are%20named%20prisma-orm-name.md) (Packages and layering): A package for Prisma 8 that somebody else publishes is named `prisma-orm-<name>`, or `@scope/prisma-orm-<name>`, whatever it adds, and lists the keyword `prisma-orm-extension`. The name has no word for the kind of package. Tools find packages by the keyword. The name is only a recommendation, but `prisma orm init --target` refuses an unknown package without the keyword.
-- [ADR 312: A Postgres extension is a contract entity, and db sign refuses a space with unmet invariants](../../architecture%20docs/adrs/ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity%2C%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md) (Data contract): The application declares each PostgreSQL extension that it needs in its contract, such as `extension vector {}`, in the schema that it chooses. Prisma creates and verifies it, and records no version. A Prisma extension that declares one is refused. `db sign` refuses an extension's contract space if a migration that the space requires hasn't run. `contract emit` writes the files of these spaces.
-- [ADR 313: Postgres extension packs are published by tier](../../architecture%20docs/adrs/ADR%20313%20-%20Postgres%20extension%20packs%20are%20published%20by%20tier.md) (Packages and layering): Packs for the extensions that PostgreSQL ships and marks as trusted, such as `citext`, share one package, `@prisma/orm-postgres-contrib`, with entry points for each. Those for its other extensions share a second package. Each third-party extension, such as pgvector, has its own package. Once published, a pack never moves to another package.
-- [ADR 329: An application lists the platform packages, and our packages name each other as peers](../../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md) (Packages and layering): Our packages name each other as peer dependencies, never as ordinary ones, and the application lists them all, so that it has one copy of each. `prisma orm init` writes the lines. An extension names the platform packages, not a facade, except Supabase's. The engine of the `prisma` tool isn't listed. The tool refuses ORM commands if its copy of our packages isn't the application's.
-- [ADR 342: A name we add never hides or breaks a name a user or an extension chose](../../architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) (Versions and support): `db` holds only our names, and `db.orm`, `db.sql` and `db.enums` only those of the contract. Where names are shared, the one already written wins over one we add after 8.0. Two packages may use one operation name for different codecs, but not for the same one. Extensions can't take the names that 8.0 has. If a target later adds an extension's name on the same codec, the client refuses to start.
-- [ADR 347: An aggregate's result type is contributed per operation and input](../../architecture%20docs/adrs/ADR%20347%20-%20An%20aggregate%27s%20result%20type%20is%20contributed%20per%20operation%20and%20input.md) (Queries): Each SQL target or extension declares its aggregates and what they return for which input, and may add new ones such as `median`. `count`, and `sum` over fixed-width integers, return a `number` and fail outside the safe range instead of rounding. `countBigInt`, `sumBigInt` and `avgDecimal` are exact.
-- [ADR 351: A filter value that is `undefined` is refused](../../architecture%20docs/adrs/ADR%20351%20-%20A%20filter%20value%20that%20is%20undefined%20is%20refused.md) (Queries): In both ORM clients, `undefined` as a filter value is an error, at compile time where the types show it and always at run time. It means neither "leave this out", as in Prisma 7, nor "is null". Use `with` for an optional filter, and `null` for rows without a value. In written data, it leaves the field out, but a prepared parameter refuses it.
-- [ADR 365: The CLI and Prisma ORM provide no preflight service](../../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md) (Migrations): A service that evaluates a migration before the deploy, to find out whether it would fail, comes from the user's stack: a target or an extension provides it as an optional capability. Prisma ORM hands the migration to it and shows the result. The Prisma platform is expected to offer one, with the same access as everybody else.
+Once the extension is added, each field of the type `pgvector.Vector` has functions such as `cosineDistance`, which computes the distance between two embeddings.[^POS-47442][^POS-68402] In the ORM client, it is a method of the field: the filter `(other) => other.embedding.cosineDistance(embedding).lt(0.5)` finds the posts within a certain distance. In the query builder, it is called as `fns.cosineDistance(…)`, like the built-in functions there. TypeScript checks the arguments and knows the type of the result.[^POS-47442]
 
-**Pages that aren't binding**
+The author of an extension writes such a function in TypeScript, and says for which type it is meant. When a query calls it, it computes nothing. It adds a node to the query's *plan*, the value that describes the statement, and says how this node is written in SQL.[^POS-89003] So the plan shows that the function is used, and middleware can see this without parsing SQL ([ADR 113](../../architecture%20docs/adrs/ADR%20113%20-%20Extension%20function%20&%20operator%20registry.md), [ADR 206](../../architecture%20docs/adrs/ADR%20206%20-%20Operations%20as%20TypeScript%20functions.md)).[^POS-98287] An extension can add aggregates in a similar way, for example a median ([ADR 347](../../architecture%20docs/adrs/ADR%20347%20-%20An%20aggregate%27s%20result%20type%20is%20contributed%20per%20operation%20and%20input.md)).[^POS-14722]
 
-- [Contract-spaces overhead measurement](../../architecture%20docs/perf/contract-spaces-overhead.md): How much time does an extension with its own contract space add when a database is set up? A single measurement of three functions: about 60 to 80 microseconds for each extension. It didn't measure the whole of `emit` and `db init`, and the script isn't in the repository.
-- [Community Generator → Prisma 8 Extension Analysis](../../reference/community-generator-migration-analysis.md): What would the 37 community generators of earlier Prisma versions become in Prisma 8? For each, the study names the need behind it, such as validation, GraphQL or diagrams, and how a library that reads the contract could meet it. It also proposes which authors to approach first. Written when Prisma 8 supported only SQL databases.
-- [Framework Integration Analysis for Prisma 8](../../reference/framework-integration-analysis.md): What do frameworks such as Next.js, NestJS and Hono need from Prisma 8? A study from early 2026 on connections in servers, serverless functions and edge runtimes, React Server Components, streaming, and emitting the contract during development, with gaps and an order of priority. Several of the gaps have since been closed.
+An extension can also add whole methods to the ORM client, and work them out from each model.[^POS-51602] `Post` has a field `embedding` of the type `pgvector.Vector`, so the package offers a method `embedding_nearest` for posts. With it, the team finds the similar posts. `embedding` is the one of the present post:
 
-<!-- recall:end -->
+```ts
+const similar = await db.orm.public.Post
+  .where((other) => other.id.neq(post.id))
+  .using.embedding_nearest(embedding)
+  .limit(5)
+  .all();
+```
+
+The method sorts by the cosine distance, so the nearest posts come first. Posts without an embedding come last, or are left out if PostgreSQL uses the index. Such methods stand under `using`, where their names can't collide with the client's own methods or with those that the team has written in a collection class ([ADR 272](../../architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md)).[^POS-51602]
+
+## An extension's codecs convert values, and its middleware sees every query
+
+An extension that adds a type also brings a codec for it.[^POS-69424] The application works with an embedding as a list of numbers, and the codec turns it into the form that pgvector reads, and back. In TypeScript, a value from this column has the type `Vector<1536>`. So it can't be mixed up with a vector of another length, or with a value of another extension.[^POS-64305] The codec checks the length of a plain list of numbers ([ADR 114](../../architecture%20docs/adrs/ADR%20114%20-%20Extension%20codecs%20&%20branded%20types.md), [Types and values](types-and-values.md)). An extension can also bring functions that generate a value in the client, such as an id for a new record ([ADR 275](../../architecture%20docs/adrs/ADR%20275%20-%20Client%20generators%20are%20field%20attributes,%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md)).[^POS-44014]
+
+Middleware is code that the runtime calls for each query. It can log the query, change it, or answer it itself. It runs in the order in which the team lists it ([Runtime and middleware](runtime-and-middleware.md)):[^POS-41868]
+
+```ts
+import { createCacheMiddleware } from '@prisma/orm-extension-middleware-cache';
+
+export const db = postgres({
+  contract,
+  url,
+  extensions: [pgvector],
+  middleware: [createCacheMiddleware()],
+});
+```
+
+Prisma 8 will never have the method `$extends`, with which Prisma 7 let applications extend the client.[^POS-35262] Packages and middleware do what it was for, and an application can write query methods of its own in a collection class ([ADR 289](../../architecture%20docs/adrs/ADR%20289%20-%20Prisma%208%20has%20no%20$extends%20client%20extensions.md)).
+
+## An extension's tables have their own contract, and the application's models can refer to them
+
+An extension that needs tables in the database brings a contract of its own that describes them, and the migrations that create them.[^POS-68219] For example, an extension `audit` can bring a table `audit_event`. The author plans these migrations, and the application's team never does.[^POS-73054] Prisma ORM runs them, and checks the tables, in the same way as the application's, but separately from them.[^POS-22407] Copies of the extension's contract and migrations are kept in the application's repository.[^POS-47903] So when the team updates the package, the pull request shows what will change in the database ([Contract spaces](migrations/contract-spaces.md), [ADR 212](../../architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md)). An extension that creates nothing in the database, such as the one for pgvector, has no contract of its own.[^POS-68219]
+
+The tables can also belong to a service. Suppose that the team moves its database to Supabase, and lets Supabase sign its users in. Supabase creates a table for these users, `auth.users`, and changes it when it needs to. So the extension for Supabase brings a contract that describes this table, as the model `auth.AuthUser`, but no migrations.[^POS-68219] If the table differs from the contract, `db verify` only warns, as long as the application's own foreign keys to it are intact.[^POS-35131]
+
+A model of the application can now refer to `AuthUser`:[^POS-77934]
+
+```prisma
+model Profile {
+  id       Uuid   @id @default(sql`gen_random_uuid()`)
+  username String
+  userId   Uuid   @unique
+  user     supabase:auth.AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+```
+
+This is written like any other relation, with the name of the extension and a colon in front. The dot only separates the namespace `auth` from the model. The migration creates an ordinary foreign key, which the database enforces.[^POS-47866] `userId` has to have the type of the column to which it refers, here `Uuid`.[^POS-72454] `onDelete: Cascade` lets the database delete a profile when Supabase deletes the user. Prisma ORM doesn't warn about this, because the team has written it on purpose.[^POS-85974]
+
+The two contracts remain separate ([ADR 226](../../architecture%20docs/adrs/ADR%20226%20-%20Cross-contract%20foreign-key%20references.md)):[^POS-18476]
+
+- **An extension can't refer to a model of the application.**[^POS-81661] References lead only from the one that uses something to the one that provides it.
+- **The ORM client can't follow a relation to a model of an extension.** To load a profile's `AuthUser` by `include` is a type error, and is refused at run time as well.[^POS-35705] The relation is there for the foreign key.
+- **Each model, enum and type belongs to one contract.**[^POS-76740] Several contracts can have models in the same *namespace*, on PostgreSQL a schema, such as `auth`.[^POS-67152] But if the application also declared a model `auth.AuthUser`, Prisma ORM would refuse to load the contracts, and name both. So the conflict shows while the models are written, and not when a migration runs.
+
+## On Supabase, the application chooses a role before it can query
+
+On Supabase, the database itself can decide which rows somebody may see, by *row-level security*. The team turns this on for `Profile` with `@@rls` and writes a policy that a user may read only their own profile. To apply the policy, the database has to know which user it is, and the *role* in which a query runs, such as that of all users who have signed in. This role also needs to have been granted access to the table.
+
+What `supabase()` creates therefore has no methods for queries.[^POS-83060] The application first says for whom it wants to query, and gets a client for this: `asUser` with the token of a user who has signed in, `asAnon` for a visitor who hasn't, or `asServiceRole` for trusted code on the server.[^POS-83060]
+
+```ts
+const userDb = await db.asUser(jwt);
+const mine = await userDb.orm.public.Profile.select('id', 'username').all();
+```
+
+The query names no user, and still returns only their own profile.
+
+The extension sets the role and the user on the database connection, before a query runs on it.[^POS-31955] If each query had to bring them along, one that lacked them would be enough to get rows that the user must not see, without any error. This could easily happen: a call of the ORM client can send several statements. So a client for a user never gives out a connection on which the user isn't set.[^POS-81174] No middleware can prevent this or undo it, because it happens below middleware ([ADR 230](../../architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md)).[^POS-82572]
+
+A middleware that answers a query itself is another matter: the query doesn't reach the database then, and no policy is applied. Prisma ORM's cache therefore leaves out queries on a connection that is *held* for certain work, because it can have a role that decides which rows are returned.[^POS-91226] The connection of a client for a user is held in this way until the query has ended ([ADR 271](../../architecture%20docs/adrs/ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities,%20each%20started,%20ended%20and%20finalized.md)). [Supabase](extensions/supabase.md) says more, also about Supabase's own tables.
+
+## A library integration connects a library such as Better Auth to the application's client
+
+Better Auth is a library that signs users in. It needs tables, but leaves it to the application how to store its data. The package `@prisma/orm-better-auth` connects it to the application's client:
+
+```ts
+export const auth = betterAuth({
+  database: prismaAdapter(db),
+  emailAndPassword: { enabled: true },
+});
+```
+
+This is no extension, because it adds nothing to Prisma ORM and uses only what is there.[^POS-55046] The tables for Better Auth's users and sessions are described by ordinary models in the application's contract.[^POS-15032] The integration compares the contract with what the library needs, says what is missing, and adds the missing models if the developer asks for it.[^POS-17966][^POS-16727] It never changes a table.[^POS-78727] The team does that with a migration or `db update`, as for its own models.
+
+It brings no contract of its own, for four reasons ([ADR 328](../../architecture%20docs/adrs/ADR%20328%20-%20A%20library%20integration%20uses%20only%20published%20entrypoints%20and%20its%20models%20live%20in%20the%20application%20contract.md)):[^POS-15032]
+
+- It works through the application's client, and this client reaches only the application's contract.
+- Which tables the library needs depends on how the application has configured it, so no contract in a package would fit.
+- The application's own models can have ordinary relations to those of the library. A query can then load a user together with their posts.
+- The library's tables change in the same migrations as the application's, and are reviewed in the same way.
+
+[Library integrations](extensions/connecting-another-library.md) says more.
+
+## An extension can't replace an existing type or function
+
+If an extension could redefine a type or a function, adding a package could change what existing queries mean. So an extension can only add names.[^POS-37567] It can't change the grammar of the Prisma Schema Language either.[^POS-87871]
+
+If two extensions bring a function with the same name for the same type, Prisma ORM doesn't choose one.[^POS-43473] It refuses the combination when a command loads the config and when the client starts, and the error names both. If a later release of Prisma ORM adds a name that an extension uses, there are [other rules](extensions/writing-an-extension.md#prisma-orm-never-silently-replaces-an-extensions-function-with-its-own).
+
+Most names can't collide. The name of the extension stands before its types, as in `pgvector.Vector`.[^POS-98244] And two extensions can have a function with the same name if it is for different types.[^POS-79717] If another package brings a `cosineDistance` for a type of its own, the type of the field decides which one is meant, or in `fns` that of the first argument. If this is a plain value, such as a list of numbers, the call can be refused as ambiguous ([ADR 342](../../architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md)).[^POS-19707]
+
+Sometimes a built-in function would be wrong for a new type. Encryption, for example, can turn the same text into different bytes each time. The SQL operator `=` would then find two equal values different, and a query would return no rows, without an error. The extension therefore doesn't declare that its type can be compared in this way, and the type has [neither `eq` nor `neq`](types-and-values/adding-a-type.md#a-codec-says-which-operators-queries-may-offer-for-its-type).[^POS-73524] Instead, it offers a function under a name of its own, such as `cipherstashEq`.[^POS-91819] So whoever reads the query sees that this is another comparison ([ADR 214](../../architecture%20docs/adrs/ADR%20214%20-%20Extension%20operator%20surface%20namespaced%20replacement%20operators.md)).
+
+An extension also declares no *capabilities*.[^POS-58086] A capability says what a database or a connection can do, and an extension doesn't change that. What it brings is there as soon as the extension is added ([ADR 335](../../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md), [Capabilities](databases/capabilities.md)).
+
+## Anybody can write an extension with the interfaces that Prisma uses for its own
+
+The interfaces are published as npm packages ([Principles](../principles.md)).[^POS-15084] So a company can support its product in Prisma ORM by itself, and a team can write an extension only for its own use, in its own repository.[^POS-46930]
+
+Suppose that the team wants to know how much the views of its posts vary. Prisma ORM has no function for the standard deviation, but PostgreSQL has. So the team writes a small extension that adds the aggregate `stddev`, and names it in the same two lists. [Writing an extension](extensions/writing-an-extension.md) shows its code.
+
+An extension can rely on what is Generally Available in Prisma ORM's packages: it stays compatible within a major version, apart from a few exceptions that the [versioning policy](../../oss/versioning.md#what-stays-compatible) lists.[^POS-12519] What isn't ready for this shows it in the version of its package, or in the name of the function, as in `preview_search`, and not by a switch in the core ([ADR 330](../../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package%27s%20version%20and%20an%20API%27s%20name.md)).[^POS-73625] In turn, an extension owes its users a stable interface. It follows semantic versioning, says with [which versions of Prisma ORM's packages](../../oss/versioning.md#for-extension-authors) it works, and offers another way before it removes something.[^POS-43034]
+
+Prisma ORM doesn't aim to define every feature that an extension could have, and runs no registry of extensions.[^POS-52187][^POS-53745] They are published on npm, and tools find them by the keyword `prisma-orm-extension` ([ADR 308](../../architecture%20docs/adrs/ADR%20308%20-%20Community%20packages%20are%20named%20prisma-orm-name.md)).[^POS-89454]
