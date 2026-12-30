@@ -1,6 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { TableSource } from '@internal/sql-relational-core/ast';
+import { storageOf } from './changed-by';
 import { Delete } from './delete';
 import type { ColumnMapping, NodeId } from './edge';
 import { FilterData } from './filter-data';
@@ -16,12 +17,11 @@ import { Update } from './update';
 
 export type Write = Insert | Update | Delete;
 
-/** A read of `table` by the `columns` that `write` gives it, in the state of the table that `state` holds. */
+/** A read of `table` by the `columns` that `write` gives it. */
 export interface ReadOfWrittenRows {
   readonly table: TableSource;
   readonly columns: readonly ColumnMapping[];
   readonly write: NodeId;
-  readonly state: NodeId | undefined;
 }
 
 /**
@@ -46,13 +46,17 @@ export function readBackRule(contract: Contract<SqlStorage>): Rule {
     ) {
       return undefined;
     }
-    const write = writeReporting(graph, contract, {
+    const write = writeReadByKey(graph, contract, {
       table,
       columns: edge.columns,
       write: edge.from,
-      state: stateEdgeOf([state ?? []].flat(), table)?.from,
     });
-    if (write === undefined) {
+    const read = stateEdgeOf([state ?? []].flat(), table)?.from;
+    if (
+      write === undefined ||
+      read === undefined ||
+      ![graph.inputsOf(read)['write'] ?? []].flat().some(({ from }) => from === edge.from)
+    ) {
       return undefined;
     }
     graph.replace(edge.from, write.withReturning(node.returns));
@@ -60,19 +64,25 @@ export function readBackRule(contract: Contract<SqlStorage>): Rule {
   };
 }
 
-/** The write that reports the rows `read` reads, when nothing wrote to the table since and the read is by a unique key. */
+/** The write that reports the rows `read` reads, when no later step can have changed them and the read is by a unique key. */
 export function writeReporting(
   graph: Graph,
   contract: Contract<SqlStorage>,
-  { table, columns, write: id, state }: ReadOfWrittenRows,
+  read: ReadOfWrittenRows,
 ): Write | undefined {
-  const write = graph.nodeAt(id);
-  return state !== undefined &&
-    isWriteTo(write, table) &&
-    [graph.inputsOf(state)['write'] ?? []].flat().some((edge) => edge.from === id) &&
-    readsByKey(contract, table, columns)
+  const write = writeReadByKey(graph, contract, read);
+  return write !== undefined && graph.wroteLast(read.write, storageOf(read.table))
     ? write
     : undefined;
+}
+
+function writeReadByKey(
+  graph: Graph,
+  contract: Contract<SqlStorage>,
+  { table, columns, write: id }: ReadOfWrittenRows,
+): Write | undefined {
+  const write = graph.nodeAt(id);
+  return isWriteTo(write, table) && readsByKey(contract, table, columns) ? write : undefined;
 }
 
 function isWriteTo(node: Node | undefined, table: TableSource): node is Write {

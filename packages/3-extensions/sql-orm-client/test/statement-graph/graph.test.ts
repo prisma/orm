@@ -7,12 +7,15 @@ import { FilterData } from '../../src/statement-graph/filter-data';
 import type { Graph } from '../../src/statement-graph/graph';
 import { Insert } from '../../src/statement-graph/insert';
 import { JunctionFilterData } from '../../src/statement-graph/junction-filter-data';
+import type { Slots } from '../../src/statement-graph/node';
 import { PayloadData } from '../../src/statement-graph/payload-data';
+import type { Write } from '../../src/statement-graph/read-back-rule';
 import { Requires } from '../../src/statement-graph/requires';
 import { Rows } from '../../src/statement-graph/rows';
 import { State, StateEdge } from '../../src/statement-graph/state';
 import { StatementNode } from '../../src/statement-graph/statement-node';
 import { UnionAll } from '../../src/statement-graph/union-all';
+import type { TableStorageCoordinate } from '../../src/table-scope';
 import { printGraph } from './print-graph';
 import {
   addWithState,
@@ -35,6 +38,7 @@ const idToUserId = columnMappings('users', 'posts', [['id', 'user_id']]);
 const emailToTitle = columnMappings('users', 'posts', [['email', 'title']]);
 const posts = { namespaceId: 'public', tableName: 'posts' };
 const users = { namespaceId: 'public', tableName: 'users' };
+const comments = { namespaceId: 'public', tableName: 'comments' };
 
 function returned(graph: Graph, id: NodeId): string[] {
   return graph
@@ -111,6 +115,77 @@ describe('Graph', () => {
       const [edge] = graph.stateEdgesFor(findUsers());
 
       expect(graph.nodes()).toEqual([[edge?.from, new State(users)]]);
+    });
+  });
+
+  describe('a write that is the first step', () => {
+    const inTurn = (add: (graph: Graph) => NodeId) => {
+      const graph = newGraph();
+      const id = add(graph);
+      graph.setResult(id);
+      return { graph, id, ranAlone: graph.entriesToRun().length === 1 };
+    };
+    const alone = (node: Write) =>
+      inTurn((graph) => graph.addLone(node, {}) ?? graph.add<Slots>(node, {}));
+    const linked = (node: StatementNode) =>
+      inTurn((graph) => graph.add(node, { state: graph.stateEdgesFor(node) }));
+
+    it.each([
+      ['an insert', () => new Insert([insertInto('users', [{ email: 'a' }])], insertOwner)],
+      ['an update', () => updateUsers({ email: 'a' })],
+      ['a delete, which also changes the rows that refer to its own', () => deleteUsers()],
+    ])('has the same place and states as one that was linked at once: %s', (_name, node) => {
+      const [first, second] = [alone(node()), linked(node())];
+
+      expect([first.ranAlone, second.ranAlone]).toEqual([true, false]);
+      expect(first.id).toBe(second.id);
+      expect(printGraph(first.graph, { state: true })).toBe(
+        printGraph(second.graph, { state: true }),
+      );
+      expect(first.graph.entriesToRun()).toEqual(first.graph.entries());
+    });
+
+    it('is linked with the step that follows it', () => {
+      const steps = [
+        alone(new Insert([insertInto('users', [{ email: 'a' }])], insertOwner)),
+        linked(new Insert([insertInto('users', [{ email: 'a' }])], insertOwner)),
+      ].map(({ graph, id }) => {
+        const find = findUsers();
+        graph.add(find, {
+          filter: [new FilterData(id, columnMappings('users', 'users', [['id', 'id']]))],
+          state: graph.stateEdgesFor(find),
+        });
+        return printGraph(graph, { state: true });
+      });
+
+      expect(steps[0]).toBe(steps[1]);
+    });
+
+    it('is not alone when a step came before', () => {
+      const graph = newGraph();
+      graph.add(findUsers(), {});
+
+      expect(graph.addLone(updateUsers({ email: 'a' }), {})).toBeUndefined();
+    });
+
+    it('is refused when it takes something from another step', () => {
+      const filter = [new FilterData(newGraph().add(findUsers(), {}), idToUserId)];
+
+      expect(() => newGraph().addLone(deletePosts(), { filter })).toThrow(
+        'the first step of a graph cannot take rows from another one',
+      );
+    });
+
+    it('wrote last to its own table and to those a foreign key changes with it, and to no other', () => {
+      const wroteLast = (add: typeof alone, table: TableStorageCoordinate) => {
+        const { graph, id } = add(deleteUsers());
+        return graph.wroteLast(id, table);
+      };
+
+      for (const table of [users, posts, comments]) {
+        expect(wroteLast(alone, table), table.tableName).toBe(wroteLast(linked, table));
+      }
+      expect(wroteLast(alone, users)).toBe(true);
     });
   });
 

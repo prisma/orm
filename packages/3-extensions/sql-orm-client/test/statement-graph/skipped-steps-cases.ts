@@ -4,9 +4,10 @@ import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { Collection } from '../../src/collection';
 import { all, and, or } from '../../src/filters';
+import { Graph } from '../../src/statement-graph/graph';
 import type { CollectionState } from '../../src/types';
 import { defineContract, field, model } from '../contract-builder';
 import polymorphicJson from '../fixtures/polymorphism/generated/contract.json' with {
@@ -27,6 +28,16 @@ import {
   withCapabilities,
 } from '../helpers';
 import { route, type Step } from './skipped-steps-switch';
+
+const { addLone, entriesToRun } = Graph.prototype;
+vi.spyOn(Graph.prototype, 'addLone').mockImplementation(function (this: Graph, ...args) {
+  return route.full ? undefined : addLone.apply(this, args);
+});
+vi.spyOn(Graph.prototype, 'entriesToRun').mockImplementation(function (this: Graph) {
+  const entries = entriesToRun.call(this);
+  if (entries.length === 1) route.ranAlone = true;
+  return entries;
+});
 
 type Data = Record<string, unknown>;
 type Fields = Record<
@@ -59,6 +70,8 @@ interface Chain {
   createAll(rows: readonly Data[], options?: Data): PromiseLike<unknown>;
   updateFirst(data: unknown): Promise<unknown>;
   updateAll(data: unknown): PromiseLike<unknown>;
+  createAndCount(rows: readonly Data[]): Promise<number>;
+  updateAndCount(data: unknown): Promise<number>;
   upsert(input: Data): Promise<unknown>;
   deleteFirst(): Promise<unknown>;
   deleteAll(): PromiseLike<unknown>;
@@ -310,6 +323,13 @@ export const operations: Record<string, (subject: Subject) => readonly Call[]> =
       (c) => through(c).createAll([row], { onConflict: 'skip' }),
     ];
   },
+  createAndCount: ({ row, field, variant }) => {
+    const through = (c: Chain) => (variant === undefined ? c : c.variant(variant));
+    return [
+      (c) => through(c).createAndCount([row]),
+      (c) => through(c).createAndCount([row, { ...row, [field]: undefined }]),
+    ];
+  },
   upsert: ({ row, field, variant }) => {
     const through = (c: Chain) => (variant === undefined ? c : c.variant(variant));
     return [
@@ -319,6 +339,7 @@ export const operations: Record<string, (subject: Subject) => readonly Call[]> =
   },
   updateFirst: (subject) => updatesOf(subject).map((data) => (c) => c.updateFirst(data)),
   updateAll: (subject) => updatesOf(subject).map((data) => (c) => c.updateAll(data)),
+  updateAndCount: (subject) => updatesOf(subject).map((data) => (c) => c.updateAndCount(data)),
   deleteFirst: () => [(c) => c.deleteFirst()],
   deleteAll: () => [(c) => c.deleteAll()],
 };
@@ -407,13 +428,14 @@ const capabilitySets = {
   'no RETURNING': statedCapabilities.withoutReturning,
 };
 
-/** Plans and runs every case both ways, and returns the steps that were left out and whether some case left none out. */
+/** Plans and runs every case both ways, and returns the steps that were left out, whether some case left none out, and whether some case ran a write without the states of its tables. Those are always made on the full side, so no case is compared with itself. */
 export async function compareRoutes(
   calls: (subject: Subject) => readonly Call[],
   capabilities: keyof typeof capabilitySets,
 ) {
   const skipped = new Set<string>();
   let builtInFull = false;
+  let ranAlone = false;
   for (const subject of subjects) {
     const context = contextOf(withCapabilities(subject.contract, capabilitySets[capabilities]));
     const { database, scope } = recordingRuntime(subject);
@@ -433,11 +455,16 @@ export async function compareRoutes(
           database.found = found;
           route.full = false;
           route.skipped.clear();
+          route.ranAlone = false;
           const skipping = await outcomeOf(call, chain);
           for (const step of route.skipped) skipped.add(step);
           builtInFull ||= route.skipped.size === 0;
+          ranAlone ||= route.ranAlone;
           route.full = true;
+          route.ranAlone = false;
           const full = await outcomeOf(call, chain);
+          if (route.ranAlone)
+            expect.fail(`${name}; call ${index}: the full side ran a write alone`);
           if (!isDeepStrictEqual(skipping, full)) {
             const label = `${name}; call ${index}; ${found ? 'a row' : 'no row'}`;
             expect(skipping, label).toStrictEqual(full);
@@ -446,15 +473,28 @@ export async function compareRoutes(
       }
     }
   }
-  return { skipped: [...skipped].sort(), builtInFull };
+  return { skipped: [...skipped].sort(), builtInFull, ranAlone };
 }
 
 export const stepsLeftOutBy: Record<string, readonly Step[]> = {
   create: ['readBack'],
   createAll: ['readBack'],
+  createAndCount: [],
   upsert: ['readBack'],
   updateFirst: ['lookupOfUpdateFirst', 'readBack'],
   updateAll: ['lookupOfUpdateAll', 'readBack'],
+  updateAndCount: [],
   deleteFirst: ['lookupOfDelete'],
   deleteAll: ['lookupOfDelete'],
 };
+
+/** Without `RETURNING`, those that return rows do so only for a table without a key, whose rows cannot be read back. */
+export const runsAloneWithoutReturning = [
+  'create',
+  'createAll',
+  'createAndCount',
+  'updateAll',
+  'updateAndCount',
+];
+
+export const runsAlone = [...runsAloneWithoutReturning, 'updateFirst'];
