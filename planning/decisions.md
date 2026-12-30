@@ -117,3 +117,5 @@ That a new document gets `create` and nothing from `update` is what `upsert` mea
 - **No advice to edit a migration that a database has applied,** also not below GA. The user goes around it with a new migration.
 - **The eight helper functions for BSON values are public** (prisma/orm#31624). Project 1.7 looks at them again before GA.
 - **prisma/orm#31629 merges before `migration plan` can ask about a change from `Bytes` to `Uuid`.** The question follows as slice A5 (TML-4396), in the same release if possible.
+- **ADRs are changed in place** ("just change the adrs in place"). No new ADR for an exception or a corrected detail. The governance page still asks for one; the bot Primer is said to be changing it.
+- **A migration runner's failure may carry its own next steps,** and the command line shows them in place of its general advice (TML-4625). It is a small change in `packages/1-framework`, built in prisma/orm#31646.
