@@ -1,0 +1,56 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+// An optional relation over a required key
+model LooseOwner {
+  id     Int          @id @map("_id")
+  things LooseThing[]
+}
+
+model LooseThing {
+  id      Int         @id @map("_id")
+  ownerId Int
+  owner   LooseOwner? @relation(fields: [ownerId], references: [id])
+}
+
+// The first edit: the relation is required
+model StrictOwner {
+  id     Int           @id @map("_id")
+  things StrictThing[]
+}
+
+model StrictThing {
+  id      Int         @id @map("_id")
+  ownerId Int
+  owner   StrictOwner @relation(fields: [ownerId], references: [id])
+}
+
+// The second edit: the key is optional
+model NullOwner {
+  id     Int         @id @map("_id")
+  things NullThing[]
+}
+
+model NullThing {
+  id      Int        @id @map("_id")
+  ownerId Int?
+  owner   NullOwner? @relation(fields: [ownerId], references: [id])
+}
+
+// The second edit in a one-to-one relation, whose key is unique
+model OneOwner {
+  id    Int       @id @map("_id")
+  thing OneThing?
+}
+
+model OneThing {
+  id      Int       @id @map("_id")
+  ownerId Int?      @unique
+  owner   OneOwner? @relation(fields: [ownerId], references: [id])
+}

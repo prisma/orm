@@ -1,0 +1,14 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Reading {
+  id    String @id @default(auto()) @map("_id") @db.ObjectId
+  limit Limit
+}
+
+enum Limit {
+  Infinity
+  NaN
+}
