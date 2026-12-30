@@ -6,14 +6,14 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - "\\bspyOn\\(\\s*[^,()]+,\\s*['\"](?:count|sum|avg|min|max)['\"]"
-        - "\\bmock\\.method\\(\\s*[^,()]+,\\s*['\"](?:count|sum|avg|min|max)['\"]"
-        - "\\.prototype\\.(?:count|sum|avg|min|max)\\s*=(?![=>])"
+        - "\\bspyOn\\(\\s*[^,()]+,\\s*['\"](?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)['\"]"
+        - "\\bmock\\.method\\(\\s*[^,()]+,\\s*['\"](?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)['\"]"
+        - "\\.prototype\\.(?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)\\s*=(?![=>])"
 ---
 
 ## `mocked-aggregate-methods-of-a-collection`
 
-This applies only to code that mocks or patches an aggregate method of a collection, such as `count` in `include('posts', (posts) => posts.count())`. The methods are `count`, `sum`, `avg`, `min` and `max`, and those that an extension adds. Calls of these methods need no change. A match in code that has nothing to do with a Prisma collection needs none either.
+This applies only to code that mocks or patches an aggregate method of a collection, such as `count` in `include('posts', (posts) => posts.count())`. The methods are `count`, `countBigInt`, `sum`, `sumBigInt`, `avg`, `avgDecimal`, `min` and `max`, and those that an extension adds. Calls of these methods need no change. A match in code that has nothing to do with a Prisma collection needs none either.
 
 - **`vi.spyOn(posts, 'count')` of Vitest throws when the real method is called through it.** It still works with a replacement, such as `vi.spyOn(posts, 'count').mockReturnValue(…)`. To call the real method, assign a mock that wraps it. `Object.assign` does it without a type error, because the types mark the method as `readonly`:
 
