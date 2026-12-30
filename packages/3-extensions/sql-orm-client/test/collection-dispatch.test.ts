@@ -659,7 +659,7 @@ describe('collection-dispatch', () => {
   it('dispatchCollectionRows() decodes a nested include hanging off a poly-target child from the raw child row, for both an MTI and a non-MTI variant', async () => {
     // Regression guard: a nested include through a polymorphic include target
     // used to decode the grandchild to an empty value for every row. The poly
-    // branch maps the child row via `mapPolymorphicRow` (which drops every
+    // branch maps the child row via `createPolymorphicRowMapper` (which drops every
     // column not in the variant model-field map — including the nested
     // payload's relation alias), then read the nested payload from the MAPPED
     // row, so it was always gone. The fix reads each nested payload from the

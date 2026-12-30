@@ -4,10 +4,10 @@ import type { ExecutionPlan } from './query-plan';
 import {
   iteratorConsumedError,
   noMoreRows,
-  noop,
   ReadQueue,
   type RowResult,
   RowSource,
+  reportCloseErrorAfter,
 } from './row-source';
 import type { ActivityContext, ParamRefMutator, StatementEnded } from './runtime-middleware';
 import {
@@ -79,10 +79,7 @@ export class StatementRows<
     this.#body = body;
   }
 
-  async [RowSource]<Out>(
-    map: (row: Row) => Out,
-    onCloseError: (error: unknown) => void = noop,
-  ): Promise<Out[]> {
+  async [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]> {
     if (this.#state !== 'idle') {
       throw iteratorConsumedError(this.#readWhole ? 'bufferedArray' : 'iterator');
     }
@@ -101,7 +98,9 @@ export class StatementRows<
         failedAs = 'failed';
       }
     } catch (error) {
-      return this.#endAndThrow(error, failedAs, onCloseError);
+      return this.#endAndThrow(error, failedAs, (closeError) =>
+        reportCloseErrorAfter(map, closeError),
+      );
     }
     await this.#end('succeeded');
     return read;
@@ -195,9 +194,9 @@ export class StatementRows<
   async #endAndThrow(
     error: unknown,
     outcome: 'failed' | 'stopped',
-    onCloseError: (error: unknown) => void = noop,
+    onCloseError?: (closeError: unknown) => void,
   ): Promise<never> {
-    await this.#end(outcome).catch(onCloseError);
+    await this.#end(outcome).catch((closeError: unknown) => onCloseError?.(closeError));
     throw error;
   }
 

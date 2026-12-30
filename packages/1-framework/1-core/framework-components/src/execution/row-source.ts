@@ -6,8 +6,8 @@ export const RowSource: unique symbol = Symbol.for('@prisma/row-source');
 
 /** Rows a caller either loops over or takes all at once. The first read decides which; the other is then refused. */
 export interface RowSource<Row> extends AsyncGenerator<Row, void, unknown> {
-  /** Reads every row and passes each through `map` before reading the next. When `map` throws, no further row is read and the source is closed as when a loop stops. The caller gets the error of `map`. `onCloseError` gets the error when closing fails after that, because the caller doesn't see it. A layer that holds a connection uses it to destroy the connection. */
-  [RowSource]<Out>(map: (row: Row) => Out, onCloseError?: (error: unknown) => void): Promise<Out[]>;
+  /** Reads every row and passes each through `map` before reading the next. When `map` throws, no further row is read, the source is closed as when a loop stops, and the promise rejects with the error of `map`, also when closing fails. */
+  [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]>;
 }
 
 export type RowResult<Row> = IteratorResult<Row, void>;
@@ -22,15 +22,30 @@ export function sameRow<Row>(row: Row): Row {
   return row;
 }
 
-export function noop(): void {}
+type RowFunction = (row: never) => unknown;
 
-/** See {@link RowSource}. Any other generator is read row by row. */
+const closeErrorHandlers = new WeakMap<RowFunction, (error: unknown) => void>();
+
+/**
+ * Calls `handle` when `map` threw while all rows were read, and closing the rows then failed. The promise rejects with the error of `map`, so this is the only way in which a layer learns that its connection may be broken.
+ *
+ * The handler is kept beside the function, because `[RowSource]` is public and gets no parameter for it.
+ */
+export function handleCloseErrorAfter(map: RowFunction, handle: (error: unknown) => void): void {
+  closeErrorHandlers.set(map, handle);
+}
+
+/** Tells the handler of `map`, if there is one, that closing the rows failed after `map` threw. */
+export function reportCloseErrorAfter(map: RowFunction, closeError: unknown): void {
+  closeErrorHandlers.get(map)?.(closeError);
+}
+
+/** Reads every row through `map`: in one call when `rows` is a {@link RowSource}, and otherwise row by row. */
 export async function readAll<Row, Out>(
   rows: AsyncGenerator<Row, void, unknown>,
   map: (row: Row) => Out,
-  onCloseError: (error: unknown) => void = noop,
 ): Promise<Out[]> {
-  if (isRowSource(rows)) return rows[RowSource](map, onCloseError);
+  if (isRowSource(rows)) return rows[RowSource](map);
   const read: Out[] = [];
   for (let next = await rows.next(); next.done !== true; next = await rows.next()) {
     try {
@@ -38,8 +53,8 @@ export async function readAll<Row, Out>(
     } catch (error) {
       try {
         await rows.return();
-      } catch (closingError) {
-        onCloseError(closingError);
+      } catch (closeError) {
+        reportCloseErrorAfter(map, closeError);
       }
       throw error;
     }
@@ -170,12 +185,11 @@ export class MappedRows<In, Out> implements RowSource<Out> {
     this.#map = map;
   }
 
-  [RowSource]<Mapped>(
-    map: (row: Out) => Mapped,
-    onCloseError?: (error: unknown) => void,
-  ): Promise<Mapped[]> {
+  [RowSource]<Mapped>(map: (row: Out) => Mapped): Promise<Mapped[]> {
     const first = this.#map;
-    return readAll(this.#rows, (row) => map(first(row)), onCloseError);
+    const both = (row: In) => map(first(row));
+    handleCloseErrorAfter(both, (closeError) => reportCloseErrorAfter(map, closeError));
+    return readAll(this.#rows, both);
   }
 
   next(): Promise<RowResult<Out>> {
@@ -219,9 +233,7 @@ export class MappedRows<In, Out> implements RowSource<Out> {
     this.#finished = true;
     try {
       await this.#rows.return();
-    } catch {
-      // The caller gets the first error.
-    }
+    } catch {}
     throw error;
   }
 }

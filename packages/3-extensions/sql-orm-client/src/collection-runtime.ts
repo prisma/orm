@@ -50,11 +50,11 @@ export function createStorageRowMapper(
   namespaceId: string,
   modelName: string,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
-  return createColumnRenamer(getModelColumnFields(contract, namespaceId, modelName));
+  return createColumnMapper(getModelColumnFields(contract, namespaceId, modelName));
 }
 
 /** Maps rows from columns to fields; a column no field maps is dropped. The rows of a result have the same columns, so their fields are looked up for the first row, and again only when a row has other columns. */
-function createColumnRenamer(
+function createColumnMapper(
   columnToField: Readonly<Record<string, string>>,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
   let previousColumns: readonly string[] = [];
@@ -167,7 +167,7 @@ function captureColumnMapper(
   resolve: () => Readonly<Record<string, string>>,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
   try {
-    return createColumnRenamer(resolve());
+    return createColumnMapper(resolve());
   } catch (error) {
     return () => {
       throw error;
@@ -205,11 +205,11 @@ export function mapModelDataToStorageRow(
   return mapped;
 }
 
-/** Calls `load` on the first read, and gives the rows that it resolves to. */
-export function rowsLoadedOnFirstRead<Row>(
-  load: () => Promise<readonly Row[]>,
+/** For rows that all have to be there before the first can be given, as when related rows are put into them. `loadAll` is called on the first read. */
+export function allRowsOnFirstRead<Row>(
+  loadAll: () => Promise<readonly Row[]>,
 ): AsyncIterableResult<Row> {
-  return rowsOnFirstRead((rows: readonly Row[]) => rows, { open: load });
+  return rowsOnFirstRead((rows: readonly Row[]) => rows, { open: loadAll });
 }
 
 export async function acquireRuntimeScope(

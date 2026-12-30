@@ -80,7 +80,7 @@ function startOrmCall<Result>(
 }
 
 /** Ends a call whose work failed. The runtime has ended the activity `failed` even when `end` rejects, so the caller gets the error that failed the call; the error from `end`, such as one an `activityEnded` hook threw, becomes its `cause` when it has none. */
-async function endAsFailed(handle: ActivityHandle<'orm-call'>, failure: unknown): Promise<void> {
+async function tryEndAsFailed(handle: ActivityHandle<'orm-call'>, failure: unknown): Promise<void> {
   try {
     await handle.end({ outcome: 'failed' });
   } catch (endError) {
@@ -102,7 +102,7 @@ async function interceptedResult<Result>(
       `A middleware answered ${call.method}() with a value that is not a result of ${call.method}()`,
       { meta: { method: call.method } },
     );
-    await endAsFailed(handle, invalid);
+    await tryEndAsFailed(handle, invalid);
     throw invalid;
   }
   await handle.end({ outcome: 'succeeded' });
@@ -137,7 +137,7 @@ export async function runOrmCall<Result>(
   try {
     result = await run(handle);
   } catch (error) {
-    await endAsFailed(handle, error);
+    await tryEndAsFailed(handle, error);
     throw error;
   }
   await handle.end({ outcome: 'succeeded', result });
@@ -169,7 +169,7 @@ function endAsSucceeded<Row>(
 }
 
 /**
- * The rows of a streaming call. The call starts on the first `next()`. An awaited result reads them in one call. Otherwise, like an async generator, it runs one `next()`, `return()` or `throw()` at a time and queues the calls that overlap it; unlike one, it forwards each row from the statement's iterator with a single promise.
+ * The rows of a streaming ORM call, such as `all()`, which starts on the first read. An awaited result reads them all at once, through `[RowSource]`. A loop reads them through `next()`. Like an async generator, this runs one `next()`, `return()` or `throw()` at a time and queues those that overlap it. Unlike one, it hands on each row of the statement with a single promise.
  */
 class OrmCallRows<Row> implements RowSource<Row> {
   readonly #source: ActivitySource;
@@ -194,9 +194,12 @@ class OrmCallRows<Row> implements RowSource<Row> {
     this.#run = run;
   }
 
-  // Before it sends, it awaits as many promises as a loop does, so that calls that start together send in the order in which they started. `await` on a result instead of `toArray()` would take one more microtask.
+  // Add no `await` before the statement is sent. An awaited result and a loop have to take equally many microtasks until then, or ORM calls that start together send their statements in another order.
   async [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]> {
-    if (this.#state !== 'idle') throw new InvariantError('The rows of a call are read once');
+    if (this.#state !== 'idle')
+      throw new InvariantError(
+        `Internal error: the ORM read the rows of ${this.#call.method}() twice. Please report this at https://github.com/prisma/orm/issues`,
+      );
     await this.#start();
     this.#state = 'finished';
     const handle = this.#handle;
@@ -208,6 +211,7 @@ class OrmCallRows<Row> implements RowSource<Row> {
     let failedAs: 'failed' | 'stopped' = 'failed';
     let read: Out[];
     try {
+      // `toArray()`, because `await` on the result itself takes one more microtask.
       read = await mapRows(rows, (row) => {
         collected?.push(row);
         failedAs = 'stopped';
@@ -216,7 +220,7 @@ class OrmCallRows<Row> implements RowSource<Row> {
         return mapped;
       }).toArray();
     } catch (error) {
-      if (failedAs === 'failed') await endAsFailed(handle, error);
+      if (failedAs === 'failed') await tryEndAsFailed(handle, error);
       else await handle.end({ outcome: 'stopped' }).catch(() => undefined);
       throw error;
     }
@@ -305,7 +309,7 @@ class OrmCallRows<Row> implements RowSource<Row> {
       try {
         await this.#inner?.return?.();
       } catch (error) {
-        await endAsFailed(handle, error);
+        await tryEndAsFailed(handle, error);
         throw error;
       }
       await handle.end({ outcome: 'stopped' });
@@ -328,7 +332,7 @@ class OrmCallRows<Row> implements RowSource<Row> {
       } catch {
         // As when a generator closes its iterator because of a throw, the thrown error is the one kept.
       }
-      await endAsFailed(handle, error);
+      await tryEndAsFailed(handle, error);
       throw error;
     } finally {
       this.#release();
@@ -361,7 +365,7 @@ class OrmCallRows<Row> implements RowSource<Row> {
       this.#rows = this.#run(handle);
     } catch (error) {
       this.#state = 'finished';
-      await endAsFailed(handle, error);
+      await tryEndAsFailed(handle, error);
       throw error;
     }
     this.#state = 'running';
@@ -407,7 +411,7 @@ class OrmCallRows<Row> implements RowSource<Row> {
   async #fail(handle: ActivityHandle<'orm-call'>, error: unknown): Promise<never> {
     try {
       this.#state = 'finished';
-      await endAsFailed(handle, error);
+      await tryEndAsFailed(handle, error);
       throw error;
     } finally {
       this.#release();

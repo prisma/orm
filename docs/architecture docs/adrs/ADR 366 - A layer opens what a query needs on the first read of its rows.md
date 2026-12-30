@@ -26,11 +26,11 @@ return rowsOnFirstRead((session: RoleSession) => session.query(plan), {
 ```
 
 - **A layer that opens something and then passes on the rows of another result does so on the first read, with `rowsOnFirstRead`.** The caller gets an `AsyncIterableResult`. If nobody reads it, `open` never runs, so a forgotten query takes no connection.[^POS-80833]
-- **What was opened is closed once, when the reading has ended.** `close` learns the outcome: `succeeded`, `stopped` or `failed`. When every row was read and only `close` fails, the caller gets that error.[^POS-68106]
+- **What was opened is closed once, when the reading has ended.** `close` learns the outcome: `succeeded`, `stopped` or `failed`. When every row was read and only `close` fails, the caller gets that error. In one case, the outcome hides that closing the query failed: the caller awaits the result, a function that they passed to `mapRows` throws, and the rows come from a `RowSource` outside the framework, such as those of an ORM call or of `tx.query()`. `close` then learns `stopped`.[^POS-68106]
 - **The function stands in the framework and is public.** Authors of extensions may use it, too.[^POS-39610]
 
 [^POS-80833]: **POS-80833.** A layer that opens something and then passes on the rows of another result does so on the first read of the rows, with `rowsOnFirstRead`. *Applies to:* every layer between an application and a driver that opens something for a query, such as a connection, on every database.
-[^POS-68106]: **POS-68106.** What `rowsOnFirstRead` opened is closed once, when the reading has ended, and the layer learns how it ended. *Applies to:* every result made with `rowsOnFirstRead`, on every database.
+[^POS-68106]: **POS-68106.** What `rowsOnFirstRead` opened is closed once, when the reading has ended, and the layer learns how it ended. *Applies to:* every result made with `rowsOnFirstRead`, on every database, except that it isn't told when closing the query fails after a function given to `mapRows` threw, if the rows come from a `RowSource` outside the framework.
 [^POS-39610]: **POS-39610.** `rowsOnFirstRead` is public and stands in the framework, as an exception from the rule that the framework gets no new concept and no code only to share it. *Applies to:* `rowsOnFirstRead` in `components/runtime` of the framework package.
 
 A layer that does more than open something can implement `RowSource` itself. That is the interface of an object that hands over rows one by one or all at once. `StatementRows`, which runs a statement, does so, and so does the result of an ORM call such as `all()`. [Reading the rows](../subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md#reading-the-rows) has the exact rules.

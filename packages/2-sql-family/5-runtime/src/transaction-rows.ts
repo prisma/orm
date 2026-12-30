@@ -24,14 +24,14 @@ export class TransactionRows<Row> implements RowSource<Row> {
   readonly #rows: AsyncIterableResult<Row>;
   #iterator: AsyncGenerator<Row, void, unknown> | undefined;
 
-  constructor(isClosed: () => boolean, open: () => AsyncIterableResult<Row>) {
+  constructor(isClosed: () => boolean, getRows: () => AsyncIterableResult<Row>) {
     const assertOpen = () => {
       if (isClosed()) throw resultAfterTransactionClosedError();
     };
     this.#assertOpen = assertOpen;
     this.#rows = rowsOnFirstRead(() => {
       if (isClosed()) throw transactionClosedError();
-      return mapRows(open(), (row) => {
+      return mapRows(getRows(), (row) => {
         assertOpen();
         return row;
       });
