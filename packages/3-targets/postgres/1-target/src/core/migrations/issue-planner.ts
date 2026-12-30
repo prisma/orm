@@ -76,6 +76,7 @@ import {
   renderColumnDdl,
 } from './column-ddl-rendering';
 import { resolveNamespaceIdForDdlSchema } from './control-policy';
+import { dropOrder, isDataDrop } from './drops-after-backfill';
 import {
   AddCheckConstraintCall,
   AddColumnCall,
@@ -136,6 +137,8 @@ function issueConflict(
 
 export interface IssuePlannerValue {
   readonly calls: readonly PostgresOpFactoryCall[];
+  /** What the plan tells the user about the order of its drops and its backfill. */
+  readonly notices: readonly SqlPlannerConflict[];
 }
 
 /**
@@ -1117,7 +1120,8 @@ export interface IssuePlannerOptions {
  * leftover issues via {@link mapNodeIssueToCall}, applies operation-class
  * policy gating, and buckets calls into the fixed DDL emission order (dep →
  * drop → table → column → recipe → alter → primaryKey → unique → index →
- * foreignKey).
+ * foreignKey). Column and table drops, and the type and schema drops that
+ * follow them, come after the recipe when {@link dropOrder} says so.
  */
 export function planIssues(
   options: IssuePlannerOptions,
@@ -1214,17 +1218,27 @@ export function planIssues(
   const byCategory = (cat: CallCategory) =>
     combinedBucketable.filter((c) => classifyCall(c) === cat);
 
+  const { afterBackfill, notices } = dropOrder({
+    calls: [...combinedBucketable, ...gatedRecipe],
+    startTree: options.startTree,
+    endTree: options.endTree,
+    callSchemaName: (ddlSchemaName) => emissionSchemaName(context, ddlSchemaName),
+  });
+  const drops = byCategory('drop').sort((a, b) => dropRank(a) - dropRank(b));
+  // DROP TYPE after every table drop — a managed enum type can only go once
+  // no live column still uses it.
+  const typeDrops = byCategory('dropType');
+  // DROP SCHEMA after the tables it held are dropped or moved out.
+  const schemaDrops = byCategory('dropSchema');
+
   const calls: PostgresOpFactoryCall[] = [
     ...byCategory('dep').sort((a, b) => depRank(a) - depRank(b)),
-    ...byCategory('drop').sort((a, b) => dropRank(a) - dropRank(b)),
-    // DROP TYPE after every table drop — a managed enum type can only go once
-    // no live column still uses it.
-    ...byCategory('dropType'),
+    ...(afterBackfill ? drops.filter((call) => !isDataDrop(call)) : [...drops, ...typeDrops]),
     ...byCategory('table'),
-    // DROP SCHEMA after the tables it held are dropped or moved out.
-    ...byCategory('dropSchema'),
+    ...(afterBackfill ? [] : schemaDrops),
     ...byCategory('column'),
     ...gatedRecipe,
+    ...(afterBackfill ? [...drops.filter(isDataDrop), ...typeDrops, ...schemaDrops] : []),
     ...byCategory('alter'),
     ...byCategory('primaryKey'),
     ...byCategory('unique'),
@@ -1236,5 +1250,5 @@ export function planIssues(
     ...byCategory('rlsEnable'),
   ];
 
-  return ok({ calls });
+  return ok({ calls, notices });
 }

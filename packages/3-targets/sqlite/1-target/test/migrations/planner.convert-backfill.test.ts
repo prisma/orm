@@ -453,6 +453,18 @@ describe('SQLite planner, a required field without a value in existing rows', ()
     expect(rendered(textAge, withName, { statements })).toContain('placeholder("User.name:run")');
   });
 
+  it('keeps a dropped column until the --backfill step has run', async () => {
+    const nameForNickname = contract(hex('e'), { id: 'integer', age: 'text', name: 'text' });
+    expect(
+      await planned(textAge, nameForNickname, { statements: [statement('backfill', 'name')] }),
+    ).toEqual([
+      'Add column name on User (additive)',
+      'placeholder',
+      'Recreate table User (destructive)',
+      'Drop column "nickname" from "User" (destructive)',
+    ]);
+  });
+
   it('tightens an optional field made required, with a slot first for --backfill', async () => {
     expect([
       await planned(textAge, nicknameRequired),
