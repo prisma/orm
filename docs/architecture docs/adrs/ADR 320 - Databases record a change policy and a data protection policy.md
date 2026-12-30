@@ -85,9 +85,10 @@ $ prisma db update --db $PROD
 [^POS-96780]: **POS-96780.** Only the policies that a database records may say which changes are permitted on it, and never whether it is production. *Applies to:* Every command that changes a database. Its URL, the name of its environment and its migration ledger play no part. With `--permit-policy-change`, the policies that the ref declares count.
 
 
-**Why `db init` and `db sign` need `reconcile`.** `db init` changes the schema without a migration. `db sign` signs the database with whatever contract the schema satisfies, and this can take the database off its migration graph. `db sign --force` is the one exception[^POS-74780] ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)).
+**Why `db init` and `db sign` need `reconcile`.** `db init` changes the schema without a migration. `db sign` signs the database with whatever contract the schema satisfies, and this can take the database off its migration graph. `db sign --force` is the one exception.[^POS-74780] No error or advice offers it[^POS-22194] ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)).
 
 [^POS-74780]: **POS-74780.** `db sign --force` signs a database whose change policy permits only migrations, and must override nothing else: it still checks that the database matches the contract, and changes no schema and no policy. *Applies to:* Every target.
+[^POS-22194]: **POS-22194.** No error and no advice may offer `db sign --force`. *Applies to:* Every error, next action and output. Only the instructions for an upgrade that changes how hashes are computed offer it.
 
 
 **Why there are two policies.** Every combination occurs:

@@ -63,6 +63,11 @@ A database records two policies in its [database config](../../glossary.md#datab
 [^POS-86008]: **POS-86008.** A command must refuse to change a database if the change policy doesn't permit the strategy that the command uses. *Applies to:* `db migrate` and a Composer deploy need `migrate`. `db init`, `db update`, their dry runs and `db sign` need `reconcile`. The policy of the database counts, or with `--permit-policy-change` the one that the ref declares. The only exception is `db sign --force`. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md), [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
 [^POS-86363]: **POS-86363.** A database that records no change policy permits both `migrate` and `reconcile`. *Applies to:* Every target. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
 
+**`db sign --force` is the one exception.** It signs a database whose change policy doesn't permit `reconcile`, but still checks that the schema satisfies the contract, and changes neither the schema nor a policy.[^POS-74780] It exists for upgrades of Prisma ORM that change how hashes are computed, and only their instructions offer it, never an error or advice ([ADR 332](../../../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)).[^POS-22194]
+
+[^POS-74780]: **POS-74780.** `db sign --force` signs a database whose change policy permits only migrations, and must override nothing else: it still checks that the database matches the contract, and changes no schema and no policy. *Applies to:* Every target. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+[^POS-22194]: **POS-22194.** No error and no advice may offer `db sign --force`. *Applies to:* Every error, next action and output. Only the instructions for an upgrade that changes how hashes are computed offer it. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
 
 **The *data protection policy* has two settings,** each with one of three levels:[^POS-30974]
 
@@ -106,28 +111,6 @@ A refusal is `MIGRATION.DATA_PROTECTION_FORBIDS`. In the database and in a ref f
 **A command checks the policies before it runs an operation on the user's schema.**[^POS-35999] By then, it may have brought Prisma's own tables up to date.
 
 [^POS-35999]: **POS-35999.** A command must check the policies of the database before it runs the first operation on the user's schema. *Applies to:* Every command that changes a database, on every target. Prisma's own tables may have been brought up to date before the check. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
-
-
-### `db sign --force`
-
-The signature has a hash of the capabilities which the contract requires. So when a project changes this list, each database has to be signed again, although its schema stays as it is and needs no migration.[^POS-34207] `db sign` does this, and a database that permits only `migrate` refuses it. (A MongoDB contract lists no capabilities.)
-
-[^POS-34207]: **POS-34207.** After the list of capabilities that a contract requires has changed, each database that was signed for the old list must be signed again, and needs no migration for this. *Applies to:* Every SQL database. `db sign` signs it again. *Why:* [Migrations](../migrations.md#the-graph)
-
-
-**`db sign --force` signs such a database, and is the one exception to the change policy.** It still checks that the schema satisfies the contract, and changes neither the schema nor the policies.[^POS-74780] Some upgrades of Prisma ORM need it, too, for example one that changes how hashes are computed ([ADR 332](../../../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)).
-
-[^POS-74780]: **POS-74780.** `db sign --force` signs a database whose change policy permits only migrations, and must override nothing else: it still checks that the database matches the contract, and changes no schema and no policy. *Applies to:* Every target. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
-
-
-**Add `--no-advance-ref` if the database isn't the development database,** or `db sign` writes its contract into the `db` ref, at which the next `migration plan` starts. Only a project that takes over an existing database wants this ([Refs](refs.md#db-sign)).[^POS-94614]
-
-[^POS-94614]: **POS-94614.** Signing a database beside the development database must not move the `db` ref to its contract. *Applies to:* What documents, skills and advice tell users to do: such a database, for example production, is signed with `--no-advance-ref`, or with `--advance-ref` and the name of another ref. No command enforces it, because `db sign` moves `db` also with `--db`. The exception is a project that takes over an existing database and has neither migrations nor a `db` ref yet: its first `db sign` moves `db`, also if this database is production, so that the first `migration plan` starts at its contract. *Why:* [Refs](refs.md#db-sign)
-
-
-**Only two texts tell somebody to use `--force`:** the published skill `prisma-8`, for the changed list, and the instructions for such an upgrade. No error, next action or output offers it, unless it repeats a command to which the user gave the flag,[^POS-22194] because signing can take a database off its migration graph.
-
-[^POS-22194]: **POS-22194.** No error, next action or command output may offer `db sign --force`, unless the user gave the flag in the command that is repeated. *Applies to:* Every error and output. Two instructions name it, for a database that permits only migrations: those for an upgrade after which databases have to be signed again, and those in the skill for signing again after the list of required capabilities has changed.
 
 
 ## How the policies change
