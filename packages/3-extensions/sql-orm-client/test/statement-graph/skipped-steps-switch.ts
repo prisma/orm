@@ -1,4 +1,4 @@
-export type Step = 'readBack' | 'lookupOfUpdateAll' | 'lookupOfUpdateFirst';
+export type Step = 'readBack' | 'lookupOfUpdateAll' | 'lookupOfUpdateFirst' | 'lookupOfDelete';
 type Steps = typeof import('../../src/statement-graph/skipped-steps');
 
 export const route = { full: false, skipped: new Set<string>() };
@@ -19,5 +19,6 @@ export function switchable(steps: Steps) {
     writeReadBackBy: unlessFull('readBack', steps.writeReadBackBy),
     skipsLookupOfUpdateAll: unlessFull('lookupOfUpdateAll', steps.skipsLookupOfUpdateAll),
     skipsLookupOfUpdateFirst: unlessFull('lookupOfUpdateFirst', steps.skipsLookupOfUpdateFirst),
+    columnsReturnedByDelete: unlessFull('lookupOfDelete', steps.columnsReturnedByDelete),
   };
 }

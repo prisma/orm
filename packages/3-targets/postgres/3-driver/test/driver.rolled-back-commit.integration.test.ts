@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   type DriverReadMode,
   executeSql,
+  loggedAsCause,
   openDevDriver,
   preparedStatementHandle,
   queryRows,
@@ -99,10 +100,16 @@ describe.each([
   it('explains what happened and what to do', async () => {
     const fix =
       'Let the error of the failed statement reject the transaction, or run a statement that may fail in a nested transaction (a savepoint), for example with tx.transaction(), and catch its error outside it.';
-    await expect(inTransaction((tx) => fail(tx, divideByZero, '22012'))).rejects.toMatchObject({
+    const error: unknown = await inTransaction((tx) => fail(tx, divideByZero, '22012')).catch(
+      (refused: unknown) => refused,
+    );
+    expect(error).toMatchObject({
       message: `PostgreSQL rolled back the transaction instead of committing it, because an earlier statement in it failed. Nothing the transaction wrote was saved. ${fix}`,
+      why: 'An earlier statement in the transaction failed, and PostgreSQL then stores nothing of the transaction.',
       fix,
+      nextActions: [{ kind: 'user-choice', label: fix }],
     });
+    expect(loggedAsCause(error)).toContain("label: 'Let the error of the failed statement");
   });
 
   it('names the failure of a statement sent on the connection', async () => {

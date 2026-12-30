@@ -1,11 +1,15 @@
-import { inspect } from 'node:util';
 import type { SqlExecuteRequest, SqlQueryable } from '@internal/sql-relational-core/ast';
 import { createDevDatabase, type DevDatabase, timeouts } from '@repo/test-utils';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { PostgresDriverCreateOptions } from '../src/exports/runtime';
 import postgresRuntimeDriverDescriptor from '../src/exports/runtime';
-import { preparedStatementHandle, queryRows, recordsOf } from './sql-queryable-test-utils';
+import {
+  loggedAsCause,
+  preparedStatementHandle,
+  queryRows,
+  recordsOf,
+} from './sql-queryable-test-utils';
 
 const outcome = async (run: () => Promise<unknown>): Promise<unknown> => {
   try {
@@ -201,6 +205,7 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
           code: 'DRIVER.MULTIPLE_STATEMENTS',
           category: 'DRIVER',
           message: expect.stringContaining('PostgreSQL has run them'),
+          why: 'A query returns the rows of one statement, and its text holds several.',
           fix: expect.stringContaining('one statement'),
           nextActions: [{ kind: 'user-choice' }, { kind: 'edit-file' }],
           details: { results: 2 },
@@ -213,7 +218,7 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
       await onPool(async (driver) => {
         const error: unknown = await all(driver, { sql }).catch((refused: unknown) => refused);
 
-        expect(inspect(new Error('outer', { cause: error }))).toContain(
+        expect(loggedAsCause(error)).toContain(
           "label: 'Check what the statements have stored before you send them again'",
         );
       });
