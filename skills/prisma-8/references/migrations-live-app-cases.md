@@ -133,6 +133,8 @@ A variant that shares its base model's table has no stored name: rename it, keep
 
 ## What Prisma 8 doesn't do yet
 
-- **Replace a model by copying its rows into a new table while people use the app.** This skill has no tested route: the copy would also have to delete the rows the old version deleted, and new `autoincrement()` ids collide with the copied ones. Workaround: copy while nobody uses the app. A new name needs no copy. File a feature request via `references/feedback.md`.
-- **Merge duplicate records that others point to while people use the app.** No tested route, as above. Workaround: merge while nobody uses the app. File a feature request via `references/feedback.md`.
-- **Move a variant to or from a table of its own while people use the app.** This skill has no tested way for a version of the app to write both. Workaround: apply the move while nobody uses the app (`references/migrations.md` § *A variant that gains or loses a table of its own*). File a feature request via `references/feedback.md`.
+For each of these, file a feature request via `references/feedback.md`.
+
+- **Replace a model by copying its rows into a new table while people use the app.** This skill has no tested route: the copy would also have to delete the rows the old version deleted, and new `autoincrement()` ids collide with the copied ones. Workaround: copy while nobody uses the app. A new name needs no copy.
+- **Merge duplicate records that others point to while people use the app.** No tested route, as above. Workaround: merge while nobody uses the app.
+- **Move a variant to or from a table of its own while people use the app.** This skill has no tested way for a version of the app to write both. Workaround: apply the move while nobody uses the app (`references/migrations.md` § *A variant that gains or loses a table of its own*).

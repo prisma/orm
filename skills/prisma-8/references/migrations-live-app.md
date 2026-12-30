@@ -17,7 +17,7 @@ This is a one-safe-path case: another order breaks the app or loses values.
 
 ## Is this your route?
 
-- **The contract source is `prisma6Schema`:** Prisma 6 owns the database. Keep to the order of the deploys, but change the database with Prisma 6, then run only `contract emit` and `db sign`, and none of the migration commands here.
+- **The contract source is `prisma6Schema`:** Prisma 6 owns the database. Keep the order of the deploys, but use its `db push`, then `contract emit` and `db sign`; no migration commands. These convert no records: before deploy 2, run a script the owner agreed to. Its updates must match the old value it read.
 - **Nobody uses the app yet:** the owner says so, or has just created the project with you. The project alone can't show it, because a host's dashboard can hold the deploy command. Then use `references/migrations.md` (`--convert` for a change of type). That overwrites the only copy, so if the database holds real records, first ask the owner about the values that don't convert, and ask as in *Clean up* before you delete any.
 - **The deploy runs `db migrate` without `--to`,** or Composer's `targetRef` is `@contract`: read `references/migrations-live-app-cases.md` § *A deploy without a ref* first. With no `migrations/` folder, set up migrations first (`references/migration-model.md`).
 - **The app is on SQLite, MySQL or MariaDB:** the conversion is written another way (`references/migrations-live-app-cases.md` § *SQLite and MySQL*).
