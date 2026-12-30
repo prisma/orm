@@ -16,6 +16,27 @@ See also: [MongoDB primitives reference](../../../reference/mongodb-primitives-r
 
 ---
 
+## The design
+
+This section explains how MongoDB fits into Prisma ORM. The whole design stands in [MongoDB Family](../../../architecture%20docs/subsystems/10.%20MongoDB%20Family.md).
+
+MongoDB's data model is fundamentally different from SQL: documents instead of rows, embedded documents instead of joins, no enforced schema, no foreign keys. That is why supporting it matters beyond MongoDB itself. If the architecture can accommodate it without breaking its core abstractions, it generalizes to other databases, too.
+
+- **MongoDB is its own family, and not a target of a "document" family.** SQL databases share a query language and the relational model. There is no equivalent shared interface among document databases, so another one would be a family of its own. The family and the target are separate all the same, so that a database compatible with MongoDB can become a second target without changes to the family.
+- **The contract has the same shape as for SQL.** The principles for it apply to every database and stand in [Data contract](../data-contract.md#principles-for-the-contracts-of-all-databases). Only the storage part differs.
+- **What embeds is decided by ownership.** A model that lives inside another's documents names its owner. It is still a model with an identity, and it is reached only through its owner. The models below one entry point form a tree, and none contains itself. Data without identity, like an address, is a value object, and so is data that nests to any depth: a value object may contain itself. A variant of a model is stored with its base, so it has no owner. Models with variants aren't embedded, and a variant embeds no model of its own, because the ORM client reads and writes only what belongs to the base there. An entry point must name its collection, and so must a model that is referred to from another collection. Otherwise the collection would get no validator and no indexes, and nobody would notice a change to its fields ([ADR 177](../../../architecture%20docs/adrs/ADR%20177%20-%20Ownership%20replaces%20relation%20strategy.md), [ADR 178](../../../architecture%20docs/adrs/ADR%20178%20-%20Value%20objects%20in%20the%20contract.md)).
+- **The contract describes what is intended, and the database can be made to enforce it.** MongoDB enforces no types by default. Migrations give each managed collection a validator that is derived from the contract. Validators are *closed*: a document with a field that no model declares is refused, and a document of a model with variants has to match exactly one of them. What a field may contain follows from its codec, so the types of an extension work without any change to the derivation. Where a value object contains itself, the validator describes the first level and accepts any object below it, so that no valid document is refused. Collections that Prisma doesn't own get no validator, because the shape of their documents isn't Prisma's to decide, and neither do those of a Prisma 6 schema, because a Prisma 6 database has none. If several models share a collection, nothing tells their documents apart, so renaming or removing a field that another of them also stores is refused, unless all of them rename it in the same way.
+- **Prisma adds no guarantee that MongoDB doesn't have.** There is no emulated referential integrity: deleting a document leaves alone the documents that refer to it.
+- **Every read is an aggregation pipeline,** also a simple one. MongoDB's `find()` can do nothing that a pipeline can't, and a second way would double the work for each feature of queries ([ADR 183](../../../architecture%20docs/adrs/ADR%20183%20-%20Aggregation%20pipeline%20only%2C%20never%20find%20API.md)).
+- **Mutations keep MongoDB's operators,** such as `$inc` and `$push`, because they are atomic changes that an assignment can't express. One update takes one operation for each field. Two aren't combined, because only some pairs have a combined form: two additions make a sum, but adding to a list and removing from it make nothing.
+- **Names say how far a write reaches.** The query builder has `updateAll` and `deleteAll` for writes without a condition, so that they are easy to find in the code. There is no `upsertMany`, because MongoDB inserts at most one document then, and the name would mislead.
+- **The ORM client and the query builder divide the work.** The ORM client thinks in models and can span collections. The query builder works on one collection with one command, for reads as well as for writes, and migrations use it, too, instead of building commands by hand. In the query builder, a method exists only where MongoDB can carry it out after the calls before it, so an illegal chain doesn't compile ([ADR 201](../../../architecture%20docs/adrs/ADR%20201%20-%20State-machine%20pattern%20for%20typed%20DSL%20builders.md)). It addresses a field in the same way in a filter and in an update ([ADR 180](../../../architecture%20docs/adrs/ADR%20180%20-%20Dot-path%20field%20accessor.md)).
+- **MongoDB stores no defaults.** So a default of the database is refused, and values are generated by the client. Such a value applies to every document of a collection, so in a model with variants it belongs to the base.
+- **Migrations work as on SQL.** MongoDB does have state on the server: indexes, validators and the options of collections. Its changes of the schema can't run in a transaction, so each contract space is signed by itself once it has been verified, and a failed run can be repeated. An operation without a check runs again then, even if it was done already. This matters most for a move of documents into a time-series collection: such a collection doesn't enforce a unique `_id`, so a repeated run adds the documents that are still in the source a second time, if the first run stopped after the copy and before the delete or the drop of the source had finished. First make sure that the copy has finished: MongoDB can keep running it after the connection breaks. Then finish the delete or the drop by hand before you repeat the run, but only if nothing has written to or deleted from either collection since the run began, and keep writes to both stopped until the source is deleted: a document that was written to the source after the copy would be lost. Otherwise, first compare the two collections, and settle which documents each should keep ([ADR 188](../../../architecture%20docs/adrs/ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)).
+- **The aim is a symmetrical interface, not an identical one.** A developer chains the same calls as on PostgreSQL, except where the database itself prevents it, or where another way is more idiomatic on MongoDB.
+
+---
+
 ## Who is the user?
 
 A TypeScript developer building an application backed by MongoDB. They want to move fast, catch errors at compile time, and not think about low-level database plumbing. They may be:
@@ -105,7 +126,7 @@ A Prisma 6 MongoDB schema can be the contract source as it is (`prisma6Schema`),
 
 **The problem without Prisma 8**: The `mongodb` driver's TypeScript support is shallow: dot-notation for nested fields is untyped, aggregation pipelines are `Document[]`, and update operators are not checked against your schema. Mongoose relaxes `FilterQuery` to `any` for generic functions to compile.
 
-**What Prisma 8 gives you**: two query surfaces on one `db` value. The ORM (`db.orm.<collection>`) covers CRUD and references. The pipeline builder (`db.query.from('<collection>')`) covers aggregation.
+**What Prisma 8 gives you**: two query surfaces on one `db` value. The ORM (`db.orm.<collection>`) covers CRUD and references. The query builder (`db.query.from('<collection>')`) covers aggregation, and also writes on one collection.
 
 #### Reading data
 
@@ -198,7 +219,7 @@ Writes other than `create` and `createAll` require a `where`. Updating an embedd
 
 ## Planned, not available yet: transactions
 
-Prisma 8 is meant to support transactions on MongoDB, so that changes to several documents are either all stored or not stored at all. It does not have them yet: the Mongo client has no `db.transaction(...)`. They will need a replica set or a sharded cluster, because MongoDB itself does not run transactions on a standalone server.
+Prisma 8 is meant to support transactions on MongoDB, so that changes to several documents are either all stored or not stored at all. It does not have them yet: the Mongo client has no `db.transaction(...)`. They will need a replica set or a sharded cluster, because MongoDB itself does not run transactions on a standalone server. The changes of data within one migration can use them later, too, without a change of the design, because the signature of each contract space stays the point at which its migration counts.
 
 Prisma ORM 6 had transactions on MongoDB. Until Prisma 8 has them, an application that uses them has no equivalent to move to.
 
@@ -208,7 +229,7 @@ Prisma ORM 6 had transactions on MongoDB. Until Prisma 8 has them, an applicatio
 
 - **Portability between SQL and Mongo.** The contract model is shared, but a SQL contract and a Mongo contract are not interchangeable, and the ORM surfaces differ: the SQL ORM's `where` takes a callback with typed operators, Mongo's takes an object or a filter expression.
 - **Referential integrity.** Prisma 8 does not enforce referential actions on MongoDB: deleting a document does not cascade to, restrict on, or null out the documents that reference it.
-- **Change streams.** There is no change-stream surface.
+- **Change streams.** There is no change-stream surface. MongoDB has them as a primitive, unlike SQL databases, so the lifecycle of the runtime would have to accommodate streams without an end beside ordinary queries.
 - **Hiding that it's MongoDB.** Embedded documents, `ObjectId`, array operations and aggregation pipelines are all concepts the user will meet. Prisma 8 makes them type-safe, not invisible.
 - **Field-level encryption.** MongoDB's CSFLE and Queryable Encryption are driver-level concerns that Prisma 8 does not manage.
 

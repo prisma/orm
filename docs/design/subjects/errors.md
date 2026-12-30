@@ -9,6 +9,47 @@ x-belongs-to: /design/overview.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
 
+This section explains how Prisma ORM treats what goes wrong. The rules in full stand in [Error Handling](../../Error%20Handling.md), and the form of an error in [ADR 239](../../architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
+
+## The design
+
+**The goals:** errors work the same across all packages and planes. They are actionable: they say why something happened and what to do. Bugs keep their stack traces. And boundaries are predictable, with stable codes, deterministic output and consistent exit codes.
+
+### Four things are kept apart
+
+| | What it is | Example | What the code does |
+| --- | --- | --- | --- |
+| **Failure** | An expected outcome where a condition isn't met. The caller can fix it | Invalid input, or a feature whose capability the contract doesn't require | A structured error with a stable code |
+| **Operational error** | An expected fault of an external system, and no bug in Prisma. Often transient | The database refuses the connection | Lower layers throw it on; a boundary translates it to a structured error, and keeps the original as its cause |
+| **Finding** | What a command was asked to look for. The command did its job | `migration check` finds a hash that doesn't match | Data in the result, with an exit code that the command documents. It is never thrown |
+| **Bug** | An invariant is broken, and the system can't reliably continue | A branch that should be impossible | Fails fast with an `InvariantError`, and is never disguised as an expected failure |
+
+**What tells them apart:** can the caller reasonably continue, or act on a fix? Then it is a failure. Was finding this the job? Then it is a finding. Does it come from the driver, the network or the database? Then it is an operational error. Is the state invalid? Then it is a bug.
+
+### Principles
+
+- **Returning a result is a policy for boundaries, and not a rule for every function.** Inside a package, code may throw a structured error to stop early and keep its context. At the edge of the system, such as a command, the migration runner or a public entry point, an expected failure becomes a returned result, so that applications, commands and agents can handle it. A stream of rows throws.
+- **Catch only what you intend to handle.** Unknown errors aren't wrapped, and fail fast. Only the outermost boundary, such as a command, reports whatever reaches it.
+- **Codes are what programs match on,** and never the text. The namespace of a code answers "what went wrong", and not "which package said so".
+- **An error is recognized by its form, and not by its class,** because it has to survive a network, two copies of a library, and the boundary between planes.
+- **What to do next is data, not prose.** Agents would otherwise have to take a sentence apart to find a command in it.
+- **What an error carries is safe to pass on.** Its data must be redaction-safe, and secrets are excluded ([ADR 239](../../architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)). When a value from the database can't be decoded, the message of the error and its preview of the value are redacted ([ADR 030](../../architecture%20docs/adrs/ADR%20030%20-%20Result%20decoding%20%26%20codecs%20registry.md)).
+- **Advice follows the principle [Advice the user can follow](../principles.md#advice-the-user-can-follow-a-warning-advises-only-what-its-reader-can-do).**
+
+### Warnings while a contract is built
+
+Code deep inside a build can have advice for the user, for example that comparing the body of a policy by its text is unreliable. If it printed this on the spot, a contract with fifty such policies would print fifty walls of text, and nothing could group them or drop duplicates.
+
+So the code that notices something passes on a complete warning, and doesn't format it for display. The layer that runs the build collects the warnings, and shows them together, once for each build. A group with only a few members shows each warning in full. A larger one becomes a single warning: how many there are, one summary, and the name of each object. Each side stays ignorant of the other: the code that warns doesn't know how warnings are shown, and the framework doesn't learn the vocabulary of a family or a target.
+
+- **Use this for advice that the build survives,** if it has to reach the user at a boundary that the code can't see, and there can be many of the kind.
+- **Fatal problems throw.** And an error with a place in the schema is a diagnostic: it names the place and stops the build, while a warning names an object and advises.
+- **The summary of a group must be true of each of its members.** So warnings are grouped only if they have the same code and the same summary. The limit applies to each group, so many small groups can still add up to a long list. This is a deliberate trade: a summary that says something wrong about one of its members is worse than a longer list.
+- **Every warning that was passed on is shown.** Whatever carries warnings must be generic, because one that knows a certain kind drops the others silently.
+- **Collecting is optional.** Code that finds nobody collecting still gives its warning.
+
+## More rules
+
 Every error for users has a code such as `MIGRATION.HASH_MISMATCH` ([ADR 239](../../architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)). Whoever handles a result looks at `ok`, and at this code if it is an error ([ADR 245](../../architecture%20docs/adrs/ADR%20245%20-%20Errors%20are%20structured%20at%20origin%3B%20results%20carry%20one%20ok%20discriminator.md)).
 
 - **The code that detects a failure builds the whole error,** with its cause and what to do next ([ADR 245](../../architecture%20docs/adrs/ADR%20245%20-%20Errors%20are%20structured%20at%20origin%3B%20results%20carry%20one%20ok%20discriminator.md)).

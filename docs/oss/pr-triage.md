@@ -108,10 +108,18 @@ Give the PR, or the feature request, one of these four verdicts, with one senten
 
 | Direction | When |
 | --- | --- |
-| `aligned` | It advances a value or a durable theme of the vision |
+| `aligned` | It advances a value or a durable theme of the vision that names the kind of work asked for |
 | `rejected` | It conflicts with a value or an accepted ADR, or it belongs elsewhere: in an extension, in user code or in another repository |
 | `unclear` | The documents do not clearly speak to it, or they point in different directions |
 | `not_applicable` | A bug, or anything else where direction means nothing |
+
+Three rules help with the verdict:
+
+- **Prefer `unclear` unless the record names the kind of work that is asked for.** A broad value or theme doesn't speak to a request by itself, and a record that only says how a feature would be built doesn't say that it is wanted. Name the question that a maintainer has to answer.
+- **"Already exists, use X" is an answer of its own.** If a shipped feature covers the central ask, name it exactly, and say what it doesn't cover. This is no decline, and needs no record.
+- **Two maintainers who contradict each other aren't a position.** Give `unclear`, and point out the conflict.
+
+If a request is declined, the reply names a workaround that the person can use today, and what the maintainers would accept instead. If what should be used instead doesn't exist yet, say so.
 
 The verdict informs the decision; it does not make it. Only an entry on [Declined features](../design/subjects/declined-features.md) or an `Accepted` ADR that covers the change, or a [maintainer](../design/policies/governance.md#maintainer-team)'s own earlier words on an issue or a pull request, grounds a decline. Never decline what a maintainer has proposed or accepted, an item with a milestone, or a security item.
 
