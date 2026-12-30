@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 20:15 UTC. You halted the work on 28 December. It goes on for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
+Updated 2026-12-30 20:17 UTC. You halted the work on 28 December. It goes on for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 6 other things.
 
@@ -108,7 +108,7 @@ Nothing to approve.
 | [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | Corrected, and its reviewers are satisfied. Waits for CodeRabbit, and for [#31646](https://github.com/prisma/orm/pull/31646) to merge. Then Steward |
 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | Takes in [#31702](https://github.com/prisma/orm/pull/31702). Merges after [#31683](https://github.com/prisma/orm/pull/31683) |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | Goes into [#31695](https://github.com/prisma/orm/pull/31695) |
-| [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Steward found three faults: some refusals still advise a change to the database. Its author corrects them, then Steward once more |
+| [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Steward found three faults: some refusals still advise a change to the database. Its author corrects them on top of [#31646](https://github.com/prisma/orm/pull/31646), and it merges after that one |
 | [#31698](https://github.com/prisma/orm/pull/31698) | An older release never drops a collection that a later one adds for Prisma's own records on MongoDB | Corrected. CI and CodeRabbit run, then Steward |
 
 ## Pull requests: halted
