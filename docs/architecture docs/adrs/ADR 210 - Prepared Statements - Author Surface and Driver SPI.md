@@ -197,7 +197,7 @@ The async return reflects an existing constraint, not a new one. `beforeCompile`
 
 > **Superseded in part** — "prepared statements are row queries" holds only for the rows face; a plan declaring an affected-row count prepares into a `PreparedExecution` that goes to `SqlQueryable.execute()`. See the update note above.
 
-`SqlQueryable.query()` streams rows; `SqlQueryable.execute()` returns statement statistics. Prepared statements are row queries, so prepared execution uses `query()`. A prepared request carries the lowered SQL, encoded parameters, and an opaque handle slot:
+`SqlQueryable.query()` streams rows; `SqlQueryable.execute()` returns statement statistics. Prepared statements are row queries, so prepared execution uses `query()`, or the optional `queryAll()` of a driver that can answer with every row at once ([ADR 155](<./ADR 155 - Driver Codec Boundary and Lowering Responsibilities.md>)); both take the same request. A prepared request carries the lowered SQL, encoded parameters, and an opaque handle slot:
 
 ```ts
 interface PreparedStatementHandle {
@@ -211,8 +211,16 @@ interface SqlExecuteRequest {
   readonly preparedStatementHandle?: PreparedStatementHandle;
 }
 
+interface SqlQueryResult {
+  readonly columns: readonly string[];
+  readonly rows:
+    | ReadonlyArray<readonly unknown[]>
+    | ReadonlyArray<Readonly<Record<string, unknown>>>;
+}
+
 interface SqlQueryable {
   query<Row>(request: SqlExecuteRequest): AsyncIterable<Row>;
+  queryAll?(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined;
   execute(request: SqlExecuteRequest): Promise<{ affectedRows: number }>;
 }
 ```

@@ -7,9 +7,11 @@ import {
   RawQueryAst,
   type SqlDriver,
   type SqlExecuteRequest,
+  type SqlQueryable,
+  type SqlQueryResult,
 } from '@internal/sql-relational-core/ast';
 import { planFromAst, type SqlQueryPlan } from '@internal/sql-relational-core/plan';
-import { vi } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { startActivityOn } from '../src/activity-handle';
 import type { SqlMiddleware } from '../src/middleware/sql-middleware';
 import { createSqlExecutionStack } from '../src/sql-context';
@@ -27,7 +29,21 @@ import {
 
 const contract = createTestContract({ storageHash: 'query-rows' });
 
+/** How the driver hands over its rows: one by one from `query()`, or all of them from `queryAll()`. */
+export type Answer = 'one by one' | 'all at once';
+
+export const answers: readonly Answer[] = ['one by one', 'all at once'];
+
+/** `events` as the trace shows them for `answer`: a driver that answers all at once neither hands over single rows nor is closed. */
+export function traceFor(answer: Answer, events: readonly string[]): readonly string[] {
+  return answer === 'one by one'
+    ? events
+    : events.filter((event) => !event.startsWith('driver ') && event !== 'closed');
+}
+
 export interface QueryRowsOptions {
+  /** `'one by one'` unless given. `ids` and `beforeRow` work in both; `closeError` only concerns rows that come one by one. */
+  readonly answer?: Answer;
   /** The ids the driver answers with. */
   readonly ids?: readonly number[];
   /** Runs before the driver hands over a row, or its end. */
@@ -40,10 +56,36 @@ export interface QueryRowsOptions {
   readonly onRow?: (id: unknown) => Promise<void> | void;
   readonly onEnded?: () => Promise<void>;
   readonly onQuery?: NonNullable<SqlMiddleware['intercept']>['onQuery'];
+  /** Replaces the driver's `queryAll()`. Without it, only a driver that answers `'all at once'` has one. */
+  readonly queryAll?: SqlQueryable['queryAll'];
+  /** Leaves `onRow` out of the middleware, so that no record has to be made. */
+  readonly withoutOnRow?: boolean;
 }
 
 export type Row = { id: unknown };
 export type Query = (options?: RuntimeExecuteOptions) => AsyncIterableResult<Row>;
+
+export async function loop(rows: AsyncIterable<Row>): Promise<Row[]> {
+  const read: Row[] = [];
+  for await (const row of rows) read.push(row);
+  return read;
+}
+
+export const readers: ReadonlyArray<
+  readonly [string, (rows: AsyncIterableResult<Row>) => PromiseLike<Row[]>]
+> = [
+  ['awaited', (rows) => rows.toArray()],
+  ['looped over', loop],
+];
+
+export const iteratorOf = (rows: AsyncIterable<Row>) => {
+  const iterator = rows[Symbol.asyncIterator]();
+  return {
+    next: () => iterator.next(),
+    return: async () => iterator.return?.(),
+    throw: async (error: unknown) => iterator.throw?.(error),
+  };
+};
 
 /** A runtime whose driver, codec and middleware write what they do, in order, to `trace`. */
 export function queryRowsSetup(options: QueryRowsOptions = {}) {
@@ -75,8 +117,18 @@ export function queryRowsSetup(options: QueryRowsOptions = {}) {
     };
     return { [Symbol.asyncIterator]: () => iterator };
   };
+  const answerAll = async (): Promise<SqlQueryResult> => {
+    trace.push('sent');
+    for (const id of ids) await options.beforeRow?.(id);
+    await options.beforeRow?.(undefined);
+    return { columns: ['id'], rows: ids.map((id) => [id]) };
+  };
+  const implementation =
+    options.queryAll ?? (options.answer === 'all at once' ? answerAll : undefined);
+  const queryAll = implementation && vi.fn(implementation);
   const queryable = {
     query: vi.fn().mockImplementation(answer),
+    ...(queryAll ? { queryAll } : {}),
     execute: vi.fn().mockResolvedValue({ affectedRows: 0 }),
   };
   const transaction = {
@@ -118,10 +170,14 @@ export function queryRowsSetup(options: QueryRowsOptions = {}) {
     name: 'trace',
     familyId: 'sql',
     ...(options.onQuery ? { intercept: { onQuery: options.onQuery } } : {}),
-    async onRow(row) {
-      trace.push(`onRow ${row['id']}`);
-      await options.onRow?.(row['id']);
-    },
+    ...(options.withoutOnRow
+      ? {}
+      : {
+          onRow: async (row) => {
+            trace.push(`onRow ${row['id']}`);
+            await options.onRow?.(row['id']);
+          },
+        }),
     async activityEnded(activity, result) {
       if (activity.kind !== 'statement') return;
       trace.push(
@@ -153,7 +209,8 @@ export function queryRowsSetup(options: QueryRowsOptions = {}) {
     }),
     contract,
   );
-  return { runtime, plan, trace };
+  const query: Mock = queryable.query;
+  return { runtime, plan, trace, query, queryAll: queryAll as Mock | undefined };
 }
 
 export type QueryRowsSetup = ReturnType<typeof queryRowsSetup>;

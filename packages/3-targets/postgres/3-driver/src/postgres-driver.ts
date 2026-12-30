@@ -8,6 +8,7 @@ import type {
   SqlExecuteRequest,
   SqlExplainResult,
   SqlQueryable,
+  SqlQueryResult,
   SqlStatementStats,
   SqlTransaction,
   SqlTransactionOptions,
@@ -40,9 +41,11 @@ import {
   destroySocket,
   hasEndedOrBroken,
   hasLostConnection,
+  hasQueryOfPg,
   hasStartedConnecting,
   markClientAbandoned,
   onConnectionLoss,
+  readsBinary,
   watchClientLoss,
 } from './pg-client-state';
 import { serverTextTypes } from './server-text-types';
@@ -253,7 +256,7 @@ async function endTransactionOn(
 }
 
 abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Client>
-  implements SqlQueryable
+  implements SqlQueryable, Pick<Required<SqlQueryable>, 'queryAll'>
 {
   abstract acquireClient(): Promise<C>;
   abstract releaseClient(client: C): Promise<void>;
@@ -281,6 +284,34 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     yield* this.withStaleHandleStreamRetry<Row>(preparedStatementHandle, name, (name) =>
       this.runQuery<Row>(request, name),
     );
+  }
+
+  /** Answers with every row unless cursors are on. It waits as often as `execute()` does before it reaches the client, so that statements that start together are sent in the order they start. */
+  queryAll(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined {
+    if (!this.options.cursorDisabled) return undefined;
+    const preparedStatementHandle = request.preparedStatementHandle;
+    if (preparedStatementHandle === undefined || !this.options.preparedStatementsEnabled) {
+      return this.runQueryAll(request);
+    }
+    const name = this.preparedStatementName(preparedStatementHandle);
+    return this.withStaleHandleRetry(preparedStatementHandle, name, (name) =>
+      this.runQueryAll(request, name),
+    );
+  }
+
+  private async runQueryAll(request: SqlExecuteRequest, name?: string): Promise<SqlQueryResult> {
+    const client = this.heldClient() ?? (await this.acquireClient());
+    let result: PgQueryResult;
+    try {
+      // Only pg's own client is asked for lists: another may not know them, and code around a client may read the rows as objects. In lists, pg gives a value that came as binary as a text, and in objects as a Buffer.
+      const rowMode = hasQueryOfPg(client) && !readsBinary(client) ? 'array' : undefined;
+      result = await this.fetchBuffered(client, request.sql, request.params, name, rowMode);
+    } catch (error) {
+      throw normalizeStatementError(client, error);
+    } finally {
+      await this.releaseClient(client);
+    }
+    return { columns: result.fields?.map(({ name }) => name) ?? [], rows: result.rows };
   }
 
   async execute(request: SqlExecuteRequest): Promise<SqlStatementStats> {
@@ -408,7 +439,10 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     const client = this.heldClient() ?? (await this.acquireClient());
     let rows: ReadonlyArray<Record<string, unknown>>;
     try {
-      rows = await this.executeBuffered(client, request.sql, request.params, name);
+      const result = await this.fetchBuffered(client, request.sql, request.params, name);
+      rows = blindCast<ReadonlyArray<Record<string, unknown>>, 'pg does not type query rows'>(
+        result.rows,
+      );
     } catch (error) {
       throw normalizeStatementError(client, error);
     } finally {
@@ -505,7 +539,10 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       if (transactionEndingsOn(this.heldClient()) !== endings) {
         throw cursorFailure;
       }
-      rows = await this.executeBuffered(client, request.sql, request.params, name);
+      const result = await this.fetchBuffered(client, request.sql, request.params, name);
+      rows = blindCast<ReadonlyArray<Record<string, unknown>>, 'pg does not type query rows'>(
+        result.rows,
+      );
     } catch (error) {
       throw normalizeStatementError(client, error);
     } finally {
@@ -646,15 +683,16 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     }
   }
 
-  // Return buffered rows separately so runQuery can release both the query
-  // lock and its owned pool lease before handing control to the consumer.
-  private async executeBuffered(
+  // Returns the whole result, so that the caller can release its pool lease before it hands over
+  // the rows.
+  private async fetchBuffered(
     client: PoolClient | Client,
     sql: string,
     params: readonly unknown[] | undefined,
     name?: string,
-  ): Promise<ReadonlyArray<Record<string, unknown>>> {
-    const config: QueryConfig = {
+    rowMode?: 'array',
+  ): Promise<PgQueryResult> {
+    const config: QueryConfig & { rowMode?: 'array' } = {
       name,
       text: sql,
       values: blindCast<
@@ -662,19 +700,18 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         'pg query types require a mutable array but pg does not mutate execution params'
       >(params ?? []),
       types: serverTextTypes,
+      ...ifDefined('rowMode', rowMode),
     };
     const releaseLock = await acquireClientQueryLock(client);
-    let result: PgQueryResult;
     try {
       assertClientUsable(client);
-      result = await client.query(config);
+      const result = await client.query(config);
       clearFailureUnlessEmptyStatement(client, result);
+      if (Array.isArray(result)) throw multipleStatementsError(result.length);
+      return result;
     } finally {
       releaseLock();
     }
-    return blindCast<ReadonlyArray<Record<string, unknown>>, 'pg does not type query rows'>(
-      result.rows,
-    );
   }
 }
 
@@ -1272,6 +1309,29 @@ export function createBoundDriverFromBinding(
         sessionSettings,
       });
   }
+}
+
+/** pg answers a text with several statements with a list of results, once the server has run them all. */
+function multipleStatementsError(results: number): DriverRuntimeError {
+  const advice =
+    'Send one statement with each raw query, inside db.transaction() when they belong together.';
+  return Object.assign(
+    driverError(
+      'DRIVER.MULTIPLE_STATEMENTS',
+      `The SQL text of this query holds several statements. PostgreSQL has run them and answered with ${results} results, but a query can return the rows of only one.`,
+      { results },
+    ),
+    {
+      fix: `${advice} What the statements wrote is stored, unless the transaction they ran in is rolled back, so check that before you send them again.`,
+      nextActions: [
+        {
+          kind: 'user-choice' as const,
+          label: 'Check what the statements have stored before you send them again',
+        },
+        { kind: 'edit-file' as const, label: advice },
+      ],
+    },
+  );
 }
 
 async function sendLivenessCheck(

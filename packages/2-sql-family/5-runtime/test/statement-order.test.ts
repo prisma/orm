@@ -23,7 +23,7 @@ const countPlan = planFromAst<AffectedCount>(
   contract,
 );
 
-async function setup(middleware: readonly SqlMiddleware[]) {
+async function setup(middleware: readonly SqlMiddleware[], answersAtOnce: boolean) {
   const sent: string[] = [];
   const answer = async function* () {
     sent.push('query');
@@ -31,6 +31,11 @@ async function setup(middleware: readonly SqlMiddleware[]) {
   };
   const queryable: SqlQueryable = {
     query: vi.fn().mockImplementation(answer),
+    queryAll: () => {
+      if (!answersAtOnce) return undefined;
+      sent.push('query');
+      return Promise.resolve({ columns: ['id'], rows: [[1]] });
+    },
     async execute() {
       sent.push('execute');
       return { affectedRows: 0 };
@@ -93,22 +98,29 @@ const middlewares: ReadonlyArray<readonly [string, readonly SqlMiddleware[]]> = 
   ],
 ];
 
-describe.each(middlewares)('statements started together in a transaction, with %s', (_n, mw) => {
-  it.each(['built', 'prepared'])('are sent in the order they start: %s', async (way) => {
-    const orders: string[][] = [];
-    for (const queryFirst of [true, false]) {
-      const { runtime, sent, ways } = await setup(mw);
-      await withTransaction(runtime, async (tx) => {
-        const [query, execute] = ways[way]?.(tx) ?? [];
-        const sends = queryFirst ? [query, execute] : [execute, query];
-        await Promise.all(sends.map((send) => send?.()));
-      });
-      orders.push(sent);
-    }
+const answers: ReadonlyArray<readonly [string, answersAtOnce: boolean]> = [
+  ['row by row', false],
+  ['with every row at once', true],
+];
 
-    expect(orders).toEqual([
-      ['query', 'execute'],
-      ['execute', 'query'],
-    ]);
+describe.each(middlewares)('statements started together in a transaction, with %s', (_n, mw) => {
+  describe.each(answers)('on a driver that answers %s', (_answer, answersAtOnce) => {
+    it.each(['built', 'prepared'])('are sent in the order they start: %s', async (way) => {
+      const orders: string[][] = [];
+      for (const queryFirst of [true, false]) {
+        const { runtime, sent, ways } = await setup(mw, answersAtOnce);
+        await withTransaction(runtime, async (tx) => {
+          const [query, execute] = ways[way]?.(tx) ?? [];
+          const sends = queryFirst ? [query, execute] : [execute, query];
+          await Promise.all(sends.map((send) => send?.()));
+        });
+        orders.push(sent);
+      }
+
+      expect(orders).toEqual([
+        ['query', 'execute'],
+        ['execute', 'query'],
+      ]);
+    });
   });
 });

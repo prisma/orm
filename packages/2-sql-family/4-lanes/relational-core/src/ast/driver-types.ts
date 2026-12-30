@@ -33,6 +33,15 @@ export interface SqlExplainResult<Row = Record<string, unknown>> {
   readonly rows: ReadonlyArray<Row>;
 }
 
+/** Every row of a result: either all as lists of values, in the order of `columns`, or all as records, as `query()` gives them. A driver answers with records when the client under it can't give lists. The PostgreSQL driver also does when the client has a `query` of its own, because the code behind it may read the rows by name. */
+export interface SqlQueryResult {
+  /** The column names as the database reports them. A name can repeat; the last value under it counts. When the rows are records, the keys of each row count, and this may be empty. */
+  readonly columns: readonly string[];
+  readonly rows:
+    | ReadonlyArray<readonly unknown[]>
+    | ReadonlyArray<Readonly<Record<string, unknown>>>;
+}
+
 export type SqlDriverState = 'unbound' | 'connected' | 'closed';
 
 /**
@@ -93,7 +102,7 @@ export interface SqlConnection extends SqlQueryable {
 }
 
 /**
- * A transaction begun on a connection, or a savepoint in one. The database receives statements in the order of the calls: one sent on the transaction or on its connection before `commit()` or `rollback()` is called runs before the `COMMIT` or `ROLLBACK`, or before the `RELEASE` or `ROLLBACK TO` of a savepoint, and one sent after it runs after it. `query()` counts as sent when its first row is requested. `commit()` and `rollback()` do not wait for a caller that has not read all rows of a query: a driver on which an open query keeps the connection busy closes the query first, and a later read then rejects with {@link resultAfterTransactionClosedError}, never as if there were no more rows. An `INSERT`, `UPDATE` or `DELETE` that returns rows still runs to its end. A `SELECT` does not, also when it calls a function that writes, which a driver cannot see. `commit()` rejects without sending the `COMMIT` when such a write failed on a row that nobody had read; `rollback()` can still be called. Once `commit()` or `rollback()` is called, a driver that sends a failed statement again must not do so for a statement sent before: it would run outside the transaction. `commit()` resolves only when the database reported the commit, and rejects when the database answered by rolling the transaction back.
+ * A transaction begun on a connection, or a savepoint in one. The database receives statements in the order of the calls: one sent on the transaction or on its connection before `commit()` or `rollback()` is called runs before the `COMMIT` or `ROLLBACK`, or before the `RELEASE` or `ROLLBACK TO` of a savepoint, and one sent after it runs after it. `query()` counts as sent when its first row is requested, and `queryAll()` when it is called. `commit()` and `rollback()` do not wait for a caller that has not read all rows of a query: a driver on which an open query keeps the connection busy closes the query first, and a later read then rejects with {@link resultAfterTransactionClosedError}, never as if there were no more rows. An `INSERT`, `UPDATE` or `DELETE` that returns rows still runs to its end. A `SELECT` does not, also when it calls a function that writes, which a driver cannot see. `commit()` rejects without sending the `COMMIT` when such a write failed on a row that nobody had read; `rollback()` can still be called. Once `commit()` or `rollback()` is called, a driver that sends a failed statement again must not do so for a statement sent before: it would run outside the transaction. `commit()` resolves only when the database reported the commit, and rejects when the database answered by rolling the transaction back.
  */
 export interface SqlTransaction extends SqlQueryable {
   commit(): Promise<void>;
@@ -103,6 +112,12 @@ export interface SqlTransaction extends SqlQueryable {
 
 export interface SqlQueryable {
   query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row>;
+  /**
+   * Sends the statement and answers with every row at once, which costs less than `query()`. The values are the ones `query()` would give, and so are the errors.
+   *
+   * It returns `undefined`, and has sent nothing, when it can't answer that way, for example because the driver fetches rows through a cursor as they are read. The caller then uses `query()`, as it does with a driver that lacks this method. An object that wraps a queryable passes the method on, because without it everything works but more slowly.
+   */
+  queryAll?(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined;
   execute(request: SqlExecuteRequest): Promise<SqlStatementStats>;
   explain?(request: SqlExecuteRequest): Promise<SqlExplainResult>;
 }
