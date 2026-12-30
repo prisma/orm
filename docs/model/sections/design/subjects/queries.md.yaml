@@ -32,7 +32,7 @@
   hash: "21f99dfc"
   entries: "POS-11800 a06362b9, POS-18033 d8d0a421, POS-52560 1a245c2d, POS-74973 dceba59b, POS-86182 5813dbc1"
 - heading: "An extension can add functions, and even a new way to write queries"
-  hash: "b8b4727e"
+  hash: "f67281a9"
   entries: "POS-47442 5b9d9ffd, POS-68402 4cda23fe, POS-71491 90aad119, POS-98287 70c22e8f"
 - heading: "On MongoDB, the ORM client is used in the same way, and the query builder builds pipelines"
   hash: "c5ddd7ed"

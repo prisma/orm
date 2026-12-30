@@ -23,7 +23,7 @@ x-belongs-to: /design/subjects/data-contract.md
 | `roots` | the models at which a query can begin |
 | `domain` | the models with their fields and relations, and the enums |
 | `storage` | what the database must have, and the storage hash |
-| `execution` | which fields the client fills in before it writes, with which function, and the execution hash |
+| `execution` | which fields the client fills in before it writes, with which generator, and the execution hash |
 | `requiredCapabilities`, `profileHash` | the capabilities that the application requires, and their hash |
 | `extensions` | which extensions the contract uses, and in which version[^POS-68459] |
 | `defaultControlPolicy` | who changes the tables, and how strictly they are checked, if a table says nothing else |

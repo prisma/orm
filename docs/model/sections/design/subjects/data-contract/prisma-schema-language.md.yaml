@@ -14,7 +14,7 @@
   hash: "7e38dd06"
   entries: "POS-18404 a33b25df, POS-83914 0553c3f4"
 - heading: "Raw SQL needs the `sql` tag"
-  hash: "90eb69d9"
+  hash: "f7f71a52"
   entries: "POS-23833 94e03cd8, POS-45125 d1425e35, POS-48438 8300aa4d, POS-52348 2b44ee68"
 - heading: "Models can share fields through a mixin"
   hash: "fa980af0"

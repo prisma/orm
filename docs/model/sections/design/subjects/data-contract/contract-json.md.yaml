@@ -5,7 +5,7 @@
   hash: "082ef756"
   entries: "POS-16073 c7480f2d"
 - heading: "`contract.json` has separate sections for the models, their storage and the required capabilities"
-  hash: "38e52c9f"
+  hash: "d478f733"
   entries: "POS-48767 46b01c19, POS-68459 d3103e5c, POS-86568 b6384b70, POS-96247 278d16c1"
 - heading: "Each entry has an address: its section, its namespace, its kind and its name"
   hash: "4b2eabe3"
