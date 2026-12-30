@@ -55,7 +55,7 @@ The object with which an application runs its queries, usually called `db`. A fu
 
 ### Middleware
 
-An object of hooks that the runtime calls for every activity: lifecycle events, which observe each activity, and interceptors, with which it can change a statement, stop it, or answer it in place of the database. Middleware can inspect statements, enforce limits, collect metrics, or block unsafe operations — without changing how queries are built. Example: the cache middleware, the only one that Prisma ORM brings.
+An object of hooks that the runtime calls while it runs queries: lifecycle events, which observe every activity, and interceptors, with which it can change a statement, stop it, or answer it, or a whole call of the ORM client, in place of the database. Middleware can inspect statements, enforce limits, collect metrics, or block unsafe operations — without changing how queries are built. Example: the cache middleware, the only one that Prisma ORM brings.
 
 At the framework level, middleware is defined by the `RuntimeMiddleware` interface in `@internal/framework-components`. A middleware can be family-agnostic (runs in any runtime), scoped to a family (`familyId: 'sql'`), or scoped to a target, for which it names both (`familyId: 'sql'` and `targetId: 'postgres'`). Family-specific interfaces (`SqlMiddleware`, `MongoMiddleware`) narrow the plan and context types.
 
