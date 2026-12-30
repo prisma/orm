@@ -57,7 +57,7 @@ The Postgres, SQLite, MySQL and MongoDB runners all do the same thing for each o
 
 After the last operation, the runner introspects the database and compares it with the end contract, the same comparison `db verify` runs. A difference halts with `MIGRATION.SCHEMA_VERIFY_FAILED`, and the contract signature does not move to the end contract. Postgres and SQLite do this for the app space on every run. MongoDB does it on every run except one where no operation ran and the signature is already at the destination.
 
-Postgres and SQLite run the whole migration in one transaction, so a halt rolls back every operation (see [ADR 037](ADR%20037%20-%20Transactional%20DDL%20Fallback.md)). MySQL commits each DDL statement as it runs, and MongoDB has no transaction for DDL. A failed run leaves earlier operations applied. The next run starts at the migration that stopped ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md#ownership-and-lifecycle)), and relies on step 1 to pass over the operations of that one that already ran.
+Postgres and SQLite run the whole migration in one transaction, so a halt rolls back every operation (see [ADR 037](ADR%20037%20-%20Transactional%20DDL%20Fallback.md)). MySQL commits each DDL statement as it runs, and MongoDB has no transaction for DDL. A failed run leaves earlier operations applied. The next run starts after the last recorded migration ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md#ownership-and-lifecycle)), and relies on step 1 to pass over the operations of that one that already ran.
 
 The runner options `prechecks`, `postchecks` and `idempotencyChecks` can each turn a step off. Step 1 runs only when both postchecks and idempotency checks are on.
 
@@ -248,6 +248,7 @@ The classes below describe how operations behave on replay. The runner does not 
 - **A postcheck that compares the text the database stores.** Exact when it matches, but the database prints values, expressions and bodies in its own normalized form. Predicting that text at plan time for every type and expression is fragile, and a wrong prediction fails a correct migration.
 - **Treat all ops as effect-idempotent with best-effort checks.** Too optimistic; a weak check skips work that was never done.
 - **Require operators to mark everything idempotent manually.** Too error-prone and inconsistent.
+- **Point to `db sign` on MySQL, MariaDB and MongoDB whenever the run has no signature,** as on the other targets. There an earlier run can have stopped part way, and `db sign`, which compares only the schema, would record data changes that never ran.
 
 ## Consequences
 

@@ -144,6 +144,10 @@ The release candidates kept signatures, policies and ledger entries in one colle
 
 The release candidates kept the policies under the application signature's `meta.policies`, and guarded the signature's compare-and-swap with them. Replaced: the policies describe the database, not one space, and deleting the application's signature reset them.
 
+### One signature write for a run, after the schema is verified
+
+The signature would then always stand for a schema that was compared with its contract. Rejected, because a run that stops repeats finished migrations, which can delete documents. Skipping them by their ledger entries instead is ruled out, because users may shorten the ledger ([ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md)). Comparing the schema with each contract in between isn't possible, because the runner is given only the last one, and a project may have deleted the snapshot of an earlier one.
+
 ### Retry on CAS failure
 
 We could automatically retry the migration when CAS fails, on the assumption that the other runner applied the same plan. We chose not to because:

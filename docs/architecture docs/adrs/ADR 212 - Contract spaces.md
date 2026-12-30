@@ -381,6 +381,7 @@ The asymmetry between `migrate` (authoring) and the apply/verify path is what ma
 ## Alternatives considered
 
 - **Each component declares its database dependencies,** `databaseDependencies.init`, with an id such as `postgres.extension.vector`, a label and the operations that install it. The planner emits the operations whose id is missing from the introspected database. It needs no list of extensions in the target, but the framework only learns whether an id is there. It can't say what an extension installed, verify its structure, or move it to a new version, and an offline plan has to guess the state from the components that are configured now.
+- **On every target whose DDL is not transactional, advance a space's signature only after its schema verified.** Rejected, because a run that stops would then repeat finished migrations ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md#alternatives-considered)).
 - **Infer what a database needs from the extensions a contract lists,** or map a component's name to a database object in the target. Rejected: it ties the target to extensions it can't know, and matching by name is fragile.
 
 ## Related
