@@ -66,7 +66,11 @@ export async function readAll<Row, Out>(
     try {
       read.push(map(next.value));
     } catch (error) {
-      await rows.return().catch(closingFailed);
+      try {
+        await rows.return();
+      } catch (closingError) {
+        closingFailed(closingError);
+      }
       throw error;
     }
   }
@@ -252,7 +256,11 @@ export class MappedRows<In, Out> implements DirectRows<Out> {
   /** Closes the rows and rejects with `error`, also when closing fails. */
   async #stopAfter(error: unknown): Promise<never> {
     this.#finished = true;
-    await this.#rows.return().catch(() => undefined);
+    try {
+      await this.#rows.return();
+    } catch {
+      // The caller gets the first error.
+    }
     throw error;
   }
 }

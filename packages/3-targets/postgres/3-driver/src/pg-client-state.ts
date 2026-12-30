@@ -29,6 +29,25 @@ export function hasLostConnection(client: ClientEventSource): boolean {
   return lostClients.has(client) || hasEndedOrBroken(client);
 }
 
+/**
+ * Calls `listener` once when the connection of a client is lost, and returns a function that stops
+ * the watch. pg-cursor needs it: it waits for the server's last message without regard to the
+ * connection, and drops the error of a connection that is lost after the last row.
+ */
+export function onConnectionLoss(client: ClientBase, listener: (error: Error) => void): () => void {
+  const stop = () => {
+    client.removeListener?.('error', lost);
+    client.removeListener?.('end', lost);
+  };
+  const lost = (error: Error = new Error('Connection terminated')) => {
+    stop();
+    listener(error);
+  };
+  client.on('error', lost);
+  client.on('end', lost);
+  return stop;
+}
+
 /** Records that a driver gave up on a client it does not own, so no driver uses it again. */
 export function markClientAbandoned(client: ClientEventSource): void {
   lostClients.add(client);
@@ -58,8 +77,13 @@ export function hasStartedConnecting(client: object): boolean {
   );
 }
 
+/** Whether a pg `Client` was created with `binary: true`, for which the server sends values in another form than text. */
+export function readsBinary(client: object): boolean {
+  return 'binary' in client && client.binary === true;
+}
+
 /** Whether a pg client was ended (`end()` was called) or broke (`error` made it unqueryable). */
-function hasEndedOrBroken(client: object): boolean {
+export function hasEndedOrBroken(client: object): boolean {
   return (
     ('_ending' in client && client._ending === true) ||
     ('_queryable' in client && client._queryable === false)

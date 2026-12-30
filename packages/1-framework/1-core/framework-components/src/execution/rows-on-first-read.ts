@@ -136,7 +136,11 @@ class OpenedRows<Row> implements DirectRows<Row> {
   }
 
   throw(error: unknown): Promise<RowResult<Row>> {
-    return this.#queue.run(() => this.#finished()?.throw(error) ?? Promise.reject(error));
+    return this.#queue.run(() => {
+      this.#open = undefined;
+      // A generator that somebody wrote may catch the error and go on, so its rows are kept until they end.
+      return this.#rows?.throw(error).then(this.#pass, this.#fail) ?? Promise.reject(error);
+    });
   }
 
   [Symbol.asyncIterator](): this {
@@ -274,7 +278,14 @@ class HeldRows<Resource, Row> implements DirectRows<Row> {
   throw(error: unknown): Promise<RowResult<Row>> {
     return this.#queue.run(async () => {
       this.#started = true;
-      await this.#held?.rows?.throw(error).catch(() => undefined);
+      const rows = this.#held?.rows;
+      try {
+        const thrown = await rows?.throw(error);
+        // A generator that somebody wrote may catch the error and go on.
+        if (thrown?.done === false) await rows?.return();
+      } catch {
+        // The caller gets the first error.
+      }
       return this.#endAfter(error);
     });
   }

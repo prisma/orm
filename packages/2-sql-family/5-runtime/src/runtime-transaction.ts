@@ -43,6 +43,7 @@ import {
   type TransactionSettlementState,
   transactionSettlement,
 } from './transaction-state';
+import { UnansweredStatements } from './unanswered-statements';
 
 type TransactionRun = TransactionActivityRun<SqlMiddlewareContext>;
 
@@ -50,6 +51,10 @@ export interface OpenTransaction {
   readonly activity: TransactionRun;
   readonly assertAcceptsStatements: () => void;
   readonly assertOpen: () => void;
+  /** Called when the connection is released or destroyed. */
+  readonly connectionGivenUp: () => void;
+  /** Records a statement sent at this level; the returned callback records that the database answered it, or that it will not be sent. A savepoint opens only when none is left. */
+  readonly beginStatement: () => () => void;
   readonly transactionBeneath: (parent: ActivityParent) => Promise<RuntimeTransaction>;
 }
 
@@ -143,6 +148,7 @@ abstract class TransactionBase
   protected readonly entry: StackEntry;
   protected readonly openTransaction: OpenTransaction;
   private readonly route: ActivityRoute;
+  private readonly unanswered = new UnansweredStatements();
 
   constructor(
     runtime: TransactionRuntime,
@@ -160,6 +166,8 @@ abstract class TransactionBase
       activity,
       assertAcceptsStatements: () => this.assertAcceptsStatements(),
       assertOpen: () => this.assertOpen(),
+      connectionGivenUp: () => stack.end.reach(),
+      beginStatement: () => this.unanswered.begin(),
       transactionBeneath: (parent) => this.transactionBeneath(parent),
     };
     this.route = runtime.route(driverTx, this.openTransaction);
@@ -248,7 +256,12 @@ abstract class TransactionBase
     entry.activity = activity;
     let driverSavepoint: SqlTransaction;
     try {
-      driverSavepoint = await this.runtime.trackInFlight(() => this.driverTx.savepoint(name));
+      driverSavepoint = await this.runtime.trackInFlight(async () => {
+        if (this.unanswered.active) await this.stack.end.orElse(this.unanswered.answered());
+        this.assertOpen();
+        if (this.stack.end.reached) throw transactionClosedError();
+        return this.driverTx.savepoint(name);
+      });
     } catch (error) {
       this.stack.pop();
       await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
@@ -426,6 +439,7 @@ export class OuterTransaction extends TransactionBase {
     if (this.closed) return;
     this.stopDeadline();
     this.activity.stopAcceptingChildren();
+    this.stack.end.reach();
     this.controller.abort(
       runtimeError('RUNTIME.TRANSACTION_TIMEOUT', 'Transaction callback exceeded its timeout', {
         timeout: this.timeout,
@@ -441,6 +455,7 @@ export class OuterTransaction extends TransactionBase {
 
 class Savepoint extends TransactionBase {
   private readonly root: OuterTransaction;
+  private ending = false;
 
   constructor(
     runtime: TransactionRuntime,
@@ -458,7 +473,12 @@ class Savepoint extends TransactionBase {
     return this.root.signal;
   }
 
+  /** From the call of `commit()` or `rollback()` on, not from the database's answer: work accepted in between would run in the enclosing transaction. */
   get isClosed(): boolean {
+    return this.ending || this.hasSettled;
+  }
+
+  private get hasSettled(): boolean {
     return this.root.isClosed || !this.stack.includes(this.entry);
   }
 
@@ -478,6 +498,7 @@ class Savepoint extends TransactionBase {
 
   async commit(): Promise<void> {
     this.assertAcceptsStatements();
+    this.ending = true;
     try {
       await this.runtime.trackInFlight(() => this.driverTx.commit());
     } catch (error) {
@@ -496,11 +517,12 @@ class Savepoint extends TransactionBase {
       throw transactionClosedError();
     }
     const commitAttempted = this.entry.state === 'commit-failed';
-    if (this.isClosed) {
+    if (this.hasSettled) {
       await this.activity.end({ by: 'rollback', outcome: 'failed', commitAttempted });
       throw transactionClosedError();
     }
     if (this.stack.top !== this.entry) throw transactionSuspendedError(this.stack);
+    this.ending = true;
     try {
       await this.runtime.trackInFlight(() => this.driverTx.rollback());
     } catch (error) {
@@ -517,7 +539,7 @@ class Savepoint extends TransactionBase {
 export function transactionClosedError(): Error {
   return runtimeError(
     'RUNTIME.TRANSACTION_CLOSED',
-    'Cannot use a transaction operation after the transaction has ended. Consume query results and await execute calls inside the transaction callback.',
+    'Cannot use a transaction operation after the transaction has ended. This operation was not sent to the database. Consume query results and await execute calls inside the transaction callback.',
     {},
   );
 }

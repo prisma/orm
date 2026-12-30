@@ -84,7 +84,10 @@ describe.each(answers)(
         rows: tx.query(setup.plan),
       }));
 
-      await expect(read(rows)).rejects.toMatchObject(transactionClosed);
+      await expect(read(rows)).rejects.toMatchObject({
+        ...transactionClosed,
+        message: expect.not.stringContaining('may have been sent'),
+      });
       expect(setup.trace).toEqual([]);
     });
 
@@ -99,7 +102,10 @@ describe.each(answers)(
         return begun;
       });
 
-      await expect(iterator.next()).rejects.toMatchObject(transactionClosed);
+      await expect(iterator.next()).rejects.toMatchObject({
+        ...transactionClosed,
+        message: expect.stringContaining('may have been sent'),
+      });
       expect(await iterator.next()).toEqual(done);
 
       expect(setup.trace).toEqual(

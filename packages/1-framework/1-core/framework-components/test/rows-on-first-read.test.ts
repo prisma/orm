@@ -206,6 +206,28 @@ describe('rowsOnFirstRead(rows)', () => {
     expect([stopped.trace.at(-1), thrown.trace.at(-1)]).toEqual(['returned', 'threw']);
   });
 
+  it('lets a generator that catches the error thrown in go on, and still ends it', async () => {
+    const cleaned = vi.fn();
+    async function* recovering() {
+      try {
+        yield 1;
+      } catch {
+        yield 2;
+      } finally {
+        cleaned();
+      }
+    }
+    const loop = rowsOnFirstRead(() => new AsyncIterableResult(recovering()))[
+      Symbol.asyncIterator
+    ]();
+    await loop.next();
+
+    expect(await loop.throw?.(new Error('caller failed'))).toEqual(row(2));
+    expect(cleaned).not.toHaveBeenCalled();
+    await loop.return?.();
+    expect(cleaned).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses a second read, also of rows that were read already', async () => {
     const { result } = lazy();
     await result;
@@ -498,6 +520,91 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
     await expect(iterator.throw(new Error('caller'))).rejects.toThrow('caller');
     expect(await iterator.next()).toEqual(done);
     expect(trace.slice(3)).toEqual(['threw', 'close session failed: caller']);
+  });
+
+  describe('over rows that somebody else wrote', () => {
+    const failure = new Error('caller failed');
+
+    function custom(members: Partial<AsyncGenerator<number, void, unknown>>) {
+      const close = vi.fn(async () => {});
+      const rows: AsyncGenerator<number, void, unknown> = {
+        next: async () => ({ done: false, value: 1 }),
+        return: async () => ({ done: true, value: undefined }),
+        throw: (error) => Promise.reject(error),
+        [Symbol.asyncIterator]() {
+          return this;
+        },
+        async [Symbol.asyncDispose]() {},
+        ...members,
+      };
+      return {
+        close,
+        result: rowsOnFirstRead(() => new AsyncIterableResult(rows), {
+          open: async () => 'session',
+          close,
+        }),
+      };
+    }
+
+    it('ends a generator that catches the error thrown in and goes on', async () => {
+      const cleaned = vi.fn();
+      const close = vi.fn(async () => {});
+      async function* recovering() {
+        try {
+          yield 1;
+        } catch {
+          yield 2;
+        } finally {
+          cleaned();
+        }
+      }
+      const loop = rowsOnFirstRead(() => new AsyncIterableResult(recovering()), {
+        open: async () => 'session',
+        close,
+      })[Symbol.asyncIterator]();
+      await loop.next();
+
+      await expect(loop.throw?.(failure)).rejects.toBe(failure);
+
+      expect(cleaned).toHaveBeenCalledTimes(1);
+      expect(close.mock.calls).toEqual([['session', { outcome: 'failed', error: failure }]]);
+      expect(cleaned.mock.invocationCallOrder[0]).toBeLessThan(
+        close.mock.invocationCallOrder[0] ?? 0,
+      );
+    });
+
+    it.each([1, 2])('closes when next() throws at call %i', async (failing) => {
+      let calls = 0;
+      const { result, close } = custom({
+        next: () => {
+          calls += 1;
+          if (calls === failing) throw failure;
+          return Promise.resolve({ done: false, value: calls });
+        },
+      });
+      const loop = result[Symbol.asyncIterator]();
+      for (let call = 1; call < failing; call++) await loop.next();
+
+      await expect(loop.next()).rejects.toBe(failure);
+
+      expect(close.mock.calls).toEqual([['session', { outcome: 'failed', error: failure }]]);
+    });
+
+    it('keeps the error of a mapping function when return() throws', async () => {
+      const closing = new Error('closing failed');
+      const { result, close } = custom({
+        return: () => {
+          throw closing;
+        },
+      });
+      const mapped = mapRows(result, () => {
+        throw failure;
+      });
+
+      await expect(mapped.toArray()).rejects.toBe(failure);
+
+      expect(close.mock.calls).toEqual([['session', { outcome: 'failed', error: closing }]]);
+    });
   });
 
   it('needs no close', async () => {

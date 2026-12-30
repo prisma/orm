@@ -6,9 +6,9 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - "spyOn\\([^)]*['\"]query['\"]"
+        - "spyOn\\([^;]{0,200}?,\\s*['\"]query['\"]"
         - "[dD]river\\.query\\b"
-        - "(?<![\\s\\S])(?=[\\s\\S]*(?:\\bPgInstrumentation\\b|\\binstrumentation-pg\\b))[\\s\\S]*\\bresponseHook\\b"
+        - "\\bresponseHook\\b"
         - "\\bClient\\.prototype\\.query\\s*=(?![=>])"
         - "\\bClient\\.prototype\\s*,\\s*(?:['\"]query['\"]|\\{[^}]*\\bquery\\b)"
 ---
@@ -27,6 +27,8 @@ await readUsers(); // from the cache
 expect(sent).toHaveBeenCalledTimes(1);
 ```
 
+A wrapper that changes statements in `query()` has to do the same in `queryAll()`. Or it declines there, and every query goes through `query()` as before: `queryAll: () => undefined`.
+
 Like `query()` before, the driver's `queryAll()` isn't called for a query in a transaction, on a held connection or with a Supabase role.
 
 A spy on `query()` of a single `pg` client that you give to Prisma still sees every statement. One on a `pg` pool sees none, because the driver takes a client from the pool. One on the Prisma runtime sees no ORM call and no query in a transaction. This was so before, too. To log or measure queries outside tests, use middleware, which is not affected.
@@ -38,11 +40,14 @@ A spy on `query()` of a single `pg` client that you give to Prisma still sees ev
 responseHook: (span, { data }) => span.setAttribute('user.id', data.rows[0].id),
 // After
 responseHook: (span, { data }) => {
-  const id = data.fields.findIndex((field) => field.name === 'id');
-  if (id !== -1 && data.rows.length > 0) span.setAttribute('user.id', data.rows[0][id]);
+  const row = data.rows[0];
+  if (row === undefined) return;
+  const index = data.fields.findLastIndex((field) => field.name === 'id');
+  const id = Array.isArray(row) ? row[index] : row.id;
+  if (id !== undefined) span.setAttribute('user.id', id);
 },
 ```
 
-A client with the `cursor` option still gives objects there.
+A client with the `cursor` option, or with `pg`'s option `binary`, still gives objects there, and so do results of other code in the application that uses `pg`, so check which of the two a row is.
 
-Code that sets `query` on a single client, a subclass of `Client`, pg-mem and a stand-in for `pg` in a test get and give the rows as objects, as before.
+Code that sets `query` on a single client, a subclass of `Client` with a `query()` of its own, pg-mem and a stand-in for `pg` in a test get and give the rows as objects, as before.

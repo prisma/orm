@@ -86,36 +86,67 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
       });
     });
 
+    it('gives the same bytes as query() on a client that reads binary', async () => {
+      class BinaryClient extends pg.Client {
+        constructor(config: pg.ClientConfig) {
+          super(Object.assign({}, config, { binary: true }));
+        }
+      }
+      const request = { sql: 'select convert_to($1::text, $$UTF8$$) as b', params: ['\\x4142'] };
+      const expected = [{ b: Buffer.from('\\x4142') }];
+
+      const read = await withDriver(
+        'pgPool',
+        async (driver) => [
+          await queryRows(driver, request.sql, request.params),
+          recordsOf(await all(driver, request)),
+        ],
+        { cursor: { disabled: true } },
+        BinaryClient as typeof pg.Client,
+      );
+
+      expect(read).toEqual([expected, expected]);
+    });
+
     it('works on a connection and in its transaction', async () => {
       const request = { sql: 'select 1 as id' };
       const answer = { columns: ['id'], rows: [['1']] };
 
       await withDriver(kind, async (driver) => {
         const connection = await driver.acquireConnection();
-        expect(await all(connection, request)).toEqual(answer);
-        const transaction = await connection.beginTransaction();
-        expect(await all(transaction, request)).toEqual(answer);
-        expect(await all(await transaction.savepoint('sp'), request)).toEqual(answer);
-        await transaction.rollback();
-        await connection.release();
+        try {
+          expect(await all(connection, request)).toEqual(answer);
+          const transaction = await connection.beginTransaction();
+          try {
+            expect(await all(transaction, request)).toEqual(answer);
+            expect(await all(await transaction.savepoint('sp'), request)).toEqual(answer);
+          } finally {
+            await transaction.rollback();
+          }
+        } finally {
+          await connection.release();
+        }
       });
     });
 
     it('prepares the statement once, and again when the server has lost it', async () => {
       await withDriver(kind, async (driver) => {
         const connection = await driver.acquireConnection();
-        const handle = preparedStatementHandle();
-        const request = { sql: 'select 1 as id', preparedStatementHandle: handle };
-        await all(connection, request);
-        const name = handle.get();
-        await all(connection, request);
-        expect(handle.get()).toBe(name);
+        try {
+          const handle = preparedStatementHandle();
+          const request = { sql: 'select 1 as id', preparedStatementHandle: handle };
+          await all(connection, request);
+          const name = handle.get();
+          await all(connection, request);
+          expect(handle.get()).toBe(name);
 
-        await connection.execute({ sql: 'deallocate all' });
+          await connection.execute({ sql: 'deallocate all' });
 
-        expect(await all(connection, request)).toEqual({ columns: ['id'], rows: [['1']] });
-        expect(handle.get()).not.toBe(name);
-        await connection.release();
+          expect(await all(connection, request)).toEqual({ columns: ['id'], rows: [['1']] });
+          expect(handle.get()).not.toBe(name);
+        } finally {
+          await connection.release();
+        }
       });
     });
 
