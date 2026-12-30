@@ -330,7 +330,13 @@ function releasedInTransactionError(cause?: unknown): StructuredError {
     'The connection was given up before its transaction ended',
     {
       why: 'release() or destroy() was called on the connection while transaction() was pending or its transaction was open, so the connection was closed.',
-      fix: 'Await transaction(), and commit or roll back the transaction, before you release the connection.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Await transaction(), and commit or roll back the transaction, before you release the connection.',
+        },
+      ],
       ...ifDefined('cause', cause),
     },
   );

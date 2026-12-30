@@ -23,7 +23,7 @@ export function driverError(
   code: DriverRuntimeError['code'],
   message: string,
   details?: Record<string, unknown>,
-  advice?: Pick<StructuredErrorOptions, 'fix' | 'nextActions'>,
+  advice?: Pick<StructuredErrorOptions, 'nextActions'>,
 ): DriverRuntimeError {
   const error = Object.assign(structuredError(code, message, advice), {
     code,
