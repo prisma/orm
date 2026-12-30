@@ -82,7 +82,7 @@ The table is still there after deploy 3, so one deploy before it takes out what 
 
 ## SQLite and MySQL
 
-The condition that finds the rows to convert is `"durationMinutes" IS NOT <new value>` on SQLite and ``NOT (`durationMinutes` <=> <new value>)`` on MySQL. It treats NULL as a value. That is for a value computed from another field. To fill only empty values, use `"durationMinutes" IS NULL` in all three places, or you overwrite the values that are there.
+The condition that finds the rows to convert is `"durationMinutes" IS NOT <new value>` on SQLite and ``NOT (`durationMinutes` <=> <new value>)`` on MySQL and MariaDB. It treats NULL as a value. That is for a value computed from another field. To fill only empty values, use `"durationMinutes" IS NULL` in all three places, or you overwrite the values that are there.
 
 - **SQLite, when the migration also changes a field:** `dataTransform` with the statement as its `run` (`references/migrations.md` § *What each target checks*). It has no `check`, so put the condition in the `WHERE`.
 - **MySQL and MariaDB always, and SQLite when only rows change:** a `rawSql` step, because MySQL and MariaDB have no data transform and SQLite's takes no `invariantId`. Its precheck and postcheck ask whether any row still needs the change:

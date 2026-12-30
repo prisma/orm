@@ -45,7 +45,7 @@ If no answer comes, or a no to the connection, go on: keep the new field optiona
 **Before each next deploy to an environment, check two things there.** The new version works: use the app, because a host can report a crashed one as running. Without a login, see that a public page answers, read the service's logs (`prisma service logs <service>`), say so in the report, and go on. And every older version is gone, of each service that writes to the table, because a row it writes after the conversion stays wrong:
 
 - **Prisma Compute:** go on only when `prisma service version list <service>` (with `--branch` outside production) shows no version but the live one as `running` or `stopping`. If another stays `running`, ask the owner whether you may stop it (`prisma service version stop <version id>`). In the list's last column, the live version has `true` (`yes` in a terminal). If none has it, stop nothing and ask the owner: the command takes a live version offline without a question.
-- **Another host:** see in its dashboard that the last old instance has stopped, or ask the owner to look. If nobody can, wait until the public address answers only with the new version, and from then on longer than the app's longest request or job.
+- **Another host:** see in its dashboard that the last old instance has stopped, or ask the owner to look. If nobody can, wait until the public address answers only with the new version, and from then on longer than the app's longest request or job. That doesn't show an old background worker: if the app has one, ask the owner to check that it has stopped, and don't start deploy 2 before.
 
 Where you pause, note in the project what is live and what comes next.
 
@@ -69,7 +69,7 @@ Old values that don't convert become empty without a warning if the new field is
 
 ```typescript
 // migrations/app/20260515T1200_convert_event_duration/migration.ts
-import pgvector from '@prisma/orm-extension-pgvector/runtime';
+import pgvector from '@prisma/orm-extension-pgvector/runtime'; // leave out if the app's own client passes no extensions
 import { Migration, MigrationCLI } from '@prisma/orm-postgres/migration';
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
