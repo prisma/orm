@@ -47,10 +47,15 @@ Both go through the same stages, and give feedback at each: something is authore
 | --- | --- | --- |
 | Authoring | Building the contract validates what the schema is meant to be | The types show which operations the contract's capabilities allow |
 | Planning | The planner compares contracts and writes pre- and postconditions into each migration | A query becomes a plan that carries the hash of its contract |
-| Verification | `migration check` verifies the files offline, and `db verify` reports how a live database differs | The runtime compares the contract signature with the contract, and only warns on a difference. The query runs |
+| Verification | `migration check` verifies the files offline, and `db verify` reports how a live database differs | The SQL runtime compares the contract signature with the contract, and only warns on a difference. The query runs |
 | Execution | The runner checks each operation before and after it. What happens when an interrupted run is repeated is in [Migration System](../architecture%20docs/subsystems/7.%20Migration%20System.md#idempotency) | Middleware observes the execution, and can change or stop it |
+| Feedback | Postconditions verify the effect, and the ledger records what was applied. A failure is traced back to the statement of the contract, or to the hook of an extension, that caused it | Success or failure, a missing capability and drift are reported at once. What policies decided and signs of drift flow back to the tools in which contracts and queries are written |
 
-Prisma Postgres, our hosted PostgreSQL, knows about contracts and adds feedback of its own. It is optional.
+**Drift is looked for at every stage,** and not in one place: when an application starts, by comparing the contract signature; before queries, because each plan carries the hash of the contract for which it was built; and throughout the work on migrations, by verifying contracts and databases. The earlier a difference shows, the less it has already caused.
+
+**Programs can read what happened.** Plans and their results, what the guardrails decided, and changes of the contract are logged in forms that a machine can read. This is what agents, dashboards and tools for observability work from.
+
+**Prisma Postgres** is a PostgreSQL service that knows about contracts and amplifies this determinism and feedback. It records the hashes of contracts and the migrations that were applied, so it detects drift instantly. It is optional. Whoever uses it gets guardrails for teams and agents that they don't have to set up.
 
 <!-- recall:begin -->
 

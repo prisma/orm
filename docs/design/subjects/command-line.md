@@ -16,10 +16,12 @@ The command line is the entry point for users to the tools of Prisma ORM. It wra
 **What it is responsible for:**
 
 - It runs the operations of the control plane that a developer starts: emitting contracts, creating, verifying and signing databases, planning and applying migrations, and setting up a project.
-- It offers the same operations to programs. Build tools, CI scripts and authors of extensions can drive them without starting another process, and get typed results instead of text to parse.
+- It offers the same operations to programs. Build tools, CI scripts and authors of extensions can drive them without starting another process, and get typed results instead of text to parse. They can rely on this interface: it is stable.
 - It is the bridge between the files that an author has, such as `contract.json` and the migrations, and the databases.
 
-**What it is not for.** It executes no queries, which belongs to the [runtime](runtime-and-middleware.md), and renders none for a database, which belongs to the [adapter](databases.md). It invokes other subsystems and doesn't own them. It belongs to the framework, so it knows no database, and imports neither a family nor a runtime. What is specific to a target reaches it through the config.
+**What it is not for.** It executes no queries, which belongs to the [runtime](runtime-and-middleware.md), and renders none for a database, which belongs to the [adapter](databases.md). It invokes other subsystems and doesn't own them. It belongs to the framework, so it knows no database, and imports neither a family nor a runtime. It reads the config and calls what the family provides. What is specific to a target reaches it in this way. The only place that names databases is a short list of the packages for which Prisma vouches, from which `init` offers a choice.
+
+**How it reaches users.** There is one command, `prisma`, and it is built in a repository of its own. This repository publishes no command, only the family of ORM commands, which `prisma` includes as a whole. So no ORM command knows under which name it is called, and other tools can include the family in the same way. The command and the application have to use the same copy of our packages, because two copies could disagree ([ADR 329](../../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)).
 
 ### Principles
 

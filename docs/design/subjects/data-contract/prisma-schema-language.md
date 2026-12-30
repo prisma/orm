@@ -22,7 +22,7 @@ The Prisma schema language, PSL for short, is one way of writing a contract. It 
 ## More rules
 
 - **The schema can consist of several files.** The config names them with a pattern, and each file says with the line `// use prisma-8` that it belongs to the contract ([ADR 346](../../../architecture%20docs/adrs/ADR%20346%20-%20A%20PSL%20contract%20is%20every%20file%20its%20config%27s%20glob%20matches%20that%20opts%20in.md)).
-- **Text that Prisma doesn't parse is written as a tagged literal:** a tag such as `sql`, and then the text in backticks or quotes ([ADR 129](../../../architecture%20docs/adrs/ADR%20129%20-%20Template-Tagged%20Literals%20for%20Extensions.md)).
+- **A value whose text has a grammar of its own is written as a tagged literal:** a tag such as `sql`, `json` or `date`, and then the text in backticks or quotes. The tag names the data type. The framework brings the text into one form, the same for PSL and TypeScript, and the contract stores the value in its ordinary place ([ADR 129](../../../architecture%20docs/adrs/ADR%20129%20-%20Template-Tagged%20Literals%20for%20Extensions.md)).
 
 <!-- recall:begin -->
 

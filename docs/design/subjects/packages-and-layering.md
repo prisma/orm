@@ -37,19 +37,21 @@ Every package has a place on three independent axes:
 - **The framework imports no other domain.** A family imports only the framework, and never another family. Targets import the framework and the families. Extensions may import from any domain.
 - **A layer imports only itself and layers closer to the core,** and never one further out. So dependencies point one way, as in Clean Architecture. Extensions have no order of layers.
 - **The packages of one database are ordered, too:** each imports only those that come before it, so its target, adapter and driver, and the *facade*, which an application installs and which puts them together, stay separate, and an application can replace one of them ([Databases](databases.md#the-design) says what each does). They stand in one folder ([ADR 278](../../architecture%20docs/adrs/ADR%20278%20-%20Each%20database%27s%20packages%20live%20in%20one%20folder.md)).
-- **The control plane and the execution plane never import each other's code.** They communicate through artifacts: the execution plane reads what the control plane produces, such as `contract.json`. The shared plane imports neither. A package that belongs to both has an entry point for each, and no module that mixes them.
+- **The control plane and the execution plane never import each other's code.** They communicate through artifacts: the execution plane reads what the control plane produces, such as `contract.json`. The shared plane imports neither. A package that belongs to both has an entry point for each, and no module that mixes them. The config imports only the entry points of the control plane, so emitting a contract loads no code of the runtime.
 - **Examples, integration tests and scripts have no layer.** They use many layers, so the rules don't bind them.
 
 ### Where shared code goes
 
 - **Code that several layers share lives at or below every layer that uses it.** If there is no such layer, the shape is wrong.
 - **What families share goes to the framework only if it is an affordance,** something that every family fills in, such as an interface or a base class. Otherwise, the coupling has to be redesigned.
-- **Code that several targets share only so that they can reuse it is no affordance,** and stays out of the framework. It stands beside the targets ([ADR 314](../../architecture%20docs/adrs/ADR%20314%20-%20Code%20shared%20by%20several%20targets%27%20type%20implementations%20lives%20in%20one%20package.md)).
+- **Code that several targets share only so that they can reuse it is no affordance,** and stays out of the framework. It stands beside the targets, and depends on no database and no family ([ADR 314](../../architecture%20docs/adrs/ADR%20314%20-%20Code%20shared%20by%20several%20targets%27%20type%20implementations%20lives%20in%20one%20package.md)).
 - **No package is called "utils".** A package that everyone imports needs a scope that says what it is for.
 
 ### What a package exports
 
-Exports are curated, have no side effects, and stand in named entry points for each module. So only imported components end up in a bundle, and the public interface stays the same when code moves inside. A *barrel file*, which only gathers exports of others, hides what a package really uses. The published name is the only import specifier, and the folders are for people and for the checks.
+Exports are curated, have no side effects, and stand in named entry points for each module. So only imported components end up in a bundle, and the public interface stays the same when code moves inside. A *barrel file*, which only gathers exports of others, hides what a package really uses. The published name is the only import specifier, and the folders are for people and for the checks. A name says to which family a package belongs, and not in which layer it is. Types are named with the words that the team uses when it speaks, also if two names then don't look alike.
+
+What a package offers in public are types, and not the identity of its classes. A public interface that is Generally Available and gets a successor goes on working, marked as deprecated, until the next major version. Internal code, and anything below that level, is changed outright, without a layer that keeps the old form alive.
 
 ## Structures that recur in the code
 
@@ -158,7 +160,7 @@ export interface OperationVisitor<R> {
 
 **A tree with several consumers takes a visitor, so that a new kind is a compile error in every walk that hasn't handled it.** Dispatching with `switch (node.kind)` everywhere works until a new kind lands, and the compiler can't tell which of them need a new case. Each instance is frozen in its constructor. If one could change after it was built, it would no longer round-trip through JSON, and no walk could rely on what an earlier one has seen. The literal `kind` lets a consumer that isn't a visitor recognize a single node, and a tree can also have a rewriter, which returns a changed copy. Why the operations of migrations are classes and not plain objects is in [ADR 193](../../architecture%20docs/adrs/ADR%20193%20-%20Class-flow%20as%20the%20canonical%20migration%20authoring%20strategy.md).
 
-**Use it** when both are true: the tree has more than two kinds, and several distinct walks consume it, such as planning, rendering and comparing. It is worth the more if targets add kinds of their own.
+**Use it** when both are true: the tree has more than two kinds, and several distinct walks consume it, such as planning, rendering and comparing. It is worth the more if targets add kinds of their own, and it goes well with a tree that is [written to JSON](#data-that-outlives-a-process-json-is-canonical) and read back.
 
 **Don't use it** in these cases:
 
@@ -179,7 +181,7 @@ So such a tree is built on three levels. The ADRs call this the *three-layer* IR
 
 **Don't use it** in these cases:
 
-- **Every target produces the same shape.** The [plan](queries.md) is the example: every target lowers into it, and none extends it ([ADR 011](../../architecture%20docs/adrs/ADR%20011%20-%20Unified%20Plan%20Model.md)).
+- **Every target produces the same shape.** The [plan](queries.md#a-plan-has-two-levels) is the example: each family has its own, every target of the family lowers into it, and none extends it ([ADR 011](../../architecture%20docs/adrs/ADR%20011%20-%20Unified%20Plan%20Model.md)).
 - **Types that only the framework has, or that never leave a target.** The other levels would add nothing.
 - **Services.** And if what varies is behavior and not the shape of data, it is an [adapter](databases.md#how-the-framework-gets-behavior-that-only-a-target-knows).
 
@@ -193,7 +195,7 @@ So such a tree is built on three levels. The ADRs call this the *three-layer* IR
 
 A migration emits `ops.json`. Some time later, another process reads the file and runs the operations. In between, somebody reviews it, compares versions, searches it during an incident, and a tool hashes it. None of this works if the canonical form is a tree of class instances. So the JSON is what counts: the bytes that the runner reads, that the hash covers, and that a person reviews ([ADR 192](../../architecture%20docs/adrs/ADR%20192%20-%20ops.json%20is%20the%20migration%20contract.md), [ADR 097](../../architecture%20docs/adrs/ADR%20097%20-%20Tooling%20runs%20on%20canonical%20JSON%20only.md)).
 
-In memory, code walks classes, and the two forms have **the same shape**: each field is a plain readonly value with a stable JSON encoding. What a target adds to its instances only for behavior at run time is the exception, and is left out by the code that writes the file ([Contract Emission](../../architecture%20docs/subsystems/2.%20Contract%20Emitter%20%26%20Types.md#rehydration-via-the-per-target-contractserializer-spi)). When a file is read, it is validated at the boundary, and the code inside trusts the instances. Identity is computed from the JSON, never from what is in memory.
+In memory, code walks classes, and the two forms have **the same shape**: each field is a plain readonly value with a stable JSON encoding. What a target adds to its instances only for behavior at run time is the exception, and is left out by the code that writes the file ([Contract Emission](../../architecture%20docs/subsystems/2.%20Contract%20Emitter%20%26%20Types.md#rehydration-via-the-per-target-contractserializer-spi)). When a file is read, it is validated at the boundary, and the code inside trusts the instances. Identity is computed from the canonical JSON, and never from the instances themselves. For a contract, this JSON is made from the contract that was loaded, and not taken from the bytes of the file, so spaces or the order of keys in a file don't matter.
 
 **Use it** when one of these is true: data persists across processes, it has to be reproduced, attested or audited, or people review it.
 
@@ -207,7 +209,7 @@ In memory, code walks classes, and the two forms have **the same shape**: each f
 **Take care** in four ways:
 
 - **A `Map`, a `Set`, a `Date` or a method in a field silently round-trips wrong:** a date comes back as text, and a map as `{}`.
-- **A class that needs a `toJSON()` of its own shows that the two shapes have diverged.**
+- **A class that needs a `toJSON()` of its own shows that the two shapes have diverged.** This has to be resolved, and not covered up by the method.
 - **Don't hash what is in memory,** because it can differ between versions of the runtime.
 - **Don't build instances from JSON that nobody validated.** They inherit every renamed field and every mismatch of versions.
 
@@ -231,7 +233,7 @@ This works by *module augmentation*: a package closer to the core declares an in
 
 **Take care** in two ways:
 
-- **The registry stands where both sides can depend on it,** as an [interface that is implemented further out](#an-interface-that-is-implemented-further-out) does. If a contributor can't depend on it, the contribution splits across packages, and a program that loads only one of them doesn't see it.
+- **The registry stands in the package closest to the core on which both sides can depend,** as an [interface that is implemented further out](#an-interface-that-is-implemented-further-out) does. If a contributor can't depend on it, the contribution splits across packages, and a program that loads only one of them doesn't see it.
 - **Behavior that belongs to an entry carries the same key,** and two with one key are refused.
 
 How such a registry is written in TypeScript, and which mistakes leave it silently empty, is in [TypeScript and Architecture Patterns](../../reference/typescript-patterns.md#registries-that-packages-extend).
