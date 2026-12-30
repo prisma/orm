@@ -210,11 +210,11 @@ export interface RuntimeTransactionOptions extends SqlTransactionOptions {
 
 export interface RuntimeConnection extends RuntimeQueryable {
   /**
-   * Begins a transaction on this connection. It first waits until the database has answered every statement that was sent on the connection before. If the driver streams rows, it also waits until every query on the connection that is still being read has been read to its end. `timeout` doesn't include that wait: it starts once the transaction has begun. End the transaction with `commit()` or `rollback()` before you release the connection.
+   * Begins a transaction on this connection. It first waits until the database has answered every statement that was sent on the connection before. With `cursor` on PostgreSQL, or `stream` on MySQL and MariaDB, it also waits until every query on the connection that is still being read has been read to its end or stopped. `timeout` doesn't include that wait: it starts once the transaction has begun. End the transaction with `commit()` or `rollback()` before you release the connection.
    */
   transaction(options?: RuntimeTransactionOptions): Promise<RuntimeTransaction>;
   /**
-   * Returns the connection to the pool for reuse. Commit or roll back its transaction first: while `transaction()` is pending or its transaction is open, `release()` closes the connection instead, without an error that says so. That also makes the Prisma client unusable if it was created with a single connection instead of a pool. If `transaction()`, `commit()` or `rollback()` failed, or the connection is otherwise suspect, call `destroy(reason)` instead.
+   * Returns the connection to the pool for reuse. Commit or roll back its transaction first: while `transaction()` is pending or its transaction is open, `release()` closes the connection instead, and resolves without an error. On a PostgreSQL client that has only one connection, because it was given a single `pg.Client` or is a serverless connection, that makes the client unusable. If `transaction()`, `commit()` or `rollback()` failed, or the connection is otherwise suspect, call `destroy(reason)` instead.
    */
   release(): Promise<void>;
   /**

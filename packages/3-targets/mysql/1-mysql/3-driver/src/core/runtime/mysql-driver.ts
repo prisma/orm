@@ -113,7 +113,7 @@ function settle(error: unknown, outcome: Outcome, server: MysqlServer): never {
 }
 
 function cancelNotConfirmed(displayName: string) {
-  const runAgain = `If this happened in a transaction, run all of it again. It was not committed, and ${displayName} rolls it back when the connection is closed.`;
+  const runAgain = `If this happened in a transaction, run all of it again. Its commit was not sent, and ${displayName} rolls it back when the connection is closed. A statement that commits immediately, such as CREATE TABLE, has stored what the transaction wrote before it, so check that first.`;
   const release =
     'If you took the connection yourself with connection(), release it, which closes it, and go on with another one. If you used db.transaction(), you have nothing to release.';
   return new CliStructuredError(
@@ -132,11 +132,16 @@ function cancelNotConfirmed(displayName: string) {
 
 function connectionReleased(displayName: string) {
   const awaitFirst =
-    'Send statements on a connection only until you release it, and await each one before release().';
+    'If you took the connection yourself with connection(), send statements on it only until you release it, and await each one before release().';
+  const readTheOther =
+    'If this happened in db.transaction(), look at the error that db.transaction() rejects with. If the transaction ran out of time, give it a longer timeout or less to do.';
   return new CliStructuredError('DRIVER.NOT_CONNECTED', `${displayName} connection was released`, {
-    why: 'release() or destroy() was called on the connection before this statement was sent, while it waited for its turn, or while its rows were still being read.',
-    fix: awaitFirst,
-    nextActions: [{ kind: 'edit-file', label: awaitFirst }],
+    why: 'The connection was released or closed before this statement was sent, while it waited for its turn, or while its rows were still being read. release() and destroy() do that, and so does Prisma when db.transaction() runs out of time or cannot end its transaction.',
+    fix: `${awaitFirst} ${readTheOther}`,
+    nextActions: [
+      { kind: 'edit-file', label: awaitFirst },
+      { kind: 'user-choice', label: readTheOther },
+    ],
   });
 }
 
