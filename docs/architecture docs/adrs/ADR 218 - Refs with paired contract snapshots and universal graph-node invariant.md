@@ -45,10 +45,10 @@ The developer doesn't notice, because it works for them, and commits the migrati
 [^POS-62109]: **POS-62109.** `db migrate` must refuse, before it runs an operation, if a signature in the database names a contract that is not in the migration graph of its contract space. *Applies to:* Every contract space, on every target, also in a dry run. An extension that ships no migrations is the exception. `migration status` only warns.
 
 
-**The refusal of a start outside the graph prints commands that lead back into it, and doesn't guess the cause.**[^POS-72737] `db update` may have moved the ref, `db.json` may come from another branch, or a migration may have been removed: the way back doesn't depend on that, but only on the [kind of start](../subsystems/7.%20Migration%20System.md#migration-plan). They never include `migration ref set`, because it accepts only a contract at which a migration ends.[^POS-96249]
+**The refusal of a start outside the graph prints commands that lead back into it, and doesn't guess the cause.**[^POS-72737] `db update` may have moved the ref, `db.json` may come from another branch, or a migration may have been removed: the way back doesn't depend on that, but only on the [kind of start](../subsystems/7.%20Migration%20System.md#migration-plan). They never include `migration ref set`, because it refuses a contract outside the graph.[^POS-96249]
 
 [^POS-72737]: **POS-72737.** The refusal of a start outside the graph must print commands that lead back into the graph, and must not guess why the contract is outside. *Applies to:* `migration plan` and `migration new` if the start is a ref, and `migration plan` if it is a full hash.
-[^POS-96249]: **POS-96249.** `migration ref set` must refuse a contract at which no migration ends. *Applies to:* Every ref of the application, also for a contract at which a migration only starts.
+[^POS-96249]: **POS-96249.** `migration ref set` must refuse a contract that is not in the migration graph. *Applies to:* Every ref of the application.
 
 
 ## Consequences

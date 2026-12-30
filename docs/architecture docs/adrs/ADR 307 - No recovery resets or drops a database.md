@@ -56,12 +56,12 @@ A reset loses data that no migration needs to lose. When any text allows one, an
 There is also another way, even in the case above, where a reset most often looks like the only option:
 
 - **If the database permits `reconcile`, `db update` works,** whatever contract the signature names, because it plans from the live schema.[^POS-69522] The data protection policy says whether it asks before it loses data,[^POS-10944] refuses, or goes ahead.
-- **If it permits only `migrate`, migrations can lead back into the graph.** One from the last graph contract that the database reached to its present contract puts this contract into the graph, and the next one can start there. This needs the present contract, with the hash that the signature names. If it is no longer in Git, only PostgreSQL offers more: its [contract store](../../design/glossary.md#contract-store) can have it, and `contract infer` can derive a contract from the database, which may have another hash.
+- **If it permits only `migrate`, migrations can lead back into the graph.** One from the last graph contract that the database reached to its present contract puts this contract into the graph, and the next one can start there. This needs the present contract, with the hash that the signature names. It is in Git, or in the [contract store](../../design/glossary.md#contract-store) of the database.
 
 [^POS-69522]: **POS-69522.** `db update` must not refuse a database because of the contract that its signature names, also if that contract is not in the migration graph. *Applies to:* The application's signature in every database whose change policy permits `reconcile`, on every target. An extension's signature has to be in the graph of the extension.
 [^POS-10944]: **POS-10944.** Under the level `with-consent`, `db update` must have the user's consent to each operation that the setting covers before it runs anything. *Applies to:* The settings `dataLoss` and `accessWidening`, in every contract space, on every target. Consent is an answer at the prompt, or a flag such as `--delete` or `--allow`. If no flag gives it and nobody can answer the prompt, the command fails.
 
-**If a database permits only `migrate`, and its present contract can't be found, no recovery is recorded.** This is always so on the other targets once the contract is no longer in Git. A reset is still not advised then.
+Between them, the two cover every state in which a database can be.
 
 
 ## Consequences
