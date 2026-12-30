@@ -137,14 +137,15 @@ describe('MongoMigrationRunner, a document that only fields unknown to the new v
         nextActions: [
           {
             kind: 'edit-file',
-            label: `If "title" was renamed, add renameField("items", "title", "<new name>") to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameField to the import from "@prisma/orm-mongo/migration". All names are those stored in the database.`,
+            label: `If "title" was renamed, add renameField("items", "title", "<new name>") to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameField to the import from "@prisma/orm-mongo/migration". All names are those stored in the database`,
           },
           {
             kind: 'run-command',
-            label: 'Run the file, which writes its ops.json; until then, the same error comes back',
+            label:
+              'When you have added it, run the file, which writes its ops.json; until then, the same error comes back',
             command: `node ${FILE}`,
           },
-          { kind: 'user-choice', label: 'Run the command again' },
+          { kind: 'user-choice', label: 'When the file has run, run the command again' },
         ],
       });
     },
@@ -191,7 +192,7 @@ describe('MongoMigrationRunner, a document that only fields unknown to the new v
           MAY_BE_REMOVED,
           ...END,
         ].join(' '),
-        edit: `If "title" was renamed, add renameField("items", "title", "<new name>", { filter: <filter> }) to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameField to the import from "@prisma/orm-mongo/migration". All names are those stored in the database. For <filter>, write one that selects only the documents of model "Post": other documents of the collection may need their "title", and a rename without a filter changes those too.`,
+        edit: `If "title" was renamed, add renameField("items", "title", "<new name>", { filter: <filter> }) to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameField to the import from "@prisma/orm-mongo/migration". All names are those stored in the database. For <filter>, write one that selects only the documents of model "Post": other documents of the collection may need their "title", and a rename without a filter changes those too`,
       });
 
       await live.db().collection('items').insertOne({ path: '/', title: 'p' });
@@ -275,7 +276,7 @@ describe('MongoMigrationRunner, a document that only fields unknown to the new v
       );
 
       expect(nextActions?.[0]?.label).toBe(
-        `For each of "home.street" and "stops.street" that was renamed, add renameStoredKey({ collection: "items", field: "home", path: "$.street", to: "<new name>" }) and renameStoredKey({ collection: "items", field: "stops", path: "$[*].street", to: "<new name>" }) to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameStoredKey to the import from "@prisma/orm-mongo/migration". All names are those stored in the database.`,
+        `For each of "home.street" and "stops.street" that was renamed, add renameStoredKey({ collection: "items", field: "home", path: "$.street", to: "<new name>" }) and renameStoredKey({ collection: "items", field: "stops", path: "$[*].street", to: "<new name>" }) to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameStoredKey to the import from "@prisma/orm-mongo/migration". All names are those stored in the database`,
       );
       const result = await run(
         [
@@ -300,7 +301,7 @@ describe('MongoMigrationRunner, a document that only fields unknown to the new v
       const step = (name: string, owner: string) => [
         {
           kind: 'user-choice',
-          label: `If "${name}" was renamed, run the command again with --rename ${owner}.<old field>:${owner}.<new field>. These are the names of the fields in the contract; "${name}" is the name stored in the database. When Prisma has no saved copy of the contract the database is at, the command says how to save it.`,
+          label: `If "${name}" was renamed, run the command again with --rename ${owner}.<old field>:${owner}.<new field>. These are the names of the fields in the contract; "${name}" is the name stored in the database. When Prisma has no saved copy of the contract the database is at, the command says how to save it`,
         },
       ];
       const ticket = { title: 'a', note: 'n' };

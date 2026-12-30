@@ -5,8 +5,7 @@ import {
   type TypedStoredValue,
   type ValidatorDocumentShape,
 } from '@internal/mongo-contract';
-import type { NextAction } from '@internal/utils/structured-error';
-import type { Advice } from '../mongo-target-errors';
+import { type Advice, adviceOfSteps } from '../mongo-target-errors';
 import { joinedList, quotedList } from './mongo-plan-text';
 import { type JsonPathStep, jsonPathText } from './stored-key-path';
 
@@ -134,8 +133,6 @@ function ifRenamed(fields: readonly UnknownField[]): string {
     : `For each of ${namesOf(fields)} that was renamed,`;
 }
 
-const RUN_AGAIN: NextAction = { kind: 'user-choice', label: 'Run the command again' };
-
 /** How to keep the values of fields that were renamed, for a migration on disk: the rename goes into the migration that stopped, which leads to the new contract already, so no plan would find it. */
 export function renameInMigration(
   collection: string,
@@ -152,18 +149,18 @@ export function renameInMigration(
   const filter =
     needed.length === 0
       ? ''
-      : ` For <filter>, write one that selects only ${documentsOf(model)}: other documents of the collection may need their ${namesOf(needed)}, and a rename without a filter changes those too.`;
-  const edit = `${ifRenamed(fields)} add ${calls} to the operations in ${file}, directly before the collMod( of collection ${JSON.stringify(collection)}, and add ${joinedList(functions)} to the import from "@prisma/orm-mongo/migration". All names are those stored in the database.${filter}`;
-  const command = `node ${file}`;
-  const run = 'Run the file, which writes its ops.json; until then, the same error comes back';
-  return {
-    fix: `${edit} Then run the file with \`${command}\`, which writes its ops.json; until then, the same error comes back. Then run the command again.`,
-    nextActions: [
-      { kind: 'edit-file', label: edit },
-      { kind: 'run-command', label: run, command },
-      RUN_AGAIN,
-    ],
-  };
+      : `. For <filter>, write one that selects only ${documentsOf(model)}: other documents of the collection may need their ${namesOf(needed)}, and a rename without a filter changes those too`;
+  const edit = `${ifRenamed(fields)} add ${calls} to the operations in ${file}, directly before the collMod( of collection ${JSON.stringify(collection)}, and add ${joinedList(functions)} to the import from "@prisma/orm-mongo/migration". All names are those stored in the database${filter}`;
+  return adviceOfSteps([
+    { kind: 'edit-file', label: edit },
+    {
+      kind: 'run-command',
+      label:
+        'When you have added it, run the file, which writes its ops.json; until then, the same error comes back',
+      command: `node ${file}`,
+    },
+    { kind: 'user-choice', label: 'When the file has run, run the command again' },
+  ]);
 }
 
 /** How to keep the values of fields that were renamed, under `db update`. */
@@ -175,6 +172,6 @@ export function renameWithStatement(
     fields.map(({ steps }) => (steps.length === 0 ? (model ?? '<Model>') : '<ValueObject>')),
   );
   const flags = [...owners].map((owner) => `--rename ${owner}.<old field>:${owner}.<new field>`);
-  const label = `${ifRenamed(fields)} run the command again with ${joinedList(flags)}. These are the names of the fields in the contract; ${namesOf(fields)} ${fields.length === 1 ? 'is the name' : 'are the names'} stored in the database. When Prisma has no saved copy of the contract the database is at, the command says how to save it.`;
-  return { fix: label, nextActions: [{ kind: 'user-choice', label }] };
+  const label = `${ifRenamed(fields)} run the command again with ${joinedList(flags)}. These are the names of the fields in the contract; ${namesOf(fields)} ${fields.length === 1 ? 'is the name' : 'are the names'} stored in the database. When Prisma has no saved copy of the contract the database is at, the command says how to save it`;
+  return adviceOfSteps([{ kind: 'user-choice', label }]);
 }
