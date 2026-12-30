@@ -65,7 +65,7 @@ The planner builds a `Map<string, MongoSchemaIndex>` for both origin and destina
 
 - Key in destination but not in origin → `createIndex`
 - Key in origin but not in destination → `dropIndex`
-- Key in both → no-op
+- Key in both → no-op, unless the database has [not finished the index](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-that-is-still-being-built); then → `createIndex`
 
 This gives O(1) per-index comparison and deterministic results.
 

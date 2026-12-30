@@ -39,9 +39,9 @@ An `autoincrement()` default is different: `setDefault` then creates and attache
 
 ## Runner behavior
 
-The Postgres, SQLite and MongoDB runners all do the same thing for each operation:
+The Postgres, SQLite and MongoDB runners take the same steps for each operation:
 
-1. **Postchecks first.** Run the postchecks. If the list is not empty and every postcheck holds, the operation is already applied: skip it and continue. Postgres and SQLite record the skip with the reason `postcheck_pre_satisfied`. An empty list never skips.
+1. **Postchecks first.** Run the postchecks. If the list is not empty and every postcheck holds, the operation is already applied: skip it and continue. Postgres and SQLite record the skip with the reason `postcheck_pre_satisfied`. An empty list never skips. Before MongoDB's runner skips a `createIndex`, it [waits for the build of that index](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-that-is-still-being-built).
 2. **Prechecks.** Run the prechecks. If one fails, halt with `MIGRATION.PRECHECK_FAILED`.
 3. **Execute.** Run the operation's statements or commands. On a database error, halt.
 4. **Postchecks again.** If one fails, halt with `MIGRATION.POSTCHECK_FAILED`.
@@ -169,7 +169,7 @@ The classes below describe how operations behave on replay. The runner does not 
 
 - **Pre:** target does not exist
 - **Post:** target exists and matches its definition by structure
-- **Already applied:** post holds before the run, so the runner skips the operation. Before it skips the creation of a MongoDB index that is in the list of indexes, it sends `createIndexes` again, because MongoDB lists an index whose build can still fail ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-that-is-still-being-built))
+- **Already applied:** post holds before the run, so the runner skips the operation
 
 ### 2. Effect-idempotent
 
