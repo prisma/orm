@@ -1,0 +1,62 @@
+[
+  {
+    "code": "PSL_INVALID_DECLARATION",
+    "file": "schema.prisma",
+    "line": 6,
+    "message": "Model \"unbound\": Prisma 6 accepts this name, and Prisma 8 does not. Rename the model, and keep its collection with @@map(\"unbound\") if it has no @@map. The Prisma 6 client then uses the new name too, so change the Prisma 6 code that uses it. Stored documents stay as they are."
+  },
+  {
+    "code": "PSL_INVALID_DECLARATION",
+    "file": "schema.prisma",
+    "line": 11,
+    "message": "Model \"mixin\": Prisma 6 accepts this name, and Prisma 8 does not. Rename the model, and keep its collection with @@map(\"mixin\") if it has no @@map. The Prisma 6 client then uses the new name too, so change the Prisma 6 code that uses it. Stored documents stay as they are."
+  },
+  {
+    "code": "PSL_INVALID_MODEL_MEMBER",
+    "file": "schema.prisma",
+    "line": 15,
+    "message": "Field \"mixin.NaN\": Prisma 6 accepts this name, and Prisma 8 does not. Rename the field, and keep its stored name with @map(\"NaN\") if it has no @map. The Prisma 6 client then uses the new name too, so change the Prisma 6 code that uses it. Stored documents stay as they are."
+  },
+  {
+    "code": "PSL_INVALID_DECLARATION",
+    "file": "schema.prisma",
+    "line": 30,
+    "message": "Enum \"Infinity\": Prisma 6 accepts this name, and Prisma 8 does not. Rename the enum. The Prisma 6 client then uses the new name too, so change the Prisma 6 code that uses it. Stored documents stay as they are."
+  },
+  {
+    "code": "PSL_INVALID_EXTENSION_BLOCK_MEMBER",
+    "file": "schema.prisma",
+    "line": 31,
+    "message": "Enum member \"Infinity.Infinity\": Prisma 6 accepts this name, and Prisma 8 does not. Rename the member, and keep its stored value with @map(\"Infinity\") if it has no @map. The Prisma 6 client then uses the new name too, so change the Prisma 6 code that uses it. Stored documents stay as they are."
+  },
+  {
+    "code": "PSL_INVALID_MODEL_MEMBER",
+    "file": "schema.prisma",
+    "line": 36,
+    "message": "Field \"Shape.1v\": Prisma 6 accepts this name, and Prisma 8 does not. Rename the field, and rename the key in every stored document too, because Prisma 8 supports no @map on a field of a composite type. Neither step is safe alone: where a document and the running Prisma 6 client use different keys, the client does not find the value, and a value it writes back loses the old key. So stop the Prisma 6 app while you rename the keys and deploy the change."
+  },
+  {
+    "code": "PSL_INVALID_MODEL_MEMBER",
+    "file": "schema.prisma",
+    "line": 37,
+    "message": "Field \"Shape.2nd\": Prisma 6 accepts this name, and Prisma 8 does not. Rename the field to \"second\", the name it is stored under, and remove @map, which Prisma 8 does not support on a field of a composite type. The Prisma 6 client then uses the new name too, so change the Prisma 6 code that uses it. Stored documents stay as they are."
+  },
+  {
+    "code": "PSL_INVALID_MODEL_MEMBER",
+    "file": "schema.prisma",
+    "line": 38,
+    "message": "Field \"Shape.3rd\": Prisma 6 accepts this name, and Prisma 8 does not. Rename the field, and rename the key in every stored document too, because Prisma 8 supports no @map on a field of a composite type. Neither step is safe alone: where a document and the running Prisma 6 client use different keys, the client does not find the value, and a value it writes back loses the old key. So stop the Prisma 6 app while you rename the keys and deploy the change."
+  },
+  {
+    "code": "PSL_INVALID_MODEL_MEMBER",
+    "file": "schema.prisma",
+    "line": 39,
+    "message": "Field \"Shape.4th\": Prisma 6 accepts this name, and Prisma 8 does not. Rename the field, and rename the key in every stored document too, because Prisma 8 supports no @map on a field of a composite type. Neither step is safe alone: where a document and the running Prisma 6 client use different keys, the client does not find the value, and a value it writes back loses the old key. So stop the Prisma 6 app while you rename the keys and deploy the change."
+  },
+  {
+    "code": "PSL_INVALID_MODEL_MEMBER",
+    "file": "schema.prisma",
+    "line": 40,
+    "message": "Field \"Shape.NaN\": Prisma 6 accepts this name, and Prisma 8 does not. Rename the field, and rename the key in every stored document too, because Prisma 8 supports no @map on a field of a composite type. Neither step is safe alone: where a document and the running Prisma 6 client use different keys, the client does not find the value, and a value it writes back loses the old key. So stop the Prisma 6 app while you rename the keys and deploy the change."
+  }
+]

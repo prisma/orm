@@ -9,12 +9,90 @@ x-belongs-to: /design/overview.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
 
-The *runtime* sends plans to the database and returns the results. An application uses it through a *client*, which it creates from its contract. Creating a client opens no connection ([ADR 274](../../architecture%20docs/adrs/ADR%20274%20-%20A%20client%20takes%20a%20typed%20contract%20value%2C%20so%20every%20other%20option%20is%20inferred.md)).
+The *runtime* executes queries. A query arrives as a *[plan](../glossary.md#plan)*, its compiled form, and the runtime takes it to the database and brings the result back. An application doesn't meet the runtime itself: it uses the *client*, which it creates from its contract. This page explains the design, which stands in full in [Runtime & Middleware Framework](../../architecture%20docs/subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md).
 
-- **Middleware sees what the runtime does as activities.** Each statement, transaction and call of the ORM client starts, ends and is finalized ([ADR 271](../../architecture%20docs/adrs/ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md)). So there is no `$on` ([ADR 291](../../architecture%20docs/adrs/ADR%20291%20-%20Prisma%208%20has%20no%20%24on%20events.md)) and no `$extends` ([ADR 289](../../architecture%20docs/adrs/ADR%20289%20-%20Prisma%208%20has%20no%20%24extends%20client%20extensions.md)).
-- **A contract signature that doesn't match never stops the application.** The client logs a warning, and `prisma db verify` is the check that fails ([ADR 333](../../architecture%20docs/adrs/ADR%20333%20-%20The%20runtime%27s%20contract%20signature%20check%20only%20warns.md)).
-- **A layer that opens something for a query does so on the first read of its rows,** with `rowsOnFirstRead`, and closes it once at the end. So a result that nobody reads holds nothing ([ADR 366](../../architecture%20docs/adrs/ADR%20366%20-%20A%20layer%20opens%20what%20a%20query%20needs%20on%20the%20first%20read%20of%20its%20rows.md)).
+## The design
+
+### The way of one query
+
+1. **Middleware sees the plan.** It can observe, rewrite the query, change its parameters, or stop it.
+2. **The [adapter](databases.md) renders the plan** as the statement that the database understands, and *codecs* turn the parameters into values that it takes.
+3. **Before the first use of the database, once,** the SQL runtime compares the contract with the *[contract signature](../glossary.md#contract-signature)*, the database's record of the contract that it was last signed with. It compares the storage hash, and the hash of the required capabilities if the contract has one. It does so before it takes a connection for the application, so a pool with a single connection is enough. If the connection fails, nothing has been checked: the call fails with the driver's error, and the next one checks again. **This check only compares and warns. It never stops the application,** because refusing to run would turn a diagnostic into an outage. The check that fails is `prisma db verify`, in the deploy ([ADR 333](../../architecture%20docs/adrs/ADR%20333%20-%20The%20runtime%27s%20contract%20signature%20check%20only%20warns.md)).
+4. **The driver sends the statement,** unless middleware supplies the result in its place. One plan is exactly one statement, so whatever fails points to one statement.
+5. **Rows come back as a stream,** and codecs turn each value into what the application holds. An application can start processing at once, or collect all rows if it wants to ([ADR 124](../../architecture%20docs/adrs/ADR%20124%20-%20Unified%20Async%20Iterable%20Execution%20Surface.md)).
+6. **Middleware learns how it ended,** and later whether its effects are final.
+
+**What the runtime leaves to others.** It plans and runs no migrations. It has no unit of work: it doesn't collect changes to objects and write them later, and runs only what it is given. It contains no dialect logic, which belongs to the adapter, and parses no SQL. It owns neither pools nor sockets, which belong to the driver.
+
+### Activities
+
+What the runtime does is made of *[activities](../glossary.md#activity)*. An activity is one act: a statement that is sent, a transaction, or an act that a client starts itself, such as a call of the ORM. Activities form a tree: a statement in a transaction is a child of the transaction, and what one ORM call does is beneath that call: its statements, or the transaction in which they run. So middleware sees what belongs together, without knowing the ORM. The ORM has no privilege here: any package that calls the runtime on behalf of a user can start activities of its own. The ORM and the runtime share one small interface for running plans, so there is no second one beside it that could differ ([ADR 271](../../architecture%20docs/adrs/ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md)).
+
+Each activity starts, ends and is *[finalized](../glossary.md#finalized)*, exactly once, also if it fails. **That it has ended doesn't mean that its effects are final:** a statement in a transaction ends before the commit. So finalizing reports separately whether the effects were committed, rolled back, or are unknown, and it says "unknown" where the runtime can't tell. Whoever acts on a write, such as a cache, waits for this, and treats "unknown" like "committed" if it must not miss a write. What happens in a savepoint is final only with the outermost transaction, unless the savepoint is rolled back.
+
+This has a price: if some middleware wants to know when effects are final, a transaction keeps its activities in memory until it ends. And no hook may wait for another connection of the same pool at that moment, because the transaction still holds its own.
+
+### The ideas that the rest follows from
+
+- **There is one lifecycle for every database.** The framework owns one way to run a statement and one for a transaction. A family says how a plan is lowered and how the driver is called, and a target adds what only it needs. So behavior is explicit, a problem is easy to diagnose, and a middleware that is written once works on every database. Each family has one runtime that extends the framework's directly, and there is no second, general runtime beneath it. The runtime of a new family supplies only how plans are lowered, how the driver runs them, and how it is closed ([ADR 204](../../architecture%20docs/adrs/ADR%20204%20-%20Single-tier%20runtime.md)).
+- **What isn't needed to run a statement is middleware, and not core.** Telemetry, caching and rewriting queries are written by applications and extensions. Prisma ships one middleware, the cache. It stores only reads that are annotated, and never one in a transaction or on a connection that the application holds ([ADR 266](../../architecture%20docs/adrs/ADR%20266%20-%20The%20cache%20middleware%20passes%20data%20to%20its%20store%2C%20and%20the%20store%20decides%20how%20to%20cache.md)). Every plan is presented to middleware, whichever *[lane](queries.md)* built it, which is a way to write a query.
+- **The runtime uses what the plan and the contract state.** It doesn't derive anything from SQL text, and doesn't ask the database what it can do. What it sends is opaque to it: only the adapter and the driver of a database know the form. And it never opens a transaction that nobody asked for.
+- **It reports what the database reports.** The number of affected rows, for example, is the database's own value. A definition across databases would hide what happened.
+- **It must be cheap enough to leave on.** The check of the signature compares hashes, once, and lowering happens once, however many middlewares there are. The aim is a median overhead of less than a millisecond with our own middleware, and of 0.2 to 0.4 milliseconds without any.
+
+### Middleware
+
+Middleware has two kinds of hooks. *[Lifecycle events](../glossary.md#lifecycle-event)* observe every activity. *[Interceptors](../glossary.md#interceptor)* act on a statement while it runs: they can rewrite its query before the adapter renders it, change its parameters, supply its result instead of the database, or stop it. They can also supply the result of a whole ORM call.
+
+- **Middleware runs in the order in which it is registered,** and each one sees what the one before it returned. If one hides deleted rows and the next one limits queries to one tenant, the second gets a query that already leaves out the deleted rows, and adds its own condition. This is the mechanism for concerns that cut across queries, such as soft deletion, separating tenants and limiting queries to certain audit rows: they are built as middleware that can be combined, and not as a wrapper around a lane. **Rewriting is no protection by itself, though:** it belongs to the SQL family and covers queries that are built as a tree, from the query builder and the ORM client. Raw SQL bypasses it. Whoever must keep tenants apart needs a safeguard that also covers raw SQL, such as row-level security in the database.
+- **Where a result is supplied, the first one wins.** The middleware after it isn't asked. A transaction can't be answered in this way: it has no result, and its statements would run outside of any transaction.
+- **The parameters of a statement are changed before they are encoded, and its result is supplied after.** So a middleware that encrypts sees the application's values, and a cache of statements sees what is really sent ([ADR 215](../../architecture%20docs/adrs/ADR%20215%20-%20Runtime%20middleware%20lifecycle%20beforeExecute%20before%20encodeParams.md)).
+- **No plan is changed in place.** Whoever changes one passes on a new one. The runtime logs at debug level which middleware rewrote a query, and this log is the only trace: the plan itself carries no note. Whoever rewrites a query is responsible for a valid one, and nothing checks it again before it is lowered. A value from outside belongs in a parameter, never in a literal, because only parameters are kept apart from the SQL.
+- **Statements never share state by accident.** What middleware keeps in the context belongs to one activity, so two runs of the same plan at the same time don't get in each other's way.
+- **Middleware that supplies the result of a statement doesn't skip the check of the signature,** which comes before it. The warning is given all the same. If the result of a whole ORM call is supplied, no statement starts, and nothing is checked for it.
+- **An error in middleware fails the activity until its effects are final.** What this means depends on the moment:
+  - **Before the statement is sent,** nothing reaches the database. This is how middleware refuses a statement.
+  - **When the statement has ended,** the caller gets the error, although the statement has run. Outside a transaction, its write is in the database, and it is finalized as committed. A caller who takes the error for a failed write and repeats it writes twice. So a middleware that only observes shouldn't throw there. If a commit has gone through, no error can undo it either.
+  - **When it is finalized,** an error is only logged, because the caller could no longer do anything about it.
+- **Middleware can be made for all families, or for one family or target.** One that doesn't fit is refused when the runtime is created.
+- **Policy is written as middleware, where it can be read and tested.** There is one global setting, the *mode*, strict or permissive. Middleware that finds a violation can use it to decide between stopping the statement and warning.
+- **What must be true for every statement runs below middleware,** on the connection itself. An extension sets the role of a user there, for example, so that no middleware can observe, reorder or remove it. This is what makes row-level security sound ([ADR 230](../../architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md)).
+
+### Annotations
+
+An annotation is how a user opts a single query in to a middleware, for example to say that its result may be cached. The middleware defines the annotation, with its type and with whether it is for reads, writes or both. One for reads on a write is a type error, and is refused at run time, too. There are only these two kinds on purpose: finer ones can be added later without breaking anything. The query builder takes annotations with a method of its own, and the ORM client in a callback at the end of a call, which leaves room for more options for a single call.
+
+### Transactions
+
+- **A transaction is a callback.** It commits when the callback returns, and gives back what it returned. It rolls back when the callback throws, and passes on the original error. If rolling back fails, too, the error says so and wraps the original one. So no code path can forget to end one.
+- **Inside it, the same interfaces are there as outside:** the ORM client, the query builder and raw SQL, all on the connection of the transaction. What belongs to the client as a whole, such as closing it, isn't.
+- **A result has to be read while its transaction is open.** Results are lazy, so one that escapes from the callback fails clearly when it is read, instead of using a connection that somebody else has by now. A statement that hasn't been sent when the transaction closes isn't sent any more.
+- **A statement can't run in a transaction to which it doesn't belong.** If a client started an activity on a connection before a transaction was opened there, a statement sent beneath that activity is refused, because its outcome would be reported before the transaction has decided it.
+- **A transaction in a transaction is a savepoint** ([ADR 326](../../architecture%20docs/adrs/ADR%20326%20-%20A%20nested%20transaction%20is%20a%20savepoint.md)).
+- **A connection in an unknown state is never used again.** If beginning or rolling back fails, or the deadline of a transaction passes, it is destroyed and doesn't go back to the pool. A deadline makes sure that nothing is committed late. It doesn't promise that the call fails exactly then, or that a query on the server stops.
+- **The client's defaults for isolation and deadline apply only to transactions that are written as a callback.** Those that are begun by hand on a connection, and those that the ORM client opens by itself, don't inherit them.
+- **A write of the ORM client with several statements runs in a transaction,** and a read opens none ([ADR 164](../../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)).
+- **What it doesn't offer:** automatic retry, a transaction that is begun and ended by separate calls, one that takes a list of queries, and a limit on how long to wait for a connection. The error codes of Prisma 7 for transactions aren't kept either.
+
+### Generated values
+
+Some values are generated by Prisma and not by the database, such as a UUID or the time of an update. The contract says which. The target and the extensions bring the generators, and the runtime fills the values in before a write, with code that all families share. One package declares the function that a schema calls for this, such as `now()`, and any package can bind it to its own codecs, so that it works for the types of each. A value that the caller states always wins.
+
+### Prepared statements
+
+A query can be compiled once and run many times. Preparing it sends nothing to the database. Each run gives its values, and names where it runs: on the client, on a connection or in a transaction. On SQL databases, middleware rewrites the query once, when it is prepared, because the result is kept. Everything that concerns the values and the rows runs for each run, as for any other statement ([ADR 210](../../architecture%20docs/adrs/ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md)).
+
+### Opening and closing
+
+Creating a client opens no connection: it needs only the contract, and connects on first use ([ADR 274](../../architecture%20docs/adrs/ADR%20274%20-%20A%20client%20takes%20a%20typed%20contract%20value%2C%20so%20every%20other%20option%20is%20inferred.md)). Closing it waits for work that has started, and refuses new work with a clear error. When new work is refused depends on who shares the client. A client that many callers share refuses at once, because steady traffic could otherwise keep it open forever. A serverless connection belongs to a single request, so it lets the chain of queries of that request finish ([ADR 263](../../architecture%20docs/adrs/ADR%20263%20-%20A%20serverless%20Postgres%20connection%20has%20the%20same%20query%20interface%20as%20a%20postgres%20client.md)). Work on a connection or in a transaction that somebody still holds is never refused, so closing can't tear a transaction apart. Whoever created a pool closes it: a client never closes one that it was given. And a SQL client owns its runtime, so the type of the runtime that it hands out has no method to close it.
+
+A client reports a problem in the way in which it is used. If it is closed or not connected, or its transaction has ended, whatever returns a promise or a result reports this through it, and whatever returns a plain value throws. A mistake in the call itself throws at the call. A logger that throws never makes a call fail ([ADR 340](../../architecture%20docs/adrs/ADR%20340%20-%20The%20client%20logs%20to%20the%20console%20when%20given%20no%20log.md)).
+
+## More rules
+
+- **There is no `$on` and no `$extends`,** because middleware and packages cover what they were for ([ADR 291](../../architecture%20docs/adrs/ADR%20291%20-%20Prisma%208%20has%20no%20%24on%20events.md), [ADR 289](../../architecture%20docs/adrs/ADR%20289%20-%20Prisma%208%20has%20no%20%24extends%20client%20extensions.md)).
 - **A SQL driver never sends a statement again after its connection has failed or the wait for its answer has timed out,** because the server may have run it already ([ADR 337](../../architecture%20docs/adrs/ADR%20337%20-%20A%20SQL%20driver%20does%20not%20resend%20a%20statement%20after%20its%20connection%20fails.md)).
+- **A layer that opens something for a query does so on the first read of its rows,** with `rowsOnFirstRead`, and closes it once at the end. So a result that nobody reads holds nothing ([ADR 366](../../architecture%20docs/adrs/ADR%20366%20-%20A%20layer%20opens%20what%20a%20query%20needs%20on%20the%20first%20read%20of%20its%20rows.md)).
 
 <!-- recall:begin -->
 

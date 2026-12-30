@@ -152,7 +152,7 @@ Per `drive-run-retro` § Step 8, the project-close retro covers the project as a
 2. **What surprised us?** Things the protocol didn't predict; assumptions that turned out to be wrong; sizing that drifted.
 3. **What lessons land where?** For each lesson: pick canonical / project-context / ADR per the preferences above.
 4. **What deferred work surfaced?** Genuinely-deferred *scope* — slices/features pushed out of the project (typically tracked in `projects/<project>/deferred.md`) that should become Linear tickets vs items that should just be discarded.
-5. **What's the ADR-worthy decision (if any)?** Not every project has one; many do. Write it as an ADR; the entry links it only when it holds a lesson.
+5. **What's the ADR-worthy decision (if any)?** Not every project has one; many do. Write it as an ADR, or correct the ADR that has the decision already; the entry links it only when it holds a lesson.
 6. **What did the project deliver, in one sentence?** That sentence opens the entry.
 
 **An entry is short.** One sentence saying what the project delivered, then at most seven bullets of one sentence each. Each bullet states one thing that went wrong or right and links to where the lesson now lives (a failure mode, a checklist item, an ADR). The detail belongs there, not here. No narrative, no list of pull requests, no account of who asked what.
