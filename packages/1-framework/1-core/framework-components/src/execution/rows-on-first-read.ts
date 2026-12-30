@@ -1,4 +1,5 @@
 import { blindCast } from '@internal/utils/casts';
+import type { NonExhaustive } from '@internal/utils/types';
 import { AsyncIterableResult, takeRows } from './async-iterable-result';
 import {
   callCloseErrorHandler,
@@ -14,9 +15,11 @@ import {
 type ResultOrArray<Row> = AsyncIterableResult<Row> | readonly Row[];
 
 /** How the reading ended. `stopped`: a loop stopped early, or a function passed to `mapRows` threw. `failed`: anything else went wrong, and `error` is the first such error. When closing the rows fails after a stop, the outcome is `failed` with the error of closing. */
-type RowsEnd =
+type RowsEnd = NonExhaustive<
   | { readonly outcome: 'succeeded' | 'stopped' }
-  | { readonly outcome: 'failed'; readonly error: unknown };
+  | { readonly outcome: 'failed'; readonly error: unknown },
+  'outcome'
+>;
 
 interface ResourceLifecycle<Resource> {
   open(): Promise<Resource>;
@@ -299,9 +302,11 @@ export function rowsOnFirstRead<Row, Resource>(
     open(): Promise<Resource>;
     close?(
       resource: Resource,
-      end:
+      end: NonExhaustive<
         | { readonly outcome: 'succeeded' | 'stopped' }
         | { readonly outcome: 'failed'; readonly error: unknown },
+        'outcome'
+      >,
     ): Promise<void>;
   },
 ): AsyncIterableResult<Row>;

@@ -35,7 +35,7 @@ return rowsOnFirstRead((session: RoleSession) => session.query(plan), {
 
 A layer that does more than open something can implement `RowSource` itself. That is the interface of an object that hands over rows one by one or all at once. `StatementRows`, which runs a statement, does so, and so does the result of an ORM call such as `all()`. [Reading the rows](../subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md#reading-the-rows) has the exact rules.
 
-**How `close` learns the outcome.** It gets `succeeded` after the last row. It gets `stopped` when the caller stopped, or a function that the caller gave to `mapRows` threw. Otherwise it gets `failed` with the error, also when closing the query fails after such a stop. One rare case is an exception, in which it gets `stopped` although closing the query failed. All of this has to come together:[^POS-68106]
+**How `close` learns the outcome.** A later release may add an outcome, so the type has a member for it ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)), and a `switch` needs a default branch. Today, `close` gets `succeeded` after the last row. It gets `stopped` when the caller stopped, or a function that the caller gave to `mapRows` threw. Otherwise it gets `failed` with the error, also when closing the query fails after such a stop. One rare case is an exception, in which it gets `stopped` although closing the query failed. All of this has to come together:[^POS-68106]
 
 - The caller awaits the result. In a loop, `close` gets `failed`.
 - A function that the caller gave to `mapRows` throws, and closing the query then fails, too.
@@ -53,7 +53,9 @@ A layer could then give a broken connection back. No layer of ours reads such ro
 - **What it is worth:** in a version in which the framework has this method and an ORM call uses `rowsOnFirstRead`, a loop over 500 rows of such a call takes about 44% more CPU if `rowsOnFirstRead` stands outside the framework than if it stands inside. This holds for one process without a database. With a database, whose driver takes CPU of its own, the share is smaller.
 - **Why the symbol isn't exported instead:** the method is only safe when one reader uses it and waits for each row before it asks for the next. Code that breaks this loses rows without an error. And a layer outside would need more internals beside it, such as the queue for overlapping reads. One function with `open` and `close` is easier to keep and harder to misuse.
 
-**The framework doesn't have that method yet.** Until it does, `rowsOnFirstRead` saves nothing in a loop that a `RowSource` in each layer wouldn't save. What loops gain with the method is what makes the function worth its place in the framework.
+**What it gives already.** The SQL runtime, the ORM, the Supabase client and the MongoDB client use one tested implementation of the part that is hard to get right, and an awaited result can take all its rows through them in one call. A `RowSource` in each layer could do that, too, so this alone wouldn't justify the place in the framework. The gain for loops does. It comes with the method, which the framework doesn't have yet.
+
+**The exception is for this one function.** For all other code, the rule holds as it stands, also for code that several families would like to share.[^POS-39610]
 
 ## Consequences
 

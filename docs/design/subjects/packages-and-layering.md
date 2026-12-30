@@ -43,7 +43,7 @@ Every package has a place on three independent axes:
 ### Where shared code goes
 
 - **Code that several layers share lives at or below every layer that uses it.** If there is no such layer, the shape is wrong.
-- **What families share goes to the framework only if it is an affordance,** something that every family fills in, such as an interface or a base class. Otherwise, the coupling has to be redesigned.
+- **What families share goes to the framework only if it is an affordance,** something that every family fills in, such as an interface or a base class. Otherwise, the coupling has to be redesigned. One function is an exception, `rowsOnFirstRead` ([ADR 366](../../architecture%20docs/adrs/ADR%20366%20-%20A%20layer%20opens%20what%20a%20query%20needs%20on%20the%20first%20read%20of%20its%20rows.md)). It is no precedent: the rule holds for all other code.
 - **Code that several targets share only so that they can reuse it is no affordance,** and stays out of the framework. If it depends on no database and no family, it stands beside the targets; if only one family can use it, it belongs to that family ([ADR 314](../../architecture%20docs/adrs/ADR%20314%20-%20Code%20shared%20by%20several%20targets%27%20type%20implementations%20lives%20in%20one%20package.md)).
 - **No package is called "utils".** A package that everyone imports needs a scope that says what it is for.
 
