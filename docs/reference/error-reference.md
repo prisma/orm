@@ -2008,10 +2008,10 @@ Let the statement's error reject the transaction callback, or, to continue after
 
 ### DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN_AND_STATEMENT
 
-The PostgreSQL driver sent the `BEGIN` of a transaction together with its first statement, and got other answers than PostgreSQL gives to those two. The statement may have run outside the transaction, so what it wrote **may have been stored**, while the later statements of the write were not sent. The driver closes the connection.
+The PostgreSQL driver sent the `BEGIN` of a transaction together with its first statement, and got other answers than PostgreSQL gives to those two, or `pg` did not send the driver's own query. The statement may have run outside the transaction, so what it wrote **may have been stored**, while the later statements of the write were not sent. The driver closes the connection.
 
 - **What to do:** wait until the server has finished the statement, and check the data, before you run the work again.
-- **What causes it:** something between the client and the server, such as a connection pooler, that drops, repeats or changes an answer. A later version of `pg` could cause it, too, if it sent the two apart. The message then says that the driver got either no answer to the statement or more answers than expected. A pooler can cause that message, too. Report which pooler stands in between, and your version of `pg`.
+- **What causes it:** something between the client and the server, such as a connection pooler, that drops, repeats or changes an answer. A later version of `pg` could cause it, too, if it sent the two apart. The message then says that the driver got either no answer to the statement or more answers than expected. A pooler can cause that message, too. Report which pooler stands in between, and your version of `pg`. When the message says that `pg` did not send the query, code in the same process changes how `pg` sends queries. Report which.
 - **After a `query_timeout`,** the write fails with [`DRIVER.QUERY_TIMEOUT`](#driverquery_timeout), and this error is only that of the rollback.
 
 Until the cause is fixed, make the driver send the `BEGIN` by itself, by giving every `pg` client a `query()` of its own. Such a client also gets its rows in another form, so reading many rows costs more CPU:

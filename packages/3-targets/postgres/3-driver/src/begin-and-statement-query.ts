@@ -22,16 +22,20 @@ interface PgQuery {
   handleReadyForQuery(connection: Connection): void;
 }
 
+/**
+ * What this object has seen of the server's answers to a `BEGIN` and one statement.
+ *
+ * - `expected`: all of them, and they are the ones PostgreSQL gives. The `BEGIN` and the statement were answered, or the server refused one of them. Or pg could not send the statement, and the `BEGIN` alone was answered.
+ * - `unexpected`: one that PostgreSQL would not give: one has still not come when the server reports that it has finished the message, or one comes twice or in the wrong order. Something between the driver and the server changed them, or pg sent the two in two messages. The statement may then have run outside the transaction, and pg may give each later answer to the wrong statement.
+ * - `incomplete`: not all of them so far. This can still change after a timeout, because pg passes later answers to this object.
+ */
+export type SeenAnswers = 'expected' | 'unexpected' | 'incomplete';
+
 export interface BeginAndStatementQuery {
-  /** The message was sent, and the server has not finished it. This stays true after a timeout, because pg still passes later answers to this object. */
-  readonly answerPending: boolean;
-  /**
-   * The answers that came are not the ones PostgreSQL gives to a `BEGIN` and one statement: one has still not come when the server reports that it has finished the message, or one comes twice or in the wrong order. Something between the driver and the server changed them, or pg sent the two in two messages. The statement may then have run outside the transaction, and pg may give each later answer to the wrong statement.
-   *
-   * This stays false while no answer has come. The driver then assumes that the two reached the server together, so that nothing is stored without a `COMMIT` (ADR 363).
-   */
-  readonly hasUnexpectedAnswers: boolean;
+  readonly seenAnswers: SeenAnswers;
   readonly beginConfirmed: boolean;
+  /** pg has sent this object, and not a copy of it, which would lack the `BEGIN`. */
+  readonly submitted: boolean;
   runOn(client: ClientBase): Promise<QueryResult>;
 }
 
@@ -105,19 +109,23 @@ function createBeginAndStatementQueryClass(): BeginAndStatementQueryClass {
     #statementAnswered = false;
     #refused = false;
     #readyForQuery = false;
-    #hasUnexpectedAnswers = false;
+    #hasUnexpectedAnswer = false;
 
     constructor(begin: string, statement: QueryConfig) {
       super({ ...statement, queryMode: 'extended' });
       this.#begin = begin;
     }
 
-    get answerPending(): boolean {
-      return this.#submitted && !this.#readyForQuery && !this.#refused;
+    get seenAnswers(): SeenAnswers {
+      if (this.#hasUnexpectedAnswer) return 'unexpected';
+      if (this.#refused) return 'expected';
+      if (!this.#readyForQuery) return 'incomplete';
+      const complete = this.#beginConfirmed && (this.#statementAnswered || this.#onlyBeginSent);
+      return complete ? 'expected' : 'unexpected';
     }
 
-    get hasUnexpectedAnswers(): boolean {
-      return this.#hasUnexpectedAnswers;
+    get submitted(): boolean {
+      return this.#submitted;
     }
 
     get beginConfirmed(): boolean {
@@ -166,7 +174,7 @@ function createBeginAndStatementQueryClass(): BeginAndStatementQueryClass {
         return;
       }
       if (answersBegin || !this.#beginConfirmed || this.#statementAnswered) {
-        this.#hasUnexpectedAnswers = true;
+        this.#hasUnexpectedAnswer = true;
         return;
       }
       this.#statementAnswered = true;
@@ -174,7 +182,7 @@ function createBeginAndStatementQueryClass(): BeginAndStatementQueryClass {
     }
 
     override handleEmptyQuery(connection: Connection): void {
-      if (!this.#beginConfirmed || this.#statementAnswered) this.#hasUnexpectedAnswers = true;
+      if (!this.#beginConfirmed || this.#statementAnswered) this.#hasUnexpectedAnswer = true;
       this.#statementAnswered = true;
       super.handleEmptyQuery(connection);
     }
@@ -187,8 +195,6 @@ function createBeginAndStatementQueryClass(): BeginAndStatementQueryClass {
 
     override handleReadyForQuery(connection: Connection): void {
       this.#readyForQuery = true;
-      const complete = this.#beginConfirmed && this.#statementAnswered;
-      if (!complete && !this.#onlyBeginSent && !this.#refused) this.#hasUnexpectedAnswers = true;
       super.handleReadyForQuery(connection);
     }
   };

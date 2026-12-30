@@ -22,6 +22,7 @@ import {
   hasEndedOrBroken,
   hasLostConnection,
   hasQueryOfPg,
+  isIdle,
   mayHavePatchedQuery,
   pipelinesStatements,
 } from './pg-client-state';
@@ -226,14 +227,16 @@ async function rollBackUnanswered(
   } catch (error) {
     failure = error;
   }
-  if (query.hasUnexpectedAnswers) {
+  const { seenAnswers } = query;
+  const rolledBack = result?.command === 'ROLLBACK';
+  if (result !== undefined && rolledBack && seenAnswers === 'expected') return result;
+  if (seenAnswers === 'unexpected' || (rolledBack && seenAnswers === 'incomplete')) {
     throw closeAfterUnexpectedAnswers(
       client,
       heldBegin,
       unexpectedAnswersError(query.beginConfirmed, failure),
     );
   }
-  if (result?.command === 'ROLLBACK') return result;
   if (query.beginConfirmed) unusableClients.set(client, 'may-hold-transaction');
   else markBeginFailed(client, heldBegin, 'may-hold-transaction');
   if (failure !== undefined) throw failure;
@@ -293,10 +296,11 @@ export function sendStatement(client: ClientBase, config: QueryConfig): Promise<
   if (!hasUnfinishedStart(client)) return client.query(config);
   const heldBegin = heldBegins.get(client);
   const { name, values } = config;
-  // A named statement needs pg's own bookkeeping. Without parameters, the text may hold several statements, which PostgreSQL takes only as a simple query.
+  // An idle client sends a query at once, so `sendJoined` can tell whether pg sent ours. A named statement needs pg's own bookkeeping. Without parameters, the text may hold several statements, which PostgreSQL takes only as a simple query.
   if (
     heldBegin === undefined ||
     !canJoinBegin(client) ||
+    !isIdle(client) ||
     name ||
     values === undefined ||
     values.length === 0
@@ -315,16 +319,30 @@ export function isUnexpectedAnswersError(error: unknown): error is Error {
 }
 
 function unexpectedAnswersError(beginConfirmed: boolean, cause?: unknown): Error {
-  const missing = beginConfirmed
-    ? 'The driver sent BEGIN and a statement together, and got either no answer to the statement or more answers than expected. The statement may have been stored.'
-    : 'The driver sent BEGIN and a statement together, and the server ran the statement without confirming the BEGIN. The statement may have been stored outside a transaction.';
+  return unprovenStartError(
+    beginConfirmed
+      ? 'The driver sent BEGIN and a statement together, and got either no answer to the statement or more answers than expected. The statement may have been stored.'
+      : 'The driver sent BEGIN and a statement together, and the server did not confirm the BEGIN. The statement may have been stored outside a transaction.',
+    'Either a connection pooler between the driver and the server dropped an answer, or the installed version of pg sends BEGIN and the first statement as separate messages, which the driver does not expect.',
+    cause,
+  );
+}
+
+function copiedQueryError(): Error {
+  return unprovenStartError(
+    'The driver gave pg a query with BEGIN and a statement, and pg did not send it. Something may have sent a copy without the BEGIN, so the statement may have been stored outside a transaction.',
+    'Code in this process changes how pg sends queries, in a way that the driver does not recognize as a patch of pg.',
+  );
+}
+
+function unprovenStartError(message: string, why: string, cause?: unknown): Error {
   return Object.assign(
     driverError(
       'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN_AND_STATEMENT',
-      `${missing} The Postgres driver closed the connection.`,
+      `${message} The Postgres driver closed the connection.`,
     ),
     {
-      why: 'Either a connection pooler between the driver and the server dropped an answer, or the installed version of pg sends BEGIN and the first statement as separate messages, which the driver does not expect.',
+      why,
       nextActions: [
         CHECK_WHAT_THE_STATEMENT_STORED,
         {
@@ -349,32 +367,38 @@ function closeAfterUnexpectedAnswers(
   return error;
 }
 
+/** Sends the held `BEGIN` and the statement in one message. The write counts as done only when our query object itself has seen the answers to both. */
 async function sendJoined(
   client: ClientBase,
   heldBegin: HeldBegin,
   config: QueryConfig,
 ): Promise<QueryResult> {
   const query = createBeginAndStatementQuery(heldBegin.sql, config);
-  let result: QueryResult;
   markBeginSent(client, heldBegin);
+  const answer = query.runOn(client);
+  if (!query.submitted && !hasEndedOrBroken(client)) {
+    void answer.catch(() => undefined);
+    throw closeAfterUnexpectedAnswers(client, heldBegin, copiedQueryError());
+  }
+  let result: QueryResult;
   try {
-    result = await query.runOn(client);
+    result = await answer;
   } catch (error) {
-    if (query.hasUnexpectedAnswers) {
+    if (query.seenAnswers === 'unexpected') {
       throw closeAfterUnexpectedAnswers(
         client,
         heldBegin,
         isPostgresError(error) ? error : unexpectedAnswersError(query.beginConfirmed, error),
       );
     }
-    if (query.answerPending && mayStillRun(client, error)) {
+    if (query.seenAnswers === 'incomplete' && mayStillRun(client, error)) {
       unansweredStarts.set(client, { heldBegin, query });
     } else if (!query.beginConfirmed) {
       markBeginFailed(client, heldBegin, 'begin-failed');
     }
     throw error;
   }
-  if (query.hasUnexpectedAnswers) {
+  if (query.seenAnswers !== 'expected') {
     throw closeAfterUnexpectedAnswers(
       client,
       heldBegin,

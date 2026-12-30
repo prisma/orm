@@ -78,6 +78,11 @@ export function hasConnected(client: object): boolean {
   return '_connected' in client && client._connected === true;
 }
 
+/** Whether a pg `Client` has no query running, so that it sends the next one at once. */
+export function isIdle(client: object): boolean {
+  return 'readyForQuery' in client && client.readyForQuery === true;
+}
+
 /** Whether a pg `Client` was created with `pipeline: true`, which pg has since 8.23. It then refuses every query object but its own. */
 export function pipelinesStatements(client: object): boolean {
   return 'pipeline' in client && client.pipeline === true;
