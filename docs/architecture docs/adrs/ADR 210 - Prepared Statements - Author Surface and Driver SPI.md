@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "Prepared Statements: Author Surface and Driver SPI"
-description: "`db.prepare(declaration, callback)` compiles a query once, for SQL and ORM reads. Each run names its runtime, connection or transaction. There is no shared cache and no `dispose`. If the server lost it, the driver prepares it again once, unless its transaction is already ending. `preparedStatements: false` turns off reuse on the server, such as behind a pooler. On PostgreSQL, a parameter can hold a list. ORM writes can't be prepared."
+description: "`db.prepare(declaration, callback)` compiles a query once, for SQL and ORM reads. Each run names its runtime, connection or transaction. There is no shared cache and no `dispose`. If the server lost it, the driver prepares it again once, unless its transaction is already ending or the statement may have committed something. `preparedStatements: false` turns off reuse on the server, such as behind a pooler. On PostgreSQL, a parameter can hold a list. ORM writes can't be prepared."
 x-belongs-to: "/design/subjects/runtime-and-middleware.md"
 x-concerns:
   - "/design/subjects/queries.md"
@@ -259,8 +259,9 @@ The framework guarantees one retry path, except for the statements that the poin
 - On retry success, the user observes one `.query()` call that succeeded.
 - On retry failure, the driver surfaces `DRIVER.PREPARE_FAILED`, preserving the originating error as `cause`. The error envelope is defined by [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). `DRIVER.PREPARE_FAILED` is used for nothing else.
 - The driver does not retry a statement whose transaction or savepoint has begun to end, because `commit()` or `rollback()` was called after the statement was sent: the retry would run outside the transaction. The driver still allocates a fresh handle, for the next use, and the statement rejects with the originating error.
+- The driver does not retry a statement that may have committed part of its work before it failed. A procedure or a `DO` block can commit part of its work and then fail with the error that signals staleness. The driver retries only when it can tell that the server refused the statement itself, or that the statement can't have committed anything before it failed. Otherwise the statement rejects with the originating error.
 
-Detection sensitivity is a per-driver tradeoff. Some targets surface a clean signal that says "this prepared plan is gone"; the driver retries narrowly. Others have no such signal; the driver may treat any error originating from a cached query as a candidate for re-prepare. In the second case the false-positive cost is one extra preparation, paid only on otherwise-failing queries — the bound is small and self-correcting. The framework neither prefers nor mandates either policy; it pins the contract (clear, allocate, retry once, surface) and leaves the trigger to the driver (see [design principle #4](#design-principles)).
+Detection sensitivity is a per-driver tradeoff. Some targets surface a clean signal that says "this prepared plan is gone"; the driver retries narrowly. Others have no such signal; the driver may treat any error originating from a cached query as a candidate for re-prepare, within the limits above. In the second case the false-positive cost is one extra preparation, paid only on otherwise-failing queries — the bound is small and self-correcting. The framework neither prefers nor mandates either policy; it pins the contract (clear, allocate, retry once, surface) and leaves the trigger to the driver (see [design principle #4](#design-principles)).
 
 The runtime never re-lowers on retry. The lowered SQL on the `PreparedStatement` is invariant for the lifetime of the statement; only the handle changes.
 

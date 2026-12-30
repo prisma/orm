@@ -24,6 +24,8 @@ function connect(client: MongoClient, dbName: string) {
   return mongo({ contract: contractFromJson<Contract>(contractJson), mongoClient: client, dbName });
 }
 
+type Owners = ReturnType<typeof connect>['orm']['owners'];
+
 /** Runs `fn` with a Prisma client over a passed-in client that has `options`, and a plain driver handle, on a database the contract manages. */
 function withClient(
   options: MongoClientOptions,
@@ -127,6 +129,67 @@ describe.each<[string, MongoClientOptions]>([
         const deleted = await orm.posts.where(all()).deleteAll().toArray();
         expect(deleted.map(({ id }) => id)).toEqual([second, third]);
         expect(await mongoDb.collection('posts').countDocuments()).toBe(0);
+      }));
+
+    it.each([
+      ['id', (owners: Owners, uuid: string) => owners.where({ id: uuid }), {}],
+      ['badge', (owners: Owners, uuid: string) => owners.where({ badge: uuid }), { badge: ada }],
+    ] as const)('is upserted once by its %s, in any spelling', (_field, byUuid, given) =>
+      withClient(options, async ({ orm }, mongoDb) => {
+        const owners = mongoDb.collection('owners');
+        const upsertBy = (uuid: string) =>
+          byUuid(orm.owners, uuid).upsert({
+            create: { id: ada, name: 'created', tokens: [], ...given },
+            update: { name: uuid },
+          });
+        const upper = ada.toUpperCase();
+
+        for (const [uuid, name] of [
+          [upper, 'created'],
+          [ada, ada],
+          [upper, upper],
+          [ada.replaceAll('-', ''), ada.replaceAll('-', '')],
+        ] as const) {
+          await upsertBy(uuid);
+          const rows = await owners.find().toArray();
+          expect(rows.map((row) => [stored(row._id), row['name']])).toEqual([[[4, ada], name]]);
+          if ('badge' in given) expect(stored(rows[0]?.['badge'])).toEqual([4, ada]);
+        }
+      }),
+    );
+
+    it('keeps the subtype in what an upsert stores and in its list operations', () =>
+      withClient(options, async ({ orm }, mongoDb) => {
+        const upsertAda = (change: 'addToSet' | 'pull' | 'push', token: string) =>
+          orm.owners.where({ id: ada, name: 'Ada' }).upsert({
+            create: { id: ada, name: 'Ada', badge: bob, tokens: [first] },
+            update: (u) => [u.tokens[change](token)],
+          });
+        const tokens = async () => {
+          const owner = await mongoDb.collection('owners').findOne();
+          return owner?.['tokens'].map(stored);
+        };
+
+        expect(await upsertAda('push', second)).toMatchObject({ badge: bob, tokens: [first] });
+        expect(stored((await mongoDb.collection('owners').findOne())?.['badge'])).toEqual([4, bob]);
+        await upsertAda('addToSet', first.toUpperCase());
+        expect(await tokens()).toEqual([[4, first]]);
+        await upsertAda('addToSet', second);
+        await upsertAda('push', third);
+        await upsertAda('pull', first.toUpperCase());
+        expect(await tokens()).toEqual([
+          [4, second],
+          [4, third],
+        ]);
+
+        const blobs = mongoDb.collection('blobs');
+        const parts = [new UUID(ada), new Binary(bytesOf(ada))];
+        await blobs.insertOne({ data: new Binary(bytesOf(bob)), parts });
+        await orm.blobs
+          .where({ data: bytesOf(bob) })
+          .select('id')
+          .upsert({ create: { parts: [] }, update: (u) => [u.parts.pull(bytesOf(ada))] });
+        expect((await blobs.findOne())?.['parts'].map(stored)).toEqual([[4, ada]]);
       }));
 
     it('reads and finds what another program stored with the driver', () =>
