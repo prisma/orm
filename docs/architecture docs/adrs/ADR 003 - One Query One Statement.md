@@ -1,11 +1,20 @@
+---
+type: ADR
+title: "One Query → One Statement"
+description: "Every plan that a query lane builds becomes exactly one database statement, with no hidden reads or writes after it. Work that needs several statements is written as several plans, for example in a transaction. The ORM client is excepted: one of its calls may run several plans, each of them one statement (ADR 164). What it says of a pipeline API no longer holds."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 003 — One Query → One Statement
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## Context
 
 - Prisma 7 often mapped a single high-level call to multiple database round-trips
   - Examples include relation loading, pagination with count, and follow-up reads for computed results
 - Hidden multi-statement behavior makes performance unpredictable and is hard for agents to reason about
-- Our runtime middleware and preflight checks work best when a query has a single, verifiable statement boundary
+- Our runtime middleware works best when a query has a single, verifiable statement boundary
 - Postgres and other SQL engines already support powerful single-statement composition via joins, CTEs, lateral subqueries, and JSON aggregation
 
 ## Decision
@@ -24,7 +33,7 @@
   - For Postgres this is a single PREPAREd text/binary statement executed once
 - A statement may include CTEs, lateral joins, window functions, JSON aggregation, or RETURNING clauses
   - These are still one statement
-- Anonymous `DO $$ ... $$` blocks or stored procedures are considered one statement, but their use is a TypedSQL-only escape hatch and subject to stricter policies and preflight scrutiny
+- Anonymous `DO $$ ... $$` blocks or stored procedures are considered one statement, but their use is a TypedSQL-only escape hatch and subject to stricter policies
 
 ### Allowed lowerings in the DSL
 
@@ -61,7 +70,7 @@
 
 ### Positive
 
-- Strong alignment with verification and CI preflight
+- Strong alignment with verification
 - Easier to reason about performance and capacity
 - Clear, teachable mental model for users and agents
 
@@ -77,7 +86,6 @@
 
 - Enforce one Plan → one statement in the DSL and TypedSQL lanes
 - Provide transaction and pipeline APIs for explicit multi-statement workflows
-- Preflight operates at the statement boundary
 
 ### Out of scope for MVP
 

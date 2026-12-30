@@ -1,8 +1,17 @@
+---
+type: ADR
+title: "Errors are structural envelopes with dotted namespace codes"
+description: "Every error for users has a code such as `MIGRATION.HASH_MISMATCH`, from a closed list of namespaces, and is recognized by its fields and not its class. It advises by typed `nextActions`, not prose. Problems that a command was asked to find are results with an exit code from 4 to 99, not errors. Bugs throw `InvariantError` and exit 1. A published code is removed only with a record."
+x-belongs-to: "/design/subjects/errors.md"
+x-concerns:
+  - "/design/subjects/command-line.md"
+---
+
 # ADR 239 — Errors are structural envelopes with dotted namespace codes
 
-Status: **Accepted**. Amended 2026-08-11: completed-with-findings settlement (`Diagnostic` values in completed envelopes with documented exit codes) and typed `nextActions` remediation.
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Errors](../../design/subjects/errors.md). <!-- recall -->
 
-Supersedes: [ADR 027 — Error Envelope & Stable Codes](ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md), [ADR 068 — Error mapping to RuntimeError](ADR%20068%20-%20Error%20mapping%20to%20RuntimeError.md).
+Status: **Accepted**. Amended 2026-08-11: completed-with-findings settlement (`Diagnostic` values in completed envelopes with documented exit codes) and typed `nextActions` remediation.
 
 Related: [Error Handling: Failures, Operational Errors, and Bugs](../../Error%20Handling.md).
 
@@ -125,7 +134,7 @@ Numeric `PN-DOMAIN-NNNN` codes are retired. A published-code crosswalk (below) m
 
 ## Why one scheme, and why structural
 
-This ADR collapsed five parallel error systems — a numeric `PN-DOMAIN-NNNN` class, two dotted envelope families, a migration-tools error class, and a bare-word enum carried on `Result` failures — that disagreed on spelling, on carrier (thrown vs `Result` value), and on whether a code existed at all. Even the two superseded ADRs disagreed on the format (`NAMESPACE.SUBCODE` vs `E.NAMESPACE.SUBCODE`). A consumer could not match errors by code because there was no one code space to match against. The split between "CLI presentation error" and "runtime error" was historical, not principled: the systems carried nearly identical fields. One envelope shape means one code space for the crosswalk, the docs tooling, and consumer matching.
+This ADR collapsed five parallel error systems — a numeric `PN-DOMAIN-NNNN` class, two dotted envelope families, a migration-tools error class, and a bare-word enum carried on `Result` failures — that disagreed on spelling, on carrier (thrown vs `Result` value), and on whether a code existed at all. Even the written designs disagreed on the format (`NAMESPACE.SUBCODE` vs `E.NAMESPACE.SUBCODE`). A consumer could not match errors by code because there was no one code space to match against. The split between "CLI presentation error" and "runtime error" was historical, not principled: the systems carried nearly identical fields. One envelope shape means one code space for the crosswalk, the docs tooling, and consumer matching.
 
 **Structural, not nominal**, because a Prisma Next error must be recognized in places a prototype cannot survive:
 
@@ -165,7 +174,7 @@ One module owns the shared shape. It exports:
 - `structuredError(code, message, options?)` — the convenience factory. Brands a plain `Error` with the fields (via `Object.assign` + a non-enumerable `name`), returning `Error & StructuredError`. Usable as a throw target or a `Result` failure value.
 - `docsUrlFor(code)` — returns `` `${DOCS_BASE}#${code}` ``, where `DOCS_BASE` is `https://www.prisma.io/docs/orm/reference/error-reference` — one errors page, with the dotted code as the anchor of its entry (e.g. `…/error-reference#CONTRACT.SIGNATURE_MISSING`), which is the page's own address for the entry. The CLI engine derives a link for a diagnostic that carries none as `<DOCS_BASE>/<code>`, with the code as the last path segment; the docs site redirects that address to the same anchor. A factory may override `docsUrl` for a code with its own page. `scripts/list-error-codes.mjs` enumerates every published code from source and has a `--verify <page>` mode the docs site uses to prove the reference page lists all of them.
 
-`severity` defaults to `error`. `cause` carries the provenance chain — a driver's `sqlState`, the wrapped original error — and is what the driver-error mapping populates. Redaction is a policy, not a field: `meta` must be redaction-safe and secrets are excluded.
+`severity` defaults to `error`. `cause` carries the provenance chain — a driver's `sqlState`, the wrapped original error — and is what the driver-error mapping populates: a failure that a database or its client library reports is mapped in the same way whichever query lane sent the statement, and what they reported stays available there. Redaction is a policy, not a field: `meta` must be redaction-safe and secrets are excluded.
 
 ## Remediation is typed, not prose
 
@@ -423,3 +432,9 @@ What is rejected is the permanent dual surface, not a period in which both exist
 **Trim severity to `'error' | 'warn'`.** Rejected on evidence: `CLI.INIT_USER_ABORTED` ships with `severity: 'info'`, and the migration-status diagnostics publish `'warn' | 'info'` in their JSON schema. See [The severity scale](#the-severity-scale).
 
 **Convert every existing throw site in one change.** Rejected: it is not one coherent review. Only the *taxonomy* had to be fixed before the first release candidate; the conversion is ratcheted down afterward, plane by plane.
+
+**Let native errors through, and have each caller normalize them.** Rejected: SQLSTATEs and driver exceptions differ by database and client library, so every policy, dashboard and retry would need its own mapping.
+
+**A `category` field beside the code.** Rejected: the namespace is the category.
+
+**An `E.` in front of every code.** Rejected: it was one of two spellings for the same codes, and there has to be one code space to match against.

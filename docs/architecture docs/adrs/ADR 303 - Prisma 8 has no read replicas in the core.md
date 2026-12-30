@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Prisma 8 has no read replicas in the core"
+description: "Prisma 8 never gets a built-in router that sends reads to replicas and writes to the primary database. Create a separate `db` client for each of them, and call the right one in the application."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 303 — Prisma 8 has no read replicas in the core
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-22

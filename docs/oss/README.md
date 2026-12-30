@@ -10,9 +10,9 @@ These pages are written for maintainers and curious contributors who want to und
 | --- | --- |
 | A would-be contributor | [`CONTRIBUTING.md`](../../CONTRIBUTING.md) |
 | Reporting a vulnerability | [`SECURITY.md`](../../SECURITY.md) |
-| A current or prospective maintainer | [Governance](./governance.md) |
+| A current or prospective maintainer | [Governance](../design/policies/governance.md) |
 | Triaging incoming contributor PRs | [PR triage](./pr-triage.md) |
-| Curious about supply-chain hygiene | [Supply chain](./supply-chain.md) |
+| Curious about supply-chain hygiene | [Supply chain](../design/policies/releases/supply-chain.md) |
 | Wondering how PR CI is structured for cost | [PR CI pipeline](./ci-pipeline.md) |
 | Asking which version line takes a change, or how long Prisma 7 is maintained | [Versioning](./versioning.md#supported-versions) |
 | Finding out what is supported, what a version means and what stays compatible | [Versions and support](./versioning.md) |
@@ -20,8 +20,6 @@ These pages are written for maintainers and curious contributors who want to und
 
 ## Pages in this directory
 
-- [`governance.md`](./governance.md) — Maintainer team, decision-making model, DCO basis, ADR pointer.
-- [`supply-chain.md`](./supply-chain.md) — License declarations, NOTICE audit, npm provenance, Dependabot soak window.
 - [`ci-pipeline.md`](./ci-pipeline.md) — How PR CI builds once, caches deterministic tasks, and skips heavy work on inert diffs.
 - [`pr-triage.md`](./pr-triage.md) — Criteria for triaging external contributor PRs: fork-CI safety, version-line scope, direction fit, staleness, and the verdict vocabulary.
 - [`versioning.md`](./versioning.md) — For contributors, summarising the [published policy](https://www.prisma.io/docs/versioning-and-support) users read: which versions are supported, the four maturity levels, what stays compatible within a major, version numbers, and how to upgrade.

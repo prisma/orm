@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Unified Plan model across lanes"
+description: "Every way of writing a query gives the same kind of immutable plan, and the runtime treats all plans alike, never by the lane that built them. The core doesn't parse SQL to get a tree. The plan shape in the record no longer holds: `refs`, `projection` and `codecs` are gone (ADR 205, Execution metadata lives on AST), and raw SQL has a tree, too (ADR 247)."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 011 — Unified Plan model across lanes
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## Context
 

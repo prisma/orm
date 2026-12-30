@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Models and views are emitted from the contract"
+description: "`contract.d.ts` exports a type for each model, with every field and relation, as `Models.public_User` and `typeof models.public.User`. A query returns a view of it: `Scalars<User>` by default, `Shape<User, …>` for a selection, `ResultType` for any query. The contract states for each relation to one record whether it can be null. There are no types for single queries, such as `GetPayload`."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+---
+
 # ADR 250 — Models and views are emitted from the contract
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 Status: **Accepted**
 

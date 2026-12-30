@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "On-disk migration persistence"
+description: "Migrations are files in the repository, planned without a database by comparing two contracts. Their order comes from the shortest path through the graph, never from timestamps. Several branches and cycles are normal, so a command never guesses its target. `ops.json` holds the finished SQL, and each migration is applied on its own, so a failed run resumes. Sections 3 and 7 are superseded."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 169 — On-disk migration persistence
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Status
 
