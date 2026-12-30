@@ -1976,7 +1976,7 @@ Using a driver, a client, or the CLI control client before `connect(...)` has be
 
 ### DRIVER.CURSOR_NOT_RETURNED
 
-A query on a PostgreSQL client created with the `cursor` option got no rows, because something that wraps the `query()` method of the `pg` client, such as a tracing library or your own code, returned neither the cursor that `pg` returned nor a result. The statement may have run, so check the data before you run a write again. Let the wrapper return what `query()` returned, or create the client without `cursor`.
+A query on a PostgreSQL client created with the `cursor` option got no rows, because something that wraps the `query()` method of the `pg` client, such as a tracing library or your own code, returned neither the cursor that `pg` returned nor a result. The statement may have run. If it writes, wait until the server has finished it, and check what was stored, before you run the work again. Let the wrapper return what `query()` returned, or create the client without `cursor`.
 
 ### DRIVER.PREPARE_FAILED
 
@@ -1984,11 +1984,11 @@ A prepared statement failed again after the PostgreSQL driver discarded a stale 
 
 ### DRIVER.QUERY_TIMEOUT
 
-The `query_timeout` of the `pg` client passed before a statement on PostgreSQL was done. You set this option on your `pg.Pool` or `pg.Client`, or in the connection URL. The error is the one of `pg`, with its message `Query read timeout`; the runtime driver adds the code. It is the same with and without the `cursor` option, and for the statements that the driver sends itself, such as `BEGIN` and `COMMIT`.
+The `query_timeout` of the `pg` client passed before a statement on PostgreSQL was done. You set this option on your `pg.Pool` or `pg.Client`, or in the connection URL. The error is the one of `pg`, with its message `Query read timeout`; the runtime driver adds the code. It is the same with and without the `cursor` option. `db.transaction()` reports a `COMMIT` that timed out as [`RUNTIME.TRANSACTION_COMMIT_FAILED`](#runtimetransaction_commit_failed), with this error as `cause`.
 
-The timeout doesn't stop a statement on the server, so a write may still be stored after this error. If the statement writes, wait until the server has finished it, and check what was stored, before you run it again. With `cursor`, the time also runs while your code works on the rows. Set a longer `query_timeout`, or limit the statement on the server with PostgreSQL's `statement_timeout`.
+The timeout doesn't stop a statement on the server, so a write may still be stored after this error. If the statement writes or commits, wait until the server has finished it, and check what was stored, before you run the work again. With `cursor`, the time also runs while your code works on the rows. Set a longer `query_timeout`, or limit the statement on the server with PostgreSQL's `statement_timeout`.
 
-When the connection was lost before the time passed, you get a `SqlConnectionError` instead. When the start or the end of a transaction timed out, later calls on the same connection fail with [`DRIVER.NOT_CONNECTED`](#drivernot_connected).
+When the connection was lost before the time passed, you get a `SqlConnectionError` instead. When the start or the end of an outermost transaction timed out, later calls on the same connection fail with [`DRIVER.NOT_CONNECTED`](#drivernot_connected).
 
 ### DRIVER.TRANSACTION_ROLLED_BACK
 

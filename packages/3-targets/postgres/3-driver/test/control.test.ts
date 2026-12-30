@@ -142,7 +142,7 @@ describe('@internal/driver-postgres control', () => {
     await expect(driver.query('select 1')).rejects.toBe(cause);
   });
 
-  it('passes on the error of a query_timeout without a code, which callers would take for an error of the driver', async () => {
+  it('leaves the error of a query_timeout to the commands, which wrap it', async () => {
     const cause = new Error('Query read timeout');
     const driver = new PostgresControlDriver({
       on: () => undefined,

@@ -119,7 +119,7 @@ export const timedOut = {
     {
       kind: 'user-choice',
       label:
-        'If the statement writes, wait until the server has finished it, and check what was stored, before you run it again.',
+        'If the statement writes or commits, wait until the server has finished it, and check what was stored, before you run the work again.',
     },
     {
       kind: 'user-choice',

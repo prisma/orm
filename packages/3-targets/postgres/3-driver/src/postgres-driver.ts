@@ -221,7 +221,8 @@ function clearFailureUnlessEmptyStatement(client: ClientBase, result: PgQueryRes
 
 /** Normalizes an error for a caller. The liveness check doesn't use it, because its time limit isn't the caller's `query_timeout`. */
 function normalizeErrorForCaller(client: ClientBase, error: unknown): Error {
-  return describeQueryTimeout(normalizePgClientError(client, error));
+  const normalized = normalizePgClientError(client, error);
+  return SqlConnectionError.is(normalized) ? normalized : describeQueryTimeout(normalized);
 }
 
 function normalizeStatementError(client: ClientBase, error: unknown): Error {
@@ -247,7 +248,8 @@ async function sendTransactionStatement(client: ClientBase, sql: string): Promis
     return await client.query(sql);
   } catch (error) {
     const refused = isPostgresError(error) && sql !== 'ROLLBACK';
-    if (!refused && !hasLostConnection(client)) mayHoldTransaction.add(client);
+    // A client that a driver gave up can still be connected, when the application supplied it.
+    if (!refused && !hasEndedOrBroken(client)) mayHoldTransaction.add(client);
     throw error;
   }
 }
@@ -1305,9 +1307,10 @@ class PostgresDirectDriverImpl
     await closeClientStreams(this.directClient).catch(() => undefined);
     if (!this.#txState.unfinishedOnServer && !mayHoldTransaction.has(this.directClient)) return;
     // Not awaited, and without a time limit: pg sends it before anything the application sends on its client from now on, however long the server takes, and drops a statement that times out before it is sent.
-    void this.directClient
-      .query(timedStatement({ text: 'ROLLBACK' }, LONGEST_TIMER_MILLIS))
-      .catch(() => undefined);
+    const rollBack = async () => {
+      await this.directClient.query(timedStatement({ text: 'ROLLBACK' }, LONGEST_TIMER_MILLIS));
+    };
+    void rollBack().catch(() => undefined);
   }
 
   // A pg.Client cannot be reused after its connection dies or a connect fails, so the driver
@@ -1559,10 +1562,7 @@ function cursorNotReturnedError(): DriverRuntimeError {
     {
       why: 'Something that wraps the query() method of the pg client, such as a tracing library, does not return what pg returned.',
       nextActions: [
-        {
-          kind: 'user-choice' as const,
-          label: 'Check whether the statement has run before you run a write again.',
-        },
+        CHECK_WHAT_THE_STATEMENT_STORED,
         {
           kind: 'edit-file' as const,
           label:

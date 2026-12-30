@@ -436,7 +436,8 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
           nextActions: [
             {
               kind: 'user-choice',
-              label: 'Check whether the statement has run before you run a write again.',
+              label:
+                'If the statement writes or commits, wait until the server has finished it, and check what was stored, before you run the work again.',
             },
             {
               kind: 'edit-file',

@@ -131,6 +131,20 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
     return driver;
   }
 
+  async function openClient(text: string, kind: 'client' | 'supplied client'): Promise<Driver> {
+    const client = new pg.Client(await config(text));
+    const ownedByDriver = kind === 'client';
+    const driver = createBoundDriverFromBinding(
+      { kind: 'pgClient', client, ownedByDriver },
+      { batchSize: 1 },
+    );
+    cleanups.push(async () => {
+      await driver.close();
+      if (!ownedByDriver) await client.end();
+    });
+    return driver;
+  }
+
   const write = (on: SqlQueryable, value: string) =>
     on.execute({ sql: `INSERT INTO ${table} (value) VALUES ('${value}')` });
   const refusal = (lastStep: string) => ({
@@ -347,28 +361,46 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
     timeouts.databaseOperation,
   );
 
-  it.each(['pool', 'client'] as const)(
-    'for a BEGIN whose connection was destroyed meanwhile, the caller gets a connection error, on a %s',
+  it.each(['pool', 'client', 'supplied client'] as const)(
+    'for a BEGIN whose connection was destroyed meanwhile, the caller gets a connection error without a code, on a %s',
     async (kind) => {
-      const driver =
-        kind === 'pool'
-          ? await openPool('BEGIN')
-          : createBoundDriverFromBinding(
-              {
-                kind: 'pgClient',
-                client: new pg.Client(await config('BEGIN')),
-                ownedByDriver: true,
-              },
-              { batchSize: 1 },
-            );
-      if (kind === 'client') cleanups.push(() => driver.close());
+      const driver = kind === 'pool' ? await openPool('BEGIN') : await openClient('BEGIN', kind);
       const connection = await driver.acquireConnection();
       const starting = connection.beginTransaction().catch((error: unknown) => error);
       await sleep(QUERY_TIMEOUT_MILLIS / 5);
 
       await connection.destroy();
 
-      expect(await starting).toBeInstanceOf(SqlConnectionError);
+      const refused = await starting;
+      expect(refused).toBeInstanceOf(SqlConnectionError);
+      expect(refused).not.toHaveProperty('code');
+      await noOpenTransaction();
+    },
+    timeouts.databaseOperation,
+  );
+
+  it.each(['BEGIN', 'COMMIT'])(
+    'for the %s around a cursor whose connection was destroyed meanwhile, the client that the application supplied ends in no transaction',
+    async (held) => {
+      const client = new pg.Client(await config(held));
+      const driver = createBoundDriverFromBinding(
+        { kind: 'pgClient', client, ownedByDriver: false },
+        { batchSize: 1 },
+      );
+      cleanups.push(() => client.end());
+      const connection = await driver.acquireConnection();
+      const reading = readWithCursor(connection).catch((error: unknown) => error);
+      await sleep(QUERY_TIMEOUT_MILLIS / 5);
+
+      await connection.destroy();
+
+      expect(await reading).toBeInstanceOf(SqlConnectionError);
+      await sleep(HELD_BACK_MILLIS);
+      await client.query({
+        text: `INSERT INTO ${table} (value) VALUES ('by the application')`,
+        query_timeout: timeouts.databaseOperation,
+      } as pg.QueryConfig);
+      expect(await stored()).toEqual(['by the application']);
       await noOpenTransaction();
     },
     timeouts.databaseOperation,
