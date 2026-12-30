@@ -704,7 +704,7 @@ function anotherSpaceOwnsRefusals(
   const moving = modelsText(change.renames.map((rename) => rename.from));
   const owned = `another contract space declares collection "${from}"`;
   const keep = `If collection "${from}" holds the documents of ${moving}, make this change first, without the extension that declares the collection, or with the version you used before if the project already has it. Run \`prisma contract emit\` after each change of the extension, and apply this change to every database before you add or upgrade it, because a command applies an extension's migrations before the application's.`;
-  const otherOptions = `If a database has not run the extension's migration that creates collection "${from}", and the collection has other options there than that migration gives it, the command that applies the extension then stops: don't drop the collection, as its message offers, but follow the steps in the section named next, which say how to keep the documents.`;
+  const otherOptions = `If a database has not run the extension's migration that creates collection "${from}", and the collection has other options or another validator there than that migration gives it, the command that applies the extension then stops: don't drop the collection, although its message offers that, but follow the steps in the section named next, which say how to keep the documents.`;
   const reference =
     'Before you do either, read "Moving a model off a collection an extension declares" in the error reference for MIGRATION.PLANNING_FAILED, which has the steps and says how to build a new database afterwards.';
   const statements = change.renames.flatMap(({ statement }) =>
