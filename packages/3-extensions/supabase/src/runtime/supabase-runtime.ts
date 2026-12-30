@@ -36,6 +36,7 @@ import {
 } from '@internal/sql-runtime';
 import { blindCast } from '@internal/utils/casts';
 import type { SupabaseRole } from '../contract/roles';
+import { closeSession } from './close-session';
 
 export interface SupabaseRuntime extends PostgresRuntime {
   /** The operations of this runtime under `binding`: each statement runs on a session bound to the role. A transaction runs on a session from `connection()`, as `withTransaction` and the ORM open it. */
@@ -282,16 +283,12 @@ export class SupabaseRuntimeImpl<
   }
 }
 
-// Opens a session when the rows are first read, releases it once they are read or the caller stops, and destroys it when anything fails.
+// Opens a session when the rows are first read, and closes it when the reading has ended.
 function rowsOnSession<Row>(
   open: () => Promise<BoundSession>,
   rows: (session: BoundSession) => AsyncIterableResult<Row>,
 ): AsyncIterableResult<Row> {
-  return rowsOnFirstRead(rows, {
-    open,
-    close: (session, end) =>
-      end.outcome === 'failed' ? session.destroy(end.error) : session.release(),
-  });
+  return rowsOnFirstRead(rows, { open, close: closeSession });
 }
 
 async function executeOnSession(

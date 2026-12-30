@@ -17,7 +17,7 @@ import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { ifDefined } from '@internal/utils/defined';
 import { isRecord } from '@internal/utils/guards';
 import { hashContent } from '@internal/utils/hash-content';
-import type { NonExhaustive } from '@internal/utils/types';
+import type { FutureCase } from '@internal/utils/types';
 import { ormError } from './orm-errors';
 import type { CollectionQueryable } from './types';
 
@@ -190,17 +190,24 @@ export function streamOrmCall<Row>(
   );
 }
 
+/** Taken from the function, so that an outcome which is added there and has no case here doesn't compile. */
+type RowsEnd = Parameters<NonNullable<Parameters<typeof rowsOnFirstRead>[1]['close']>>[1];
+
 async function endOrmCall<Row>(
   { handle, collected }: RunningCall<Row>,
-  end: NonExhaustive<
-    | { readonly outcome: 'succeeded' | 'stopped' }
-    | { readonly outcome: 'failed'; readonly error: unknown },
-    'outcome'
-  >,
+  end: RowsEnd,
 ): Promise<void> {
-  if (end.outcome === 'failed') return tryEndAsFailed(handle, end.error);
-  if (end.outcome !== 'succeeded') return handle.end({ outcome: 'stopped' });
-  return handle.end({ outcome: 'succeeded', ...ifDefined('result', collected) });
+  switch (end.outcome) {
+    case 'succeeded':
+      return handle.end({ outcome: 'succeeded', ...ifDefined('result', collected) });
+    case 'stopped':
+      return handle.end({ outcome: 'stopped' });
+    case 'failed':
+      return tryEndAsFailed(handle, end.error);
+    default:
+      end.outcome satisfies FutureCase;
+      return handle.end({ outcome: 'failed' });
+  }
 }
 
 const preparedOrmCall = Symbol('preparedOrmCall');
