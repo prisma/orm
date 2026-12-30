@@ -510,6 +510,8 @@ export function withDatabaseUnchanged<TCode extends MigrationRunnerFailure['code
     : 'The operations that ran before the failure stay applied.';
   const attributed = migrationRunnerFailure(failure.code, failure.message, {
     why: failure.why === undefined ? outcome : `${asSentence(failure.why)} ${outcome}`,
+    fix: failure.fix,
+    nextActions: failure.nextActions,
     meta: { ...failure.meta, databaseUnchanged },
     ...ifDefined('cause', failure.cause),
   });

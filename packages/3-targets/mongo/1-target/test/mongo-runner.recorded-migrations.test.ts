@@ -289,6 +289,26 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     },
   );
 
+  it('begins the steps with an earlier stop for the migration of an extension, too', async () => {
+    const { harness } = harnessWithSignature();
+
+    const failure = (
+      await runMigrations(harness, [[renameCollection('missing', 'renamed')]], 'audit')
+    ).assertNotOk();
+
+    expect(failure.why).toMatch(
+      /^Contract space "audit" has no contract signature\. If an earlier/,
+    );
+    expect(failure.nextActions).toEqual([
+      expect.objectContaining({
+        kind: 'open-url',
+        label: expect.stringMatching(/^If a db migrate ever stopped part way/),
+      }),
+      expect.objectContaining({ label: expect.stringContaining('adopt it with db sign') }),
+      expect.objectContaining({ label: expect.stringContaining('which belongs to an extension') }),
+    ]);
+  });
+
   it.each([
     {
       state: 'recorded a migration',

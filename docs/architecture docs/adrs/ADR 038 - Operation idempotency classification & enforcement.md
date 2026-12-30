@@ -17,8 +17,6 @@ That order makes every postcheck do two jobs: it confirms an operation worked, a
 
 > Before an operation runs, its postchecks may all hold only when the operation's full effect is already in place.
 
-MongoDB breaks this rule in one place: it takes an index that is still being built as done.
-
 A postcheck that also holds for another state lets the runner skip work that was never done. Where the full effect cannot be checked reliably, the operation carries a weaker postcheck or none, and the final check against the end contract catches most differences. [Where a postcheck is weaker than the full effect](#where-a-postcheck-is-weaker-than-the-full-effect) lists each case and what catches it.
 
 ### Example: changing a default from `'open'` to `'closed'`
@@ -114,6 +112,7 @@ Each weak case, and what catches a difference:
 - **A column type compared by type OID.** This happens when the column's data type cannot read the text `format_type` prints, such as some raw types. The OID ignores modifiers, so `varchar(20)` passes a check for `varchar(50)`. The final check compares the full type and fails the run.
 - **A column type compared as `format_type` text.** This is text Postgres prints. The plan predicts it the same way the final check does, so a wrong prediction makes the postcheck fail after a correct change. It does not cause a skip.
 - **Postgres `createTable`.** The postcheck checks the relation kind, not the columns. The final check compares the columns.
+- **An index that MongoDB is still building.** The postcheck holds while the build goes on, so a run takes the index as done, although the build can still fail. No later run creates it then; only `db verify` shows that it is missing.
 - **No postcheck at all.** `setDefault` with a literal or function default. The final check compares the value.
 
 On Postgres and SQLite the final check runs inside the migration's transaction, so a failure rolls back the whole run. On MongoDB earlier operations stay applied.

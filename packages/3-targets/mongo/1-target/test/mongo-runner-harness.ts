@@ -95,6 +95,11 @@ export const NO_SIGNATURE = `The database has no contract signature. If an earli
 /** The same where the database's policies do not permit `db sign`. */
 export const NO_SIGNATURE_OR_SIGNING = `The database has no contract signature. If an earlier db migrate stopped part way on it, migrations that finished may not be recorded, and running them again can delete documents. ${UPGRADE_SECTION}`;
 
+/** The same text of the contract space of an extension. */
+export function ofSpace(space: string, text: string): string {
+  return text.replace('The database has', `Contract space "${space}" has`);
+}
+
 export class EventLog {
   readonly entries: string[] = [];
   record(entry: string): void {

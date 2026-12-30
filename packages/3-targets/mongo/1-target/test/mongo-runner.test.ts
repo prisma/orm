@@ -44,6 +44,7 @@ import {
   makeWriteCheckPlan,
   NO_SIGNATURE,
   NOOP_SIGNATURE_OPS,
+  ofSpace,
   PLAN_META,
   RUN_COLLECTION,
   rememberingSignatureOps,
@@ -854,7 +855,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
     );
 
     expect(result.assertNotOk().why).toBe(
-      'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. This migration belongs to an extension, so only a new version of the extension can change its operations. The failed apply changed nothing.',
+      `${ofSpace('audit', NO_SIGNATURE)} If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. This migration belongs to an extension, so only a new version of the extension can change its operations. The failed apply changed nothing.`,
     );
   });
 

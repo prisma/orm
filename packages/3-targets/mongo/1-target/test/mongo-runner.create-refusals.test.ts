@@ -13,6 +13,7 @@ import {
   makePlan,
   NO_SIGNATURE,
   NO_SIGNATURE_OR_SIGNING,
+  ofSpace,
   rememberingSignatureOps,
   synthEdges,
 } from './mongo-runner-harness';
@@ -101,7 +102,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         'Operation collection.orders.create stopped: collection orders already exists without the options this migration creates it with',
-      why: "If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection operation of this migration sets in the extension's package, and no validator, since that operation sets none; then run the command again, which skips the creation. The failed apply changed nothing.",
+      why: `${ofSpace('audit', NO_SIGNATURE)} If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection operation of this migration sets in the extension's package, and no validator, since that operation sets none; then run the command again, which skips the creation. The failed apply changed nothing.`,
       meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
     });
   });
@@ -184,7 +185,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     const result = await executeUnderChange(['migrate'], 'audit');
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      `${EXTENSION_FIRST_TWO_WAYS} ${EXTENSION_MOVED_ASIDE} ${NEXT_STOP} The failed apply changed nothing.`,
+      `${ofSpace('audit', NO_SIGNATURE_OR_SIGNING)} ${EXTENSION_FIRST_TWO_WAYS} ${EXTENSION_MOVED_ASIDE} ${NEXT_STOP} The failed apply changed nothing.`,
     );
   });
 
@@ -246,7 +247,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     );
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      `${EXTENSION_FIRST_TWO_WAYS} ${EXTENSION_MOVED_ASIDE} ${NEXT_STOP} The failed apply changed nothing.`,
+      `${ofSpace('audit', NO_SIGNATURE_OR_SIGNING)} ${EXTENSION_FIRST_TWO_WAYS} ${EXTENSION_MOVED_ASIDE} ${NEXT_STOP} The failed apply changed nothing.`,
     );
   });
 });

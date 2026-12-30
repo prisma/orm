@@ -130,13 +130,13 @@ export function unrecordedStop(
       ),
     };
   }
-  if (space !== APP_SPACE_ID) return undefined;
+  const ofApplication = space === APP_SPACE_ID;
   const signPermitted = policies === undefined || policies.change.includes('reconcile');
   const signing = signPermitted
     ? ' db sign compares only the schema, so there it can also record data changes that never ran.'
     : '';
   return {
-    why: `The database has no contract signature. If an earlier db migrate stopped part way on it, migrations that finished may not be recorded, and running them again can delete documents.${signing} ${UPGRADE_SECTION} covers that case.`,
+    why: `${ofApplication ? 'The database' : `Contract space ${JSON.stringify(space)}`} has no contract signature. If an earlier db migrate stopped part way on it, migrations that finished may not be recorded, and running them again can delete documents.${signing} ${UPGRADE_SECTION} covers that case.`,
     advice: adviceOf(
       failure,
       [
@@ -156,7 +156,9 @@ export function unrecordedStop(
       [
         {
           kind: 'user-choice',
-          label: 'Otherwise do what the message says about the check, and run the command again',
+          label: ofApplication
+            ? 'Otherwise do what the message says about the check, and run the command again'
+            : 'Otherwise change the database so that it fits the migration, which belongs to an extension, and run the command again',
         },
       ],
     ),

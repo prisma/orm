@@ -52,6 +52,7 @@ Don't use `prisma db update` on such a database, and `prisma db sign` only with 
 4. **Record the finished migrations with `prisma db sign`, if it can.** It can't record `invariants`, and a policy can forbid it. So use it only if all of this is true, and otherwise go on at step 5 without trying it:
    - The migrations are the project's own, not an extension's.
    - `providedInvariants` is empty in the `migration.json` of every pending migration before the one that stopped.
+   - `prisma migration status --db <url>` lists no pending migration of an extension. `prisma db sign` signs the extensions, too, each at the end of its installed migrations, so it would record such a migration without running it.
    - `db.prisma_config.findOne()` in `mongosh` answers `null`, or `reconcile` is in its `policies.change`.
 
    Show the user the command, and let them agree first. Nobody else may run a Prisma command on this database meanwhile. `<last finished migration>` is the folder of the pending migration just before the one that stopped:
@@ -60,9 +61,9 @@ Don't use `prisma db update` on such a database, and `prisma db sign` only with 
    prisma db sign <last finished migration> --no-advance-ref --db <url>
    ```
 
-   It compares the database with the contract that this migration ends at, and records it. If it succeeds, go on at step 6.
+   It compares the database with the contract that this migration ends at, and records it. If it succeeds, go on at step 6. That doesn't show that the migration that stopped changed nothing: changed documents, for example, don't show in the comparison, so step 7 is needed all the same.
 
-   If it answers `MIGRATION.SIGN_SPACES_NOT_SIGNED`, it hasn't recorded them, and the migration that stopped has already changed something, for example a validator or the name of a collection. Go on at step 5. Don't follow the advice of any refusal here: `prisma db update` skips data changes, and `prisma db migrate` runs the finished migrations again.
+   After any refusal, go on at step 5. Often the migration that stopped has already changed something, such as a validator or the name of a collection. Don't follow the advice of a refusal here: `prisma db update` skips data changes, and `prisma db migrate` runs the finished migrations again.
 5. **Otherwise record them by hand.** One wrong value makes a finished migration run again, or skips one, so collect three values first:
    - `storageHash`: `from` in the `migration.json` of the migration that stopped. It is the contract the finished migrations led to.
    - `profileHash`: `profileHash` in `migrations/snapshots/<storageHash>/contract.json`.
