@@ -50,7 +50,7 @@ export function sameRow<Row>(row: Row): Row {
   return row;
 }
 
-const closeErrorHandler = Symbol('closeErrorHandler');
+const closeErrorHandler = Symbol.for('@prisma/close-error-handler');
 
 type CloseErrorHandler = (closeError: unknown) => void;
 
@@ -60,7 +60,7 @@ interface RowFunction<Row, Out> {
 }
 
 /**
- * Registers `handler` for `map`. It is called when `map` throws while a `[RowSource]` read runs and closing the rows then fails, too. The caller only gets the error of `map`, so this is how a layer learns that its connection may be broken.
+ * Registers `handler` for `map`. It is called when `map` throws while a `[RowSource]` read runs and closing the rows then fails, too; `StatementRows` also calls it when reading a row failed and closing fails after that. The caller only gets the first error, so this is how a layer learns that its connection may be broken.
  *
  * The handler is kept on `map`, and is not a parameter of `[RowSource]`, because that interface is public. A `WeakMap` would keep the memory of each finished query for longer.
  */
