@@ -454,6 +454,14 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
           counts: {},
         });
         expect(whyOf(late)).toContain('The next run plans from where the database is now.');
+        expect(late.result.ok ? [] : late.result.failure.nextActions).toEqual([
+          {
+            kind: 'user-choice',
+            label: expect.stringMatching(
+              /If the other command stopped with an error, first do what its error says\. Then run the command again/,
+            ),
+          },
+        ]);
       },
     );
 

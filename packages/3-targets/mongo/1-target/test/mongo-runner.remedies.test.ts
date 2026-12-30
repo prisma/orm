@@ -292,14 +292,14 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
 
     expect(labels.slice(2, -2).map((label) => label.slice(NO_EARLIER_STOP.length))).toEqual([
       expect.stringMatching(
-        /^if no database has applied the migration, give the field a name without "\."/,
+        /^if no database has applied the migration, give "a\.b" in collection users a name without "\."/,
       ),
       expect.stringMatching(
-        /^after you gave the field another name in the contract source, emit the contract/,
+        /^after you gave "a\.b" another name in the contract source, emit the contract/,
       ),
       expect.stringMatching(/^once the contract with the other field name is emitted, plan/),
       expect.stringMatching(
-        /^if no database .* you can instead keep the field: set checkDocuments to false .* can then refuse updates to them$/,
+        /^if no database .* you can instead keep the name of "a\.b": set checkDocuments to false .* can then refuse updates to them$/,
       ),
       expect.stringMatching(
         /^after you set checkDocuments to false in migration\.ts, run the file/,
@@ -309,7 +309,7 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
       ),
     ]);
     expect(ofExtension.slice(2).join()).toMatch(
-      /ask the author of the extension for a release that stores the field/,
+      /ask the author of the extension for a release that stores "a\.b" in collection users/,
     );
   });
 

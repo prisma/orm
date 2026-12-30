@@ -20,7 +20,10 @@ import {
   setValidation,
 } from '../src/core/migrations/migration-factories';
 import { newApplyProgress } from '../src/core/migrations/mongo-apply-progress';
-import { signatureMovedSinceRead } from '../src/core/migrations/mongo-apply-records';
+import {
+  signatureMovedAfterPolicies,
+  signatureMovedSinceRead,
+} from '../src/core/migrations/mongo-apply-records';
 import { outCopyRerunText } from '../src/core/migrations/mongo-out-copy-reruns';
 import {
   recordedMigrationsText,
@@ -550,14 +553,14 @@ describe('the advice after a stop', () => {
       [
         'Wait until the other command has ended, and see then with db verify how the database differs from the contract, with the same --db and --config as this command',
         'Once the other command has ended, look at the data that the data transforms of this run change, and correct what one of them has changed twice, if it is not safe to run twice',
-        'Only once the other command has ended, and the schema and the data are as they should be, run the command again',
+        'If the other command stopped with an error, first do what its error says. Only once it has ended, and the schema and the data are as they should be, run the command again',
       ],
     ],
     [
       'has changed nothing',
       false,
       [
-        'Wait until the other command has ended, and run the command again, which goes on from where that one left the database',
+        'Wait until the other command has ended. If the other command stopped with an error, first do what its error says. Then run the command again, which goes on from where that one left the database',
       ],
     ],
   ])(
@@ -582,6 +585,16 @@ describe('the advice after a stop', () => {
       expect(failure?.nextActions?.map(({ label }) => label)).toEqual(labels);
     },
   );
+
+  it('says to heed the error of the other command when that one moved the signature while this run recorded the policies', async () => {
+    const failure = await signatureMovedAfterPolicies(rememberingSignatureOps(), 'app', 'c1');
+
+    expect(failure?.nextActions?.map(({ label }) => label)).toEqual([
+      'Wait until the other command has ended, and see then with migration status and db verify where the database is, with the same --db and --config as this command',
+      'If the other command stopped with an error, first do what its error says. Only once it has ended, and the database is at the contract you expect, run another command on this database',
+    ]);
+    expect(failure?.why).not.toContain('db verify');
+  });
 
   it('gives the remedy of the failed check when a run that began without a signature has changed the database', () => {
     const failure = Object.assign(migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'stopped'), {

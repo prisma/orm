@@ -497,7 +497,7 @@ function runnerFailure(
   return notOk(migrationRunnerFailure(code, summary, options));
 }
 
-/** What a failed before-check says: `why`, the cause and the remedy in one text, for when the CLI gives the steps, and `cause` and `remedy` apart, for when the runner does. */
+/** What a failed before-check says: `why`, the cause and the remedy in one text, for when the CLI gives the steps, and `cause` and `remedy` apart, for when the runner does. `db init` always gives its own steps, so for an extension's migration on a database without a signature it shows `cause` without `remedy`. */
 interface Refusal {
   readonly why: string | undefined;
   readonly cause: string;
@@ -1104,6 +1104,8 @@ function nestedShapeOf(schema: unknown): FieldsShape | undefined {
 /** Why a document does not fit a validator, and whether it is a field the validator cannot check, which no change of the document fixes. */
 interface DocumentProblem {
   readonly text: string;
+  /** The field that the validator cannot check, by its path. */
+  readonly field?: string;
   readonly uncheckable: boolean;
 }
 
@@ -1119,7 +1121,12 @@ function problemsAgainst(
     const reason = unreadable(field);
     return reason === undefined
       ? []
-      : [`has ${named(field)}, which the new validator cannot check: ${reason}`];
+      : [
+          {
+            text: `has ${named(field)}, which the new validator cannot check: ${reason}`,
+            field: `${path}${field}`,
+          },
+        ];
   });
   const missing = shape.required
     .filter((field) => !fields.has(field))
@@ -1150,7 +1157,7 @@ function problemsAgainst(
         .map((field) => `has ${named(field)}, a field the new validator does not name`)
     : [];
   return [
-    ...unchecked.map((text) => ({ text, uncheckable: true })),
+    ...unchecked.map((problem) => ({ ...problem, uncheckable: true })),
     ...[...missing, ...retyped, ...outsideEnum, ...undeclared].map((text) => ({
       text,
       uncheckable: false,
@@ -3215,25 +3222,26 @@ export class MongoMigrationRunner {
     const change = hadValidator
       ? `change each to fit the new validator with an update command that sets bypassDocumentValidation: true, because the old validator may reject the new shape, such as ${bypassingUpdate(collection)}`
       : 'change each to fit the new validator with an update';
+    const unnamed = quotedList(problems.flatMap(({ field }) => field ?? []));
     const remedy = uncheckable
       ? source === 'appMigration'
         ? [
             edit(
-              'If no database has applied the migration, give the field a name without "." that does not start with "$", in the contract source and in the documents, and delete the migration',
+              `If no database has applied the migration, give ${unnamed} in collection ${collection} a name without "." that does not start with "$", in the contract source and in the documents, which ${query} finds in mongosh, and delete the migration`,
             ),
-            emitContract('After you gave the field another name in the contract source'),
+            emitContract(`After you gave ${unnamed} another name in the contract source`),
             choice(
               'Once the contract with the other field name is emitted, plan the migration again with migration plan, with the --config of this command if it had one',
             ),
             edit(
-              'If no database has applied the migration, you can instead keep the field: set checkDocuments to false on this operation in its migration.ts, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them',
+              `If no database has applied the migration, you can instead keep the name of ${unnamed}: set checkDocuments to false on this operation in its migration.ts, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them`,
             ),
             runMigrationTs('After you set checkDocuments to false in migration.ts'),
             choice('Once the file with the changed checkDocuments has run, run the command again'),
           ]
         : [
             choice(
-              'Ask the author of the extension for a release that stores the field under a name without "." that does not start with "$"',
+              `Ask the author of the extension for a release that stores ${unnamed} in collection ${collection} under a name without "." that does not start with "$". The query ${query} finds the documents in mongosh`,
             ),
           ]
       : [
