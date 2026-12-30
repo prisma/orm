@@ -38,5 +38,5 @@
   hash: "baa40281"
   entries: "POS-21181 1a593ada, POS-26265 5809d486, POS-26767 6aeaed0b, POS-33714 d73db3c6, POS-48846 d16163bb, POS-58086 13b76269, POS-62686 b214017c, POS-69119 4004fdf0, POS-74545 09ae2eca, POS-85905 5598f6e5"
 - heading: "Prisma ORM can plan a migration from an old contract, even if no application can use it any more"
-  hash: "c0038cfc"
-  entries: "POS-21192 775f44b0, POS-24030 4d2b857e, POS-86210 ae2a376f"
+  hash: "dc0db90f"
+  entries: "POS-21192 775f44b0, POS-24030 1be3eb84, POS-86210 ae2a376f"

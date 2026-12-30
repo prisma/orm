@@ -11,5 +11,5 @@
   hash: "c7c84da9"
   entries: "POS-61863 7a6c8d8c, POS-84921 8c9733a4"
 - heading: "When a policy or a table is removed, Prisma ORM doesn't open rows to more users by itself"
-  hash: "21a232e6"
-  entries: "POS-27266 2d7ab75f, POS-30933 8379eb4d, POS-33021 04867593, POS-34087 463b412b"
+  hash: "048493db"
+  entries: "POS-27266 2d7ab75f, POS-30933 8379eb4d, POS-33021 f786d12e, POS-34087 463b412b"

@@ -273,7 +273,7 @@ A source in TypeScript is code, and could give another contract each time. So it
 
 When Prisma ORM signs a database, it records two hashes of the contract there.[^POS-23355] Before that, it checks that the schema *satisfies* the contract, which means that the schema has everything that the contract lists.[^POS-43362][^POS-60521] From then on, a comparison of hashes shows whether two sides mean the same contract:
 
-[^POS-23355]: **POS-23355.** When Prisma ORM signs a database, it must record the storage hash and the profile hash of the contract there. *Applies to:* Every database that Prisma ORM signs. No database records the execution hash.
+[^POS-23355]: **POS-23355.** When Prisma ORM signs a database, it must record the storage hash and the profile hash of the contract there. *Applies to:* Every database that Prisma ORM signs. No signature records the execution hash. It is in a database only inside a contract that the contract store keeps, and nothing reads it there.
 [^POS-43362]: **POS-43362.** A migration that doesn't do what it promises must not change the signature: the signature may name a contract only if the schema satisfies it. *Applies to:* Every contract space, on every target, in every command that signs. The exception is the Prisma contract space, because introspection hides its tables. For a contract in the middle of a path, `db migrate` relies on the checks of the operations.
 [^POS-60521]: **POS-60521.** A schema must count as satisfying a contract if it has everything that the contract lists, and it may have more. *Applies to:* Every target, in every command that verifies or signs. The exception is a row-level security policy on PostgreSQL that the contract doesn't mention, on a table whose control policy is `managed` or `tolerated`. An object with the control policy `observed` may also be missing or differ. `db verify --strict` also reports what else the contract doesn't list.
 
@@ -295,15 +295,15 @@ A contract has up to three hashes, and each is computed from one section of the 
 | --- | --- | --- |
 | `street` in `Address` becomes `line1` | the *[storage hash](../glossary.md#storage-hash)*, of the section `storage`[^POS-60420] | a migration |
 | the application requires one more capability | the *[profile hash](../glossary.md#profile-hash)*, of the list of capabilities | the database is checked and signed again, with `db sign`[^POS-34207] |
-| the ids of orders are made with `uuid(7)` instead of `uuid()` | the *[execution hash](../glossary.md#execution-hash)*, of the section `execution` | nothing: no database records this hash, and nothing compares it[^POS-23355] |
+| the ids of orders are made with `uuid(7)` instead of `uuid()` | the *[execution hash](../glossary.md#execution-hash)*, of the section `execution` | nothing: no signature records this hash, and nothing compares it[^POS-23355] |
 | the relation `orders` is renamed to `purchases` | none, because no hash covers `domain`[^POS-62493] | nothing in the database, but code that uses `orders` has to change |
 
-[^POS-60420]: **POS-60420.** Whatever needs a migration must change the storage hash. *Applies to:* Every change of the section `storage`, such as another name for a field of a value object.
+[^POS-60420]: **POS-60420.** Every change of a contract that needs a migration must change the storage hash. *Applies to:* Every change of the section `storage`, such as another name for a field of a value object. A migration that changes only data has the same contract at both ends.
 [^POS-34207]: **POS-34207.** If only the list of capabilities that a contract requires has changed, `db sign` must record the hash of the new list in the signature, without a migration and without any DDL. *Applies to:* Every SQL database, after a check that it provides the capabilities.
 
 A migration names its `from`-contract and its `to`-contract by their storage hash.[^POS-89381] So the rules by which hashes are computed don't change within a major version, and this also binds families and targets that others build.[^POS-72825] Otherwise, after an upgrade, the hash of the shop's contract would match no signature and no migration any more, although nobody has changed a model.
 
-[^POS-89381]: **POS-89381.** A migration must name its `from`-contract and its `to`-contract by their storage hash. *Applies to:* Every migration.
+[^POS-89381]: **POS-89381.** A migration must name its `from`-contract and its `to`-contract by their storage hash. *Applies to:* Every migration. One from the empty contract has `null` as its `from`.
 [^POS-72825]: **POS-72825.** The rules by which the hashes of a contract are computed must not change within a major version. *Applies to:* Every contract, also in families and targets that others build. Otherwise a contract that nobody has changed would match no signature and no migration after an upgrade.
 
 ## TypeScript takes the types of queries from the contract, and Prisma ORM generates no client code
@@ -339,9 +339,9 @@ The commands for migrations, Studio and hosted services read only this file, als
 [^POS-26203]: **POS-26203.** Tools must read `contract.json` without running code of the application, also if the source is in TypeScript. *Applies to:* The commands for migrations, Studio and hosted services.
 [^POS-84006]: **POS-84006.** A contract must contain only data and no executable logic. *Applies to:* Every contract. *Why:* [From a source to the files](data-contract/emitting.md#code-in-a-typescript-source-may-only-build-plain-data)
 
-The file holds no records and no passwords, so it is safe to commit.[^POS-20160] The contract signature and the *[ledger](../glossary.md#ledger)*, the log of migrations in the database, hold no data of the application either.[^POS-20160]
+The file holds no records and no passwords, so it is safe to commit.[^POS-20160] The contract signature and the *[ledger](../glossary.md#ledger)*, the log of migrations in the database, hold no data of the application either, except values that an author wrote into an operation of a migration.[^POS-20160]
 
-[^POS-20160]: **POS-20160.** Neither `contract.json` nor the contract signature nor the ledger may hold data of the application, and `contract.json` must hold no passwords. *Applies to:* Every contract and every database.
+[^POS-20160]: **POS-20160.** Neither `contract.json` nor the contract signature nor the ledger may hold data of the application, and `contract.json` must hold no passwords. *Applies to:* Every contract and every database. The ledger does hold the operations that ran, with the values that their author wrote into them.
 
 The file says in which version of the format it is written, and Prisma ORM checks this before anything else.[^POS-23366] It refuses a file in a newer format, which it could misread, and says that a newer release has written it.[^POS-29807] A file that states no version is refused, too.[^POS-29807] Each release of Prisma 8 can read what any earlier one from 8.0.0 on has written ([ADR 331](../../architecture%20docs/adrs/ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)).[^POS-90446]
 
@@ -351,7 +351,7 @@ The file says in which version of the format it is written, and Prisma ORM check
 
 A contract that is stored with an old migration may break a rule that was added later. The team can still plan a migration from it, but no application can use it any more ([The contents of `contract.json`](data-contract/contract-json.md#prisma-orm-can-plan-a-migration-from-an-old-contract-even-if-no-application-can-use-it-any-more)).[^POS-24030]
 
-[^POS-24030]: **POS-24030.** Prisma ORM must be able to plan a migration from a stored contract that breaks a rule which was added later. *Applies to:* Contracts that an earlier release has written. Only their structure is checked. A client for a SQL database refuses such a contract, while one for MongoDB still runs a contract that 8.0.1 wrote. *Why:* [The contents of contract.json](data-contract/contract-json.md#prisma-orm-can-plan-a-migration-from-an-old-contract-even-if-no-application-can-use-it-any-more)
+[^POS-24030]: **POS-24030.** Prisma ORM must be able to plan a migration from a stored contract that breaks a rule which was added later. *Applies to:* Contracts that an earlier release from 8.0.0 on has written. Only their structure is checked. A client for a SQL database refuses such a contract, while one for MongoDB still runs a contract that 8.0.1 wrote. *Why:* [The contents of contract.json](data-contract/contract-json.md#prisma-orm-can-plan-a-migration-from-an-old-contract-even-if-no-application-can-use-it-any-more)
 
 <!-- recall:begin -->
 
