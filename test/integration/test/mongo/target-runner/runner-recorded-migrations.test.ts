@@ -513,6 +513,34 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       });
     });
 
+    it('stops before its first operation when the other run has applied a route that comes back to its start', async () => {
+      const away: MigrationOnDisk = {
+        name: '001_away',
+        from: START,
+        to: FIRST,
+        operations: [countRun('away')],
+      };
+      const back: MigrationOnDisk = {
+        name: '002_back',
+        from: FIRST,
+        to: START,
+        operations: [countRun('back', 'counted-back')],
+      };
+      await sign(START);
+      expect(outcome(await run([away, back], { destinationFields: [] }))).toBe('ok');
+
+      const late = await run([away, back], { destinationFields: [] });
+
+      expect({ outcome: outcome(late), completed: late.completed, ...(await state()) }).toEqual({
+        outcome: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        completed: [],
+        signature: START,
+        invariants: ['counted-back'],
+        ledger: ['001_away', '002_back'],
+        counts: { away: 1, back: 1 },
+      });
+    });
+
     it('says that a transform may have run twice when the other run records the same migration during it', async () => {
       await sign(START);
       let reads = 0;

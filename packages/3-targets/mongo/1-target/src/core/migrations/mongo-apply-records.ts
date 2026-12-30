@@ -107,15 +107,14 @@ function signatureChangedFailure(
 }
 
 /**
- * Refuses, before the first operation, a run that was planned from another contract than the one the signature records: another command may have applied migrations in between, and running them again could undo what a later one did. A plan states where it starts as its origin or, when it has none, as the start of its first migration, which is the empty contract for a database without a signature. A first migration that starts and ends at one contract is planned only for an invariant the signature lacks, so a signature that has them all shows that another command has applied it.
+ * Refuses, before the first operation, a run that was planned from another contract than the one the signature records: another command may have applied migrations in between, and running them again could undo what a later one did. A plan states where it starts as its origin or, when it has none, as the start of its first migration, which is the empty contract for a database without a signature. A route that comes back to the contract it starts from leaves the storage hash as it was. It is planned only for an invariant the signature lacks, so a signature that has all of them up to there shows that another command has applied it.
  */
 export function signatureNotAtPlanStart(
   signature: ContractSignatureRecord | null,
   plan: MigrationPlan,
   progress: Readonly<ApplyProgress>,
 ): MongoMigrationRunnerFailure | undefined {
-  const [first] = progress.migrations;
-  const edge = first?.edge;
+  const edge = progress.migrations[0]?.edge;
   const origin = plan.origin?.storageHash;
   if (origin === undefined && edge === undefined) return undefined;
   const expected = origin ?? ledgerOriginFromStored(edge?.from ?? null);
@@ -140,13 +139,18 @@ export function signatureNotAtPlanStart(
           : `Existing contract signature (${found}) does not match plan origin (${expected}).`,
     );
   }
-  if (first === undefined || edge === undefined || edge.from !== edge.to) return undefined;
-  const provided = invariantsOf([first], progress);
-  return provided.length > 0 && provided.every((id) => signature?.invariants.includes(id))
-    ? refusal(
-        `The contract signature already records what the first migration provides (${provided.join(', ')}).`,
-      )
-    : undefined;
+  if (edge === undefined) return undefined;
+  const start = ledgerOriginFromStored(edge.from);
+  for (const [index, migration] of progress.migrations.entries()) {
+    if (ledgerOriginFromStored(migration.edge?.to ?? null) !== start) continue;
+    const provided = invariantsOf(progress.migrations.slice(0, index + 1), progress);
+    if (provided.length > 0 && provided.every((id) => signature?.invariants.includes(id))) {
+      return refusal(
+        `The contract signature already records what the migrations of this run up to ${JSON.stringify(migration.edge?.dirName)} provide (${provided.join(', ')}).`,
+      );
+    }
+  }
+  return undefined;
 }
 
 /** What another command changed, when that is why the run stopped. */
