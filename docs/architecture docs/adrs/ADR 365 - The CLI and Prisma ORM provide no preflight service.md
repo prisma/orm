@@ -19,7 +19,7 @@ x-concerns:
 
 Neither the CLI nor Prisma ORM provides a preflight service.[^POS-43763] A preflight service evaluates a migration before it is deployed, to find out whether it would fail. It comes from the user's stack: a target, an extension package or another general extension mechanism provides it, as an optional capability ([ADR 207](ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md)).
 
-[^POS-43763]: **POS-43763.** Neither the command line nor Prisma ORM may provide a preflight service, which evaluates before a deploy whether an operation of a migration would fail. *Applies to:* Every target. A target or an extension may provide such a service as an optional capability, and Prisma ORM then hands the migration to it and shows the result. `db migrate --dry-run` is no preflight service: of the possible failures, it shows only what the run would refuse before its first operation.
+[^POS-43763]: **POS-43763.** Neither the command line nor Prisma ORM may provide a preflight service, which evaluates before a deploy whether an operation of a migration would fail. *Applies to:* Every target. A target or an extension may provide such a service as an optional capability, and Prisma ORM then hands the migration to it and shows the result. `db migrate --dry-run` is no preflight service: of the possible failures, it shows only what the run would refuse before its first operation, and not a capability that the server lacks.
 
 If the stack has this capability, Prisma ORM hands the migration to the service and shows the result.[^POS-26841] If not, it says so.[^POS-12984]
 
