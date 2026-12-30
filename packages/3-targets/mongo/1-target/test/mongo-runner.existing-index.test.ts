@@ -27,7 +27,7 @@ import {
   renameCollection,
 } from '../src/core/migrations/migration-factories';
 import { otherNameSteps } from '../src/core/migrations/mongo-index-steps';
-import { adviceOfSteps } from '../src/core/mongo-target-errors';
+import { adviceOfSteps, IF_UNCHECKED_MAY_REPEAT } from '../src/core/mongo-target-errors';
 import {
   ALL_POLICY,
   execute,
@@ -1091,9 +1091,32 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     },
   );
 
+  it('gives only its own steps, each with its condition once, after an unsigned start that changed the database', async () => {
+    const result = await runDirectories(
+      harnessWithOtherName(),
+      [[dropCollection('old'), createEmailIndex]],
+      { signed: false },
+    );
+
+    const { nextActions, fix } = result.assertNotOk();
+    const own = otherNameSteps({
+      source: 'appMigration',
+      found: 'users_email',
+      creates: 'email_1',
+      unique: false,
+      inContract: false,
+      wrongName: false,
+      droppedLater: false,
+      rerunOnlyIf: IF_UNCHECKED_MAY_REPEAT,
+    });
+    expect({ nextActions, fix }).toEqual(own);
+    expect(
+      own.nextActions.filter(({ label }) => label.startsWith(IF_UNCHECKED_MAY_REPEAT)),
+    ).toHaveLength(2);
+  });
+
   describe('after an operation of the migration that would run a second time', () => {
-    const noCheck =
-      'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm: ';
+    const noCheck = `${IF_UNCHECKED_MAY_REPEAT}: `;
     const anyCase = { locale: 'en', strength: 2 };
     const exact = createIndex('users', [{ field: 'email', direction: 1 }], {
       name: 'exact',

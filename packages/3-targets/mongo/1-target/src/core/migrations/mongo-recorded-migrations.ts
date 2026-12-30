@@ -72,6 +72,11 @@ function adviceAfter(first: NextAction, condition: string, steps: readonly NextA
   return adviceOfSteps([first, ...under(condition, steps)]);
 }
 
+/** Whether the failure is the refusal of an index, `mongo-index-steps.ts`: its steps name every way out, and each already has the condition that the operations without a check can run again. */
+function bringsEveryStep({ meta, nextActions }: MigrationRunnerFailure): boolean {
+  return nextActions !== undefined && meta['index'] !== undefined;
+}
+
 /** Whether the run began on a database without a signature, and has recorded a migration or changed the database since. `db sign` would then pass over the data changes that are left. */
 export function changedSinceUnsignedStart(progress: Readonly<ApplyProgress>): boolean {
   const { startedAt, recorded, operationsChangedDatabase } = progress;
@@ -116,6 +121,7 @@ export function unrecordedStop(
     return undefined;
   }
   const remedy = failure.nextActions ?? [];
+  const complete = bringsEveryStep(failure);
   if (progress.startedAt !== null) {
     const compare = `See with db verify how the database differs from the contract, ${FLAGS}`;
     return {
@@ -130,14 +136,18 @@ export function unrecordedStop(
         'If db migrate of Prisma 8.0.1 never stopped on this database',
         [
           ...remedy,
-          {
-            kind: 'user-choice',
-            label:
-              space === APP_SPACE_ID
-                ? `${compare}, change the database so that it fits the migration, and run the command again`
-                : `${compare}, change the database so that it fits the migration, which belongs to an extension, and run the command again`,
-          },
-          ...(space === APP_SPACE_ID ? goAroundSteps() : []),
+          ...(complete
+            ? []
+            : [
+                {
+                  kind: 'user-choice',
+                  label:
+                    space === APP_SPACE_ID
+                      ? `${compare}, change the database so that it fits the migration, and run the command again`
+                      : `${compare}, change the database so that it fits the migration, which belongs to an extension, and run the command again`,
+                },
+                ...(space === APP_SPACE_ID ? goAroundSteps() : []),
+              ]),
         ],
       ),
     };
@@ -165,7 +175,7 @@ export function unrecordedStop(
             : 'If it was set up another way than with db migrate, report it to whoever owns the database, because its change policy permits only migrations',
         },
         ...remedy,
-        ...(ofApplication ? goAroundSteps() : []),
+        ...(ofApplication && !complete ? goAroundSteps() : []),
       ],
     ),
   };
@@ -199,10 +209,14 @@ export function stopAfterUnsignedStart(
       recorded.length > 0
         ? undefined
         : 'The database has no contract signature yet, and this run has changed it. db sign compares only the schema, so it can record data changes that have not run.',
-    advice: adviceOfSteps([
-      ...(runsAgain ? under(IF_UNCHECKED_MAY_REPEAT, remedy) : remedy),
-      ...(space === APP_SPACE_ID ? goAroundSteps() : []),
-    ]),
+    advice: adviceOfSteps(
+      bringsEveryStep(failure)
+        ? remedy
+        : [
+            ...under(runsAgain ? IF_UNCHECKED_MAY_REPEAT : undefined, remedy),
+            ...(space === APP_SPACE_ID ? goAroundSteps() : []),
+          ],
+    ),
   };
 }
 
