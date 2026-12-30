@@ -65,7 +65,7 @@ export interface SqlTransactionOptions {
 
 export interface SqlConnection extends SqlQueryable {
   /**
-   * Begins a transaction on this connection's session. Until it commits or rolls back, a statement sent on this connection runs inside it.
+   * Begins a transaction on this connection's session. Until it commits or rolls back, a statement sent on this connection runs inside it. When `start` has `true` under `Symbol.for('@prisma/begin-with-first-statement')`, the driver may resolve before it has sent the `BEGIN`, and send it together with the first statement. If that `BEGIN` then fails, the statement rejects, and the transaction has `true` under `Symbol.for('@prisma/transaction-start-failed')`; the connection must then be destroyed.
    */
   beginTransaction(start?: SqlTransactionOptions): Promise<SqlTransaction>;
   /**

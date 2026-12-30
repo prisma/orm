@@ -99,26 +99,36 @@ export interface TransactionRuntime {
   onConnectionReleased(connection: SqlConnection, teardown: () => Promise<void>): void;
 }
 
+/** The key under which a driver transaction says that a `BEGIN` it held back for the first statement failed. It is a registered symbol, so that packages share it without exporting it, also when one is installed twice. */
+const transactionStartFailed = Symbol.for('@prisma/transaction-start-failed');
+
 class TransactionSettlement implements TransactionSettlementState {
   readonly logDroppedError: TransactionSettlementState['logDroppedError'];
   readonly abandon: TransactionSettlementState['abandon'];
   readonly #entry: StackEntry;
   readonly #isClosed: () => boolean;
+  readonly #driverTx: SqlTransaction;
 
   constructor(
     entry: StackEntry,
+    driverTx: SqlTransaction,
     transaction: Pick<TransactionSettlementState, 'logDroppedError' | 'abandon'> & {
       isClosed(): boolean;
     },
   ) {
     this.#entry = entry;
     this.#isClosed = transaction.isClosed;
+    this.#driverTx = driverTx;
     this.logDroppedError = transaction.logDroppedError;
     this.abandon = transaction.abandon;
   }
 
   get closed(): boolean {
     return this.#isClosed();
+  }
+
+  get startFailed(): boolean {
+    return Reflect.get(this.#driverTx, transactionStartFailed) === true;
   }
 
   get committed(): boolean {
@@ -175,7 +185,7 @@ abstract class TransactionBase
       startActivity: (clientActivity) => runtime.startActivity(this.route, clientActivity),
       planContentHash: (plan) => runtime.planContentHash(plan, activity),
     };
-    this[transactionSettlement] = new TransactionSettlement(entry, {
+    this[transactionSettlement] = new TransactionSettlement(entry, driverTx, {
       isClosed: () => this.isClosed,
       logDroppedError: (error) => this.logDroppedError(error),
       abandon: async () => {

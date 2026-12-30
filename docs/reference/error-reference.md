@@ -1930,7 +1930,7 @@ In a nested `tx.transaction()`, the same mistake makes PostgreSQL refuse to rele
 
 ### RUNTIME.TRANSACTION_ROLLBACK_FAILED
 
-Rolling back after callback failure itself failed; the connection is destroyed rather than returned to the pool. The callback error is the wrapper `cause`; payload `rollbackError` is the actual underlying rollback failure, unchanged. Destruction failures do not replace this error. The runtime refuses the rollback, and `rollbackError` is `RUNTIME.TRANSACTION_SUSPENDED`, when the callback throws while a call on the transaction that it did not await still has a savepoint open, such as an ORM write of several statements in `Promise.all` beside other work on `tx`; no `ROLLBACK` is sent, the connection is destroyed, and nothing the transaction wrote is kept. Await each call on `tx` before sending the next. With `Promise.allSettled` the callback waits for the write and the transaction can go on, but the other call still rejects with `RUNTIME.TRANSACTION_SUSPENDED` and its work is not done; check each result and send that work again after the write. Timeout skips rollback and destroys the connection directly.
+Rolling back after callback failure itself failed; the connection is destroyed rather than returned to the pool. The callback error is the wrapper `cause`; payload `rollbackError` is the actual underlying rollback failure, unchanged. Destruction failures do not replace this error. When the connection is lost during the first statement of a write for which the ORM opened the transaction itself, a PostgreSQL client that sent the `BEGIN` with that statement usually rejects with the `SqlConnectionError` instead, because the driver has no transaction to roll back. It still rejects with this code when the server had already confirmed the `BEGIN`. The runtime refuses the rollback, and `rollbackError` is `RUNTIME.TRANSACTION_SUSPENDED`, when the callback throws while a call on the transaction that it did not await still has a savepoint open, such as an ORM write of several statements in `Promise.all` beside other work on `tx`; no `ROLLBACK` is sent, the connection is destroyed, and nothing the transaction wrote is kept. Await each call on `tx` before sending the next. With `Promise.allSettled` the callback waits for the write and the transaction can go on, but the other call still rejects with `RUNTIME.TRANSACTION_SUSPENDED` and its work is not done; check each result and send that work again after the write. Timeout skips rollback and destroys the connection directly.
 
 ### RUNTIME.TRANSACTION_SUSPENDED
 
@@ -1997,6 +1997,18 @@ PostgreSQL answered a transaction's `COMMIT` with `ROLLBACK`, because an earlier
 This error's own `cause` is the normalized error of the first statement that failed, not of the later ones PostgreSQL refused because the transaction was already aborted (SQLSTATE `25P02`), nor of one that a rollback to a savepoint recovered from. It has no `cause` when the driver did not see the failure, for example because the statement was sent on the `pg` client directly.
 
 Let the statement's error reject the transaction callback, or, to continue after a statement that may fail, run it in a nested `tx.transaction()` and catch the error outside that call. The error's `fix` and message say the same. The connection can be used again.
+
+### DRIVER.TRANSACTION_START_UNCONFIRMED
+
+The PostgreSQL driver sent the `BEGIN` of a transaction together with its first statement, and the statement succeeded, but the answer to the `BEGIN` never came. Something between the client and the server, such as a connection pooler, dropped or changed it. The same error comes when `pg` reports the end of the two without an answer to the statement, as a later version of `pg` might if it sent them apart. The statement may have run outside a transaction, so what it wrote **may have been stored**, while the later statements of the write were not sent. Wait until the server has finished the statement, and check the data, before you run the work again. The driver closes the connection. Report which pooler stands in between, because the driver does not work correctly behind it; when the message says that `pg` reported the end, report your version of `pg` as well. Until that is fixed, make the driver send the `BEGIN` by itself, by giving every `pg` client a `query()` of its own:
+
+```ts
+const pool = new pg.Pool({ connectionString });
+pool.on('connect', (client) => {
+  client.query = client.query.bind(client);
+});
+const db = postgres({ contract, pg: pool });
+```
 
 ## MIGRATION
 

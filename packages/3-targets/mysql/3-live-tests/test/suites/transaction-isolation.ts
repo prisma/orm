@@ -7,6 +7,12 @@ import type { LiveContract } from '#live-types';
 import { exampleDatabase, withSeededDatabase } from '../live-database';
 import type { LiveServer } from '../live-server';
 
+/** The options of a transaction the ORM opens for its own write. */
+const ormStart = {
+  isolationLevel: 'ReadCommitted',
+  [Symbol.for('@prisma/begin-with-first-statement')]: true,
+};
+
 function observeStarts(server: LiveServer, failure?: Error) {
   let pendingFailure = failure;
   const starts: (SqlTransactionOptions | undefined)[] = [];
@@ -69,7 +75,7 @@ export function describeTransactionIsolation(server: LiveServer): void {
               role: 'USER',
             }),
           ).toEqual({ id: 10, email: 'implicit@example.com', role: 'USER' });
-          expect(observed.starts).toEqual([{ isolationLevel: 'ReadCommitted' }]);
+          expect(observed.starts).toEqual([ormStart]);
           expect(
             await db.transaction(
               async (tx) =>
@@ -81,10 +87,7 @@ export function describeTransactionIsolation(server: LiveServer): void {
               { timeout: null },
             ),
           ).toEqual({ id: 11, email: 'explicit@example.com', role: 'ADMIN' });
-          expect(observed.starts).toEqual([
-            { isolationLevel: 'ReadCommitted' },
-            { isolationLevel: 'Serializable' },
-          ]);
+          expect(observed.starts).toEqual([ormStart, { isolationLevel: 'Serializable' }]);
           const held = await db.runtime().connection();
           try {
             const manual = await held.transaction();
@@ -93,7 +96,7 @@ export function describeTransactionIsolation(server: LiveServer): void {
             await held.release();
           }
           expect(observed.starts).toEqual([
-            { isolationLevel: 'ReadCommitted' },
+            ormStart,
             { isolationLevel: 'Serializable' },
             undefined,
           ]);
@@ -115,10 +118,10 @@ export function describeTransactionIsolation(server: LiveServer): void {
             await pinned.release();
           }
           expect(observed.starts).toEqual([
-            { isolationLevel: 'ReadCommitted' },
+            ormStart,
             { isolationLevel: 'Serializable' },
             undefined,
-            { isolationLevel: 'ReadCommitted' },
+            ormStart,
           ]);
         } finally {
           observed.restore();

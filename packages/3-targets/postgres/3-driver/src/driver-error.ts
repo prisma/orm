@@ -8,7 +8,8 @@ export interface DriverRuntimeError extends Error {
     | 'DRIVER.PREPARE_FAILED'
     | 'DRIVER.QUERY_TIMEOUT'
     | 'DRIVER.CURSOR_NOT_RETURNED'
-    | 'DRIVER.TRANSACTION_ROLLED_BACK';
+    | 'DRIVER.TRANSACTION_ROLLED_BACK'
+    | 'DRIVER.TRANSACTION_START_UNCONFIRMED';
   readonly category: 'DRIVER';
   readonly severity: 'error';
   readonly why?: string;

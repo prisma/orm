@@ -16,7 +16,6 @@ import type {
 import { validatePostgresIsolationLevel } from '@internal/target-postgres/transaction-isolation';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import type { NextAction } from '@internal/utils/structured-error';
 import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import type {
   Client,
@@ -31,13 +30,10 @@ import Cursor from 'pg-cursor';
 import { callbackToPromise } from './callback-to-promise';
 import {
   CHECK_WHAT_THE_STATEMENT_STORED,
-  CHECK_WHAT_THE_TRANSACTION_STORED,
   CREATE_A_NEW_CLIENT,
   type DriverRuntimeError,
   describeQueryTimeout,
   driverError,
-  notConnectedError,
-  TAKE_ANOTHER_CONNECTION,
 } from './driver-error';
 import { closeHalfReadQueries, HalfReadQuery, isTransactionClosedError } from './half-read-queries';
 import { livenessCheckLimits, type PoolLastUse, poolLastUse } from './liveness-check';
@@ -58,6 +54,22 @@ import {
   readsBinary,
   watchClientLoss,
 } from './pg-client-state';
+import {
+  assertClientUsable,
+  canHoldBegin,
+  clientRefusedError,
+  forgetHeldBegin,
+  type HeldBegin,
+  holdBegin,
+  isUnsafe,
+  mustBeClosed,
+  rollBackWithoutWaiting,
+  sendAlone,
+  sendBegin,
+  sendCursor,
+  sendStatement,
+  sendTransactionStatement,
+} from './send-statement';
 import { serverTextTypes } from './server-text-types';
 import { createPgPool, SessionSettingsGuard } from './session-settings';
 import { timedStatement } from './timed-statement';
@@ -110,6 +122,13 @@ interface PostgresDriverOptions {
    * transaction mode).
    */
   readonly preparedStatements?: boolean | undefined;
+  /**
+   * Sends the `BEGIN` of a transaction in one message with its first statement, when the caller of
+   * `beginTransaction()` asks for it, as the ORM does for a write of several statements. It saves a
+   * round trip. Default `false`: leave it off behind a connection pooler that has not been tried
+   * with it.
+   */
+  readonly beginWithFirstStatement?: boolean | undefined;
   /** The session settings the stack's target declares, which the driver ensures on every connection it uses. */
   readonly sessionSettings?: SessionSettings | undefined;
 }
@@ -117,7 +136,6 @@ interface PostgresDriverOptions {
 export type PostgresDriverCreateOptions = Omit<PostgresDriverOptions, 'connect'>;
 
 const DEFAULT_BATCH_SIZE = 100;
-const LONGEST_TIMER_MILLIS = 2 ** 31 - 1;
 const DEFAULT_PREPARED_STATEMENTS = true;
 
 type CursorOptions =
@@ -139,6 +157,7 @@ function createHandleAllocator(): HandleAllocator {
 
 type ConnectionOptions = CursorOptions & {
   readonly preparedStatementsEnabled: boolean;
+  readonly beginWithFirstStatement: boolean;
   readonly handleAllocator: HandleAllocator;
 };
 
@@ -152,6 +171,7 @@ function buildConnectionOptions(options: PostgresDriverOptions): ConnectionOptio
   return {
     ...cursorOptions,
     preparedStatementsEnabled: options.preparedStatements ?? DEFAULT_PREPARED_STATEMENTS,
+    beginWithFirstStatement: options.beginWithFirstStatement ?? false,
     handleAllocator: createHandleAllocator(),
   };
 }
@@ -239,51 +259,10 @@ function normalizeStatementError(client: ClientBase, error: unknown): Error {
   return normalized;
 }
 
-/** Clients on which the server may hold a transaction open that nobody will end, because the wait for a `BEGIN`, `COMMIT`, `ROLLBACK` or `ROLLBACK TO SAVEPOINT` ended without an answer, as when `query_timeout` passes, or because the server refused the `ROLLBACK`, as when a late cancel hits it. pg may not even have sent it: it drops a statement that times out while an earlier one still runs. A write on such a client would be reported as done and never be stored, so the client takes no more statements and is closed instead of released. */
-const mayHoldTransaction = new WeakSet<ClientBase>();
-
-/** Sends a statement that starts or ends a transaction. The caller holds the client's query lock, so a statement that waits for the lock already finds the client marked. */
-async function sendTransactionStatement(client: ClientBase, sql: string): Promise<PgQueryResult> {
-  try {
-    return await client.query(sql);
-  } catch (error) {
-    const refused = isPostgresError(error) && sql !== 'ROLLBACK';
-    // A client that a driver gave up can still be connected, when the application supplied it.
-    if (!refused && !hasEndedOrBroken(client)) mayHoldTransaction.add(client);
-    throw error;
-  }
-}
-
 function unansweredTransactionClosure(): SqlConnectionError {
   return new SqlConnectionError(
     'The Postgres driver closed a connection on which a transaction may still be open: the server did not confirm its start or its end.',
   );
-}
-
-/** Says why no statement can be sent on a client, and what to do instead, with `next` as the last step. */
-function clientRefusedError(
-  client: ClientBase,
-  message: string,
-  next: NextAction,
-): DriverRuntimeError {
-  return mayHoldTransaction.has(client)
-    ? notConnectedError(
-        message,
-        'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open. If it was a COMMIT that got no answer, its work may be stored.',
-        [CHECK_WHAT_THE_TRANSACTION_STORED, next],
-      )
-    : notConnectedError(message, 'The connection was lost, closed or given up by a driver.', [
-        next,
-      ]);
-}
-
-function assertClientUsable(client: ClientBase): void {
-  if (hasLostConnection(client) || mayHoldTransaction.has(client))
-    throw clientRefusedError(
-      client,
-      'Postgres connection is no longer usable.',
-      TAKE_ANOTHER_CONNECTION,
-    );
 }
 
 async function closeClientStreams(client: ClientBase): Promise<void> {
@@ -484,7 +463,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       const releaseLock = await acquireClientQueryLock(client);
       try {
         assertClientUsable(client);
-        const result = await client.query({
+        const result = await sendStatement(client, {
           name,
           text: request.sql,
           values: blindCast<
@@ -618,9 +597,9 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       const releaseLock = await acquireClientQueryLock(client);
       try {
         assertClientUsable(client);
-        const result = await client
-          .query(text, request.params === undefined ? undefined : [...request.params])
-          .catch(rethrowStatementError(client));
+        const statement =
+          request.params === undefined ? { text } : { text, values: [...request.params] };
+        const result = await sendAlone(client, statement).catch(rethrowStatementError(client));
         firstFailureSinceLastSuccess.delete(client);
         return {
           rows: blindCast<ReadonlyArray<Record<string, unknown>>, 'pg does not type query rows'>(
@@ -666,7 +645,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     // The caller (runQuery) already holds the per-client query lock for the
     // whole stream span, so the BEGIN…COMMIT wrap cannot interleave with any
     // other query on this client.
-    await sendTransactionStatement(client, 'BEGIN');
+    await sendBegin(client, 'BEGIN');
     let streamFailed = false;
     try {
       yield* this.executeWithCursor(client, request.sql, request.params, cursorBatchSize, name);
@@ -721,8 +700,9 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     query.on('error', (error: unknown) => {
       failure ??= { error };
     });
+    const sent = await sendCursor(client, Object.assign(query, config));
     // Awaited, because what wraps `query()` may answer with a promise of the cursor.
-    const cursor: unknown = await client.query(Object.assign(query, config));
+    const cursor: unknown = await sent.answer;
     if (!isOpenCursor(cursor)) {
       if (hasRows(cursor)) {
         const all = [...cursor.rows];
@@ -785,7 +765,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     const releaseLock = await acquireClientQueryLock(client);
     try {
       assertClientUsable(client);
-      const result = await client.query(config);
+      const result = await sendStatement(client, config);
       clearFailureUnlessEmptyStatement(client, result);
       if (Array.isArray(result)) throw multipleStatementsError(result.length);
       return result;
@@ -831,6 +811,16 @@ interface SharedTransactionState {
   unfinishedOnServer: boolean;
 }
 
+/** The key of the option by which the ORM asks `beginTransaction()` to hold the `BEGIN` back. It is a registered symbol, so that packages share it without exporting it, also when one is installed twice. */
+const beginWithFirstStatement = Symbol.for('@prisma/begin-with-first-statement');
+
+/** The key under which a driver transaction tells the runtime that its held `BEGIN` failed. */
+const transactionStartFailed = Symbol.for('@prisma/transaction-start-failed');
+
+function asksForHeldBegin(start: SqlTransactionOptions | undefined): boolean {
+  return start !== undefined && Reflect.get(start, beginWithFirstStatement) === true;
+}
+
 class PostgresConnectionImpl extends PostgresHeldQueryable implements SqlConnection {
   #onRelease: (() => void) | undefined;
   #onDestroy: ((reason: unknown) => Promise<void> | void) | undefined;
@@ -864,15 +854,26 @@ class PostgresConnectionImpl extends PostgresHeldQueryable implements SqlConnect
       start?.isolationLevel !== undefined
         ? statements[validatePostgresIsolationLevel(start.isolationLevel)]
         : 'BEGIN';
+    let heldBegin: HeldBegin | undefined;
     const releaseLock = await acquireClientQueryLock(this.client);
     try {
       assertClientUsable(this.client);
-      this.#txState.unfinishedOnServer = true;
-      try {
-        await sendTransactionStatement(this.client, sql);
-      } catch (error) {
-        if (isPostgresError(error)) this.#txState.unfinishedOnServer = false;
-        throw normalizeErrorForCaller(this.client, error);
+      if (
+        this.options.beginWithFirstStatement &&
+        asksForHeldBegin(start) &&
+        canHoldBegin(this.client)
+      ) {
+        heldBegin = holdBegin(this.client, sql, () => {
+          this.#txState.unfinishedOnServer = true;
+        });
+      } else {
+        this.#txState.unfinishedOnServer = true;
+        try {
+          await sendBegin(this.client, sql);
+        } catch (error) {
+          if (isPostgresError(error)) this.#txState.unfinishedOnServer = false;
+          throw normalizeErrorForCaller(this.client, error);
+        }
       }
       firstFailureSinceLastSuccess.delete(this.client);
     } finally {
@@ -888,12 +889,14 @@ class PostgresConnectionImpl extends PostgresHeldQueryable implements SqlConnect
       () => {
         this.#txState.unfinishedOnServer = false;
       },
+      heldBegin,
     );
   }
 
   async release(): Promise<void> {
     const conn = this.client;
-    if (mayHoldTransaction.has(conn)) {
+    forgetHeldBegin(conn);
+    if (mustBeClosed(conn)) {
       return this.destroy(unansweredTransactionClosure());
     }
     if ('release' in conn) {
@@ -912,6 +915,7 @@ class PostgresConnectionImpl extends PostgresHeldQueryable implements SqlConnect
     this.#onRelease = undefined;
 
     const conn = this.client;
+    forgetHeldBegin(conn);
     markClientAbandoned(conn);
     void closeClientStreams(conn).catch(() => undefined);
     if ('release' in conn) {
@@ -937,19 +941,35 @@ class PostgresConnectionImpl extends PostgresHeldQueryable implements SqlConnect
 class PostgresTransactionImpl extends PostgresHeldQueryable implements SqlTransaction {
   #onSettled: (() => void) | undefined;
   readonly #onEnded: () => void;
+  readonly #heldBegin: HeldBegin | undefined;
 
   constructor(
     connection: PoolClient | Client,
     options: ConnectionOptions,
     onSettled: () => void,
     onEnded: () => void,
+    heldBegin: HeldBegin | undefined,
   ) {
     super(connection, options);
     this.#onSettled = onSettled;
     this.#onEnded = onEnded;
+    this.#heldBegin = heldBegin;
   }
 
   protected override inExplicitTransaction(): boolean {
+    return true;
+  }
+
+  /** Whether the transaction did not start although `beginTransaction()` returned it, because its `BEGIN` was held back and then failed. The connection must be destroyed. */
+  get [transactionStartFailed](): boolean {
+    const state = this.#heldBegin?.state;
+    return state === 'failed' || (state === 'held' && hasLostConnection(this.client));
+  }
+
+  /** A transaction whose `BEGIN` was never sent ends without a word to the server. */
+  #endUnsent(): boolean {
+    if (this.#heldBegin?.state !== 'held') return false;
+    forgetHeldBegin(this.client);
     return true;
   }
 
@@ -968,6 +988,7 @@ class PostgresTransactionImpl extends PostgresHeldQueryable implements SqlTransa
     await endTransactionOn(
       this.client,
       async () => {
+        if (this.#endUnsent()) return this.#onEnded();
         const result = await sendTransactionStatement(this.client, 'COMMIT').catch(
           rethrowClientError(this.client),
         );
@@ -984,6 +1005,7 @@ class PostgresTransactionImpl extends PostgresHeldQueryable implements SqlTransa
     await endTransactionOn(
       this.client,
       async () => {
+        if (this.#endUnsent()) return this.#onEnded();
         await sendTransactionStatement(this.client, 'ROLLBACK').catch(
           rethrowClientError(this.client),
         );
@@ -1031,7 +1053,7 @@ class PostgresSavepointImpl extends PostgresHeldQueryable implements SqlTransact
 async function sendSavepointStatement(
   connection: PoolClient | Client,
   sql: string,
-  send = (client: ClientBase, statement: string) => client.query(statement),
+  send: typeof sendTransactionStatement = sendAlone,
 ): Promise<void> {
   await send(connection, sql).catch(rethrowStatementError(connection));
   firstFailureSinceLastSuccess.delete(connection);
@@ -1185,7 +1207,7 @@ class PostgresPoolDriverImpl
   }
 
   async releaseClient(client: PoolClient): Promise<void> {
-    if (mayHoldTransaction.has(client)) evictClient(client, unansweredTransactionClosure());
+    if (isUnsafe(client)) evictClient(client, unansweredTransactionClosure());
     else client.release();
   }
 }
@@ -1305,12 +1327,9 @@ class PostgresDirectDriverImpl
   async #giveUpSuppliedClient(): Promise<void> {
     markClientAbandoned(this.directClient);
     await closeClientStreams(this.directClient).catch(() => undefined);
-    if (!this.#txState.unfinishedOnServer && !mayHoldTransaction.has(this.directClient)) return;
+    if (!this.#txState.unfinishedOnServer && !isUnsafe(this.directClient)) return;
     // Not awaited, and without a time limit: pg sends it before anything the application sends on its client from now on, however long the server takes, and drops a statement that times out before it is sent.
-    const rollBack = async () => {
-      await this.directClient.query(timedStatement({ text: 'ROLLBACK' }, LONGEST_TIMER_MILLIS));
-    };
-    void rollBack().catch(() => undefined);
+    rollBackWithoutWaiting(this.directClient);
   }
 
   // A pg.Client cannot be reused after its connection dies or a connect fails, so the driver
@@ -1357,7 +1376,7 @@ class PostgresDirectDriverImpl
 
   // The one client cannot be replaced, so the driver closes with it, as after a failed rollback.
   async releaseClient(client: Client): Promise<void> {
-    if (mayHoldTransaction.has(client)) {
+    if (isUnsafe(client)) {
       await this.#closeWhileHoldingLease({ waitForStatement: false }).catch(() => undefined);
     }
   }
@@ -1366,10 +1385,14 @@ class PostgresDirectDriverImpl
 export function createBoundDriverFromBinding(
   binding: PostgresBinding,
   cursorOpts: PostgresDriverCreateOptions['cursor'],
-  extraOpts?: Pick<PostgresDriverCreateOptions, 'preparedStatements' | 'sessionSettings'>,
+  extraOpts?: Pick<
+    PostgresDriverCreateOptions,
+    'preparedStatements' | 'sessionSettings' | 'beginWithFirstStatement'
+  >,
 ): SqlDriver<PostgresBinding> {
   const preparedStatements = extraOpts?.preparedStatements;
   const sessionSettings = extraOpts?.sessionSettings;
+  const beginWithFirstStatement = extraOpts?.beginWithFirstStatement;
   switch (binding.kind) {
     case 'url': {
       const pool = suppressIdleConnectionErrors(
@@ -1386,6 +1409,7 @@ export function createBoundDriverFromBinding(
         connect: { pool, ownedByDriver: true },
         cursor: cursorOpts,
         preparedStatements,
+        beginWithFirstStatement,
         sessionSettings,
       });
     }
@@ -1397,6 +1421,7 @@ export function createBoundDriverFromBinding(
         },
         cursor: cursorOpts,
         preparedStatements,
+        beginWithFirstStatement,
         sessionSettings,
       });
     case 'pgClient':
@@ -1414,6 +1439,7 @@ export function createBoundDriverFromBinding(
         },
         cursor: cursorOpts,
         preparedStatements,
+        beginWithFirstStatement,
         sessionSettings,
       });
   }
@@ -1452,7 +1478,7 @@ async function sendLivenessCheck(
   const releaseLock = await acquireClientQueryLock(client);
   try {
     if (settingsDue) await guard.ensure(client, timeLimitMillis);
-    else await client.query(timedStatement({ text: '' }, timeLimitMillis));
+    else await sendAlone(client, timedStatement({ text: '' }, timeLimitMillis));
   } finally {
     releaseLock();
   }

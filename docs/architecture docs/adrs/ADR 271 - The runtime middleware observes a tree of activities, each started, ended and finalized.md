@@ -54,6 +54,8 @@ sequenceDiagram
     M->>M: invalidate keys
 ```
 
+The arrow for `BEGIN` shows when the runtime asks the driver to begin. On PostgreSQL, the driver may send it later, together with the first statement. [ADR 363](ADR%20363%20-%20A%20driver%20may%20send%20BEGIN%20together%20with%20the%20first%20statement%2C%20and%20COMMIT%20goes%20by%20itself.md) says what middleware then sees.
+
 The runtime's middleware sees a tree. An **activity** is one act by an actor: a statement a client sent, a transaction a client or the user opened, an ORM call the user made. An activity may have a parent, to any depth. The runtime hosts the tree and fires the hooks; it starts no activity on its own. Nobody declares the tree up front: it grows as the code runs, because `db.transaction(fn)` runs user code and an ORM call's later statements depend on earlier results, such as an `UPDATE` sent only when the `SELECT` before it found a row.
 
 The runtime defines two kinds of activity:
