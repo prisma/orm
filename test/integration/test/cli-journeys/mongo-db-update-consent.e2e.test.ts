@@ -184,6 +184,32 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
     expect(await client.db(dbName).collection('events').countDocuments()).toBe(1);
   });
 
+  it('says on db init to give the collection another name when a view has it, and changes nothing', async () => {
+    const dbName = 'mongo_init_view_journey';
+    const connectionString = withDatabase(replSet.getUri(), dbName);
+    await client.db(dbName).createCollection('events', { viewOn: 'source', pipeline: [] });
+    const ctx = setupPslProject(connectionString);
+    created.add(ctx.testDir);
+    expect((await runContractEmit(ctx)).exitCode).toBe(0);
+
+    const init = await runDbInit(ctx, ['--no-interactive', '--json']);
+
+    expect(engineError(init)).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      why: expect.stringContaining('A view has the name events'),
+      nextActions: [
+        {
+          kind: 'edit-file',
+          label: expect.stringContaining('giving the index or the collection another name'),
+        },
+        { kind: 'run-command', command: 'prisma-test contract emit' },
+        { kind: 'run-command', command: 'prisma-test db init' },
+      ],
+    });
+    const [view] = await client.db(dbName).listCollections({ name: 'events' }).toArray();
+    expect(view).toMatchObject({ type: 'view' });
+  });
+
   it('adds the validator with db update to a collection made by hand that holds documents', async () => {
     const dbName = 'mongo_update_adds_validator_journey';
     const connectionString = withDatabase(replSet.getUri(), dbName);

@@ -148,7 +148,7 @@ model User {
             {
               kind: 'edit-file',
               label:
-                'The database already has something that a change for this contract would collide with, such as an index of the same name. Change the contract source so that nothing collides, such as by giving the index another name',
+                'The database already has something that a change for this contract would collide with, such as an index of the same name. Change the contract source so that nothing collides, such as by giving the index or the collection another name',
             },
             { command: 'prisma-test contract infer --output database-contract.psl' },
             {

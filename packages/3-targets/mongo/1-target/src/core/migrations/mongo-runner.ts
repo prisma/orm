@@ -701,6 +701,9 @@ function withOptions(options: object): string {
     : `with the options ${mongoshText(options)}`;
 }
 
+/** The end of a step after which the same command runs again. It names no flags, since one left out, such as `--to`, would take the run elsewhere. */
+const RUN_AGAIN = 'run the command again with all the flags you gave it';
+
 /** What `listCollections` says of a name that a create finds taken. */
 interface ListedCollection {
   readonly isView: boolean;
@@ -711,6 +714,7 @@ interface ListedCollection {
 function plannedCreateRefusal(
   op: MongoMigrationPlanOperation,
   name: string,
+  failed: MongoMigrationCheck,
   isView: boolean,
   before: Ran,
 ): MongoMigrationRunnerResult {
@@ -718,13 +722,11 @@ function plannedCreateRefusal(
   if (isView) {
     return runnerFailure('MIGRATION.PRECHECK_FAILED', summary, {
       why: `A view has the name ${name}, so MongoDB cannot create a collection of that name. Prisma does not read views, so this command planned the creation.`,
-      meta: { operationId: op.id },
+      meta: { operationId: op.id, failedCheck: failedCheckOf(op.id, 'precheck', failed) },
       ...adviceOfSteps([
         edit(`Map the model stored in ${name} to another collection name in the contract source`),
         emitContract('After you mapped the model to another collection name'),
-        choice(
-          `Once the contract with the other collection name is emitted, run the command again, ${FLAGS}`,
-        ),
+        choice(`Once the contract with the other collection name is emitted, ${RUN_AGAIN}`),
       ]),
     });
   }
@@ -732,7 +734,9 @@ function plannedCreateRefusal(
     why: `This command planned to create collection ${name}, because the database had none when it was read. Another program has created it since. ${rerunText('Run the command again, which plans from what the database has now', before)} If it stops here again, map the model to another collection name in the contract source, and run contract emit first.`,
     meta: { reason: 'collectionExists', operationId: op.id },
     ...adviceOfSteps([
-      choice(`Run the command again, which plans from what the database has now, ${FLAGS}`),
+      choice(
+        'Run the command again with all the flags you gave it, which plans from what the database has now',
+      ),
     ]),
   });
 }
@@ -754,7 +758,7 @@ async function createTargetExistsRefusal(
   const name = create.collection;
   const source = sourceOf(migration);
   const found = await inPlace(name);
-  if (source === 'contract') return plannedCreateRefusal(op, name, found.isView, before);
+  if (source === 'contract') return plannedCreateRefusal(op, name, failed, found.isView, before);
   const options = createOptionsText(create, source);
   const drop = rerunText(
     `If ${name} holds nothing you need, drop it, then run the command again`,
@@ -1774,11 +1778,13 @@ function indexBuildFailure(
   const duplicate = /dup key: (\{.*\})/.exec(reason)?.[1];
   const index = command.name ?? defaultMongoIndexName(command.keys);
   const lacking = nullKeyFields(error);
+  const fields = command.keys.map(({ field }) => field);
+  const values = `${fields.length === 1 ? 'value' : 'combination of values'} of ${quotedList(fields)}`;
   const why = [
     lacking.length === 0
       ? 'A document without the field counts as holding null.'
       : `The documents that collide lack ${quotedList(lacking)} or hold null in ${lacking.length === 1 ? 'it' : 'them'}, and a document without the field counts as holding null.`,
-    'MongoDB can build the index only when each document has its own value of the indexed fields.',
+    `MongoDB can build the index only when each document has its own ${values}.`,
     rerunText('After a change, run the command again', before),
   ].join(' ');
   return runnerFailure(
@@ -1795,10 +1801,10 @@ function indexBuildFailure(
       },
       ...adviceOfSteps([
         choice(
-          `Give each document in collection ${command.collection} its own value of ${quotedList(command.keys.map(({ field }) => field))}, or remove the duplicates`,
+          `Give each document in collection ${command.collection} its own ${values}, or remove the duplicates`,
         ),
         choice(
-          `Once no two documents in collection ${command.collection} hold the same value of ${quotedList(command.keys.map(({ field }) => field))}, run the command again, ${FLAGS}`,
+          `Once no two documents in collection ${command.collection} hold the same ${values}, ${RUN_AGAIN}`,
         ),
       ]),
     },

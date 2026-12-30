@@ -26,8 +26,7 @@ import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
 const CONTRACT = (code: string) =>
   `// use prisma-8\n\nmodel Item {\n  id   ObjectId @id @map("_id")\n  code String? ${code}\n\n  @@map("items")\n}\n`;
 
-const NEEDS =
-  'MongoDB can build the index only when each document has its own value of the indexed fields.';
+const NEEDS = 'MongoDB can build the index only when each document has its own value of "code".';
 
 function expectSuccess(run: EngineCommandResult, what: string): void {
   expect(run.exitCode, `${what}: ${run.stdout}\n${run.stderr}`).toBe(0);
@@ -154,7 +153,7 @@ describe('Journey: a unique index that the documents of a MongoDB collection do 
           {
             kind: 'user-choice',
             label:
-              'Once no two documents in collection items hold the same value of "code", run the command again, with the same --db and --config as this command',
+              'Once no two documents in collection items hold the same value of "code", run the command again with all the flags you gave it',
           },
         ]);
       }

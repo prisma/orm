@@ -11,16 +11,22 @@ describe('MongoMigrationRunner, a new unique field on a collection with document
     storageHash: string,
     fields: readonly string[],
     required: readonly string[],
-    sharedWith: Record<string, { collection: string; fields: string[] }> = {},
+    indexed: readonly string[] = ['code'],
   ) => {
     const schema = closedSchema(fields);
     return contract(
       storageHash,
-      { User: { collection: 'users', fields: ['_id', ...fields] }, ...sharedWith },
+      { User: { collection: 'users', fields: ['_id', ...fields] } },
       {
         users: new MongoCollection({
           indexes: fields.includes('code')
-            ? [{ name: 'code_1', keys: [{ field: 'code', direction: 1 as const }], unique: true }]
+            ? [
+                {
+                  name: indexed.map((field) => `${field}_1`).join('_'),
+                  keys: indexed.map((field) => ({ field, direction: 1 as const })),
+                  unique: true,
+                },
+              ]
             : [],
           validator: {
             jsonSchema: { ...schema, required: ['_id', ...required] },
@@ -61,8 +67,32 @@ describe('MongoMigrationRunner, a new unique field on a collection with document
         code: 'MIGRATION.EXECUTION_FAILED',
         message:
           'Operation index.users.create(code_1) failed: the unique index code_1 cannot be built, because two documents in collection users hold the same value { code: null }',
-        why: 'The documents that collide lack "code" or hold null in it, and a document without the field counts as holding null. MongoDB can build the index only when each document has its own value of the indexed fields. After a change, run the command again; operations that already ran are skipped. The failed apply changed nothing.',
+        why: 'The documents that collide lack "code" or hold null in it, and a document without the field counts as holding null. MongoDB can build the index only when each document has its own value of "code". After a change, run the command again; operations that already ran are skipped. The failed apply changed nothing.',
       });
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'asks for a combination of values when the unique index has several fields',
+    async () => {
+      await twoUsers();
+
+      const { result } = await live.planAndRun(
+        users('from', ['email'], ['email']),
+        users('to', ['email', 'code', 'area'], ['email'], ['code', 'area']),
+        [],
+        [mongoTargetDescriptor],
+      );
+
+      if (result.ok) throw new Error('Expected the index build to fail');
+      expect(result.failure.why).toContain(
+        'only when each document has its own combination of values of "code" and "area".',
+      );
+      expect(result.failure.nextActions?.map(({ label }) => label)).toEqual([
+        'Give each document in collection users its own combination of values of "code" and "area", or remove the duplicates',
+        'Once no two documents in collection users hold the same combination of values of "code" and "area", run the command again with all the flags you gave it',
+      ]);
     },
     timeouts.spinUpMongoMemoryServer,
   );

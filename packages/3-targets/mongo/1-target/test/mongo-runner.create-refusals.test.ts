@@ -142,8 +142,6 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     ]);
   });
 
-  const FLAGS = 'with the same --db and --config as this command';
-
   it('gives a step to run again when another program created the collection, with no word on the signature', async () => {
     const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [
@@ -155,7 +153,8 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     expect(failure.nextActions).toEqual([
       {
         kind: 'user-choice',
-        label: `Run the command again, which plans from what the database has now, ${FLAGS}`,
+        label:
+          'Run the command again with all the flags you gave it, which plans from what the database has now',
       },
     ]);
     expect(failure.why).not.toMatch(/signature|recorded/);
@@ -181,10 +180,14 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
         { kind: 'run-command', command: '{bin} contract emit' },
         {
           kind: 'user-choice',
-          label: `Once the contract with the other collection name is emitted, run the command again, ${FLAGS}`,
+          label:
+            'Once the contract with the other collection name is emitted, run the command again with all the flags you gave it',
         },
       ],
-      meta: { operationId: 'collection.orders.create' },
+      meta: {
+        operationId: 'collection.orders.create',
+        failedCheck: { operationId: 'collection.orders.create', phase: 'precheck' },
+      },
     });
     expect(failure.meta).not.toHaveProperty('reason');
   });
