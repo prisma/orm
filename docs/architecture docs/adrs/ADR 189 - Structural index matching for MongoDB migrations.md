@@ -57,7 +57,7 @@ function buildIndexLookupKey(index: MongoSchemaIndex): string {
 }
 ```
 
-Object-valued options (`partialFilterExpression`, `wildcardProjection`, `collation`, `weights`) use `canonicalize()` — a key-order-independent serialization — so that `{ locale: 'en', strength: 2 }` and `{ strength: 2, locale: 'en' }` produce the same lookup key.
+Object-valued options (`partialFilterExpression`, `wildcardProjection`, `collation`, `weights`) use `canonicalize()` — a key-order-independent serialization — so that `{ locale: 'en', strength: 2 }` and `{ strength: 2, locale: 'en' }` produce the same lookup key. This also holds inside a document that a filter compares with, although MongoDB tells two such filters apart: the contract is written with its keys sorted, so it can't hold that order ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#checks)).
 
 Two indexes that produce the same lookup key are the same index. For example:
 
