@@ -17,7 +17,7 @@ import {
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
-import { MongoServerError } from 'mongodb';
+import { MongoNetworkError, MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
   createIndex,
@@ -388,6 +388,71 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       cause: refused,
     });
   });
+});
+
+describe('MongoMigrationRunner, a stop at the first pending migration before anything changed', () => {
+  const later = dropIndex('users', [{ field: 'name', direction: 1 }]);
+  const refused = mongoError(13, 'Unauthorized', 'not authorized on shop to execute command');
+  const unfinished = () => {
+    const harness = makeHarness({
+      ddlError: refused,
+      liveSchema: usersIndexedBy({ building: true }),
+    });
+    harness.inspectionExecutor.indexes = [{ name: 'email_1', key: { email: 1 } }];
+    return harness;
+  };
+  const lostConnection = () => makeHarness({ ddlError: new MongoNetworkError('closed') });
+  const databases = [
+    {
+      database: 'with the signature of 8.0.1 and several pending migrations',
+      migrations: [[createEmailIndex], [later]],
+      signed: true,
+      warning: /^If db migrate of Prisma 8\.0\.1 ever stopped on this database, first follow/,
+      condition: 'If db migrate of Prisma 8.0.1 never stopped on this database: ',
+    },
+    {
+      database: 'without a signature',
+      migrations: [[createEmailIndex]],
+      signed: false,
+      warning: /^If a db migrate ever stopped part way on this database, first follow/,
+      condition: 'If no db migrate ever stopped part way on this database: ',
+    },
+  ];
+
+  it.each(
+    databases.flatMap((database) => [
+      { ...database, stop: 'an unfinished index', harness: unfinished },
+      { ...database, stop: 'a missing right', harness: () => makeHarness({ ddlError: refused }) },
+    ]),
+  )(
+    'warns first of an earlier stop, for $stop on a database $database',
+    async ({ migrations, signed, warning, condition, harness }) => {
+      const failure = (await runDirectories(harness(), migrations, { signed })).assertNotOk();
+
+      const [first, ...steps] = (failure.nextActions ?? []).map(({ label }) => label);
+      expect(failure.code).toBe('MIGRATION.EXECUTION_FAILED');
+      expect(first).toMatch(warning);
+      expect(steps.length).toBeGreaterThan(0);
+      expect(steps.filter((label) => !label.startsWith(condition))).toEqual([]);
+      expect(failure.why).toContain('running them again can delete documents');
+      expect(failure.fix).toBe(adviceOfSteps(failure.nextActions ?? []).fix);
+    },
+  );
+
+  it.each(databases)(
+    'does not warn of one when the connection is lost, on a database $database',
+    async ({ migrations, signed }) => {
+      const failure = (
+        await runDirectories(lostConnection(), migrations, { signed })
+      ).assertNotOk();
+
+      expect({ code: failure.code, nextActions: failure.nextActions }).toEqual({
+        code: 'MIGRATION.EXECUTION_FAILED',
+        nextActions: undefined,
+      });
+      expect(failure.why).not.toContain('running them again can delete documents');
+    },
+  );
 });
 
 describe('MongoMigrationRunner, an error that MongoDB did not raise while it creates an index', () => {
