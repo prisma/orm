@@ -508,36 +508,46 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
           counts: { only: 1 },
         });
         expect(whyOf(loser)).toContain(
-          'Another command recorded a migration that starts and ends at contract start in the contract signature of space "app"',
+          'Another command recorded migrations that lead back to contract start in the contract signature of space "app"',
         );
       });
     });
 
-    it('stops before its first operation when the other run has applied a route that comes back to its start', async () => {
-      const away: MigrationOnDisk = {
-        name: '001_away',
-        from: START,
-        to: FIRST,
-        operations: [countRun('away')],
-      };
-      const back: MigrationOnDisk = {
-        name: '002_back',
-        from: FIRST,
-        to: START,
-        operations: [countRun('back', 'counted-back')],
-      };
-      await sign(START);
-      expect(outcome(await run([away, back], { destinationFields: [] }))).toBe('ok');
+    describe('that applied a part of its route which leaves the storage hash as it was', () => {
+      const step = (name: string, from: string, to: string): MigrationOnDisk => ({
+        name,
+        from,
+        to,
+        operations: [countRun(name, `counted-${name}`)],
+      });
+      const away = step('away', START, FIRST);
+      const back = step('back', FIRST, START);
+      const one = step('one', START, START);
+      const two = step('two', START, START);
 
-      const late = await run([away, back], { destinationFields: [] });
+      it.each([
+        ['the whole route, which comes back to its start', [away, back], [away, back]],
+        [
+          'the route up to there, and it goes on after it',
+          [away, back],
+          [away, back, step('on', START, SECOND)],
+        ],
+        ['only the second of two migrations that start and end at one contract', [two], [one, two]],
+      ])('stops before its first operation when that is %s', async (_name, other, route) => {
+        await sign(START);
+        expect(outcome(await run(other, { destinationFields: [] }))).toBe('ok');
 
-      expect({ outcome: outcome(late), completed: late.completed, ...(await state()) }).toEqual({
-        outcome: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-        completed: [],
-        signature: START,
-        invariants: ['counted-back'],
-        ledger: ['001_away', '002_back'],
-        counts: { away: 1, back: 1 },
+        const late = await run(route, { destinationFields: [] });
+
+        const names = other.map(({ name }) => name);
+        expect({ outcome: outcome(late), completed: late.completed, ...(await state()) }).toEqual({
+          outcome: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+          completed: [],
+          signature: START,
+          invariants: names.map((name) => `counted-${name}`),
+          ledger: names,
+          counts: Object.fromEntries(names.map((name) => [name, 1])),
+        });
       });
     });
 

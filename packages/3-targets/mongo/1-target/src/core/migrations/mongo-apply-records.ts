@@ -17,7 +17,8 @@ import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin'
 import type { MongoContract } from '@internal/mongo-contract';
 import type { MongoMigrationRunnerErrorCode } from '../mongo-target-errors';
 import type { ApplyProgress } from './mongo-apply-progress';
-import type { PlannedMigration } from './mongo-planned-migrations';
+import { quotedList } from './mongo-plan-text';
+import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
 
 /** A failure of the Mongo runner: one of the codes it returns. */
 export interface MongoMigrationRunnerFailure extends MigrationRunnerFailure {
@@ -54,7 +55,7 @@ function signatureMovedWhy(
   }
   const change =
     expectedFrom === found
-      ? `recorded a migration that starts and ends at contract ${found} in the contract signature of space "${space}"`
+      ? `recorded migrations that lead back to contract ${found} in the contract signature of space "${space}"`
       : `moved the contract signature of space "${space}" from ${expectedFrom ?? 'nothing'} to ${found ?? 'nothing'}`;
   const moved = `Another command ${change} while this run was applying migrations.`;
   return operationsChangedDatabase
@@ -107,7 +108,7 @@ function signatureChangedFailure(
 }
 
 /**
- * Refuses, before the first operation, a run that was planned from another contract than the one the signature records: another command may have applied migrations in between, and running them again could undo what a later one did. A plan states where it starts as its origin or, when it has none, as the start of its first migration, which is the empty contract for a database without a signature. A route that comes back to the contract it starts from leaves the storage hash as it was. It is planned only for an invariant the signature lacks, so a signature that has all of them up to there shows that another command has applied it.
+ * Refuses, before the first operation, a run that was planned from another contract than the one the signature records: another command may have applied migrations in between, and running them again could undo what a later one did. A plan states where it starts as its origin or, when it has none, as the start of its first migration, which is the empty contract for a database without a signature. A route that comes back to the contract it starts from leaves the storage hash as it was. It is planned only for an invariant the signature lacks, so a signature that has all of them up to there shows that another command has applied it. The same holds for each single migration that starts and ends at one contract, wherever it stands in the route. It does not hold for a longer loop later in the route, which the planner can need only to get back to a contract.
  */
 export function signatureNotAtPlanStart(
   signature: ContractSignatureRecord | null,
@@ -141,16 +142,22 @@ export function signatureNotAtPlanStart(
   }
   if (edge === undefined) return undefined;
   const start = ledgerOriginFromStored(edge.from);
-  for (const [index, migration] of progress.migrations.entries()) {
-    if (ledgerOriginFromStored(migration.edge?.to ?? null) !== start) continue;
-    const provided = invariantsOf(progress.migrations.slice(0, index + 1), progress);
-    if (provided.length > 0 && provided.every((id) => signature?.invariants.includes(id))) {
-      return refusal(
-        `The contract signature already records what the migrations of this run up to ${JSON.stringify(migration.edge?.dirName)} provide (${provided.join(', ')}).`,
+  const recorded = progress.migrations
+    .flatMap((migration, index) => [
+      ...(ledgerOriginFromStored(migration.edge?.to ?? null) === start
+        ? [progress.migrations.slice(0, index + 1)]
+        : []),
+      ...(migration.edge?.from === migration.edge?.to ? [[migration]] : []),
+    ])
+    .find((migrations) => {
+      const provided = invariantsOf(migrations, progress);
+      return provided.length > 0 && provided.every((id) => signature?.invariants.includes(id));
+    });
+  return recorded === undefined
+    ? undefined
+    : refusal(
+        `The contract signature already records what ${quotedList(recorded.flatMap((migration) => migrationNameOf(migration) ?? []))} in this run would do (${invariantsOf(recorded, progress).join(', ')}).`,
       );
-    }
-  }
-  return undefined;
 }
 
 /** What another command changed, when that is why the run stopped. */

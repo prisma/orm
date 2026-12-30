@@ -3002,7 +3002,7 @@ Runner-level failure during apply: the plan asserts an origin contract, but the 
 - The signature's storage hash differs: `signature` (`{ storageHash }`) and `expectedOriginStorageHash`.
 - The signature's profile hash differs: `signature` (`{ storageHash, profileHash }`) and `expectedOriginProfileHash`. The MongoDB runner does not compare profile hashes.
 - On MongoDB, the plan starts from a database without a signature, and the database has one: `signature` (`{ storageHash }`) and `expectedOriginStorageHash: null`.
-- On MongoDB, the migrations of the run, or the first ones of them, lead back to the contract they start from, and the signature already records their invariants, because another command has applied them: `signature` and `expectedOriginStorageHash`, which are then the same hash.
+- On MongoDB, another command has already applied a part of the run that leaves the storage hash as it was, and the signature records the invariants of that part. The part is either the run's migrations up to where they lead back to the contract they start from, or any single migration that starts and ends at one contract: `signature` and `expectedOriginStorageHash`, which are then the same hash.
 
 ### MIGRATION.SIGN_INVARIANTS_MISSING
 
