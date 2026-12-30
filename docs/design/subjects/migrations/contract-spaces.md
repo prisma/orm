@@ -26,7 +26,7 @@ What belongs to the database as a whole isn't divided: its [change policy and da
 
 Whoever writes an extension also writes its migrations, and ships both. An extension can also bring operations of its own, which any migration may contain, the application's included. They follow the same rules as all others: they have checks and a class, and are written to `ops.json` ([ADR 116](../../../architecture%20docs/adrs/ADR%20116%20-%20Extension-aware%20migration%20ops.md)).[^POS-28812]
 
-[^POS-28812]: **POS-28812.** A migration may contain operations that an extension brings, under the same rules as all others. *Applies to:* Every migration, the application's included, and every extension. The operations have checks before and after, a class, and are written to `ops.json`.
+[^POS-28812]: **POS-28812.** A migration may contain operations that an extension brings, under the same rules as all others. *Applies to:* Every migration, the application's included, and every extension. The operations have checks before and after, a class, and are written to `ops.json`. *Why:* [Extensions](../extensions.md#migration-plan-writes-the-migration-for-an-extensions-types-and-indexes), [Writing an extension](../extensions/writing-an-extension.md#a-migration-operation-brings-its-own-checks-for-before-and-after-it-runs)
 
 `db init` and `db update` run these migrations as well, although they plan the application's change directly. An extension may create functions, for example, which no contract describes, so nobody could plan them from the contract. They refuse a migration with operations that they don't allow, and then `db migrate` has to run it ([Changing a database](changing-a-database.md)).[^POS-25785]
 
@@ -41,17 +41,17 @@ The user of an extension never plans for it. So `migration plan`, `migration new
 A run changes the spaces of the extensions first, in alphabetical order,[^POS-88114] and the application's last.[^POS-71322] The application may build on what an extension provides, and never the other way round. A column can have a type of the extension, and the contract can name one of its models in a foreign key, such as `supabase:auth.AuthUser` ([ADR 226](../../../architecture%20docs/adrs/ADR%20226%20-%20Cross-contract%20foreign-key%20references.md)).
 
 [^POS-88114]: **POS-88114.** The contract spaces of extensions must be changed in alphabetical order. *Applies to:* `db migrate`, `db init` and `db update`, on every target. The space of the application comes after them (POS-71322).
-[^POS-71322]: **POS-71322.** The contract spaces of extensions must be changed before that of the application. *Applies to:* `db migrate`, `db init` and `db update`, on every target. The schema of the application may refer to what an extension provides.
+[^POS-71322]: **POS-71322.** The contract spaces of extensions must be changed before that of the application. *Applies to:* `db migrate`, `db init` and `db update`, on every target. The schema of the application may refer to what an extension provides. *Why:* [Writing an extension](../extensions/writing-an-extension.md#a-migration-operation-brings-its-own-checks-for-before-and-after-it-runs)
 
 ## A deploy needs only the repository
 
 `contract emit` and `migration plan` copy the contract and migrations of each extension into the repository. Running and verifying read these copies and never the package.[^POS-37017] So a deploy works where the package isn't installed, and a review shows what an update of the extension will do to the database.
 
-[^POS-37017]: **POS-37017.** Running and verifying the migrations of an extension must work from the files in the repository of the user, without the package of the extension. *Applies to:* Every extension with a contract space, in CI and in production.
+[^POS-37017]: **POS-37017.** Running and verifying the migrations of an extension must work from the files in the repository of the user, without the package of the extension. *Applies to:* Every extension with a contract space, in CI and in production. *Why:* [Extensions](../extensions.md#the-contract-can-contain-column-types-and-index-types-from-an-extension)
 
 An extension also states the hash of its newest contract. If the two don't match, because its author has changed one and forgotten the other, Prisma ORM refuses the extension when a command loads its package, which a deploy doesn't do.[^POS-88416]
 
-[^POS-88416]: **POS-88416.** An extension whose stated hash doesn't match its newest contract must be refused when it is loaded. *Applies to:* Every extension with a contract space.
+[^POS-88416]: **POS-88416.** An extension whose stated hash doesn't match its newest contract must be refused when it is loaded. *Applies to:* Every extension with a contract space. *Why:* [Writing an extension](../extensions/writing-an-extension.md#an-extension-with-tables-has-its-own-contract-and-migrations)
 
 If the project no longer uses an extension, `contract emit` and `migration plan` remove its copy. They remove only folders that they have written themselves,[^POS-46023] and never one that the user keeps beside them.
 
