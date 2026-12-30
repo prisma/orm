@@ -193,7 +193,7 @@ function moveOwnBeforeCommand(name: string, declared: DeclaredCollection): strin
 
 /** The documents of a renamed collection are safe, but the planned creation of the new one finds it in place. */
 const UNTIL_THE_OPTIONS_FIT =
-  'If the migration creates the new collection, db migrate stops until the renamed one has the validator and the options that the creation sets, and changes nothing';
+  'If the migration creates the new collection, db migrate stops at that creation until the renamed one has the validator and the options that the creation sets. What the migration did before that creation stays in the database';
 
 function moveBeforeInstallation(name: string, declared: DeclaredCollection): string {
   const move = declared.timeSeries

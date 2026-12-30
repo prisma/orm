@@ -216,7 +216,7 @@ describe("collections of Prisma's names in a contract", () => {
       const [why] = whyOf(plan('prisma_locks', APP_SPACE_ID, contractWith('locks'), false)) ?? [];
 
       expect(why).toMatch(
-        /A database can have a collection "prisma_locks" that the application made itself, .* For such a database: Stop every write .* rename it by hand, .* If the migration creates the new collection, db migrate stops until the renamed one has the validator/,
+        /A database can have a collection "prisma_locks" that the application made itself, .* For such a database: Stop every write .* rename it by hand, .* If the migration creates the new collection, db migrate stops at that creation until the renamed one has the validator .* What the migration did before that creation stays in the database\.$/,
       );
     });
 
