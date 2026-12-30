@@ -4,7 +4,7 @@
 - heading: "ADR 218 — A migration starts only at a contract in the migration graph"
   hash: "58d99254"
 - heading: "Context"
-  hash: "745f5576"
+  hash: "2fc77b91"
 - heading: "Decision"
   hash: "4a64d8d2"
   entries: "POS-44908 dc3be127, POS-62109 36ad59e7, POS-72737 20dd5a75, POS-74183 a7e66495, POS-81724 34772d15, POS-96249 09f4bd49"

@@ -63,7 +63,7 @@ Teams can tune or disable these defaults
 ### Safety rules
 
 - Baselines are for new environments only
-- A database that already has a contract signature never runs a baseline, because it starts at the empty contract. Such a database continues along the existing paths ([ADR 001](ADR%20001%20-%20Migrations%20as%20Edges.md))
+- A database whose contract signature names a contract other than the empty one never runs a baseline, because a baseline starts at the empty contract. Such a database continues along the existing paths ([ADR 001](ADR%20001%20-%20Migrations%20as%20Edges.md))
 - CI in enforce mode can block merges when thresholds are exceeded without an accompanying baseline PR
 
 Technical enforcement of these rules is handled in ADR 028 (contract signature checks, baseline application logic).

@@ -65,7 +65,7 @@ Together, they form composable primitives: ADR 028 provides the mechanisms, ADR 
   - labels optional metadata like branch or tag
   - verified proofs such as planner version, adapter profile
   - createdAt timestamp for deterministic ordering (recorded in edge manifest)
-  - archived boolean flag marking edges superseded by baseline (kept for audit, ignored for pathfinding)
+  - archived boolean flag marking edges superseded by baseline (kept for audit, and taken only for a database whose contract lies within the squashed range)
 
 These fields in each migration's `migration.json` enable graph reconstruction without a separate index. See ADR 039 for details on index-optional operation.
 

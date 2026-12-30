@@ -14,12 +14,12 @@ x-belongs-to: "/design/subjects/migrations/refs.md"
 
 ## Context
 
-A database can move without a migration, and then the migrations on disk don't know its contract. This happens to everybody who develops with `db init` and `db update` first, and ships with migrations later:
+A database can move without a migration, and then the migrations on disk don't know its contract. This happens to everybody who develops with `db init` and `db update` first, and ships with migrations later. Without the rule below, it would go like this:
 
 1. `db init` makes the database satisfy contract **A**, and signs it. There is no migration yet.
 2. The developer changes the contract, and `db update` changes the database, signs it with contract **B**, and moves the `db` ref there. There is still no migration.
 3. They change it again to **C**. `migration plan` starts at the `db` ref, and writes a migration from **B** to **C**.
-4. On the developer's own database, which is signed with **B**, `db migrate` runs this migration. On every other database, such as production or a new one, it refuses, because no path in the migration graph leads to **B**.
+4. On the developer's own database, which is signed with **B**, `db migrate` runs this migration. On a database that isn't at **B**, such as production or a new one, it refuses, because no path in the migration graph leads to **B**.
 
 The developer doesn't notice, because it works for them, and commits the migration.
 

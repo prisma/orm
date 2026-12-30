@@ -377,7 +377,7 @@ Two different things, which share the word.
 
 ### Ledger
 
-An append-only audit log, per database, of what changed it and when: executed migrations, and runs of `db init` and `db update`, whose rows name no migration. The framework reads the [contract signature](#contract-signature) (not the ledger) for routing decisions; the ledger is for visualization and auditing. One exception: for the [Prisma contract space](#prisma-contract-space), a release that finds the database at a contract it does not know reads that space's ledger rows to learn whether the database has already passed through the release's own form.
+An append-only audit log, per database, of what changed it and when: executed migrations, and the changes that `db init` and `db update` plan themselves, whose rows name no migration. The framework reads the [contract signature](#contract-signature) (not the ledger) for routing decisions; the ledger is for visualization and auditing. One exception: for the [Prisma contract space](#prisma-contract-space), a release that finds the database at a contract it does not know reads that space's ledger rows to learn whether the database has already passed through the release's own form.
 
 ### Contract store
 
@@ -435,25 +435,25 @@ A read-only live-database operation that verifies the database satisfies the con
 
 ### `migration check`
 
-A read-only filesystem operation that verifies on-disk migration packages are internally consistent and the graph is well-formed. Shape: `migration check [<m>]` — per-migration with the argument; graph-wide without. Exit codes: `0` (OK), `2` (PRECONDITION — bad argument or unknown migration), `4` (INTEGRITY_FAILED — one or more checks failed). Fine-grained discrimination uses PN codes:
+A read-only filesystem operation that verifies on-disk migration packages are internally consistent and the graph is well-formed. Shape: `migration check [<m>]` — per-migration with the argument; graph-wide without. Exit codes: `0` (OK), `2` (PRECONDITION — bad argument or unknown migration), `4` (INTEGRITY_FAILED — one or more checks failed). Which check failed is said by the code:
 
-| PN code | Meaning |
+| Code | Meaning |
 | --- | --- |
-| `PN-MIG-CHECK-001 HASH_MISMATCH` | Recomputed migration hash disagrees with stored value |
-| `PN-MIG-CHECK-002 MANIFEST_INCOMPLETE` | `migration.json` or `ops.json` missing on disk |
-| `PN-MIG-CHECK-003 ORPHAN_MIGRATION` | Migration has no graph-connecting predecessor |
-| `PN-MIG-CHECK-004 DANGLING_REF` | Ref points at a contract hash absent from the graph |
-| `PN-MIG-CHECK-005 EDGE_MISMATCH` | Migration's `metadata.to` disagrees with its snapshot store entry's `storageHash` |
-| `PN-MIG-CHECK-006 SNAPSHOT_UNREADABLE` | Migration's snapshot store entry exists but cannot be parsed |
-| `PN-MIG-CHECK-007 SELF_EDGE` | Migration's source equals its target (`from === to`) with no data invariant — a true no-op self-edge |
-| `PN-MIG-CHECK-008 ORPHAN_SPACE_DIR` | A contract-space directory exists on disk but no extension declares it |
-| `PN-MIG-CHECK-009 UNMATERIALISED_EXTENSION` | An extension is declared in `extensions` but has no on-disk migrations directory |
-| `PN-MIG-CHECK-010 HEAD_REF_MISSING` | A contract space is missing its `refs/head.json` head ref |
-| `PN-MIG-CHECK-011 HEAD_REF_NOT_IN_GRAPH` | A contract space's head ref points at a hash absent from its migration graph |
-| `PN-MIG-CHECK-012 REF_UNREADABLE` | A contract space's ref file is corrupt or unparseable |
-| `PN-MIG-CHECK-013 TARGET_MISMATCH` | A contract space targets a different database than the project |
-| `PN-MIG-CHECK-014 STORAGE_ELEMENT_CONFLICT` | A storage element is claimed by more than one contract space |
-| `PN-MIG-CHECK-015 CONTRACT_UNREADABLE` | A contract space's on-disk contract cannot be read or deserialized |
+| `MIGRATION.CHECK_HASH_MISMATCH` | Recomputed migration hash disagrees with stored value |
+| `MIGRATION.CHECK_FILE_MISSING` | `migration.json` or `ops.json` missing on disk |
+| `MIGRATION.CHECK_UNREACHABLE_MIGRATION` | Migration has no graph-connecting predecessor |
+| `MIGRATION.CHECK_DANGLING_REF` | Ref points at a contract hash absent from the graph |
+| `MIGRATION.CHECK_SNAPSHOT_HASH_MISMATCH` | Migration's `metadata.to` disagrees with its snapshot store entry's `storageHash` |
+| `MIGRATION.CHECK_SNAPSHOT_UNPARSEABLE` | Migration's snapshot store entry exists but cannot be parsed |
+| `MIGRATION.CHECK_NOOP_SELF_EDGE` | Migration's source equals its target (`from === to`) with no data invariant — a true no-op self-edge |
+| `MIGRATION.CHECK_ORPHAN_SPACE_DIR` | A contract-space directory exists on disk but no extension declares it |
+| `MIGRATION.CHECK_DECLARED_BUT_UNMIGRATED` | An extension is declared in `extensions` but has no on-disk migrations directory |
+| `MIGRATION.CHECK_HEAD_REF_MISSING` | A contract space is missing its `refs/head.json` head ref |
+| `MIGRATION.CHECK_HEAD_REF_NOT_IN_GRAPH` | A contract space's head ref points at a hash absent from its migration graph |
+| `MIGRATION.CHECK_REF_UNREADABLE` | A contract space's ref file is corrupt or unparseable |
+| `MIGRATION.CHECK_TARGET_MISMATCH` | A contract space targets a different database than the project |
+| `MIGRATION.CHECK_SPACE_DISJOINTNESS_VIOLATION` | A storage element is claimed by more than one contract space |
+| `MIGRATION.CHECK_CONTRACT_UNREADABLE` | A contract space's on-disk contract cannot be read or deserialized |
 
 Codes `001`/`002` are reported per package across every contract space (the app space plus extensions); `007`–`015` are aggregate, cross-space checks (self-edge plus layout / head-ref / contract / disjointness drift) that run in the graph-wide form. Does not consult the database.
 
