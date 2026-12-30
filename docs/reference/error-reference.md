@@ -1809,7 +1809,7 @@ The PostgreSQL `money` codec (`pg/money@1`) read a value in a form other than th
 SELECT 1::numeric::money;
 ```
 
-- **Two fraction digits,** such as `1,00 €`: the switch changes no amount. [Set `lc_monetary` to `C`](#set-lc_monetary-to-c), and you are done, unless the database had a locale with none or three digits before: then see [If you have already changed the setting](#if-you-have-already-changed-the-setting).
+- **Two fraction digits,** such as `1,00 €`: the switch changes no amount. [Set `lc_monetary` to `C`](#set-lc_monetary-to-c), and you are done. But if amounts were ever written under a locale with none or three digits, follow [If you have already changed the setting](#if-you-have-already-changed-the-setting) after the switch.
 - **None,** such as `￥1` under `ja_JP`: once you switch, the amounts read 100 times too small, with no error. [Correct the stored amounts](#correct-the-stored-amounts) first.
 - **Three,** such as `د.ك. 1.000` under `ar_KW`: once you switch, they read 10 times too large, with no error. [Correct the stored amounts](#correct-the-stored-amounts) first.
 
@@ -1825,13 +1825,13 @@ CREATE TABLE "Invoice_money_backup" AS SELECT "id", "total" FROM "Invoice";
 ```
 
 
-Do steps 3 and 4 on one connection, and check `SHOW lc_monetary` on it first. It has to show the old locale, or `C` if you have already changed the setting. If it doesn't, run `SET lc_monetary = '<that value>'` on it. What the application or another console showed doesn't count, because the same amount reads differently there.
+Do steps 3 and 4 on one connection, and check `SHOW lc_monetary` on it first. It has to show the locale with none or three digits, or `C` if you have already changed the setting. If it doesn't, run `SET lc_monetary = '<that value>'` on it. What the application or another console showed doesn't count, because the same amount reads differently there.
 
 3. **Find out which amounts need the correction,** by how each one reads today on this connection, compared with what it should be:
 
    - It reads right, apart from a fraction that a locale with no fraction digits doesn't keep: correct it.
    - It reads 100 times too large in a locale with no fraction digits, or 10 times too small in one with three: leave it out. It will be right after the switch.
-   - It is wrong in another way, even by a little: leave it out, calculate it again, and enter it after the switch, on a new connection that shows `C`. No factor repairs it, because amounts of both kinds went into it.
+   - It is wrong in another way, even by a little: leave it out, calculate it again, and enter it after the switch, on a new connection that shows `C`. Don't use the `UPDATE` of step 4 for it.
 
    Look first at amounts from migrations, column defaults, release candidates of Prisma 8 before `8.0.0-rc.25`, and Prisma 6 and earlier. These can be stored as `C` stores them already. See also [Telling the amounts apart](#telling-the-amounts-apart).
 4. **Correct them, once,** and look at the result before you keep it. A second run spoils the amounts. Put the `UPDATE` of every `money` column and table into the same transaction, all of them before `SET LOCAL`. If all amounts need the correction, leave out the `WHERE`. For a locale with no fraction digits:
@@ -1881,7 +1881,7 @@ Enter a list that holds amounts of both kinds again, after the switch, on a new 
 PostgreSQL stores `money` as a whole number in the smallest unit that the locale prints, and doesn't record which locale that was. So no query can tell, only a comparison with what the amount should be. A column such as `updatedAt` proves nothing about the amount, because it also changes with other columns.
 
 - **By another record of the same payment,** such as the one of your payment provider. This is the safe way for many rows.
-- **By size,** only where every amount is positive, and the largest is less than 100 times the smallest, or 10 times in a locale with three digits. Then the two kinds don't overlap. It doesn't work for refunds, nor for a column that programs add to, such as a balance, because it can't find a sum of both kinds.
+- **By size,** only where every amount is positive, and the largest is less than 50 times the smallest, or 5 times in a locale with three digits. Go by what the amounts should be, not by how they read. Then the two kinds don't overlap, even after rounding. Choose the limit between them by how the amounts read on the connection of step 3, because a value such as `'3.00'::money` depends on its locale, too. In every other case you need another record: also for refunds, and for sums, such as a balance or an order total, because size can't find a sum of both kinds. The same holds if there were locales with none and with three digits.
 
 #### Set `lc_monetary` to `C`
 
@@ -1898,7 +1898,7 @@ ALTER ROLE <role> SET lc_monetary = 'C';
 
 #### If you have already changed the setting
 
-To see how the old locale stored amounts, name it, here `ja_JP.UTF-8`:
+Run this for every locale, here `ja_JP.UTF-8`, that the database, a role or a program had while amounts were written, not only for the last one:
 
 ```sql
 BEGIN;
@@ -1907,13 +1907,13 @@ SELECT 1::numeric::money;
 ROLLBACK;
 ```
 
-If it shows two fraction digits, the change didn't spoil any amount. Otherwise follow [Correct the stored amounts](#correct-the-stored-amounts), but with step 3 the other way round:
+If each shows two fraction digits, the change didn't spoil any amount. Otherwise follow [Correct the stored amounts](#correct-the-stored-amounts), but run `SET lc_monetary = 'C'` on the connection for steps 3 and 4, and use this list in place of the one in step 3:
 
 - An amount that reads right today: leave it out.
 - One that reads 100 times too small (no fraction digits), apart from a fraction that the old locale didn't keep, or 10 times too large (three): correct it, also when it was written after the change, such as a copy or a sum of wrong amounts.
 - One that is wrong in another way, even by a little, such as a new payment added to an old balance: leave it out, calculate it again, and enter it on a new connection that shows `C`.
 
-In step 5, make sure that every role and program has the new setting.
+If there were locales with none and with three digits, step 4 needs both `UPDATE`s in one transaction, each for its own amounts. In step 5, make sure that every role and program has the new setting.
 
 #### When a write has already been saved
 
