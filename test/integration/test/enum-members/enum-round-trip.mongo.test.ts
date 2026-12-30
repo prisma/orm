@@ -66,6 +66,10 @@ const storedMembers: Readonly<
   'mongo/int64': { member: '9007199254740991', other: '1' },
   'mongo/decimal128': { member: '1.5', other: '2.5' },
   'mongo/binary': { member: 'aGVsbG8=', other: 'aGk=' },
+  'mongo/uuid': {
+    member: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+    other: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12',
+  },
 };
 
 /** The codecs an enum accepts whose PSL enum the contract build refuses, with its message: a BSON type whose values a collection validator cannot list as an enum. */
@@ -99,6 +103,9 @@ const buildRefusals: Readonly<Record<string, readonly string[]>> = {
   ],
   'mongo/decimal128-bignumber@1': [
     'enum "MongoDecimal128Bignumber1" @@type codec "mongo/decimal128-bignumber@1" stores BSON type decimal, which a collection validator cannot list as an enum value. Use a codec whose BSON type is string, int, double, bool, object or array.',
+  ],
+  'mongo/uuid@1': [
+    'enum "MongoUuid1" @@type codec "mongo/uuid@1" stores BSON type binData, which a collection validator cannot list as an enum value. Use a codec whose BSON type is string, int, double, bool, object or array.',
   ],
   'mongo/binary@1': [
     'enum "MongoBinary1" @@type codec "mongo/binary@1" stores BSON type binData, which a collection validator cannot list as an enum value. Use a codec whose BSON type is string, int, double, bool, object or array.',
