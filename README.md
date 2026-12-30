@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 18:10 UTC. You halted the work on 28 December. It goes on for [#31629](https://github.com/prisma/orm/pull/31629), for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
+Updated 2026-12-30 18:15 UTC. You halted the work on 28 December. It goes on for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 3 other things.
 
@@ -10,12 +10,12 @@ All projects here are musts for GA. A project is done when all its tickets are, 
 
 | Stream | Projects done | Tickets done | Bar | Tickets in progress | Tickets not started |
 | --- | --- | --- | --- | --- | --- |
-| Foundations and breaking changes | 0 of 11 | 10 of 116 (8%) | `██▒▒▒▒▒▒▒░░░░░░░░░░░` | 42 | 64 |
-| Upgrade path from Prisma 6 | 0 of 3 | 1 of 13 (7%) | `██▒▒▒▒▒▒▒▒▒░░░░░░░░░` | 6 | 6 |
+| Foundations and breaking changes | 1 of 11 | 12 of 116 (10%) | `██▒▒▒▒▒▒▒░░░░░░░░░░░` | 40 | 64 |
+| Upgrade path from Prisma 6 | 0 of 3 | 2 of 13 (15%) | `███▒▒▒▒▒▒▒▒░░░░░░░░░` | 5 | 6 |
 | Query features | 0 of 2 | 0 of 3 (0%) | `▒▒▒▒▒▒▒░░░░░░░░░░░░░` | 1 | 2 |
 | Docs and the new user's first hour | 0 of 1 | 0 of 5 (0%) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 5 |
 | Proof and release | 0 of 1 | 0 of 6 (0%) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 6 |
-| **All streams** | **0 of 18** | **11 of 143 (7%)** | `██▒▒▒▒▒▒░░░░░░░░░░░░` | **49** | **83** |
+| **All streams** | **1 of 18** | **14 of 143 (9%)** | `██▒▒▒▒▒▒░░░░░░░░░░░░` | **46** | **83** |
 
 **Progress** is a symbol, then the tickets done of all tickets: ✅ done · 🔄 in progress · ⏳ not started · ❓ needs a decision from you.
 
@@ -34,7 +34,7 @@ This stream decides the date: after GA, none of it can change before Prisma 9.
 | 1.7 | ⏳ 0/1 | [The packages publish only what we mean to keep](https://linear.app/prisma-company/project/mongodb-ga-the-packages-publish-only-what-we-mean-to-keep-82b9a2b6ba11) | Not started | Starts when 1.3, 1.4 and 1.5 are designed |
 | 1.8 | 🔄 2/10 | [Driver and server versions we can stand behind](https://linear.app/prisma-company/project/mongodb-ga-driver-and-server-versions-we-can-stand-behind-for-all-of-da9765fd0742) | Merged: [#31622](https://github.com/prisma/orm/pull/31622), [#31630](https://github.com/prisma/orm/pull/31630)<br>Halted: [#31641](https://github.com/prisma/orm/pull/31641), [#31655](https://github.com/prisma/orm/pull/31655) | Version 8 of the `mongodb` driver |
 | 1.9 | 🔄 0/15 | [No setting is accepted and then ignored](https://linear.app/prisma-company/project/mongodb-ga-no-setting-is-accepted-and-then-ignored-d2c821e53e8e) | Approved: [#31683](https://github.com/prisma/orm/pull/31683)<br>In work: [#31695](https://github.com/prisma/orm/pull/31695) | A session of its own, when the open pull requests have merged |
-| 1.10 | 🔄 3/5 | [ORM reads and writes that return or store the wrong data](https://linear.app/prisma-company/project/mongodb-ga-orm-reads-and-writes-that-return-or-store-the-wrong-data-921b9fab9c42) | Merged: [#31619](https://github.com/prisma/orm/pull/31619)<br>Approved: [#31629](https://github.com/prisma/orm/pull/31629) | Merge the UUID type, now in [#31629](https://github.com/prisma/orm/pull/31629) |
+| 1.10 | ✅ 5/5 | [ORM reads and writes that return or store the wrong data](https://linear.app/prisma-company/project/mongodb-ga-orm-reads-and-writes-that-return-or-store-the-wrong-data-921b9fab9c42) | Merged: [#31619](https://github.com/prisma/orm/pull/31619), [#31629](https://github.com/prisma/orm/pull/31629) |  |
 | 1.11 | 🔄 1/12 | [The indexes a schema implies are the ones it gets](https://linear.app/prisma-company/project/mongodb-ga-the-indexes-a-schema-implies-are-the-ones-it-gets-772e1627f483) | Merged: [#31637](https://github.com/prisma/orm/pull/31637)<br>In work: [#31648](https://github.com/prisma/orm/pull/31648)<br>Halted: [#31625](https://github.com/prisma/orm/pull/31625), [#31650](https://github.com/prisma/orm/pull/31650), [#31651](https://github.com/prisma/orm/pull/31651) | `@unique` on an optional field |
 
 ## Stream 2: Upgrade path from Prisma 6
@@ -43,7 +43,7 @@ Test: a real Prisma 6 application upgrades by following the guide.
 
 | # | Progress | Project | Pull requests | Next |
 | --- | --- | --- | --- | --- |
-| 2.1 | 🔄 1/9 | [The Prisma 6 reader translates all that Prisma 8 can describe](https://linear.app/prisma-company/project/mongodb-ga-the-prisma-6-reader-translates-all-that-prisma-8-can-d1611246c654) | Merged: [#31623](https://github.com/prisma/orm/pull/31623)<br>Approved: [#31629](https://github.com/prisma/orm/pull/31629)<br>Halted: [#31631](https://github.com/prisma/orm/pull/31631), [#31644](https://github.com/prisma/orm/pull/31644), [#31651](https://github.com/prisma/orm/pull/31651), [#31658](https://github.com/prisma/orm/pull/31658) | [#31629](https://github.com/prisma/orm/pull/31629), with the UUID type, is with Steward |
+| 2.1 | 🔄 2/9 | [The Prisma 6 reader translates all that Prisma 8 can describe](https://linear.app/prisma-company/project/mongodb-ga-the-prisma-6-reader-translates-all-that-prisma-8-can-d1611246c654) | Merged: [#31623](https://github.com/prisma/orm/pull/31623), [#31629](https://github.com/prisma/orm/pull/31629)<br>Halted: [#31631](https://github.com/prisma/orm/pull/31631), [#31644](https://github.com/prisma/orm/pull/31644), [#31651](https://github.com/prisma/orm/pull/31651), [#31658](https://github.com/prisma/orm/pull/31658) | `onDelete` and `onUpdate`, [#31631](https://github.com/prisma/orm/pull/31631), after [#31640](https://github.com/prisma/orm/pull/31640) |
 | 2.2 | ⏳ 0/3 | [`contract print` writes a Prisma 8 schema from a Prisma 6 one](https://linear.app/prisma-company/project/mongodb-ga-contract-print-writes-a-prisma-8-schema-from-a-prisma-6-one-f5fd285b9f88) | Not started | Starts when there is room on the build machine |
 | 2.3 | ⏳ 0/1 | [A real Prisma 6 application upgrades by following the guide](https://linear.app/prisma-company/project/mongodb-ga-a-real-prisma-6-application-upgrades-by-following-the-guide-1a5af268f213) | Not started | Choose the application |
 
@@ -90,7 +90,6 @@ Nothing to approve.
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type, and MongoDB gets a UUID type | Approved. In the merge queue |
 | [#31683](https://github.com/prisma/orm/pull/31683) | `db update` no longer drops the collections of extensions | Approved. Merges after [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686) |
 
 ## Pull requests: in work, nothing to do
@@ -125,10 +124,10 @@ Nothing happens on these until you lift the halt. Then each goes through CodeRab
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Finished; [#31624](https://github.com/prisma/orm/pull/31624), which it waited for, has merged |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Finished except for one line of a test, which needs your permission |
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | After [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
-| [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | After [#31629](https://github.com/prisma/orm/pull/31629) and [#31640](https://github.com/prisma/orm/pull/31640) |
+| [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | After [#31640](https://github.com/prisma/orm/pull/31640) |
 | [#31644](https://github.com/prisma/orm/pull/31644) | Many-to-many relations over a list of ids | After [#31631](https://github.com/prisma/orm/pull/31631) |
-| [#31651](https://github.com/prisma/orm/pull/31651) | Indexes on fields inside embedded documents | After [#31629](https://github.com/prisma/orm/pull/31629) |
-| [#31658](https://github.com/prisma/orm/pull/31658) | Generated ids, such as `uuid()` and `cuid()` | After [#31629](https://github.com/prisma/orm/pull/31629) |
+| [#31651](https://github.com/prisma/orm/pull/31651) | Indexes on fields inside embedded documents | Ready to go on when you lift the halt. Conflicts with main |
+| [#31658](https://github.com/prisma/orm/pull/31658) | Generated ids, such as `uuid()` and `cuid()` | Ready to go on when you lift the halt. Conflicts with main |
 
 ## Pull requests: merged
 
