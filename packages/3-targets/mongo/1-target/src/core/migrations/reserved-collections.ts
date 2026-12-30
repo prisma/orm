@@ -285,7 +285,7 @@ function prefixSteps(name: string, contract: Contract): readonly NextAction[] {
             `Once that migration is planned, look into it. If it does not rename "${name}", because the contract it starts from maps no model to it: once nothing writes to "${name}", and if ${holdsDocumentsOf('project')}, rename it ${renameByHand(name)}, before you run the migration`,
           ),
           choice(
-            `Once that migration is planned, drops nothing, and either renames "${name}" or starts after you renamed it by hand, and nothing writes to "${name}", run it with db migrate, ${FLAGS}. The documents move with the collection`,
+            `Once that migration is planned and drops nothing, either it renames "${name}", or you have renamed it by hand, and nothing writes to "${name}", run it with db migrate, ${FLAGS}. The documents move with the collection`,
           ),
         ]),
     choice(
@@ -335,7 +335,7 @@ function prefixWhy(
   const stop = stopWrites(name, 'that uses the new name');
   if (mappedBefore === false) {
     if (inDatabase) {
-      return `${PREFIX_RESERVED} The database has a collection "${name}" that is not Prisma's, although the contract the plan starts from maps no model to it. The application can have made it itself. So ${map}. Do not run this command again yet, because it does not move documents out of a collection that no contract declares, and db update plans to drop it. ${stop}. ${moveOwnBeforeCommand(name, contract)}. Then run this command again.`;
+      return `${PREFIX_RESERVED} The database has a collection "${name}" that is not Prisma's, although the contract the plan starts from maps no model to it. The application can have made it itself. So ${map}. Do not run this command again yet, because it does not move documents out of a collection that no contract declares, and db update can plan to drop it. ${stop}. ${moveOwnBeforeCommand(name, contract)}. Then run this command again.`;
     }
     if (fromDatabase) return `${PREFIX_RESERVED} So ${map}. Then run the command again.`;
     return `${PREFIX_RESERVED} So ${map}. Then run the command again. A database can have a collection "${name}" that the application made itself, although the contract the plan starts from maps no model to it. For such a database: ${stop}. ${moveOwnBeforeCommand(name, contract)}.`;

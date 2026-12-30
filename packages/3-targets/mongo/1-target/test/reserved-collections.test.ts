@@ -188,7 +188,7 @@ describe("collections of Prisma's names in a contract", () => {
           ) ?? [];
 
         expect(why).toMatch(
-          /The database has a collection "prisma_locks" that is not Prisma's, although the contract the plan starts from maps no model to it\..* Do not run this command again yet, .* db update plans to drop it\. Stop every write to "prisma_locks" .* Once nothing writes to "prisma_locks", and if it holds documents of the project, .* before you run a command that changes the database\. Then run this command again\.$/,
+          /The database has a collection "prisma_locks" that is not Prisma's, although the contract the plan starts from maps no model to it\..* Do not run this command again yet, .* db update can plan to drop it\. Stop every write to "prisma_locks" .* Once nothing writes to "prisma_locks", and if it holds documents of the project, .* before you run a command that changes the database\. Then run this command again\.$/,
         );
         expect(why).toMatch(move);
       },
@@ -382,7 +382,7 @@ describe("collections of Prisma's names in a contract", () => {
           {
             kind: 'user-choice',
             label: expect.stringMatching(
-              /^Once that migration is planned, drops nothing, and either renames "prisma_locks" .* and nothing writes .* with the same --db and --config/,
+              /^Once that migration is planned and drops nothing, either it renames "prisma_locks", or you have renamed it by hand, and nothing writes .* with the same --db and --config/,
             ),
           },
           { kind: 'user-choice', label: expect.stringMatching(/^If the command was given/) },
