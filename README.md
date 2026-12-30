@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 15:40 UTC. Work is halted since 28 December, except on [#31621](https://github.com/prisma/orm/pull/31621), [#31629](https://github.com/prisma/orm/pull/31629), [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686).
+Updated 2026-12-30 15:45 UTC. Work is halted since 28 December, except on [#31621](https://github.com/prisma/orm/pull/31621), [#31629](https://github.com/prisma/orm/pull/31629), [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686).
 
 **[Needs you](#what-needs-you):** 15 pull requests to approve, and 4 other things.
 
@@ -117,7 +117,7 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type, and MongoDB gets a UUID type | Its last fixes are being pushed. Then it is ready for your approval |
+| [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type, and MongoDB gets a UUID type | Finished. Its description is being shortened, so that you can decide from it |
 | [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations | Being updated for Steward, since you lifted the halt |
 | [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build before it signs | Being updated for Steward, since you lifted the halt |
 | [#31686](https://github.com/prisma/orm/pull/31686) | `db migrate` stops before it drops a collection that 8.0.1 already renamed into place | Being updated for Steward, since you lifted the halt |
