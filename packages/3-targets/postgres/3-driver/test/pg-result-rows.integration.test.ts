@@ -129,14 +129,14 @@ describe('the rows in the result of pg', { timeout: timeouts.databaseOperation }
         this: object,
         ...args
       ) {
-        if (Reflect.get(this, 'beginAnswered') === true) joined.push(Reflect.get(this, '_result'));
+        if (Reflect.get(this, 'beginConfirmed') === true) joined.push(Reflect.get(this, '_result'));
         return own.apply(this, args);
       });
       const pool = new pg.Pool({ connectionString: database.connectionString, max: 1 });
       const driver = createBoundDriverFromBinding(
         { kind: 'pgPool', pool, ownedByDriver: true },
         { disabled: true },
-        { beginWithFirstStatement: true },
+        { allowBeginWithFirstStatement: true },
       );
       try {
         const connection = await vi.waitFor(

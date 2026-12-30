@@ -135,7 +135,7 @@ class TransactionSettlement implements TransactionSettlementState {
 
   get startFailed(): boolean {
     const state = heldBeginStateOf(this.#driverTx);
-    return state === 'failed' || state === 'first-statement-may-be-stored';
+    return state === 'failed-nothing-stored' || state === 'failed-first-statement-may-be-stored';
   }
 
   get committed(): boolean {
@@ -166,7 +166,7 @@ abstract class TransactionBase
   protected readonly openTransaction: OpenTransaction;
   private readonly route: ActivityRoute;
   private readonly unanswered = new UnansweredStatements();
-  private aStatementWasAnswered = false;
+  private aStatementFinished = false;
 
   constructor(
     runtime: TransactionRuntime,
@@ -185,11 +185,11 @@ abstract class TransactionBase
       assertAcceptsStatements: () => this.assertAcceptsStatements(),
       assertOpen: () => this.assertOpen(),
       connectionGivenUp: () => stack.end.reach(),
-      isStarting: () => !this.aStatementWasAnswered && heldBeginStateOf(driverTx) === 'not-failed',
+      isStarting: () => !this.aStatementFinished && heldBeginStateOf(driverTx) === 'no-failure-yet',
       beginStatement: () => {
         const answered = this.unanswered.begin();
         return () => {
-          this.aStatementWasAnswered = true;
+          this.aStatementFinished = true;
           answered();
         };
       },
@@ -423,10 +423,11 @@ export class OuterTransaction extends TransactionBase {
     }
   }
 
-  /** Whether something of the transaction may be stored although it was not committed as it should be: its `COMMIT` was sent, or the driver couldn't confirm that its first statement ran inside it. */
+  /** Whether some of the transaction's work may be stored although no commit was confirmed: either its `COMMIT` was sent, or its first statement may have run outside it. */
   private get mayHaveLanded(): boolean {
     return (
-      this.commitAttempted || heldBeginStateOf(this.driverTx) === 'first-statement-may-be-stored'
+      this.commitAttempted ||
+      heldBeginStateOf(this.driverTx) === 'failed-first-statement-may-be-stored'
     );
   }
 

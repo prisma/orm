@@ -5,7 +5,10 @@ import { createSetup, names, rawPlan } from './transaction-activity-fixtures';
 
 const lost = new Error('connection lost');
 
-type HeldBeginState = 'not-failed' | 'failed' | 'first-statement-may-be-stored';
+type HeldBeginState =
+  | 'no-failure-yet'
+  | 'failed-nothing-stored'
+  | 'failed-first-statement-may-be-stored';
 
 const update = (heldBeginState: HeldBeginState | undefined) => {
   const { runtime, events } = createSetup({
@@ -21,7 +24,7 @@ const update = (heldBeginState: HeldBeginState | undefined) => {
 
 describe('withTransaction when the first statement and the ROLLBACK after it fail', () => {
   it('passes the error on and destroys the connection when the driver says that the transaction never started', async () => {
-    const { run, events } = update('failed');
+    const { run, events } = update('failed-nothing-stored');
 
     await expect(run).rejects.toBe(lost);
     expect(names(events).at(-1)).toBe('destroy');
@@ -29,7 +32,7 @@ describe('withTransaction when the first statement and the ROLLBACK after it fai
   });
 
   it('tells middleware that nobody knows the outcome when the driver says that the first statement may be stored', async () => {
-    const { run, events } = update('first-statement-may-be-stored');
+    const { run, events } = update('failed-first-statement-may-be-stored');
 
     await expect(run).rejects.toBe(lost);
     expect(names(events).at(-1)).toBe('destroy');
@@ -39,7 +42,7 @@ describe('withTransaction when the first statement and the ROLLBACK after it fai
     ]);
   });
 
-  it.each(['not-failed', undefined] as const)(
+  it.each(['no-failure-yet', undefined] as const)(
     'reports the failed ROLLBACK when the driver says %s',
     async (heldBeginState) => {
       const { run, events } = update(heldBeginState);
@@ -56,7 +59,7 @@ describe('withTransaction when the first statement and the ROLLBACK after it fai
           {
             kind: 'user-choice',
             label:
-              'Before you run the work of the transaction again, check that nothing of it is stored, on a database server only after the server has finished it.',
+              'The database may still be working on the transaction. Wait until it has finished, and check that nothing of the transaction was stored before you run it again.',
           },
         ],
         details: { rollbackError: expect.objectContaining({ message: 'no longer usable' }) },

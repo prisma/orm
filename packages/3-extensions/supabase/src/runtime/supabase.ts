@@ -424,7 +424,7 @@ export default async function supabase<
     const adapter = stack.adapter.create(stack);
     const driver = driverDescriptor.create({
       cursor: ea_toDriverCursorOptions(cursor),
-      beginWithFirstStatement: true,
+      allowBeginWithFirstStatement: true,
     });
     const sharedOptions = {
       adapter,

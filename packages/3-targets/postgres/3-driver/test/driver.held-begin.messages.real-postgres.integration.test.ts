@@ -282,7 +282,7 @@ describeOnPostgres('which message the held BEGIN goes in', (t) => {
   );
 
   it.each([
-    ['the driver was created without the option', { joins: false }, HOLD],
+    ['the driver was created without the option', { allowBeginWithFirstStatement: false }, HOLD],
     ['the caller did not ask for it', {}, {}],
   ])(
     'is sent by beginTransaction() when %s',
@@ -313,10 +313,10 @@ describeOnPostgres('which message the held BEGIN goes in', (t) => {
       const driver = createBoundDriverFromBinding(
         { kind: 'pgClient', client: standIn as unknown as pg.Client, ownedByDriver: false },
         { disabled: true },
-        { beginWithFirstStatement: true },
+        { allowBeginWithFirstStatement: true },
       );
       for (const value of ['a', 'b']) {
-        t.proxy.interfere();
+        t.proxy.clearSent();
         await inTransaction(driver, (tx) => tx.execute(insert(value)));
         expect(t.proxy.sent()).toEqual(['BEGIN', 'INSERT', 'COMMIT']);
       }

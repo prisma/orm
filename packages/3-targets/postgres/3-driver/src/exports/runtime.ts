@@ -70,13 +70,13 @@ class PostgresUnboundDriverImpl
   #cursorOpts: PostgresDriverCreateOptions['cursor'];
   #preparedStatements: PostgresDriverCreateOptions['preparedStatements'];
   #sessionSettings: PostgresDriverCreateOptions['sessionSettings'];
-  #beginWithFirstStatement: PostgresDriverCreateOptions['beginWithFirstStatement'];
+  #allowBeginWithFirstStatement: PostgresDriverCreateOptions['allowBeginWithFirstStatement'];
 
   constructor(options?: PostgresDriverCreateOptions) {
     this.#cursorOpts = options?.cursor;
     this.#preparedStatements = options?.preparedStatements;
     this.#sessionSettings = options?.sessionSettings;
-    this.#beginWithFirstStatement = options?.beginWithFirstStatement;
+    this.#allowBeginWithFirstStatement = options?.allowBeginWithFirstStatement;
   }
 
   get state(): 'unbound' | 'connected' | 'closed' {
@@ -114,7 +114,7 @@ class PostgresUnboundDriverImpl
     this.#delegate = createBoundDriverFromBinding(binding, this.#cursorOpts, {
       preparedStatements: this.#preparedStatements,
       sessionSettings: this.#sessionSettings,
-      beginWithFirstStatement: this.#beginWithFirstStatement,
+      allowBeginWithFirstStatement: this.#allowBeginWithFirstStatement,
     });
     this.#disconnectedState = 'unbound';
   }

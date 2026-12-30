@@ -1638,7 +1638,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /**
-   * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`, and `BEGIN` waits until the database has answered the statements sent on `connection` before it; one that reached the database after `BEGIN` would be undone by a rollback. A driver that was asked to may send the `BEGIN` only with the first statement, see `SqlConnection.beginTransaction`. Every statement sent on the transaction, or on `connection`, from when the driver returns the transaction until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link ea_acquireRawConnection}.
+   * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`, and `BEGIN` waits until the database has answered the statements sent on `connection` before it; one that reached the database after `BEGIN` would be undone by a rollback. If the caller asked for it, the driver may hold the `BEGIN` back and send it together with the first statement, see `SqlConnection.beginTransaction`. Every statement sent on the transaction, or on `connection`, from when the driver returns the transaction until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link ea_acquireRawConnection}.
    */
   protected async ea_beginTransactionOn(
     connection: SqlConnection,
@@ -2213,7 +2213,7 @@ async function runAndSettleTransaction<R>(
               {
                 kind: 'user-choice',
                 label:
-                  'Before you run the work of the transaction again, check that nothing of it is stored, on a database server only after the server has finished it.',
+                  'The database may still be working on the transaction. Wait until it has finished, and check that nothing of the transaction was stored before you run it again.',
               },
             ] satisfies readonly NextAction[],
             cause: selected,
@@ -2245,7 +2245,7 @@ async function runAndSettleTransaction<R>(
           {
             kind: 'user-choice',
             label:
-              'If this was a nested transaction, nothing of it is stored, unless it ran a statement that commits by itself, as some databases do for CREATE TABLE. Otherwise, unless the cause says that the commit was refused, the transaction may be stored: check that before you run its work again, on a database server only after the server has finished it.',
+              'Unless the cause says that the commit was refused, the transaction may have been stored. Wait until the database has finished it, and check what was stored before you run it again. A nested transaction is not stored, except for statements that commit immediately, such as CREATE TABLE on some databases.',
           },
         ] satisfies readonly NextAction[],
         cause: error,

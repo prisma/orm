@@ -57,9 +57,9 @@ interface Case {
   readonly queryTimeout?: number;
   readonly refusesFirstStatement?: true;
   readonly run?: (db: Client) => PromiseLike<unknown>;
-  /** What middleware sees when the `BEGIN` waits for the first statement, if it is not the same. */
+  /** The events middleware sees when the `BEGIN` is held back. Set only if they differ from those with a separate `BEGIN`. */
   readonly heldEvents?: readonly string[];
-  /** The error when the `BEGIN` goes with the first statement, if it is not the same. */
+  /** The error when the `BEGIN` really goes in one message with the first statement, which it doesn't with cursors. Set only if it differs from the error with a separate `BEGIN`. */
   readonly joinedError?: readonly string[];
 }
 
@@ -256,7 +256,9 @@ describe.runIf(server !== undefined)(
       const create = postgresDriver.create.bind(postgresDriver);
       const created = vi
         .spyOn(postgresDriver, 'create')
-        .mockImplementation((options) => create({ ...options, beginWithFirstStatement: joins }));
+        .mockImplementation((options) =>
+          create({ ...options, allowBeginWithFirstStatement: joins }),
+        );
       const events: string[] = [];
       let refuses = false;
       const db = open(
@@ -281,7 +283,8 @@ describe.runIf(server !== undefined)(
 
       events.length = 0;
       refuses = each.refusesFirstStatement === true;
-      proxy.interfere(each.interference);
+      proxy.clearSent();
+      if (each.interference !== undefined) proxy.interfere(each.interference);
       let error: string[] = [];
       try {
         await (each.run ?? ((client: Client) => createOrder(client, 2)))(db);
@@ -291,7 +294,7 @@ describe.runIf(server !== undefined)(
       refuses = false;
       const seen = [...events];
       const sent = proxy.sent().filter((words) => words !== 'SELECT');
-      proxy.interfere();
+      proxy.clearSent();
       await vi.waitFor(async () =>
         expect(
           await ask(

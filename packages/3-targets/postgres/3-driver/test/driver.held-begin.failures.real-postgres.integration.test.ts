@@ -63,11 +63,14 @@ describeOnPostgres('a held BEGIN when something fails', (t) => {
         const driver = open(kind, config === undefined ? {} : { config });
         const connection = await driver.acquireConnection();
         const tx = await connection.beginTransaction(HOLD);
-        t.proxy.interfere(interference);
+        t.proxy.clearSent();
+        if (interference !== undefined) t.proxy.interfere(interference);
 
         await expect(tx.execute(insert(value))).rejects.toMatchObject(error);
 
-        expect(Reflect.get(tx, heldBeginState)).toBe(startFailed ? 'failed' : 'not-failed');
+        expect(Reflect.get(tx, heldBeginState)).toBe(
+          startFailed ? 'failed-nothing-stored' : 'no-failure-yet',
+        );
         if (startFailed) {
           const refused = refusals['not started'];
           // On a lost connection, a statement gets the error of the connection, with the refusal as its cause.
@@ -107,8 +110,10 @@ describeOnPostgres('a held BEGIN when something fails', (t) => {
 
         await expect(queryRows(tx, 'SELECT 1 AS n')).rejects.toMatchObject(timedOut);
 
-        expect(Reflect.get(tx, heldBeginState)).toBe('failed');
-        await expect(tx.execute(insert('b'))).rejects.toMatchObject(refusals.unanswered);
+        expect(Reflect.get(tx, heldBeginState)).toBe('failed-nothing-stored');
+        await expect(tx.execute(insert('b'))).rejects.toMatchObject(
+          refusals['may hold transaction'],
+        );
         await connection.release();
         await sleep(300);
         await noOpenTransaction();
@@ -128,7 +133,7 @@ describeOnPostgres('a held BEGIN when something fails', (t) => {
       t.proxy.interfere({ text: 'BEGIN', does: 'replace', into: 'BEGUN', millis: 1200 });
 
       await expect(tx.execute(insert('a'))).rejects.toMatchObject(timedOut);
-      const refused = refusals.unanswered;
+      const refused = refusals['may hold transaction'];
       await expect(tx.execute(insert('b'))).rejects.toMatchObject(refused);
       await expect(connection.execute(insert('c'))).rejects.toMatchObject(refused);
       await expect(tx.commit()).rejects.toMatchObject(refused);
@@ -150,11 +155,11 @@ describeOnPostgres('a held BEGIN when something fails', (t) => {
       t.proxy.interfere({ text: 'BEGIN', does: 'hold back', millis: 700 });
 
       await expect(tx.execute(insert('a'))).rejects.toMatchObject(timedOut);
-      expect(Reflect.get(tx, heldBeginState)).toBe('not-failed');
+      expect(Reflect.get(tx, heldBeginState)).toBe('no-failure-yet');
       await expect(tx.rollback()).rejects.toMatchObject(timedOut);
 
-      expect(Reflect.get(tx, heldBeginState)).toBe('failed');
-      await expect(tx.execute(insert('b'))).rejects.toMatchObject(refusals.unanswered);
+      expect(Reflect.get(tx, heldBeginState)).toBe('failed-nothing-stored');
+      await expect(tx.execute(insert('b'))).rejects.toMatchObject(refusals['may hold transaction']);
       await connection.release();
       await sleep(600);
       await noOpenTransaction();
@@ -193,7 +198,7 @@ describeOnPostgres('a held BEGIN when something fails', (t) => {
       const driver = createBoundDriverFromBinding(
         { kind: 'pgClient', client, ownedByDriver: false },
         { disabled: true },
-        { beginWithFirstStatement: true },
+        { allowBeginWithFirstStatement: true },
       );
       const connection = await driver.acquireConnection();
       return { client, connection, tx: await connection.beginTransaction(HOLD) };
@@ -291,7 +296,7 @@ describeOnPostgres('a held BEGIN when something fails', (t) => {
         const driver = createBoundDriverFromBinding(
           { kind: 'pgClient', client, ownedByDriver: false },
           { disabled: true },
-          { beginWithFirstStatement: true },
+          { allowBeginWithFirstStatement: true },
         );
         const connection = await driver.acquireConnection();
         const tx = await connection.beginTransaction(HOLD);
@@ -326,7 +331,7 @@ describeOnPostgres('a held BEGIN when something fails', (t) => {
 
       await expect(tx.execute(insert('a'))).rejects.toMatchObject({ name: 'SqlConnectionError' });
 
-      expect(Reflect.get(tx, heldBeginState)).toBe('failed');
+      expect(Reflect.get(tx, heldBeginState)).toBe('failed-nothing-stored');
       await connection.destroy();
       expect(await stored()).toEqual([]);
     },

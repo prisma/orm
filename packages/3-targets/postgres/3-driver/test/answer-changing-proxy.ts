@@ -11,7 +11,7 @@ export type Change =
   | { readonly does: 'lose' | 'double'; readonly answer: Exclude<Answer, 'error'> }
   /** What follows the added message comes a little later, when pg has already gone on to something else. */
   | { readonly does: 'add ReadyForQuery before'; readonly answer: 'BEGIN' | 'statement' }
-  /** PostgreSQL itself holds the answer to the `BEGIN` back until the statement is done. */
+  /** The proxy makes up the early answer to the `BEGIN`, because PostgreSQL sends the real one only when the statement is done. */
   | { readonly does: 'answer the BEGIN at once, and add ReadyForQuery before the statement' };
 
 const READY_FOR_QUERY = Buffer.from([0x5a, 0, 0, 0, 5, 0x49]);
@@ -42,8 +42,8 @@ export interface AnswerChangingProxy {
   change(change: Change): void;
   /** The answers to the message with the first statement, as the client got them. */
   answers(): readonly Answer[];
-  /** Leaves everything as it is from now on. */
-  stop(): void;
+  /** From now on, passes every message on unchanged and records nothing. */
+  stopChanging(): void;
   close(): void;
 }
 
@@ -134,7 +134,7 @@ export async function startAnswerChangingProxy(serverUrl: string): Promise<Answe
       done = false;
     },
     answers: () => answers,
-    stop: () => {
+    stopChanging: () => {
       change = undefined;
     },
     close: () => void proxy.close(),

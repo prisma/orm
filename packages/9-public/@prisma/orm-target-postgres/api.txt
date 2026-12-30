@@ -307,7 +307,7 @@
 (not exported) interface PostgresCursorOptions, readonly optional property batchSize?: number
 (not exported) interface PostgresCursorOptions, readonly optional property disabled?: boolean
 (not exported) interface PostgresDriverOptions
-(not exported) interface PostgresDriverOptions, readonly optional property beginWithFirstStatement?: boolean | undefined
+(not exported) interface PostgresDriverOptions, readonly optional property allowBeginWithFirstStatement?: boolean | undefined
 (not exported) interface PostgresDriverOptions, readonly optional property cursor?: PostgresCursorOptions | undefined
 (not exported) interface PostgresDriverOptions, readonly optional property preparedStatements?: boolean | undefined
 (not exported) interface PostgresDriverOptions, readonly optional property sessionSettings?: SessionSettings | undefined

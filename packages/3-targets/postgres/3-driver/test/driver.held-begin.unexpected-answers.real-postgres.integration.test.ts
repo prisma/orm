@@ -2,7 +2,13 @@ import { timeouts } from '@repo/test-utils';
 import pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import { createBoundDriverFromBinding } from '../src/postgres-driver';
-import { describeOnPostgres, HOLD, heldBeginState, refusals } from './held-begin-harness';
+import {
+  type Driver,
+  describeOnPostgres,
+  HOLD,
+  heldBeginState,
+  refusals,
+} from './held-begin-harness';
 
 describeOnPostgres('a held BEGIN whose answers are not those of PostgreSQL', (t) => {
   const { open, insert, stored, noOpenTransaction } = t;
@@ -16,8 +22,8 @@ describeOnPostgres('a held BEGIN whose answers are not those of PostgreSQL', (t)
       t.proxy.interfere({ text: 'BEGIN', does: 'drop the answer to BEGIN' });
 
       await expect(tx.execute(insert('a'))).rejects.toMatchObject({
-        code: 'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN',
-        why: expect.stringContaining('A connection pooler that drops an answer'),
+        code: 'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN_AND_STATEMENT',
+        why: expect.stringContaining('a connection pooler between the driver and the server'),
         nextActions: [
           {
             kind: 'user-choice',
@@ -29,7 +35,7 @@ describeOnPostgres('a held BEGIN whose answers are not those of PostgreSQL', (t)
         message: expect.stringContaining('may have been stored'),
       });
 
-      expect(Reflect.get(tx, heldBeginState)).toBe('first-statement-may-be-stored');
+      expect(Reflect.get(tx, heldBeginState)).toBe('failed-first-statement-may-be-stored');
       await expect(tx.commit()).rejects.toMatchObject(refusals['unexpected answers']);
       await connection.destroy();
       await noOpenTransaction();
@@ -52,7 +58,7 @@ describeOnPostgres('a held BEGIN whose answers are not those of PostgreSQL', (t)
       const driver = createBoundDriverFromBinding(
         { kind: 'pgClient', client, ownedByDriver: false },
         { disabled: true },
-        { beginWithFirstStatement: true },
+        { allowBeginWithFirstStatement: true },
       );
       const connection = await driver.acquireConnection();
       const tx = await connection.beginTransaction(HOLD);
@@ -65,9 +71,9 @@ describeOnPostgres('a held BEGIN whose answers are not those of PostgreSQL', (t)
       };
 
       await expect(tx.execute(insert('a'))).rejects.toMatchObject({
-        code: 'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN',
+        code: 'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN_AND_STATEMENT',
       });
-      expect(Reflect.get(tx, heldBeginState)).toBe('first-statement-may-be-stored');
+      expect(Reflect.get(tx, heldBeginState)).toBe('failed-first-statement-may-be-stored');
       await connection.destroy();
     },
     timeouts.databaseOperation,
@@ -82,14 +88,14 @@ describeOnPostgres('a held BEGIN whose answers are not those of PostgreSQL', (t)
       const driver = createBoundDriverFromBinding(
         { kind: 'pgClient', client, ownedByDriver: false },
         { disabled: true },
-        { beginWithFirstStatement: true },
+        { allowBeginWithFirstStatement: true },
       );
       const connection = await driver.acquireConnection();
       const tx = await connection.beginTransaction(HOLD);
       t.proxy.interfere({ text: 'BEGIN', does: 'drop the answer to BEGIN' });
 
       await expect(tx.execute(insert('a'))).rejects.toMatchObject({
-        code: 'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN',
+        code: 'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN_AND_STATEMENT',
         message: expect.stringContaining('closed the connection'),
       });
       await connection.destroy();
@@ -112,7 +118,7 @@ describeOnPostgres('a held BEGIN whose answers are not those of PostgreSQL', (t)
       const driver = createBoundDriverFromBinding(
         { kind: 'pgPool', pool, ownedByDriver: true },
         { disabled: true },
-        { beginWithFirstStatement: true },
+        { allowBeginWithFirstStatement: true },
       );
       t.cleanups.push(() => driver.close());
       return driver;
@@ -167,8 +173,8 @@ describeOnPostgres('a held BEGIN whose answers are not those of PostgreSQL', (t)
         const tx = await connection.beginTransaction(HOLD);
 
         await expect(tx.execute(insert('a'))).rejects.toMatchObject({
-          code: 'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN',
-          message: expect.stringContaining('without an answer to the statement'),
+          code: 'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN_AND_STATEMENT',
+          message: expect.stringContaining('no reply to the statement'),
         });
 
         await expect(tx.commit()).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
@@ -189,13 +195,13 @@ describeOnPostgres('a held BEGIN whose answers are not those of PostgreSQL', (t)
         const driver = createBoundDriverFromBinding(
           { kind: 'pgClient', client, ownedByDriver: false },
           { disabled: true },
-          { beginWithFirstStatement: true },
+          { allowBeginWithFirstStatement: true },
         );
         const connection = await driver.acquireConnection();
         const tx = await connection.beginTransaction(HOLD);
 
         await expect(tx.execute(insert('a'))).rejects.toMatchObject({
-          code: 'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN',
+          code: 'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN_AND_STATEMENT',
         });
         await connection.destroy();
         await driver.close();

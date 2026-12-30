@@ -43,7 +43,7 @@ const TAKE_ANOTHER_CONNECTION = {
   label:
     'Release this connection if you took it yourself, and start again on another one. When the client has only one connection, create a new client.',
 };
-/** What a connection says that takes no more statements, for each reason that a held `BEGIN` can have. */
+/** The error that a connection gives once it can't be used any more, by what went wrong with the held `BEGIN`. */
 export const refusals = {
   'not started': {
     code: 'DRIVER.NOT_CONNECTED',
@@ -51,7 +51,7 @@ export const refusals = {
     why: 'The BEGIN of the last transaction on this connection failed, so the transaction did not start, and nothing of it is stored.',
     nextActions: [TAKE_ANOTHER_CONNECTION],
   },
-  unanswered: {
+  'may hold transaction': {
     code: 'DRIVER.NOT_CONNECTED',
     message: 'Postgres connection is no longer usable.',
     why: 'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open. If it was a COMMIT that got no answer, its work may be stored.',
@@ -60,7 +60,7 @@ export const refusals = {
   'unexpected answers': {
     code: 'DRIVER.NOT_CONNECTED',
     message: 'Postgres connection is no longer usable.',
-    why: 'The answers to the start of the last transaction on this connection were not those that PostgreSQL gives, so its first statement may be stored without the others.',
+    why: 'The driver got unexpected replies when it started the last transaction on this connection. The first statement of that transaction may have been stored, although the transaction failed.',
     nextActions: [CHECK_WHAT_WAS_STORED, TAKE_ANOTHER_CONNECTION],
   },
 };
@@ -75,7 +75,7 @@ export function preparedHandle(): PreparedStatementHandle {
   };
 }
 
-type Driver = SqlDriver<PostgresBinding>;
+export type Driver = SqlDriver<PostgresBinding>;
 type Kind = 'pool' | 'client';
 
 export interface HeldBeginHarness {
@@ -94,7 +94,7 @@ export interface HeldBeginHarness {
     options?: {
       readonly config?: pg.PoolConfig;
       readonly cursor?: boolean;
-      readonly joins?: boolean;
+      readonly allowBeginWithFirstStatement?: boolean;
     },
   ): Driver;
   insert(value: unknown): { sql: string; params: unknown[] };
@@ -159,7 +159,7 @@ export function describeOnPostgres(title: string, tests: (t: HeldBeginHarness) =
       options: {
         readonly config?: pg.PoolConfig;
         readonly cursor?: boolean;
-        readonly joins?: boolean;
+        readonly allowBeginWithFirstStatement?: boolean;
       } = {},
     ): Driver {
       const config = { connectionString: proxy.url, application_name: table, ...options.config };
@@ -168,7 +168,7 @@ export function describeOnPostgres(title: string, tests: (t: HeldBeginHarness) =
           ? { kind: 'pgPool', pool: new pg.Pool({ ...config, max: 1 }), ownedByDriver: true }
           : { kind: 'pgClient', client: new pg.Client(config), ownedByDriver: true },
         options.cursor ? { batchSize: 1 } : { disabled: true },
-        { beginWithFirstStatement: options.joins ?? true },
+        { allowBeginWithFirstStatement: options.allowBeginWithFirstStatement ?? true },
       );
       cleanups.push(() => driver.close());
       return driver;

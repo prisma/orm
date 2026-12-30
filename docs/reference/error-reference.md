@@ -2004,7 +2004,7 @@ This error's own `cause` is the normalized error of the first statement that fai
 
 Let the statement's error reject the transaction callback, or, to continue after a statement that may fail, run it in a nested `tx.transaction()` and catch the error outside that call. The error's `fix` and message say the same. The connection can be used again.
 
-### DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN
+### DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN_AND_STATEMENT
 
 The PostgreSQL driver sent the `BEGIN` of a transaction together with its first statement, and got other answers than PostgreSQL gives to those two. The statement may have run outside the transaction, so what it wrote **may have been stored**, while the later statements of the write were not sent. The driver closes the connection.
 

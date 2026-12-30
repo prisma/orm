@@ -9,7 +9,7 @@ export interface TransactionSettlementState {
   /** The driver's `ROLLBACK` resolved. */
   readonly rolledBack: boolean;
   readonly closed: boolean;
-  /** The driver held the `BEGIN` back for the first statement, and it failed: the transaction did not start, or nobody can say whether it did. */
+  /** The driver held the `BEGIN` back, and the start of the transaction then failed: it did not start, or nobody can say whether it did. */
   readonly startFailed: boolean;
   /** Passes an `activityEnded` error the caller does not receive to the transaction's log, so it is not lost. */
   logDroppedError(error: unknown): void;

@@ -62,8 +62,10 @@ export interface DriverFailures {
   readonly execute?: Error;
   readonly commit?: Error;
   readonly rollback?: Error;
-  /** What the driver transaction says about a `BEGIN` it held back. */
-  readonly heldBeginState?: 'not-failed' | 'failed' | 'first-statement-may-be-stored';
+  readonly heldBeginState?:
+    | 'no-failure-yet'
+    | 'failed-nothing-stored'
+    | 'failed-first-statement-may-be-stored';
   readonly commitHeldUntil?: Promise<void>;
   readonly rollbackHeldUntil?: Promise<void>;
   readonly release?: Error;

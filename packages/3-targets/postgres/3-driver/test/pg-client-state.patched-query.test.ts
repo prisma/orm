@@ -9,14 +9,14 @@ afterEach(() => {
   vi.resetModules();
 });
 
-/** Whether the driver takes `query` for pg's own, when it is loaded now. */
+/** Loads the driver afresh, and returns whether it takes `query` for pg's own method. */
 async function isTakenForOwn(query: unknown): Promise<boolean> {
   vi.resetModules();
   const { mayHavePatchedQuery } = await import('../src/pg-client-state');
   return !mayHavePatchedQuery({ query } as pg.ClientBase);
 }
 
-/** The start of pg's method as a bundler writes it. */
+/** Makes a `query` method from source text, so that its `toString()` shows exactly that text. */
 const method = (source: string) => new Function(`return ({ ${source} }).query`)();
 
 describe("pg's own query() is told from a patch", () => {

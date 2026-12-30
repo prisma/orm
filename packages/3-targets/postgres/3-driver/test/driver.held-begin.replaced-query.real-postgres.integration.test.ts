@@ -3,7 +3,7 @@ import { timeouts } from '@repo/test-utils';
 import pg from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createBoundDriverFromBinding } from '../src/postgres-driver';
-import { describeOnPostgres, HOLD, heldBeginState, serverUrl } from './held-begin-harness';
+import { type Driver, describeOnPostgres, HOLD, serverUrl } from './held-begin-harness';
 
 describeOnPostgres('a held BEGIN when query() of pg was replaced', (t) => {
   const { open, insert, stored, noOpenTransaction, inTransaction } = t;
@@ -33,7 +33,7 @@ describeOnPostgres('a held BEGIN when query() of pg was replaced', (t) => {
         const driver = createBoundDriverFromBinding(
           { kind: 'pgPool', pool, ownedByDriver: false },
           { disabled: true },
-          { beginWithFirstStatement: true },
+          { allowBeginWithFirstStatement: true },
         );
 
         for (let round = 0; round < 2; round++) {
@@ -64,7 +64,7 @@ describeOnPostgres('a held BEGIN when query() of pg was replaced', (t) => {
       const driver = createBoundDriverFromBinding(
         { kind: 'pgPool', pool, ownedByDriver: true },
         { disabled: true },
-        { beginWithFirstStatement: true },
+        { allowBeginWithFirstStatement: true },
       );
       t.cleanups.push(() => driver.close());
       await inTransaction(driver, (tx) => tx.execute(insert('a')));
@@ -123,9 +123,9 @@ describeOnPostgres('a held BEGIN when query() of pg was replaced', (t) => {
       const driver = createBoundDriverFromBinding(
         { kind: 'pgPool', pool, ownedByDriver: false },
         { disabled: true },
-        { beginWithFirstStatement: true },
+        { allowBeginWithFirstStatement: true },
       );
-      t.proxy.interfere();
+      t.proxy.clearSent();
       for (const value of ['a', 'b']) {
         await inTransaction(driver, (tx) => tx.execute(insert(value)));
       }
@@ -186,12 +186,12 @@ describeOnPostgres('a held BEGIN when query() of pg was replaced', (t) => {
       const driver = createBoundDriverFromBinding(
         { kind: 'pgClient', client, ownedByDriver: true },
         { disabled: true },
-        { beginWithFirstStatement: true },
+        { allowBeginWithFirstStatement: true },
       );
       t.cleanups.push(() => driver.close());
 
       for (const value of ['a', 'b']) {
-        t.proxy.interfere();
+        t.proxy.clearSent();
         await inTransaction(driver, (tx) => tx.execute(insert(value)));
         expect(t.proxy.sent().filter((words) => words !== 'SELECT')).toEqual([
           'BEGIN',
@@ -317,7 +317,7 @@ describeOnPostgres('a held BEGIN when query() of pg was replaced', (t) => {
     }
 
     async function expectWholeWrite(driver: Driver): Promise<void> {
-      t.proxy.interfere();
+      t.proxy.clearSent();
       await inTransaction(driver, async (tx) => {
         await tx.execute(insert('order'));
         await tx.execute(insert('item'));

@@ -62,7 +62,6 @@ export function createOrder(
   });
 }
 
-/** Records the transactions, statements and calls a middleware sees, with their outcomes. */
 export function recorder(events: string[]): Middleware {
   return {
     name: 'recorder',

@@ -31,8 +31,10 @@ export interface RecordingProxy {
   readonly url: string;
   /** The statements the client sent since `interfere` or the start, those of one message joined with `+`. */
   sent(): readonly string[];
-  /** Starts a new record, and interferes with the next message that matches. */
-  interfere(interference?: Interference): void;
+  /** Forgets what was sent so far. */
+  clearSent(): void;
+  /** Forgets what was sent so far, and interferes with the next message that matches. */
+  interfere(interference: Interference): void;
   close(): Promise<void>;
 }
 
@@ -91,6 +93,10 @@ export async function startRecordingProxy(serverUrl: string): Promise<RecordingP
   return {
     url: url.href,
     sent: () => sent,
+    clearSent: () => {
+      sent = [];
+      next = undefined;
+    },
     interfere: (interference) => {
       sent = [];
       next = interference;

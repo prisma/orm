@@ -26,12 +26,12 @@ export interface BeginAndStatementQuery {
   /** The message was sent, and the server has not finished it. This stays true after a timeout, because pg still passes later answers to this object. */
   readonly answerPending: boolean;
   /**
-   * PostgreSQL gives other answers to a `BEGIN` and one statement: one is missing at the end of the message, comes twice, or comes in the wrong place. Something between the driver and the server changed them, or pg sent the two in two messages. The statement may then have run outside the transaction, and pg may give each later answer to the wrong statement.
+   * The answers that came are not the ones PostgreSQL gives to a `BEGIN` and one statement: one is missing at the end of the message, comes twice, or is in the wrong place. Something between the driver and the server changed them, or pg sent the two in two messages. The statement may then have run outside the transaction, and pg may give each later answer to the wrong statement.
    *
    * This is false as long as no answer has come. PostgreSQL runs the statement only after the `BEGIN` before it in the message, so nothing is stored then.
    */
   readonly hasUnexpectedAnswers: boolean;
-  readonly beginAnswered: boolean;
+  readonly beginConfirmed: boolean;
   runOn(client: ClientBase): Promise<QueryResult>;
 }
 
@@ -90,7 +90,9 @@ export function hasMethodsForBeginAndStatement(client: ClientBase): boolean {
 function createBeginAndStatementQueryClass(): BeginAndStatementQueryClass {
   const OwnQueryOfPg = pgQueryClass();
   if (OwnQueryOfPg === undefined) {
-    throw new InvariantError('pg has no query class that can send a BEGIN with a statement');
+    throw new InvariantError(
+      'the installed pg has no Query class to send BEGIN and a statement together, so they should have been sent separately',
+    );
   }
 
   return class extends OwnQueryOfPg implements BeginAndStatementQuery {
@@ -99,7 +101,7 @@ function createBeginAndStatementQueryClass(): BeginAndStatementQueryClass {
     #submitting = false;
     /** pg found a value of the statement that it cannot send, when the `BEGIN` was already on its way. */
     #onlyBeginSent = false;
-    #beginAnswered = false;
+    #beginConfirmed = false;
     #statementAnswered = false;
     #refused = false;
     #readyForQuery = false;
@@ -118,8 +120,8 @@ function createBeginAndStatementQueryClass(): BeginAndStatementQueryClass {
       return this.#hasUnexpectedAnswers;
     }
 
-    get beginAnswered(): boolean {
-      return this.#beginAnswered;
+    get beginConfirmed(): boolean {
+      return this.#beginConfirmed;
     }
 
     runOn(client: ClientBase): Promise<QueryResult> {
@@ -159,11 +161,11 @@ function createBeginAndStatementQueryClass(): BeginAndStatementQueryClass {
       connection: Connection,
     ): void {
       const answersBegin = message.text === 'BEGIN';
-      if (answersBegin && !this.#beginAnswered) {
-        this.#beginAnswered = true;
+      if (answersBegin && !this.#beginConfirmed) {
+        this.#beginConfirmed = true;
         return;
       }
-      if (answersBegin || !this.#beginAnswered || this.#statementAnswered) {
+      if (answersBegin || !this.#beginConfirmed || this.#statementAnswered) {
         this.#hasUnexpectedAnswers = true;
         return;
       }
@@ -172,7 +174,7 @@ function createBeginAndStatementQueryClass(): BeginAndStatementQueryClass {
     }
 
     override handleEmptyQuery(connection: Connection): void {
-      if (!this.#beginAnswered || this.#statementAnswered) this.#hasUnexpectedAnswers = true;
+      if (!this.#beginConfirmed || this.#statementAnswered) this.#hasUnexpectedAnswers = true;
       this.#statementAnswered = true;
       super.handleEmptyQuery(connection);
     }
@@ -185,7 +187,7 @@ function createBeginAndStatementQueryClass(): BeginAndStatementQueryClass {
 
     override handleReadyForQuery(connection: Connection): void {
       this.#readyForQuery = true;
-      const complete = this.#beginAnswered && this.#statementAnswered;
+      const complete = this.#beginConfirmed && this.#statementAnswered;
       if (!complete && !this.#onlyBeginSent && !this.#refused) this.#hasUnexpectedAnswers = true;
       super.handleReadyForQuery(connection);
     }

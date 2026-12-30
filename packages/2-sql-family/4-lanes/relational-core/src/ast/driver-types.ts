@@ -71,9 +71,11 @@ export interface SqlConnection extends SqlQueryable {
    *
    * When the driver held the `BEGIN` back, the transaction says under `Symbol.for('@prisma/held-begin-state')` what became of it:
    *
-   * - `'not-failed'`: nothing has gone wrong so far. The transaction counts as starting until its first statement is answered.
-   * - `'failed'`: the transaction did not start, and nothing of it is stored. The first statement rejects. The caller must destroy the connection.
-   * - `'first-statement-may-be-stored'`: the same, but the first statement may have run outside the transaction, so a rollback can't undo it.
+   * - `'no-failure-yet'`: nothing has gone wrong so far. The SQL runtime treats the transaction as still starting until its first statement is answered.
+   * - `'failed-nothing-stored'`: the transaction did not start, and nothing of it is stored.
+   * - `'failed-first-statement-may-be-stored'`: the first statement may have run outside the transaction, where a rollback can't undo it.
+   *
+   * In the two failed cases, the first statement rejects, and the caller must destroy the connection.
    */
   beginTransaction(start?: SqlTransactionOptions): Promise<SqlTransaction>;
   /**

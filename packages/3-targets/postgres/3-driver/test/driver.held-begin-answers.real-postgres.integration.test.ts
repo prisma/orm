@@ -116,7 +116,7 @@ describe.runIf(hasServer)(
             ? { kind: 'pgClient', client, ownedByDriver: kind === 'own client' }
             : { kind: 'pgPool', pool: client, ownedByDriver: false },
           { disabled: true },
-          { beginWithFirstStatement: true },
+          { allowBeginWithFirstStatement: true },
         );
         const backends = async () =>
           (
@@ -142,7 +142,7 @@ describe.runIf(hasServer)(
           const rolledBack = rollback === 'confirmed';
           const got = [...proxy.answers()];
           const state = Reflect.get(tx, heldBeginState);
-          proxy.stop();
+          proxy.stopChanging();
           await (rolledBack ? connection.release() : connection.destroy());
 
           const others = [];
@@ -153,7 +153,7 @@ describe.runIf(hasServer)(
               ),
             );
           }
-          // pg waits for the end of the message for good, so the ROLLBACK for this client can't go out until the application closes it.
+          // The proxy dropped ReadyForQuery, so pg waits for it forever and never sends the ROLLBACK that waits behind it. Only closing the client ends the transaction.
           if (kind === 'supplied client' && change.does === 'lose' && change.answer === 'ready') {
             await client.end();
           }
@@ -166,13 +166,15 @@ describe.runIf(hasServer)(
           const seen = JSON.stringify({ got, written, rollback, state, others, stored });
           const right = areExpectedAnswers(got);
           expect(
-            state === 'first-statement-may-be-stored',
+            state === 'failed-first-statement-may-be-stored',
             `the first statement may be stored: ${seen}`,
           ).toBe(!right);
           if (!right) {
             expect(rolledBack, `the rollback counts as confirmed: ${seen}`).toBe(false);
             if (!got.includes('error')) {
-              expect([written, rollback], seen).toContain('DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN');
+              expect([written, rollback], seen).toContain(
+                'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN_AND_STATEMENT',
+              );
             }
           } else if (!isInvisible(change, got)) {
             expect(stored, `nothing is stored: ${seen}`).toEqual([]);
@@ -186,7 +188,10 @@ describe.runIf(hasServer)(
             change.does === 'nothing' &&
             when !== 'answered after the wait for the ROLLBACK, too'
           ) {
-            expect({ rolledBack, state }, seen).toEqual({ rolledBack: true, state: 'not-failed' });
+            expect({ rolledBack, state }, seen).toEqual({
+              rolledBack: true,
+              state: 'no-failure-yet',
+            });
             expect(
               (await backends()).map(({ pid }) => pid),
               'the connection is kept',
