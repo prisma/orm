@@ -45,7 +45,7 @@ A layer that does more than open something can implement `RowSource` itself. Tha
 - **What it is worth:** we tried it with a version of the framework that has this method, and ran a loop over 500 rows of an ORM call in one process, without a database. With a `rowsOnFirstRead` outside the framework, which can't have the method, the loop took about 44% more CPU than with the one inside.
 - **Why the symbol isn't exported instead:** the method is only safe when one reader uses it and waits for each row before it asks for the next. Code that breaks this loses rows without an error. And a layer outside would need more internals beside it, such as the queue for overlapping reads. One function with `open` and `close` is easier to keep and harder to misuse.
 
-**The exception depends on that method, which the framework doesn't have yet.** Until then, `rowsOnFirstRead` saves nothing in a loop that a `RowSource` in each layer wouldn't save. So the first release with the function has to contain the method, too. If the method is not added, the function is removed before that release, and each layer gets a version of its own. With the method, the ORM's calls are to use the function too, because their own `RowSource` would still cost a loop a promise for each row.
+**The exception depends on that method, which the framework doesn't have yet.** Until then, `rowsOnFirstRead` saves nothing in a loop that a `RowSource` in each layer wouldn't save. So the first release with the function has to contain the method, too. If the method is not added, the function is removed before that release, and each layer gets a version of its own.
 
 ## Consequences
 

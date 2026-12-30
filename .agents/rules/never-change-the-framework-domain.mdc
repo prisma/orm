@@ -10,7 +10,7 @@ The framework domain is the concepts `packages/1-framework` defines: the contrac
 
 Work does not add a concept to it, change what one means, or move family or target code into it so two families can share it. A design that needs this is almost certainly cutting a corner. **Stop, tell the operator at once with the files and types involved, and change the design** — put the work in the family or target that owns it, behind the interfaces that already exist.
 
-**The one allowed change:** vocabulary that lets the framework name a concept its domain already defines. Example: a `valueObjectField` migration subject, because `ContractValueObjectField` already exists. Even then, first tell the operator, naming the existing type and every framework file you touch.
+**The one allowed change:** vocabulary that lets the framework name a concept its domain already defines. Example: a `valueObjectField` migration subject, because `ContractValueObjectField` already exists. Even then, tell the operator before building it, naming the existing type and every framework file you touch.
 
 ## The test
 
