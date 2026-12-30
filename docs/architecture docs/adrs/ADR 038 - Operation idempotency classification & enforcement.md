@@ -112,6 +112,7 @@ Each weak case, and what catches a difference:
 - **A column type compared by type OID.** This happens when the column's data type cannot read the text `format_type` prints, such as some raw types. The OID ignores modifiers, so `varchar(20)` passes a check for `varchar(50)`. The final check compares the full type and fails the run.
 - **A column type compared as `format_type` text.** This is text Postgres prints. The plan predicts it the same way the final check does, so a wrong prediction makes the postcheck fail after a correct change. It does not cause a skip.
 - **Postgres `createTable`.** The postcheck checks the relation kind, not the columns. The final check compares the columns.
+- **An index that MongoDB is still building.** MongoDB lists an index from the start of its build, so the postcheck already holds while the build can still fail. The runner therefore [waits for the build](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-that-is-still-being-built) before it skips the operation, and fails the run if the build fails.
 - **No postcheck at all.** `setDefault` with a literal or function default. The final check compares the value.
 
 On Postgres and SQLite the final check runs inside the migration's transaction, so a failure rolls back the whole run. On MongoDB earlier operations stay applied.
