@@ -151,7 +151,7 @@ Every other comparison, such as `collation.locale` with `'en'` or `collation.str
 
 The rule is in the runner and not in the stored check, so it also holds for hand-written migrations and for those written before the rule existed. The alternative was to write the collection's collation into each `createIndex`, which would not have helped either of these. It also changes what an older migration does in one case: a `dropIndex` whose options name no collation used to accept a `simple` index in a collection with a default collation, and now stops with `MIGRATION.PRECHECK_FAILED`. A `dropIndex` without options checks only the name and the keys, so nothing changes for it.
 
-The order of the fields in an index's `partialFilterExpression` and `wildcardProjection` doesn't count either, nor that of the operators in a condition, because MongoDB doesn't tell two indexes apart by it. It does count inside a document that a condition compares with: `{ size: { h: 1, w: 2 } }` isn't `{ size: { w: 2, h: 1 } }`. The planner and `db verify` don't tell such two filters apart yet.
+The order of the fields in an index's `partialFilterExpression` and `wildcardProjection` doesn't count either, nor that of the operators in a condition, because MongoDB doesn't tell two indexes apart by it. It does count inside a document that a condition compares with: `{ size: { h: 1, w: 2 } }` isn't `{ size: { w: 2, h: 1 } }`. The planner and `db verify` don't tell such two filters apart, which is a fault.
 
 `db verify`, and the planner when it starts from a database, read an index's collation the same way ([ADR 317](ADR%20317%20-%20MongoDB%20indexes%20carry%20their%20names.md#schemas-read-from-a-database)).
 
@@ -171,7 +171,7 @@ Each operation of a migration is self-contained: its precheck, execute and postc
 
 ### An index that is still being built
 
-Say a run of `db migrate` creates a unique index on a large collection and is killed during the build. MongoDB goes on building without it. The build can still fail on repeated values, and MongoDB then removes the index. But `listIndexes` lists an index from the start of its build, so the postcheck of `createIndex` already holds. If the next run skipped the operation, it would record the migration as finished, with an index that may never exist.
+Say a run of `db migrate` creates a unique index on a large collection and is killed during the build. MongoDB goes on building without it. The build can still fail on repeated values, and MongoDB then removes the index. But `listIndexes` lists an index from the start of its build, so the postcheck of `createIndex` already holds. That breaks the rule that [the postchecks of an operation may all pass beforehand only if its full effect is already there](../../design/subjects/migrations/running.md#every-operation-is-checked-before-and-after). If the next run skipped the operation, it would record the migration as finished, with an index that may never exist.
 
 So an index in the list doesn't count as created until every shard that holds part of the collection has finished building it.
 
