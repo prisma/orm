@@ -85,13 +85,33 @@ describe("collections of Prisma's names in a contract", () => {
             kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
             summary: `Collection "${collection}" of this contract takes a name reserved for Prisma's own collections.`,
             why: expect.stringMatching(
-              /changed none of the project's \w+\. If the contract a database is at maps a model to \w+ ".+", rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Otherwise, map the model.*that the application created itself, rename it by hand first/,
+              /changed none of the project's \w+\. If the contract a database is at maps a model to \w+ ".+", rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Stop every write to .*Otherwise, map the model/,
             ),
           }),
         ],
       });
     },
   );
+
+  const whyWithoutOrigin = (collection: string) => {
+    const result = plan(collection, 'app');
+    return result.kind === 'failure' ? result.conflicts[0]?.why : undefined;
+  };
+
+  it.each(['prisma_signatures', 'prisma_config', 'prisma_ledger'])(
+    'the planner says to find out whose %s is before it is renamed by hand',
+    (collection) => {
+      expect(whyWithoutOrigin(collection)).toMatch(
+        /that the application created itself, find out first whether this release has already started on that database: .* If it has, "\w+" there is Prisma's, so leave it as it is\. Otherwise rename it by hand/,
+      );
+    },
+  );
+
+  it('the planner lets a _prisma_migrations of the application be renamed by hand', () => {
+    expect(whyWithoutOrigin('_prisma_migrations')).toContain(
+      'that the application created itself, rename it by hand first',
+    );
+  });
 
   it('the planner sends a collection the starting contract already maps through a migration with the earlier release, and not by hand', () => {
     const result = plan('prisma_config', 'app', contractWith('prisma_config'));
@@ -145,7 +165,7 @@ describe("collections of Prisma's names in a contract", () => {
     });
 
     const TIME_SERIES = { timeseries: { timeField: 'at' } } as const;
-    const MOVE_BY_HAND = `"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents, move them by hand before you run a command with the new name, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say`;
+    const MOVE_BY_HAND = `"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents, move them by hand before you run a command that changes the database, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say`;
 
     it.each([
       { from: 'the database', fromDatabase: true },
@@ -177,7 +197,7 @@ describe("collections of Prisma's names in a contract", () => {
         ) ?? [];
 
       expect(why).toContain(
-        `"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents, move them by hand before you install that version, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say. Once that version is installed, apply its migration`,
+        `"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents, move them by hand before you install that version, into a collection with the name and the options that its author gives for it, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say. Once the documents of "prisma_locks" are in the new collection and that version is installed, apply its migration`,
       );
     });
 
@@ -247,7 +267,13 @@ describe("collections of Prisma's names in a contract", () => {
           {
             kind: 'user-choice',
             label: expect.stringMatching(
-              /^Once there is such a version, .* with the Prisma release the project used before/,
+              /^Once there is such a version, and before you install it, stop every write/,
+            ),
+          },
+          {
+            kind: 'user-choice',
+            label: expect.stringMatching(
+              /^Once there is such a version and nothing writes to .* with the Prisma release the project used before/,
             ),
           },
           { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
@@ -295,9 +321,24 @@ describe("collections of Prisma's names in a contract", () => {
       expect(commands).toEqual([]);
     });
 
-    it.each(['prisma_signatures', '_prisma_migrations'])(
-      'gives the steps for %s, which holds records of Prisma',
-      async (collection) => {
+    it.each([
+      { collection: 'prisma_signatures', byHand: [] },
+      { collection: 'prisma_config', byHand: [] },
+      { collection: 'prisma_ledger', byHand: [] },
+      {
+        collection: '_prisma_migrations',
+        byHand: [
+          {
+            kind: 'user-choice',
+            label: expect.stringContaining(
+              'db.getCollection("_prisma_migrations").renameCollection(<new name>)',
+            ),
+          },
+        ],
+      },
+    ])(
+      "gives the steps for $collection, and says to rename by hand only what can't be Prisma's of today",
+      async ({ collection, byHand }) => {
         const { error } = await refusalOf(collection, APP_SPACE_ID);
 
         expect(error).toMatchObject({
@@ -309,7 +350,13 @@ describe("collections of Prisma's names in a contract", () => {
             {
               kind: 'user-choice',
               label: expect.stringMatching(
-                /^If the contract a database is at maps a model .* with the Prisma release the project used before/,
+                /^If the contract a database is at maps a model .* stop every write to it/,
+              ),
+            },
+            {
+              kind: 'user-choice',
+              label: expect.stringMatching(
+                /^Once nothing writes to .* with the Prisma release the project used before/,
               ),
             },
             { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
@@ -319,12 +366,7 @@ describe("collections of Prisma's names in a contract", () => {
               label: expect.stringContaining(`Once no model is stored in "${collection}"`),
               command: '{bin} contract emit',
             },
-            {
-              kind: 'user-choice',
-              label: expect.stringContaining(
-                `db.getCollection("${collection}").renameCollection(<new name>)`,
-              ),
-            },
+            ...byHand,
           ],
         });
       },
@@ -338,14 +380,29 @@ describe("collections of Prisma's names in a contract", () => {
       );
 
       expect(error).toMatchObject({
-        nextActions: expect.arrayContaining([
+        fix: expect.stringMatching(
+          /emit the contract\. .*: `\{bin\} contract emit`\. .*The upgrade instructions .*: https:\S+\. Once the documents/,
+        ),
+        nextActions: [
+          { kind: 'edit-file' },
+          { kind: 'run-command', command: '{bin} contract emit' },
+          { kind: 'user-choice', label: expect.stringMatching(/^Stop every write/) },
           {
             kind: 'user-choice',
             label: expect.stringMatching(/^"prisma_locks" is a time-series collection/),
           },
-        ]),
+          { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
+          { kind: 'run-command', command: '{bin} migration plan --name <name>' },
+          {
+            kind: 'user-choice',
+            label: expect.stringMatching(
+              /^Once the documents are in the new collection, .* apply it with db migrate, or otherwise run db update, with the same --db and --config/,
+            ),
+          },
+          { kind: 'user-choice', label: expect.stringMatching(/^If the command was given/) },
+        ],
       });
-      expect(JSON.stringify(error)).not.toContain('migration plan');
+      expect(JSON.stringify(error)).not.toContain('renames collection');
     });
 
     it('sends the user of an extension to its author', async () => {
@@ -355,7 +412,12 @@ describe("collections of Prisma's names in a contract", () => {
         why: `${RESERVED} The contract is that of extension "audit", so only its author can change it.`,
         nextActions: [
           { kind: 'user-choice', label: expect.stringMatching(/^Ask the author/) },
-          { kind: 'user-choice', label: expect.stringMatching(/^Stop every write/) },
+          {
+            kind: 'user-choice',
+            label: expect.stringMatching(
+              /^Once there is such a version, and before you install it, stop every write/,
+            ),
+          },
           {
             kind: 'run-command',
             label: expect.stringMatching(/^Once that version is installed/),
@@ -381,15 +443,25 @@ describe("collections of Prisma's names in a contract", () => {
       expect(error).toMatchObject({
         nextActions: [
           { kind: 'user-choice', label: expect.stringMatching(/^Ask the author/) },
-          { kind: 'user-choice', label: expect.stringMatching(/^Stop every write/) },
+          {
+            kind: 'user-choice',
+            label: expect.stringMatching(
+              /^Once there is such a version, and before you install it, stop every write/,
+            ),
+          },
           {
             kind: 'user-choice',
             label:
-              '"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents, move them by hand before you install that version',
+              '"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents, move them by hand before you install that version, into a collection with the name and the options that its author gives for it',
           },
-          { kind: 'run-command', command: '{bin} contract emit' },
-          { kind: 'user-choice', label: expect.stringMatching(/^Once its new migration/) },
           { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
+          { kind: 'run-command', command: '{bin} contract emit' },
+          {
+            kind: 'user-choice',
+            label: expect.stringMatching(
+              /^Once the documents of "prisma_locks" are in the new collection, its new migration is in your project/,
+            ),
+          },
         ],
       });
     });

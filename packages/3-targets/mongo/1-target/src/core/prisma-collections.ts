@@ -13,14 +13,18 @@ export const RELEASE_CANDIDATE_COLLECTION_NAME = '_prisma_migrations';
 /** The key of the one document of `prisma_config`. */
 export const PRISMA_CONFIG_DOCUMENT_ID = 1;
 
-const RECORD_COLLECTION_NAMES: ReadonlySet<string> = new Set([
-  ...Object.values(PRISMA_COLLECTION_NAMES),
-  RELEASE_CANDIDATE_COLLECTION_NAME,
-]);
+const COLLECTION_NAMES_OF_TODAY: ReadonlySet<string> = new Set(
+  Object.values(PRISMA_COLLECTION_NAMES),
+);
+
+/** Whether this release keeps Prisma's own records in `collection`. */
+export function holdsPrismaRecordsToday(collection: string): boolean {
+  return COLLECTION_NAMES_OF_TODAY.has(collection);
+}
 
 /** Whether this release keeps, or the release candidates of Prisma 8 kept, Prisma's own records in `collection`. */
 export function holdsPrismaRecords(collection: string): boolean {
-  return RECORD_COLLECTION_NAMES.has(collection);
+  return holdsPrismaRecordsToday(collection) || collection === RELEASE_CANDIDATE_COLLECTION_NAME;
 }
 
 /** What the names of Prisma's own collections begin with, those a later release adds included (ADR 338). */
