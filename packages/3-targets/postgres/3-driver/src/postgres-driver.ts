@@ -59,6 +59,7 @@ import {
   watchClientLoss,
 } from './pg-client-state';
 import { dropRows, takeRows } from './pg-result-rows';
+import { canFetchRowTexts, fetchRowTexts } from './row-texts-query';
 import { serverTextTypes } from './server-text-types';
 import { createPgPool, SessionSettingsGuard } from './session-settings';
 import { timedStatement } from './timed-statement';
@@ -215,7 +216,28 @@ const firstFailureSinceLastSuccess = new WeakMap<ClientBase, StatementFailure>()
 
 const IN_FAILED_SQL_TRANSACTION = '25P02';
 
-function clearFailureUnlessEmptyStatement(client: ClientBase, result: PgQueryResult): void {
+function bufferedStatement(
+  sql: string,
+  params: readonly unknown[] | undefined,
+  name: string | undefined,
+  rowMode?: 'array',
+): QueryConfig & { rowMode?: 'array' } {
+  return {
+    name,
+    text: sql,
+    values: blindCast<
+      unknown[],
+      'pg query types require a mutable array but pg does not mutate execution params'
+    >(params ?? []),
+    types: serverTextTypes,
+    ...ifDefined('rowMode', rowMode),
+  };
+}
+
+function clearFailureUnlessEmptyStatement(
+  client: ClientBase,
+  result: { readonly command: string | null },
+): void {
   const answeredEvenWhenAborted = result.command === null;
   if (!answeredEvenWhenAborted) firstFailureSinceLastSuccess.delete(client);
 }
@@ -376,17 +398,37 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
 
   private async runQueryAll(request: SqlExecuteRequest, name?: string): Promise<SqlQueryResult> {
     const client = this.heldClient() ?? (await this.acquireClient());
-    let answer: PgAnswer;
     try {
-      // Only pg's own client is asked for lists: another may not know them, and code around a client may read the rows as objects. In lists, pg gives a value that came as binary as a text, and in objects as a Buffer.
-      const rowMode = hasQueryOfPg(client) && !readsBinary(client) ? 'array' : undefined;
-      answer = await this.fetchBuffered(client, request.sql, request.params, name, rowMode);
+      return await this.fetchLists(client, request, name);
     } catch (error) {
       throw normalizeStatementError(client, error);
     } finally {
       await this.releaseClient(client);
     }
-    return { columns: answer.fields?.map(({ name }) => name) ?? [], rows: answer.rows };
+  }
+
+  /** Fetches the rows as lists of values, or as records from a client that may not know lists. */
+  private async fetchLists(
+    client: PoolClient | Client,
+    request: SqlExecuteRequest,
+    name: string | undefined,
+  ): Promise<SqlQueryResult> {
+    // Only pg's own client is asked for lists: another may not know them, and code around a client may read the rows as objects. In lists, pg gives a value that came as binary as a text, and in objects as a Buffer.
+    const rowMode = hasQueryOfPg(client) && !readsBinary(client) ? 'array' : undefined;
+    const config = bufferedStatement(request.sql, request.params, name, rowMode);
+    const releaseLock = await acquireClientQueryLock(client);
+    try {
+      assertClientUsable(client);
+      if (canFetchRowTexts(client, config)) {
+        const answer = await fetchRowTexts(client, config);
+        clearFailureUnlessEmptyStatement(client, answer);
+        return answer;
+      }
+      const { fields, rows } = await this.sendBuffered(client, config);
+      return { columns: fields?.map(({ name }) => name) ?? [], rows };
+    } finally {
+      releaseLock();
+    }
   }
 
   async execute(request: SqlExecuteRequest): Promise<SqlStatementStats> {
@@ -771,28 +813,21 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     sql: string,
     params: readonly unknown[] | undefined,
     name?: string,
-    rowMode?: 'array',
   ): Promise<PgAnswer> {
-    const config: QueryConfig & { rowMode?: 'array' } = {
-      name,
-      text: sql,
-      values: blindCast<
-        unknown[],
-        'pg query types require a mutable array but pg does not mutate execution params'
-      >(params ?? []),
-      types: serverTextTypes,
-      ...ifDefined('rowMode', rowMode),
-    };
     const releaseLock = await acquireClientQueryLock(client);
     try {
       assertClientUsable(client);
-      const result = await client.query(config);
-      clearFailureUnlessEmptyStatement(client, result);
-      if (Array.isArray(result)) throw multipleStatementsError(result.length);
-      return { fields: result.fields, rows: takeRows(client, result) };
+      return await this.sendBuffered(client, bufferedStatement(sql, params, name));
     } finally {
       releaseLock();
     }
+  }
+
+  private async sendBuffered(client: PoolClient | Client, config: QueryConfig): Promise<PgAnswer> {
+    const result = await client.query(config);
+    clearFailureUnlessEmptyStatement(client, result);
+    if (Array.isArray(result)) throw multipleStatementsError(result.length);
+    return { fields: result.fields, rows: takeRows(client, result) };
   }
 }
 
@@ -1187,7 +1222,8 @@ class PostgresPoolDriverImpl
 
   async releaseClient(client: PoolClient): Promise<void> {
     if (mayHoldTransaction.has(client)) evictClient(client, unansweredTransactionClosure());
-    else client.release();
+    // pg-pool would hand out a client that the driver has given up until pg notices that its socket is closed.
+    else client.release(hasLostConnection(client));
   }
 }
 

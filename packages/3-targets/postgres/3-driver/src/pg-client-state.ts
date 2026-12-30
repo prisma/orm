@@ -71,10 +71,42 @@ export function destroySocket(client: object): void {
 
 /** Whether a pg `Client` has connected or begun connecting. */
 export function hasStartedConnecting(client: object): boolean {
-  return (
-    ('_connected' in client && client._connected === true) ||
-    ('_connecting' in client && client._connecting === true)
-  );
+  return hasConnected(client) || ('_connecting' in client && client._connecting === true);
+}
+
+export function hasConnected(client: object): boolean {
+  return '_connected' in client && client._connected === true;
+}
+
+/** Whether a pg `Client` was created with `pipeline: true`, which pg has since 8.23. It then refuses every query object but its own. */
+export function pipelinesStatements(client: object): boolean {
+  return 'pipeline' in client && client.pipeline === true;
+}
+
+const functionToString = Function.prototype.toString;
+
+/** Whether functions show their own source. Sentry, for one, replaces `Function.prototype.toString`, so that a wrapper shows the source of the function it wraps. */
+const functionsShowTheirSource = /^function toString\(\)\s*\{\s*\[native code\]\s*\}$/.test(
+  functionToString.call(functionToString),
+);
+
+/** How pg's `query()` begins, also when a bundler has minified it: it refuses a missing query before it does or calls anything else. */
+const PG_QUERY_SOURCE_START =
+  /^query\([^()]*\)\s*\{[^()]*\bif\s*\([^()]*\)\s*\{?\s*throw (?:new )?TypeError\(\s*["'`]Client was passed a null or undefined query/;
+
+/** Methods that were found to be pg's own. A patch is another function, so it is never among them. */
+const knownQueriesOfPg = new WeakSet<object>();
+
+/** Whether `query()` may be something else than the method of pg's own class, such as the patch of a tracing library, a function set on this client, a subclass or a `Proxy`. Compares the source text of the method, because pg offers no other way to tell. Returns true when it isn't sure, as for a build for ES5. Unlike `hasQueryOfPg`, this also reports a `query()` that was patched on pg's own class. */
+export function mayHavePatchedQuery(client: ClientBase): boolean {
+  const { query } = client;
+  if (typeof query !== 'function') return true;
+  if (knownQueriesOfPg.has(query)) return false;
+  if (!functionsShowTheirSource || !PG_QUERY_SOURCE_START.test(functionToString.call(query))) {
+    return true;
+  }
+  knownQueriesOfPg.add(query);
+  return false;
 }
 
 /** Whether a pg `Client` was created with `binary: true`, for which the server sends values in another form than text. */

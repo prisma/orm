@@ -4,6 +4,7 @@ export interface DriverRuntimeError extends Error {
   readonly code:
     | 'DRIVER.NOT_CONNECTED'
     | 'DRIVER.ALREADY_CONNECTED'
+    | 'DRIVER.ANSWER_NOT_RECEIVED'
     | 'DRIVER.MULTIPLE_STATEMENTS'
     | 'DRIVER.PREPARE_FAILED'
     | 'DRIVER.QUERY_TIMEOUT'
