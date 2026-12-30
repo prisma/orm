@@ -7,3 +7,7 @@ model Post {
   id      String @id @default(auto()) @map("_id") @db.ObjectId
   version Int    @updatedAt
 }
+
+model Tag {
+  id String @id @default(auto()) @updatedAt @map("_id") @db.ObjectId
+}

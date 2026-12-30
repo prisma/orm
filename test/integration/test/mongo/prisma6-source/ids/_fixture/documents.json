@@ -1,0 +1,142 @@
+{
+  "StringId": [
+    {
+      "_id": "a",
+      "label": "x"
+    }
+  ],
+  "IntId": [
+    {
+      "_id": {
+        "$numberLong": "1"
+      },
+      "label": "x"
+    }
+  ],
+  "SmallId": [
+    {
+      "_id": {
+        "$numberInt": "1"
+      },
+      "label": "x"
+    }
+  ],
+  "BigIntId": [
+    {
+      "_id": {
+        "$numberLong": "9007199254740993"
+      },
+      "label": "x"
+    }
+  ],
+  "DateId": [
+    {
+      "_id": {
+        "$date": {
+          "$numberLong": "1577934245678"
+        }
+      },
+      "label": "x"
+    }
+  ],
+  "NowId": [
+    {
+      "_id": {
+        "$date": {
+          "$numberLong": "1798119460895"
+        }
+      },
+      "label": "x"
+    }
+  ],
+  "BytesId": [
+    {
+      "_id": {
+        "$binary": {
+          "base64": "YWI=",
+          "subType": "00"
+        }
+      },
+      "label": "x"
+    }
+  ],
+  "FloatId": [
+    {
+      "_id": {
+        "$numberDouble": "1.5"
+      },
+      "label": "x"
+    },
+    {
+      "_id": {
+        "$numberDouble": "2.0"
+      },
+      "label": "whole"
+    }
+  ],
+  "BooleanId": [
+    {
+      "_id": true,
+      "label": "x"
+    }
+  ],
+  "EnumId": [
+    {
+      "_id": "eu",
+      "label": "x"
+    }
+  ],
+  "Event": [
+    {
+      "_id": {
+        "$oid": "6b2d202447f6a1d82dcebf88"
+      },
+      "name": "written",
+      "seenAt": {
+        "$date": {
+          "$numberLong": "1798119460968"
+        }
+      },
+      "changedAt": {
+        "$date": {
+          "$numberLong": "1798119460968"
+        }
+      },
+      "reading": {
+        "label": "r",
+        "raw": {
+          "$numberDecimal": "3.5"
+        }
+      },
+      "legacy": {
+        "$numberDecimal": "1.5"
+      },
+      "parts": [
+        {
+          "$numberDecimal": "2.5"
+        },
+        "text"
+      ]
+    },
+    {
+      "_id": {
+        "$oid": "6b2d202447f6a1d82dcebf89"
+      },
+      "name": "null",
+      "seenAt": null,
+      "changedAt": {
+        "$date": {
+          "$numberLong": "1798119460970"
+        }
+      }
+    }
+  ],
+  "Session": [
+    {
+      "_id": {
+        "$oid": "6b2d2024fe6aa3c09e5d9a76"
+      },
+      "token": "s"
+    }
+  ]
+}

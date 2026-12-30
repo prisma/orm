@@ -1,0 +1,62 @@
+=== validate
+Prisma schema loaded from main.prisma
+The schema at main.prisma is valid 🚀
+=== push
+Prisma schema loaded from main.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Applying the following changes:
+[+] Collection `KeyManyOwner`
+[+] Collection `KeyManyThing`
+[+] Collection `ListManyOwner`
+[+] Collection `ListManyThing`
+[+] Collection `KeyOneOwner`
+[+] Collection `KeyOneThing`
+[+] Collection `BackOneOwner`
+[+] Collection `BackOneThing`
+[+] Collection `Person`
+[+] Collection `Letter`
+[+] Collection `RequiredOwner`
+[+] Collection `RequiredThing`
+[+] Unique index `KeyOneThing_ownerId_key` on ({"ownerId":1})
+[+] Unique index `BackOneThing_ownerId_key` on ({"ownerId":1})
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 128ms
+Running generate... (Use --skip-generate to skip the generators)
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
+.3_prisma@6.19.3/node_modules/@prisma/client in 63ms
+=== run
+=== one-to-many, @ignore on the side that holds the key
+  write the key {"id":1,"ownerId":1}
+  include the key side FAILS  Unknown field `owner` for include statement on model `KeyManyThing`. Available options are marked with ?.
+  include the other side FAILS  Unknown field `things` for include statement on model `KeyManyOwner`. Available options are marked with ?.
+  filter by the other side FAILS  Unknown argument `things`. Available options are marked with ?.
+  delete the owner {"id":1}
+=== one-to-many, @ignore on the list
+  write the key {"id":1,"ownerId":1}
+  include the key side FAILS  Unknown field `owner` for include statement on model `ListManyThing`. Available options are marked with ?.
+  include the other side FAILS  Unknown field `things` for include statement on model `ListManyOwner`. Available options are marked with ?.
+  filter by the other side FAILS  Unknown argument `things`. Available options are marked with ?.
+  delete the owner {"id":1}
+=== one-to-one, @ignore on the side that holds the key
+  write the key {"id":1,"ownerId":1}
+  include the key side FAILS  Unknown field `owner` for include statement on model `KeyOneThing`. Available options are marked with ?.
+  include the other side FAILS  Unknown field `thing` for include statement on model `KeyOneOwner`. Available options are marked with ?.
+  filter by the other side FAILS  Unknown argument `thing`. Available options are marked with ?.
+  delete the owner {"id":1}
+=== one-to-one, @ignore on the side without the key
+  write the key {"id":1,"ownerId":1}
+  include the key side FAILS  Unknown field `owner` for include statement on model `BackOneThing`. Available options are marked with ?.
+  include the other side FAILS  Unknown field `thing` for include statement on model `BackOneOwner`. Available options are marked with ?.
+  filter by the other side FAILS  Unknown argument `thing`. Available options are marked with ?.
+  delete the owner {"id":1}
+=== one-to-many with a required key, @ignore on the key side
+  write the key {"id":1,"ownerId":1}
+  include the key side FAILS  Unknown field `owner` for include statement on model `RequiredThing`. Available options are marked with ?.
+  include the other side FAILS  Unknown field `things` for include statement on model `RequiredOwner`. Available options are marked with ?.
+  filter by the other side FAILS  Unknown argument `things`. Available options are marked with ?.
+  delete the owner FAILS P2014 The change you are trying to make would violate the required relation 'RequiredOwnerToRequiredThing' between the `RequiredThing` and `RequiredOwner` models.
+=== two relations, one with an ignored side
+  write the keys {"id":1,"authorId":1,"readerId":1}
+  include author FAILS  Unknown field `author` for include statement on model `Letter`. Available options are marked with ?.
+  include reader [{"id":1,"authorId":1,"readerId":1,"reader":{"id":1}}]
+  include written FAILS  Unknown field `written` for include statement on model `Person`. Available options are marked with ?.
+  include received [{"id":1,"received":[{"id":1,"authorId":1,"readerId":1}]}]

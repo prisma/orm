@@ -13,17 +13,19 @@ import {
 } from '../collection-dispatch';
 import { mapResultRows, rowsOnFirstRead, stripHiddenMappedFields } from '../collection-runtime';
 import { loadsIncludesPerRelation } from '../include-strategy';
-import { projectTableColumns, returningProjection } from '../mutation-statements';
+import { projectTableColumns } from '../mutation-statements';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
 import { queryPlanRows } from '../query-plan-rows';
 import { storageTableForContract } from '../storage-resolution';
 import type { CallContext } from '../types';
 import type { Edge, NodeId, StorageRow } from './edge';
-import type { Graph } from './graph';
+import type { Entry, Graph } from './graph';
 import { hiddenColumnsOf } from './include-nodes';
-import type { Executed, Node, OutputsOf, Run, Slots, StatementAst } from './node';
+import type { Insert } from './insert';
+import type { Executed, OutputsOf, Run, Slots, StatementAst } from './node';
 import { rowsResult } from './run-statement';
 import { StatementNode } from './statement-node';
+import type { Update } from './update';
 import { WrittenRowCheck } from './written-row-check';
 
 type Context = CallContext<Contract<SqlStorage>>;
@@ -41,16 +43,19 @@ export function queryGraph<Row>(
 ): AsyncIterableResult<Row> {
   graph.removeUnreadFinds();
   returnCallerColumns(graph, callerRows);
-  const [only] = statementNodes(graph);
-  if (only !== undefined && statementCount(graph) === 1 && only[0] === graph.result) {
-    const [id, node] = only;
-    const run = runOn(ctx, ctx.runtime);
-    const storageRows = afterChecks(graph, ctx, () =>
-      rowStream(node.execute(outputsOf(graph.inputsOf(id), []), run)),
-    );
-    return shapeRows<Row>(graph, id, storageRows, callerRows);
+  const entries = graph.entriesWithoutAddingStates();
+  const statementEntry = entryOfOnlyStatement(entries);
+  if (statementEntry === undefined || statementEntry.id !== graph.result) {
+    return new AsyncIterableResult(rowsOfAllNodes<Row>(graph, ctx, callerRows));
   }
-  return new AsyncIterableResult(rowsOfAllNodes<Row>(graph, ctx, callerRows));
+  const checkedRows = () => {
+    checkNodes(graph, entries, ctx);
+    return rowStream(
+      statementEntry.node.execute(outputsOf(statementEntry, []), runOn(ctx, ctx.runtime)),
+    );
+  };
+  const storageRows = new AsyncIterableResult(rowsOnFirstRead(checkedRows));
+  return shapeRows<Row>(graph, statementEntry.id, storageRows, callerRows);
 }
 
 async function* rowsOfAllNodes<Row>(
@@ -69,23 +74,23 @@ export async function executeGraph(graph: Graph, ctx: Context): Promise<SqlState
 }
 
 function returnCallerColumns(graph: Graph, callerRows: DescribeCollectionRowsOptions): void {
+  const { result } = graph;
+  const node = result === undefined ? undefined : graph.nodeAt(result);
+  if (result === undefined || !(node instanceof StatementNode)) {
+    return;
+  }
   const { context, modelName, state } = callerRows;
   const { contract } = context;
   const { root } = state.tables;
   const { namespaceId, tableName } = root.storage;
   const rootColumns = storageTableForContract(contract, namespaceId, tableName).columns;
   const columns =
-    state.selectedFields === undefined
-      ? returningProjection(contract, modelName, root, undefined)
-      : projectTableColumns(
-          contract,
-          root,
-          state.selectedFields.filter((column) => Object.hasOwn(rootColumns, column)),
-        );
-  for (const [id, node] of graph.nodes()) {
-    if (id === graph.result && node instanceof StatementNode) {
-      graph.replace(id, node.withReturning(columns));
-    }
+    state.selectedFields?.filter((column) => Object.hasOwn(rootColumns, column)) ??
+    getColumnsReadOnTable(contract, namespaceId, modelName, tableName);
+  const returned = new Set(node.returns.map(({ alias }) => alias));
+  const missing = columns.filter((column) => !returned.has(column));
+  if (missing.length > 0) {
+    graph.replace(result, node.withReturning(projectTableColumns(contract, root, missing)));
   }
 }
 
@@ -94,23 +99,25 @@ async function runAllNodes<Row>(
   ctx: Context,
   callerRows: DescribeCollectionRowsOptions | undefined,
 ): Promise<Outcome<Row>> {
-  checkNodes(graph, ctx);
+  const entries = graph.entriesWithoutAddingStates();
+  checkNodes(graph, entries, ctx);
   const { runtime } = ctx;
-  const check = graph.nodes().find(([, node]) => node instanceof WrittenRowCheck)?.[1];
+  const check = entries.find(({ node }) => node instanceof WrittenRowCheck)?.node;
   if (check instanceof WrittenRowCheck && runtime.transaction === undefined) {
     throw check.refusals.noTransaction();
   }
-  if (statementCount(graph) > 1 && graph.writesAnyTable && runtime.transaction !== undefined) {
+  if (statementCount(entries) > 1 && graph.writesAnyTable && runtime.transaction !== undefined) {
     return runtime.transaction(
-      (tx) => runNodesInOrder<Row>(graph, ctx, tx, callerRows),
+      (tx) => runNodesInOrder<Row>(graph, entries, ctx, tx, callerRows),
       runtime.inTransaction?.() === true ? undefined : ctx.implicitTransactionOptions,
     );
   }
-  return runNodesInOrder<Row>(graph, ctx, runtime, callerRows);
+  return runNodesInOrder<Row>(graph, entries, ctx, runtime, callerRows);
 }
 
 async function runNodesInOrder<Row>(
   graph: Graph,
+  entries: readonly Entry[],
   ctx: Context,
   scope: RuntimeScope,
   callerRows: DescribeCollectionRowsOptions | undefined,
@@ -119,9 +126,16 @@ async function runNodesInOrder<Row>(
   const collected: (readonly StorageRow[] | SqlStatementStats)[] = [];
   let rows: readonly Row[] = [];
   let count = 0;
+  const [first] = entries;
+  const { statesBefore, statesAfter } = first?.statesLeftOut
+    ? graph.countStatesLeftOut(first)
+    : { statesBefore: 0, statesAfter: 0 };
 
-  for (const { id, node, inputs } of graph.entries()) {
-    const executed = await node.execute(outputsOf(inputs, collected), run);
+  // Running a `State` node does nothing, but awaiting it lets other calls run for some turns of the microtask queue. Each await of `rowsResult([])`, before and after the write, stands for one that was left out. Without them the write would be sent before the statements of calls that started earlier, for example in one Promise.all, and it would end sooner than they do.
+  for (let state = 0; state < statesBefore; state++) await rowsResult([]);
+  for (const entry of entries) {
+    const { id, node } = entry;
+    const executed = await node.execute(outputsOf(entry, collected), run);
     collected[id] = executed;
     if (id !== graph.result) {
       continue;
@@ -132,11 +146,18 @@ async function runNodesInOrder<Row>(
       rows = await shapeRows<Row>(graph, id, rowsResult(storageRows), callerRows).toArray();
     }
   }
+  for (let state = 0; state < statesAfter; state++) await rowsResult([]);
 
   return { rows, count };
 }
 
-function outputsOf(inputs: Slots, collected: Collected): OutputsOf<Slots> {
+/** What a write receives when its `State` nodes were left out: it has no edges, so each of its slots is `null`. One object for all of them is cheaper than making it each time. */
+const nullForEverySlot: {
+  readonly [Name in keyof (Insert['slots'] & Update['slots'])]: null;
+} = Object.freeze({ payload: null, filter: null, link: null, state: null, requires: null });
+
+function outputsOf({ inputs, statesLeftOut }: Entry, collected: Collected): OutputsOf<Slots> {
+  if (statesLeftOut) return nullForEverySlot;
   const outputs: Record<string, OutputsOf<Slots>[string]> = {};
   const outputOf = (edge: Edge<unknown>) =>
     rowsOf(collected[edge.from]).map((row) => edge.output(row));
@@ -150,22 +171,10 @@ function outputsOf(inputs: Slots, collected: Collected): OutputsOf<Slots> {
   return outputs;
 }
 
-function checkNodes(graph: Graph, ctx: Context): void {
-  for (const [id, node] of graph.nodes()) {
+function checkNodes(graph: Graph, entries: readonly Entry[], ctx: Context): void {
+  for (const { id, node } of entries) {
     node.checkIfCanRun(graph, id, ctx.context);
   }
-}
-
-function afterChecks(
-  graph: Graph,
-  ctx: Context,
-  rows: () => AsyncIterableResult<StorageRow>,
-): AsyncIterableResult<StorageRow> {
-  const checkedRows = () => {
-    checkNodes(graph, ctx);
-    return rows();
-  };
-  return new AsyncIterableResult(rowsOnFirstRead(checkedRows));
 }
 
 function runOn(ctx: Context, scope: RuntimeScope): Run {
@@ -224,17 +233,18 @@ function rowsReadAt(graph: Graph, id: NodeId): NodeId {
   return rowsReadAt(graph, edge.from);
 }
 
-function statementNodes(graph: Graph): readonly (readonly [NodeId, Node])[] {
-  return graph.nodes().filter(([, node]) => node instanceof StatementNode);
+/** The entry that sends a statement, when all entries together send exactly one. */
+function entryOfOnlyStatement(entries: readonly Entry[]): Entry | undefined {
+  return statementCount(entries) === 1
+    ? entries.find(({ node }) => node instanceof StatementNode && node.statements.length === 1)
+    : undefined;
 }
 
-function statementCount(graph: Graph): number {
-  return graph
-    .nodes()
-    .reduce(
-      (count, [, node]) => count + (node instanceof StatementNode ? node.statements.length : 0),
-      0,
-    );
+function statementCount(entries: readonly Entry[]): number {
+  return entries.reduce(
+    (count, { node }) => count + (node instanceof StatementNode ? node.statements.length : 0),
+    0,
+  );
 }
 
 function rowsOf(
@@ -244,5 +254,15 @@ function rowsOf(
 }
 
 function rowStream(executed: Executed): AsyncIterableResult<StorageRow> {
-  return executed instanceof AsyncIterableResult ? executed : rowsResult([]);
+  return executed instanceof AsyncIterableResult
+    ? executed
+    : new AsyncIterableResult(rowsWithoutColumns(executed));
+}
+
+/** A row without columns for each row a write without `RETURNING` wrote, once the write has finished. */
+async function* rowsWithoutColumns(
+  written: Promise<SqlStatementStats>,
+): AsyncGenerator<StorageRow, void, unknown> {
+  const { affectedRows } = await written;
+  for (let row = 0; row < affectedRows; row++) yield {};
 }

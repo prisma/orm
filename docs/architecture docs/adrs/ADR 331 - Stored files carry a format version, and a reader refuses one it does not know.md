@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "Stored files carry a format version, and a reader refuses one it does not know"
-description: "Contracts, snapshots, migrations and refs carry a `formatVersion`. Every Prisma 8 release from `8.0.0` on reads what earlier ones wrote. A release refuses a newer version and unknown fields, except in named open places, so even a new optional field needs a new version. It writes the oldest version that holds the data. Operations that pre-releases wrote stay readable in all of Prisma 8."
+description: "Contracts, snapshots, migrations and refs carry a `formatVersion`. Every Prisma 8 release from `8.0.0` on reads what earlier ones wrote. A release refuses a newer version and unknown fields, except in named open places, so even a new optional field needs a new version, except in what only a family or target below GA writes. It writes the oldest version that holds the data. Operations that pre-releases wrote stay readable in all of Prisma 8."
 x-belongs-to: "/oss/versioning.md"
 x-concerns:
   - "/design/subjects/data-contract.md"
@@ -50,7 +50,7 @@ Nothing else in the file is interpreted, and nothing is changed in the repositor
 
 ## Decision
 
-Six rules. The first four are permanent. Rule 5 covered the files that pre-releases of Prisma 8 wrote without `formatVersion`, and ended before `8.0.0`. Rule 6 covers the migration operations those pre-releases wrote, and lasts for the whole of Prisma 8.
+Six rules. The first four are permanent. Rule 5 covered the files that pre-releases of Prisma 8 wrote without `formatVersion`, and ended before `8.0.0`. Rule 6 covers the migration operations those pre-releases wrote, and lasts for the whole of Prisma 8. For what only a family or target below GA writes, [a section of its own](#what-only-a-family-or-target-below-ga-writes) limits all six, and wins over every other sentence of this record.
 
 1. **Each stored file carries `formatVersion`,** a positive integer.
 2. **A reader checks the version before anything else, and refuses one it does not read.** This holds for every command that loads the file.
@@ -148,7 +148,7 @@ In a SQL operation:
 
 In a MongoDB operation:
 
-- the documents handed to the database as they are, such as a filter, an update and a pipeline;
+- the documents handed to the database, such as a filter, an update and a pipeline, except that in an operation with `valueFormat` they have to be valid in that format ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values));
 - a query plan's `resultShape`, and the entries of a plan's `meta` that no reader acts on.
 
 A release that makes a reader act on something inside an open place, for example a new entry in a step's `meta`, must raise the format version, because an earlier reader would not notice the entry.
@@ -281,6 +281,18 @@ The MongoDB row changes behaviour. A migration that carries a `sort`, applied by
 ### The format version is not part of the migration hash
 
 The version describes how the JSON is written, not what the migration does. The migration hash leaves `formatVersion` out of its input, as it leaves out `migrationHash`. The same migration written in two format versions has the same hash.
+
+### What only a family or target below GA writes
+
+What only a family or target below [Generally Available (GA)](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md) writes into a stored file becomes final when that family or target is GA. What counts is the level when the file was written, so a release in which it is GA still reads the older files.
+
+For a file written before that, a release may change the format without a new format version, if an earlier release refuses the changed file or reads it with the same meaning, and a later release reads an earlier file with the same meaning. The only exception to both conditions is the correction of a defect, which is a reading that contradicts our documentation or the database. The refusal of an earlier release can be an ordinary validation error that doesn't say to upgrade, so the upgrade instructions say when users have to. They also say what a correction changes.
+
+For example, a MongoDB operation that holds a date has the field `"valueFormat": "extendedJson"`, and its `migration.json` stays at format version 1. `8.0.1` does not know that field, so it refuses the operation. No reader is given a format version for such a change.
+
+After such a change, running an unchanged `migration.ts` again can write another hash. So a damaged file of a migration that a database has applied is restored from version control, also where the table under rule 3 says that `migration.ts` writes the same hash.
+
+The [compatibility policy](../../oss/versioning.md#what-stays-compatible) covers only what is GA, and an application pins what is below GA to one minor release, so two releases seldom read its files at the same time. Raising the format version for every change was rejected: the framework's migration writer would have to ask the family which version an operation needs, and that is a new framework interface for a period that ends at GA.
 
 ## How the code is arranged
 
