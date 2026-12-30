@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: "Migration user journeys"
-description: "Which commands does a user run, in which order, to start a project, change the contract, plan and review a migration, deploy it, promote a data change, adopt an existing database, or go back to an earlier contract? Each with the user's question and the tests that cover it. Two commands in it don't exist: `migration compile` and `migration plan --advance`."
+description: "Which commands does a user run, in which order, to start a project, change the contract, plan and review a migration, deploy it, promote a data change, adopt an existing database, or go back to an earlier contract? Each with the user's question and the tests that cover it."
 x-belongs-to: "/design/subjects/migrations.md"
 ---
 
