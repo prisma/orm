@@ -179,7 +179,7 @@ for await (const row of updated) { /* each modified doc */ }
 // Delete the first matching document.
 await db.orm.users.where({ id: user.id }).deleteFirst();
 
-// Upsert — filter via .where(), split create vs update branches.
+// Upsert — stores `create` when nothing matches the filter, applies `update` when a document does.
 await db.orm.users.where({ email: 'alice@example.com' }).upsert({
   create: { name: 'Alice', email: 'alice@example.com', bio: null, address: null },
   update: { bio: 'Editor' },
@@ -213,12 +213,37 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **Count-only terminals.** `.createAndCount(...)`, `.updateAndCount(...)`, `.deleteAndCount()` return numbers without re-reading full documents — useful for bulk operations where you only need the modified count.
 
-**Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
+**What an upsert stores.** `.where(...).upsert({ create, update })` is one atomic command that returns the inserted or updated document. Filter on `id` or on fields with a unique index: without one, two simultaneous upserts can both insert.
+
+- **No document matches:** it inserts `create`, and nothing from `update`. With `create: { count: 0 }` and `update: (u) => [u.count.inc(1)]`, the first call stores 0; write `count: 1` in `create` to count the first call. MongoDB also stores the equality values of the `.where(...)`. In `create`, give each field that the `.where(...)` names a value that the `.where(...)` finds, so that the next call finds the stored document. Leave out only an `id` that the schema or MongoDB generates, and only when the `.where(...)` fixes it: the document then gets that `id`. MongoDB refuses another. After a `.where(...)` on `address.city`, give the whole `address` in `create`, or the new one has only a city.
+- **A document matches:** it applies `update` as `updateFirst` does, and nothing from `create`. One exception: with one `id` alone in the `.where(...)`, also as an `$in` with one value, an `update` that is not empty and a model that has another required field, a stored document with nothing but its `id` counts as new, and gets `create`. To find or create, pass `update: {}`, which changes nothing. As in `updateFirst`, `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` work on an absent field and fail on a stored `null`, so put 0 or `[]` in `create`, not `null`, for a field that `update` operates on. `inc` and `mul` also fail when an integer goes past the 64-bit range. 
+- **Refused in both cases:** a `push`, `addToSet` or `pull` value with a `$` key, such as `{ $each: [...] }`, throws `ORM.OPERATION_UNSUPPORTED` before anything is sent; so does `pull` with a regular expression, with a member named by a dot path, or with a document from a list of `Json` or `Bson`. In a list of embedded documents, `u.items.pull({ label: 'x' })` removes every item with that label.
+
+**Simultaneous upserts.** `upsert` sends one command and never retries. When several calls insert the same new key at once, MongoDB lets the later ones update the document if the `.where(...)` is nothing but equality on exactly the unique key that clashed, `update` does not change it, and `upsert` adds no condition of its own. So `.where({ email })` with a unique `email` normally needs nothing more. In other cases a call can fail with the driver's `MongoServerError`, `code` 11000, whose `keyPattern` names the index. That can happen with a further condition, such as `.where({ id, count: 0 })`, through `.variant(...)`, with `id` alone when every other field of the model is optional and `update` is not empty, when `update` changes a field of the `.where(...)`, and when the calls give the same value for another unique index in `create`, such as the same `id` beside `.where({ email })`. Different ids there are no problem. Calling `upsert` again is then your choice, and after a race it succeeds if the stored document still meets the `.where(...)`. The same error can also mean that another document holds a unique value, that the document does not meet the further condition, or that another tool stored a field named `prisma_upsert_inserting` in it, a name that `upsert` reserves: rename that field. Then every new call fails too, so limit the attempts. Test the error's `code` and not its class: `instanceof MongoServerError` is false when the application has another copy of the driver than Prisma.
+
+**To look before you update, use `create`.** `upsert` updates whatever document it finds, also one that another call has just inserted. When that matters, as for an account that may belong to somebody else, create the document and read it when that fails:
+
+```typescript
+async function openAccount(id: string, owner: string) {
+  try {
+    return await db.orm.accounts.create({ id, owner, balance: 0 });
+  } catch (error) {
+    const duplicate = error instanceof Error && 'code' in error && error.code === 11000;
+    if (!duplicate) throw error;
+  }
+  const found = await db.orm.accounts.where({ id }).first();
+  if (found?.owner !== owner) throw new Error(`Account ${id} belongs to somebody else`);
+  // The owner is in the filter too, because the document can change after the read. Then this returns null.
+  return db.orm.accounts.where({ id, owner }).updateFirst((u) => [u.balance.inc(1)]);
+}
+```
+
+**Upsert + dot-path.** The `update` callback of an upsert cannot use a dot path yet. Set the whole field, `u.address.set({ ... })`, or use `.updateFirst((u) => [u('address.city').set('Lyon')])`, which inserts nothing when no document matches.
 
 **One operation per field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws `ORM.ARGUMENT_INVALID` before anything is sent, and so does `[u.tags.push('a'), u.tags.pull('b')]`. What to write instead:
 
 - **You can compute the combined result.** Return one operation: `u.loginCount.inc(3)` for `inc(1)` and `inc(2)`, or `u.tags.set([...])` when you know the whole list. `set` also overwrites what another client added since you read the list.
-- **Two different changes**, such as `push` and `pull`. Send a second update, but not after an `upsert`: see below. The two are then separate writes, and another client can read or change the document between them.
+- **Two different changes**, such as `push` and `pull`. Send a second update, but not after an `upsert`, because it would also change a document that the `upsert` has just inserted: see below. The two are then separate writes, and another client can read or change the document between them.
 - **Several items to add to a list.** Add them in one atomic command with the query builder, whose `push` and `addToSet` take a list as `{ $each: [...] }`:
 
 ```typescript
@@ -236,7 +261,7 @@ await runtime.execute(
 );
 ```
 
-In an `upsert`, return one combined operation where there is one, such as `inc(3)`, or the last of two `set`: the `upsert` then stays one atomic command. Only where there is none, as with several `push` or `addToSet`, or `inc` with `mul`, replace the `upsert`: update the document first, and create it only when there was none. Give `create` the values of the `upsert`'s `create` and those of its `where`, which an `upsert` stores by itself. If you leave out the `id` here, the new document gets another one, and each run creates one more:
+In an `upsert`, return one combined operation where there is one, such as `inc(3)`, or the last of two `set`: the `upsert` then stays one atomic command. Only where there is none, as with several `push` or `addToSet`, or `inc` with `mul`, replace the `upsert`: update the document first, and create it only when there was none. Give `create` the values of the `upsert`'s `create` and those of its `where`, which an `upsert` stores by itself; for a list that the `where` searches for one item, give a list that contains the item. If you leave out the `id` here, the new document gets another one, and each run creates one more:
 
 ```typescript
 // ORM, refused: db.orm.users.where({ id }).upsert({
