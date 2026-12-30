@@ -291,6 +291,8 @@ class RowsWithResource<Resource, Row> implements RowSource<Row> {
  * - `stopped`: the caller stopped, or a function that the caller passed to `mapRows` threw.
  * - `failed`: anything else failed, also closing the rows after such a stop, or the caller called `throw()`. ADR 366 names one rare exception, for awaited rows of a `RowSource` outside the framework: `stopped`, although closing them failed.
  *
+ * A later release may add an outcome. After one that it doesn't know, `close` has to do the same as after a failure, for example destroy a connection and not give it back.
+ *
  * The caller gets the first error. When nothing failed before, that is the error of `close`.
  */
 export function rowsOnFirstRead<Row>(

@@ -4,6 +4,8 @@ title: "A layer opens what a query needs on the first read of its rows"
 description: "A layer of Prisma ORM that opens something before it passes on the rows of another result, such as a connection, does so on the first read, with `rowsOnFirstRead`. If what it opened has to be closed, that happens once, and the layer learns how the reading ended. The function is public and stands in the framework, as an exception from the rule that the framework gets no new concept and no code only to share it."
 x-presents: [POS-39610, POS-68106, POS-80833]
 x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+x-concerns:
+  - "/design/subjects/packages-and-layering.md"
 ---
 
 # ADR 366 — A layer opens what a query needs on the first read of its rows
@@ -20,8 +22,17 @@ import { rowsOnFirstRead } from '@prisma/orm-framework/components/runtime';
 // `plan` is the query, and `RoleSession` is a connection that acts as the role.
 return rowsOnFirstRead((session: RoleSession) => session.query(plan), {
   open: () => openRoleSession(),
-  close: (session, end) =>
-    end.outcome === 'failed' ? session.destroy(end.error) : session.release(),
+  close: (session, end) => {
+    switch (end.outcome) {
+      case 'succeeded':
+      case 'stopped':
+        return session.release();
+      case 'failed':
+        return session.destroy(end.error);
+      default:
+        return session.destroy(); // an outcome that a later release adds
+    }
+  },
 });
 ```
 
@@ -35,13 +46,17 @@ return rowsOnFirstRead((session: RoleSession) => session.query(plan), {
 
 A layer that does more than open something can implement `RowSource` itself. That is the interface of an object that hands over rows one by one or all at once. `StatementRows`, which runs a statement, does so, and so does the result of an ORM call such as `all()`. [Reading the rows](../subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md#reading-the-rows) has the exact rules.
 
-**How `close` learns the outcome.** A later release may add an outcome, so the type has a member for it ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)), and a `switch` needs a default branch. Today, `close` gets `succeeded` after the last row. It gets `stopped` when the caller stopped, or a function that the caller gave to `mapRows` threw. Otherwise it gets `failed` with the error, also when closing the query fails after such a stop. One rare case is an exception, in which it gets `stopped` although closing the query failed. All of this has to come together:[^POS-68106]
+**How `close` learns the outcome.** It gets `succeeded` after the last row. It gets `stopped` when the caller stopped, or a function that the caller gave to `mapRows` threw. Otherwise it gets `failed` with the error, also when closing the query fails after such a stop. One rare case is an exception, in which it gets `stopped` although closing the query failed. All of this has to come together:[^POS-68106]
 
 - The caller awaits the result. In a loop, `close` gets `failed`.
 - A function that the caller gave to `mapRows` throws, and closing the query then fails, too.
 - The rows come from a `RowSource` outside the framework that doesn't pass the caller's function on unchanged to a row source of the framework. The results of an ORM call and of `tx.query()` are such rows.[^POS-68106]
 
 A layer could then give a broken connection back. No layer of ours reads such rows while it holds a connection.
+
+**An outcome that `close` doesn't know counts as a failure.** A later release may add an outcome, so the type has a member for it ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)). `close` then does the same as after `failed`, but gets no error. In the example, it destroys the connection. That costs one connection that may have been good. To give it back could hand a broken one to the next query.[^POS-88296]
+
+[^POS-88296]: **POS-88296.** A layer that closes what `rowsOnFirstRead` opened, and gets an outcome that it does not know, does the same as after a failure. *Applies to:* every `close` that a layer of Prisma ORM passes to `rowsOnFirstRead`, on every database.
 
 ## Why
 
