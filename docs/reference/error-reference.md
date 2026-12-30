@@ -1990,6 +1990,12 @@ The timeout doesn't stop a statement on the server, so a write may still be stor
 
 When the connection was lost before the time passed, you get a `SqlConnectionError` instead. When the start or the end of an outermost transaction timed out, later calls on the same connection fail with [`DRIVER.NOT_CONNECTED`](#drivernot_connected).
 
+### DRIVER.RESULT_ROWS_TAKEN
+
+Code read the rows of a `pg` result after the PostgreSQL driver had taken them out of it, which it does so that they don't stay in memory. This only happens to code that replaces the `query` method of `pg`'s `Client` class (`Client.prototype.query`) for the clients that Prisma uses. Either it reads `result.rows` after it has returned the result, or it returns the result of a query with rows a second time, for example from a cache; then Prisma's own read raises the error, and the query rejects with it. `execute()` reads no rows, so it accepts such a result. If nothing catches the error, as in a timer or in a promise that nobody awaits, it ends the process. `console.log` of such a result shows `rows: [ 'taken by Prisma, see DRIVER.RESULT_ROWS_TAKEN' ]`. Turning it into JSON, as many loggers do, throws the error.
+
+Read the rows, keep the `rows` array, or copy the result (`{ ...result }`) before you return the result. Or replace `query` on each client instead, for example in the pool's `connect` event: Prisma leaves the rows in the results of a client whose own `query` was replaced.
+
 ### DRIVER.TRANSACTION_ROLLED_BACK
 
 PostgreSQL answered a transaction's `COMMIT` with `ROLLBACK`, because an earlier statement in the transaction had failed and aborted it. Nothing the transaction wrote was saved. `commit()` on an outermost runtime or driver transaction rejects with this code; `db.transaction()` and `withTransaction()` reject with `RUNTIME.TRANSACTION_COMMIT_FAILED` and attach this error as `cause`.

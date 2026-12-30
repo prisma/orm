@@ -61,7 +61,7 @@ The *runtime* sends plans to the database and returns the results. An applicatio
 **Pages that aren't binding**
 
 - [Serverless Deployment Guide](../../Serverless%20Deployment%20Guide.md): How to run Prisma 8 where code runs per request, such as Cloudflare Workers with Hyperdrive, AWS Lambda and Vercel: one serverless client per isolate, one connection per request, streaming with a cursor, migrations from Node.js, and the known limits, such as cursors that hang behind Hyperdrive.
-- [Freeing the memory of a finished query](../../reference/freeing-query-memory.md): How to write code that runs for every query, statement or row, so that the rows of a finished query are freed soon: which four patterns to avoid, such as a getter in an object literal, what to write instead, and why the JavaScript engine otherwise keeps the rows in memory.
+- [Freeing the memory of a finished query](../../reference/freeing-query-memory.md): How to write code that runs for every query, statement or row, so that the rows of a finished query are freed soon: which five patterns to avoid, such as a getter in an object literal, what to write instead, and why the JavaScript engine otherwise keeps the rows in memory.
 - [SQL transaction options](../../reference/transaction-options.md): Which isolation levels and timeouts `transaction(callback, options?)` accepts on each SQL database, how the defaults of the client and the options of a call combine, and what happens when the time runs out. It leaves out MariaDB, whose client is MySQL's (ADR 325).
 
 <!-- recall:end -->
