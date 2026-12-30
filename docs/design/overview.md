@@ -7,7 +7,7 @@ x-belongs-to: /README.md
 
 # Overview
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../README.md). <!-- recall -->
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
 
 Prisma ORM connects a TypeScript application to its database. Users describe their data as models. Prisma ORM changes the schema of the database to match, and lets the application query it with types that come from the models.
 
@@ -40,7 +40,7 @@ After the change to the model, the contract lists a column that the database doe
 
 When the migration runs, each operation is checked in the database, before and after it. Then Prisma ORM records in the database which contract it now satisfies. This record is the *[contract signature](glossary.md#contract-signature)*.
 
-While a model is still changing every hour, a migration for each step would only be in the way. For this, `db update` compares the database with the contract and changes it directly ([Migrations](subjects/migrations.md)).
+While a model is still changing every hour, a migration for each step would only be in the way. For this, `db update` compares the database with the contract and changes it directly ([Changing a database](subjects/migrations/changing-a-database.md#the-two-strategies)).
 
 ## A query becomes a plan before it runs
 
@@ -159,19 +159,22 @@ Each of these pages explains one part, and leads to more about it. The first one
 - [Command line](subjects/command-line.md): What all commands have in common: input, output, questions to the user, exit codes. Also `init`. For example: no command approves a build script for the user. A rule on the commands for one subject belongs to that subject.
 - [Data contract](subjects/data-contract.md): What a contract says, and how it is written, emitted, stored in files and compared: models, relations, value objects, namespaces, the TypeScript builders, hashes, the capabilities that a contract requires. For example: a contract lists each capability that it requires, and there is no default. Single types of values belong to "Types and values", and how a database gets to match a contract belongs to "Migrations".
 - [Databases](subjects/databases.md): What Prisma needs from the code for one database: target, adapter, driver, how they are described and put together, and what the code for all databases may ask of them. For example: the adapter writes the SQL, and query code doesn't. How a database differs in one respect belongs to the subject of this respect, and which versions are supported belongs to "Supported platforms".
-- [Declined features](subjects/declined-features.md): What Prisma ORM will not offer, why, and what to use instead. For example: Prisma 8 has no `$on` events, and a middleware takes their place. Read it before you propose a feature, or judge a request for one.
+- [Declined features](subjects/declined-features.md): What Prisma ORM will not offer, why, and what to use instead. For example: there is no preview of a deploy without the database, and a dry run with a read-only role takes its place. Read it before you propose a feature, or judge a request for one.
 - [Errors](subjects/errors.md): What an error contains, its codes, what its text may advise, and how the code reports failures and bugs. For example: an error must have a code. Which errors one part reports, and when, belongs to that part.
 - [Extensions](subjects/extensions.md): What a Prisma extension may contribute and rely on, also in its contract (contract spaces). Integrations with other libraries and services, such as Supabase. For example: the contract of an extension can't refer to models of the application. The names of its packages belong to "Packages and layering".
-- [Migrations](subjects/migrations.md): How Prisma creates and changes a database, records in it which contract it matches (the signature), and checks this. Migration files, their graph, refs, the commands for all this, and how databases differ in this. For example: no recovery resets a database. What a contract can say belongs to "Data contract".
+- [Migrations](subjects/migrations.md): How changes to a database are planned, reviewed and run with Prisma ORM, and why it is designed this way. For example: a migration that doesn't do what it promises can't change the signature. What a planner may decide, how a run behaves in detail and how the commands are named stand on the pages below.
 - [Packages and layering](subjects/packages-and-layering.md): Which packages there are, also for extensions: what they are called, contain, declare and export, what they may import, and why. Also the structures that recur in the code, with when to use each and when not: interfaces that a higher layer implements, services behind an interface and a factory, trees of frozen classes with a visitor, trees on three levels, JSON as the canonical form, and registries of types. For example: packages contain ES modules only. At which level a package is released belongs to "Versions and support".
 - [Queries](subjects/queries.md): What a query can express and what it means, in each lane, which is one way to write it: the query builder, the ORM client, raw SQL. The plan that results. For example: separate lookups are never combined into one. What happens once a query is sent belongs to "Runtime and middleware".
 - [Runtime and middleware](subjects/runtime-and-middleware.md): Everything from the moment that a client is created: its options, connections, sending a plan, prepared statements, transactions, middleware, what is logged. For example: a client without a logger writes to the console. What a query means belongs to "Queries".
 - [Supported platforms](subjects/supported-platforms.md): On which runtimes, databases and versions of TypeScript Prisma 8 runs, with the oldest supported version, and what an application's `tsconfig.json` has to set. For example, PostgreSQL 15 is the oldest supported version, and Deno isn't supported. The oldest versions of MySQL, MariaDB and SQLite are in ADR 222. How such a minimum may change belongs to "Versions and support", and so does how mature the package for a database is. That packages contain ES modules only belongs to "Packages and layering".
 - [Types and values](subjects/types-and-values.md): Which scalar types there are, what they are called, how a value is converted between database and application (codecs), and how values are generated and defaulted. For example: a scalar type is named after what the database stores.
 
-**Undivided Page**
+**Design Doc**
 
 - [Prisma 8 — Architecture Overview](../Architecture%20Overview.md): Decides which way packages may depend on each other, and leads to the guiding principles, which stand in Principles. Explains the control plane and the execution plane, the subsystems, how a migration and a query run, and the folders. The raw SQL shown is old.
+
+**Undivided Page**
+
 - [TypeScript and Architecture Patterns](../reference/typescript-patterns.md): It decides how the classes for nodes of a contract or a syntax tree are built: when a node has a `kind` of its own, that it is frozen, and how it is written to JSON and read back. It explains how contributors write TypeScript here, such as generics without defaults, no blind casts, static imports, and mocks in tests. Some examples use packages that no longer exist.
 
 **Pages that aren't binding**
