@@ -15,7 +15,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import { RawAggregateCommand } from '@internal/mongo-query-ast/execution';
 import { MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
-import { isStructuredError } from '@internal/utils/structured-error';
+import { docsUrlFor, isStructuredError } from '@internal/utils/structured-error';
 import { ObjectId, UUID } from 'bson';
 import { MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
@@ -837,7 +837,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         'Operation collection.events.rename(occasions) stopped: collection occasions already exists, so collection events cannot be renamed to it',
-      why: `If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created occasions, as a createIndex on occasions does, change its migration.ts: put renameCollection("events", "occasions") right after the drops of indexes on "events", if there are any, and before every other operation. Then run node on that migration.ts; then drop occasions; then run the command again. If occasions is a temporary name that a refused rename suggested, you can instead delete this migration; then give the model that uses collection occasions another temporary name in the contract source, one the database does not have; then run \`prisma contract emit\`; then plan again. The database is recorded at contract empty, so the next run starts at migration "20261201T0000_occasions" again. The failed apply changed nothing.`,
+      why: `If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created occasions, as a createIndex on occasions does, change its migration.ts: put renameCollection("events", "occasions") right after the drops of indexes on "events", if there are any, and before every other operation. Then run node on that migration.ts; then drop occasions; then run the command again. If occasions is a temporary name that a refused rename suggested, and no database has finished this migration or a later one, you can instead give the model that uses collection occasions another temporary name in the contract source, one the database does not have, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out; then run \`prisma contract emit\`; then plan a new migration in its place: ${docsUrlFor('planning-a-stopped-mongodb-migration-again')}. The database is recorded at contract empty, so the next run starts at migration "20261201T0000_occasions" again. The failed apply changed nothing.`,
       meta: { operationId: 'collection.events.rename(occasions)', databaseUnchanged: true },
     });
   });

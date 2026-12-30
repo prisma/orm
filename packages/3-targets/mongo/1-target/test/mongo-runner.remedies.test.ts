@@ -66,9 +66,9 @@ const REFUSED: readonly Refused[] = [
       /^if an earlier op .*occasions holds nothing you need, and no database has finished the migration, change its migration\.ts: put renameCollection.* before every other operation$/,
       /^after you moved the rename in migration\.ts, run the file/,
       /^once the file with the moved rename has run, drop occasions if it holds nothing you need, and run the command again$/,
-      /^if occasions is a temporary name .*no database has finished this migration, you can instead delete the migration, and give the model .* another temporary name in the contract source/,
+      /^if occasions is a temporary name .*no database has finished this migration or a later one, you can instead give the model .* another temporary name in the contract source, .*, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out$/,
       /^after you gave the collection another temporary name, emit the contract, with the --config of this command if it had one$/,
-      /^once the contract with the other temporary name is emitted, plan the migration again with migration plan, with the --config of this command if it had one$/,
+      /^once the contract with the other temporary name is emitted, and if no database has finished this migration or a later one, plan a new migration in its place, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out$/,
     ],
     ofExtension: 1,
   },
@@ -93,9 +93,9 @@ const REFUSED: readonly Refused[] = [
     responses: [[{ _id: 1 }], [{ _id: 2 }], [{ documents: 2, documentId: 5 }]],
     steps: [
       /^find the documents with .* in mongosh, change them to another value, and run the command again$/,
-      /^if no database has finished the migration, you can instead keep the value under a new name: delete the migration, and add a new member to the enum in the contract source$/,
+      /^if no database has finished this migration or a later one, you can instead keep the value under a new name: add a new member to the enum in the contract source, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out$/,
       /^after you added the new member to the enum, emit the contract/,
-      /^once the contract with the new member is emitted, plan the migration again with migration plan, .*, and rename the enum value to the new member instead of removing it$/,
+      /^once the contract with the new member is emitted, and if no database has finished this migration or a later one, plan a new migration in its place that renames the enum value to the new member instead of removing it, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out$/,
     ],
     ofExtension: 1,
   },
@@ -188,11 +188,26 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
     expect(remedy.join('\n')).not.toMatch(/`prisma|\bnode\b|contract emit/);
   });
 
+  it.each(REFUSED)(
+    'name a look at every database where the migration stopped wherever a step at $check plans it again or prepares for it',
+    async (refused) => {
+      const { labels } = await stopAt(refused);
+
+      for (const label of labels) {
+        if (/in the contract source|new migration in its place/.test(label)) {
+          expect(label).toContain('has already changed in every database where it stopped');
+        }
+      }
+    },
+  );
+
   it.each(REFUSED)('name no migration.ts to change at $check in an extension', async (refused) => {
     const { labels } = await stopAt(refused, { spaceId: 'audit' });
 
     expect(labels.slice(2)).toHaveLength(refused.ofExtension);
-    expect(labels.join('\n')).not.toMatch(/its migration\.ts|delete the migration|plan again/);
+    expect(labels.join('\n')).not.toMatch(
+      /its migration\.ts|delete the migration|new migration in its place/,
+    );
   });
 
   it.each(REFUSED)(
@@ -293,12 +308,14 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
 
     expect(labels.slice(2, -2).map((label) => label.slice(NO_EARLIER_STOP.length))).toEqual([
       expect.stringMatching(
-        /^if no database has finished the migration, give "a\.b" in collection users a name without "\."/,
+        /^if no database has finished this migration or a later one, give "a\.b" in collection users a name without "\.".* but only after a look at what the stopped one has already changed/,
       ),
       expect.stringMatching(
         /^after you gave "a\.b" another name in the contract source, emit the contract/,
       ),
-      expect.stringMatching(/^once the contract with the other field name is emitted, plan/),
+      expect.stringMatching(
+        /^once the contract with the other field name is emitted, and if no database has finished this migration or a later one, plan a new migration in its place, but only after a look at/,
+      ),
       expect.stringMatching(
         /^if no database .* you can instead keep the name of "a\.b": set checkDocuments to false .* can then refuse updates to them$/,
       ),

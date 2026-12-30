@@ -9,6 +9,7 @@ import {
   emitContract,
   goAroundSteps,
   type OperationSource,
+  planAgain,
   runCommandAgain,
   runMigrationTs,
   under,
@@ -16,17 +17,9 @@ import {
 
 const EMIT_CONTRACT = emitContract('After you changed the contract source');
 
-const PLANNING_AGAIN = docsUrlFor('planning-a-stopped-mongodb-migration-again');
-
-const AFTER_A_LOOK =
-  'but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out';
-
-/** Whoever plans again without looking at what the stopped migration has changed can lose data. */
-const PLAN_AGAIN: NextAction = {
-  kind: 'open-url',
-  label: `Once the contract has changed, and if no database has finished this migration or a later one, plan a new migration in its place, ${AFTER_A_LOOK}`,
-  url: PLANNING_AGAIN,
-};
+const PLAN_AGAIN = planAgain(
+  'Once the contract has changed, and if no database has finished this migration or a later one, plan a new migration in its place',
+);
 
 /** The section of the error reference with every step, which are too many for a message. */
 function waysOut(heading: string, section: string): NextAction {
@@ -242,11 +235,9 @@ export function repeatedValuesSteps(stop: {
       ? []
       : [
           source === 'appMigration'
-            ? {
-                kind: 'open-url' as const,
-                label: `If no database has finished this migration or a later one, you can instead plan a new migration in its place ${planned}, ${AFTER_A_LOOK}`,
-                url: PLANNING_AGAIN,
-              }
+            ? planAgain(
+                `If no database has finished this migration or a later one, you can instead plan a new migration in its place ${planned}`,
+              )
             : choice(`You can instead plan this change ${planned}`),
         ]),
   ]);

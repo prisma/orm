@@ -102,6 +102,7 @@ import {
 } from '@internal/utils/structured-error';
 import {
   type Advice,
+  AFTER_A_LOOK_AT_THE_STOPPED,
   ASK_EXTENSION_AUTHOR,
   adviceOfSteps,
   CORRECTED_MIGRATION_TS,
@@ -114,6 +115,8 @@ import {
   type MongoMigrationRunnerErrorCode,
   mongoTargetError,
   type OperationSource,
+  PLANNING_AGAIN_URL,
+  planAgain,
   runCommandAgain,
   runMigrationTs,
   SIGN_FLAGS,
@@ -185,6 +188,7 @@ import {
   givesOwnSteps,
   recordedMigrationsText,
   stopAfterUnsignedStart,
+  stopBesideOtherCommand,
   unrecordedStop,
 } from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
@@ -699,7 +703,7 @@ function renameTargetExistsRefusal(
     before,
   );
   const why = {
-    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration; then ${thenEmit(newTemporaryName(to))}; then plan again.`,
+    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, and no database has finished this migration or a later one, you can instead ${thenEmit(`${newTemporaryName(to)}, ${AFTER_A_LOOK_AT_THE_STOPPED}`)}; then plan a new migration in its place: ${PLANNING_AGAIN_URL}.`,
     extensionMigration: `${drop} ${EXTENSION_MIGRATION_TEXT}.`,
     contract: `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead ${thenEmit(newTemporaryName(to))}; then run the command again.`,
   }[sourceOf(migration)];
@@ -726,11 +730,11 @@ function renameTargetExistsRefusal(
                 `Once the file with the moved rename has run, drop ${to} if it holds nothing you need, and run the command again`,
               ),
               edit(
-                `If ${to} is a temporary name that a refused rename suggested, and no database has finished this migration, you can instead delete the migration, and ${newTemporaryName(to)}`,
+                `If ${to} is a temporary name that a refused rename suggested, and no database has finished this migration or a later one, you can instead ${newTemporaryName(to)}, ${AFTER_A_LOOK_AT_THE_STOPPED}`,
               ),
               emitContract('After you gave the collection another temporary name'),
-              choice(
-                'Once the contract with the other temporary name is emitted, plan the migration again with migration plan, with the --config of this command if it had one',
+              planAgain(
+                'Once the contract with the other temporary name is emitted, and if no database has finished this migration or a later one, plan a new migration in its place',
               ),
             ]
           : []),
@@ -1119,7 +1123,7 @@ const SIGNED_BY_HAND_FACTS =
  */
 function signedByHandText(policies: DatabasePolicies | undefined, offered: boolean): string {
   if (!offered || (policies !== undefined && !policies.change.includes('reconcile'))) return '';
-  return " Or, without moving the documents, leave the migration as it is: apply by hand the operations of this migration that did not run; then run db sign with the name of this migration's directory. db sign checks the collections, their validators and their indexes against the contract this migration leads to, not the documents, so first check yourself that the documents are as the operations you applied leave them. It then records the database at that contract, so the next run starts after this migration. migration status then shows the database as up to date, but does not mark this migration as applied, since no run of it is recorded.";
+  return ` Or, without moving the documents, leave the migration as it is: apply by hand the operations of this migration that did not run; then run db sign with the name of this migration's directory, ${SIGN_FLAGS}. db sign checks the collections, their validators and their indexes against the contract this migration leads to, not the documents, so first check yourself that the documents are as the operations you applied leave them. It then records the database at that contract, so the next run starts after this migration. migration status then shows the database as up to date, but does not mark this migration as applied, since no run of it is recorded.`;
 }
 
 /**
@@ -1462,7 +1466,7 @@ function backfillAdvice(
 ): {
   readonly sentences: readonly string[];
   /** The same as `sentences`, for when the runner gives the steps. */
-  readonly steps: readonly string[];
+  readonly steps: readonly NextAction[];
   readonly rowsWithoutValue: readonly RowsWithoutValue[];
 } {
   const lackingFields = [...lacking.documents.keys()].filter(
@@ -1499,12 +1503,10 @@ function backfillAdvice(
       ...newVariants,
     ],
     steps: [
-      [
-        `If no database has finished the migration, you can instead give ${fields} values you choose: delete the migration, and plan it again with migration plan and ${statements.join(' ')}, with the --config of this command if it had one.`,
-        ...newVariants,
-      ]
-        .join(' ')
-        .replace(/\.$/, ''),
+      planAgain(
+        `If no database has finished this migration or a later one, you can instead give ${fields} values you choose: plan a new migration in its place with migration plan and ${statements.join(' ')}, with the --config of this command if it had one`,
+        newVariants,
+      ),
     ],
     rowsWithoutValue: [...subjects.values()].map(({ subject, documents }) => ({
       field: subject,
@@ -2902,7 +2904,12 @@ export class MongoMigrationRunner {
         throw error;
       } else if (isStructuredError(error)) {
         const text = adviceAfterStop(progress, space);
-        throw text === undefined ? error : rewritten(error, { why: withSentence(error.why, text) });
+        if (text === undefined) throw error;
+        const beside = stopBesideOtherCommand(error.message, error, progress);
+        throw rewritten(error, {
+          why: withSentence(joinedSentences([beside?.lead, error.why]), text),
+          ...beside?.advice,
+        });
       } else {
         result = notOk(
           thrownFailure(stopped, error, !inFlight, {
@@ -2918,14 +2925,15 @@ export class MongoMigrationRunner {
     const refusal =
       unrecordedStop(failure, progress, space, options.policiesInForce) ??
       stopAfterUnsignedStart(failure, progress, space);
+    const beside = stopBesideOtherCommand(failure.message, refusal?.advice ?? failure, progress);
     const reported = withDatabaseUnchanged(
       withAdvice(
-        withLead(failure, refusal?.why),
+        withLead(failure, joinedSentences([beside?.lead, refusal?.why])),
         adviceAfterStop(progress, space, concurrentChangeOf(failure)),
       ),
       databaseIsUnchanged(options, progress),
     );
-    const { fix, nextActions } = refusal?.advice ?? failure;
+    const { fix, nextActions } = beside?.advice ?? refusal?.advice ?? failure;
     return notOk(
       Object.assign(reported, {
         ...ifDefined('fix', fix),
@@ -3080,23 +3088,27 @@ export class MongoMigrationRunner {
       progress.copyCounts = await this.copyCountsBefore(operation);
       progress.inFlightMayHaveWritten = false;
       options.callbacks?.onOperationStart?.(operation);
+      let failed: MongoMigrationRunnerResult | undefined;
       try {
         const result = isMongoDmlOperation(operation)
           ? await this.runDmlOperation(run, migration, operation, operationIndex)
           : await this.executeDdlOperation(run, migration, operation, operationIndex);
-        if (result.failure) {
-          await this.recordFoundDoneAfterStop(run, result.failure);
-          return result.failure;
+        failed = result.failure;
+        if (failed === undefined) {
+          if (result.executed) operationsExecuted += 1;
+          else progress.skipped += 1;
+          progress.finished = operationIndex + 1;
         }
-        if (result.executed) operationsExecuted += 1;
-        else progress.skipped += 1;
-        progress.finished = operationIndex + 1;
       } catch (error) {
         progress.inFlight = true;
         await this.recordFoundDoneAfterStop(run, error);
         throw error;
       } finally {
         await this.reportOperation(run, operation, progress.finished > operationIndex);
+      }
+      if (failed !== undefined) {
+        await this.recordFoundDoneAfterStop(run, failed.assertNotOk());
+        return failed;
       }
       if (progress.operationsChangedDatabase) {
         const failure = await recordFoundDone(this.deps.prismaCollectionOps, run);
@@ -3128,7 +3140,11 @@ export class MongoMigrationRunner {
       const failure = await recordFoundDone(this.deps.prismaCollectionOps, run);
       const of = failure === undefined ? undefined : concurrentChangeOf(failure);
       if (failure?.why !== undefined && of !== undefined) {
-        run.progress.foundAfterStop = { of, why: failure.why };
+        run.progress.foundAfterStop = {
+          of,
+          why: failure.why,
+          ...ifDefined('nextActions', failure.nextActions),
+        };
       }
     } catch (error) {
       if (isInvariantError(error)) throw error;
@@ -3638,11 +3654,11 @@ export class MongoMigrationRunner {
           ...(position.source === 'appMigration'
             ? [
                 edit(
-                  'If no database has finished the migration, you can instead keep the value under a new name: delete the migration, and add a new member to the enum in the contract source',
+                  `If no database has finished this migration or a later one, you can instead keep the value under a new name: add a new member to the enum in the contract source, ${AFTER_A_LOOK_AT_THE_STOPPED}`,
                 ),
                 emitContract('After you added the new member to the enum'),
-                choice(
-                  `Once the contract with the new member is emitted, plan the migration again with migration plan, with the --config of this command if it had one, and rename ${named} to the new member instead of removing it`,
+                planAgain(
+                  `Once the contract with the new member is emitted, and if no database has finished this migration or a later one, plan a new migration in its place that renames ${named} to the new member instead of removing it`,
                 ),
               ]
             : []),
@@ -3792,11 +3808,11 @@ export class MongoMigrationRunner {
       ? source === 'appMigration'
         ? [
             edit(
-              `If no database has finished the migration, give ${unnamed} in collection ${collection} a name without "." that does not start with "$", in the contract source and in the documents, which ${query} finds in mongosh, and delete the migration`,
+              `If no database has finished this migration or a later one, give ${unnamed} in collection ${collection} a name without "." that does not start with "$", in the contract source and in the documents, which ${query} finds in mongosh, ${AFTER_A_LOOK_AT_THE_STOPPED}`,
             ),
             emitContract(`After you gave ${unnamed} another name in the contract source`),
-            choice(
-              'Once the contract with the other field name is emitted, plan the migration again with migration plan, with the --config of this command if it had one',
+            planAgain(
+              'Once the contract with the other field name is emitted, and if no database has finished this migration or a later one, plan a new migration in its place',
             ),
             edit(
               `If no database has finished the migration, you can instead keep the name of ${unnamed}: set checkDocuments to false on this op in its migration.ts, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them`,
@@ -3815,7 +3831,7 @@ export class MongoMigrationRunner {
           ),
           ...(source === 'appMigration'
             ? [
-                ...backfills.steps.map(choice),
+                ...backfills.steps,
                 edit(
                   'If no database has finished the migration, you can instead change its migration.ts: change the documents with a dataTransform before this op, or set checkDocuments to false on this op, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them',
                 ),

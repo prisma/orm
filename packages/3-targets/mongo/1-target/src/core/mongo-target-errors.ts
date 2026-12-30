@@ -73,6 +73,10 @@ export function emitContract(after: string): NextAction {
   };
 }
 
+/** The condition of a step that plans a stopped migration again, or prepares for it. That no database has finished it is not enough: the new migration starts before what the stopped one has changed, so it can drop a collection that holds renamed documents. */
+export const AFTER_A_LOOK_AT_THE_STOPPED =
+  'but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out';
+
 /** What to do about an error, as prose and as steps. Somebody may read and do one step alone, so each begins with the condition it is right under. The terminal prints no `reason`, so a warning belongs in the label. */
 export interface Advice {
   readonly fix: string;
@@ -110,6 +114,18 @@ export function adviceOfSteps(steps: readonly NextAction[]): Advice {
   return {
     fix: steps.map(({ label, url }) => `${label}${url === undefined ? '' : `: ${url}`}.`).join(' '),
     nextActions: steps,
+  };
+}
+
+/** The section with the look and every step for planning a stopped migration again. */
+export const PLANNING_AGAIN_URL = docsUrlFor('planning-a-stopped-mongodb-migration-again');
+
+/** The step that plans a new migration in place of the stopped one, which `step` says. The section has the look and every command, and deletes the stopped migration last, because the plan starts from it. `more` are whole sentences to add. */
+export function planAgain(step: string, more: readonly string[] = []): NextAction {
+  return {
+    kind: 'open-url',
+    label: [`${step}, ${AFTER_A_LOOK_AT_THE_STOPPED}.`, ...more].join(' ').replace(/\.$/, ''),
+    url: PLANNING_AGAIN_URL,
   };
 }
 

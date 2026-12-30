@@ -118,7 +118,7 @@ For a sparse index or one with a filter, ignore documents that the index leaves 
 
 ### When `db migrate` has stopped
 
-Read this before every `db migrate` of this note, the first one too. It is for a database on which a run has stopped and none has finished since.
+Read this before every `db migrate` of this note, the first one too. It is for a database on which a run has stopped, and no run has finished the migration that stopped since.
 
 - **The run was one of 8.0.1 or a release candidate.** Follow `mongo-recorded-migrations` in this upgrade first, but only up to its last `db migrate`, which comes after the indexes of this note are settled.
 - **The run was one of the new release.** The migration that stopped is not recorded, so the next run starts it from its first operation. Operations whose check shows they already ran are skipped. But a `dropCollection` whose name the migration uses again, and a data transform without a `check`, run a second time and can delete or change data. If the migration has one of these, stop the application, make a backup, and do what steps 2 and 8 of `mongo-recorded-migrations` say about them, before you drop an index by hand and before you run `db migrate` again.
