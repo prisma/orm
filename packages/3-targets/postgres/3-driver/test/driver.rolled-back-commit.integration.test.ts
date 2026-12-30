@@ -101,7 +101,9 @@ describe.each([
       'Let the error of the failed statement reject the transaction, or run a statement that may fail in a nested transaction (a savepoint), for example with tx.transaction(), and catch its error outside it.';
     await expect(inTransaction((tx) => fail(tx, divideByZero, '22012'))).rejects.toMatchObject({
       message: `PostgreSQL rolled back the transaction instead of committing it, because an earlier statement in it failed. Nothing the transaction wrote was saved. ${fix}`,
+      why: 'An earlier statement in the transaction failed, and PostgreSQL then stores nothing of the transaction.',
       fix,
+      nextActions: [{ kind: 'user-choice', label: fix }],
     });
   });
 
