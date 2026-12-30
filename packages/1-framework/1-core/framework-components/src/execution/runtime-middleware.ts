@@ -162,7 +162,7 @@ export interface ExecuteInterceptResult {
 /**
  * Marker for the family-specific parameter mutator passed to `beforeEncode`. SQL extends it as `SqlParamRefMutator`, Mongo as `MongoParamRefMutator`.
  */
-declare const PARAM_REF_MUTATOR_BRAND: unique symbol;
+export const PARAM_REF_MUTATOR_BRAND: unique symbol = Symbol('PARAM_REF_MUTATOR_BRAND');
 export type ParamRefMutator = { readonly [PARAM_REF_MUTATOR_BRAND]?: never };
 
 /** The lifecycle events every activity has. They observe; they cannot change the activity. */
