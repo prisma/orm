@@ -151,6 +151,27 @@ describe('the advice for rows a required field has no value for', () => {
     );
   });
 
+  it('on db init, takes a discriminator out of the contract, which cannot make it optional', () => {
+    const report = { reason: 'newField', rows: 3 } as const;
+    const kind = { ...report, field: 'Item.kind', discriminator: true };
+    const code = { ...report, field: 'Item.code', discriminator: false };
+    const takeOut =
+      'Take field "Item.kind" and the variants that it tells apart out of the contract source, because a discriminator cannot be optional and existing rows have no value for it';
+    const labels = (rowsWithoutValue: readonly (typeof kind)[]) =>
+      dbInitError({ ...runnerFailed, conflicts: undefined, rowsWithoutValue }, FROM_PROJECT)
+        .nextActions?.map(({ label }) => label)
+        .slice(0, -1);
+    const emit =
+      'Once the contract source requires no value that existing rows lack, emit the contract';
+
+    expect(labels([kind])).toEqual([takeOut, emit]);
+    expect(labels([kind, code])).toEqual([
+      'Make field "Item.code" optional in the contract source',
+      takeOut,
+      emit,
+    ]);
+  });
+
   it('on db init with --advance-ref, repeats the flag', () => {
     expect(
       dbInitError(

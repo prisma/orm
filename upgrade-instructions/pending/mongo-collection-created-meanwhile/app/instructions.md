@@ -4,7 +4,7 @@ changes:
     summary: |
       On MongoDB, `db init` and `db update` now fail with `MIGRATION.CONCURRENT_CHANGE` instead of `MIGRATION.PRECHECK_FAILED` when another program has created a collection after the command had read the database, and before it created the collection itself. A script that looks for the old code has to look for the new one, too.
     detection:
-      glob: "**/*.{ts,mts,cts,js,mjs,cjs,sh,yml,yaml}"
+      glob: "{**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,sh,yml,yaml},.github/workflows/*.{yml,yaml},.gitlab-ci.yml,.circleci/*.{yml,yaml},.buildkite/*.{yml,yaml}}"
       matches:
         - 'MIGRATION\.PRECHECK_FAILED'
 ---

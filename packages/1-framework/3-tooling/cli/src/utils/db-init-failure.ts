@@ -69,23 +69,45 @@ function matchDatabaseAdvice(changeContract: string, context: DbInitFailureConte
   ];
 }
 
-/** The way out of rows without a value: the rows are the database's, so the contract lets them lack one. */
+/** The fields that `reports` name, each once: "field "A"", "fields "A" and "B"", or `unnamed` when none has a name. */
+function namedFields(
+  reports: readonly RowsWithoutValueReport[],
+  unnamed: string,
+): { readonly text: string; readonly one: boolean } {
+  const names = [...new Set(reports.flatMap(({ field }) => field ?? []))].map(
+    (field) => `"${field}"`,
+  );
+  if (names.length === 0) return { text: unnamed, one: true };
+  return names.length === 1
+    ? { text: `field ${names[0]}`, one: true }
+    : { text: `fields ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`, one: false };
+}
+
+/** The way out of rows without a value: the rows are the database's, so the contract lets them lack one. It cannot make a discriminator optional, so it leaves that out together with the variants. */
 function rowsWithoutValueAdvice(
   reports: readonly RowsWithoutValueReport[],
   invocation: CliInvocation,
 ): RunnerAdvice {
-  const fields = [...new Set(reports.flatMap(({ field }) => field ?? []))].map(
-    (field) => `"${field}"`,
-  );
-  const [subject, verb] =
-    fields.length === 0
-      ? ['the field', 'is']
-      : fields.length === 1
-        ? [`field ${fields[0]}`, 'is']
-        : [`fields ${fields.slice(0, -1).join(', ')} and ${fields.at(-1)}`, 'are'];
+  const discriminators = reports.filter(({ discriminator }) => discriminator);
+  const others = reports.filter(({ discriminator }) => !discriminator);
+  const optional = namedFields(others, 'the field');
+  const left = namedFields(discriminators, 'the discriminator field');
+  const changed =
+    discriminators.length === 0
+      ? `${optional.text} ${optional.one ? 'is' : 'are'} optional in the contract source`
+      : 'the contract source requires no value that existing rows lack';
   return [
-    editFileAction(`Make ${subject} optional in the contract source`),
-    ...afterContractChange(invocation, `${subject} ${verb} optional in the contract source`),
+    ...(others.length === 0
+      ? []
+      : [editFileAction(`Make ${optional.text} optional in the contract source`)]),
+    ...(discriminators.length === 0
+      ? []
+      : [
+          editFileAction(
+            `Take ${left.text} and the variants that ${left.one ? 'it tells' : 'they tell'} apart out of the contract source, because a discriminator cannot be optional and existing rows have no value for it`,
+          ),
+        ]),
+    ...afterContractChange(invocation, changed),
   ];
 }
 

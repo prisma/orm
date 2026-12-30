@@ -346,6 +346,20 @@ describe('db init', () => {
       });
     });
 
+    it('keeps --dry-run in the command that advice after a failure repeats, and an apply has none', async () => {
+      await harness(ormConfig()).run(['db', 'init', '--dry-run', '--advance-ref', 'staging'], {
+        cwd: projectDir,
+      });
+      await harness(ormConfig()).run(['db', 'init', '--advance-ref', 'staging'], {
+        cwd: projectDir,
+      });
+
+      expect(mocks.dbInit.mock.calls.map(([options]) => options.invocation.rerunArgs)).toEqual([
+        ['--advance-ref', 'staging', '--dry-run'],
+        ['--advance-ref', 'staging'],
+      ]);
+    });
+
     it('shows the destination hash and the statement preview', async () => {
       const run = await harness(ormConfig()).run(['db', 'init', '--dry-run'], {
         cwd: projectDir,

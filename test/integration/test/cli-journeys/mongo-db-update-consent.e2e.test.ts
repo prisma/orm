@@ -180,7 +180,7 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
       ],
     });
     const [collection] = await client.db(dbName).listCollections({ name: 'events' }).toArray();
-    expect(collection).toMatchObject({ options: {} });
+    expect(collection).toHaveProperty('options', {});
     expect(await client.db(dbName).collection('events').countDocuments()).toBe(1);
   });
 
@@ -246,7 +246,7 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
 
     expect(init.exitCode, stripAnsi(init.stderr)).toBe(0);
     const [collection] = await client.db(dbName).listCollections({ name: 'events' }).toArray();
-    expect(collection).toMatchObject({ options: {} });
+    expect(collection).toHaveProperty('options', {});
     expect(await client.db(dbName).collection('events').countDocuments()).toBe(1);
   });
 });
