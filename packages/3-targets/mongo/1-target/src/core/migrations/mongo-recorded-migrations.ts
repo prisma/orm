@@ -16,6 +16,7 @@ import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import {
   type Advice,
   adviceOfSteps,
+  choice,
   FLAGS,
   goAroundSteps,
   IF_UNCHECKED_MAY_REPEAT,
@@ -141,13 +142,11 @@ export function unrecordedStop(
           ...(complete
             ? []
             : [
-                {
-                  kind: 'user-choice',
-                  label:
-                    space === APP_SPACE_ID
-                      ? `${compare}, change the database so that it fits the migration, and run the command again`
-                      : `${compare}, change the database so that it fits the migration, which belongs to an extension, and run the command again`,
-                },
+                choice(
+                  space === APP_SPACE_ID
+                    ? `${compare}, change the database so that it fits the migration, and run the command again`
+                    : `${compare}, change the database so that it fits the migration, which belongs to an extension, and run the command again`,
+                ),
                 ...(space === APP_SPACE_ID ? goAroundSteps() : []),
               ]),
         ],
