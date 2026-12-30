@@ -4,10 +4,9 @@ import type { Insert } from '../../src/statement-graph/insert';
 import type { Slots } from '../../src/statement-graph/node';
 import type { Update } from '../../src/statement-graph/update';
 
-type InsertOrUpdateInputs = Parameters<Graph['addPlainInsert']>[1] &
-  Parameters<Graph['addUpdate']>[1];
+type InsertOrUpdateInputs = Parameters<Graph['addInsert']>[1] & Parameters<Graph['addUpdate']>[1];
 
-/** Stands in for `Graph.addPlainInsert` and `Graph.addUpdate` in a test, and never leaves the `State` nodes out. */
+/** Stands in for `Graph.addInsert` and `Graph.addUpdate` in a test, and never leaves the `State` nodes out. */
 export function addInsertOrUpdateWithStates(
   this: Graph,
   node: Insert | Update,

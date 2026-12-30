@@ -118,7 +118,7 @@ State edges are ordinary edges in an input slot of the node, resolved by the run
 
 > Revised 2026-12-27 and 2026-12-30: when an insert or an update is the first node of a graph, the graph leaves its `State` nodes out until something needs them. Take a plain `create()`. It is one `INSERT`, so nothing has to be put in order, and the runner sends it although nobody has added a `State` node. A create with nested rows begins in the same way. When its second node is added, the graph adds the `State` nodes of the first `INSERT`, with the ids and edges that they would have had.
 >
-> The builders call `addPlainInsert` and `addUpdate`, which decide this. Deletes and upserts are still added with `add` and have their `State` nodes from the start. They could be treated in the same way, but that has not been done.
+> The builders call `addInsert` and `addUpdate`, which decide this. Deletes and the ORM's `upsert()` still use `add` and have their `State` nodes from the start. They could be treated in the same way, but that has not been done.
 >
 > **When the graph adds them after all:** when another node is added, when somebody calls `nodes`, `entries`, `inputsOf`, `readersOf`, `stateEdgesFor` or `writesAnyTable`, or when somebody asks `isLastToChange` about another table than the one the write names as its target. `writes-without-states.test.ts` lists the calls that run without them.
 >
@@ -126,8 +126,8 @@ State edges are ordinary edges in an input slot of the node, resolved by the run
 >
 > **What this changes for such a write:**
 >
-> - In D4 (table states are nodes), the graph no longer adds the `State` nodes when it adds the write, and the caller of `addPlainInsert` or `addUpdate` passes no state edges.
-> - In D7 (rules run when a node is added), the graph no longer runs the rules when it adds the write. Today's rules look at the edges from other nodes, and a first node has none. A later rule that changes a write without looking at other nodes has to be called in `addPlainInsert` and `addUpdate`, too.
+> - In D4 (table states are nodes), the graph no longer adds the `State` nodes when it adds the write, and the caller of `addInsert` or `addUpdate` passes no state edges.
+> - In D7 (rules run when a node is added), the graph no longer runs the rules when it adds the write. Today's rules look at the edges from other nodes, and a first node has none. A later rule that changes a write without looking at other nodes has to be called in `addInsert` and `addUpdate`, too.
 > - In D10a (what the graph holds), the runner no longer uses `entries()`.
 > - In D10b (what a replacement takes over), edges can be added to a node that is already in the graph: those from its `State` nodes.
 >

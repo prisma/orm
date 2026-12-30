@@ -29,7 +29,7 @@ export interface ReadOfWrittenRows {
  *
  * With `RETURNING` the write reports those rows itself, so the read-back is not needed. A read-back that loads includes stays, since `RETURNING` cannot load related rows.
  *
- * At present this rule never applies in production. The builders first ask `writeReadBackBy`, and don't add a read-back that this rule would remove. The rule stays for two reasons: it catches a later builder that adds one without asking, and `skipped-steps-cases.ts` in the tests uses it to check that every write gives the same with and without its read-back built.
+ * At present this rule never applies in production. The functions that build the graph of a call first ask `writeReadBackBy` in `skipped-steps.ts` whether the write can return the rows itself, and then add no read-back. The rule stays for two reasons: it catches a later builder that adds one without asking, and `skipped-steps-cases.ts` in the tests uses it to check that every write gives the same result whether or not its read-back is built.
  */
 export function readBackRule(contract: Contract<SqlStorage>): Rule {
   return (graph, node, inputs) => {

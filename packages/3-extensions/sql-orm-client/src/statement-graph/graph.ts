@@ -77,8 +77,8 @@ export class Graph {
     this.#result = this.#present(node);
   }
 
-  /** Adds an insert that is not an upsert. The builder of an upsert calls `stateEdgesFor` and `add`, so its `State` nodes are there at once. Leaving them out for an upsert has not been tried. */
-  addPlainInsert(
+  /** Adds an insert. When it is the first node, its `State` nodes are left out until something needs them. `upsert()` doesn't use this method: its builder calls `stateEdgesFor` and `add`, so its `State` nodes are always there. Leaving them out has not been tried for it. */
+  addInsert(
     node: Insert,
     inputs: InputEdges<{ payload: PayloadData[]; requires: Requires[] }>,
   ): NodeId {
@@ -87,6 +87,7 @@ export class Graph {
       : this.add(node, { ...inputs, state: this.stateEdgesFor(node) });
   }
 
+  /** Adds an update. When it is the first node, its `State` nodes are left out until something needs them. */
   addUpdate(
     node: Update,
     inputs: InputEdges<{
@@ -109,7 +110,7 @@ export class Graph {
     return id;
   }
 
-  /** Adds the `State` nodes that `addPlainInsert` or `addUpdate` left out. Does nothing when there are none. */
+  /** Adds the `State` nodes that `addInsert` or `addUpdate` left out. Does nothing when there are none. */
   #addStatesLeftOut(): void {
     const write = this.#writeWithoutStates;
     if (write === undefined) return;
@@ -257,7 +258,7 @@ export class Graph {
       : [{ id, node, inputs: this.#inputsAt(id), statesLeftOut: true }];
   }
 
-  /** How many `State` nodes were left out before the write, one for each table it names, and after it, one for each table it changes. Only for an entry with `statesLeftOut`. */
+  /** Counts the `State` nodes that were left out: `statesBefore` those with a position before the write, one for each table it names, and `statesAfter` those with one after it, one for each table it changes. Only for an entry with `statesLeftOut`. */
   countStatesLeftOut({ id, node }: Entry): {
     readonly statesBefore: number;
     readonly statesAfter: number;

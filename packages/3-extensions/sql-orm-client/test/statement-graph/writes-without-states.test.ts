@@ -146,7 +146,7 @@ describe('the turn in which a write sends its statements and ends', () => {
     ['deleteAndCount()', (users) => byName(users).deleteAndCount()],
   ])('is the same whether State nodes are left out or not: %s', async (name, call) => {
     const turns = await turnsOfSendsAndEnd(call, 'withoutDefaultInInsert');
-    vi.spyOn(Graph.prototype, 'addPlainInsert').mockImplementation(addInsertOrUpdateWithStates);
+    vi.spyOn(Graph.prototype, 'addInsert').mockImplementation(addInsertOrUpdateWithStates);
     vi.spyOn(Graph.prototype, 'addUpdate').mockImplementation(addInsertOrUpdateWithStates);
 
     expect(turns).toEqual(await turnsOfSendsAndEnd(call, 'withoutDefaultInInsert'));

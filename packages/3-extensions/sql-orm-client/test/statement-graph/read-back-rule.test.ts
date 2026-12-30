@@ -309,7 +309,7 @@ describe('findWriteToFoldReadInto() for the first node of a graph', () => {
   const graphWithOneInsert = () => {
     const graph = newGraph();
     const insert = new Insert([insertInto('users', [{ email: 'a' }])], insertOwner);
-    return { graph, write: graph.addPlainInsert(insert, {}) };
+    return { graph, write: graph.addInsert(insert, {}) };
   };
 
   it.each([
