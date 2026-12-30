@@ -2,12 +2,12 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { isThenable } from '@internal/utils/promise';
 import type { ExecutionPlan } from './query-plan';
 import {
+  callCloseErrorHandler,
   iteratorConsumedError,
   noMoreRows,
   ReadQueue,
   type RowResult,
   RowSource,
-  reportCloseErrorAfter,
 } from './row-source';
 import type { ActivityContext, ParamRefMutator, StatementEnded } from './runtime-middleware';
 import {
@@ -99,7 +99,7 @@ export class StatementRows<
       }
     } catch (error) {
       return this.#endAndThrow(error, failedAs, (closeError) =>
-        reportCloseErrorAfter(map, closeError),
+        callCloseErrorHandler(map, closeError),
       );
     }
     await this.#end('succeeded');
@@ -194,9 +194,9 @@ export class StatementRows<
   async #endAndThrow(
     error: unknown,
     outcome: 'failed' | 'stopped',
-    onCloseError?: (closeError: unknown) => void,
+    onEndError?: (endError: unknown) => void,
   ): Promise<never> {
-    await this.#end(outcome).catch((closeError: unknown) => onCloseError?.(closeError));
+    await this.#end(outcome).catch((endError: unknown) => onEndError?.(endError));
     throw error;
   }
 

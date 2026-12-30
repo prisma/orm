@@ -169,7 +169,7 @@ function endAsSucceeded<Row>(
 }
 
 /**
- * The rows of a streaming ORM call, such as `all()`, which starts on the first read. An awaited result reads them all at once, through `[RowSource]`. A loop reads them through `next()`. Like an async generator, this runs one `next()`, `return()` or `throw()` at a time and queues those that overlap it. Unlike one, it hands on each row of the statement with a single promise.
+ * The rows of a streaming ORM call, such as `all()`, which starts on the first read. An awaited result reads them all at once, through `[RowSource]`. A loop reads them through `next()`. It runs one `next()`, `return()` or `throw()` at a time and queues those that overlap it, as an async generator does. It isn't an async generator, because that makes several promises for each row, and this makes only one, which is faster.
  */
 class OrmCallRows<Row> implements RowSource<Row> {
   readonly #source: ActivitySource;

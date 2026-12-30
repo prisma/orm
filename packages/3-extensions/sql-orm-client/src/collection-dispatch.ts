@@ -593,7 +593,7 @@ async function rowsWithIncludes<Row>(
   const mapRow = createModelRowMapper(contract, state, namespaceId, modelName);
   const parentRows: RowEnvelope[] = parentRowsRaw.map((raw) => ({ raw, mapped: mapRow(raw) }));
 
-  const caches: IncludeDecodeCaches = new WeakMap();
+  const decoders: IncludeDecoders = new WeakMap();
   for (const parent of parentRows) {
     for (const include of state.includes) {
       parent.mapped[include.relationName] = await decodeIncludePayload(
@@ -601,7 +601,7 @@ async function rowsWithIncludes<Row>(
         context,
         include,
         parent.raw[include.alias],
-        caches,
+        decoders,
       );
     }
   }
@@ -658,25 +658,25 @@ async function decodeIncludePayload(
   context: CodecExecutionContext,
   include: IncludeExpr,
   raw: unknown,
-  caches: IncludeDecodeCaches,
+  decoders: IncludeDecoders,
 ): Promise<unknown> {
   if (include.scalar) {
     return decodeScalarIncludePayload(contract, context, include, include.scalar, raw);
   }
   if (include.combine) {
-    return decodeCombineIncludePayload(contract, context, include, include.combine, raw, caches);
+    return decodeCombineIncludePayload(contract, context, include, include.combine, raw, decoders);
   }
   const rawChildren = parseIncludedRows(include, raw);
-  let cache = caches.get(include);
-  if (!cache) {
+  let decoder = decoders.get(include);
+  if (!decoder) {
     const { nested, relatedNamespaceId, relatedModelName } = include;
-    cache = {
+    decoder = {
       mapRow: createModelRowMapper(contract, nested, relatedNamespaceId, relatedModelName),
       columnBindings: new Map(),
     };
-    caches.set(include, cache);
+    decoders.set(include, decoder);
   }
-  const { mapRow, columnBindings } = cache;
+  const { mapRow, columnBindings } = decoder;
   return consumeRowInclude(
     rawChildren,
     mapRow,
@@ -691,7 +691,7 @@ async function decodeIncludePayload(
     include.nested.includes.map((nested) => ({
       name: nested.relationName,
       alias: nested.alias,
-      consume: (value: unknown) => decodeIncludePayload(contract, context, nested, value, caches),
+      consume: (value: unknown) => decodeIncludePayload(contract, context, nested, value, decoders),
     })),
     isToOneCardinality(include.cardinality),
   );
@@ -748,12 +748,12 @@ interface IncludedColumnBinding {
 }
 
 /** The row mapper and the column bindings of an include. They are made at the first parent row and used again for the others. */
-interface IncludeDecodeCache {
+interface IncludeDecoder {
   readonly mapRow: StorageRowMapper;
   readonly columnBindings: Map<string, IncludedColumnBinding | null>;
 }
 
-type IncludeDecodeCaches = WeakMap<IncludeExpr, IncludeDecodeCache>;
+type IncludeDecoders = WeakMap<IncludeExpr, IncludeDecoder>;
 
 async function decodeIncludedStorageRow(
   row: Record<string, unknown>,
@@ -951,7 +951,7 @@ async function decodeCombineIncludePayload(
   include: IncludeExpr,
   branches: Readonly<Record<string, IncludeCombineBranch>>,
   raw: unknown,
-  caches: IncludeDecodeCaches,
+  decoders: IncludeDecoders,
 ): Promise<Record<string, unknown>> {
   const parsed = parseCombineEnvelope(include, raw);
   const result: Record<string, unknown> = {};
@@ -969,7 +969,7 @@ async function decodeCombineIncludePayload(
         context,
         syntheticInclude,
         branchRaw,
-        caches,
+        decoders,
       );
     } else {
       result[branchName] = await decodeScalarIncludePayload(

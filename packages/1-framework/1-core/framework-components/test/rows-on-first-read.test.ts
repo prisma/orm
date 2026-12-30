@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AsyncIterableResult, mapRows, takeRows } from '../src/execution/async-iterable-result';
-import { RowSource, reportCloseErrorAfter } from '../src/execution/row-source';
+import { callCloseErrorHandler, RowSource } from '../src/execution/row-source';
 import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
 
 const done = { done: true, value: undefined };
@@ -28,7 +28,7 @@ function source(trace: string[], { rowFailure, returnFailure }: Options = {}) {
       try {
         return [map(1), map(2)];
       } catch (error) {
-        if (returnFailure) reportCloseErrorAfter(map, returnFailure);
+        if (returnFailure) callCloseErrorHandler(map, returnFailure);
         throw error;
       }
     },

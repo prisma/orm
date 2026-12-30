@@ -22,25 +22,40 @@ export function sameRow<Row>(row: Row): Row {
   return row;
 }
 
-type RowFunction = (row: never) => unknown;
+const closeErrorHandler = Symbol('closeErrorHandler');
 
-const closeErrorHandlers = new WeakMap<RowFunction, (error: unknown) => void>();
+type CloseErrorHandler = (closeError: unknown) => void;
+
+interface RowFunction<Row, Out> {
+  (row: Row): Out;
+  [closeErrorHandler]?: CloseErrorHandler | undefined;
+}
 
 /**
- * Calls `handle` when `map` threw while all rows were read, and closing the rows then failed. The promise rejects with the error of `map`, so this is the only way in which a layer learns that its connection may be broken.
+ * Registers `handler` for `map`. It is called when `map` throws while a `[RowSource]` read runs and closing the rows then fails, too. The caller only gets the error of `map`, so this is how a layer learns that its connection may be broken.
  *
- * The handler is kept beside the function, because `[RowSource]` is public and gets no parameter for it.
+ * The handler is kept on `map`, and is not a parameter of `[RowSource]`, because that interface is public. A `WeakMap` would keep the memory of each finished query for longer.
  */
-export function handleCloseErrorAfter(map: RowFunction, handle: (error: unknown) => void): void {
-  closeErrorHandlers.set(map, handle);
+export function setCloseErrorHandler<Row, Out>(
+  map: RowFunction<Row, Out>,
+  handler: CloseErrorHandler | undefined,
+): void {
+  map[closeErrorHandler] = handler;
 }
 
-/** Tells the handler of `map`, if there is one, that closing the rows failed after `map` threw. */
-export function reportCloseErrorAfter(map: RowFunction, closeError: unknown): void {
-  closeErrorHandlers.get(map)?.(closeError);
+/** The handler that is registered for `map`, to register it for a function that calls `map`. */
+function closeErrorHandlerOf<Row, Out>(map: RowFunction<Row, Out>): CloseErrorHandler | undefined {
+  return map[closeErrorHandler];
 }
 
-/** Reads every row through `map`: in one call when `rows` is a {@link RowSource}, and otherwise row by row. */
+/** Every `[RowSource]` of the framework has to call this when closing its rows fails after `map` threw. */
+export function callCloseErrorHandler<Row, Out>(
+  map: RowFunction<Row, Out>,
+  closeError: unknown,
+): void {
+  map[closeErrorHandler]?.(closeError);
+}
+
 export async function readAll<Row, Out>(
   rows: AsyncGenerator<Row, void, unknown>,
   map: (row: Row) => Out,
@@ -54,7 +69,7 @@ export async function readAll<Row, Out>(
       try {
         await rows.return();
       } catch (closeError) {
-        reportCloseErrorAfter(map, closeError);
+        callCloseErrorHandler(map, closeError);
       }
       throw error;
     }
@@ -188,7 +203,7 @@ export class MappedRows<In, Out> implements RowSource<Out> {
   [RowSource]<Mapped>(map: (row: Out) => Mapped): Promise<Mapped[]> {
     const first = this.#map;
     const both = (row: In) => map(first(row));
-    handleCloseErrorAfter(both, (closeError) => reportCloseErrorAfter(map, closeError));
+    setCloseErrorHandler(both, closeErrorHandlerOf(map));
     return readAll(this.#rows, both);
   }
 

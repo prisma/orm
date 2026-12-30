@@ -50,11 +50,11 @@ export function createStorageRowMapper(
   namespaceId: string,
   modelName: string,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
-  return createColumnMapper(getModelColumnFields(contract, namespaceId, modelName));
+  return createRowMapper(getModelColumnFields(contract, namespaceId, modelName));
 }
 
 /** Maps rows from columns to fields; a column no field maps is dropped. The rows of a result have the same columns, so their fields are looked up for the first row, and again only when a row has other columns. */
-function createColumnMapper(
+function createRowMapper(
   columnToField: Readonly<Record<string, string>>,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
   let previousColumns: readonly string[] = [];
@@ -135,14 +135,14 @@ export function createPolymorphicRowMapper(
   tables: CollectionTables,
   variantValue?: string,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
-  const baseMapper = captureColumnMapper(() =>
+  const baseMapper = captureRowMapper(() =>
     getModelColumnFields(contract, namespaceId, baseModelName),
   );
   const mappersByValue = new Map<string, typeof baseMapper>();
   let pinnedMapper = baseMapper;
   for (const [value, variant] of polyInfo.variants) {
     if (variantValue !== undefined && value !== variantValue) continue;
-    const mapper = captureColumnMapper(() =>
+    const mapper = captureRowMapper(() =>
       getMergedColumnToFieldMap(
         contract,
         namespaceId,
@@ -163,11 +163,11 @@ export function createPolymorphicRowMapper(
   };
 }
 
-function captureColumnMapper(
+function captureRowMapper(
   resolve: () => Readonly<Record<string, string>>,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
   try {
-    return createColumnMapper(resolve());
+    return createRowMapper(resolve());
   } catch (error) {
     return () => {
       throw error;
