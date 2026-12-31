@@ -85,7 +85,7 @@ To see whether an index is finished, Prisma now reads the statistics of its coll
 prisma db verify --schema-only --db <url>
 ```
 
-If it stops with `CONTRACT.INDEX_STATE_READ_FAILED`, the permission is missing. If it reports the schema, with or without differences, there is nothing to do, also on a server without access control. A database that has no index yet can't show it: there, the first `prisma db migrate` stops with this error before its first operation.
+If it stops with `CONTRACT.INDEX_STATE_READ_FAILED`, the permission is missing. If it reports the schema, with or without differences, there is nothing to do, also on a server without access control, unless the user's role has permissions for single collections: then go on with step 2, because the next migration can need another collection. A database that has no index yet can't show it: there, the first `prisma db migrate` stops with this error before its first operation.
 
 **2. Add it.** Ask the user first. An administrator has to do it. For a role `migrator` that was created in the database `admin`, and the application's database `shop`:
 
