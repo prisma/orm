@@ -13,12 +13,13 @@ changes:
 
 `prisma db migrate` of 8.0.1, and of the release candidates before it, signed a MongoDB database only when all pending migrations had run. The signature says where the next run starts. So if a run was interrupted, the next one repeats the migrations that had already finished, also with the new release. For example, the first migration dropped collection `a`, the second renamed `b` to `a`, and the third failed. The next run drops `a` again, with the documents that were in `b`.
 
-**Ask the user for each MongoDB database, before `prisma db migrate` runs there again:** did a run ever end with an error, get killed or lose its connection while two or more migrations were pending? If not, this note doesn't concern the database. If nobody knows, run `prisma migration status --db <url>`, with the same `--to` as the deploys if they have one. If it shows two or more pending migrations, or if a migration was deleted or the `--to` of the deploys was changed since 8.0.1 last ran there, stop and ask for help as below. Otherwise the database isn't concerned.
+**Ask the user for each MongoDB database, before `prisma db migrate` runs there again:** did a run ever end with an error, get killed or lose its connection while two or more migrations were pending? If not, this note doesn't concern the database.
 
-If a run was interrupted like that, let no deploy run `prisma db migrate` on that database. Don't try to go on from the interrupted state with `prisma db migrate`, `prisma db update` or `prisma db sign`: each of them can delete documents there or skip a change.
+If a run was interrupted like that, or nobody can say for sure, let no deploy run `prisma db migrate` on that database. Don't try to go on from the interrupted state with `prisma db migrate`, `prisma db update` or `prisma db sign`: each of them can delete documents there or skip a change.
 
 **Stop and ask for help in a [new issue](https://github.com/prisma/orm/issues/new/choose),** before you restore anything, if one of these is true:
 
+- Nobody can say for sure whether a run was interrupted like that.
 - There is no backup from **before the first** interrupted run, or too much has been written since.
 - A later run has already finished on the database.
 - The backup lacks Prisma's own collections, whose names begin with `prisma_`, but `db.prisma_signatures.findOne({ _id: 'app' })` in `mongosh` finds a document in the interrupted database.
