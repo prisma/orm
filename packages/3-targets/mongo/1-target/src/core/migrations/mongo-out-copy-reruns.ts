@@ -131,7 +131,7 @@ function deletesFromSource(
  * source: the delete with the filter of each `$unionWith` stage, or, for a copy of the whole
  * source, its drop. `undefined` when one of them is missing.
  */
-function removalsOf(
+export function removalsOf(
   operations: readonly AnyMongoMigrationOperation[],
   index: number,
   copy: UnionCopy,
@@ -162,7 +162,7 @@ export function pendingRemovals(
 }
 
 /** A move into a time-series collection whose copy finished, and whose source is not emptied yet. */
-export interface MovePendingRemoval {
+export interface MoveWithSourceNotEmptied {
   readonly operationId: string;
   readonly copy: UnionCopy;
   readonly counts: CopyCounts | undefined;
@@ -174,10 +174,10 @@ export interface MovePendingRemoval {
 }
 
 /** `nextStarted` says whether the operation after the finished ones had started when the apply stopped. */
-export function movesPendingRemoval(
+export function movesWithSourceNotEmptied(
   progress: Readonly<ApplyProgress>,
   nextStarted: boolean,
-): readonly MovePendingRemoval[] {
+): readonly MoveWithSourceNotEmptied[] {
   const { operations, finished, copyCounts } = progress;
   return operations.slice(0, finished).flatMap((operation, index) => {
     const copy = unionCopyOf(operation);

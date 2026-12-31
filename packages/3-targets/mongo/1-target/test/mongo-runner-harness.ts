@@ -28,6 +28,7 @@ import {
   MongoFieldFilter,
   MongoLimitStage,
   MongoMatchStage,
+  MongoMergeStage,
   type MongoQueryPlan,
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
@@ -86,8 +87,9 @@ export class StubMongoDriver implements MongoQueryable {
 
   constructor(private readonly log?: EventLog) {}
 
-  failUpdateManyWith(error: unknown): void {
-    this.failure = { kind: 'updateMany', error, passes: 0, once: false };
+  /** Fails every update and delete after the first `passes`. */
+  failUpdateManyWith(error: unknown, passes = 0): void {
+    this.failure = { kind: 'updateMany', error, passes, once: false };
   }
 
   /** Fails every aggregate after the first `passes`, which answer as usual. */
@@ -95,13 +97,16 @@ export class StubMongoDriver implements MongoQueryable {
     this.failure = { kind: 'aggregate', error, passes, once: false };
   }
 
-  /** Fails every aggregate whose plan, the last one `adapter` lowered, ends in `$out` or `$merge`. */
+  /** Fails every aggregate whose plan, the last one `adapter` lowered, ends in `$out` or `$merge`, written raw or with the query builder. */
   failCopiesWith(error: unknown, adapter: StubMongoAdapter): void {
     const copying = () => {
       const command = adapter.loweredPlans.at(-1)?.command;
       const last =
         command !== undefined && 'pipeline' in command ? command.pipeline.at(-1) : undefined;
-      return last !== undefined && ('$out' in last || '$merge' in last);
+      return (
+        last !== undefined &&
+        ('$out' in last || '$merge' in last || last instanceof MongoMergeStage)
+      );
     };
     this.failure = { kind: 'aggregate', error, passes: 0, once: false, when: copying };
   }

@@ -253,7 +253,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       ]);
 
       expect(failureFields(result.assertNotOk()).why).toContain(
-        'Document failed validation. The copy wrote the rejected document with _id ObjectId("6650a1b2c3d4e5f6a7b8c9d0"). Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. No later operation of this migration updates the validator of collection members, so change the pipeline',
+        'Document failed validation. The copy wrote the rejected document with _id ObjectId("6650a1b2c3d4e5f6a7b8c9d0"). Documents the copy wrote before the error stay in collection members. No later operation of this migration updates the validator of collection members, so change the pipeline',
       );
     });
 
@@ -277,7 +277,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
         ]);
 
         expect(failureFields(result.assertNotOk()).why).toContain(
-          'Document failed validation. MongoDB names the rejected document by the _id ObjectId("6650a1b2c3d4e5f6a7b8c9d0") of the document in collection members that the $merge matched or would insert, which need not be the _id of a document in collection users. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. No later operation of this migration updates the validator of collection members, so change the pipeline',
+          'Document failed validation. MongoDB names the rejected document by the _id ObjectId("6650a1b2c3d4e5f6a7b8c9d0") of the document in collection members that the $merge matched or would insert, which need not be the _id of a document in collection users. Documents the copy wrote before the error stay in collection members. No later operation of this migration updates the validator of collection members, so change the pipeline',
         );
       },
     );
@@ -606,9 +606,9 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       message:
-        'Operation data_transform.move User to members failed: the validator of collection archive.members rejected a document the copy wrote',
+        'Operation data_transform.move User to members failed: the validator of collection archive.members rejected a document the copy wrote. What its copy wrote before that stays. Another run now can write documents twice. The steps that come before the next run are in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN.',
       why: expect.stringContaining(
-        "If a later validator update checks the documents of collection archive.members against a new validator, in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so that update checks the moved documents; then run that migration.ts with node; then run the command again. Otherwise change the pipeline",
+        "If a later validator update checks the documents of collection archive.members against a new validator, in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so that update checks the moved documents; then run that migration.ts with node. Otherwise change the pipeline",
       ),
     });
   });

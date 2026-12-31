@@ -42,10 +42,10 @@ const copy = dataTransform('move Measurement documents to measurements', {
 const deletion = deleteDocuments({ collection: 'events', filter });
 /** The why of a move that finished its copy of 2 documents into the empty collection measurements. */
 const FINISHED = (id: string, source: string) =>
-  `Operation ${id} finished its copy and has no check, so the next run copies the documents that are still in collection ${source} into collection measurements again. Just before the copy started, the runner counted 0 documents in collection measurements, and 2 in collection ${source} that the copy selects.`;
-/** The why of a copy whose connection dropped; `target` and `selected` are what the runner counted before it. */
-const UNKNOWN = (target: string, selected: number) =>
-  `If the copy finished, or still finishes, the next run copies the same documents into collection measurements again. MongoDB can keep running a copy after the connection that sent it drops. Just before the copy started, the runner counted ${target} in collection measurements, and ${selected} in collection events that the copy selects. Operation ${deletion.id}, which deletes the copied documents from collection events, has not run.`;
+  `Operation ${id} finished its copy and has no check, so the next run copies the documents that are still in collection ${source} into collection measurements again. Just before the copy started, the runner counted 0 documents in collection measurements, and 2 in collection ${source} for the copy to add. If nothing else has changed collection measurements, it holds 2 once the copy has finished.`;
+/** The why of a copy whose connection dropped: `target` and `selected` are what the runner counted before it, and `sum` what the target holds once it has finished. */
+const UNKNOWN = (target: string, selected: number, sum: number) =>
+  `If the copy finished, or still finishes, the next run copies the same documents into collection measurements again. MongoDB can keep running a copy after the connection that sent it drops. Just before the copy started, the runner counted ${target} in collection measurements, and ${selected} in collection events for the copy to add. If nothing else has changed collection measurements, it holds ${sum} once the copy has finished. Operation ${deletion.id}, which deletes the copied documents from collection events, has not run.`;
 const failing = dataTransform('an operation that fails', {
   run: () => rawAggregate('events', [{ $nonsenseStage: 1 }]),
 });
@@ -203,7 +203,7 @@ describe('MongoMigrationPlanner and runner - a move into a time-series collectio
     }
   }
 
-  const counts = UNKNOWN('1 document', 2);
+  const counts = UNKNOWN('1 document', 2, 3);
 
   it(
     'gives the counts that show that the copy stopped before its $out committed, though the target already holds an _id of the source',
@@ -421,7 +421,7 @@ describe('MongoMigrationPlanner and runner - a move into a time-series collectio
         second: second.ok ? 'applied' : second.failure,
         ...(await state()),
       }).toEqual({
-        advice: expect.stringContaining(UNKNOWN('0 documents', 2)),
+        advice: expect.stringContaining(UNKNOWN('0 documents', 2, 2)),
         onMeasurements: 2,
         running: 1,
         countWhileRunning: 0,

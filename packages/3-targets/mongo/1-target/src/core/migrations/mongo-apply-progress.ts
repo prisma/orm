@@ -18,8 +18,8 @@ export interface SentCopy {
   readonly runsOn: string;
   /** The collection it writes into, with its database when the stage names one. */
   readonly into: string;
-  /** Whether the server answered that it finished; `false` while no answer has come. */
-  readonly confirmedFinished: boolean;
+  /** What the server's answer shows: that the copy finished, or that it stopped after it may have written documents. `undefined` while no answer shows either. */
+  readonly confirmedOutcome: 'finished' | 'stoppedPartway' | undefined;
 }
 
 /**
@@ -27,12 +27,7 @@ export interface SentCopy {
  * one threw while it ran, so its commands may or may not have taken effect. `inFlightMayHaveWritten`
  * is false while that operation can have changed nothing: none of its commands has run, or the
  * server refused its first one. `recordWriteUnresolved` is true while a write of the space's
- * signature or of the database's policies has been sent and its outcome is not known. `copyCounts` holds,
- * by the index of the operation, the document counts read just before each move into a time-series
- * collection. A move has none when they could not show whether its copy finished: a read failed, a count is not exact, or the two
- * collections have different collations. The copy runs either way.
- * `sentCopy` is the last copy that the operation after the `finished` ones sent, and `undefined`
- * until it sends one.
+ * signature or of the database's policies has been sent and its outcome is not known.
  */
 export interface ApplyProgress {
   operations: readonly AnyMongoMigrationOperation[];
@@ -40,7 +35,16 @@ export interface ApplyProgress {
   inFlight: boolean;
   inFlightMayHaveWritten: boolean;
   recordWriteUnresolved: boolean;
+  /**
+   * By operation index, the documents counted just before each move into a time-series collection.
+   * A move has no entry when its counts could not show whether the copy finished: a read failed, a
+   * count is not exact, or the two collections have different collations. The copy runs either way.
+   */
   readonly copyCounts: Map<number, CopyCounts>;
+  /**
+   * The copy sent by the operation that is running, the one after the `finished` ones. `undefined`
+   * until it sends one, and again when the server's answer shows that the copy wrote nothing.
+   */
   sentCopy: SentCopy | undefined;
 }
 

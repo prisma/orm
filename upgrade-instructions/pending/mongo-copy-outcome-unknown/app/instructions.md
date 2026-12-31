@@ -2,7 +2,7 @@
 changes:
   - id: mongo-copy-outcome-unknown
     summary: |
-      On MongoDB, a migration whose copy loses its connection now fails with the code `MIGRATION.COPY_OUTCOME_UNKNOWN`. Before, the code was `MIGRATION.EXECUTION_FAILED`.
+      On MongoDB, a migration can now fail with the code `MIGRATION.COPY_OUTCOME_UNKNOWN`, when the connection drops during a copy that a new run could write twice. Before, the code was `MIGRATION.EXECUTION_FAILED`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,sh,yml,yaml}"
       matches:
@@ -13,9 +13,12 @@ changes:
 
 This applies only to a project on MongoDB, and there to code or a script that reads the error code of `db migrate` and compares it with `MIGRATION.EXECUTION_FAILED`.
 
-A `dataTransform` can copy documents with a raw aggregate that ends in `$out` or `$merge`. When the runner doesn't learn whether such a copy finished, for example because its connection dropped, the failure has the new code. Every other failure keeps its code.
+A `dataTransform` can copy documents with an aggregate that ends in `$out` or `$merge`. When the runner doesn't learn whether such a copy finished, for example because its connection dropped, the failure has the new code. An error that has a code of its own, such as one of the driver's, keeps it. The move that `migration plan` prints into a collection that is not time-series fails with `MIGRATION.EXECUTION_FAILED`, because it can run again safely.
 
-**Don't run the migration again automatically for the new code.** The copy may have finished or may still be running, and the next run can write the documents a second time. If your code retries on `MIGRATION.EXECUTION_FAILED`, leave the new code out of the retry. If it only reports the failure, add the new code to it:
+**Don't run a MongoDB migration again automatically after a failure, whatever its code.** With the new code, the copy may have finished or may still be running, and the next run can write the documents a second time. With `MIGRATION.EXECUTION_FAILED` and other codes, too, a copy can have finished before the operation that failed. The message then says so.
+
+- Code that retries after `MIGRATION.EXECUTION_FAILED`: take the retry out.
+- Code that only reports the failure: add the new code to it.
 
 ```ts
 // Before
