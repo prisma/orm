@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If an application changes to a connection that provides less, the author has to change the list in the contract, and the database has to be signed again."
+x-follows-from: [POS-652110]
 ---
 
 # Scope

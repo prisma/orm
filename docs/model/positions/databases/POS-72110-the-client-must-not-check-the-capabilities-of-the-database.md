@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The client must not check the capabilities of the database."
+x-follows-from: [ASM-862423, POS-24456]
 ---
 
 # Scope

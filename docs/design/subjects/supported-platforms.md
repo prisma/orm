@@ -60,7 +60,7 @@ The commands that change a SQL database, sign it or compare it with a contract r
 
 A server that is only compatible with MySQL counts by the version that it reports.[^POS-66896] Aurora MySQL 3 reports 8.0 and is refused, so you would have to move to Aurora MySQL 8.4. TiDB reports 8.0, too, unless you set its own setting `server-version` to 8.4 or later ([ADR 335](../../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
 
-[^POS-66896]: **POS-66896.** A server that calls itself MySQL must be judged by the version that it reports. *Scope:* Every such server. If it reports a version older than the oldest supported one, it has to be upgraded, or set to report the version as which it behaves. *Explained in:* [Capabilities](databases/capabilities.md#the-commands-refuse-a-missing-capability-and-the-client-only-warns)
+[^POS-66896]: **POS-66896.** A server that calls itself MySQL must be judged by the version that it reports. *Scope:* Every such server, also one that is only compatible with MySQL. If it reports a version older than the oldest supported one, it is refused, and has to be upgraded, or set to report the version as which it behaves. Aurora MySQL 3 reports 8.0, so its users have to move to Aurora MySQL 8.4. TiDB reports 8.0, too, unless its setting `server-version` is 8.4 or later. *Explained in:* [Capabilities](databases/capabilities.md#the-commands-refuse-a-missing-capability-and-the-client-only-warns)
 
 ## Node.js is the only fully supported runtime
 

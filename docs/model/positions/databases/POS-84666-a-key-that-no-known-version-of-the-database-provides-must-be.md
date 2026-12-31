@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A key that no known version of the database provides must be refused like a missing capability."
+x-follows-from: [POS-24456]
 ---
 
 # Scope

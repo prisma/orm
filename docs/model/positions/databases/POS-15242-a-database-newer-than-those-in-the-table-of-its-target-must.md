@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A database newer than those in the table of its target must count as the newest one there."
+x-follows-from: [POS-24456]
 ---
 
 # Scope

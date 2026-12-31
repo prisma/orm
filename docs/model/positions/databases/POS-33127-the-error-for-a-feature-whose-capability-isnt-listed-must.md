@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The error for a feature whose capability isn't listed must name the key, which the author adds if the database and the connection provide it."
+x-follows-from: [POS-35885]
 ---
 
 # Scope
