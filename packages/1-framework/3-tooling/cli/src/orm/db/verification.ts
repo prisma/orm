@@ -306,8 +306,8 @@ export type SchemaDriftRecovery =
  * changed by the one recovery its change policy permits: `db update` where `reconcile` is permitted,
  * else signing the earlier contract it is at or authoring migrations, then `db migrate`. Changing the
  * contract to describe the database is offered when some issue is not one the database may only
- * have stored in its own form, or there is none. What the database is still working on needs only
- * time, so it adds the advice to wait, and no other.
+ * have stored in its own form, or there is none. An issue whose cause is
+ * `in-progress` adds only the advice to wait; other issues still add their own actions.
  * A run in which the database is refused gets no action for any space: `db update`, `db init` and
  * `db migrate` refuse the database until the database or a contract changes as its refusal says.
  */

@@ -2,6 +2,7 @@ import { migrationRunnerFailure } from '@internal/framework-components/control';
 import { describe, expect, it } from 'vitest';
 import { dbInitRunnerFailureError } from '../../src/utils/db-init-failure';
 import { runnerFailureError } from '../../src/utils/runner-failure-error';
+import { dbInitError, dbUpdateError, migrateError } from './runner-failure-errors';
 
 const failed = (failingSpace: string | undefined) =>
   migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'Operation table.audit failed', {
@@ -82,4 +83,20 @@ describe('runnerFailureError', () => {
       ]);
     });
   });
+
+  it.each([
+    { command: 'db migrate', error: migrateError, again: 'then run `{bin} db migrate`.' },
+    { command: 'db init', error: dbInitError, again: 'then re-run `{bin} db init`.' },
+    { command: 'db update', error: dbUpdateError, again: 'then re-run `{bin} db update`.' },
+  ])(
+    'says to do what the message says when an operation failed and nothing else is known: $command',
+    ({ error, again }) => {
+      const failure = error(
+        { summary: 'Operation table.audit failed', why: 'The database refused it.' },
+        { cwd: '/work/app', configPath: undefined, dbGiven: false },
+      );
+
+      expect(failure.fix).toBe(`Do what the message says, or fix what it names, ${again}`);
+    },
+  );
 });
