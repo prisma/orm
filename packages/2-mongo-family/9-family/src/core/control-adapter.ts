@@ -69,6 +69,8 @@ export interface MongoRunnerDependencies {
   readonly executeDdl: (command: AnyMongoDdlCommand) => Promise<void>;
   readonly prismaCollectionOps: PrismaCollectionOperations;
   readonly introspectSchema: () => Promise<MongoSchemaIR>;
+  /** The server's version text, such as `8.0.4`, or `undefined` when the server gives none. */
+  readonly readDatabaseVersionText: () => Promise<string | undefined>;
 }
 
 /**

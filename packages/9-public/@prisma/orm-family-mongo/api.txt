@@ -1088,6 +1088,7 @@
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property introspectSchema: () => Promise<MongoSchemaIR>
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property prismaCollectionOps: PrismaCollectionOperations
+./family/control-adapter: interface MongoRunnerDependencies, readonly required property readDatabaseVersionText: () => Promise<string | undefined>
 ./family/control-adapter: interface PrismaCollectionOperations
 ./family/control-adapter: interface PrismaCollectionOperations, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface PrismaCollectionOperations, readonly required property signatureLocation: string
@@ -1120,6 +1121,7 @@
 ./family/control: interface MongoControlFamilyInstance extends ControlFamilyInstance<'mongo', MongoSchemaIR>, SchemaViewCapable<MongoSchemaIR>, OperationPreviewCapable
 ./family/control: interface MongoControlFamilyInstance, required method createRunnerDependencies(options: { readonly driver: ControlDriverInstance<'mongo', string>; }): MongoRunnerDependencies
 ./family/control: interface MongoControlFamilyInstance, required method deserializeContract(contractJson: unknown): Contract
+./family/control: interface MongoControlTargetDescriptor, readonly optional property databaseCapabilitiesNotProvided?: MongoDatabaseCapabilitiesNotProvidedFn
 ./family/control: interface MongoControlTargetDescriptor, readonly required property contractSerializer: ContractSerializer<TContract>
 ./family/control: interface MongoControlTargetDescriptor, readonly required property schemaVerifier: SchemaVerifier<TContract, MongoSchemaIR>
 ./family/control: interface MongoControlTargetDescriptor<TContract extends MongoContract = MongoContract> extends MigratableTargetDescriptor<'mongo', 'mongo', MongoControlFamilyInstance>
@@ -1131,6 +1133,7 @@
 ./family/control: interface PrismaCollectionsMissing, readonly required property missing: readonly string[]
 ./family/control: interface PrismaCollectionsMissing, readonly required property signatureLocation: string
 ./family/control: type ContractSignatureSwapFailure = NonExhaustive<{ readonly kind: 'signatureChanged'; readonly found: ContractSignatureRecord; } | { readonly kind: 'storageHashMoved'; readonly found: ContractSignatureRecord | null; }, 'kind'>
+./family/control: type MongoDatabaseCapabilitiesNotProvidedFn = (input: { readonly contract: MongoContract; readonly schema: MongoSchemaIR; }) => DatabaseCapabilitiesNotProvided | undefined
 ./family/ir: abstract class MongoContractSerializerBase<TContract> implements ContractSerializer<TContract>
 ./family/ir: abstract class MongoSchemaVerifierBase<TContract extends { readonly storage: MongoStorage; readonly defaultControlPolicy?: ControlPolicy; }, TSchema> implements SchemaVerifier<TContract, TSchema>
 ./family/ir: class MongoContractSerializer extends MongoContractSerializerBase<MongoContract>
@@ -1181,6 +1184,7 @@
 ./family/schema-verify: function verifyMongoSchema(options: VerifyMongoSchemaOptions): VerifyDatabaseSchemaResult
 ./family/schema-verify: interface VerifyMongoSchemaOptions
 ./family/schema-verify: interface VerifyMongoSchemaOptions, readonly optional property context?: OperationContext
+./family/schema-verify: interface VerifyMongoSchemaOptions, readonly optional property databaseCapabilitiesNotProvided?: MongoDatabaseCapabilitiesNotProvidedFn | undefined
 ./family/schema-verify: interface VerifyMongoSchemaOptions, readonly required property contract: MongoContract
 ./family/schema-verify: interface VerifyMongoSchemaOptions, readonly required property frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', string>>
 ./family/schema-verify: interface VerifyMongoSchemaOptions, readonly required property schema: MongoSchemaIR
@@ -1273,6 +1277,7 @@
 ./family: interface MongoControlFamilyInstance extends ControlFamilyInstance<'mongo', MongoSchemaIR>, SchemaViewCapable<MongoSchemaIR>, OperationPreviewCapable
 ./family: interface MongoControlFamilyInstance, required method createRunnerDependencies(options: { readonly driver: ControlDriverInstance<'mongo', string>; }): MongoRunnerDependencies
 ./family: interface MongoControlFamilyInstance, required method deserializeContract(contractJson: unknown): Contract
+./family: interface MongoControlTargetDescriptor, readonly optional property databaseCapabilitiesNotProvided?: MongoDatabaseCapabilitiesNotProvidedFn
 ./family: interface MongoControlTargetDescriptor, readonly required property contractSerializer: ContractSerializer<TContract>
 ./family: interface MongoControlTargetDescriptor, readonly required property schemaVerifier: SchemaVerifier<TContract, MongoSchemaIR>
 ./family: interface MongoControlTargetDescriptor<TContract extends MongoContract = MongoContract> extends MigratableTargetDescriptor<'mongo', 'mongo', MongoControlFamilyInstance>
@@ -1284,6 +1289,7 @@
 ./family: interface MongoRunnerDependencies, readonly required property inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>
 ./family: interface MongoRunnerDependencies, readonly required property introspectSchema: () => Promise<MongoSchemaIR>
 ./family: interface MongoRunnerDependencies, readonly required property prismaCollectionOps: PrismaCollectionOperations
+./family: interface MongoRunnerDependencies, readonly required property readDatabaseVersionText: () => Promise<string | undefined>
 ./family: interface PrismaCollectionOperations
 ./family: interface PrismaCollectionOperations, readonly required property databaseConfigLocation: string
 ./family: interface PrismaCollectionOperations, readonly required property signatureLocation: string
@@ -1304,12 +1310,14 @@
 ./family: interface PrismaCollectionsMissing, readonly required property signatureLocation: string
 ./family: interface VerifyMongoSchemaOptions
 ./family: interface VerifyMongoSchemaOptions, readonly optional property context?: OperationContext
+./family: interface VerifyMongoSchemaOptions, readonly optional property databaseCapabilitiesNotProvided?: MongoDatabaseCapabilitiesNotProvidedFn | undefined
 ./family: interface VerifyMongoSchemaOptions, readonly required property contract: MongoContract
 ./family: interface VerifyMongoSchemaOptions, readonly required property frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', string>>
 ./family: interface VerifyMongoSchemaOptions, readonly required property schema: MongoSchemaIR
 ./family: interface VerifyMongoSchemaOptions, readonly required property strict: boolean
 ./family: type ContractSignatureSwapFailure = NonExhaustive<{ readonly kind: 'signatureChanged'; readonly found: ContractSignatureRecord; } | { readonly kind: 'storageHashMoved'; readonly found: ContractSignatureRecord | null; }, 'kind'>
 ./family: type MongoContractView<TContract extends MongoContract = MongoContract> = MongoContractView<TContract>
+./family: type MongoDatabaseCapabilitiesNotProvidedFn = (input: { readonly contract: MongoContract; readonly schema: MongoSchemaIR; }) => DatabaseCapabilitiesNotProvided | undefined
 ./lowering: interface MongoAdapter
 ./lowering: interface MongoAdapter, required method lower(plan: MongoDdlPlan | MongoQueryPlan, ctx: CodecCallContext): Promise<AnyMongoWireCommand>
 ./lowering: interface MongoAdapter, required method lower(plan: MongoDdlPlan, ctx: CodecCallContext): Promise<AnyMongoDdlWireCommand>
@@ -3337,7 +3345,8 @@
 ./schema-ir: class MongoSchemaCollectionOptions, readonly required property nodeKind: "collectionOptions"
 ./schema-ir: class MongoSchemaCollectionOptions, required method accept<R>(visitor: MongoSchemaVisitor<R>): R
 ./schema-ir: class MongoSchemaIR extends MongoSchemaIRNode
-./schema-ir: class MongoSchemaIR, constructor(collections: ReadonlyArray<MongoSchemaCollection>, options: { readonly fromDatabase: boolean; })
+./schema-ir: class MongoSchemaIR, constructor(collections: ReadonlyArray<MongoSchemaCollection>, options: { readonly fromDatabase: boolean; readonly databaseVersionText?: string | undefined; })
+./schema-ir: class MongoSchemaIR, readonly optional property databaseVersionText?: string | undefined
 ./schema-ir: class MongoSchemaIR, readonly required property collectionNames: ReadonlyArray<string>
 ./schema-ir: class MongoSchemaIR, readonly required property collections: ReadonlyArray<MongoSchemaCollection>
 ./schema-ir: class MongoSchemaIR, readonly required property fromDatabase: boolean

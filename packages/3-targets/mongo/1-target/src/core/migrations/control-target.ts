@@ -10,6 +10,7 @@ import type {
   PrismaCollectionOperations,
 } from '@internal/family-mongo/control-adapter';
 import {
+  databaseCapabilitiesNotProvidedText,
   isPrismaContractSpace,
   type LeftoverSignature,
   type LeftoverSignatureNotRemoved,
@@ -43,6 +44,7 @@ import { mongoTargetDescriptorMeta } from '../descriptor-meta';
 import type { MongoTargetContract } from '../mongo-target-contract';
 import { MongoTargetContractSerializer } from '../mongo-target-contract-serializer';
 import { mongoTargetError } from '../mongo-target-errors';
+import { mongoDatabaseCapabilitiesNotProvided } from './database-capabilities';
 import { MongoMigrationPlanner } from './mongo-planner';
 import {
   checkDatabasePolicies,
@@ -166,6 +168,21 @@ function ensureNoSpaceDeclaresReservedCollection(
   }
 }
 
+function refusedDatabase(
+  versionText: string | undefined,
+  space: string,
+): MigrationRunnerFailure | undefined {
+  const notProvided = mongoDatabaseCapabilitiesNotProvided(versionText);
+  if (notProvided === undefined) return undefined;
+  const text = databaseCapabilitiesNotProvidedText(notProvided);
+  const failure = migrationRunnerFailure('MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED', text, {
+    // For this space the CLI prints a summary of its own, and only the why says what was refused.
+    why: isPrismaContractSpace(space) ? text : undefined,
+    meta: { databaseCapabilitiesNotProvided: notProvided },
+  });
+  return withDatabaseUnchanged(withFailingSpace(failure, space), true);
+}
+
 /**
  * `migration.ts` default-exports a `Migration` subclass whose `operations`
  * getter returns the ordered list of operations and whose `describe()`
@@ -181,6 +198,8 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
   contractSerializer: new MongoTargetContractSerializer(),
   contractSpace: prismaCollectionsSpace,
   schemaVerifier: new MongoTargetSchemaVerifier(),
+  databaseCapabilitiesNotProvided: ({ schema }) =>
+    mongoDatabaseCapabilitiesNotProvided(schema.databaseVersionText),
   migrations: {
     createPlanner(_adapter: MongoControlAdapter<'mongo'>) {
       return new MongoMigrationPlanner();
@@ -239,6 +258,15 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
           expectedDatabasePolicies,
           leftoverSignatures,
         }): Promise<MigrationRunnerResult> {
+          const [firstSpace] = perSpaceOptions;
+          if (firstSpace !== undefined) {
+            cachedDeps ??= family.createRunnerDependencies({ driver });
+            const refused = refusedDatabase(
+              await cachedDeps.readDatabaseVersionText(),
+              firstSpace.space,
+            );
+            if (refused !== undefined) return notOk(refused);
+          }
           ensureNoSpaceDeclaresReservedCollection(perSpaceOptions);
           // A refused operation stops the run before any space changes the database.
           for (const spaceOptions of perSpaceOptions) readPlanOperations(spaceOptions);

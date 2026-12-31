@@ -16,5 +16,59 @@
     "lastRelease": "8.0.1",
     "fingerprint": "74b3825b1aeae8e8",
     "reason": "A target's Prisma 6 binding gives the codec for Unsupported(\"...\") fields, and no longer an ObjectId codec, because the reader accepts an id of any type MongoDB allows as _id; MongoDB is at Early Access."
+  },
+  {
+    "path": "./target",
+    "export": "MONGO_MIN_SERVER_VERSION",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e4bca92148a06e0e",
+    "reason": "The oldest supported MongoDB server is now 7.0, not 8.0. The constant's type is its value, so it changes with it. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./target",
+    "export": "MongoMigrationRunner",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "7cd2690b29a51c5e",
+    "reason": "Its dependencies have the new required method `readDatabaseVersionText`. The runner that `mongoTargetDescriptor` creates uses it to refuse a server older than MongoDB 7.0; this class, used by itself, does not check. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./target",
+    "export": "mongoTargetDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "f5cb1b39f24e7650",
+    "reason": "The family instance it takes returns `MongoRunnerDependencies`, which have the new required method `readDatabaseVersionText`, so that a server older than MongoDB 7.0 can be refused. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoMigrationRunner",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "7cd2690b29a51c5e",
+    "reason": "Its dependencies have the new required method `readDatabaseVersionText`. The runner that `mongoTargetDescriptor` creates uses it to refuse a server older than MongoDB 7.0; this class, used by itself, does not check. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./target/control",
+    "export": "mongoTargetDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "f5cb1b39f24e7650",
+    "reason": "The family instance it takes returns `MongoRunnerDependencies`, which have the new required method `readDatabaseVersionText`, so that a server older than MongoDB 7.0 can be refused. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./target/server-version",
+    "export": "MONGO_MIN_SERVER_VERSION",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e4bca92148a06e0e",
+    "reason": "The oldest supported MongoDB server is now 7.0, not 8.0. The constant's type is its value, so it changes with it. See upgrade-instructions/pending/mongo-oldest-server."
   }
 ]

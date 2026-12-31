@@ -16,7 +16,7 @@ function placeholders(templateFile: string): Set<string> {
 const REQUIREMENTS = [
   '## Requirements',
   '',
-  '- **MongoDB 8.0 or newer.** Older servers are not supported. Run `db.runCommand({ buildInfo: 1 })` against your server to verify.',
+  '- **MongoDB 7.0 or newer.** Older servers are not supported. Run `db.runCommand({ buildInfo: 1 })` against your server to verify.',
   "- `pnpm prisma orm init` doesn't connect to your database unless you pass `--probe-db`, which checks the server's version. Commands that work on a database, such as `db update` and `db migrate`, do connect.",
 ].join('\n');
 
@@ -159,7 +159,7 @@ describe('templates', () => {
       expect(contribution.envExample()).toBe(
         [
           '# Connection string for MongoDB.',
-          '# Requires MongoDB >= 8.0.',
+          '# Requires MongoDB >= 7.0.',
           '',
           '# Standalone local mongod / `docker run mongo:8` — no replica set required for first-run queries.',
           '# Transactions and change streams need a replica set; add ?replicaSet=... only after initiating one.',

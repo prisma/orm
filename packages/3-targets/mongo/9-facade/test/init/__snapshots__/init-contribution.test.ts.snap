@@ -66,7 +66,7 @@ This project is set up for MongoDB. Prisma ORM also supports other databases.
 
 ## Requirements
 
-- **MongoDB 8.0 or newer.** Older servers are not supported. Run \`db.runCommand({ buildInfo: 1 })\` against your server to verify.
+- **MongoDB 7.0 or newer.** Older servers are not supported. Run \`db.runCommand({ buildInfo: 1 })\` against your server to verify.
 - \`pnpm prisma orm init\` doesn't connect to your database unless you pass \`--probe-db\`, which checks the server's version. Commands that work on a database, such as \`db update\` and \`db migrate\`, do connect.
 
 ## Your data contract
@@ -201,7 +201,7 @@ This project is set up for MongoDB. Prisma ORM also supports other databases.
 
 ## Requirements
 
-- **MongoDB 8.0 or newer.** Older servers are not supported. Run \`db.runCommand({ buildInfo: 1 })\` against your server to verify.
+- **MongoDB 7.0 or newer.** Older servers are not supported. Run \`db.runCommand({ buildInfo: 1 })\` against your server to verify.
 - \`pnpm prisma orm init\` doesn't connect to your database unless you pass \`--probe-db\`, which checks the server's version. Commands that work on a database, such as \`db update\` and \`db migrate\`, do connect.
 
 ## Your data contract

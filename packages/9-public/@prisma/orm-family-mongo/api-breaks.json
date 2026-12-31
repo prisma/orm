@@ -124,5 +124,23 @@
     "lastRelease": "8.0.1",
     "fingerprint": "c4afdbfeaa1d8207",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "2ce30725589e7fdf",
+    "reason": "The family instance it takes returns `MongoRunnerDependencies`, which have the new required method `readDatabaseVersionText`, so that a server older than MongoDB 7.0 can be refused. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./family/control",
+    "export": "MongoControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "2ce30725589e7fdf",
+    "reason": "The family instance it takes returns `MongoRunnerDependencies`, which have the new required method `readDatabaseVersionText`, so that a server older than MongoDB 7.0 can be refused. See upgrade-instructions/pending/mongo-oldest-server."
   }
 ]
