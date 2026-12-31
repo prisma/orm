@@ -42,7 +42,7 @@ Introduce an extension-aware operation taxonomy and execution contract. Extensio
 
 ### Op schema
 
-The example shows what an extension op describes, and how its checks are written. It isn't the form in `ops.json`: there, an op has a class and the three phases `precheck`, `execute` and `postcheck`, with finished statements ([ADR 191](ADR%20191%20-%20Generic%20three-phase%20migration%20operation%20envelope.md), [Running a migration](../../design/subjects/migrations/running.md#every-operation-is-checked-before-and-after)).
+The example shows what an extension op describes, and how its checks are written. It isn't the form in `ops.json`: there, an op has a class and the three phases `precheck`, `execute` and `postcheck`, with finished statements ([ADR 191](ADR%20191%20-%20Generic%20three-phase%20migration%20operation%20envelope.md), [Running a migration](../../design/subjects/migrations/running.md)).
 
 ```json
 {
@@ -124,7 +124,7 @@ Each op lives in its pack and comes with JSON schemas for args and pre/post reci
 
 - For each op, run the post checks first, and skip the op if there are any and all hold. Otherwise run its pre checks, and halt if one fails ([ADR 038](ADR%20038%20-%20Operation%20idempotency%20classification%20&%20enforcement.md))
 - Acquire advisory lock per ADR 043 with a domain including `extId` to reduce contention
-- On Postgres and SQLite, run all migrations of a run in one transaction, so a halt rolls back every op. MySQL, MariaDB and MongoDB have no transaction for DDL: the ops that have run stay applied, and the next run skips those whose post checks all hold ([Running a migration](../../design/subjects/migrations/running.md#if-a-run-stops-halfway))
+- On Postgres and SQLite, run all migrations of a run in one transaction, so a halt rolls back every op. MySQL, MariaDB and MongoDB have no transaction for DDL: the ops that have run stay applied, and the next run skips those whose post checks all hold ([Running a migration](../../design/subjects/migrations/running.md))
 - Run the post checks again after the op, and halt if one fails. The ledger records the migration, not the single op
 - Halt on the first failure and surface stable errors per ADR 239
 

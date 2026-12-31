@@ -35,7 +35,7 @@ The developer doesn't notice, because it works for them, and commits the migrati
 [^POS-44908]: **POS-44908.** If the migration graph is empty and the start is a contract with a snapshot, `migration plan` must first write a migration from the empty contract to this start, and then, if the target is another contract, one from there to the target. *Applies to:* The application's contract space, if the start comes from a ref, such as `db`. `migration new` refuses instead.
 
 
-**`migration plan` never connects to a database.**[^POS-74183] It relies on the `db` ref for the contract of the development database. This is the price of planning without a database: the ref can be behind, or [come from a colleague](../../design/subjects/migrations/refs.md#several-developers).
+**`migration plan` never connects to a database.**[^POS-74183] It relies on the `db` ref for the contract of the development database. This is the price of planning without a database: the ref can be behind, or [come from a colleague](../../design/subjects/migrations/refs.md).
 
 [^POS-74183]: **POS-74183.** `migration plan` and `migration check` must work from files alone, and never connect to a database. *Applies to:* Every target.
 
@@ -68,4 +68,4 @@ The developer doesn't notice, because it works for them, and commits the migrati
 
 ## Note on the file
 
-It keeps its old name, because published packages link to it. Two former decisions of this record stand elsewhere now: how snapshots are stored ([ADR 240](ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md)), and [which commands move a ref](../../design/subjects/migrations/refs.md#which-commands-move-a-ref).
+It keeps its old name, because published packages link to it. Two former decisions of this record stand elsewhere now: how snapshots are stored ([ADR 240](ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md)), and [which commands move a ref](../../design/subjects/migrations/refs.md).

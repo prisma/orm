@@ -74,7 +74,7 @@ Recommended handling:
 
 ### Finding
 
-What a command was asked to look for and has found, such as a column that `db verify` misses in a database. It is data in the command's result, in the list `diagnostics`, and is neither thrown nor returned as a failure. `ok` is `true`, and the exit code is from `4` to `99`. See [Errors](design/subjects/errors.md#db-verify-reports-a-difference-as-a-finding-and-not-as-an-error).
+What a command was asked to look for and has found, such as a column that `db verify` misses in a database. It is data in the command's result, in the list `diagnostics`, and is neither thrown nor returned as a failure. `ok` is `true`, and the exit code is from `4` to `99`. See [Errors](design/subjects/errors.md).
 
 ## Representation in this codebase
 

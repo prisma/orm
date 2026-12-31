@@ -96,7 +96,7 @@ Two reserved labels sit on contract nodes:
 - **`@contract`** — the live working contract. It only appears in the application space; extension spaces have no working contract of their own, so passing `isAppSpace: false` suppresses it.
 - **`@db`** — the database's current position. It is per-space and appears wherever a database is connected.
 
-Both render in sigil form (`@contract`, `@db`) in the tree and in `--legend` output, and those are exactly the tokens `migration status --to` and `db migrate --to` accept — the graph shows you what you're allowed to type. `migration status` and `db migrate --dry-run` no longer take `--from`, and `migration plan --from` takes neither label ([Changing a database](../../design/subjects/migrations/changing-a-database.md#what-a-dry-run-shows)).
+Both render in sigil form (`@contract`, `@db`) in the tree and in `--legend` output, and those are exactly the tokens `migration status --to` and `db migrate --to` accept — the graph shows you what you're allowed to type. `migration status` and `db migrate --dry-run` no longer take `--from`, and `migration plan --from` takes neither label ([Checking a migration before the deploy](../../design/subjects/migrations/previewing.md)).
 
 ### Every space, by default
 
