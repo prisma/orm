@@ -10,3 +10,4 @@ Every migration, the application's included, and every extension. The operations
 # Presented in
 
 * [Extensions](../../design/subjects/extensions.md)
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

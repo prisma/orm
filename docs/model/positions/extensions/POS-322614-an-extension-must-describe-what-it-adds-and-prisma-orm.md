@@ -10,3 +10,4 @@ Every type, function, kind of index and other thing that a target or an extensio
 # Presented in
 
 * [Extensions](../../../design/subjects/extensions.md)
+* [Writing an extension](../../../design/subjects/extensions/writing-an-extension.md)

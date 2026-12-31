@@ -12,3 +12,4 @@ Query functions and aggregates, when a command loads the config and when the cli
 
 * [Extensions](../../design/subjects/extensions.md)
 * [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

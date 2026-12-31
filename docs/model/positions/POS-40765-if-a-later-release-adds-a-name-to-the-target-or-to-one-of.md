@@ -12,3 +12,4 @@ SQL databases: two functions for the same type, two functions for lists, or a fu
 
 * [Extensions](../../design/subjects/extensions.md)
 * [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

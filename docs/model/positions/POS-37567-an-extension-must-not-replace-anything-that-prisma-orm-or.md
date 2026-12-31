@@ -11,3 +11,4 @@ Every extension, because adding a package could otherwise change what existing q
 
 * [Extensions](../../design/subjects/extensions.md)
 * [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

@@ -6,3 +6,7 @@ description: "An extension may add new kinds of database objects to the contract
 # Scope
 
 Every extension for a SQL database, for example for materialized views
+
+# Presented in
+
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

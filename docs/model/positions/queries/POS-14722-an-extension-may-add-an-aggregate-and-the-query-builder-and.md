@@ -10,4 +10,5 @@ SQL databases, for example a median
 # Presented in
 
 * [Extensions](../../../design/subjects/extensions.md)
+* [Writing an extension](../../../design/subjects/extensions/writing-an-extension.md)
 * [The query builder and raw SQL](../../../design/subjects/queries/query-builder-and-raw-sql.md)

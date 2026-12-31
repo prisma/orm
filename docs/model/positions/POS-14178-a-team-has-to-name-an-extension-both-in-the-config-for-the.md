@@ -10,3 +10,4 @@ Most extensions, such as the one for pgvector. Middleware is named only in the c
 # Presented in
 
 * [Extensions](../../design/subjects/extensions.md)
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

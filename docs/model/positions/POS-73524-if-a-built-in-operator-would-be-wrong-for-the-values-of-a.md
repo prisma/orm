@@ -10,3 +10,4 @@ Every codec, for example one for encrypted text, whose equal values can differ i
 # Presented in
 
 * [Extensions](../../design/subjects/extensions.md)
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

@@ -176,7 +176,7 @@ A query notes the codecs of its parameters and results while it is built.[^POS-1
 
 [^POS-13202]: **POS-13202.** A query must state the codecs of its parameters and results when it is built, and nothing may work them out later from names of tables and columns. *Scope:* Queries on SQL databases. In raw SQL, the author names the codec of a computed column, and the adapter chooses one for a parameter without one.
 [^POS-62855]: **POS-62855.** If a stored value can't be read, the query must fail, with an error that names the column from which it comes. *Scope:* Every codec, for an ordinary row and for rows that `include` has loaded. On MongoDB, the error names the collection and the path of the field. A computed value has no column to name.
-[^POS-62699]: **POS-62699.** A codec may wait for something, such as a key from a service, and the application must still get finished values in its rows. *Scope:* The two conversions for queries, on every database. *Explained in:* [Adding a type](types-and-values/adding-a-type.md#a-codec-can-be-asynchronous)
+[^POS-62699]: **POS-62699.** A codec may wait for something, such as a key from a service, and the application must still get finished values in its rows. *Scope:* The two conversions for queries, on every database. *Explained in:* [Writing an extension](extensions/writing-an-extension.md#the-same-input-always-gives-the-same-contract-migration-and-sql), [Adding a type](types-and-values/adding-a-type.md#a-codec-can-be-asynchronous)
 
 ## `Decimal` is read exactly, but can be rounded when written
 

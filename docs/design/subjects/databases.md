@@ -308,7 +308,7 @@ The contract doesn't name an adapter or a driver.[^POS-96624] So you can change 
 
 Anyone can add a target, in packages of their own, with the same interfaces as those that Prisma maintains ([Extensions](extensions.md)).[^POS-80792] The framework stays as it is.[^POS-75993] How much there is to write depends on the database:
 
-[^POS-80792]: **POS-80792.** A target that somebody else writes must implement the same interfaces as those that Prisma maintains, and stand in packages of its own. *Scope:* Every target, so that anyone can add one. *Explained in:* [Adding a database](databases/adding-a-database.md#adding-a-database)
+[^POS-80792]: **POS-80792.** A target that somebody else writes must implement the same interfaces as those that Prisma maintains, and stand in packages of its own. *Scope:* Every target, so that anyone can add one. *Explained in:* [Adding a database](databases/adding-a-database.md#adding-a-database), [Writing an extension](extensions/writing-an-extension.md#writing-an-extension)
 
 - **If it resembles one of its family that has a target, only the differences are written.**[^POS-64716] MariaDB descends from MySQL. Its target uses MySQL's, without copying it, and replaces single values and methods. In an `upsert`, for example, MySQL's adapter names the new row `new`, and MariaDB's doesn't, because MariaDB doesn't accept a name there.[^POS-83199] MariaDB still has a target of its own, so that a contract says for which of the two databases it was made ([MySQL and MariaDB](databases/mysql-and-mariadb.md)).[^POS-83930]
 - **Another SQL database needs a full target,** and uses the SQL family.

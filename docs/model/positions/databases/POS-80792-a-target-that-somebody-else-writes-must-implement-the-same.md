@@ -11,3 +11,4 @@ Every target, so that anyone can add one
 
 * [Databases](../../../design/subjects/databases.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
+* [Writing an extension](../../../design/subjects/extensions/writing-an-extension.md)

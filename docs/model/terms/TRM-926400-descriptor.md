@@ -7,3 +7,4 @@ description: "A descriptor is an object that never changes and that says what a 
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

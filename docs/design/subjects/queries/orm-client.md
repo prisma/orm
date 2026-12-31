@@ -249,7 +249,7 @@ const users = await db.orm.public.User
 
 A package can also bring methods for your models, for example a search for each full-text index. They are under `using`: `db.orm.public.Post.using.post_search(q)` ([ADR 272](../../../architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md)).[^POS-51602]
 
-[^POS-51602]: **POS-51602.** The methods that a package works out from each model for the ORM client must stand under `using`. *Scope:* Methods that a package adds to collections on SQL databases, such as a search for each full-text index. An aggregate that an extension adds doesn't stand there, but in `aggregate(…)`, and inside `include` directly on the collection, as in `readings.median('value')`. *Explained in:* [Extensions](../extensions.md#queries-call-an-extensions-functions-like-built-in-ones)
+[^POS-51602]: **POS-51602.** The methods that a package works out from each model for the ORM client must stand under `using`. *Scope:* Methods that a package adds to collections on SQL databases, such as a search for each full-text index. An aggregate that an extension adds doesn't stand there, but in `aggregate(…)`, and inside `include` directly on the collection, as in `readings.median('value')`. *Explained in:* [Extensions](../extensions.md#queries-call-an-extensions-functions-like-built-in-ones), [Writing an extension: Writing an extension](../extensions/writing-an-extension.md#writing-an-extension), [Writing an extension: An extension can add methods to each model](../extensions/writing-an-extension.md#an-extension-can-add-methods-to-each-model)
 
 ## A condition can use the functions of the query builder
 

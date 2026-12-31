@@ -11,3 +11,4 @@ Extensions for SQL databases. The names are those of the built-in functions, of 
 # Presented in
 
 * [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

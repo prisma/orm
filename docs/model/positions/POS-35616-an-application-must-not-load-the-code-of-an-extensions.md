@@ -11,3 +11,4 @@ Every extension that is a package of its own, through separate entry points. An 
 # Presented in
 
 * [Extensions](../../design/subjects/extensions.md)
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

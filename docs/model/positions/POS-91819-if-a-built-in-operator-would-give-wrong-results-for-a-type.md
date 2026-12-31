@@ -11,3 +11,4 @@ Every such type, such as `cipherstashEq` for encrypted text, so that whoever rea
 # Presented in
 
 * [Extensions](../../design/subjects/extensions.md)
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

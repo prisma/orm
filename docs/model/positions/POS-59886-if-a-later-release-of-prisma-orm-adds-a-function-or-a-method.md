@@ -11,3 +11,4 @@ SQL databases: built-in functions, methods of a field and of the ORM client, and
 
 * [Extensions](../../design/subjects/extensions.md)
 * [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)
