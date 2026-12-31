@@ -11,3 +11,4 @@ x-follows-from: [POS-83095]
 # Presented in
 
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

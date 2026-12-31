@@ -6,7 +6,7 @@ x-follows-from: [ASM-112262]
 
 # Scope
 
-Every choice that is valid for some users, such as `onDelete: Cascade`
+Every choice that is valid for some users, such as `onDelete: Cascade`. What the user has written out is then no reason for a warning (POS-74182)
 
 # Presented in
 

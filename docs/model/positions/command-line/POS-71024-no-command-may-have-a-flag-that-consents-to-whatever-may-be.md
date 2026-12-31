@@ -12,3 +12,4 @@ Every command. `db sign` has a flag `--force`, but it consents to no loss. The c
 
 * [Command line](../../../design/subjects/command-line.md)
 * [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
+* [Planning a migration](../../../design/subjects/migrations/planning.md)

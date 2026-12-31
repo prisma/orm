@@ -11,3 +11,4 @@ Every SQL database whose change policy permits `reconcile`, after a check that i
 
 * [Glossary](../../design/glossary.md)
 * [Data contract](../../design/subjects/data-contract.md)
+* [Verifying and signing a database](../../design/subjects/migrations/verifying.md)

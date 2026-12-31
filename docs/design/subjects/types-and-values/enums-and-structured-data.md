@@ -34,7 +34,7 @@ An enum, a list or a value object says in the contract which values a field can 
 Prisma ORM adds the checks and the validator to the tables and collections that it manages.[^POS-53769] On SQLite, nothing enforces an enum.[^POS-94266] The examples come from the shop on [Types and values](../types-and-values.md), whose orders have a `status` and an `address`.
 
 [^POS-53769]: **POS-53769.** Prisma ORM must add no check for an enum to a table whose schema it doesn't manage, or that it only creates. *Scope:* PostgreSQL, for tables with another control policy than `managed`.
-[^POS-94266]: **POS-94266.** A query on a SQL database must not check whether a value belongs to an enum. *Scope:* Every SQL database. Only the database can enforce the enum. Nothing does so on SQLite, for an enum of integers on MySQL and MariaDB, and for an `enum` on PostgreSQL in a table that Prisma ORM doesn't manage in full. The ORM client for MongoDB checks each value before it writes it. *Explained in:* [Choosing a type](choosing-a-type.md#each-database-has-its-own-column-types-and-arguments)
+[^POS-94266]: **POS-94266.** A query on a SQL database must not check whether a value belongs to an enum. *Scope:* Every SQL database. Only the database can enforce the enum. Nothing does so on SQLite, for an enum of integers on MySQL and MariaDB, and for an `enum` on PostgreSQL in a table that Prisma ORM doesn't manage in full. The ORM client for MongoDB checks each value before it writes it. *Explained in:* [Types and values](../types-and-values.md#on-postgresql-a-check-constraint-enforces-an-enum), [Choosing a type](choosing-a-type.md#each-database-has-its-own-column-types-and-arguments)
 
 ## Each enum value can have its own name in your application
 
@@ -200,3 +200,4 @@ The extension for arktype brings a type for JSON columns that have a schema. Wit
 The type for such columns comes from an extension, and isn't a part of the PostgreSQL target.[^POS-32609] Each library has its own way to write down a schema, and only an extension for the library can do this without losing anything ([ADR 208](../../../architecture%20docs/adrs/ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md)).
 
 [^POS-32609]: **POS-32609.** JSON columns with the schema of a library must come from an extension for this library, and not from a target. *Scope:* Every library for schemas, such as arktype, because each has its own way to write down a schema.
+

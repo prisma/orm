@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A team may use `Raw` also for a type that a package knows, and Prisma ORM must not refuse it."
+x-follows-from: [POS-39479]
 ---
 
 # Scope

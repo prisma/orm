@@ -10,4 +10,5 @@ PostgreSQL, MySQL and MariaDB. On MySQL and MariaDB, the codec refuses a value w
 # Presented in
 
 * [Types and values](../../../design/subjects/types-and-values.md)
+* [Adding a type](../../../design/subjects/types-and-values/adding-a-type.md)
 * [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

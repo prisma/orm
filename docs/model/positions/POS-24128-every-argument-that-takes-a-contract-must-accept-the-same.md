@@ -10,3 +10,5 @@ Every command. A directory without `^` means the contract at the end of its migr
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [The commands for migrations](../../design/subjects/migrations/commands.md)
+* [Planning a migration](../../design/subjects/migrations/planning.md)

@@ -57,10 +57,10 @@ The extension sets the role and the content of the token on a connection before 
 [^POS-13064]: **POS-13064.** What an extension sets on a connection for queries, such as a role and the claims, must belong to the connection, and not to the single call. *Scope:* Extensions that extend the runtime of a SQL database, such as the one for Supabase, because a call that reaches the connection in another way would lack it. The ORM client, for example, takes connections by itself, and can send several statements for one call. *Explained in:* [Writing an extension](writing-an-extension.md#writing-an-extension), [Extending the runtime](../runtime-and-middleware/extending.md#an-extension-can-prepare-a-connection-before-queries-run-on-it)
 [^POS-81174]: **POS-81174.** A client for a role must never give out a connection without the role and the claims. *Scope:* The extension for Supabase: the clients for a user, for visitors who haven't signed in and for `service_role`.
 
-When the work is done, the extension resets the connection and gives it back to the pool.[^POS-56913] If the reset fails, it destroys the connection instead.[^POS-61901] Otherwise the next request could run as the user of the last one.
+When the work is done, the extension resets the connection and gives it back to the pool.[^POS-970658] If the reset fails, it destroys the connection instead.[^POS-970658] Otherwise the next request could run as the user of the last one.
 
-[^POS-56913]: **POS-56913.** The extension must reset a connection before it goes back to the pool. *Scope:* The extension for Supabase, for every connection on which it has set a role. *Explained in:* [Glossary](../../glossary.md#dedicated-connection)
-[^POS-61901]: **POS-61901.** If a connection can't be reset, the extension must destroy it. *Scope:* The extension for Supabase, because the next request could otherwise run as another user.
+[^POS-970658]: **POS-970658.** An extension that sets something on a connection must reset it before giving the connection back to the pool, and destroy the connection if this fails. *Scope:* Extensions that extend the runtime of a SQL database, because the next request would otherwise run with the settings of the last one. On PostgreSQL, `RESET ALL` leaves a role as it is, so an extension that has set one also sends `RESET ROLE`. The extension for Supabase does it for every connection on which it has set a role. *Explained in:* [Glossary](../../glossary.md#dedicated-connection), [Extending the runtime](../runtime-and-middleware/extending.md#an-extension-can-prepare-a-connection-before-queries-run-on-it)
+
 
 The extension holds the connection until the work on it has ended, and not beyond.[^POS-48659]
 

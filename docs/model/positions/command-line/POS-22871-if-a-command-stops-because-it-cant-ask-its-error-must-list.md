@@ -11,3 +11,4 @@ Every command, also if the question is about a loss of data
 # Presented in
 
 * [Command line](../../../design/subjects/command-line.md)
+* [Planning a migration](../../../design/subjects/migrations/planning.md)

@@ -7,3 +7,4 @@ description: "The snapshot store is the folder `migrations/snapshots/` of a repo
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [The files of a migration](../../design/subjects/migrations/migration-files.md)

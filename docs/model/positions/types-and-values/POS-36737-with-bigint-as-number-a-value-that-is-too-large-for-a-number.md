@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "With `BigInt(as: number)`, a value that is too large for a `number` to hold exactly must be an error, when it is read and when it is written."
-x-follows-from: [POS-51538]
+x-follows-from: [ASM-378167, POS-51538]
 ---
 
 # Scope

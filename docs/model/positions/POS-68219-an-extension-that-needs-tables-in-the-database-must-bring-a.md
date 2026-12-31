@@ -13,3 +13,5 @@ Extensions whose package installs something in the database. If a service create
 * [Data contract](../../design/subjects/data-contract.md)
 * [Extensions](../../design/subjects/extensions.md)
 * [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)
+* [Migrations](../../design/subjects/migrations.md)
+* [Contract spaces](../../design/subjects/migrations/contract-spaces.md)

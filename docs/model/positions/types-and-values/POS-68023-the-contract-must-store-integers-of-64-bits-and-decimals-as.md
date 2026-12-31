@@ -9,4 +9,5 @@ Defaults and other values in a contract for PostgreSQL. A `timestamptz` is store
 
 # Presented in
 
+* [Types and values](../../../design/subjects/types-and-values.md)
 * [How a default is written and stored](../../../design/subjects/types-and-values/values-in-the-contract.md)

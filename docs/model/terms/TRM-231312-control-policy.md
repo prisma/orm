@@ -7,3 +7,4 @@ description: "A control policy is what a contract says about a table or another 
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Verifying and signing a database](../../design/subjects/migrations/verifying.md)

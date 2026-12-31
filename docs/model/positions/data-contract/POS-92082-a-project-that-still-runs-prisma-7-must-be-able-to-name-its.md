@@ -15,3 +15,4 @@ Projects on PostgreSQL, for the transition only. On MongoDB, the same applies to
 * [Glossary](../../../design/glossary.md)
 * [Setting up a project](../../../design/subjects/command-line/setting-up-a-project.md)
 * [Emitting the contract](../../../design/subjects/data-contract/emitting.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

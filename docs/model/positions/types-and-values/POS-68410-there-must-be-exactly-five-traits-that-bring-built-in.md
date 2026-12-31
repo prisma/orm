@@ -10,4 +10,5 @@ Every codec. A package can't add another trait that brings a built-in operator. 
 # Presented in
 
 * [Glossary](../../../design/glossary.md)
+* [Types and values](../../../design/subjects/types-and-values.md)
 * [Adding a type](../../../design/subjects/types-and-values/adding-a-type.md)

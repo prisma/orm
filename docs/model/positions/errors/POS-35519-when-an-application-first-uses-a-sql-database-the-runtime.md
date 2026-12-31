@@ -14,5 +14,7 @@ Every client on a SQL database, unless the application turns it off with `verify
 * [Glossary](../../../design/glossary.md)
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Errors](../../../design/subjects/errors.md)
+* [Migrations](../../../design/subjects/migrations.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)
 * [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Creating and closing a client](../../../design/subjects/runtime-and-middleware/client.md)

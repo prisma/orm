@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "For a safeguard in the database to catch a mistake in middleware, the application has to tell the database for which tenant each query runs."
-x-follows-from: [POS-35400, POS-79508]
+x-follows-from: [POS-35400, POS-900513]
 ---
 
 # Scope

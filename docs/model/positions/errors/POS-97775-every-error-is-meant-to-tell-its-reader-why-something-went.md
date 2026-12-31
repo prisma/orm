@@ -10,3 +10,4 @@ Every error with a code of Prisma ORM. If the reader can do nothing, it suggests
 # Presented in
 
 * [Errors](../../../design/subjects/errors.md)
+* [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)

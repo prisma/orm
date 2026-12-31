@@ -7,3 +7,4 @@ description: "A trait is something that can be done with the values of a codec, 
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Types and values](../../design/subjects/types-and-values.md)

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "No flag may name another contract source than the config."
+x-follows-from: [POS-43377]
 ---
 
 # Scope

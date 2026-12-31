@@ -12,4 +12,7 @@ Every client. The commands are another matter: `db verify`, `db sign` and `db mi
 * [Principles](../../../design/principles.md)
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Errors](../../../design/subjects/errors.md)
+* [Migrations](../../../design/subjects/migrations.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)
 * [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)

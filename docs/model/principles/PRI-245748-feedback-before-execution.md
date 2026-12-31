@@ -12,3 +12,4 @@ x-serves: [GOL-107869]
 * [Purpose](../../design/purpose.md)
 * [Principles](../../design/principles.md)
 * [Errors](../../design/subjects/errors.md)
+* [Migrations](../../design/subjects/migrations.md)

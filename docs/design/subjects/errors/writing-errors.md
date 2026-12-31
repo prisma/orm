@@ -177,7 +177,7 @@ A warning that tells its reader nothing new isn't needed:
 - **The user has chosen it.** With `onDelete: Cascade`, the user has said in the code that the database also deletes the rows that depend on a deleted one. If a choice can surprise, it is better to make the user write it out like this than to warn of it on every run.[^POS-970054] A warning is right, though, if what somebody has written is almost certainly a mistake.[^POS-74182]
 - **The feature tells it already,** by a type error, or by a refusal that names the remedy[^POS-574395].
 
-[^POS-970054]: **POS-970054.** If a choice can surprise, the user should have to write it out, instead of being warned of it on every run. *Scope:* Every choice that is valid for some users, such as `onDelete: Cascade`.
+[^POS-970054]: **POS-970054.** If a choice can surprise, the user should have to write it out, instead of being warned of it on every run. *Scope:* Every choice that is valid for some users, such as `onDelete: Cascade`. What the user has written out is then no reason for a warning (POS-74182).
 [^POS-74182]: **POS-74182.** What the author has written on purpose should not be a reason for a warning. *Scope:* Every warning about a choice that is valid for some users, for example not about `onDelete: Cascade`. If what somebody has written is almost certainly a mistake, a warning is right.
 [^POS-574395]: **POS-574395.** A warning isn't needed where a type error, or a refusal that names the remedy, tells the user already. *Scope:* Every feature of Prisma ORM.
 

@@ -11,3 +11,4 @@ Every migration. One from the empty contract has `null` as its `from`
 
 * [Glossary](../../design/glossary.md)
 * [Data contract](../../design/subjects/data-contract.md)
+* [The files of a migration](../../design/subjects/migrations/migration-files.md)

@@ -9,3 +9,5 @@ x-aliases: ["coreHash"]
 
 * [Glossary](../../design/glossary.md)
 * [Data contract](../../design/subjects/data-contract.md)
+* [Migrations](../../design/subjects/migrations.md)
+* [Types and values](../../design/subjects/types-and-values.md)

@@ -10,3 +10,7 @@ Every target, in every command that verifies or signs. The exception is a row-le
 # Presented in
 
 * [Data contract](../../design/subjects/data-contract.md)
+* [Migrations](../../design/subjects/migrations.md)
+* [Changing a database](../../design/subjects/migrations/changing-a-database.md)
+* [Contract spaces](../../design/subjects/migrations/contract-spaces.md)
+* [Verifying and signing a database](../../design/subjects/migrations/verifying.md)

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An error of a migration command must lead its reader to a concrete remedy."
+x-follows-from: [ASM-930728]
 ---
 
 # Scope
@@ -11,3 +12,7 @@ Every command of the subject Migrations. The reader is often an agent, which doe
 
 * [Errors](../../../design/subjects/errors.md)
 * [Migrations](../../../design/subjects/migrations.md)
+* [Checking a migration before the deploy](../../../design/subjects/migrations/previewing.md)
+* [Refs](../../../design/subjects/migrations/refs.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

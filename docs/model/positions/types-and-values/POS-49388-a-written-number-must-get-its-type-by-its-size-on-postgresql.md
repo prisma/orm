@@ -9,4 +9,5 @@ Numbers in a Prisma schema. Each target decides its own types for this
 
 # Presented in
 
+* [Types and values](../../../design/subjects/types-and-values.md)
 * [How a default is written and stored](../../../design/subjects/types-and-values/values-in-the-contract.md)

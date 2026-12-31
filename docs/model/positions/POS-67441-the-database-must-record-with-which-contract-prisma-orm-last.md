@@ -11,3 +11,4 @@ Every database that Prisma ORM signs. The record is the contract signature
 
 * [Glossary](../../design/glossary.md)
 * [Data contract](../../design/subjects/data-contract.md)
+* [Migrations](../../design/subjects/migrations.md)

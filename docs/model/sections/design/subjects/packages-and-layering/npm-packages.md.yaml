@@ -20,5 +20,5 @@
   hash: "06cc6ea0"
   entries: "POS-12519 a748c5a8, POS-23805 f3335294, POS-25242 ee8e70c9, POS-48633 ba85a4fb, POS-73625 0e70a6a4, POS-87437 449972d9, POS-96567 517290c5, POS-96835 299ae14e, POS-256224 1aecce1e, POS-341479 c42f2a4a"
 - heading: "An extension is built on the platform packages, not on a facade"
-  hash: "1b4f0d92"
-  entries: "POS-35551 bd86d967, POS-84975 02337379, POS-93595 5952b4fc"
+  hash: "45b3ffca"
+  entries: "POS-35551 bd86d967, POS-84975 02337379, POS-93595 f00a75dc"

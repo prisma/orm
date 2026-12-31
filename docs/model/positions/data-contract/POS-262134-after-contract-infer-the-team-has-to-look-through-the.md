@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "After `contract infer`, the team has to look through the contract source, emit the contract, and sign the database with `db sign`, or plan and run a migration if the project has migrations already."
+x-follows-from: [POS-355166, POS-672426]
 ---
 
 # Scope

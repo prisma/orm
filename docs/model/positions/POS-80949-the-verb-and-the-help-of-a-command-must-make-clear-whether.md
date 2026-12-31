@@ -6,3 +6,7 @@ description: "The verb and the help of a command must make clear whether it chan
 # Scope
 
 Every command of the subject Migrations
+
+# Presented in
+
+* [The commands for migrations](../../design/subjects/migrations/commands.md)

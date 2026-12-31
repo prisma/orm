@@ -11,3 +11,4 @@ Every SQL database, because `db sign` is refused there. No migration is planned 
 # Presented in
 
 * [Data contract](../../design/subjects/data-contract.md)
+* [Verifying and signing a database](../../design/subjects/migrations/verifying.md)

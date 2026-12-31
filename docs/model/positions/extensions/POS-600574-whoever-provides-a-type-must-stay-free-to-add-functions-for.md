@@ -5,7 +5,7 @@ description: "Whoever provides a type must stay free to add functions for it in 
 
 # Scope
 
-Types of the target and of Prisma's own extensions, on SQL databases. An extension that puts its own name in front of its functions avoids the clash (POS-91747)
+Types of the target and of Prisma's own extensions, on SQL databases, only where neither name can give way (POS-40765). An extension that puts its own name in front of its functions avoids the clash (POS-91747)
 
 # Presented in
 

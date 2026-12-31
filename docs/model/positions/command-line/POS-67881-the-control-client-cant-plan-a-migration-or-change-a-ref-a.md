@@ -10,3 +10,4 @@ The control client. The commands are `migration plan` and `migration new`, and f
 # Presented in
 
 * [Command line](../../../design/subjects/command-line.md)
+* [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)

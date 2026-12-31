@@ -7,3 +7,4 @@ description: "An adapter is the part of a target that writes statements in the l
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [The planner and the runner](../../design/subjects/migrations/planner-and-runner.md)

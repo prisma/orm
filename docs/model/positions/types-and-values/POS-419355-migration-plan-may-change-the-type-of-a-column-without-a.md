@@ -10,4 +10,5 @@ PostgreSQL and SQLite, for example from `Int` to `BigInt`, from `Float(storage: 
 
 # Presented in
 
+* [Planning a migration](../../../design/subjects/migrations/planning.md)
 * [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

@@ -7,7 +7,7 @@ x-follows-from: [POS-25005]
 
 # Scope
 
-Every database. If it has the data model and query language of a family, the family stays as it is, too, and only a target is added. Otherwise it also needs a family. The framework changes only if the database differs in a way that nobody has met before. What is done then is POS-596063
+Every database. If it has the data model and query language of a family, the family stays as it is, too, and only a target is added. Otherwise it also needs a family. The framework changes only if the database differs in a way that nobody has met before. What is done then is POS-70828
 
 # Presented in
 

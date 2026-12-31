@@ -1,2 +1,4 @@
+follows_from POS-10124:
+  "326ffb6c 350301a1"
 follows_from POS-17300:
-  "e5711dba 72dce655"
+  "326ffb6c 72dce655"

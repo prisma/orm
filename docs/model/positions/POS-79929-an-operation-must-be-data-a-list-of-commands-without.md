@@ -6,3 +6,7 @@ description: "An operation must be data, a list of commands without behaviour of
 # Scope
 
 Every operation in `ops.json`, on every target
+
+# Presented in
+
+* [Running a migration](../../design/subjects/migrations/running.md)

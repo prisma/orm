@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The contract spaces of extensions must be changed before that of the application."
+x-follows-from: [POS-77934]
 ---
 
 # Scope
@@ -10,3 +11,5 @@ description: "The contract spaces of extensions must be changed before that of t
 # Presented in
 
 * [Extensions](../../design/subjects/extensions.md)
+* [Contract spaces](../../design/subjects/migrations/contract-spaces.md)
+* [Running a migration](../../design/subjects/migrations/running.md)

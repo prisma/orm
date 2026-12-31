@@ -10,3 +10,4 @@ Every command, such as `migration show` and `migration check`
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [The commands for migrations](../../design/subjects/migrations/commands.md)

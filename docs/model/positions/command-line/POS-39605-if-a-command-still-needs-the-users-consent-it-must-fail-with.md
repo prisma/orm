@@ -12,3 +12,5 @@ x-follows-from: [POS-23148]
 
 * [Command line](../../../design/subjects/command-line.md)
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
+* [The commands for migrations](../../../design/subjects/migrations/commands.md)
+* [Refs](../../../design/subjects/migrations/refs.md)

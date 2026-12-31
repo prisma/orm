@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A field of the type `BigInt` must be read as a JavaScript `bigint`."
+x-follows-from: [ASM-378167]
 ---
 
 # Scope

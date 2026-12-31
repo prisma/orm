@@ -10,4 +10,5 @@ Every SQL database, for example in a table that Prisma ORM doesn't manage
 
 # Presented in
 
+* [Types and values](../../../design/subjects/types-and-values.md)
 * [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

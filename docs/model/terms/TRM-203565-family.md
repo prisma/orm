@@ -7,4 +7,5 @@ description: "A family is a group of databases that share their basic characteri
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [The planner and the runner](../../design/subjects/migrations/planner-and-runner.md)
 * [Structures that recur in the code](../../design/subjects/packages-and-layering/recurring-structures.md)

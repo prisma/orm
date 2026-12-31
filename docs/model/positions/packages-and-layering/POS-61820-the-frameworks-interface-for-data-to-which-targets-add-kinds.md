@@ -12,5 +12,6 @@ Migration operations and the contract in memory, because the framework would oth
 # Presented in
 
 * [Principles](../../../design/principles.md)
+* [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)
 * [Packages and layering](../../../design/subjects/packages-and-layering.md)
 * [Structures that recur in the code](../../../design/subjects/packages-and-layering/recurring-structures.md)

@@ -15,4 +15,7 @@ x-follows-from: [POS-74677]
 * [Databases](../../../design/subjects/databases.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
+* [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)
 * [Supported platforms](../../../design/subjects/supported-platforms.md)

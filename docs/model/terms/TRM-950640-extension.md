@@ -9,3 +9,4 @@ x-aliases: ["extension pack"]
 
 * [Glossary](../../design/glossary.md)
 * [Extensions](../../design/subjects/extensions.md)
+* [Migrations](../../design/subjects/migrations.md)

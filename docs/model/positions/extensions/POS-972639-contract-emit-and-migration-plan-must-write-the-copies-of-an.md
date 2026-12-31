@@ -6,8 +6,9 @@ x-follows-from: [POS-47903]
 
 # Scope
 
-Every extension with a contract space. The team runs `contract emit` with every update of the extension: a deploy knows only the copies, and can't notice that they are older than the package
+Every extension with a contract space. POS-228804 says when the team has to run it
 
 # Presented in
 
 * [Extensions](../../../design/subjects/extensions.md)
+* [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)

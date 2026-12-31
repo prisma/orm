@@ -7,3 +7,5 @@ description: "The migration hash is the hash of the content of a migration, its 
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Migrations](../../design/subjects/migrations.md)
+* [The files of a migration](../../design/subjects/migrations/migration-files.md)

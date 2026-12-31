@@ -6,3 +6,7 @@ description: "The `head` ref is kept by the tools at the newest contract of a co
 # Scope
 
 `migration ref invariant` and `migration ref policy`
+
+# Presented in
+
+* [Contract spaces](../../design/subjects/migrations/contract-spaces.md)

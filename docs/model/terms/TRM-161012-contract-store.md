@@ -8,3 +8,5 @@ x-aliases: ["prisma.contract"]
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [The files of a migration](../../design/subjects/migrations/migration-files.md)
+* [Running a migration](../../design/subjects/migrations/running.md)

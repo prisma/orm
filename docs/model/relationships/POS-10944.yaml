@@ -1,2 +1,4 @@
+follows_from POS-872284:
+  "2efac2a4 f91197ed"
 serves PRI-139094:
   "2efac2a4 54ffe693"

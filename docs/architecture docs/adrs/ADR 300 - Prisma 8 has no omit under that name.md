@@ -18,7 +18,10 @@ x-concerns:
 
 ## Decision
 
-Never under that name. Prisma 8 gets its own way to leave fields out of a result. Use instead, until it ships: name the fields you want with `select(...)`.
+Never under that name.[^POS-70450] Prisma 8 gets its own way to leave fields out of a result.[^POS-57245] Use instead, until it ships: name the fields you want with `select(...)`.
+
+[^POS-70450]: **POS-70450.** Prisma 8 must have no option called `omit` that leaves fields out of a result. *Scope:* Every query in the ORM client. `select` names the fields that are wanted.
+[^POS-57245]: **POS-57245.** Prisma 8 is meant to get its own way to leave fields out of a result. *Scope:* Queries in the ORM client, under another name than `omit`.
 
 ## Context
 

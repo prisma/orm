@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "The planner of a target must take every import of a `migration.ts` from the module that the config names for it."
-x-follows-from: [POS-37223]
+x-follows-from: [POS-37223, POS-74674]
 ---
 
 # Scope

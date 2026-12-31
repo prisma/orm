@@ -9,4 +9,5 @@ For example lower case for `uuid`, and two digits after the point for `numeric(1
 
 # Presented in
 
+* [Types and values](../../../design/subjects/types-and-values.md)
 * [How a default is written and stored](../../../design/subjects/types-and-values/values-in-the-contract.md)

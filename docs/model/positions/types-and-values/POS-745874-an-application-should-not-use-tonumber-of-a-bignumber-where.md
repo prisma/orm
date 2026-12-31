@@ -6,7 +6,7 @@ x-follows-from: [POS-69697]
 
 # Scope
 
-Every `Decimal` field that is read as a `BigNumber`. Prisma ORM itself never calls it (POS-96143)
+Every `Decimal` field that is read as a `BigNumber`. Prisma ORM itself never calls it
 
 # Presented in
 

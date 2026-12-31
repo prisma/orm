@@ -11,3 +11,4 @@ x-follows-from: [POS-26728]
 # Presented in
 
 * [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

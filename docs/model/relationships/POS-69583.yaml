@@ -1,2 +1,4 @@
+follows_from POS-43362:
+  "4f2a1915 9f54e6b2"
 serves PRI-272052:
   "4f2a1915 8036352a"

@@ -10,4 +10,5 @@ MySQL and MariaDB, beginning with `migration new`
 
 # Presented in
 
+* [Planning a migration](../../../design/subjects/migrations/planning.md)
 * [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

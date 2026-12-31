@@ -6,7 +6,7 @@ x-follows-from: [POS-31174]
 
 # Scope
 
-Every target by another author, for its own build and tests, beside the peer dependency. This includes the package of the target that it extends
+Every target by another author, for its own build and tests, beside the peer dependency. This includes the package of the target that it extends. The author of an extension does the same (POS-876843)
 
 # Presented in
 

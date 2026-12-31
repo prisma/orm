@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A codec must always give the driver the same kind of value, and not change it from value to value."
+x-follows-from: [POS-583907]
 ---
 
 # Scope

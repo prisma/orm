@@ -8,3 +8,4 @@ x-aliases: ["_prisma"]
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Contract spaces](../../design/subjects/migrations/contract-spaces.md)

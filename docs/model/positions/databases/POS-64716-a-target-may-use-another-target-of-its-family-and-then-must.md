@@ -12,3 +12,4 @@ Every target, such as that of MariaDB, which uses MySQL's. A correction of the o
 * [Databases](../../../design/subjects/databases.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
 * [MySQL and MariaDB](../../../design/subjects/databases/mysql-and-mariadb.md)
+* [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)
