@@ -296,6 +296,26 @@ describe('a class whose methods somebody replaced before it had a codec', () => 
     },
   );
 
+  it('keeps a stub that is on the class and on the one above, also when another codec is made', async () => {
+    const { Parent, Child } = classes();
+    const codec = new Child(descriptor, text);
+    const taken = [Parent.prototype, Child.prototype].map((prototype) => {
+      const { fromWire, toWire } = prototype;
+      return () => Object.assign(prototype, { fromWire, toWire });
+    });
+    const stub = async () => 'stub';
+    Object.assign(Parent.prototype, { fromWire: stub, toWire: stub });
+    Object.assign(Child.prototype, { fromWire: stub, toWire: stub });
+    const other = new Child(descriptor, text);
+
+    expect([await runtimeUses(codec), await runtimeUses(other)]).toEqual([
+      ['stub', 'stub'],
+      ['stub', 'stub'],
+    ]);
+    for (const undo of taken) undo();
+    expect([await runtimeUses(codec), await runtimeUses(other)]).toEqual([own, own]);
+  });
+
   it('keeps a written method of a class above, also when that one is wrapped', async () => {
     const { Parent } = classes();
     class Written extends Parent {

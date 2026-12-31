@@ -12,9 +12,10 @@ const derivedFor: Readonly<Record<Direction, WeakSet<object>>> = {
   toWire: new WeakSet(),
 };
 
-/** Whether a class has a method of its own. The inherited method, or one that we made for a class above, counts as none: a mocking tool can leave it there when it takes back the mock of an inherited method. */
+/** Whether a class has a method of its own. On a class for which we have made none yet, the inherited method, or one that we made for a class above, counts as none: a mocking tool can leave it there when it takes back the mock of an inherited method. Once we have made one, whatever stands there counts, such as a stub that is also on the class above. */
 function hasOwnMethod(prototype: SyncCodecImpl, direction: Direction): boolean {
   if (!Object.hasOwn(prototype, direction)) return false;
+  if (derivedFor[direction].has(prototype)) return true;
   const method = prototype[direction];
   if (method === SyncCodecImpl.prototype[direction]) return false;
   if (method === Object.getPrototypeOf(prototype)[direction]) return false;
@@ -95,7 +96,7 @@ function deriveMethodsOfClassAndParents(prototype: SyncCodecImpl): void {
  *
  * Overriding `fromWire` or `toWire` in a subclass keeps working: the runtime then calls the override for that direction.
  *
- * A class gets its `fromWire` and `toWire` when its first codec is made. If code wraps one of them on the class before that, the wrapper calls the conversion of the class above. To rule that out, make one codec when your module loads.
+ * A class gets its `fromWire` and `toWire` when its first codec is made. If code wraps one of them before that on a class that extends another codec, the wrapper calls the conversion of the class above. To rule that out, make one codec when your module loads.
  */
 export abstract class SyncCodecImpl<
   Id extends string = string,
