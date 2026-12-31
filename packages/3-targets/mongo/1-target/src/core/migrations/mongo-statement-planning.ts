@@ -701,33 +701,25 @@ function anotherSpaceOwnsRefusals(
   contract: MongoContract,
 ): readonly MongoPlannerConflict[] {
   const { from, to } = change;
-  const moving = modelsText(change.renames.map((rename) => rename.from));
   const owned = `another contract space declares collection "${from}"`;
-  const keep = `If collection "${from}" holds the documents of ${moving}, make this change first, without the extension that declares the collection, or with the version you used before if the project already has it. Run \`prisma contract emit\` after each change of the extension, and apply this change to every database before you add or upgrade it, because a command applies an extension's migrations before the application's.`;
-  const otherOptions = `If a database has not run the extension's migration that creates collection "${from}", and the collection has other options or another validator there than that migration gives it, the command that applies the extension then stops: don't drop the collection, although its message offers that, but follow the steps in the section named next, which say how to keep the documents.`;
-  const reference =
-    'Before you do either, read "Moving a model off a collection an extension declares" in the error reference for MIGRATION.PLANNING_FAILED, which has the steps and says how to build a new database afterwards.';
+  const waysOn = `If collection "${from}" holds the documents of ${modelsText(change.renames.map((rename) => rename.from))}, follow the steps under "Moving a model off a collection an extension declares" in the error reference for MIGRATION.PLANNING_FAILED. If they belong to the extension, stop here and make a backup of the database before you change anything.`;
   const statements = change.renames.flatMap(({ statement }) =>
     statement === undefined ? [] : [statement],
   );
-  const arriving = change.renames.map((rename) => rename.to);
-  const removeAndAddBack = `remove ${modelsText(arriving)} from the contract source in one change and add ${arriving.length === 1 ? 'it' : 'them'} back in a second, which starts collection "${to}" without documents.`;
   if (statements.length === 0) {
     return [
       renameRefused(
         undefined,
         `Cannot rename collection "${from}" to "${to}": ${owned}`,
-        `${capitalized(collectionChangeText(change))}, and ${owned}, so a rename would take that contract space's collection away. ${keep} If the documents belong to the extension, ${removeAndAddBack} ${otherOptions} ${reference}`,
+        `${capitalized(collectionChangeText(change))}, and ${owned}, so a rename would take that contract space's collection away. ${waysOn}`,
       ),
     ];
   }
-  const leaveOut = `leave out ${statements.length === 1 ? 'this statement' : `each statement that renames ${moving}`}: collection "${from}" then stays as it is, and collection "${to}" starts without documents.`;
-  const startEmpty = statements.length === change.renames.length ? leaveOut : removeAndAddBack;
   return statements.map((statement) =>
     renameRefused(
       statement,
       `Cannot ${describeMigrationStatement(statement, fromContract, contract)}: ${owned}`,
-      `The statement renames collection "${from}" to "${to}", which would take that contract space's collection away. ${keep} If the documents belong to the extension, ${startEmpty} ${otherOptions} ${reference}`,
+      `The statement renames collection "${from}" to "${to}", which would take that contract space's collection away. ${waysOn}`,
     ),
   );
 }

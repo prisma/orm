@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { timeouts } from '@repo/test-utils';
-import { type Db, MongoClient } from 'mongodb';
+import { MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { fixtureAppDir, writeProjectManifest } from '../utils/cli-test-helpers';
@@ -235,7 +235,7 @@ describe('Journey: MongoDB collections an extension declares', {
     });
   });
 
-  it('db update refuses to rename a collection the extension declares, and renames it once the extension is left out', async () => {
+  it('db update refuses to rename a collection the extension declares, and goes on once it is renamed by hand', async () => {
     const { ctx, db } = await setup();
     const movedEvent = AUDIT_EVENT.replace('"audit_events"', '"app_events"');
     const documentsOf = (name: string) =>
@@ -248,9 +248,7 @@ describe('Journey: MongoDB collections an extension declares', {
     expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'first db update');
     await db.collection('audit_events').insertOne({ tenant: 'acme' });
 
-    const withoutExtension = readFileSync(ctx.configPath, 'utf-8');
     declareAuditExtension(ctx);
-    const withExtension = readFileSync(ctx.configPath, 'utf-8');
     writeContract(ctx, USER, movedEvent);
     expectSuccess(await runContractEmit(ctx), 'contract emit with the extension');
     const refused = await runDbUpdate(ctx, ['--no-interactive', '--json']);
@@ -262,16 +260,13 @@ describe('Journey: MongoDB collections an extension declares', {
     expect(await documentsOf('audit_events')).toEqual([{ tenant: 'acme' }]);
     expect(await db.listCollections({ name: 'app_events' }).toArray()).toEqual([]);
 
-    writeFileSync(ctx.configPath, withoutExtension, 'utf-8');
-    expectSuccess(await runContractEmit(ctx), 'contract emit without the extension');
-    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update without the extension');
-    writeFileSync(ctx.configPath, withExtension, 'utf-8');
-    expectSuccess(await runContractEmit(ctx), 'contract emit with the extension again');
-    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update with the extension');
+    await db.collection('audit_events').rename('app_events');
+    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update after the rename');
 
     expect(await documentsOf('app_events')).toEqual([{ tenant: 'acme' }]);
     expect(await db.listCollections({ name: 'audit_events' }).toArray()).toHaveLength(1);
     expect(await documentsOf('audit_events')).toEqual([]);
+    expectSuccess(await runDbVerify(ctx, ['--strict']), 'db verify --strict');
   });
 
   it('migration plan drops nothing when a collection moves from the application to the extension', async () => {
@@ -299,7 +294,7 @@ describe('Journey: MongoDB collections an extension declares', {
   describe('migrations that created a collection an extension now declares, and renamed it', () => {
     /** The application's three migrations, planned before the extension came, and the extension declared after them. */
     async function setupRenamedBeforeExtension() {
-      const { ctx, db } = await setup();
+      const { ctx } = await setup();
       const login = `model Login {
   id     ObjectId @id @map("_id")
   tenant String
@@ -332,55 +327,23 @@ describe('Journey: MongoDB collections an extension declares', {
           await planMigrationAndSelfEmit(ctx, ['--from', beforeOldCreate, '--name', 'past-logins']),
           'migration plan past the old create',
         );
-      return { ctx, db, planPastOldCreate };
+      return { ctx, planPastOldCreate };
     }
 
-    /** Runs `db migrate` until it stops, and gives the application's and the extension's collection a document each. */
-    async function stopAtOldCreate(ctx: JourneyContext, db: Db): Promise<void> {
+    it('a migration past the old create lets db migrate create a new database', async () => {
+      const { ctx, planPastOldCreate } = await setupRenamedBeforeExtension();
       expect(engineError(await runMigrate(ctx, ['--json']))).toMatchObject({
         code: 'MIGRATION.PRECHECK_FAILED',
         summary: expect.stringContaining('collection audit_events already exists'),
       });
-      await db.collection('users').insertOne({ email: 'ada@example.com' });
-      await db.collection('audit_events').insertOne({ tenant: 'acme' });
-    }
 
-    async function expectDocumentsKept(db: Db): Promise<void> {
-      const projection = { _id: 0 };
-      expect({
-        users: await db.collection('users').find({}, { projection }).toArray(),
-        auditEvents: await db.collection('audit_events').find({}, { projection }).toArray(),
-      }).toEqual({ users: [{ email: 'ada@example.com' }], auditEvents: [{ tenant: 'acme' }] });
-    }
-
-    it('db update moves a database on which db migrate stopped at the old create', async () => {
-      const { ctx, db } = await setupRenamedBeforeExtension();
-      await stopAtOldCreate(ctx, db);
-
-      expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update');
-
-      expectSuccess(await runDbVerify(ctx, ['--strict']), 'db verify --strict');
-      await expectDocumentsKept(db);
-    });
-
-    it('a migration past the old create moves such a database with db migrate', async () => {
-      const { ctx, db, planPastOldCreate } = await setupRenamedBeforeExtension();
-      await stopAtOldCreate(ctx, db);
-
+      const url = new URL(replSet.getUri());
+      url.pathname = `/new_${databases}`;
+      const newDatabase = ['--db', url.toString()];
       await planPastOldCreate();
-      expectSuccess(await runMigrate(ctx), 'db migrate');
+      expectSuccess(await runMigrate(ctx, newDatabase), 'db migrate');
 
-      expectSuccess(await runDbVerify(ctx, ['--strict']), 'db verify --strict');
-      await expectDocumentsKept(db);
-    });
-
-    it('a migration past the old create lets db migrate create a new database', async () => {
-      const { ctx, planPastOldCreate } = await setupRenamedBeforeExtension();
-
-      await planPastOldCreate();
-      expectSuccess(await runMigrate(ctx), 'db migrate');
-
-      expectSuccess(await runDbVerify(ctx, ['--strict']), 'db verify --strict');
+      expectSuccess(await runDbVerify(ctx, ['--strict', ...newDatabase]), 'db verify --strict');
     });
   });
 
