@@ -27,7 +27,7 @@ export const KINDS = [
   {
     label: 'Bug fix',
     detail:
-      'the old behaviour was a mistake, against what the reference documentation describes or what was plainly intended. If the fix also breaks a use that has to keep working (docs/oss/versioning.md), tick Breaking change too.',
+      'the old behaviour was a mistake, against what the reference documentation describes or what was plainly intended. If the fix also breaks a use that has to keep working (docs/oss/versioning.md), tick Breaking change too, unless it is a security fix.',
   },
   {
     label: 'Change to undocumented detail',
@@ -47,7 +47,7 @@ export const KINDS = [
   {
     label: 'Breaking change',
     detail:
-      'breaks the structure of errors (their codes, fields, payload, JSON envelope or exit codes), even while improving an error; or changes or removes behaviour the reference documentation describes, or breaks another use that has to keep working (docs/oss/versioning.md), and is not an improved error or warning, a security fix or dropped support. Allowed only in a new major version, or to something below GA.',
+      "breaks the structure of errors (their codes, fields, payload, JSON envelope or exit codes), even while improving an error; or changes or removes behaviour the reference documentation describes, or breaks another use that has to keep working (docs/oss/versioning.md), and is not an improved error or warning, a security fix or dropped support. Allowed only in a new major version, to something below GA, or if a maintainer permits it because a bug can't be fixed otherwise.",
   },
 ];
 
