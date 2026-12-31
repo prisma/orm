@@ -275,7 +275,7 @@ prisma-8-demo: 1 error in 1 file (recorded: 0 allowed, 0 breaks); 3.3 s — FAIL
 
 To check one app yourself, run `pnpm api:compat:examples --only prisma-8-demo`.
 
-The apps' type tests assert exact types, so they also fail on a change that is safe for users, such as a new optional property on a result row. To accept an error, copy the printed record into `examples/last-release-errors.json`, write the reason, and set `kind` to `allowed` for a change that is safe for users or `break` for a real break. Name it in the description as `examples/<app>`.
+The apps' type tests assert exact types, so they also fail on a change that is safe for users, such as a new optional property on a result row. To accept an error, copy the printed record into `examples/last-release-errors.json`, write the reason, and set `kind` to `allowed` for a change that is safe for users or `break` for a real break that is [permitted](#recording-a-break-you-mean). Name it in the description as `examples/<app>`.
 
 A record matches errors by app, file, line, code and message, and covers exactly `count` of them, or one when it has no `count`. When several errors share all five, the job prints one record for them with their `count`. Unlike a break record it has no fingerprint, so it keeps matching while the error's place and text stay the same. If the message changes, the record matches nothing, which fails the job, and the job prints a new record to replace it.
 
