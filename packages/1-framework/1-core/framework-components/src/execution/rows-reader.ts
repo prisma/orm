@@ -48,7 +48,7 @@ const consumers = {
     suggestion:
       'If you need to iterate multiple times, use toArray() to collect all results first.',
   },
-  mappedResult: {
+  anotherResult: {
     message: consumedVia('another result that was made from it'),
     why: 'The rows of a result can be read only once, and only another result, which was made from this one, can read them now.',
     suggestion: 'Read the result that was made from this one.',
@@ -114,7 +114,7 @@ export class IteratorRows<Row> extends RowsReader<Row> {
   }
 }
 
-/** Rows that are all there. Stopping doesn't end them, so their reader has to drop them. */
+/** Rows that are all there. `stop()` does nothing here, and `next()` would still give rows, so the code that uses this has to let go of it after stopping. */
 export class ArrayRows<Row> extends RowsReader<Row> {
   readonly #rows: Iterator<Row, void>;
 
@@ -171,7 +171,7 @@ export class MappedRows<In, Out> extends RowsReader<Out> {
   }
 
   throw(error: unknown): Promise<RowResult<Out>> {
-    return this.#stopAfter(error);
+    return this.#stopAndThrow(error);
   }
 
   readonly #mapped = (result: RowResult<In>): RowResult<Out> | Promise<RowResult<Out>> => {
@@ -179,11 +179,11 @@ export class MappedRows<In, Out> extends RowsReader<Out> {
     try {
       return { done: false, value: this.#map(result.value) };
     } catch (error) {
-      return this.#stopAfter(error);
+      return this.#stopAndThrow(error);
     }
   };
 
-  async #stopAfter(error: unknown): Promise<never> {
+  async #stopAndThrow(error: unknown): Promise<never> {
     try {
       await this.stop();
     } catch {
@@ -269,8 +269,8 @@ class ReadQueue<Row> {
   };
 }
 
-/** The iterator that a caller's loop gets. The caller may ask for a row before the last one has come, or make a second result from it and read both, so the queue keeps the reads in order. */
-export class CallerRows<Row> implements AsyncGenerator<Row, void, unknown> {
+/** The iterator that a caller's loop gets. The caller may ask for a row before the last one has come, or wrap this iterator in several results and read them side by side, so the queue keeps the reads in order. */
+export class CallerIterator<Row> implements AsyncGenerator<Row, void, unknown> {
   readonly #rows: RowsReader<Row>;
   readonly #queue = new ReadQueue<Row>();
 

@@ -20,7 +20,7 @@ const row = (id: number) => ({ done: false, value: { id } });
 const done = { done: true, value: undefined };
 const consumedError = { code: 'RUNTIME.ITERATOR_CONSUMED' };
 
-/** What a result reads the rows of a statement with. The framework doesn't export its class. */
+/** The prototype of the framework's reader for the rows of a statement, to spy on its `next()`. Its class isn't exported, so it is taken from a result. */
 const statementRows: { next(): unknown } = Object.getPrototypeOf(
   Reflect.get(
     queryStatement({
