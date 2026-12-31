@@ -216,9 +216,12 @@ describe('two pending migrations, the first dropping a collection and the second
         expect.stringMatching(
           /^If db migrate of Prisma 8\.0\.1 ever stopped on this database, follow/,
         ),
-        expect.stringMatching(
-          /^Only if notes does not hold the documents that were in memos, and the upgrade instructions are done if db migrate of Prisma 8\.0\.1 ever stopped on this database: back up the documents in notes that you still need, .* Then restore memos/,
-        ),
+        expect.stringMatching(/^Only if notes does not hold .*, don't rename notes, and follow/),
+        expect.stringMatching(/^Only if notes does not hold .*: stop the application's writes to/),
+        expect.stringMatching(/, and only once the writes are stopped: rename notes to an unused/),
+        expect.stringMatching(/ the writes are still stopped: restore memos, or create it empty/),
+        expect.stringMatching(/: see that notes does not exist, and run the command again, /),
+        expect.stringMatching(/, and only once that run has finished: copy the documents that/),
       ]);
       expect(await database()).toEqual(before);
 
@@ -336,6 +339,67 @@ describe('two pending migrations, the first dropping a collection and the second
         'Nothing was dropped in this contract space: collections memos and notes are both missing, and their documents may be gone',
       );
       expect(nextActions?.[0]?.label).toMatch(/^Look for memos in a backup/);
+    });
+  });
+
+  describe('when the collection to drop does not hold the documents of the missing one', () => {
+    const VALIDATOR = { $jsonSchema: { bsonType: 'object', required: ['text'] } };
+    const second = [RENAME, UNIQUE_CODE];
+    const insert = (collection: string, text: string) =>
+      db().collection(collection).insertOne({ text });
+
+    beforeEach(async () => {
+      await removeDuplicate();
+      await db().command({ collMod: 'notes', validator: VALIDATOR });
+      await db().collection('memos').drop();
+      expect((await run(second)).assertNotOk().message).toMatch(/^Nothing was dropped /);
+    });
+
+    /** What the last steps say: run again once `notes` does not exist, and copy back what is needed. */
+    async function finish(aside: readonly string[]): Promise<void> {
+      expect(await db().listCollections({ name: 'notes' }).toArray()).toEqual([]);
+      expect(await migrate(second)).toBe('ok');
+      for (const name of aside) {
+        await db()
+          .collection('notes')
+          .insertMany(await db().collection(name).find().toArray());
+      }
+    }
+
+    it('finish with the missing one created empty, once the other has an unused name', async () => {
+      await db().collection('notes').rename('set_aside');
+      await db().createCollection('memos', { validator: VALIDATOR });
+
+      await finish(['set_aside']);
+
+      expect((await database()).notes).toEqual(['old note']);
+    });
+
+    it('stop again while both are there and the missing one was created without a validator', async () => {
+      await db().createCollection('memos');
+
+      expect((await run(second)).assertNotOk().why).toContain('looks as if MongoDB made it');
+    });
+
+    it('keep a document that was written to the missing one before the writes were stopped', async () => {
+      await insert('memos', 'late memo');
+      await db().collection('notes').rename('set_aside');
+      await db().command({ collMod: 'memos', validator: VALIDATOR });
+
+      await finish(['set_aside']);
+
+      expect((await database()).notes).toEqual(['late memo', 'old note']);
+    });
+
+    it('keep a document that was written to the other one after it was renamed', async () => {
+      await db().collection('notes').rename('set_aside');
+      await db().createCollection('memos', { validator: VALIDATOR });
+      await insert('notes', 'late note');
+
+      await db().collection('notes').rename('set_aside_too');
+      await finish(['set_aside', 'set_aside_too']);
+
+      expect((await database()).notes).toEqual(['late note', 'old note']);
     });
   });
 

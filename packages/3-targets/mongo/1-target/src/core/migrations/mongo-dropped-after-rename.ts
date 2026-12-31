@@ -327,7 +327,7 @@ export async function dropOfRenamedCollection(
       : exists(name)
         ? {
             summary: mayHold,
-            safeToRun: `${name} does not hold the documents that were in ${from}, and ${EARLIER_STOP_CORRECTED}`,
+            safeToRun: `${name} does not hold the documents that were in ${from}, what you still need of ${name} is backed up, and ${EARLIER_STOP_CORRECTED}`,
             why: `${sourceMissing(failing.from)}: an earlier db migrate that stopped may have renamed it already, and then ${name} holds the only copy of the documents that were in ${from}.`,
             steps: [
               choice(
@@ -335,9 +335,7 @@ export async function dropOfRenamedCollection(
               ),
               ...undo(holdsThem),
               followStep('db migrate of Prisma 8.0.1 ever stopped on this database'),
-              choice(
-                `Only if ${name} does not hold the documents that were in ${from}, and ${EARLIER_STOP_CORRECTED}: back up the documents in ${name} that you still need, also ones written after a stop. Then restore ${failing.from}, or create it empty if it held nothing, and run the command again, which then drops ${name}`,
-              ),
+              ...otherSourceSteps(name, from, failing.from),
             ],
           }
         : {
@@ -396,6 +394,9 @@ export async function dropOfRenamedCollection(
   });
 }
 
+const PRECHECK_FAILED_URL =
+  'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PRECHECK_FAILED';
+
 /** A stop of 8.0.1 that has been corrected is no danger any more, so a step can't ask that there was none. */
 const EARLIER_STOP_CORRECTED =
   'the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database';
@@ -421,6 +422,44 @@ function followStep(condition: string): NextAction {
 /** The warning of the first step, at which somebody could take either command for the way on. It holds whatever they find out, until the run has finished. */
 function neitherSignNorUpdate(updateCan = ''): string {
   return `Until db migrate has finished, run neither db sign, except as the upgrade instructions say, because it compares only the schema and can record data changes that never ran, nor db update${updateCan}`;
+}
+
+/** The words that run the command again once `name` is renamed. A write that came too late makes it anew, and the run would drop it with that document. */
+function runWithout(name: string): string {
+  return `see that ${name} does not exist, and run the command again, which then drops nothing. If ${name} exists again, the application has written to it: first rename it, too, to another unused name`;
+}
+
+/** The step when a pending migration needs the collection to drop under its name, for when `condition` holds. */
+function keepNameStep(condition: string, name: string): NextAction {
+  return {
+    kind: 'open-url',
+    label: `Only if ${condition}, and a pending migration reads or changes ${name} before the drop, don't rename ${name}, and follow "A MongoDB collection whose documents a drop would delete"`,
+    url: PRECHECK_FAILED_URL,
+  };
+}
+
+/** What to do when the collection to drop does not hold the documents of `from`, and `missing` has to be there for the rename. The one to drop is renamed first: beside it, a `missing` that is created empty looks as if MongoDB had made it for a write, and the run would stop again. */
+function otherSourceSteps(name: string, from: string, missing: string): readonly NextAction[] {
+  const unrelated = `${name} does not hold the documents that were in ${from}`;
+  const only = `Only if ${unrelated}, no pending migration reads or changes ${name} before the drop, and ${EARLIER_STOP_CORRECTED}`;
+  return [
+    keepNameStep(unrelated, name),
+    choice(
+      `${only}: ${stopWrites(`${name} and ${missing}`, `the run has finished and what you need of ${name} is copied back`)}`,
+    ),
+    choice(
+      `${only}, and only once the writes are stopped: rename ${name} to an unused name. Don't run db update while somebody still needs the renamed collection, because it drops that one`,
+    ),
+    choice(
+      `${only}, and only once ${name} has an unused name and the writes are still stopped: restore ${missing}, or create it empty if it held nothing. If it exists again, because the application has written to it, keep it, and restore the others into it. In each case, give it the validator and the indexes that it had, which stand in the ops.json of the finished migrations: without them, the run fails at its end`,
+    ),
+    choice(
+      `${only}, and only once ${missing} is there again and the writes are still stopped: ${runWithout(name)}`,
+    ),
+    choice(
+      `${only}, and only once that run has finished: copy the documents that you still need from the collection set aside into the new ${name}, or the name that a later migration of that run gave it, before the application writes again. First make the changes in them that the migrations of that run made to documents, because no run makes them again`,
+    ),
+  ];
 }
 
 function capitalized(text: string): string {
@@ -477,21 +516,22 @@ function madeByWriteStop(stop: {
         label: `Only if ${made} was filled on purpose, and db migrate of Prisma 8.0.1 ever stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions`,
         url: APP_UPGRADE_GUIDES_URL,
       },
-      {
-        kind: 'open-url',
-        label: `Only if ${made} was filled on purpose, and a pending migration reads or changes ${name} before the drop, don't rename ${name}, and follow "A MongoDB collection whose documents a drop would delete"`,
-        url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PRECHECK_FAILED',
-      },
+      keepNameStep(`${made} was filled on purpose`, name),
       choice(`${copyIsKept}: ${bringUpToDate}`),
       choice(
         `${copyIsKept}, and only once the writes are stopped and ${made} is up to date: rename ${name} to an unused name. Don't run db update while somebody still needs the renamed collection, because it drops that one`,
       ),
       choice(
-        `${copyIsKept}, and only once ${name} has an unused name and the writes are still stopped: run the command again, which then drops nothing`,
+        `${copyIsKept}, and only once ${name} has an unused name and the writes are still stopped: ${runWithout(name)}`,
       ),
       choice(
-        `${copyIsKept}, and only once that run has finished: copy the documents that you need and that only ${name} held from the collection set aside into the one that ${made} has become, before the application writes again. First make the changes in them that the migrations of that run made to documents, because no run makes them again`,
+        `${copyIsKept}, and only once that run has finished: copy the documents that you need and that only ${name} held from the collection set aside into the new ${name}, or the name that a later migration of that run gave it, before the application writes again. First make the changes in them that the migrations of that run made to documents, because no run makes them again`,
       ),
+      {
+        kind: 'open-url',
+        label: `If neither fits, because ${name} does not hold the documents that were in ${from}, and ${made} holds only what the application has written since ${made} was gone, follow "A MongoDB collection whose documents a drop would delete", which keeps both`,
+        url: PRECHECK_FAILED_URL,
+      },
       ...undo,
     ],
   };
@@ -557,7 +597,7 @@ function sameMigrationSteps(
       `${mayUndo}, and only once the writes are stopped${madeByWrite === undefined ? '' : ` and ${madeByWrite} has an unused name`}: undo the ${renames.length === 1 ? 'rename' : 'renames'} in mongosh with ${back}. Don't run db update before the run has finished, because it can drop a collection under its old name`,
     ),
     choice(
-      `${mayUndo}, and only once ${undone} and the writes are still stopped: run the command again`,
+      `${mayUndo}, and only once ${undone} and the writes are still stopped: ${runWithout(to)}`,
     ),
     ...(madeByWrite === undefined
       ? []

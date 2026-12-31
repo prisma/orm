@@ -247,8 +247,14 @@ describe('dropOfRenamedCollection', () => {
     expect(stop?.meta).toMatchObject({ renamedCollection: 'd', droppingMigration: '2' });
   });
 
+  const OTHER_SOURCE = ['open-url', ...Array.from({ length: 5 }, () => 'user-choice')];
+
   it.each([
-    ['two migrations', [[DROP], [RENAME]], ['user-choice', 'open-url', 'open-url', 'user-choice']],
+    [
+      'two migrations',
+      [[DROP], [RENAME]],
+      ['user-choice', 'open-url', 'open-url', ...OTHER_SOURCE],
+    ],
     [
       'one migration',
       [[DROP, RENAME]],
@@ -263,7 +269,7 @@ describe('dropOfRenamedCollection', () => {
         'user-choice',
         'user-choice',
         'open-url',
-        'user-choice',
+        ...OTHER_SOURCE,
       ],
     ],
   ])(
@@ -280,19 +286,36 @@ describe('dropOfRenamedCollection', () => {
         /^Look at what a holds, and find out whether it holds the documents that were in b\. Until db migrate has finished, run neither db sign, except as the upgrade instructions say, because it compares only the schema and can record data changes that never ran, nor db update, which can drop a$/,
       );
       expect(steps[1]).toMatch(/^If a holds .* follow "mongo-recorded-migrations"/);
-      expect(steps.at(-1)).toBe(
-        'Only if a does not hold the documents that were in b, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database: back up the documents in a that you still need, also ones written after a stop. Then restore b, or create it empty if it held nothing, and run the command again, which then drops a',
-      );
+      const may =
+        'Only if a does not hold the documents that were in b, no pending migration reads or changes a before the drop, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database';
+      expect(steps.slice(-6)).toEqual([
+        'Only if a does not hold the documents that were in b, and a pending migration reads or changes a before the drop, don\'t rename a, and follow "A MongoDB collection whose documents a drop would delete"',
+        `${may}: stop the application's writes to a and b, and keep them stopped until the run has finished and what you need of a is copied back`,
+        `${may}, and only once the writes are stopped: rename a to an unused name. Don't run db update while somebody still needs the renamed collection, because it drops that one`,
+        `${may}, and only once a has an unused name and the writes are still stopped: restore b, or create it empty if it held nothing. If it exists again, because the application has written to it, keep it, and restore the others into it. In each case, give it the validator and the indexes that it had, which stand in the ops.json of the finished migrations: without them, the run fails at its end`,
+        `${may}, and only once b is there again and the writes are still stopped: see that a does not exist, and run the command again, which then drops nothing. If a exists again, the application has written to it: first rename it, too, to another unused name`,
+        `${may}, and only once that run has finished: copy the documents that you still need from the collection set aside into the new a, or the name that a later migration of that run gave it, before the application writes again. First make the changes in them that the migrations of that run made to documents, because no run makes them again`,
+      ]);
       const goOn = steps.filter((step) => step.includes('run the command again'));
       expect(goOn).toHaveLength(migrations.length === 2 ? 1 : 2);
       for (const step of goOn) {
         expect(step).toMatch(
-          /^Only if a (holds|does not hold) the documents that were in b, (and )?the upgrade instructions are done if db migrate of Prisma 8\.0\.1 ever stopped on this database[,:] /,
+          /^Only if a (holds|does not hold) the documents that were in b, (no pending migration reads or changes a before the drop, and )?the upgrade instructions are done if db migrate of Prisma 8\.0\.1 ever stopped on this database, /,
         );
       }
       expect(JSON.stringify(stop?.nextActions)).not.toContain('{bin} db');
     },
   );
+
+  it.each<[string, Readonly<Record<string, Collection>>]>([
+    ['created empty', { aside: MANAGED, b: { documents: 0 } }],
+    ['restored with its validator', { aside: MANAGED, b: MANAGED }],
+    ['made by a write that came too late', { aside: MANAGED, b: { documents: 1 } }],
+  ])('lets the run go on once a has an unused name and b is %s', async (_name, live) => {
+    for (const migrations of [[[DROP], [RENAME]], [[DROP, RENAME]]]) {
+      expect(await stopOn(migrations, live)).toBeUndefined();
+    }
+  });
 
   it('looks for a backup first when both are missing, and creates the collection empty only when it is known to have held nothing', async () => {
     const steps = stepsOf(await stopOf([[DROP], [RENAME]], []));
@@ -333,12 +356,15 @@ describe('dropOfRenamedCollection', () => {
         /^Only if b was filled on purpose, no pending migration reads .*, and only once the writes are stopped and b is up to date: rename a to an unused name\. Don't run db update while /,
       );
       expect(steps[5]).toMatch(
-        /^Only if b was filled on purpose, no pending migration reads .*, and only once a has an unused name and the writes are still stopped: run the command again, which then drops nothing$/,
+        /^Only if b was filled on purpose, no pending migration reads .*, and only once a has an unused name and the writes are still stopped: see that a does not exist, and run the command again, which then drops nothing\. If a exists again, the application has written to it: first rename it, too, to another unused name$/,
       );
       expect(steps[6]).toMatch(
-        /^Only if b was filled on purpose, .*, and only once that run has finished: copy the documents that you need and that only a held from the collection set aside into the one that b has become, before the application writes again\. First make the changes in them /,
+        /^Only if b was filled on purpose, .*, and only once that run has finished: copy the documents that you need and that only a held from the collection set aside into the new a, or the name that a later migration of that run gave it, before the application writes again\. First make the changes in them /,
       );
-      expect(steps[7]).toMatch(
+      expect(steps[7]).toBe(
+        'If neither fits, because a does not hold the documents that were in b, and b holds only what the application has written since b was gone, follow "A MongoDB collection whose documents a drop would delete", which keeps both',
+      );
+      expect(steps[8]).toMatch(
         /^If an earlier run renamed the real b.* follow "mongo-recorded-migrations"/,
       );
     });
@@ -385,7 +411,7 @@ describe('dropOfRenamedCollection', () => {
         `${may}: stop the application's writes to a and b, and keep them stopped until the run has finished and the documents are copied back`,
         `${may}, and only once the writes are stopped: rename b to an unused name. Don't run db update while somebody still needs the renamed collection, because it drops that one`,
         `${may}, and only once the writes are stopped and b has an unused name: undo the rename in mongosh with db.getCollection("a").renameCollection("b"). Don't run db update before the run has finished, because it can drop a collection under its old name`,
-        `${may}, and only once the rename is undone and the writes are still stopped: run the command again`,
+        `${may}, and only once the rename is undone and the writes are still stopped: see that a does not exist, and run the command again, which then drops nothing. If a exists again, the application has written to it: first rename it, too, to another unused name`,
         `${may}, and only once that run has finished: copy the documents that you need from the collection that was b into a, or the name that a later migration of that run gave it, before the application writes again. First make the changes in them that this migration and the later ones of that run made to documents, because no run makes them again`,
       ]);
     });
