@@ -1,5 +1,5 @@
 import { isThenable } from '@internal/utils/promise';
-import { noMoreRows, type RowResult } from './row-source';
+import { noMoreRows, type RowResult } from './rows-reader';
 
 /** The rows of a statement that was sent, one step at a time. A step that needs no waiting returns no promise. */
 export interface StatementSteps<Row> {
@@ -57,7 +57,7 @@ export class SourceSteps<Raw, Row> implements StatementSteps<Row> {
       return this.#sourceFailed(error);
     }
     // As in `for await` over an iterable that is not asynchronous, a row may be a promise.
-    if (result.done !== true && isThenable(result.value)) {
+    if (!result.done && isThenable(result.value)) {
       return Promise.resolve(result.value).then(this.#row);
     }
     return this.#step(result);
@@ -74,7 +74,7 @@ export class SourceSteps<Raw, Row> implements StatementSteps<Row> {
   }
 
   readonly #step = (result: IteratorResult<Raw>): RowResult<Row> | Promise<RowResult<Row>> => {
-    if (result.done !== true) return this.#row(result.value);
+    if (!result.done) return this.#row(result.value);
     this.#open = false;
     return noMoreRows;
   };
@@ -111,7 +111,7 @@ export class BodySteps<Row> implements StatementSteps<Row> {
       this.#open = false;
       throw error;
     }
-    if (result.done !== true) return result;
+    if (!result.done) return result;
     this.#open = false;
     return noMoreRows;
   }
@@ -130,6 +130,6 @@ export class BodySteps<Row> implements StatementSteps<Row> {
       if (error !== thrown.error) throw error;
       return;
     }
-    if (result.done !== true) await this.#iterator.return?.();
+    if (!result.done) await this.#iterator.return?.();
   }
 }

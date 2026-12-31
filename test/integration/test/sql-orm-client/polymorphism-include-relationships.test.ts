@@ -322,7 +322,7 @@ describe.each(includeStrategies)(
     );
 
     // A nested `.include('reporter')` hanging off a polymorphic include TARGET
-    // used to decode to `null` for every row, regardless of data: `mapPolymorphicRow`
+    // used to decode to `null` for every row, regardless of data: `createPolymorphicRowMapper`
     // (`collection-runtime.ts`) keeps only base/variant MODEL-field columns, so the
     // nested-include payload column (`reporter`) was dropped before
     // `decodeIncludePayload` (`collection-dispatch.ts`) read it back at the mapped

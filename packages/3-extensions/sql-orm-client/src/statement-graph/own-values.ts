@@ -1,4 +1,4 @@
-import { AsyncIterableResult } from '@internal/framework-components/runtime';
+import type { AsyncIterableResult } from '@internal/framework-components/runtime';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import type {
   AnyExpression,
@@ -9,6 +9,7 @@ import type {
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { hasContractCapability } from '../collection-contract';
+import { allRowsOnFirstRead } from '../collection-runtime';
 import { ormError } from '../orm-errors';
 import {
   type GeneratedKey,
@@ -123,16 +124,17 @@ export function insertGivingOwnValues(
     first === undefined
       ? undefined
       : generatedKey(insertedRowsOf(run.context, first.table, asts, returns, owner, []));
-  return new AsyncIterableResult(insertedValues(asts, returns, owner, generated, run));
+  return allRowsOnFirstRead(() => insertedValues(asts, returns, owner, generated, run));
 }
 
-async function* insertedValues(
+async function insertedValues(
   asts: readonly InsertAst[],
   returns: readonly ProjectionItem[],
   owner: WrittenRowOwner,
   generated: GeneratedKey | undefined,
   run: Run,
-): AsyncGenerator<StorageRow, void, unknown> {
+): Promise<readonly StorageRow[]> {
+  const inserted: StorageRow[] = [];
   for (const ast of asts) {
     const stats = await run.execute(ast.withReturning(undefined));
     const generatedValues =
@@ -142,9 +144,10 @@ async function* insertedValues(
             [generated.column]: await generated.decode(reportedInsertId(stats, generated, owner)),
           };
     for (const row of ast.rows) {
-      yield columnsOf(returns, { ...valuesOf(row), ...generatedValues });
+      inserted.push(columnsOf(returns, { ...valuesOf(row), ...generatedValues }));
     }
   }
+  return inserted;
 }
 
 function insertedRowsOf(

@@ -1,7 +1,9 @@
 import {
   type AnnotationValue,
   AsyncIterableResult,
+  mapRows,
   type OperationKind,
+  type RowsEnd,
 } from '@internal/framework-components/runtime';
 import type { Preparable, SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
@@ -12,8 +14,10 @@ import {
   type PreparedStatement,
 } from '@internal/sql-runtime';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
+import { ifDefined } from '@internal/utils/defined';
 import { isRecord } from '@internal/utils/guards';
 import { hashContent } from '@internal/utils/hash-content';
+import type { FutureCase } from '@internal/utils/types';
 import { ormError } from './orm-errors';
 import type { CollectionQueryable } from './types';
 
@@ -77,7 +81,7 @@ function startOrmCall<Result>(
 }
 
 /** Ends a call whose work failed. The runtime has ended the activity `failed` even when `end` rejects, so the caller gets the error that failed the call; the error from `end`, such as one an `activityEnded` hook threw, becomes its `cause` when it has none. */
-async function endFailed(handle: ActivityHandle<'orm-call'>, failure: unknown): Promise<void> {
+async function tryEndAsFailed(handle: ActivityHandle<'orm-call'>, failure: unknown): Promise<void> {
   try {
     await handle.end({ outcome: 'failed' });
   } catch (endError) {
@@ -99,7 +103,7 @@ async function interceptedResult<Result>(
       `A middleware answered ${call.method}() with a value that is not a result of ${call.method}()`,
       { meta: { method: call.method } },
     );
-    await endFailed(handle, invalid);
+    await tryEndAsFailed(handle, invalid);
     throw invalid;
   }
   await handle.end({ outcome: 'succeeded' });
@@ -134,245 +138,56 @@ export async function runOrmCall<Result>(
   try {
     result = await run(handle);
   } catch (error) {
-    await endFailed(handle, error);
+    await tryEndAsFailed(handle, error);
     throw error;
   }
   await handle.end({ outcome: 'succeeded', result });
   return result;
 }
 
-/** The call ends when the caller reads to the end, stops early or the stream fails. Its result holds the rows only when it carries annotations, so an unannotated stream does not hold its rows. */
+/** The call starts on the first read and ends when the caller reads to the end, stops early or the reading fails. Its result holds the rows only when it carries annotations, so an unannotated stream does not hold its rows. */
 export function streamOrmCall<Row>(
   queryable: RuntimeScope,
   call: OrmCall<Row[]>,
   run: (queryable: CollectionQueryable) => AsyncIterableResult<Row>,
 ): AsyncIterableResult<Row> {
-  return new AsyncIterableResult(
-    new OrmCallRows(activitySourceOf(queryable, call.method), call, run),
-  );
+  const source = activitySourceOf(queryable, call.method);
+  const annotated = call.annotations !== undefined && call.annotations.size > 0;
+  return new AsyncIterableResult(async () => {
+    const handle = await startOrmCall(source, call);
+    if (handle.intercepted !== undefined) {
+      return { rows: await interceptedResult(handle, call, handle.intercepted), close: undefined };
+    }
+    const collected: Row[] | undefined = annotated ? [] : undefined;
+    return {
+      rows: () => (collected === undefined ? run(handle) : keepRows(run(handle), collected)),
+      close: (end) => endOrmCall(handle, collected, end),
+    };
+  });
 }
 
-const done = { done: true, value: undefined } as const;
+function keepRows<Row>(rows: AsyncIterableResult<Row>, kept: Row[]): AsyncIterableResult<Row> {
+  return mapRows(rows, (row) => {
+    kept.push(row);
+    return row;
+  });
+}
 
-/**
- * The rows of a streaming call. The call starts on the first `next()`. Like an async generator, it runs one `next()`, `return()` or `throw()` at a time and queues the calls that overlap it; unlike one, it forwards each row from the statement's iterator with a single promise.
- */
-class OrmCallRows<Row> implements AsyncGenerator<Row, void, unknown> {
-  readonly #source: ActivitySource;
-  readonly #call: OrmCall<Row[]>;
-  readonly #run: (queryable: CollectionQueryable) => AsyncIterableResult<Row>;
-  #state: 'idle' | 'running' | 'intercepted' | 'finished' = 'idle';
-  #handle: ActivityHandle<'orm-call'> | undefined;
-  #inner: AsyncIterator<Row, void, unknown> | undefined;
-  #intercepted: Iterator<Row> | undefined;
-  #collected: Row[] | undefined;
-  #busy = false;
-  readonly #waiting: Array<() => void> = [];
-
-  constructor(
-    source: ActivitySource,
-    call: OrmCall<Row[]>,
-    run: (queryable: CollectionQueryable) => AsyncIterableResult<Row>,
-  ) {
-    this.#source = source;
-    this.#call = call;
-    this.#run = run;
-  }
-
-  next(): Promise<IteratorResult<Row, void>> {
-    return this.#enqueue(() => this.#next());
-  }
-
-  return(): Promise<IteratorResult<Row, void>> {
-    return this.#enqueue(() => this.#return());
-  }
-
-  throw(error: unknown): Promise<IteratorResult<Row, void>> {
-    return this.#enqueue(() => this.#throw(error));
-  }
-
-  [Symbol.asyncIterator](): this {
-    return this;
-  }
-
-  async [Symbol.asyncDispose](): Promise<void> {
-    await this.return();
-  }
-
-  #enqueue(
-    operation: () => Promise<IteratorResult<Row, void>>,
-  ): Promise<IteratorResult<Row, void>> {
-    if (!this.#busy) {
-      this.#busy = true;
-      return operation();
-    }
-    return new Promise((resolve, reject) => {
-      this.#waiting.push(() => {
-        operation().then(resolve, reject);
-      });
-    });
-  }
-
-  #release(): void {
-    const waiting = this.#waiting.shift();
-    if (waiting === undefined) {
-      this.#busy = false;
-    } else {
-      waiting();
-    }
-  }
-
-  #next(): Promise<IteratorResult<Row, void>> {
-    switch (this.#state) {
-      case 'idle':
-        return this.#start().then(
-          () => this.#next(),
-          (error: unknown) => {
-            this.#release();
-            throw error;
-          },
-        );
-      case 'running':
-        return this.#nextRow();
-      case 'intercepted': {
-        const row = this.#intercepted?.next();
-        this.#release();
-        if (row === undefined || row.done === true) {
-          this.#state = 'finished';
-          return Promise.resolve(done);
-        }
-        return Promise.resolve({ done: false, value: row.value });
-      }
-      default:
-        this.#release();
-        return Promise.resolve(done);
-    }
-  }
-
-  async #return(): Promise<IteratorResult<Row, void>> {
-    try {
-      const handle = this.#handle;
-      if (this.#state !== 'running' || handle === undefined) {
-        this.#state = 'finished';
-        return done;
-      }
-      this.#state = 'finished';
-      try {
-        await this.#inner?.return?.();
-      } catch (error) {
-        await endFailed(handle, error);
-        throw error;
-      }
-      await handle.end({ outcome: 'stopped' });
-      return done;
-    } finally {
-      this.#release();
-    }
-  }
-
-  async #throw(error: unknown): Promise<IteratorResult<Row, void>> {
-    try {
-      const handle = this.#handle;
-      if (this.#state !== 'running' || handle === undefined) {
-        this.#state = 'finished';
-        throw error;
-      }
-      this.#state = 'finished';
-      try {
-        await this.#inner?.return?.();
-      } catch {
-        // As when a generator closes its iterator because of a throw, the thrown error is the one kept.
-      }
-      await endFailed(handle, error);
-      throw error;
-    } finally {
-      this.#release();
-    }
-  }
-
-  async #start(): Promise<void> {
-    let handle: ActivityHandle<'orm-call'>;
-    try {
-      handle = await startOrmCall(this.#source, this.#call);
-    } catch (error) {
-      this.#state = 'finished';
-      throw error;
-    }
-    this.#handle = handle;
-    if (handle.intercepted !== undefined) {
-      try {
-        const rows = await interceptedResult(handle, this.#call, handle.intercepted);
-        this.#intercepted = rows[Symbol.iterator]();
-      } catch (error) {
-        this.#state = 'finished';
-        throw error;
-      }
-      this.#state = 'intercepted';
-      return;
-    }
-    const annotations = this.#call.annotations;
-    this.#collected = annotations !== undefined && annotations.size > 0 ? [] : undefined;
-    try {
-      this.#inner = this.#run(handle)[Symbol.asyncIterator]();
-    } catch (error) {
-      this.#state = 'finished';
-      await endFailed(handle, error);
-      throw error;
-    }
-    this.#state = 'running';
-  }
-
-  #nextRow(): Promise<IteratorResult<Row, void>> {
-    const inner = this.#inner;
-    const handle = this.#handle;
-    if (inner === undefined || handle === undefined) {
-      this.#release();
-      return Promise.resolve(done);
-    }
-    let pending: Promise<IteratorResult<Row, void>>;
-    try {
-      pending = inner.next();
-    } catch (error) {
-      return this.#fail(handle, error);
-    }
-    return pending.then<IteratorResult<Row, void>, never>(
-      (result) => {
-        if (result.done !== true) {
-          this.#collected?.push(result.value);
-          this.#release();
-          return result;
-        }
-        this.#state = 'finished';
-        const collected = this.#collected;
-        return handle
-          .end(
-            collected === undefined
-              ? { outcome: 'succeeded' }
-              : { outcome: 'succeeded', result: collected },
-          )
-          .then(
-            () => {
-              this.#release();
-              return done;
-            },
-            (endError: unknown) => {
-              this.#release();
-              throw endError;
-            },
-          );
-      },
-      (error: unknown) => this.#fail(handle, error),
-    );
-  }
-
-  async #fail(handle: ActivityHandle<'orm-call'>, error: unknown): Promise<never> {
-    try {
-      this.#state = 'finished';
-      await endFailed(handle, error);
-      throw error;
-    } finally {
-      this.#release();
-    }
+async function endOrmCall<Row>(
+  handle: ActivityHandle<'orm-call'>,
+  collected: readonly Row[] | undefined,
+  end: RowsEnd,
+): Promise<void> {
+  switch (end.outcome) {
+    case 'succeeded':
+      return handle.end({ outcome: 'succeeded', ...ifDefined('result', collected) });
+    case 'stopped':
+      return handle.end({ outcome: 'stopped' });
+    case 'failed':
+      return tryEndAsFailed(handle, end.error);
+    default:
+      end.outcome satisfies FutureCase;
+      return handle.end({ outcome: 'failed' });
   }
 }
 

@@ -1,4 +1,8 @@
-import { StatementRows } from '@internal/framework-components/runtime';
+import {
+  AsyncIterableResult,
+  mapRows,
+  queryStatement,
+} from '@internal/framework-components/runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   answers,
@@ -14,7 +18,18 @@ import {
 
 const row = (id: number) => ({ done: false, value: { id } });
 const done = { done: true, value: undefined };
-const consumed = { code: 'RUNTIME.ITERATOR_CONSUMED' };
+const consumedError = { code: 'RUNTIME.ITERATOR_CONSUMED' };
+
+/** The prototype of the framework's reader for the rows of a statement, to spy on its `next()`. Its class isn't exported, so it is taken from a result. */
+const statementRows: { next(): unknown } = Object.getPrototypeOf(
+  Reflect.get(
+    queryStatement({
+      begin: () => Promise.reject(new Error('not read')) as never,
+      open: () => Promise.reject(new Error('not read')),
+    }),
+    'generator',
+  ),
+);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -57,7 +72,12 @@ describe.each(answers.flatMap((answer) => ways.map(([name, way]) => [answer, nam
       ])(
         'are rows when a library has replaced the global Promise and a codec %s',
         async (_c, waits) => {
-          vi.stubGlobal('Promise', class extends Promise<unknown> {});
+          vi.stubGlobal(
+            'Promise',
+            class extends Promise<unknown> {
+              done() {}
+            },
+          );
           const setup = setupWith({ ids: [1, 2], waits });
 
           expect(await way(setup, async (query) => read(query()))).toEqual([{ id: 1 }, { id: 2 }]);
@@ -97,6 +117,31 @@ describe.each(answers.flatMap((answer) => ways.map(([name, way]) => [answer, nam
         expect(setup.trace).toEqual(
           trace('sent', 'driver 1', 'onRow 1', 'decode 1', 'closed', 'ended failed 1 driver'),
         );
+      });
+
+      it('tell a layer that holds something for them when a mapping function throws and closing fails too', async () => {
+        const closeError = new Error('close failed');
+        const setup = setupWith({ closeError });
+        const ends: unknown[] = [];
+
+        await way(setup, async (query) => {
+          const held = new AsyncIterableResult(() => ({
+            rows: () => query(),
+            close: async (end) => {
+              ends.push(end);
+            },
+          }));
+          const mapped = mapRows(held, () => {
+            throw new Error('mapping failed');
+          });
+          await expect(read(mapped)).rejects.toThrow('mapping failed');
+        });
+
+        expect(ends).toEqual([
+          answer === 'one by one'
+            ? { outcome: 'failed', error: closeError }
+            : { outcome: 'stopped' },
+        ]);
       });
 
       it('do not count row 2 when its onRow throws, and report that error when closing fails too', async () => {
@@ -191,13 +236,15 @@ describe.each(answers.flatMap((answer) => ways.map(([name, way]) => [answer, nam
     });
 
     it('are never asked for one at a time when awaited', async () => {
-      const next = vi.spyOn(StatementRows.prototype, 'next');
+      const readOne = vi.spyOn(statementRows, 'next');
       try {
-        const setup = setupWith({ ids: [1, 2] });
-        await way(setup, async (query) => query());
-        expect(next).not.toHaveBeenCalled();
+        await way(setupWith({ ids: [1, 2] }), async (query) => query());
+        expect(readOne).not.toHaveBeenCalled();
+
+        await way(setupWith({ ids: [1, 2] }), async (query) => loop(query()));
+        expect(readOne).toHaveBeenCalledTimes(3);
       } finally {
-        next.mockRestore();
+        readOne.mockRestore();
       }
     });
 
@@ -208,7 +255,7 @@ describe.each(answers.flatMap((answer) => ways.map(([name, way]) => [answer, nam
         const rows = query();
         const first = await rows;
         expect(await rows).toBe(first);
-        await expect(loop(rows)).rejects.toMatchObject(consumed);
+        await expect(loop(rows)).rejects.toMatchObject(consumedError);
       });
 
       expect(setup.trace.filter((event) => event === 'sent')).toHaveLength(1);
@@ -220,8 +267,8 @@ describe.each(answers.flatMap((answer) => ways.map(([name, way]) => [answer, nam
       await way(setup, async (query) => {
         const rows = query();
         await loop(rows);
-        await expect(loop(rows)).rejects.toMatchObject(consumed);
-        await expect(rows.toArray()).rejects.toMatchObject(consumed);
+        await expect(loop(rows)).rejects.toMatchObject(consumedError);
+        await expect(rows.toArray()).rejects.toMatchObject(consumedError);
       });
 
       expect(setup.trace.filter((event) => event === 'sent')).toHaveLength(1);

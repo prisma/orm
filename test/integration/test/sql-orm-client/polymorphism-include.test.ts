@@ -333,7 +333,7 @@ describe.each(includeStrategies)('integration/polymorphism-include (%s)', (strat
 
         const accounts = createAccountCollection(runtime, strategy);
         // `select(['id','kind','role','plan'])` projects all four base columns
-        // (STI variant fields are base-table columns); `mapPolymorphicRow`
+        // (STI variant fields are base-table columns); `createPolymorphicRowMapper`
         // then drops the sibling-variant field per row by the discriminator —
         // admin rows carry `role` (no `plan`), regular rows carry `plan`
         // (no `role`).

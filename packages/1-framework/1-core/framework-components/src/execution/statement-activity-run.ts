@@ -121,7 +121,7 @@ export class StatementActivityRunImpl<
     }
   }
 
-  /** See `StatementRowsRun.openRows`. */
+  /** See `QueryStatementRun.openRows`. */
   async openRows<Raw, Row>(
     exec: TExec,
     runDriver: () =>
@@ -171,7 +171,7 @@ export class StatementActivityRunImpl<
       ),
     );
     try {
-      for (let row = await steps.next(); row.done !== true; row = await steps.next()) {
+      for (let row = await steps.next(); !row.done; row = await steps.next()) {
         yield row.value;
       }
     } catch (error) {

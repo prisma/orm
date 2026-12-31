@@ -1,5 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import { AsyncIterableResult } from '@internal/framework-components/runtime';
+import { AsyncIterableResult, mapRows } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlStatementStats } from '@internal/sql-relational-core/ast';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
@@ -11,7 +11,7 @@ import {
   consumeRowsWithAttachedIncludes,
   type DescribeCollectionRowsOptions,
 } from '../collection-dispatch';
-import { mapResultRows, rowsOnFirstRead, stripHiddenMappedFields } from '../collection-runtime';
+import { allRowsOnFirstRead, stripHiddenMappedFields } from '../collection-runtime';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import { projectTableColumns } from '../mutation-statements';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
@@ -46,25 +46,15 @@ export function queryGraph<Row>(
   const entries = graph.entriesWithoutAddingStates();
   const statementEntry = entryOfOnlyStatement(entries);
   if (statementEntry === undefined || statementEntry.id !== graph.result) {
-    return new AsyncIterableResult(rowsOfAllNodes<Row>(graph, ctx, callerRows));
+    return allRowsOnFirstRead(async () => (await runAllNodes<Row>(graph, ctx, callerRows)).rows);
   }
-  const checkedRows = () => {
+  const storageRows = new AsyncIterableResult(() => {
     checkNodes(graph, entries, ctx);
     return rowStream(
       statementEntry.node.execute(outputsOf(statementEntry, []), runOn(ctx, ctx.runtime)),
     );
-  };
-  const storageRows = new AsyncIterableResult(rowsOnFirstRead(checkedRows));
+  });
   return shapeRows<Row>(graph, statementEntry.id, storageRows, callerRows);
-}
-
-async function* rowsOfAllNodes<Row>(
-  graph: Graph,
-  ctx: Context,
-  callerRows: DescribeCollectionRowsOptions,
-): AsyncGenerator<Row, void, unknown> {
-  const outcome = await runAllNodes<Row>(graph, ctx, callerRows);
-  yield* outcome.rows;
 }
 
 export async function executeGraph(graph: Graph, ctx: Context): Promise<SqlStatementStats> {
@@ -212,7 +202,10 @@ function shapeRows<Row>(
     .map((column) => column.alias)
     .filter((column) => !selected.includes(column));
 
-  return mapResultRows(consumeCollectionRows<StorageRow>(callerRows, storageRows), (row) => {
+  if (hiddenColumns.length === 0) {
+    return consumeCollectionRows<Row>(callerRows, storageRows);
+  }
+  return mapRows(consumeCollectionRows<StorageRow>(callerRows, storageRows), (row) => {
     stripHiddenMappedFields(contract, namespaceId, modelName, row, hiddenColumns);
     return blindCast<Row, 'the row the read code shaped is the row the caller selected'>(row);
   });
@@ -256,7 +249,7 @@ function rowsOf(
 function rowStream(executed: Executed): AsyncIterableResult<StorageRow> {
   return executed instanceof AsyncIterableResult
     ? executed
-    : new AsyncIterableResult(rowsWithoutColumns(executed));
+    : AsyncIterableResult.fromGenerator(rowsWithoutColumns(executed));
 }
 
 /** A row without columns for each row a write without `RETURNING` wrote, once the write has finished. */

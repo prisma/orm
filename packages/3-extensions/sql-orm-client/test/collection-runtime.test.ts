@@ -8,12 +8,8 @@ import {
 import {
   acquireRuntimeScope,
   createPolymorphicRowMapper,
-  createRowEnvelope,
   createStorageRowMapper,
   mapModelDataToStorageRow,
-  mapPolymorphicRow,
-  mapResultRows,
-  mapStorageRowToModelFields,
   stripHiddenMappedFields,
 } from '../src/collection-runtime';
 import { createCollectionTables } from '../src/collection-tables';
@@ -27,17 +23,17 @@ import {
 describe('collection-runtime', () => {
   const contract = getTestContract();
 
-  it('mapStorageRowToModelFields() maps the columns fields map and drops any other column', () => {
+  it('createStorageRowMapper() maps the columns fields map and drops any other column', () => {
     expect(
-      mapStorageRowToModelFields(contract, 'public', 'Post', { id: 1, user_id: 2, custom: true }),
+      createStorageRowMapper(contract, 'public', 'Post')({ id: 1, user_id: 2, custom: true }),
     ).toEqual({
       id: 1,
       userId: 2,
     });
   });
 
-  it('mapStorageRowToModelFields() maps a row of a model with no fields to an empty row', () => {
-    expect(mapStorageRowToModelFields(contract, 'public', 'UnknownModel', { id: 1 })).toEqual({});
+  it('createStorageRowMapper() maps a row of a model with no fields to an empty row', () => {
+    expect(createStorageRowMapper(contract, 'public', 'UnknownModel')({ id: 1 })).toEqual({});
   });
 
   it('prepared row mappers preserve changing keys, aliases, nulls and source ownership', () => {
@@ -93,23 +89,37 @@ describe('collection-runtime', () => {
     expect(named).toEqual({ id: 1, invited_by_id: 3 });
   });
 
-  it('createRowEnvelope() retains raw and mapped values', () => {
-    expect(createRowEnvelope(contract, 'public', 'Post', { id: 1, user_id: 2 })).toEqual({
-      raw: { id: 1, user_id: 2 },
-      mapped: { id: 1, userId: 2 },
-    });
-  });
+  it('createStorageRowMapper() maps each row by its own columns', () => {
+    const rows = [
+      { id: 1, user_id: 2 },
+      { id: 3, user_id: 4 },
+      { user_id: 5, id: 6 },
+      { id: 7 },
+      { id: 8, unknown: 'x', user_id: 9 },
+      { id: 10, user_id: 11 },
+      { id: 12 },
+    ];
 
-  it('mapResultRows() maps async iterable rows', async () => {
-    const source = new AsyncIterableResult(
-      (async function* () {
-        yield 1;
-        yield 2;
-      })(),
-    );
+    const mapped = rows.map(createStorageRowMapper(contract, 'public', 'Post'));
 
-    const mapped = mapResultRows(source, (value) => value * 10);
-    expect(await mapped.toArray()).toEqual([10, 20]);
+    expect(mapped).toEqual([
+      { id: 1, userId: 2 },
+      { id: 3, userId: 4 },
+      { userId: 5, id: 6 },
+      { id: 7 },
+      { id: 8, userId: 9 },
+      { id: 10, userId: 11 },
+      { id: 12 },
+    ]);
+    expect(mapped.map((row) => Object.keys(row))).toEqual([
+      ['id', 'userId'],
+      ['id', 'userId'],
+      ['userId', 'id'],
+      ['id'],
+      ['id', 'userId'],
+      ['id', 'userId'],
+      ['id'],
+    ]);
   });
 
   it('acquireRuntimeScope() handles direct runtimes and connection scopes', async () => {
@@ -166,7 +176,7 @@ describe('collection-runtime', () => {
   });
 });
 
-describe('mapPolymorphicRow()', () => {
+describe('createPolymorphicRowMapper()', () => {
   it('precomputes STI, MTI, pinned and fallback maps without looking up metadata per row', () => {
     const contract = buildMixedPolyContract();
     const polyInfo = resolvePolymorphismInfo(contract, 'public', 'Task')!;
@@ -224,14 +234,13 @@ describe('mapPolymorphicRow()', () => {
     const polyInfo = resolvePolymorphismInfo(contract, 'public', 'Task')!;
 
     const row = { id: 1, title: 'Crash', type: 'bug', severity: 'critical', priority: null };
-    const result = mapPolymorphicRow(
+    const result = createPolymorphicRowMapper(
       contract,
       'public',
       'Task',
       polyInfo,
       createCollectionTables(contract, 'public', 'Task'),
-      row,
-    );
+    )(row);
 
     expect(result).toEqual({ id: 1, title: 'Crash', type: 'bug', severity: 'critical' });
     expect(result).not.toHaveProperty('priority');
@@ -248,14 +257,13 @@ describe('mapPolymorphicRow()', () => {
       severity: null,
       features__priority: 1,
     };
-    const result = mapPolymorphicRow(
+    const result = createPolymorphicRowMapper(
       contract,
       'public',
       'Task',
       polyInfo,
       createCollectionTables(contract, 'public', 'Task'),
-      row,
-    );
+    )(row);
 
     expect(result).toEqual({ id: 2, title: 'Dark mode', type: 'feature', priority: 1 });
     expect(result).not.toHaveProperty('severity');
@@ -270,14 +278,13 @@ describe('mapPolymorphicRow()', () => {
       [POLYMORPHIC_DISCRIMINATOR_ALIAS]: 'feature',
       features__priority: 1,
     };
-    const result = mapPolymorphicRow(
+    const result = createPolymorphicRowMapper(
       contract,
       'public',
       'Task',
       polyInfo,
       createCollectionTables(contract, 'public', 'Task'),
-      row,
-    );
+    )(row);
 
     expect(result).toEqual({ id: 2, priority: 1 });
   });
@@ -287,15 +294,14 @@ describe('mapPolymorphicRow()', () => {
     const polyInfo = resolvePolymorphismInfo(contract, 'public', 'Task')!;
 
     const row = { id: 1, title: 'Crash', type: 'bug', severity: 'high' };
-    const result = mapPolymorphicRow(
+    const result = createPolymorphicRowMapper(
       contract,
       'public',
       'Task',
       polyInfo,
       createCollectionTables(contract, 'public', 'Task'),
-      row,
       'bug',
-    );
+    )(row);
 
     expect(result).toEqual({ id: 1, title: 'Crash', type: 'bug', severity: 'high' });
   });
@@ -311,14 +317,13 @@ describe('mapPolymorphicRow()', () => {
       severity: null,
       features__priority: null,
     };
-    const result = mapPolymorphicRow(
+    const result = createPolymorphicRowMapper(
       contract,
       'public',
       'Task',
       polyInfo,
       createCollectionTables(contract, 'public', 'Task'),
-      row,
-    );
+    )(row);
 
     expect(result).toEqual({ id: 3, title: 'Unknown', type: 'epic' });
   });

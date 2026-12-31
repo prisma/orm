@@ -1,4 +1,3 @@
-import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import {
   type AnyExpression,
   ColumnRef,
@@ -6,6 +5,7 @@ import {
   ProjectionItem,
   type SelectAst,
 } from '@internal/sql-relational-core/ast';
+import { allRowsOnFirstRead } from '../collection-runtime';
 import { combineWhereExprs } from '../where-utils';
 import type { ColumnMapping, StorageRow } from './edge';
 import { keyCondition } from './filter-data';
@@ -50,16 +50,18 @@ export class FindRelated extends StatementNode<Keyed> {
       return rowsResult([]);
     }
     const chunks = chunkKeys(this.#uniqueKeys(inputs.keys), this.limits);
-    return new AsyncIterableResult(this.#rowsOf(chunks, run));
+    return allRowsOnFirstRead(() => this.#rowsOf(chunks, run));
   }
 
-  async *#rowsOf(
+  async #rowsOf(
     chunks: readonly (readonly StorageRow[])[],
     run: Run,
-  ): AsyncGenerator<StorageRow, void, unknown> {
+  ): Promise<readonly StorageRow[]> {
+    const read: (readonly StorageRow[])[] = [];
     for (const chunk of chunks) {
-      yield* await run.query(this.#statementFor(chunk)).toArray();
+      read.push(await run.query(this.#statementFor(chunk)).toArray());
     }
+    return read.flat();
   }
 
   #uniqueKeys(keys: readonly StorageRow[]): readonly StorageRow[] {
