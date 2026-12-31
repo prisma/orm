@@ -4,18 +4,20 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 | # | Slice | Outcome | Depends on | State |
 | --- | --- | --- | --- | --- |
-| 1 | Fields | A field reads as a value of its type or the read fails. A list Prisma 6 left out reads as `[]`. The decision record is in | Merges only after the migration-values pull request that stops storing `resultShape`, because releases go out from `main` at any time | Being built |
+| 1 | Fields | A field reads as a value of its type or the read fails. A list Prisma 6 left out reads as `[]`. The decision record is in | Nothing any more: prisma/orm#31624 has merged | Being rebuilt smaller since 2026-12-31, prisma/orm#31620 |
 | 2 | Relations | Embedded models are decoded and may be absent; a missing related document fails or reads `null`, as the schema says; a value object that contains itself decodes at every depth | 1 | Not started |
 | 3 | Literal defaults | A literal default Prisma 6 left out is filled on read | 1 | Not started |
 | 4 | Vector length | A vector of another length than its type says is refused on read and write | 1 | Not started |
-| 5 | Cutover checks | The script also reports what would stop the move to a Prisma 8 schema: fields the schema does not declare, and values the new validator refuses | 1; slice A3 of the contract-fields project | Not started |
+| 5 | Cutover checks | One script finds the documents that a read refuses, and those that would stop the move to a Prisma 8 schema: fields the schema does not declare, and values the new validator refuses | 1; the function that says why a document does not fit a validator, left out of prisma/orm#31626 for a later pull request | First part built, waits for the end of the pause |
 
 ## 1. Fields
 
-- **Criteria:** 1 to 4, 9 to 14 as far as they concern fields (without the length of `Vector(n)`), the script that finds documents a read refuses, the measurement, and TML-3384, TML-4453 and TML-3243 (the decision record settles it).
+- **Rebuilt smaller:** on 2026-12-31 the pull request was held against its purpose, and much of it did not follow from it: 7,400 added lines, of which the script, its tests, the instructions for writing lists and this project's files alone made about 2,700. What does not follow was taken out, and the rest is rebuilt on `main`. The first version is on the branch `wmadden-electric/mongo-reads-fields-before-rebuild`.
+- **Where it differs from the spec:** the error has no `reason` and no `allowed`. For an included document it names that document's own `collection`, `documentId` and `path`. `_id` is not fetched when `select` leaves it out. The script and the commands that write lists go to slice 5.
+- **Criteria:** 1 to 4, 9 to 14 as far as they concern fields (without the length of `Vector(n)` and without the script), and TML-3384, TML-4453 and TML-3243 (the decision record settles it).
 - **Files:** codecs in `packages/3-targets/mongo/1-target/src/core/`, `7-runtime/src/codecs/decoding.ts`, `query-ast/src/result-shape.ts`, `query-builder/src/result-shape.ts` (all under `packages/2-mongo-family/` where not stated), the condition in `mongo-contract`.
-- **Merge order with transactions:** if the runtime slice of `wmadden-electric/mongo-transactions` is on `main` first, this pull request also ships `write: 'in-transaction'`. The runtime tells the two apart by `ctx.inTransaction()`: whether the statement has a transaction as its parent. Check `main` for it before the pull request is marked ready, and again before it merges.
-- **`Time`** refuses a stored `09:30` on read, as the contract-fields project's validator will.
+- **Transactions:** the project on transactions (prisma/orm#31627) adds its own value of `details.write`, for a write inside a transaction that can still be rolled back, if this pull request merges first. If it merges second, it has to bring that value.
+- **`Time`** goes on reading a stored `09:30`. Whether it should refuse it has to be decided before GA: TML-4703.
 - **Risk:** the ORM wrong-data project changes the `Binary` codec's `fromWire` at the same time. Leave binary subtypes to it.
 
 ## 2. Relations
@@ -24,9 +26,9 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 - **Files:** `orm/src/compile.ts`, `orm/src/types.ts`, `query-builder/src/result-shape.ts`, the three contract sources, `validate-storage.ts`.
 - **Risk:** the ORM wrong-data project rewrites the include stages in `compile.ts`, and the contract-fields project the rules for embedded models. Merge `main` before starting and keep to the shape, not the stages.
 - **A variant's own embedded model:** lift the refusal that prisma/orm#31628 adds, once reading and creating through `variant(...)` both work. Start with `modelStoredNamesOf` in `orm/src/model-stored-names.ts`, which takes embedded models from the base only, then check the create type and the collection's validator.
-- **The error of a failing include names the related document:** its collection and its `_id`, beside those of the document that was read. Until then the error gives only the path, such as `author.name`, and nothing says which user to repair. The details are a public interface, so they get this before GA.
-- **Not here: a relation whose two fields can never match,** such as `authorId String` for an `_id` of type `ObjectId`. The Prisma 6 reader project refuses it in PSL and TypeScript (TML-4458, its slice `id-lists`). The script of slice 1 reports it for contracts that exist already.
-- **Before GA:** a value object that contains itself needs a new kind of node in `MongoFieldShape`, which refers back to an enclosing one. The set is recorded as closed, because a runtime that met an unknown kind would return an unchecked value, so adding a kind after GA would need a major version. `relation` in the shape gets its final form in this slice for the same reason.
+- **The error for an embedded model or an included document** keeps the form that slice 1 gives it: it names the document that holds the wrong value.
+- **Not here: a relation whose two fields can never match,** such as `authorId String` for an `_id` of type `ObjectId`. The Prisma 6 reader project refuses it in PSL and TypeScript (TML-4458, its slice `id-lists`). The script of slice 5 reports it for contracts that exist already.
+- **Before GA:** a value object that contains itself needs a new kind of node in `MongoFieldShape`, which refers back to an enclosing one. The set is recorded as closed, because a runtime that met an unknown kind would return an unchecked value, so adding a kind after GA would need a major version.
 - **Framework:** two edits, for the reasons the spec gives from ADR 250. The operator was told before they are built, as the framework rule asks. `relationLine` in `packages/1-framework/3-tooling/emitter/src/model-types-emission.ts` writes `| null` for a single embedded model, and `pnpm fixtures:check` shows that no SQL output changes. The comment on `resolveToOneRelationNullable` in `packages/1-framework/2-authoring/contract/src/relation-nullability.ts` is corrected: the function derives nullability from the fields, and a family without foreign keys may accept a relation declared optional.
 
 ## 3. Literal defaults
@@ -55,7 +57,7 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 ## Merge order and what others change later
 
 - **Transactions (prisma/orm#31627):** if they are on `main` first, slice 1 also ships `write: 'in-transaction'`. If slice 1 merges first, the transactions project adds the value.
-- **The migration that writes missing lists:** slice A4 of the contract-fields project, not started on 2026-12-24. A release can be cut before it lands, so the upgrade instructions of slice 1 say how to write the lists by hand, inside composite values too. A4 changes that text and ADR 356 when it lands. By its spec, it fills nothing below the point where a composite type contains itself.
+- **The migration that writes missing lists:** slice A4 of the contract-fields project, not started on 2026-12-24. A release can be cut before it lands, so slice 5 has the commands that write the lists by hand, inside composite values too. A4 changes that text and ADR 356 when it lands. By its spec, it fills nothing below the point where a composite type contains itself.
 
 ## Tickets
 
