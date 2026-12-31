@@ -252,7 +252,11 @@ export class FirstReadRows<Row> extends RowsReader<Row> {
     }
     const given = typeof opened.rows === 'function' ? opened.rows() : opened.rows;
     const rows = this.#readerOf<Row>(given);
-    if (rows === undefined) throw unreadableRowsError(opened.rows, given);
+    if (rows === undefined) {
+      // Nobody waits for this promise any more, and an unhandled rejection would end the process.
+      if (given instanceof Promise) given.catch(() => {});
+      throw unreadableRowsError(opened.rows, given);
+    }
     return rows;
   }
 
