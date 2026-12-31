@@ -62,8 +62,7 @@ describe('Mongo where filters on a Bson field', () => {
         try {
           const runtime = await facade.runtime();
           const matched = async (filter: MongoFilterExpr) =>
-            (await runtime.query(facade.query.from('posts').match(filter).build()).toArray())
-              .length;
+            (await runtime.query(facade.mql.from('posts').match(filter).build()).toArray()).length;
 
           expect({
             ormSubPath: (

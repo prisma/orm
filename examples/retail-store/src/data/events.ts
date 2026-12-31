@@ -59,7 +59,7 @@ interface EventTypeCount {
 }
 
 export async function aggregateEventsByType(db: Db, userId: string): Promise<EventTypeCount[]> {
-  const plan = db.query
+  const plan = db.mql
     .from('events')
     .match(MongoFieldFilter.eq('userId', userId))
     .group((f) => ({
@@ -69,5 +69,5 @@ export async function aggregateEventsByType(db: Db, userId: string): Promise<Eve
     .sort({ count: -1 })
     .build();
 
-  return (await db.runtime()).query(plan);
+  return db.query(plan);
 }

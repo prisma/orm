@@ -182,7 +182,7 @@ const contract = defineContract({
 });
 
 describe('pipeline builder integration', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
-  const p = mongoStatic({ contract: contractFromJson<TContract>(contractJson) }).query;
+  const p = mongoStatic({ contract: contractFromJson<TContract>(contractJson) }).mql;
 
   it('match → group → sort → limit analytics query', async () => {
     await withMongod(async (ctx) => {
@@ -361,7 +361,7 @@ describe('pipeline builder integration', { timeout: timeouts.spinUpMongoMemorySe
       ]);
 
       const plan = mongoStatic({ contract })
-        .query.from('tasks')
+        .mql.from('tasks')
         .group((f) => ({
           _id: f.type,
           count: acc.count(),

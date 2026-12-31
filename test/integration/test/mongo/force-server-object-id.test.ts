@@ -71,7 +71,7 @@ describe('a passed-in client that sets forceServerObjectId', {
 
   it('a query builder insert returns the stored _id', async () => {
     const db = mongo({ contract, mongoClient: client, dbName });
-    const plan = db.query.from('notes').insertOne({ title: 'built' });
+    const plan = db.mql.from('notes').insertOne({ title: 'built' });
 
     const [result] = await (await db.runtime()).query(plan).toArray();
 
