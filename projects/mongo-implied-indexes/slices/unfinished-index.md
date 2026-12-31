@@ -25,14 +25,14 @@ Ticket: TML-4483. Pull request: [#31648](https://github.com/prisma/orm/pull/3164
 | Steps in the errors of failed checks, going around a migration, planning one again, a refused rename | the later pull request on the steps |
 | An index that only some shards of a cluster have: nothing is unfinished there, and waiting doesn't help | TML-4530 |
 | An error of the driver that ends the wait, such as a lost connection: passed on as on `main` | TML-4673 |
-| Signing after each migration, so that a run that stopped repeats nothing | #31646 |
+| Signing after each migration, so that the run after a stop repeats no finished migration | #31646 |
 | Repairing a database that already lacks an index | nobody: `db verify` shows it, the upgrade note has the agent show it to the user, and the user decides |
 
 ## Accepted
 
 - A command can wait for hours without a sign of progress.
 - A database user with a custom role that lacks `collStats` is refused. `db migrate --dry-run` doesn't warn of it.
-- On `main`, a run that stops isn't recorded, so the next one starts at the first migration again and repeats operations without a check, such as a `dropCollection`. That is so after every stop today. The waiting adds one: a run that until now signed wrongly can stop instead. The error warns of it, and #31646 removes the cause. The coordinator has agreed that no release is cut between the two without need.
+- On `main`, a run that stops isn't recorded, so the next one starts at the first migration again and repeats operations without a check, such as a `dropCollection`. That is so after every stop today. The waiting adds one: a run that until now signed wrongly can stop instead. #31646 ends the repeating of finished migrations. Operations of the migration that was interrupted can still run again (TML-4578). The coordinator has agreed that no release is cut between the two without need.
 - Somebody created the index by hand, with the fields of its filter in another order: while it is unfinished, the run stops with a refusal instead of waiting. It never signs.
 
 ## Done when
