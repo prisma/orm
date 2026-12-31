@@ -9,5 +9,6 @@ Every command that checks the capabilities, because no command can upgrade a ser
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
 * [Errors](../../../design/subjects/errors.md)

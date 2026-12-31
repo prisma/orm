@@ -9,4 +9,5 @@ Every contract. One without the section `execution` has no execution hash, and n
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

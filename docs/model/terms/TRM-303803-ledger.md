@@ -1,0 +1,9 @@
+---
+type: Term
+title: "Ledger"
+description: "The ledger is the log in a database of what has changed it and when."
+---
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

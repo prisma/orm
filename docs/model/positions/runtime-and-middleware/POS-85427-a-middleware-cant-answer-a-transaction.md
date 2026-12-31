@@ -9,4 +9,5 @@ Every transaction, because its statements would then run outside of any transact
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

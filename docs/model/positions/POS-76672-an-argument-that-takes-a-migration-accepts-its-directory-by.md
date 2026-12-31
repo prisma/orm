@@ -6,3 +6,7 @@ description: "An argument that takes a migration accepts its directory by name o
 # Scope
 
 Every command, such as `migration show` and `migration check`
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

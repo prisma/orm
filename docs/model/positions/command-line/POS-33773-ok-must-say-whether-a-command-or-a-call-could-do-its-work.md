@@ -9,6 +9,7 @@ The JSON document of every command, and the results of the control client. If a 
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Command line](../../../design/subjects/command-line.md)
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
 * [Errors](../../../design/subjects/errors.md)

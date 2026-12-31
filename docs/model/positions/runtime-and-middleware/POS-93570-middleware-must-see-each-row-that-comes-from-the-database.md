@@ -9,4 +9,5 @@ Every query that is run for its rows, on every database. The hook is `onRow`
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

@@ -9,4 +9,5 @@ SQL databases, also for the savepoint of a write of the ORM client. The statemen
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

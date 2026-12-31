@@ -9,5 +9,6 @@ Every query in the ORM client, on every database
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Queries](../../../design/subjects/queries.md)
 * [Queries on MongoDB](../../../design/subjects/queries/mongodb.md)

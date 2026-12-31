@@ -6,3 +6,7 @@ description: "The oldest supported version should at first be the latest stable 
 # Scope
 
 Node.js, Bun, TypeScript and the databases, when we begin to support one. ADR 222 names the exceptions, such as the long-term support lines of MySQL and MariaDB
+
+# Presented in
+
+* [Purpose](../../design/purpose.md)

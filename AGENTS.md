@@ -14,16 +14,15 @@ Welcome. This is a contract‑first, agent‑friendly data layer.
 
 **Before you design, build, review or debug something, read the page of its [subject](docs/README.md#contents).** Its principles also decide what no rule mentions. **Then search for decisions:**
 
-1. `recall search 'transaction' 'commit' 'savepoint'`: name every word that could be used, because it finds only what you type. Each line is a decision or a principle, an *Entry*, and its cases. Read them all: one for "every database" also applies to MongoDB. The last ones, with `note: related`, say why the others hold.
+1. `recall search 'transaction' 'commit' 'savepoint'`: name every word that could be used. Each line is an *Entry*, such as a decision, and its cases. Read them all: one for "every database" also applies to MongoDB.
 2. If the first line says `not in the model:`, also read the pages named last that concern your task.
-3. If your plan would change what an Entry states, `recall downstream <ID>` shows what depends on it.
-4. If nothing applies, decide from the principles, and say so.
+3. If nothing applies, decide from the principles, and say so.
 
-**If your task conflicts with a decision, stop and tell your user.** To review a pull request, search on `main`.
+**If your task conflicts with a decision, stop and tell your user.** `recall downstream <ID>` shows what depends on it. To review a pull request, search on `main`.
 
 If `recall` is missing: `uv tool install prisma-recall==0.11.0`. If that fails, search `docs/` as text, and say so.
 
-**Before you change a page in `docs/` or record a decision,** read [how to do it](docs/onboarding/Knowledge-Base.md). A new binding page, such as an ADR, needs an Entry for each decision.
+**Before you change a page in `docs/` or record a decision,** read [how to do it](docs/onboarding/Knowledge-Base.md).
 
 ## Project Overview
 

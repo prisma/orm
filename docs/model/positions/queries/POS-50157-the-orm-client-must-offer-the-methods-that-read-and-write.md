@@ -9,4 +9,5 @@ Every model, on SQL databases, also a variant. On MongoDB, a variant has no coll
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Queries](../../../design/subjects/queries.md)

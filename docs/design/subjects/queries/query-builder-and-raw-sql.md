@@ -12,7 +12,7 @@ x-belongs-to: /design/subjects/queries.md
 
 With the query builder and with raw SQL, you write one SQL statement yourself, and Prisma ORM adds none.[^POS-46643] There is one thing that the builder adds to a statement: values for fields that the client fills in, such as an `id` with `@onCreate`, if you have left them out ([Types and values](../types-and-values.md)).
 
-[^POS-46643]: **POS-46643.** A query in the query builder, or a raw query, must be exactly one plan. *Scope:* Every query in the query builder and every raw query, on every database. Work that needs several statements is written as several plans. Only a call of the ORM client can run several. *Explained in:* [Queries](../queries.md), [Queries: Queries](../queries.md#queries)
+[^POS-46643]: **POS-46643.** A query in the query builder, or a raw query, must be exactly one plan. *Scope:* Every query in the query builder and every raw query, on every database. Work that needs several statements is written as several plans. Only a call of the ORM client can run several. *Explained in:* [Glossary](../../glossary.md#query-builder), [Queries](../queries.md), [Queries: Queries](../queries.md#queries)
 
 The two differ in what Prisma ORM knows. The query builder has the tables and columns of the contract, and so it knows the type of each result.[^POS-75071] In raw SQL, you declare it.[^POS-75071] This page first says what follows from this for joins, aggregates and nested selections in the builder, and how a read locks its rows. Then it turns to raw SQL: how you declare a result, how the two are combined, and which text the database receives. The examples use the tables `users` and `posts` from [Queries](../queries.md).
 

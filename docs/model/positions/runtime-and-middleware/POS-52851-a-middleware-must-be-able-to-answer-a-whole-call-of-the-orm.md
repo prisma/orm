@@ -9,4 +9,5 @@ The ORM client on SQL databases, with the hook `intercept.onActivity`. On MongoD
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

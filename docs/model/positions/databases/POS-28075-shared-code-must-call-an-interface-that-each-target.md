@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Shared code must call an interface that each target implements, and never ask which database it is working with."
+x-serves: [PRI-831913]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ The framework and the families. Asking the adapter for the name of its database,
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Databases](../../../design/subjects/databases.md)

@@ -9,4 +9,5 @@ The application's contract space, on every target. The contract space of an exte
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)

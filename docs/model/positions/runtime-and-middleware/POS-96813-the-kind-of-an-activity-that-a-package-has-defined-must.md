@@ -9,4 +9,5 @@ Every activity. The kinds of the runtime are `statement` and `transaction` so fa
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

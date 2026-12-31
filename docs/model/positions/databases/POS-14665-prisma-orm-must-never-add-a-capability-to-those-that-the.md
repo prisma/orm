@@ -9,5 +9,6 @@ Every contract. So every key in a message can be found in the author's own sourc
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)

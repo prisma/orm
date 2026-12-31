@@ -9,5 +9,6 @@ Every query on SQL databases, and on MongoDB the ORM client, the parameters of p
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Types and values](../../../design/subjects/types-and-values.md)

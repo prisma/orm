@@ -9,4 +9,5 @@ Every write of the ORM client that returns records, on SQL databases. After a cr
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [The ORM client](../../../design/subjects/queries/orm-client.md)

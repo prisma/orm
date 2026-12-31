@@ -56,7 +56,7 @@ Prisma 8 never gets a built-in router that sends reads to *replicas*, copies of 
 
 `postgresServerless({ contract })` creates a client that holds no connection, because a connection that is kept beyond a request fails on serverless platforms.[^POS-56561] Such platforms, for example Cloudflare Workers, AWS Lambda and Vercel functions, run code for each request, and may discard a running instance between two requests. A connection that is kept there fails in four ways: it goes stale unnoticed, requests that run at the same time share it, nobody closes it, and Cloudflare forbids its use in another request.
 
-[^POS-56561]: **POS-56561.** The serverless client must hold no database connection itself, and each request that sends a query must open its own. *Scope:* PostgreSQL, with `postgresServerless`, for platforms that run code for each request, such as Cloudflare Workers.
+[^POS-56561]: **POS-56561.** The serverless client must hold no database connection itself, and each request that sends a query must open its own. *Scope:* PostgreSQL, with `postgresServerless`, for platforms that run code for each request, such as Cloudflare Workers. *Explained in:* [Glossary](../../glossary.md#client)
 
 Each request opens a connection, and closes it when it ends:[^POS-58723]
 
@@ -76,7 +76,7 @@ export default {
 
 `db` has here everything that a client has, except `connect`.[^POS-90064] So code that was written for one also works with the other. `await using` shows, at the place where the connection is opened, how long it lives.
 
-[^POS-90064]: **POS-90064.** A connection of the serverless client must have everything that the client made by `postgres()` has, except `connect`. *Scope:* PostgreSQL. Code that was written for `db` of the one then also works with the other, if it sends every query in a transaction through `tx`, ends a loop over rows before the next query if `cursor` is set, and awaits every query before the connection is closed. A function for both types its parameter as `PostgresServerlessConnection<Contract>`, because `PostgresClient<Contract>` refuses a connection.
+[^POS-90064]: **POS-90064.** A connection of the serverless client must have everything that the client made by `postgres()` has, except `connect`. *Scope:* PostgreSQL. Code that was written for `db` of the one then also works with the other, if it sends every query in a transaction through `tx`, ends a loop over rows before the next query if `cursor` is set, and awaits every query before the connection is closed. A function for both types its parameter as `PostgresServerlessConnection<Contract>`, because `PostgresClient<Contract>` refuses a connection. *Explained in:* [Glossary](../../glossary.md#client)
 
 This `connect` opens the connection to the database before it returns.[^POS-95993] If the database can't be reached, the request learns it here, and not in the middle of its first query. The price is that a request which needs no query should be answered before.[^POS-63999]
 
@@ -137,8 +137,8 @@ A client without the option `log` writes errors, warnings and information to the
 - A middleware has failed at a moment when the query could no longer fail.[^POS-97150]
 - `db.close()` is waiting for something that somebody has started and never ended.[^POS-37272]
 
-[^POS-61587]: **POS-61587.** The client must check the capabilities of its connection against the contract: if one is missing, creating the client is a type error, and at run time it logs a warning. *Scope:* Keys that begin with `conn.`, on SQL databases, when the client is first used. The type error needs TypeScript to know the type of the contract. The application can turn the warning off with `verifyContractSignature: false`. *Explained in:* [Databases](../databases.md#the-contract-lists-the-capabilities-that-your-application-requires), [Capabilities](../databases/capabilities.md#the-commands-refuse-a-missing-capability-and-the-client-only-warns)
-[^POS-97150]: **POS-97150.** If a middleware throws in `activityFinalized`, its error must only be logged. *Scope:* Every activity on every database, because a caller who got an error now might repeat a write that is already stored. *Explained in:* [Writing a middleware](writing-middleware.md), [Writing a middleware: An error in a hook usually reaches the caller](writing-middleware.md#an-error-in-a-hook-usually-reaches-the-caller)
+[^POS-61587]: **POS-61587.** The client must check the capabilities of its connection against the contract: if one is missing, creating the client is a type error, and at run time it logs a warning. *Scope:* Keys that begin with `conn.`, on SQL databases, when the client is first used. The type error needs TypeScript to know the type of the contract. The application can turn the warning off with `verifyContractSignature: false`. *Explained in:* [Glossary](../../glossary.md#capability), [Databases](../databases.md#the-contract-lists-the-capabilities-that-your-application-requires), [Capabilities](../databases/capabilities.md#the-commands-refuse-a-missing-capability-and-the-client-only-warns)
+[^POS-97150]: **POS-97150.** If a middleware throws in `activityFinalized`, its error must only be logged. *Scope:* Every activity on every database, because a caller who got an error now might repeat a write that is already stored. *Explained in:* [Glossary](../../glossary.md#lifecycle-event), [Writing a middleware](writing-middleware.md), [Writing a middleware: An error in a hook usually reaches the caller](writing-middleware.md#an-error-in-a-hook-usually-reaches-the-caller)
 [^POS-37272]: **POS-37272.** If `db.close()` is waiting only for transactions or activities that somebody has started and not ended, the client must log a warning. *Scope:* Every client on a SQL database, once for each close.
 
 Messages at debug level are left out, because at least one comes with every statement.[^POS-11107] Each message is an object with fields, such as a code, and not only a line of text.[^POS-33995]
@@ -178,7 +178,7 @@ On a connection of a serverless client, a forgotten `await` can therefore stay h
 
 **Only the client closes its runtime.** `db.runtime()` gives other code the runtime, to run queries on it. Its type has no method to close it.[^POS-84300]
 
-[^POS-84300]: **POS-84300.** The runtime that `db.runtime()` returns must have no method in its type to close it, because only the client closes it. *Scope:* Every client on a SQL database. On MongoDB, the runtime has such a method.
+[^POS-84300]: **POS-84300.** The runtime that `db.runtime()` returns must have no method in its type to close it, because only the client closes it. *Scope:* Every client on a SQL database. On MongoDB, the runtime has such a method. *Explained in:* [Glossary](../../glossary.md#runtime-types-sql)
 
 A closed client can't be opened again.[^POS-86417] The application creates a new one.
 

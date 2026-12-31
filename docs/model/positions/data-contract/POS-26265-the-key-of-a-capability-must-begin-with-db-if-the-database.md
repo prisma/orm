@@ -9,6 +9,7 @@ Every capability that Prisma ORM publishes. A contract may contain a key with an
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)

@@ -9,5 +9,6 @@ Every query in the ORM client and the query builder on PostgreSQL, such as `db.s
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Plans, and new ways to write a query](../../../design/subjects/queries/plans.md)

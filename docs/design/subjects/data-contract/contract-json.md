@@ -39,7 +39,7 @@ The models are in `domain`, what the database must have for them is in `storage`
 | `meta`, `_generated` | notes for tools and readers, which no hash covers |
 
 [^POS-96247]: **POS-96247.** The contract must name its family, such as `sql`, beside its target. *Scope:* Every contract.
-[^POS-68459]: **POS-68459.** The section `extensions` of `contract.json` must say which extensions the contract uses, and in which version. *Scope:* Every contract.
+[^POS-68459]: **POS-68459.** The section `extensions` of `contract.json` must say which extensions the contract uses, and in which version. *Scope:* Every contract. *Explained in:* [Glossary](../../glossary.md#extension)
 
 `roots` and `domain` together show which models the application has and how they are related.[^POS-48767] Nobody has to look at `storage` for this.[^POS-48767] What a value object or an enum type of PostgreSQL contains is found only in `storage`.[^POS-48767] `roots` and `domain` have the same structure for SQL and for MongoDB, so a tool can list the models of any application and follow their relations without knowing the database.[^POS-86568] What is particular to SQL or to MongoDB is only in `storage`, in the key `storage` of each model, which names its table and columns, or on MongoDB its collection and the stored name of each field, and in the names of the codecs of the fields, such as `pg/text@1`.[^POS-86568] If a model is stored inside another one, its key `storage` names no table or collection.
 
@@ -55,11 +55,11 @@ You find an entry by these four, its *address*, because the path in the file fol
 
 A relation, a foreign key or a field that holds a value object refers to its target by the address, and states the namespace also if it is the same one: `{ "namespace": "public", "model": "Order" }`.[^POS-38643] If this were a text, such as `public.Order`, every reader would have to take it apart, and no name could have a dot in it.[^POS-38643]
 
-[^POS-38643]: **POS-38643.** A relation, a foreign key, or a field that holds a value object must refer to its target by its address as an object, and always state the namespace, also if it is the same one. *Scope:* Every such reference in `contract.json`. The entries of `roots`, `variants` and `base` refer in the same way. It is never a text such as `public.Order`.
+[^POS-38643]: **POS-38643.** A relation, a foreign key, or a field that holds a value object must refer to its target by its address as an object, and always state the namespace, also if it is the same one. *Scope:* Every such reference in `contract.json`. The entries of `roots`, `variants` and `base` refer in the same way. It is never a text such as `public.Order`. *Explained in:* [Glossary](../../glossary.md#value-object)
 
 A *[namespace](../../glossary.md#namespace)* is a group of models and tables. On PostgreSQL it is a schema, and a contract can have several. On the other databases, a contract has only one. If the shop takes over a support system, for example, which keeps its own customers in the schema `support`, its model `Customer` can be in the contract beside the shop's.[^POS-18801] `support.Customer` and `public.Customer` are two models with two tables, because their addresses differ. If you name no namespace, `contract emit` writes the default of the *[target](../../glossary.md#target)*, the support of Prisma ORM for one database.[^POS-89320] For PostgreSQL, this is `public`.
 
-[^POS-18801]: **POS-18801.** Two models may have the same name if they are in different namespaces. *Scope:* Contracts for PostgreSQL, where a namespace is a schema. A contract for MySQL, MariaDB, SQLite or MongoDB has only one namespace.
+[^POS-18801]: **POS-18801.** Two models may have the same name if they are in different namespaces. *Scope:* Contracts for PostgreSQL, where a namespace is a schema. A contract for MySQL, MariaDB, SQLite or MongoDB has only one namespace. *Explained in:* [Glossary](../../glossary.md#namespace)
 [^POS-89320]: **POS-89320.** If the author names no namespace, `contract emit` must write the default namespace of the target into the contract. *Scope:* Every contract. For PostgreSQL, it is `public`.
 
 If you name a model without its namespace, for example in `--rename`, and several could be meant, Prisma ORM doesn't choose one, but reports an error ([ADR 223](../../../architecture%20docs/adrs/ADR%20223%20-%20Target-owned%20default%20namespace.md)).[^POS-97324] A Prisma schema has [a rule of its own](prisma-schema-language.md#a-prisma-schema-can-consist-of-several-files) for this.
@@ -92,7 +92,7 @@ A value object can contain others, and also itself, as an item of a menu contain
 
 A *relation* leads from a model to another one, such as from an order to its customer, and has a name on the model where it starts. It says how many records there can be on each side, and which fields connect the two models.[^POS-49494] A relation to a model that is stored inside the other names no such fields.[^POS-49494]
 
-[^POS-49494]: **POS-49494.** A relation must state its name on the model where it starts, how many records there can be on each side, and which fields connect the two models. *Scope:* Every relation. One to an owned model states no fields.
+[^POS-49494]: **POS-49494.** A relation must state its name on the model where it starts, how many records there can be on each side, and which fields connect the two models. *Scope:* Every relation. One to an owned model states no fields. *Explained in:* [Glossary](../../glossary.md#relation)
 
 The model whose table has the foreign key states it in full.[^POS-79428] `Order` does this with `@relation(fields: [customerId], references: [id])`. On `Customer`, the line `orders Order[]` is the *back-reference*, which gives the same connection a name from the other side. A back-reference is optional.[^POS-31231] If it is missing, the ORM client can't load the orders of a customer.[^POS-31231] The SQL query builder still can, because it joins any columns. Prisma ORM never adds a back-reference by itself: it would have to invent the name, and if a model had two foreign keys to `Customer`, both would get the same one ([ADR 319](../../../architecture%20docs/adrs/ADR%20319%20-%20Prisma%208%20never%20derives%20a%20back-reference.md)).[^POS-31231]
 
@@ -107,7 +107,7 @@ A foreign key can also say what the database does with an order if its customer 
 
 On a SQL database, a relation with many records on both sides goes through a table between the two.[^POS-92871] Products can have several tags, for example, and tags several products. You write a model for this table, too, such as `ProductTag`, with a foreign key to each side. From the schema of a Prisma 7 project, the model is made for you ([ADR 267](../../../architecture%20docs/adrs/ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md)).[^POS-92871]
 
-[^POS-92871]: **POS-92871.** A relation with many records on both sides must go through a table for which the author writes a model. *Scope:* Every such relation on a SQL database, with a foreign key to each side. If the source is the schema of a Prisma 7 project, the model is made from it.
+[^POS-92871]: **POS-92871.** A relation with many records on both sides must go through a table for which the author writes a model. *Scope:* Every such relation on a SQL database, with a foreign key to each side. If the source is the schema of a Prisma 7 project, the model is made from it. *Explained in:* [Glossary](../../glossary.md#relation)
 
 ## A table is named after its model unless you map it
 
@@ -132,20 +132,20 @@ A model is stored in exactly one of three ways:
 - **Inside the records of another model, its *[owner](../../glossary.md#owner)*.**[^POS-39298] On MongoDB, an application reaches the records of an owned model only through this owner.[^POS-92904]
 - **With its base, if it is a *[variant](../../glossary.md#variant)*.**[^POS-39298] What it adds is stored in the table of the base or in a second one.[^POS-39298] `roots` doesn't list a variant. The ORM client for SQL offers it all the same, as the collection of its base, narrowed to the variant.[^POS-18413]
 
-[^POS-39298]: **POS-39298.** Each model must be stored in one of three ways: in a table or collection of its own, inside the records of its owner, or, if it is a variant, with its base. *Scope:* Every model. A variant is stored in the table of its base, or what it adds in a second table.
-[^POS-18413]: **POS-18413.** The section `roots` must list the models at which a query can begin, the aggregate roots, and a variant is none. *Scope:* Every model with a table or collection of its own. The SQL ORM client also offers a variant, as the collection of its base narrowed to it.
+[^POS-39298]: **POS-39298.** Each model must be stored in one of three ways: in a table or collection of its own, inside the records of its owner, or, if it is a variant, with its base. *Scope:* Every model. A variant is stored in the table of its base, or what it adds in a second table. *Explained in:* [Glossary](../../glossary.md#model-entity)
+[^POS-18413]: **POS-18413.** The section `roots` must list the models at which a query can begin, the aggregate roots, and a variant is none. *Scope:* Every model with a table or collection of its own. The SQL ORM client also offers a variant, as the collection of its base narrowed to it. *Explained in:* [Glossary](../../glossary.md#aggregate-root)
 [^POS-92904]: **POS-92904.** An application must reach the records of an owned model only through their owner. *Scope:* Owned models on MongoDB, such as comments that are stored inside a post. *Explained in:* [MongoDB](../databases/mongodb.md#the-contract-says-which-data-is-embedded-and-which-is-referenced)
 
 So each fact about a record has one place in the database where it is kept.[^POS-28169] Otherwise two parts of an application could each change another copy, and nobody could rely on either. If you copy several fields into another model, for example to read them faster, this copy is a *[value object](../../glossary.md#value-object)*, and only a snapshot.[^POS-28169] A value object has no identity, no relations and no queries of its own.[^POS-62113]
 
 [^POS-28169]: **POS-28169.** Each fact about a record must have one place in the database where it is kept. *Scope:* Every model. If several fields are copied into another model, the copy is a value object and only a snapshot.
-[^POS-62113]: **POS-62113.** A value object must have no identity, no relations and no queries of its own. *Scope:* Every value object.
+[^POS-62113]: **POS-62113.** A value object must have no identity, no relations and no queries of its own. *Scope:* Every value object. *Explained in:* [Glossary](../../glossary.md#value-object)
 
 ## A model that is stored inside another names its `owner`
 
 An *owned model* is one that is stored inside another, and its own entry names the other as `owner`. If a shop on MongoDB keeps the items of an order inside the document of the order, for example, the model of an item has the entry `"owner": "Order"`, which always means the `Order` in the namespace of the item.[^POS-52373] In which field of the document the items are is a question of storage. So this is in the model `Order`, in its key `storage`, under `relations`.[^POS-52373] On SQL, a column takes the place of this field. The relation from the order to its items says nothing about storage.[^POS-52373]
 
-[^POS-52373]: **POS-52373.** A model that is stored inside another one must name that one as its `owner`, and the owner must say in its key `storage` where. *Scope:* Every owned model, on MongoDB in a field of the document, and on SQL databases in a column. The relation says nothing about storage.
+[^POS-52373]: **POS-52373.** A model that is stored inside another one must name that one as its `owner`, and the owner must say in its key `storage` where. *Scope:* Every owned model, on MongoDB in a field of the document, and on SQL databases in a column. The relation says nothing about storage. *Explained in:* [Glossary](../../glossary.md#owner)
 
 An item can in turn own other models. But a record must not have a second place where it is kept, so the contract refuses these:
 
@@ -153,7 +153,7 @@ An item can in turn own other models. But a record must not have a second place 
 - a model that is stored inside another one that isn't its owner; data that several models contain is a value object[^POS-30094]
 - a model that contains itself, directly or through others[^POS-25851]
 
-[^POS-59110]: **POS-59110.** A model that has an owner must not have a table or collection of its own. *Scope:* Every owned model, which can itself own others.
+[^POS-59110]: **POS-59110.** A model that has an owner must not have a table or collection of its own. *Scope:* Every owned model, which can itself own others. *Explained in:* [Glossary](../../glossary.md#owner)
 [^POS-30094]: **POS-30094.** A model must be stored only inside its owner, and data that several models contain must be a value object. *Scope:* Every model that is stored inside another one.
 [^POS-25851]: **POS-25851.** A model must not contain itself, directly or through others. *Scope:* Every owned model. A value object may.
 
@@ -161,7 +161,7 @@ An item can in turn own other models. But a record must not have a second place 
 
 A variant is a specialized form of another model, its base, and can add fields of its own. If the shop also stored its payments, for example, `Payment` could be the *base*, with the *variants* `CardPayment` and `BankTransfer`. The base names the field that tells them apart, the *discriminator*, and lists the variants by the values of this field.[^POS-76842] `CardPayment` names `Payment` as its base, and a reader finds the fields that all payments share there.[^POS-76842] On SQL, the values of the discriminator also stand in `storage`, because they are stored in every row.[^POS-77977] So a migration notices if one of them changes ([ADR 309](../../../architecture%20docs/adrs/ADR%20309%20-%20Value%20objects%20are%20storage%20entities%2C%20and%20a%20discriminator%20column%20names%20a%20value%20set.md)).[^POS-77977]
 
-[^POS-76842]: **POS-76842.** A variant must list only the fields that it adds and name its base, and the base must name the discriminator and list the variants by its values. *Scope:* Every model with variants.
+[^POS-76842]: **POS-76842.** A variant must list only the fields that it adds and name its base, and the base must name the discriminator and list the variants by its values. *Scope:* Every model with variants. *Explained in:* [Glossary](../../glossary.md#variant)
 [^POS-77977]: **POS-77977.** The values of a discriminator must also stand in `storage`, so that a migration notices if one of them changes. *Scope:* Every model with variants on a SQL database.
 
 If the variant and its base have the same table in the contract, they share it.[^POS-55771] If `CardPayment` has a table of its own, the ORM client joins the two. On MongoDB, variants always share the collection of their base.[^POS-12510]
@@ -171,7 +171,7 @@ If the variant and its base have the same table in the contract, they share it.[
 
 The contract speaks of a base and of variants, and not of inheritance.[^POS-48608] It only says how the data is related, and leaves open whether the application uses classes for it.
 
-[^POS-48608]: **POS-48608.** The contract must speak of a base and variants, and never of inheritance. *Scope:* Every contract. It leaves open whether the application uses classes.
+[^POS-48608]: **POS-48608.** The contract must speak of a base and variants, and never of inheritance. *Scope:* Every contract. It leaves open whether the application uses classes. *Explained in:* [Glossary: Base (Model)](../../glossary.md#base-model), [Glossary: Specialization / Generalization](../../glossary.md#specialization--generalization)
 
 If a variant shares the table of its base, a unique constraint on a field that only this variant has is refused on SQL, and so is an index without a condition.[^POS-66292] Such an index would also cover the rows of the other payments, and a unique one would then mean something wrong. The one exception is the index of a foreign key.[^POS-66292] You write the condition yourself, such as `` where: sql`type = 'card'` ``.[^POS-66292] MySQL and MariaDB have no indexes with a condition. There, you declare the field and its index on the base, or give the variant a table of its own.[^POS-66292] On MongoDB, Prisma ORM adds the condition ([ADR 173](../../../architecture%20docs/adrs/ADR%20173%20-%20Polymorphism%20via%20discriminator%20and%20variants.md)).[^POS-62067]
 
@@ -214,15 +214,15 @@ The foreign key then names what is left.[^POS-21912] None of this is done if the
 
 On a SQL database, `db verify` and `migration plan` recognize a primary key, a foreign key or a unique constraint by what it consists of, above all its columns, but an index by its name. This works because the name ends in a hash of what the index contains, as in `Order_customerId_idx_…`.[^POS-12536] An index with another condition thus has another name, and so do two versions of a check constraint. The reason is PostgreSQL: it rewrites the SQL text of a condition or a check when it stores it, so this text can't be compared with the one in the contract. What isn't such a text, the columns, the type, the options and whether the index is unique, is also compared.[^POS-12536]
 
-[^POS-12536]: **POS-12536.** `db verify` and `migration plan` must recognize an index or a check constraint by its name, which ends in a hash of its content. *Scope:* Indexes and check constraints on SQL databases. For an index, the columns, the type, the options and whether it is unique are compared, too. A name that the author has written with `map:` has no hash.
+[^POS-12536]: **POS-12536.** `db verify` and `migration plan` must recognize an index or a check constraint by its name, which ends in a hash of its content. *Scope:* Indexes and check constraints on SQL databases. For an index, the columns, the type, the options and whether it is unique are compared, too. A name that the author has written with `map:` has no hash. *Explained in:* [Glossary: Naming Mode](../../glossary.md#naming-mode), [Glossary: Wire Name](../../glossary.md#wire-name)
 
 If you have written an exact name with `map:`, as for an index that exists already, the name says nothing about the content. Then the text is compared as well ([ADR 243](../../../architecture%20docs/adrs/ADR%20243%20-%20Name-identified%20indexes%20and%20exact-name%20adoption.md), [ADR 244](../../../architecture%20docs/adrs/ADR%20244%20-%20Check%20constraints%20are%20opaque%20wire-named%20expressions.md)).[^POS-84519]
 
-[^POS-84519]: **POS-84519.** If the author has written the exact name of an index or a check with `map:`, `db verify` must also compare its SQL text. *Scope:* Indexes and check constraints on SQL databases, such as an index that exists already, because the name says nothing about the content.
+[^POS-84519]: **POS-84519.** If the author has written the exact name of an index or a check with `map:`, `db verify` must also compare its SQL text. *Scope:* Indexes and check constraints on SQL databases, such as an index that exists already, because the name says nothing about the content. *Explained in:* [Glossary](../../glossary.md#naming-mode)
 
 A primary key, a foreign key or a unique constraint has no such text, and is compared by what it consists of, above all its columns.[^POS-41263] The contract can record a name for it, but a database in which it is called something else satisfies the contract as well.[^POS-41263]
 
-[^POS-41263]: **POS-41263.** `db verify` must compare a primary key, a foreign key or a unique constraint by what it consists of, above all its columns, and not by its name. *Scope:* SQL databases. A database in which such a key has another name than in the contract satisfies the contract as well.
+[^POS-41263]: **POS-41263.** `db verify` must compare a primary key, a foreign key or a unique constraint by what it consists of, above all its columns, and not by its name. *Scope:* SQL databases. A database in which such a key has another name than in the contract satisfies the contract as well. *Explained in:* [Glossary](../../glossary.md#naming-mode)
 
 ## `contract.json` has a canonical form, so equal contracts have equal hashes
 
@@ -242,15 +242,15 @@ What an extension writes in the section `extensions` is in no hash.[^POS-91903] 
 
 No hash covers the family or the target.[^POS-62493] Prisma ORM only compares hashes within one project, which has only one target, or with those of its extensions. If a contract is used for the wrong database, a separate check refuses it.[^POS-93258]
 
-[^POS-62493]: **POS-62493.** Each hash of a contract must be computed from one section of the file: the storage hash of `storage`, the profile hash of the required capabilities, and the execution hash of `execution`. *Scope:* Every contract. One without the section `execution` has no execution hash, and nothing compares this hash. No hash covers anything else, such as `domain`, `meta`, `_generated`, `extensions`, `formatVersion`, the family or the target.
+[^POS-62493]: **POS-62493.** Each hash of a contract must be computed from one section of the file: the storage hash of `storage`, the profile hash of the required capabilities, and the execution hash of `execution`. *Scope:* Every contract. One without the section `execution` has no execution hash, and nothing compares this hash. No hash covers anything else, such as `domain`, `meta`, `_generated`, `extensions`, `formatVersion`, the family or the target. *Explained in:* [Glossary: Storage Hash](../../glossary.md#storage-hash), [Glossary: Execution Hash](../../glossary.md#execution-hash)
 [^POS-93258]: **POS-93258.** A client and every command must refuse a contract that names another target than their own. *Scope:* Every client, and every command for the contract of the application and those of its extensions. This says nothing about the snapshots of contracts in migrations. *Explained in:* [Databases](../databases.md#you-usually-import-one-package-such-as-prismaorm-mysql), [MySQL and MariaDB](../databases/mysql-and-mariadb.md#mariadb-is-a-separate-target-and-not-an-option-of-mysql)
 
 ## A capability's prefix says whether the database or the connection provides it
 
 The prefix of a capability says who has to provide it: `db.` means the database, and `conn.` the connection.[^POS-26265] So it is clear who can check it. The list is sorted and names each capability once.[^POS-48846] It never names a version of the database, only the capabilities that are needed.[^POS-62686] What a capability is, who declares it and what a missing one means is explained on [Capabilities](../databases/capabilities.md).
 
-[^POS-26265]: **POS-26265.** The key of a capability must begin with `db.` if the database has to provide it, and with `conn.` if the connection has to. *Scope:* Every capability that Prisma ORM publishes. A contract may contain a key with another beginning, and nothing checks it. *Explained in:* [Databases](../databases.md#the-contract-lists-the-capabilities-that-your-application-requires), [Capabilities](../databases/capabilities.md#the-commands-refuse-a-missing-capability-and-the-client-only-warns)
-[^POS-48846]: **POS-48846.** The list of capabilities in `contract.json` must be sorted and name each capability once. *Scope:* Every contract.
+[^POS-26265]: **POS-26265.** The key of a capability must begin with `db.` if the database has to provide it, and with `conn.` if the connection has to. *Scope:* Every capability that Prisma ORM publishes. A contract may contain a key with another beginning, and nothing checks it. *Explained in:* [Glossary](../../glossary.md#capability), [Databases](../databases.md#the-contract-lists-the-capabilities-that-your-application-requires), [Capabilities](../databases/capabilities.md#the-commands-refuse-a-missing-capability-and-the-client-only-warns)
+[^POS-48846]: **POS-48846.** The list of capabilities in `contract.json` must be sorted and name each capability once. *Scope:* Every contract. *Explained in:* [Glossary](../../glossary.md#capability)
 [^POS-62686]: **POS-62686.** `contract.json` must contain the single keys of the capabilities, and no version of a database. *Scope:* Every contract. A supplied list such as `postgres18` is written out as its keys. *Explained in:* [Capabilities](../databases/capabilities.md#you-choose-the-required-capabilities-usually-as-a-supplied-list)
 
 ## `migration plan` can still read contracts that break a newer rule
@@ -271,4 +271,4 @@ A client for a SQL database is stricter. A contract that an application gives to
 
 A contract that is read back is the same as the one that was written, and gives the same hashes.[^POS-21192] So Prisma ORM can compute a hash again and compare it with the one that is stored.[^POS-21192] If somebody has changed `storage` or the list of capabilities by hand, it no longer matches. A change to the models in `domain` doesn't show in this way, because no hash covers them. It shows in CI, which emits the contract again.
 
-[^POS-21192]: **POS-21192.** A contract that is read back must be the same as the one that was written, and give the same hashes. *Scope:* Every contract, so that Prisma ORM can compute a hash again and compare it with the stored one. *Explained in:* [Emitting the contract](emitting.md#emitting-the-contract)
+[^POS-21192]: **POS-21192.** A contract that is read back must be the same as the one that was written, and give the same hashes. *Scope:* Every contract, so that Prisma ORM can compute a hash again and compare it with the stored one. *Explained in:* [Glossary](../../glossary.md#contract-ir), [Emitting the contract](emitting.md#emitting-the-contract)

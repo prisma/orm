@@ -9,4 +9,5 @@ For example `ObjectId`. A few have no such export yet, such as `Pool` and `Clien
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)

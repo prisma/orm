@@ -9,4 +9,5 @@ Every target. An application may give the driver a pool or a client of the datab
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Databases](../../../design/subjects/databases.md)

@@ -9,4 +9,5 @@ Every owned model, which can itself own others
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

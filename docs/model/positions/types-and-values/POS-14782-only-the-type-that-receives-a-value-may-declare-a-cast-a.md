@@ -9,5 +9,6 @@ Every data type, also those of extensions. A cast is applied to values that are 
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Types and values](../../../design/subjects/types-and-values.md)
 * [How a default is written and stored](../../../design/subjects/types-and-values/values-in-the-contract.md)

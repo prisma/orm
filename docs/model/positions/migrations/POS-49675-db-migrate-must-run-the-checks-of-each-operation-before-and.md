@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`db migrate` must run the checks of each operation before and after it, and compare the schema with the last `to`-contract after the operations."
+x-serves: [PRI-139094, PRI-245748]
 ---
 
 # Scope
@@ -9,5 +10,6 @@ Every migration on every target. An operation whose postchecks all pass beforeha
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [ADR 364: Prisma ORM does not use a shadow database](../../../architecture%20docs/adrs/ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)

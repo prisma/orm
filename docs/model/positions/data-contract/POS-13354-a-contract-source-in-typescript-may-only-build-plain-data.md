@@ -9,4 +9,5 @@ Every such source. Functions, dates and instances of classes are no plain data. 
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Emitting the contract](../../../design/subjects/data-contract/emitting.md)

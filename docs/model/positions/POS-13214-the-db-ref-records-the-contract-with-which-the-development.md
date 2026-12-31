@@ -6,3 +6,7 @@ description: "The `db` ref records the contract with which the development datab
 # Scope
 
 Every project that has a `db` ref. On an empty migration graph, `migration new` refuses to start there
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

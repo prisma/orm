@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "TypeScript must check every name in a query against the contract."
+x-serves: [PRI-245748]
 ---
 
 # Scope
@@ -9,5 +10,6 @@ Queries in the ORM client and the query builder on SQL databases. In raw SQL, a 
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Errors](../../../design/subjects/errors.md)
 * [Queries](../../../design/subjects/queries.md)

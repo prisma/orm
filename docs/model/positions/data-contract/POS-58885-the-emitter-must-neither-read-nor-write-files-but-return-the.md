@@ -9,4 +9,5 @@ Every call of the emitter. The command line writes them to the disk
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Emitting the contract](../../../design/subjects/data-contract/emitting.md)

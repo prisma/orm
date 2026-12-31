@@ -9,6 +9,7 @@ Every command with `--json`. A command whose job is a check reports there what i
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Command line](../../../design/subjects/command-line.md)
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
 * [Errors](../../../design/subjects/errors.md)

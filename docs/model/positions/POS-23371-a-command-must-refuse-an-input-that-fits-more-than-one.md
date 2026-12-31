@@ -6,3 +6,7 @@ description: "A command must refuse an input that fits more than one contract or
 # Scope
 
 Every argument that takes a contract or a migration
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

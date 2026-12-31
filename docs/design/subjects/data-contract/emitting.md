@@ -25,7 +25,7 @@ Emitting takes four steps. Until the last one, the contract exists only in memor
 
 Nothing is lost when a contract is written and read back, so the same hashes have to come out in the last check.[^POS-21192]
 
-[^POS-21192]: **POS-21192.** A contract that is read back must be the same as the one that was written, and give the same hashes. *Scope:* Every contract, so that Prisma ORM can compute a hash again and compare it with the stored one. *Explained in:* [The contents of contract.json](contract-json.md#migration-plan-can-still-read-contracts-that-break-a-newer-rule)
+[^POS-21192]: **POS-21192.** A contract that is read back must be the same as the one that was written, and give the same hashes. *Scope:* Every contract, so that Prisma ORM can compute a hash again and compare it with the stored one. *Explained in:* [Glossary](../../glossary.md#contract-ir), [The contents of contract.json](contract-json.md#migration-plan-can-still-read-contracts-that-break-a-newer-rule)
 
 This page explains the steps, for whoever wants to use one of them alone, or to support another language for the contract source. If you have a database already and ask where a contract source for it comes from, begin with [the last section](#you-can-start-from-an-existing-database-or-an-earlier-prisma-schema).
 
@@ -57,7 +57,7 @@ Reading the contract source, checking the contract, computing the hashes and wri
 
 The *emitter*, the part that makes the two files, neither reads nor writes any.[^POS-58885] It returns their texts, and its caller decides what happens with them: the command line writes them to the disk, and a test compares them.[^POS-58885] This keeps the core deterministic and easy to test.
 
-[^POS-58885]: **POS-58885.** The emitter must neither read nor write files, but return the texts of the two files to its caller. *Scope:* Every call of the emitter. The command line writes them to the disk.
+[^POS-58885]: **POS-58885.** The emitter must neither read nor write files, but return the texts of the two files to its caller. *Scope:* Every call of the emitter. The command line writes them to the disk. *Explained in:* [Glossary](../../glossary.md#emission)
 
 Emitting only prepares the files, and other parts of Prisma ORM use them. It plans no migration and translates no query.[^POS-34191] It doesn't check whether a database or a connection provides the required capabilities, and it enforces no policy, such as one against data loss.[^POS-34191]
 
@@ -76,7 +76,7 @@ If the contract has a mistake, `contract emit` writes no file.[^POS-16031] The s
 [^POS-16031]: **POS-16031.** `contract emit` must write no file if the contract has a mistake. *Scope:* Every contract.
 [^POS-10519]: **POS-10519.** The same mistake in a contract must always give the same message, which says what can be done. *Scope:* Every error of `contract emit`.
 [^POS-35112]: **POS-35112.** An error of `contract emit` or of the editor must name the place in the source. *Scope:* Every mistake whose place is known: the line in the Prisma schema, or the call in TypeScript. *Explained in:* [Prisma Schema Language](prisma-schema-language.md#the-editor-reports-the-same-mistakes-as-contract-emit), [The fields of an error](../errors/fields.md#only-code-and-message-are-always-there)
-[^POS-97115]: **POS-97115.** `contract.json` must not say in which language or where its source was written, so that no other part of Prisma ORM has to know it. *Scope:* Every contract. Neither a path nor a line number gets into it, and support for a further language can be added without a change to the other parts. *Explained in:* [The fields of an error](../errors/fields.md#only-code-and-message-are-always-there)
+[^POS-97115]: **POS-97115.** `contract.json` must not say in which language or where its source was written, so that no other part of Prisma ORM has to know it. *Scope:* Every contract. Neither a path nor a line number gets into it, and support for a further language can be added without a change to the other parts. *Explained in:* [Glossary](../../glossary.md#contract-ir), [The fields of an error](../errors/fields.md#only-code-and-message-are-always-there)
 
 ## TypeScript computes the types of most fields from `contract.d.ts`
 
@@ -101,8 +101,8 @@ Your application itself connects the types with `contract.json`, with `contractF
 
 A TypeScript contract source builds the contract from values that JSON can hold.[^POS-84006] Functions, dates and instances of classes are not among them, and neither is anything that depends on the environment, the time or chance.[^POS-13354] Once the contract is built, nobody changes it.[^POS-13354] Otherwise, the same contract source could give one contract on the machine of its author and another in CI ([ADR 096](../../../architecture%20docs/adrs/ADR%20096%20-%20TS-authored%20contract%20parity%20%26%20purity%20rules.md)).
 
-[^POS-84006]: **POS-84006.** A contract must contain only data and no executable logic. *Scope:* Every contract. *Explained in:* [Migrations](../migrations.md#a-contract-lists-what-the-database-must-have), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client), [Generated values](../types-and-values/generated-values.md#the-client-doesnt-start-if-a-generator-is-missing)
-[^POS-13354]: **POS-13354.** A contract source in TypeScript may only build plain data, and nothing in it may depend on the time, chance or the environment. *Scope:* Every such source. Functions, dates and instances of classes are no plain data. Once the contract is built, nobody changes it.
+[^POS-84006]: **POS-84006.** A contract must contain only data and no executable logic. *Scope:* Every contract. *Explained in:* [Principles](../../principles.md#contract-first-a-contract-binds-application-and-database-and-prisma-orm-enforces-it), [Migrations](../migrations.md#a-contract-lists-what-the-database-must-have), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client), [Generated values](../types-and-values/generated-values.md#the-client-doesnt-start-if-a-generator-is-missing)
+[^POS-13354]: **POS-13354.** A contract source in TypeScript may only build plain data, and nothing in it may depend on the time, chance or the environment. *Scope:* Every such source. Functions, dates and instances of classes are no plain data. Once the contract is built, nobody changes it. *Explained in:* [Principles](../../principles.md#contract-first-a-contract-binds-application-and-database-and-prisma-orm-enforces-it)
 
 CI must treat a TypeScript contract source as untrusted input, because the code has to be run to emit the contract.[^POS-65796] So if you set up CI, you have to run the contract source in a sandbox, with fixed versions of the tools ([ADR 100](../../../architecture%20docs/adrs/ADR%20100%20-%20CI%20contract%20emission%20trust%20model.md)):[^POS-65796]
 
@@ -162,7 +162,7 @@ Not everything can be read from a database. The check constraints of enums and v
 
 **From the Prisma 7 schema.** A project on PostgreSQL that still runs Prisma 7 can name its present `schema.prisma` in the config of Prisma 8.[^POS-92082] This is meant for the transition. It is offered as long as Prisma 7 is supported ([Versions and support](../../../oss/versioning.md#supported-versions)).[^POS-92082] When the project stops running Prisma 7, it converts its schema to the language of Prisma 8.[^POS-92082] On MongoDB, all of this is true of the schema of a project that still runs Prisma 6.[^POS-92082]
 
-[^POS-92082]: **POS-92082.** A project that still runs Prisma 7 must be able to name its `schema.prisma` as the source of its contract for Prisma 8, as long as Prisma 7 is supported. *Scope:* Projects on PostgreSQL, for the transition only. On MongoDB, the same applies to the schema of a Prisma 6 project. When the project stops running Prisma 7, it converts its schema.
+[^POS-92082]: **POS-92082.** A project that still runs Prisma 7 must be able to name its `schema.prisma` as the source of its contract for Prisma 8, as long as Prisma 7 is supported. *Scope:* Projects on PostgreSQL, for the transition only. On MongoDB, the same applies to the schema of a Prisma 6 project. When the project stops running Prisma 7, it converts its schema. *Explained in:* [Glossary](../../glossary.md#contract-provider), [Purpose](../../purpose.md#who-it-is-for)
 
 Until then, Prisma 7, or Prisma 6 on MongoDB, goes on changing the database, and Prisma 8 works with it as it is. During this time, the schema of the earlier Prisma version is the only description of the database that is always up to date. So Prisma 8 reads this one, and the project has no second one to keep in step.
 

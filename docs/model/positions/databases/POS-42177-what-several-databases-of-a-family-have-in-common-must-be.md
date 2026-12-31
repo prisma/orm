@@ -9,5 +9,6 @@ Every family. For the SQL family, this is what follows from tables and SQL: how 
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Where the code of Prisma ORM is](../../../design/subjects/packages-and-layering/where-the-code-stands.md)

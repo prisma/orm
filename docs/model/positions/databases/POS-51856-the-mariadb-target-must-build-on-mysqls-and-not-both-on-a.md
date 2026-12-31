@@ -9,4 +9,5 @@ MySQL and MariaDB, because MariaDB then shares whatever it doesn't replace
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [MySQL and MariaDB](../../../design/subjects/databases/mysql-and-mariadb.md)

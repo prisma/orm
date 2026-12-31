@@ -9,4 +9,5 @@ Every value object, because the names of its fields are stored in every row or d
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Enums, lists and structured data](../../../design/subjects/types-and-values/enums-and-structured-data.md)

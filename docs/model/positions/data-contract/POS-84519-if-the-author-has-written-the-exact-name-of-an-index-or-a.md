@@ -9,4 +9,5 @@ Indexes and check constraints on SQL databases, such as an index that exists alr
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

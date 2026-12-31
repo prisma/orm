@@ -9,4 +9,5 @@ Every such relation on a SQL database, with a foreign key to each side. If the s
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

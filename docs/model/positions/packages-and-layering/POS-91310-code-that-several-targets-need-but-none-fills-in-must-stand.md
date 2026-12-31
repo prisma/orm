@@ -9,4 +9,5 @@ Also code that only targets of one family use so far, if it isn't tied to this f
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Where the code of Prisma ORM is](../../../design/subjects/packages-and-layering/where-the-code-stands.md)

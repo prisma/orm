@@ -9,4 +9,5 @@ Every query in the ORM client, on every database. Terminal methods are those tha
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Queries](../../../design/subjects/queries.md)

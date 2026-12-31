@@ -9,4 +9,5 @@ Every application, for the code that exchanges values with it. Prisma Composer l
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [What a published package contains](../../../design/subjects/packages-and-layering/published-packages.md)

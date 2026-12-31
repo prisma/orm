@@ -6,3 +6,7 @@ description: "The project must decide whether the contracts of its migrations ar
 # Scope
 
 Every target that can store them
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

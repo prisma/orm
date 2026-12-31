@@ -9,4 +9,5 @@ Target descriptors, adapters and drivers. The function `create()` makes the inst
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)

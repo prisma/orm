@@ -6,3 +6,7 @@ description: "`contract emit` must write the contract to `contract.json` and its
 # Scope
 
 Every contract
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

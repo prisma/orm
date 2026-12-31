@@ -9,4 +9,5 @@ Every activity on every database. The exception is `beforeCompile` when it runs 
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

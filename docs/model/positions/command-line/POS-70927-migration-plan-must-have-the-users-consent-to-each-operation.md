@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`migration plan` must have the user's consent to each operation that loses data before it writes a migration."
+x-serves: [PRI-139094, PRI-318604]
 ---
 
 # Scope
@@ -9,6 +10,7 @@ The application's contract space, on every target. Consent is an answer at the p
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Command line](../../../design/subjects/command-line.md)
 * [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
 * [Migrations](../../../design/subjects/migrations.md)

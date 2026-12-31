@@ -9,5 +9,6 @@ Every raw statement on SQL databases. What Prisma ORM knows about its result is 
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Queries](../../../design/subjects/queries.md)
 * [Plans, and new ways to write a query](../../../design/subjects/queries/plans.md)

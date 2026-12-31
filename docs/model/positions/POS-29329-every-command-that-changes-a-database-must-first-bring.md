@@ -6,3 +6,7 @@ description: "Every command that changes a database must first bring Prisma's ow
 # Scope
 
 `db init`, `db update`, `db migrate` and `db sign`, on every target, also if the command then refuses. A dry run changes nothing
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

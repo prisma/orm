@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A warning must advise only what its reader can do."
+x-serves: [PRI-814297]
 ---
 
 # Scope

@@ -6,3 +6,7 @@ description: "If only the list of capabilities that a contract requires has chan
 # Scope
 
 Every SQL database whose change policy permits `reconcile`, after a check that it provides the capabilities
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

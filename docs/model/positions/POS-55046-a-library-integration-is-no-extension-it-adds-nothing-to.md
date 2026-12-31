@@ -1,5 +1,6 @@
 ---
 type: Position
+status: deprecated
 description: "A library integration is no extension: it adds nothing to Prisma ORM and uses only what is there."
 ---
 

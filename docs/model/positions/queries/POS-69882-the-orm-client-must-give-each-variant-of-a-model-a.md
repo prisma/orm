@@ -9,4 +9,5 @@ Every variant on SQL databases. `db.orm.public.Task.variant('bug')` gives the sa
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The ORM client](../../../design/subjects/queries/orm-client.md)

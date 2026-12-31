@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Under the level `with-consent`, `db update` must have the user's consent to each operation that the setting covers before it runs anything."
+x-serves: [PRI-139094]
 ---
 
 # Scope
@@ -9,6 +10,8 @@ The settings `dataLoss` and `accessWidening`, in every contract space, on every 
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
+* [Glossary](../../../design/glossary.md)
 * [Command line](../../../design/subjects/command-line.md)
 * [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
 * [Migrations](../../../design/subjects/migrations.md)

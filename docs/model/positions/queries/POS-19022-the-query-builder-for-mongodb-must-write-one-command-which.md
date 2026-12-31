@@ -9,5 +9,6 @@ Every query in the query builder for MongoDB, which is called `db.query`. A read
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Queries](../../../design/subjects/queries.md)
 * [Queries on MongoDB](../../../design/subjects/queries/mongodb.md)

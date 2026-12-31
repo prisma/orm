@@ -9,4 +9,5 @@ Every statement on every database, with `intercept.onQuery` and `intercept.onExe
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

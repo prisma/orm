@@ -6,3 +6,7 @@ description: "An extension that needs tables in the database must bring a contra
 # Scope
 
 Extensions whose package installs something in the database. If a service creates the tables, as Supabase does, the extension brings a contract without migrations. An extension that creates nothing has no contract
+
+# Presented in
+
+* [Principles](../../design/principles.md)

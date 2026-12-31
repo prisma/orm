@@ -6,3 +6,7 @@ description: "A ref must name its contract by the storage hash only, and contain
 # Scope
 
 Every ref file, in every contract space
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

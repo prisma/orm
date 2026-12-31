@@ -9,4 +9,5 @@ Every state that should be impossible. Nobody is meant to handle this error
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Errors](../../../design/subjects/errors.md)

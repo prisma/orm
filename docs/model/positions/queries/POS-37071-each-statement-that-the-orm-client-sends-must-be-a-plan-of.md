@@ -9,4 +9,5 @@ Every call of the ORM client, also one that takes several statements
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Queries](../../../design/subjects/queries.md)

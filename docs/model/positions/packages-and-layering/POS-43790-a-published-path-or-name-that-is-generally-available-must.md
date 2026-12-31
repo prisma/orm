@@ -9,4 +9,5 @@ Every published package that is Generally Available. Names may be added at any t
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [What a published package contains](../../../design/subjects/packages-and-layering/published-packages.md)

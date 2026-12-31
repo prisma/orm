@@ -9,4 +9,5 @@ Every contract space, on every target. If there is no such path, the command ref
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)

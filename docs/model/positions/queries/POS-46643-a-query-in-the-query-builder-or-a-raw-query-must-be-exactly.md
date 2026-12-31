@@ -9,5 +9,6 @@ Every query in the query builder and every raw query, on every database. Work th
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Queries](../../../design/subjects/queries.md)
 * [The query builder and raw SQL](../../../design/subjects/queries/query-builder-and-raw-sql.md)

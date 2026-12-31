@@ -9,4 +9,5 @@ Every application on a SQL database, because middleware can't rewrite raw SQL. A
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Queries](../../../design/subjects/queries.md)

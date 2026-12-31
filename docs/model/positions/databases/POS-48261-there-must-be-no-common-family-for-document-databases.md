@@ -9,4 +9,5 @@ MongoDB belongs to the family Mongo. Another document database with a query lang
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Databases](../../../design/subjects/databases.md)

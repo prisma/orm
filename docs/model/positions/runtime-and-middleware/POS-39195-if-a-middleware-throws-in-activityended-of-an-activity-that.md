@@ -9,4 +9,5 @@ Every activity, except a transaction or savepoint that was started with a functi
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

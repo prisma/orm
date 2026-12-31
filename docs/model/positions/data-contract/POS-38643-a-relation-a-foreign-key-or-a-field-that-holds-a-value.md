@@ -9,4 +9,5 @@ Every such reference in `contract.json`. The entries of `roots`, `variants` and 
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

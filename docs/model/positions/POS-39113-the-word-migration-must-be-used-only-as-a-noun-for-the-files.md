@@ -6,3 +6,7 @@ description: "The word `migration` must be used only as a noun, for the files, a
 # Scope
 
 Command names, messages and documentation
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

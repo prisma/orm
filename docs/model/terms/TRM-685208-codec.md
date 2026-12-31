@@ -1,0 +1,9 @@
+---
+type: Term
+title: "Codec"
+description: "A codec converts the values of a data type between JavaScript and the database, in both directions."
+---
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

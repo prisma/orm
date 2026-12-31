@@ -9,4 +9,5 @@ Contracts for PostgreSQL, where a namespace is a schema. A contract for MySQL, M
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

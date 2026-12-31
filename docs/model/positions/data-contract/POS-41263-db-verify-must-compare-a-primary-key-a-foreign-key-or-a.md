@@ -9,4 +9,5 @@ SQL databases. A database in which such a key has another name than in the contr
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

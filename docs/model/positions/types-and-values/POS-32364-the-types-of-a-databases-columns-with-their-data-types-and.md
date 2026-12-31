@@ -9,4 +9,5 @@ Every type. What is the same on all SQL databases, such as `Raw` and `sql.Varcha
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Types and values](../../../design/subjects/types-and-values.md)

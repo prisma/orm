@@ -9,4 +9,5 @@ Every client on a SQL database. On MongoDB, the runtime has such a method
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Creating and closing a client](../../../design/subjects/runtime-and-middleware/client.md)

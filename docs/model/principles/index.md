@@ -1,0 +1,22 @@
+# Principle
+
+* [PRI-913578: Compose, don't configure](PRI-913578-compose-dont-configure.md) - To change how Prisma ORM behaves, you add a part to your application, and set no global flag that changes what code elsewhere does.
+* [PRI-272052: Contract-first](PRI-272052-contract-first.md) - A contract binds an application and its database, and Prisma ORM enforces it: the database must provide everything that the contract lists, and the application may use nothing else.
+* [PRI-676843: Deterministic behaviour](PRI-676843-deterministic-behaviour.md) - Prisma ORM behaves in the same way every time, because declared files define what it does, and it checks before it touches data.
+* [PRI-759160: Escape hatches](PRI-759160-escape-hatches.md) - No high-level abstraction in Prisma ORM is the only way to do something.
+* [PRI-732235: Exceptional developer experience](PRI-732235-exceptional-developer-experience.md) - Code written with Prisma ORM says what it means and does what you expect, whether you write it or review it.
+* [PRI-318604: Explicit over implicit](PRI-318604-explicit-over-implicit.md) - Prisma ORM makes no hidden round trips for queries, doesn't silently fall back to another way of getting a result, and doesn't guess.
+* [PRI-536935: Familiar with one target, fluent in another](PRI-536935-familiar-with-one-target-fluent-in-another.md) - All targets are built alike, so whoever knows the code for one database can read that for any other.
+* [PRI-245748: Feedback before execution](PRI-245748-feedback-before-execution.md) - Prisma ORM reports a mistake as early as it can: when code is written, when a change is planned, or when it is about to be carried out.
+* [PRI-206706: In the application's terms, not the database's](PRI-206706-in-the-applications-terms-not-the-databases.md) - The parts of Prisma ORM with which you work speak in the terms of your application, and not in those of the database.
+* [PRI-349229: It runs wherever your JavaScript runs](PRI-349229-it-runs-wherever-your-javascript-runs.md) - Prisma ORM runs wherever JavaScript runs, and works with the frameworks and build tools that an application already uses.
+* [PRI-388590: No compromise for Prisma's business](PRI-388590-no-compromise-for-prismas-business.md) - Prisma ORM isn't made worse for anybody in order to serve Prisma's own products.
+* [PRI-814297: No warning may give advice that the user can't follow](PRI-814297-no-warning-may-give-advice-that-the-user-cant-follow.md) - Prisma ORM gives no warning whose advice the user can't follow.
+* [PRI-145404: Prisma ORM writes down what it will do, and does only that](PRI-145404-prisma-orm-writes-down-what-it-will-do-and-does-only-that.md) - Before Prisma ORM runs a query or changes the schema, it writes down exactly what it will do, and then does this and nothing else.
+* [PRI-139094: Safe to delegate to an agent](PRI-139094-safe-to-delegate-to-an-agent.md) - It must be safe to hand Prisma ORM to an agent without a person who checks every operation: it shows what it will do, checks its own work, and asks before it destroys anything.
+* [PRI-842620: Stewards, not gatekeepers](PRI-842620-stewards-not-gatekeepers.md) - The core team looks after the foundation of Prisma ORM and helps others to build on it, and doesn't decide what they build.
+* [PRI-954905: The core team must never be the bottleneck](PRI-954905-the-core-team-must-never-be-the-bottleneck.md) - Anybody can build on Prisma ORM and change its code without waiting for the core team, which is never the bottleneck.
+* [PRI-831913: The framework defines interfaces, and each target implements them](PRI-831913-the-framework-defines-interfaces-and-each-target-implements.md) - The framework defines interfaces for what differs between databases, and the target of each database implements them.
+* [PRI-852760: Thin core, fat targets](PRI-852760-thin-core-fat-targets.md) - What can be built outside the core of Prisma ORM isn't built into it, and what is particular to a database stands in the extension for this database.
+* [PRI-784739: What you learn on one database carries over to another](PRI-784739-what-you-learn-on-one-database-carries-over-to-another.md) - What you learn on one database carries over to another: the interface of Prisma ORM differs only where a database prevents a feature or another way is more idiomatic there.
+* [PRI-522734: Your application carries only what it imports](PRI-522734-your-application-carries-only-what-it-imports.md) - An application carries only what it imports.

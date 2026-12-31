@@ -1,5 +1,6 @@
 ---
 type: Position
+status: deprecated
 description: "The core of the framework must be kept small."
 ---
 

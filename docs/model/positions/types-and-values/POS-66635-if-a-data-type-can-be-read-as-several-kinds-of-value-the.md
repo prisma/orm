@@ -9,4 +9,5 @@ Every database, such as `TimestamptzJsDate` and `TimestamptzString`. What counts
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Adding a type](../../../design/subjects/types-and-values/adding-a-type.md)

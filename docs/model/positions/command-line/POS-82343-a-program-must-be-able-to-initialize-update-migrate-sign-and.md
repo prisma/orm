@@ -9,4 +9,5 @@ Programs in TypeScript, such as a build tool or a script in a pipeline
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Command line](../../../design/subjects/command-line.md)

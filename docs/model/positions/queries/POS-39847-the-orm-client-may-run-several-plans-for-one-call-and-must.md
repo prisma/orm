@@ -9,5 +9,6 @@ Every call of the ORM client. A query in the query builder and a raw query are a
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Queries](../../../design/subjects/queries.md)
 * [The ORM client](../../../design/subjects/queries/orm-client.md)

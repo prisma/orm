@@ -6,3 +6,7 @@ description: "The database must record with which contract Prisma ORM last signe
 # Scope
 
 Every database that Prisma ORM signs. The record is the contract signature
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

@@ -9,4 +9,5 @@ Every contract. It leaves open whether the application uses classes
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

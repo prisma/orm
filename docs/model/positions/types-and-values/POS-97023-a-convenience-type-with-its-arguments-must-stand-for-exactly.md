@@ -9,4 +9,5 @@ Every use of a convenience type on a given database
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Types and values](../../../design/subjects/types-and-values.md)

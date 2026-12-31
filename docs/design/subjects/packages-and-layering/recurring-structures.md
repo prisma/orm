@@ -99,7 +99,7 @@ Each part of Prisma ORM uses the level that it knows.[^POS-83720] The contract i
 - The framework's interface gets a field that only one target needs, so that code can be shared. The framework has then learned about a target. The interface is kept small for this reason.[^POS-61820]
 - A family's level adds nothing. It is then left out.[^POS-44180]
 
-[^POS-61820]: **POS-61820.** The framework's interface for data to which targets add kinds must have no field that only one target needs. *Scope:* Migration operations and the contract in memory, because the framework would otherwise have learned about a target.
+[^POS-61820]: **POS-61820.** The framework's interface for data to which targets add kinds must have no field that only one target needs. *Scope:* Migration operations and the contract in memory, because the framework would otherwise have learned about a target. *Explained in:* [Principles](../../principles.md#the-framework-defines-interfaces-and-each-databases-code-implements-them)
 [^POS-44180]: **POS-44180.** If a family has nothing to add to data that framework, family and target define together, its level must be left out. *Scope:* Migration operations and the contract in memory.
 
 A kind may exist on one target only. It still satisfies the framework's interface, so nothing has to treat it as a special case.[^POS-86193]
@@ -264,7 +264,7 @@ Such a file has to be complete, so that its reader needs nothing else. `ops.json
 
 Some code turns the JSON into objects of classes when it reads the file, as for the contract and for the commands for MongoDB in `ops.json`. The file is checked then, and the code behind this check relies on the objects. For such data, two rules apply: the JSON and the classes have the same form, and each field of a class is a plain value that JSON can express, and can't be changed. Each rule has one exception:[^POS-73219][^POS-68869][^POS-19283]
 
-[^POS-73219]: **POS-73219.** If the code that reads a stored file works with classes, the JSON and the classes must have the same form. *Scope:* The contract, and the commands for MongoDB in `ops.json`. In a contract, a target may add fields that it needs only while it works with the contract, and the code that writes the file leaves them out. In a command for MongoDB, values such as a date or an `ObjectId` stand in the file as Extended JSON.
+[^POS-73219]: **POS-73219.** If the code that reads a stored file works with classes, the JSON and the classes must have the same form. *Scope:* The contract, and the commands for MongoDB in `ops.json`. In a contract, a target may add fields that it needs only while it works with the contract, and the code that writes the file leaves them out. In a command for MongoDB, values such as a date or an `ObjectId` stand in the file as Extended JSON. *Explained in:* [Glossary](../../glossary.md#contract-ir)
 [^POS-68869]: **POS-68869.** Stored JSON must be checked when it is read, before objects are created from it. *Scope:* Every file that Prisma ORM stores, such as `contract.json`, `migration.json` and `ops.json`. The code behind this check relies on the objects. In `ops.json`, the framework checks the fields that all targets share, and the target checks its own.
 [^POS-19283]: **POS-19283.** Each field of a class that is written to JSON must be a plain value that JSON can express, and must not change. *Scope:* The contract, and the commands for MongoDB in `ops.json`. A command for MongoDB can also contain values such as a date or an `ObjectId`, which stand in the file as Extended JSON.
 

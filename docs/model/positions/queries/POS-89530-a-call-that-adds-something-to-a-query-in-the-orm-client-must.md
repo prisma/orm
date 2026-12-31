@@ -9,4 +9,5 @@ Every call that isn't a terminal method, such as `where`, `orderBy`, `limit` and
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Queries](../../../design/subjects/queries.md)

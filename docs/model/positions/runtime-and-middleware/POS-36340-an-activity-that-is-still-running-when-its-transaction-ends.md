@@ -9,4 +9,5 @@ SQL databases: a statement whose rows are still being read, also if the reading 
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

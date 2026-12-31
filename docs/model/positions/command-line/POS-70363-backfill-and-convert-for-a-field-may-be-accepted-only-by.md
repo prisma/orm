@@ -9,4 +9,5 @@ Every target that plans them. `db update` refuses both, because the user has to 
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)

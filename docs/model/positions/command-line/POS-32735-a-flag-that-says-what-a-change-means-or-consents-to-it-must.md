@@ -9,4 +9,5 @@ description: "A flag that says what a change means, or consents to it, must coun
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)

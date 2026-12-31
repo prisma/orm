@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the contract doesn't list a capability, the ORM client must do what was asked in another way, where there is one."
+x-serves: [PRI-318604]
 ---
 
 # Scope
@@ -9,5 +10,6 @@ Every call of the ORM client that would use the capability, such as a query of i
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Queries](../../../design/subjects/queries.md)

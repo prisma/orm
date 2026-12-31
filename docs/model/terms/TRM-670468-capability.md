@@ -1,0 +1,9 @@
+---
+type: Term
+title: "Capability"
+description: "A capability is a feature that a version of a database or a connection provides and that a contract can require, such as `RETURNING`."
+---
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

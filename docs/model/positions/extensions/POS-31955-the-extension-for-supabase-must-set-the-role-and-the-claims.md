@@ -9,4 +9,5 @@ Every query for a user, for visitors who haven't signed in, or for `service_role
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The extension for Supabase](../../../design/subjects/extensions/supabase.md)

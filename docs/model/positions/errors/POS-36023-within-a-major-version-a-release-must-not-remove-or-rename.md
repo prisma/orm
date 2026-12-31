@@ -9,4 +9,5 @@ What is Generally Available, except for the codes of other people's extensions
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Errors](../../../design/subjects/errors.md)

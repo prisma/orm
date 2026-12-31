@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The runtime must compare the hash in a plan with the application's contract, and not run a plan that was built for another contract."
+x-serves: [PRI-272052]
 ---
 
 # Scope
@@ -9,5 +10,7 @@ Every plan, also one from raw SQL or from a way to write queries that a package 
 
 # Presented in
 
+* [Purpose](../../../design/purpose.md)
+* [Principles](../../../design/principles.md)
 * [Queries](../../../design/subjects/queries.md)
 * [Plans, and new ways to write a query](../../../design/subjects/queries/plans.md)

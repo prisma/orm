@@ -9,4 +9,5 @@ Every model. A variant is stored in the table of its base, or what it adds in a 
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

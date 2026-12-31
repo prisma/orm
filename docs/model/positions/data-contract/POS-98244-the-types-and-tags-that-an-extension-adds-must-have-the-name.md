@@ -9,6 +9,7 @@ Every extension. Only the family and the target add such names without a prefix,
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Prisma Schema Language](../../../design/subjects/data-contract/prisma-schema-language.md)
 * [Types and values](../../../design/subjects/types-and-values.md)
 * [How a default is written and stored](../../../design/subjects/types-and-values/values-in-the-contract.md)

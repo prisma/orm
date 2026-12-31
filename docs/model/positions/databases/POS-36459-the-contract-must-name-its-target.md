@@ -9,5 +9,6 @@ Every contract. MySQL and MariaDB are two targets
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Databases](../../../design/subjects/databases.md)
 * [MySQL and MariaDB](../../../design/subjects/databases/mysql-and-mariadb.md)

@@ -9,4 +9,5 @@ The `result` of every such command. `db verify`, for example, has `match`, `sign
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)

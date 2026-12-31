@@ -6,3 +6,7 @@ description: "The author must declare in the contract each PostgreSQL extension 
 # Scope
 
 PostgreSQL. A Prisma extension that brings types for it is added to the config, and doesn't declare it
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Without `db.returning` in the contract, the query builder must have no method `returning()`."
+x-serves: [PRI-318604]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ The query builder on SQL databases. It can't add a second statement by itself, a
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Databases](../../../design/subjects/databases.md)

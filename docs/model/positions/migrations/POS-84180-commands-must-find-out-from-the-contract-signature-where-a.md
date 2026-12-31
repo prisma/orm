@@ -9,4 +9,5 @@ Finding a path and running migrations, on every target. The ledger may explain a
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)

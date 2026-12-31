@@ -6,3 +6,7 @@ description: "The code of an application may import from a platform package only
 # Scope
 
 Every application. A test that calls the planner or the runner for migrations by hand may import from them, too
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

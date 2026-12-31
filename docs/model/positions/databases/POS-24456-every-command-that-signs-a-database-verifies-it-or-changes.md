@@ -9,4 +9,5 @@ description: "Every command that signs a database, verifies it or changes its sc
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)

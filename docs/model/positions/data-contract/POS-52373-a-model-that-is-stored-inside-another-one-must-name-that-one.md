@@ -9,4 +9,5 @@ Every owned model, on MongoDB in a field of the document, and on SQL databases i
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

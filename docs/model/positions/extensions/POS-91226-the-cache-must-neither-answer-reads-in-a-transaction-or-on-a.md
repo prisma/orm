@@ -9,5 +9,6 @@ Every read, also an annotated one
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The extension for Supabase](../../../design/subjects/extensions/supabase.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

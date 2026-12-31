@@ -9,4 +9,5 @@ Every model with a table or collection of its own. The SQL ORM client also offer
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

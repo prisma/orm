@@ -6,3 +6,7 @@ description: "Every argument that takes a contract must accept the same forms: a
 # Scope
 
 Every command. A directory without `^` means the contract at the end of its migration. `@contract`, `@db` and `@empty` are accepted only by some arguments
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

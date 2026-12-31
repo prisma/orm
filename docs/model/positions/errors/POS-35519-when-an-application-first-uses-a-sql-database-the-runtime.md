@@ -9,4 +9,6 @@ Every client on a SQL database, unless the application turns it off with `verify
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
+* [Glossary](../../../design/glossary.md)
 * [Errors](../../../design/subjects/errors.md)

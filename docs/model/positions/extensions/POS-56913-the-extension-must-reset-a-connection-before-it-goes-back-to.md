@@ -9,4 +9,5 @@ The extension for Supabase, for every connection on which it has set a role
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The extension for Supabase](../../../design/subjects/extensions/supabase.md)

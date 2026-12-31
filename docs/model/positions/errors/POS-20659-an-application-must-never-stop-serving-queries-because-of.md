@@ -9,4 +9,5 @@ Every client. The commands are another matter: `db verify`, `db sign` and `db mi
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Errors](../../../design/subjects/errors.md)

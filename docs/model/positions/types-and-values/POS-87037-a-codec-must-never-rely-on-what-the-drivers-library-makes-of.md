@@ -9,5 +9,6 @@ Codecs for SQL databases, so that a driver can be exchanged. On PostgreSQL, a co
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Types and values](../../../design/subjects/types-and-values.md)
 * [Adding a type](../../../design/subjects/types-and-values/adding-a-type.md)

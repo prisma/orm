@@ -9,6 +9,8 @@ Queries on SQL databases, except SQL that the user has written as text, because 
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
+* [Glossary](../../../design/glossary.md)
 * [Queries](../../../design/subjects/queries.md)
 * [Plans, and new ways to write a query](../../../design/subjects/queries/plans.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

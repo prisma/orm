@@ -9,4 +9,5 @@ Every command. For example, `migration plan` names in a warning each table that 
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Errors](../../../design/subjects/errors.md)

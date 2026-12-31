@@ -1,5 +1,6 @@
 ---
 type: Position
+status: deprecated
 description: "Prisma ORM must be designed to run wherever its users' JavaScript runs."
 ---
 

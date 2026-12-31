@@ -1,0 +1,10 @@
+---
+type: Principle
+title: "Contract-first"
+description: "A contract binds an application and its database, and Prisma ORM enforces it: the database must provide everything that the contract lists, and the application may use nothing else."
+---
+
+# Presented in
+
+* [Purpose](../../design/purpose.md)
+* [Principles](../../design/principles.md)

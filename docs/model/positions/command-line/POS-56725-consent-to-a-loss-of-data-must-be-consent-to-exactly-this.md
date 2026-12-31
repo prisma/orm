@@ -9,5 +9,6 @@ description: "Consent to a loss of data must be consent to exactly this loss, wh
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Command line](../../../design/subjects/command-line.md)
 * [Writing a command](../../../design/subjects/command-line/writing-a-command.md)

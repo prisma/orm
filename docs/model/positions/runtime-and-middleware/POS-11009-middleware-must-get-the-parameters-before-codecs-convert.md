@@ -9,4 +9,5 @@ Every statement on SQL databases and on MongoDB, with the hook `beforeEncode`. O
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

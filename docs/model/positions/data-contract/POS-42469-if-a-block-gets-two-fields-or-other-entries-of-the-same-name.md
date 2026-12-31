@@ -9,4 +9,5 @@ Fields, entries and keys of a block that includes a mixin. Attributes are not co
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Prisma Schema Language](../../../design/subjects/data-contract/prisma-schema-language.md)

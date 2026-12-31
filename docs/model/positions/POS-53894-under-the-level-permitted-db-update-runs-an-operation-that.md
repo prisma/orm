@@ -6,3 +6,8 @@ description: "Under the level `permitted`, `db update` runs an operation that th
 # Scope
 
 The settings `dataLoss` and `accessWidening`, on every target
+
+# Presented in
+
+* [Principles](../../design/principles.md)
+* [Glossary](../../design/glossary.md)

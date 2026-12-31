@@ -9,4 +9,5 @@ Every adapter and every extension. What an extension brings is there as soon as 
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)

@@ -9,4 +9,5 @@ Every activity on every database, so that two runs of the same plan at the same 
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

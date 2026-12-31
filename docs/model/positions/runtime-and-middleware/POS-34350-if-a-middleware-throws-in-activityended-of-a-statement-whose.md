@@ -9,4 +9,5 @@ Every query on every database. If an error of the application has ended the loop
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

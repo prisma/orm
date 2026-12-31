@@ -9,5 +9,6 @@ Enums that are written with `enum` in a contract source for Prisma 8, in the tab
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Types and values](../../../design/subjects/types-and-values.md)
 * [Enums, lists and structured data](../../../design/subjects/types-and-values/enums-and-structured-data.md)

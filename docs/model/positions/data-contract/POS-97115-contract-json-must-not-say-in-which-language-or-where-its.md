@@ -9,5 +9,6 @@ Every contract. Neither a path nor a line number gets into it, and support for a
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Emitting the contract](../../../design/subjects/data-contract/emitting.md)
 * [The fields of an error](../../../design/subjects/errors/fields.md)

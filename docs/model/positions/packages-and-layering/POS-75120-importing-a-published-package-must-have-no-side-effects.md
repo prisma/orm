@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Importing a published package must have no side effects."
+x-serves: [PRI-522734]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ Every published package, so that a bundler can leave out what isn't needed. The 
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [What a published package contains](../../../design/subjects/packages-and-layering/published-packages.md)

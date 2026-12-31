@@ -9,4 +9,5 @@ Indexes and check constraints on SQL databases. For an index, the columns, the t
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

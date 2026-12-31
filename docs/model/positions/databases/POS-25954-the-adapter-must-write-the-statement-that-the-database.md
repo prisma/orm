@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The adapter must write the statement that the database receives, and what builds the plan must leave this to the adapter."
+x-serves: [PRI-831913]
 ---
 
 # Scope
@@ -9,6 +10,8 @@ Every plan, from the ORM client, the query builder or a way to write queries tha
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
+* [Glossary](../../../design/glossary.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Queries](../../../design/subjects/queries.md)
 * [Plans, and new ways to write a query](../../../design/subjects/queries/plans.md)

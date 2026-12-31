@@ -9,5 +9,6 @@ Every query on every database, from the ORM client, the query builder or a raw q
 
 # Presented in
 
+* [Purpose](../../../design/purpose.md)
 * [Queries](../../../design/subjects/queries.md)
 * [Queries on MongoDB](../../../design/subjects/queries/mongodb.md)

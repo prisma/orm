@@ -6,3 +6,7 @@ description: "On models and their storage, the contract must state facts, and gi
 # Scope
 
 The sections `domain` and `storage`. `execution` says with which generator the client makes a value
+
+# Presented in
+
+* [Principles](../../design/principles.md)

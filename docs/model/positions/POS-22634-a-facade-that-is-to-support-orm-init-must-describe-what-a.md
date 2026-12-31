@@ -6,3 +6,7 @@ description: "A facade that is to support `orm init` must describe what a new pr
 # Scope
 
 Every facade that can create a client, whoever has written it. Supporting `orm init` isn't an obligation: without this description, the command stops, and the user can still write the config by hand
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

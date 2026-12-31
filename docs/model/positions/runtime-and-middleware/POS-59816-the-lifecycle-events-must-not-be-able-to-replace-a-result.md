@@ -9,4 +9,5 @@ Every activity. A middleware supplies a result with the hooks under `intercept`
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

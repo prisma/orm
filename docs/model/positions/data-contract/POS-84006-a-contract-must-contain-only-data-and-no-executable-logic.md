@@ -9,6 +9,7 @@ Every contract
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Emitting the contract](../../../design/subjects/data-contract/emitting.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [Types and values](../../../design/subjects/types-and-values.md)

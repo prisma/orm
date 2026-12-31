@@ -9,4 +9,5 @@ Work that the user writes in the query builder or in raw SQL, on SQL databases. 
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Queries](../../../design/subjects/queries.md)

@@ -9,4 +9,5 @@ Every migration on every target. The `from`-contract and the `to`-contract of a 
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)

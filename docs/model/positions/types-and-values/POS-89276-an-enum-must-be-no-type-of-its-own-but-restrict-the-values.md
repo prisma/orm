@@ -9,4 +9,5 @@ Every enum that is written with `enum`, except in the schema of a Prisma 7 proje
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Enums, lists and structured data](../../../design/subjects/types-and-values/enums-and-structured-data.md)

@@ -18,7 +18,7 @@ MySQL and MariaDB each have a *target* of their own, which is the support for on
 
 A contract names its target, so it says for which of the two databases it was made.[^POS-36459][^POS-83930] If MariaDB were an option of the MySQL target, the contract for a MariaDB database would say `mysql`, and nothing could notice that it is used with the wrong server. Nor could the client find out in time by asking the server: it chooses how to query from the contract, before it connects.
 
-[^POS-36459]: **POS-36459.** The contract must name its target. *Scope:* Every contract. MySQL and MariaDB are two targets. *Explained in:* [Databases](../databases.md#you-usually-import-one-package-such-as-prismaorm-mysql)
+[^POS-36459]: **POS-36459.** The contract must name its target. *Scope:* Every contract. MySQL and MariaDB are two targets. *Explained in:* [Principles](../../principles.md#prisma-orm-must-speak-in-your-applications-terms-not-the-databases), [Databases](../databases.md#you-usually-import-one-package-such-as-prismaorm-mysql)
 [^POS-83930]: **POS-83930.** MariaDB must have a target of its own, and not be an option of MySQL's. *Scope:* Every project on MariaDB, so that the contract says for which of the two databases it was made. *Explained in:* [Databases](../databases.md#another-database-needs-a-new-target-and-sometimes-a-new-family)
 
 So the client for each of the two refuses a contract that was made for the other.[^POS-93258] A project that moves from MySQL to MariaDB emits its contract again.[^POS-73362]
@@ -31,7 +31,7 @@ A copy of MySQL's code, or a common base for both, would have cost more:
 - **Copies would drift apart,** and each correction would have to be made twice.
 - **A common base** would be MySQL with a few methods missing. For each later change to MySQL, somebody would first have to decide whether it belongs there. As it is, MariaDB shares whatever it doesn't replace.[^POS-51856]
 
-[^POS-51856]: **POS-51856.** The MariaDB target must build on MySQL's, and not both on a common base. *Scope:* MySQL and MariaDB, because MariaDB then shares whatever it doesn't replace.
+[^POS-51856]: **POS-51856.** The MariaDB target must build on MySQL's, and not both on a common base. *Scope:* MySQL and MariaDB, because MariaDB then shares whatever it doesn't replace. *Explained in:* [Principles](../../principles.md#familiar-with-one-target-fluent-in-another-all-are-built-alike)
 
 ## MariaDB's target differs in statements, capabilities and how it reads schemas
 

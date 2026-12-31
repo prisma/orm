@@ -9,4 +9,5 @@ description: "Questions about a loss, and the flags that answer them, must use t
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Command line](../../../design/subjects/command-line.md)

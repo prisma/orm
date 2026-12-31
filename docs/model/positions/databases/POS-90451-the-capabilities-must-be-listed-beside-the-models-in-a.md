@@ -9,4 +9,5 @@ Contracts for SQL databases. There are three exceptions: a Prisma 7 schema has i
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)

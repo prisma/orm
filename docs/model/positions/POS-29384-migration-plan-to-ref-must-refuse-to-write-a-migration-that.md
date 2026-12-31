@@ -6,3 +6,7 @@ description: "`migration plan --to <ref>` must refuse to write a migration that 
 # Scope
 
 Settings that the ref declares, on every target
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

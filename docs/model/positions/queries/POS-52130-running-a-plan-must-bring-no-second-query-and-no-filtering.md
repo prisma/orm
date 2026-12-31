@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Running a plan must bring no second query and no filtering, sorting or paging in the application."
+x-serves: [PRI-318604]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ Every plan. The exception is a middleware that replaces the plan with another on
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Queries](../../../design/subjects/queries.md)

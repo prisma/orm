@@ -9,5 +9,6 @@ SQL databases, for example `postgres18` and `postgresDriver`. PostgreSQL has a l
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)

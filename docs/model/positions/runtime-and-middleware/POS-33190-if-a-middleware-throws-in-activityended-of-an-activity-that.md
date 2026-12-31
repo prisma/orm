@@ -9,4 +9,5 @@ Every activity on every database, and savepoints as well as transactions. If som
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

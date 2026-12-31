@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A team must be able to use a column type that no package knows, with `Raw` and the name that the database itself prints for the type, and Prisma ORM must create and verify the column."
+x-serves: [PRI-759160]
 ---
 
 # Scope
@@ -9,5 +10,7 @@ SQL databases, such as `` Raw(sql`circle`) `` on PostgreSQL, and there `integer`
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
+* [Glossary](../../../design/glossary.md)
 * [Types and values](../../../design/subjects/types-and-values.md)
 * [Adding a type](../../../design/subjects/types-and-values/adding-a-type.md)

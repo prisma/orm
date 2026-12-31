@@ -9,4 +9,5 @@ Every library integration. The decision is to be looked at again for a library w
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Library integrations](../../../design/subjects/extensions/connecting-another-library.md)

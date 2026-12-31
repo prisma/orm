@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`db sign` must refuse if the schema does not satisfy the contract, and must never change the schema."
+x-serves: [PRI-272052]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ Every target, for each contract space by itself: a space that fails is not signe
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Migrations](../../../design/subjects/migrations.md)

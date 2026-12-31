@@ -9,4 +9,5 @@ description: "In `diagnostics`, `migration check` must have an entry for each pr
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)

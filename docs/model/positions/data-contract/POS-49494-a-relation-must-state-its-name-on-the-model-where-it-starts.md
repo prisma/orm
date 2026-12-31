@@ -9,4 +9,5 @@ Every relation. One to an owned model states no fields
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

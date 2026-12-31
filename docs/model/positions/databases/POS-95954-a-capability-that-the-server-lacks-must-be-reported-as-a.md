@@ -9,4 +9,5 @@ Every command that compares a database with a contract, on every SQL database
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)

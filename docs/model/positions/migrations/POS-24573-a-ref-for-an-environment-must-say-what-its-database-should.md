@@ -9,4 +9,5 @@ Every ref of the application except `db`. `db init`, `db update`, `db migrate` a
 
 # Presented in
 
+* [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)

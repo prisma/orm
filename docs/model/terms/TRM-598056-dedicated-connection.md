@@ -1,0 +1,9 @@
+---
+type: Term
+title: "Dedicated connection"
+description: "A dedicated connection is one that the application or an extension keeps for certain queries, such as those of one user, until their work is done."
+---
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)
