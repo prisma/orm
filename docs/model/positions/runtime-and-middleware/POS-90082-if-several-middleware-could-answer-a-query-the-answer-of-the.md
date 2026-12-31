@@ -10,4 +10,5 @@ A statement, and a whole call of the ORM client. The three lifecycle events stil
 # Presented in
 
 * [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
+* [The cache](../../../design/subjects/runtime-and-middleware/the-cache.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

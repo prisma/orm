@@ -10,4 +10,5 @@ Every middleware like the cache, because the read has to see the transaction's o
 # Presented in
 
 * [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
+* [The cache](../../../design/subjects/runtime-and-middleware/the-cache.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

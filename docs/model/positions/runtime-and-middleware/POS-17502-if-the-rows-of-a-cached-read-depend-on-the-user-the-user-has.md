@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the rows of a cached read depend on the user, the user has to be part of the key."
+x-follows-from: [POS-426060]
 ---
 
 # Scope
@@ -10,4 +11,5 @@ Every key, whether it is computed or named in the annotation. The key that the c
 # Presented in
 
 * [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
+* [The cache](../../../design/subjects/runtime-and-middleware/the-cache.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

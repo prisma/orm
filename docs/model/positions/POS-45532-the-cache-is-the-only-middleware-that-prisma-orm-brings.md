@@ -11,3 +11,4 @@ Every other one is written by an application or an extension
 
 * [Glossary](../../design/glossary.md)
 * [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)
+* [The cache](../../design/subjects/runtime-and-middleware/the-cache.md)
