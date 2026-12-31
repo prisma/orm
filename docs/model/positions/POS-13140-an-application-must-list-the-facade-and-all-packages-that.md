@@ -6,7 +6,7 @@ x-follows-from: [POS-42555]
 
 # Scope
 
-Every application with a facade, also for the library of its database. One that connects the parts itself lists the platform packages without a facade. `@prisma/cli-engine` isn't listed, because the `prisma` tool brings it, except in a Yarn project with `nmHoistingLimits: dependencies`
+Every application with a facade, also for the library of its database. One that connects the parts itself lists the platform packages without a facade. `@prisma/cli-engine` isn't listed, because the `prisma` tool brings it in the version that it needs, and a line of the application's own would stay at the old one when `prisma` is updated. The exception is a Yarn project with `nmHoistingLimits: dependencies`
 
 # Presented in
 

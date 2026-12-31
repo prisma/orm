@@ -6,7 +6,7 @@ x-follows-from: [ASM-901778]
 
 # Scope
 
-`db update` and `migration plan`, as in `--rename User.nickname:User.handle`. On MySQL and MariaDB, both commands refuse it
+`db update` and `migration plan`, as in `--rename User.nickname:User.handle`. If the contract no longer has a namespace, `--rename` with its name covers its models. On MySQL and MariaDB, both commands refuse it
 
 # Presented in
 

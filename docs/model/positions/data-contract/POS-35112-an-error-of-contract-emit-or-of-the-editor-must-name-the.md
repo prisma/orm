@@ -11,5 +11,4 @@ Every mistake whose place is known: the line in the Prisma schema, or the call i
 
 * [Emitting the contract](../../../design/subjects/data-contract/emitting.md)
 * [Prisma Schema Language](../../../design/subjects/data-contract/prisma-schema-language.md)
-* [Errors](../../../design/subjects/errors.md)
 * [The fields of an error](../../../design/subjects/errors/fields.md)

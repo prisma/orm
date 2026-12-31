@@ -155,7 +155,7 @@ policy_select profile_owner_read {
 
 Each mistake is reported at its place in the text, while you are still writing, and long before a query or a migration reaches a database.[^POS-35112]
 
-[^POS-35112]: **POS-35112.** An error of `contract emit` or of the editor must name the place in the source. *Scope:* Every mistake whose place is known: the line in the Prisma schema, or the call in TypeScript. *Explained in:* [Emitting the contract](emitting.md#contract-emit-validates-the-contract-without-a-database), [Errors](../errors.md#an-error-can-give-its-cause-and-the-next-steps), [The fields of an error](../errors/fields.md#only-code-and-message-are-always-there)
+[^POS-35112]: **POS-35112.** An error of `contract emit` or of the editor must name the place in the source. *Scope:* Every mistake whose place is known: the line in the Prisma schema, or the call in TypeScript. *Explained in:* [Emitting the contract](emitting.md#contract-emit-validates-the-contract-without-a-database), [The fields of an error](../errors/fields.md#only-code-and-message-are-always-there)
 
 <!-- recall:begin -->
 

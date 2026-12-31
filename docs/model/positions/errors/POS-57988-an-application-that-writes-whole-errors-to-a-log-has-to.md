@@ -6,7 +6,7 @@ x-follows-from: [POS-24493]
 
 # Scope
 
-Every application, because it isn't enough to remove `cause`
+Every application. It isn't enough to remove `cause`, because stored values can also be in `message`, `why` and `detail`, and a short piece of one in `meta`
 
 # Presented in
 
