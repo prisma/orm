@@ -16,7 +16,7 @@ For the architectural view of the CLI (distribution, command surface, init pipel
 ## Principles
 - Human‑first TTY output; CI/agents get deterministic, parseable output.
 - Deterministic behavior: stable exit codes, structured error codes, and JSON schemas.
-- Actionable feedback: every error tells the user why it happened and what to do next, if there is something that they would do there.
+- Errors that explain themselves: each tells the user why it happened, and what to do next, if there is something that they would do there.
 - Respect boundaries: migration vs runtime plane, and family hooks for family‑specific logic.
 - Minimal ceremony: tasteful color/symbols; clack-like decorations are ok; banners only for `init`.
 

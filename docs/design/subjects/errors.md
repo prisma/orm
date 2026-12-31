@@ -13,7 +13,7 @@ This section explains how Prisma ORM treats what goes wrong. The rules in full s
 
 ## The design
 
-**The goals:** errors work the same across all packages and planes. They are actionable: they say why something happened and, if there is something that the reader would do there, what. Bugs keep their stack traces. And boundaries are predictable, with stable codes, deterministic output and consistent exit codes.
+**The goals:** errors work the same across all packages and planes. They explain themselves: they say why something happened, and what to do, if there is something that the reader would do there. Bugs keep their stack traces. And boundaries are predictable, with stable codes, deterministic output and consistent exit codes.
 
 ### Four things are kept apart
 
