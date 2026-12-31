@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the contract lacks `db.insertOnConflictTarget`, the ORM client must refuse an `upsert` when another unique key than the named one could be taken."
+x-follows-from: [ASM-523353]
 ---
 
 # Scope

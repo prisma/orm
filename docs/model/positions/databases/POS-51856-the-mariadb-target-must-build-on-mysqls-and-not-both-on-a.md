@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The MariaDB target must build on MySQL's, and not both on a common base."
+x-follows-from: [POS-64716]
 ---
 
 # Scope

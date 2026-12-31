@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "A client and every command must refuse a contract that names another target than their own."
-x-follows-from: [POS-62493]
+x-follows-from: [POS-36459, POS-62493]
 ---
 
 # Scope

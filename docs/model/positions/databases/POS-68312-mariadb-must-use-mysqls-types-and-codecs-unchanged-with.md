@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "MariaDB must use MySQL's types and codecs unchanged, with their IDs that begin with `mysql/`."
+x-follows-from: [POS-64716]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A migration that fails on MySQL or MariaDB leaves the operations before that point in place, because both databases make each change of the schema permanent at once."
+x-follows-from: [ASM-229997]
 ---
 
 # Scope

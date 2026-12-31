@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "MariaDB must have a target of its own, and not be an option of MySQL's."
+x-follows-from: [POS-16049, POS-36459]
 ---
 
 # Scope

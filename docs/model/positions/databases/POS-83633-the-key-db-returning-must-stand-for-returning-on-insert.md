@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The key `db.returning` must stand for `RETURNING` on `INSERT`, `UPDATE` and `DELETE` together."
+x-follows-from: [POS-79829]
 ---
 
 # Scope
