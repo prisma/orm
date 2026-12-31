@@ -23,17 +23,17 @@ function truncate(text: string): string {
 }
 
 /**
- * JSON text of an `_id`, using each BSON class's own JSON form (an `ObjectId` as its hex string, a `Date` as ISO text), or `String(value)` when it has none.
+ * JSON text of an `_id` that is no string, using each BSON class's own JSON form (a `Date` as ISO text), or `String(id)` for one that JSON cannot write.
  */
-function textOfDocumentId(wireValue: unknown): string {
-  if (typeof wireValue === 'string') return truncate(wireValue);
+function textOfDocumentId(id: unknown): string {
   try {
-    const json = JSON.stringify(wireValue, (_key, value: unknown) =>
-      typeof value === 'bigint' ? `${value}n` : value,
+    return truncate(
+      JSON.stringify(id, (_key, value: unknown) =>
+        typeof value === 'bigint' ? `${value}n` : value,
+      ),
     );
-    return truncate(json ?? String(wireValue));
   } catch {
-    return truncate(String(wireValue));
+    return truncate(String(id));
   }
 }
 

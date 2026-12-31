@@ -219,7 +219,7 @@ describe('Journey: the MongoDB convenience date and time types in processes with
       calendarRead: {
         code: 'RUNTIME.DECODE_FAILED',
         message: expect.stringMatching(
-          /^Failed to decode field day of the document with _id \w+ in collection 'events' with codec 'mongo\/date-string@1': Codec 'mongo\/date-string@1' cannot read 2024-02-29T09:30:00.000Z: a calendar date is stored as a BSON date at midnight UTC\./,
+          /^Failed to decode field day of the document with _id \w+ in collection 'events' with codec 'mongo\/date-string@1': Codec 'mongo\/date-string@1' cannot read the stored value: a calendar date is stored as a BSON date at midnight UTC,/,
         ),
       },
     });
