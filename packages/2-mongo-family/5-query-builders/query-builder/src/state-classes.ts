@@ -34,10 +34,10 @@ import { PipelineChain } from './builder';
 import { contractError } from './contract-errors';
 import { createFieldAccessor, type FieldAccessor } from './field-accessor';
 import type { ModelOf } from './lookup-builder';
+import { onlyRootModelNameOf } from './only-root-model-name-of';
 import { ormError } from './orm-errors';
 import type { ModelNestedShape, NestedDocShape } from './resolve-path';
 import { modelDocumentResultShape } from './result-shape';
-import { rootModelNameIn } from './root-model-name-in';
 import type { ModelToDocShape, ResolveRow } from './types';
 import { resolveUpdaterResult, type UpdaterResult } from './update-ops';
 
@@ -630,10 +630,6 @@ export interface BindingContext<
   readonly storageHash: string;
 }
 
-/**
- * Construct a `CollectionHandle` from a validated contract + collection name.
- * Used by `mongoQuery(...).from(name)` to enter the state machine.
- */
 export function createCollectionHandle<
   TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
   Collection extends string,
@@ -642,7 +638,7 @@ export function createCollectionHandle<
   collection: Collection,
 ): CollectionHandle<TContract, ModelOf<TContract, Collection>> {
   const c = asMongoContract(contract);
-  const modelName = rootModelNameIn(c, collection, 'from()');
+  const modelName = onlyRootModelNameOf(c, collection, 'from()');
   if (!c.storage?.storageHash) {
     throw contractError(
       'CONTRACT.VALIDATION_FAILED',

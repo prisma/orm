@@ -330,7 +330,11 @@ describe('Migration authoring round-trip (factory → serialize → deserialize 
         ]);
 
       expect(() => query.from('animals')).toThrow(
-        'In a migration, use rawAggregate(...), rawUpdateMany(...) or deleteDocuments(...), or rawCommand(...) with a raw command, such as RawInsertManyCommand.',
+        expect.objectContaining({
+          fix: expect.stringContaining(
+            'In a migration, use rawAggregate, rawUpdateMany or deleteDocuments, or pass a raw command to rawCommand.',
+          ),
+        }),
       );
       await runOps([
         dataTransform('fill-legs', {

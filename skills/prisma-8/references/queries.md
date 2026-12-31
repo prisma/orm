@@ -34,7 +34,7 @@ Prisma 8 ships **two query lanes per target** on the same `db` value from `src/p
 
 Both targets share the contract and connection on one `db` value. Reach for the ORM first; drop to the lower-level lane when the ORM can't express the shape. Lane choice is local — one query function picks one lane, not the whole app.
 
-**Do not mix target examples.** Postgres uses PascalCase model roots (`db.orm.public.User`) and `db.sql.public.user`; Mongo uses lowercased plural roots (`db.orm.users`) and `db.mql.from('users')`. There is no `db.sql` on Mongo and no `db.mql` on Postgres. On both, `db.query(plan)` runs a plan.
+**Do not mix target examples.** Postgres uses PascalCase model roots (`db.orm.public.User`) and `db.sql.public.user`; Mongo uses the collections' names (`db.orm.users`) and `db.mql.from('users')`. There is no `db.sql` on Mongo and no `db.mql` on Postgres. On both, `db.query(plan)` runs a plan.
 
 ## Namespace-aware accessors
 
@@ -116,7 +116,7 @@ for (const u of users) {
   await db.orm.public.User.create(u);
 }
 
-// Mongo — lowercased plural root from contract (e.g. users, not User)
+// Mongo — by the collection's name (users, with @@map("users") on the model User)
 // for (const u of users) {
 //   await db.orm.users.create(u);
 // }

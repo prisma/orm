@@ -8,6 +8,7 @@ changes:
       matches:
         - '\bquery\s*\.\s*(?:from|rawCommand)\b'
         - '\{[^}]*\bquery\b[^}]*\}\s*='
+        - '\[\s*["'']query["'']\s*\]'
         - '\bmongoStatic\s*[<(]'
         - '\bmongoQuery\s*[<(]'
         - '\bmongoRaw\s*[<(]'
@@ -23,16 +24,18 @@ changes:
 
 This applies only to an extension that supports MongoDB. `db.query.from('users')` is now `db.mql.from('users')`, and `db.query(plan)` runs a plan.
 
+**If your package exports a function that takes such a name and passes it on, it now reaches other data in your users' applications, also to delete.** Take `purge(raw, name, filter)`, which calls `raw.collection(name)`. If a user's contract has `roots: { orders: 'PurchaseOrder' }` and another model is stored in the collection `orders`, their unchanged call `purge(db.raw, 'orders', filter)` still compiles. It deleted from `purchase_orders`, and now deletes from `orders`. You can't find these calls, so release this as a breaking change, name each argument that now takes a collection's name, and tell your users to replace the names as the entry `mongo-query-builder-names` for applications says.
+
 **These changes still compile, and then use other data or throw:**
 
-- **`mongoQuery(...).from(name)`, `from(name)` inside `lookup`, and `mongoRaw(...).collection(name)` take a collection's name.** They took a key of `contract.roots`. The two differ if the author of the contract set `roots`. Such a key can be the name of another model's collection, and the call then uses this one, also to update and delete. Look at every caller that passes a name on, also as a string. To list the collections, read `contract.storage.namespaces.unbound.entries.collection`. To find the collection of a model, read its `storage.collection`.
+- **`mongoQuery(...).from(name)`, `from(name)` inside `lookup`, and `mongoRaw(...).collection(name)` take a collection's name.** They took a key of `contract.roots`. The two differ if the author of the contract set `roots`. Such a key can be the name of another model's collection, and the call then uses this one, also to update and delete. Look at every caller that passes a name on, also as a string. To list the collections, read the keys of `contract.storage.namespaces.unbound.entries.collection ?? {}`. They can include collections that no key of `roots` stood for. To find the collection of a model, read its `storage.collection`.
 - **`from(...)` throws `ORM.OPERATION_UNSUPPORTED` for a collection that stores several root models,** because nothing in a document says to which of them it belongs. It used the fields of the model that `contract.roots` names for the collection. Use `mongoRaw(...).collection(name)`, whose values are the driver's, such as an `ObjectId` where `from(...)` gave a string. In a migration, use `rawAggregate(...)`, `rawUpdateMany(...)` or `deleteDocuments(...)`, or `rawCommand(...)` with a raw command.
 - **`query` of a client runs a plan.** Code that takes the builder out of it, such as `const { query } = db`, takes `mql` instead.
+- **`ModelOf`, `LookupResult`, `LookupBuilder` and `LookupBuilderWithKey` take a collection's name as a type parameter,** where they took a key of `roots`; in `ModelOf`, it is the second. An old name gives `never`, or the model of another collection. Use the type `CollectionName<TContract>` from `@prisma/orm-family-mongo/contract` for it. The property `_root` of a `LookupResult` is now `_foreignCollection`.
 
 **The rest is reported by the type checker, or changes only an error:**
 
 - `query` of `mongoStatic(...)` is `mql`. `mongoQuery(...)` keeps its name.
-- For a collection's name, use the type `CollectionName<TContract>` from `@prisma/orm-family-mongo/contract`. `LookupResult`, `LookupBuilder` and `LookupBuilderWithKey` take such a name as a type parameter, and `ModelOf` as its second, where they took the name of a root.
 - An unknown name throws `ORM.COLLECTION_UNKNOWN` with `collection`, where it threw `ORM.MODEL_UNKNOWN` with `root`.
 
 The extension's own contract and its migrations stay as they are.

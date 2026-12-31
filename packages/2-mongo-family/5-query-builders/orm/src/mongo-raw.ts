@@ -18,10 +18,16 @@ export function mongoRaw<TContract extends MongoContract>(options: {
   return {
     collection<K extends CollectionName<TContract>>(collection: K): RawMongoCollection {
       if (!Object.hasOwn(collections, collection)) {
+        const names = Object.keys(collections).join(', ');
+        const pass = `Pass a collection's name in the database, not a model's: ${names}`;
         throw ormError(
           'ORM.COLLECTION_UNKNOWN',
-          `raw.collection(): the contract has no collection "${collection}". Pass a collection's name in the database, not a model's. Collections: ${Object.keys(collections).join(', ')}`,
-          { meta: { collection } },
+          `raw.collection(): the contract has no collection "${collection}". ${pass}`,
+          {
+            fix: `${pass}.`,
+            nextActions: [{ kind: 'user-choice', label: pass }],
+            meta: { collection },
+          },
         );
       }
       const meta: PlanMeta = {

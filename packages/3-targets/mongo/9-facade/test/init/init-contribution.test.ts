@@ -203,7 +203,7 @@ describe('templates', () => {
     it('documents the escape hatches and steers users away from db.runtime()', () => {
       const md = quickReferenceFor('psl', 'src/prisma/contract.prisma');
 
-      expect(md).toContain('db.query');
+      expect(md).toContain('db.mql');
       expect(md).toContain('mongoClient');
       expect(md).not.toMatch(/drop down[^\n]*via `db\.runtime\(\)`/);
       expect(md).not.toMatch(/use `db\.runtime\(\)`[^.\n]*if you need transactions/i);

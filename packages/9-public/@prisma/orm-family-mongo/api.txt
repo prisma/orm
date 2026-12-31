@@ -3171,10 +3171,10 @@
 ./query-builder: interface LookupOnResult, readonly required property local: LeafExpression<DocField>
 ./query-builder: interface LookupResult, readonly required property _as: As
 ./query-builder: interface LookupResult, readonly required property _brand: LookupResultBrand
+./query-builder: interface LookupResult, readonly required property _foreignCollection: Collection
 ./query-builder: interface LookupResult, readonly required property _foreignField: string
 ./query-builder: interface LookupResult, readonly required property _localField: string
 ./query-builder: interface LookupResult, readonly required property _model: ModelName
-./query-builder: interface LookupResult, readonly required property _root: Collection
 ./query-builder: interface LookupResult<Collection extends string, ModelName extends string, As extends string>
 ./query-builder: interface ModelArrayField, readonly required property codecId: 'prisma/modelArray@1'
 ./query-builder: interface ModelArrayField, readonly required property model: ModelName
@@ -3217,7 +3217,7 @@
 ./query-builder: type GroupSpec = { _id: TypedAggExpr<DocField> | null; [key: string]: TypedAccumulatorExpr<DocField> | TypedAggExpr<DocField> | null; }
 ./query-builder: type GroupedDocShape<Spec extends GroupSpec> = { [K in keyof Spec & string]: Spec[K] extends TypedAggExpr<infer F> ? F : Spec[K] extends TypedAccumulatorExpr<infer F> ? F : Spec[K] extends null ? { readonly codecId: 'mongo/null@1'; readonly nullable: true; } : DocField; }
 ./query-builder: type LiteralValue<F extends DocField> = F extends StringField ? string : F extends NumericField ? number : F extends BooleanField ? boolean : F extends DateField ? Date : unknown
-./query-builder: type LookupFrom<TContract extends MongoContract, Shape extends DocShape, Nested extends Record<string, DocField>> = <Collection extends CollectionName<TContract>>(name: Collection) => LookupBuilder<TContract, Shape, Nested, Collection, ModelOf<TContract, Collection>>
+./query-builder: type LookupFrom<TContract extends MongoContract, Shape extends DocShape, Nested extends Record<string, DocField>> = <Collection extends CollectionName<TContract>>(collection: Collection) => LookupBuilder<TContract, Shape, Nested, Collection, ModelOf<TContract, Collection>>
 ./query-builder: type ModelNestedShape<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = { readonly [K in keyof MongoModelsMap<TContract>[ModelName]['fields'] & string as OwnStoredNameOf<TContract, ModelName, K>]: TranslateField<TContract, MongoModelsMap<TContract>[ModelName]['fields'][K], never>; }
 ./query-builder: type ModelOf<TContract extends MongoContract, Collection extends string> = string extends keyof MongoModelsMap<TContract> ? string : { [Model in keyof MongoModelsMap<TContract> & string]: Collection extends RootModelCollection_2<MongoModelsMap<TContract>[Model]> ? Model : never; }[keyof MongoModelsMap<TContract> & string]
 ./query-builder: type ModelToDocShape<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = { [K in keyof MongoModelsMap<TContract>[ModelName]['fields'] & string as OwnStoredNameOf<TContract, ModelName, K>]: { readonly codecId: ExtractCodecId<MongoModelsMap<TContract>[ModelName]['fields'][K]>; readonly nullable: MongoModelsMap<TContract>[ModelName]['fields'][K]['nullable']; }; } & ModelOriginBranded<ModelName>

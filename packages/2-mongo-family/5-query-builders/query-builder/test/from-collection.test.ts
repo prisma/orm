@@ -6,6 +6,28 @@ import { contextOf } from './fixtures/test-context';
 
 const query = mongoQuery({ context: contextOf(sharedCollectionContract) });
 
+const waysAround = (collection: string) => [
+  {
+    kind: 'user-choice',
+    label: `In an application, build the command with db.raw.collection("${collection}")`,
+    reason: 'The values in its rows are those of the driver, such as an ObjectId',
+  },
+  {
+    kind: 'user-choice',
+    label:
+      'In a migration, use rawAggregate, rawUpdateMany or deleteDocuments, or pass a raw command to rawCommand',
+  },
+];
+
+const thrownBy = (call: () => unknown) => {
+  try {
+    call();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('nothing was thrown');
+};
+
 describe('from()', () => {
   it('takes a collection name where a root of another model has the same name', () => {
     const plan = query.from('owners').build();
@@ -26,18 +48,64 @@ describe('from()', () => {
       expect.objectContaining({
         code: 'ORM.COLLECTION_UNKNOWN',
         message:
-          'from(): the contract has no collection "Owner". Pass a collection\'s name in the database, not a model\'s. The model "Owner" is stored in the collection "owners". Collections that from() takes: owners, tasks',
+          'from(): the contract has no collection "Owner". The model Owner is stored in the collection "owners".',
         meta: { collection: 'Owner' },
       }),
     );
   });
 
   it.each([
-    ['Cat', '"animals", which from() refuses.'],
-    ['Bug', '"tasks". Collections'],
-  ])('says where the model %s is stored', (model, collection) => {
+    ['Bug', '"tasks".'],
+    [
+      'Cat',
+      '"animals", where from() can\'t be used: it stores several models (Cat, Dog), and nothing in a document says to which of them it belongs. In an application, use db.raw.collection("animals").',
+    ],
+  ])('says where the model %s is stored, and what to do if from() refuses that', (model, rest) => {
     expect(() => query.from(model as 'tasks')).toThrow(
-      `The model "${model}" is stored in the collection ${collection}`,
+      `from(): the contract has no collection "${model}". The model ${model} is stored in the collection ${rest}`,
+    );
+  });
+
+  it('advises the way that is open for each model, and names the one that db.orm has', () => {
+    expect(thrownBy(() => query.from('animals'))).toMatchObject({
+      fix: 'In an application, build the command with db.raw.collection("animals"). The values in its rows are those of the driver, such as an ObjectId. In a migration, use rawAggregate, rawUpdateMany or deleteDocuments, or pass a raw command to rawCommand. In an application, use db.orm.owners for the model Cat. Its queries also find, update and delete the documents of the other models, and its rows leave out the fields that this model lacks.',
+      nextActions: [
+        ...waysAround('animals'),
+        {
+          kind: 'user-choice',
+          label: 'In an application, use db.orm.owners for the model Cat',
+          reason:
+            'Its queries also find, update and delete the documents of the other models, and its rows leave out the fields that this model lacks',
+        },
+      ],
+    });
+  });
+
+  it.each([
+    ['visits', waysAround('visits')],
+    ['Owner', [{ kind: 'edit-file', label: 'Pass "owners", the collection of the model Owner' }]],
+    [
+      'nothing',
+      [
+        {
+          kind: 'user-choice',
+          label: 'Pass one of the collections: animals, owners, tasks, visits',
+        },
+      ],
+    ],
+  ])('says what to do about from(%j)', (name, nextActions) => {
+    expect(thrownBy(() => query.from(name as 'tasks'))).toMatchObject({ nextActions });
+  });
+
+  it('gives the advice for the collection of a model that from() refuses', () => {
+    const { nextActions } = thrownBy(() => query.from('animals')) as { nextActions: unknown };
+
+    expect(thrownBy(() => query.from('Dog' as 'tasks'))).toMatchObject({ nextActions });
+  });
+
+  it('names the collections for a model that has none', () => {
+    expect(() => query.from('Address' as 'tasks')).toThrow(
+      'from(): the contract has no collection "Address". Collections: animals, owners, tasks, visits',
     );
   });
 
@@ -53,7 +121,7 @@ describe('from()', () => {
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
         message:
-          'from(): can\'t be used on the collection "visits", because it stores only Visit, which is embedded in Owner. In a migration, use rawAggregate(...), rawUpdateMany(...) or deleteDocuments(...), or rawCommand(...) with a raw command, such as RawInsertManyCommand. In an application, write the command with db.raw. Collections that from() takes: owners, tasks',
+          'from(): can\'t be used on the collection "visits": the contract gives it only to Visit, which it also declares as embedded in Owner, but from() needs a model that is neither embedded nor a variant. In an application, use db.raw.collection("visits").',
         meta: { collection: 'visits', models: ['Visit'] },
       }),
     );
@@ -64,7 +132,7 @@ describe('from()', () => {
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
         message:
-          'from(): the collection "animals" stores several models: Cat, Dog. Nothing in a document says to which of them it belongs, so from() can\'t tell which fields it has. In a migration, use rawAggregate(...), rawUpdateMany(...) or deleteDocuments(...), or rawCommand(...) with a raw command, such as RawInsertManyCommand. In an application, write the command with db.raw. There, you can also use the ORM (db.orm), but it doesn\'t tell the models apart either: a query also finds, updates and deletes the documents of the other models.',
+          'from(): can\'t be used on the collection "animals": it stores several models (Cat, Dog), and nothing in a document says to which of them it belongs. In an application, use db.raw.collection("animals").',
         meta: { collection: 'animals', models: ['Cat', 'Dog'] },
       }),
     );
@@ -104,7 +172,7 @@ describe('from() inside lookup()', () => {
       expect.objectContaining({
         code: 'ORM.COLLECTION_UNKNOWN',
         message:
-          'from() inside lookup(): the contract has no collection "bugs". Pass a collection\'s name in the database, not a model\'s. Collections that from() takes: owners, tasks',
+          'from() inside lookup(): the contract has no collection "bugs". Collections: animals, owners, tasks, visits',
       }),
     );
   });
@@ -120,7 +188,14 @@ describe('from() inside lookup()', () => {
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
         message:
-          'from() inside lookup(): the collection "animals" stores several models: Cat, Dog. Nothing in a document says to which of them it belongs, so from() can\'t tell which fields it has. Write the $lookup stage yourself and add it with .pipe(stage). In an application, you can also use the ORM (db.orm), but it doesn\'t tell the models apart either: a query also finds the documents of the other models.',
+          'from() inside lookup(): can\'t be used on the collection "animals": it stores several models (Cat, Dog), and nothing in a document says to which of them it belongs. Join it with .pipe(new MongoLookupStage({ from: "animals", ... })).',
+        nextActions: [
+          {
+            kind: 'edit-file',
+            label:
+              'Join it with .pipe(new MongoLookupStage({ from: "animals", localField, foreignField, as })), from @prisma/orm-mongo/query-ast/execution',
+          },
+        ],
       }),
     );
   });
@@ -133,7 +208,7 @@ describe('from() inside lookup()', () => {
           .as('visits'),
       ),
     ).toThrow(
-      'from() inside lookup(): can\'t be used on the collection "visits", because it stores only Visit, which is embedded in Owner. Write the $lookup stage yourself and add it with .pipe(stage). Collections that from() takes: owners, tasks',
+      'from() inside lookup(): can\'t be used on the collection "visits": the contract gives it only to Visit, which it also declares as embedded in Owner, but from() needs a model that is neither embedded nor a variant. Join it with .pipe(new MongoLookupStage({ from: "visits", ... })).',
     );
   });
 

@@ -1,8 +1,8 @@
 import type { CollectionName, MongoContract, MongoModelsMap } from '@internal/mongo-contract';
 import { createFieldAccessor, type FieldAccessor, type LeafExpression } from './field-accessor';
+import { onlyRootModelNameOf } from './only-root-model-name-of';
 import { ormError } from './orm-errors';
 import type { ModelNestedShape } from './resolve-path';
-import { rootModelNameIn } from './root-model-name-in';
 import type { DocField, DocShape, ModelToDocShape } from './types';
 
 type RootModelCollection<TModel> = TModel extends
@@ -56,10 +56,7 @@ export type LookupResultBrand = 'mongo-query-builder/lookup-result@1';
  * threads `ModelArrayField<ModelName>` into the resulting `Shape` so
  * the resolver yields `Array<ForeignRow>`.
  *
- * Type parameters carry the foreign collection's literal `Collection`, the
- * resolved foreign model name `ModelName`, and the `As` literal so
- * `PipelineChain.lookup`'s return type can encode the result-row
- * promotion precisely.
+ * The type parameters hold the foreign collection's name, its model's name and the name of the new field. `lookup` needs them to type that field as an array of the foreign model's rows.
  */
 export interface LookupResult<
   Collection extends string,
@@ -67,7 +64,7 @@ export interface LookupResult<
   As extends string,
 > {
   readonly _brand: LookupResultBrand;
-  readonly _root: Collection;
+  readonly _foreignCollection: Collection;
   readonly _model: ModelName;
   readonly _localField: string;
   readonly _foreignField: string;
@@ -113,23 +110,16 @@ export interface LookupBuilder<
 }
 
 /**
- * Type of the `from` callable passed to `PipelineChain.lookup`'s outer
- * callback. The generic argument is inferred from a string-literal
- * argument (the same pattern as `mongoQuery({ context }).from('orders')`),
- * which grounds `Collection` into the returned `LookupBuilder` *before*
- * the inner `on(...)` callback is type-checked. This sequential
- * inference is what makes `foreign` resolve narrowly to the foreign
- * model's `FieldAccessor` (verified in the R1.5 spike — see spec § Open
- * Questions / Resolved decisions).
+ * `from(collection)` chooses the collection to join, by its name in the database. It throws if the collection stores several root models, because nothing in its documents tells them apart. Join such a collection with `.pipe(new MongoLookupStage(...))`.
  *
- * Throws for a collection that stores several root models, because nothing in its documents tells them apart. To join such a collection, add the `$lookup` stage yourself with `.pipe(stage)`.
+ * TypeScript infers the collection's name from this call first, so it knows the type of `foreign` when it checks the `on(...)` callback.
  */
 export type LookupFrom<
   TContract extends MongoContract,
   Shape extends DocShape,
   Nested extends Record<string, DocField>,
 > = <Collection extends CollectionName<TContract>>(
-  name: Collection,
+  collection: Collection,
 ) => LookupBuilder<TContract, Shape, Nested, Collection, ModelOf<TContract, Collection>>;
 
 /**
@@ -150,12 +140,9 @@ export function createLookupFrom<
   const callable = ((collection) => {
     return createLookupBuilder({
       foreignCollection: collection,
-      modelName: rootModelNameIn(contract, collection, 'from() inside lookup()'),
+      modelName: onlyRootModelNameOf(contract, collection, 'from() inside lookup()'),
     });
-    // The runtime callable accepts a single `string` and returns a
-    // generic `LookupBuilder`; the literal `Collection` / `ModelName`
-    // generics on `LookupFrom` are erased at runtime and re-asserted
-    // here so the surface contract is what the consumer actually sees.
+    // The function handles plain strings. The cast restores the public type with its `Collection` and `ModelName` parameters.
   }) as LookupFrom<TContract, Shape, Nested>;
   return callable;
 }
@@ -211,7 +198,7 @@ function createLookupBuilderWithKey<Collection extends string, ModelName extends
         // runtime; the runtime state holds the same strings as plain
         // `string`. Re-brand so consumers (the lookup-stage builder)
         // can read the literals back without a downstream cast.
-        _root: state.foreignCollection as Collection,
+        _foreignCollection: state.foreignCollection as Collection,
         _model: state.modelName as ModelName,
         _localField: state.localField,
         _foreignField: state.foreignField,
@@ -264,7 +251,7 @@ export function extractLookupResult(result: LookupResult<string, string, string>
     );
   }
   return {
-    foreignCollection: result._root,
+    foreignCollection: result._foreignCollection,
     localField: result._localField,
     foreignField: result._foreignField,
     as: result._as,

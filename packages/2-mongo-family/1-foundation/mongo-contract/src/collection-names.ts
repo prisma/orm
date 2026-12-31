@@ -6,11 +6,7 @@ type ModelCollection<TModel> = TModel extends {
   ? Collection
   : never;
 
-/**
- * The name of a collection the contract's models are stored in. Any string for a contract typed as plain `MongoContract`.
- *
- * `[...] extends [infer Name extends string] ? Name : never` doesn't change the resulting type. It makes a compile error list the names of the collections, where it would otherwise say only `CollectionName<...>`.
- */
+/** The name of any collection that stores a model of the contract. Any string for a contract typed as plain `MongoContract`. */
 export type CollectionName<TContract extends MongoContract> =
   string extends keyof MongoModelsMap<TContract>
     ? string
@@ -20,6 +16,7 @@ export type CollectionName<TContract extends MongoContract> =
               MongoModelsMap<TContract>[Model]
             >;
           }[keyof MongoModelsMap<TContract>],
+          // `infer Name` makes a compile error list the names, and not only `CollectionName<...>`.
         ] extends [infer Name extends string]
       ? Name
       : never;

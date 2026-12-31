@@ -8,7 +8,7 @@ Shared concepts (result consumption, script teardown, cross-target pitfalls, cap
 
 **Mongo** (`mongo({ contract, ... })` from `@prisma/orm-mongo/runtime`):
 
-- **`db.orm.<root>`** — ORM, lowercased plural contract root (`db.orm.users`, `db.orm.posts`). Same fluent chaining; `.where({ field: value })` object equality is the idiomatic filter form.
+- **`db.orm.<root>`** — ORM, by the collection's name: what `@@map` says, or else the model's name, unchanged. A model `User` with `@@map("users")` is `db.orm.users`, and without `@@map` it is `db.orm.User`. Same fluent chaining; `.where({ field: value })` object equality is the idiomatic filter form.
 - **`db.mql`** — typed aggregation-pipeline builder, by collection name. Start with `db.mql.from('<collection>')`, chain `.match(...)` / `.project(...)` / `.group(...)` / `.lookup(...)`, terminal with `.build()`. A write terminal such as `.updateMany(...)` returns the plan itself, without `.build()`. `db.mql` only builds plans.
 - **`db.query(plan)`** — runs a plan and returns its documents. **`db.execute(plan)`** is only for an update or delete you want a count from, and it throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED` on any other command. Both connect the client if needed.
 - **`db.raw.collection('<collection>')`** — commands sent as written, by collection name.
@@ -31,7 +31,7 @@ Reach for the ORM first; drop to `db.mql` when the ORM can't express the shape. 
 
 ## Workflow — ORM reads
 
-The concept matches Postgres — `db.orm.<root>` returns a collection you compose method-by-method — but roots are **lowercased plurals** from the emitted contract (`users`, `posts`, not `User` / `Post`), and filters are usually **object equality**:
+The concept matches Postgres — `db.orm.<root>` returns a collection you compose method-by-method — but by the collection's name (`users`, with `@@map("users")`), and filters are usually **object equality**:
 
 ```typescript
 // src/queries/users.ts — adjust the relative import to match file depth.
@@ -357,7 +357,7 @@ const withAuthor = db.mql
 const rows = await db.query(withAuthor);
 ```
 
-**Two models in one collection.** `from(...)`, in `db.mql` and inside `lookup(...)`, throws `ORM.OPERATION_UNSUPPORTED` for a collection that stores several root models, because nothing in its documents tells the models apart. The call can still compile. Build the command with `db.raw`, or add the `$lookup` as a stage with `.pipe(stage)`. The ORM is a way, too, but **it does not separate the models either:** a query on one of them also finds, updates and deletes the documents of the others, and `.where(all()).deleteAll()` deletes them all. Add a condition that tells them apart, if a field does. Variants of one base model are not several root models: `from(...)` takes their collection and gives the base model's fields.
+**Two models in one collection.** `from(...)`, in `db.mql` and inside `lookup(...)`, throws `ORM.OPERATION_UNSUPPORTED` for a collection that stores several root models, because nothing in its documents tells the models apart. The call can still compile. Build the command with `db.raw`. The values in its rows are the driver's: `_id` is an `ObjectId`, so `row._id === id` is false for a string, and `String(row._id) === id` compares them. Inside `lookup(...)`, add the `$lookup` with `.pipe(new MongoLookupStage({ from, localField, foreignField, as }))`, from `@prisma/orm-mongo/query-ast/execution`. The ORM is a way, too, but only for those of the models that `roots` in `contract.json` names, and **it does not separate the models either:** a query on one of them also finds, updates and deletes the documents of the others, and `.where(all()).deleteAll()` deletes them all. Add a condition that tells them apart, if a field does. Variants of one base model are not several root models: `from(...)` takes their collection and gives the base model's fields.
 
 **Filters — `.match(...)`.** Callback form: `.match((f) => f.status.eq('active'))`. Filters AND-compose across chained `.match(...)` calls. Field accessors support property access (`f.email`), callable dot paths (`f('address.city').eq('NYC')`), and `f.rawPath('path')` for migration/backfill paths outside the current contract.
 
@@ -425,7 +425,7 @@ In an ORM read, a placeholder goes in `limit`, `offset`, a scalar field's value 
 1. **Reaching for the lower-level lane when the ORM would have done.** Default to the ORM; drop to `db.mql` only for shapes the ORM can't express.
 2. **Using `.all()` when you wanted one row.** Use `.where({ ... }).first()` — not `.all()`.
 3. **Calling `.updateFirst()` / `.deleteFirst()` without `.where()`.** Mutations other than `.create` / `.createAll` require a filter with a condition; one without throws `ORM.WHERE_MISSING` when it runs. To change every document, write `.where(all())` before `updateAll`, `updateAndCount`, `deleteAll` or `deleteAndCount`.
-4. **Using PascalCase model names on ORM.** Roots are lowercased plurals from the contract (`db.orm.users`, not `db.orm.User`). `db.mql.from(...)`, `from(...)` inside `lookup`, and `db.raw.collection(...)` take the collection's name in the database (`'users'`).
+4. **Using the model's name on the ORM where `@@map` gives another.** With `@@map("users")`, it is `db.orm.users`, not `db.orm.User`. `db.mql.from(...)`, `from(...)` inside `lookup`, and `db.raw.collection(...)` take the collection's name in the database (`'users'`).
 5. **Expecting Postgres-style lambda `.where((u) => u.email.eq(...))` on ORM.** Prefer object equality `.where({ email: '...' })`; richer operators need `MongoFilterExpr` helpers (a gap in the database package today).
 6. **Two operations on one field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws; see *One operation per field* in [Workflow — ORM writes](#workflow--orm-writes).
 7. **Expecting `db.transaction(...)`.** The Mongo package does not expose it today. Multi-document atomicity requires MongoDB transactions on a replica set via the driver — not yet wrapped in the Prisma 8 database package. Route to *What Prisma 8 doesn't do yet* / `references/feedback.md` if the user needs this.
@@ -442,7 +442,7 @@ In an ORM read, a placeholder goes in `limit`, `offset`, a scalar field's value 
 
 ## Checklist
 
-- [ ] Used lowercased plural ORM roots (`db.orm.users`, not `db.orm.User`), and collection names in `db.mql` and `db.raw` (`'users'`).
+- [ ] Used the collections' names in `db.orm` (`db.orm.users`), `db.mql` and `db.raw` (`'users'`), as `@@map` gives them.
 - [ ] Chose the right lane (ORM by default; `db.mql` for shapes the ORM doesn't express).
 - [ ] Used `.where({ ... }).first()` for single-row reads — not `.all()`.
 - [ ] Checked each required value before the query, and wrote each optional filter inside `.with(...)`: `value !== undefined && …`, or `value && …` for text and dates where a blank means no filter.

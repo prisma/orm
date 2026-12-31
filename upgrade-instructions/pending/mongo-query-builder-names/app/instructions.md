@@ -24,47 +24,45 @@ This applies only to a project that uses `@prisma/orm-mongo`, and there to the q
 | Building a plan | `db.query.from('users')` | `db.mql.from('users')` |
 | Running a plan | `(await db.runtime()).query(plan)` | `db.query(plan)` |
 
-**If a TypeScript contract sets `roots`, the type checker doesn't find every call that has to change.** An old name can be another model's collection. The call then compiles, and reads, updates or deletes other data. So look for the old names yourself, as steps 1 and 2 say.
+**The type checker doesn't find every call that has to change.** If a TypeScript contract sets `roots`, an old name can be another model's collection. The call then compiles, and reads, updates or deletes other data. And `from(...)` on a collection that several models share compiles, and throws when it runs. So do step 1 first.
 
-The contract doesn't change, so there is nothing to emit, to migrate or to sign for this. Migrations that you have apply unchanged.
+The contract doesn't change, so there is nothing to emit, to migrate or to sign for this. Migrations that you have apply unchanged, because `db migrate` uses their `ops.json`. **If a step changes a `migration.ts`, also if it only writes `mql` for `query`, don't run that file again if a database has applied the migration.** This would write `ops.json` anew, often with another hash, and Prisma would no longer know the migration as applied.
 
-### 1. List the names in `roots`
+### 1. Make two lists
 
-Find out whether the contract sets `roots`: in a TypeScript contract, the option `roots` of `defineContract`; if you have only a `contract.json`, a key of its `roots` that differs from the collection of its model. **If nothing sets it, each name in `roots` is the name of a collection already, and stays. Go to step 3.**
+**The shared collections.** Two models share a collection if both have its name, in `@@map` or in the option `collection`. Variants of one model don't count, and neither do embedded models.
 
-Otherwise write down three things for each name in `roots`: the name, its model, and the collection of the model. **Mark each name that is another model's collection.** With `Admin` stored in `admins`, `Customer` in `customers`, and `roots: { customers: 'Admin' }`, running `db.raw.collection('customers').deleteMany({}).build()` deleted the admins. It now deletes the customers.
+**The names in `roots`.** A Prisma schema can't set them. In a TypeScript contract, they are the option `roots` of `defineContract`. If you have only a `contract.json`, look for a key of its `roots` that differs from the collection of its model. If nothing sets them, each name is the name of a collection already, and this list is empty. Otherwise write down each name, its model, and the collection of the model, and mark two kinds:
 
-### 2. Replace the names from `roots`, the marked ones first
+- **a name whose model is in a shared collection.** With `roots: { cats: 'Cat', dogs: 'Dog' }` and both models in `animals`, `from('cats')` and `from('dogs')` each had the fields of their model. No name does this any more;
+- **a name that is another model's collection.** With `Admin` stored in `admins`, `Customer` in `customers`, and `roots: { customers: 'Admin' }`, running `db.raw.collection('customers').deleteMany({}).build()` deleted the admins. It now deletes the customers.
 
-In `from(...)`, also inside `lookup(...)`, and in `db.raw.collection(...)`, replace each name by the collection of its model.
+If both lists are empty, go to step 4.
 
-**Search all code for each name itself,** as a word, and not only for `from` and `raw`. Include JavaScript, tests and scripts. `count(db, 'orders')` is such a use if the function calls `db.raw.collection(name)`. For each function that calls `from(...)` or `db.raw.collection(...)` with a variable, go through all its callers. Also look for names in tables and in configuration. A string that is used for `db.orm[name]` too needs two values now, one for each.
+### 2. Replace `from(...)` on a shared collection by `db.raw`
 
-For a parameter that takes a collection's name, use the type `CollectionName<Db['contract']>`, with `CollectionName` from `@prisma/orm-mongo/contract-types`, in place of `keyof Contract['roots']`.
+Do this for each call of `from(...)`, also inside `lookup(...)`, with the name of a shared collection, or with a name from `roots` whose model is in one. Do it before step 3, which would make the two look the same.
 
-If a name in `roots` stands for a variant, `from(...)` with it gave the fields of the variant. With the collection's name, it gives those of the base model.
+```ts
+// Before: the name can also be 'animals'
+(await db.runtime()).query(db.query.from('dogs').match((f) => f.bark.eq('loud')).build());
+// Now
+db.query(db.raw.collection('animals').aggregate([{ $match: { bark: 'loud' } }]).build());
+```
 
-### 3. Rename the query builder
+**This reads and changes the same documents as before, whichever model the call was for.** `from('dogs')` never left out the cats, because nothing in a document says which it is. The rows have the same stored fields under the same names. What differs is the form of their values, which are now the driver's:
 
-- `db.query.from(...)` and `db.query.rawCommand(...)` become `db.mql.from(...)` and `db.mql.rawCommand(...)`.
-- `query` of `mongoStatic(...)` becomes `mql`. `mongoQuery(...)` keeps its name.
-- Look at every place that takes the builder out of the client: `const { query } = db`, `const { query } = mongo(...)`, `{ query: db.query }`, `Db['query']`. They still compile, but `query` now runs a plan. Take `mql` instead.
+- `_id` is an `ObjectId`, where it was a string. So `row._id === id` is false without an error: compare `String(row._id)`. `Decimal`, `BigInt`, `Uuid` and `Bytes` differ, too, and so does every type that the application reads in another form than the driver. A filter needs `new ObjectId(id)`, from `@prisma/orm-mongo/bson`, as it did with `from(...)`.
+- A field that a document doesn't have is missing, where it was `null` or `undefined`.
+- The rows have no type: give one with `aggregate<Row>(...)`.
 
-`(await db.runtime()).query(plan)` still works, and `db.query(plan)` does the same. A prepared statement still needs `await db.runtime()`: passing `db` compiles, and throws.
+The write methods of `db.raw` have MongoDB's names, such as `updateMany` and `deleteMany`. For `upsertOne`, use `findOneAndUpdate(filter, update, { upsert: true })`, which returns a document and no counts.
 
-### 4. Run the type checker until it reports nothing
+**Don't replace the call by `db.orm`,** although the error of `from(...)` names it as a way. Its rows leave out every stored field that its model doesn't have, without an error, and have other names, such as `id` for `_id`.
 
-It reports a wrong collection name only when `db.mql` before it is right. Errors from `from(...)` on a collection that stores several models can need step 5. Don't take an error away by choosing a name that compiles: use the list from step 1.
+**A join to a shared collection** can stay in the builder: replace `.lookup(...)` by `.pipe<Row>(new MongoLookupStage({ from, localField, foreignField, as }))`, from `@prisma/orm-mongo/query-ast/execution`. Its rows are the same. `Row` gives the joined field its type. For owners with their `dogs`, it is `ModelToDocShape<Db['contract'], 'Owner'> & { readonly dogs: ModelArrayField<'Dog'> }`, with both types from `@prisma/orm-mongo/query-builder`. If the join starts from the shared collection, write it whole with `db.raw`, and its `$lookup` as a stage of `aggregate([...])`.
 
-### 5. Look at these cases
-
-**Several models are stored in one collection** (`@@map`, or `collection` in TypeScript). Variants of one model don't count, and neither do embedded models. `from(...)` on this collection throws `ORM.OPERATION_UNSUPPORTED`, also inside `lookup(...)`, and often compiles. Before, it used the fields of one of them: the model that `roots` in your `contract.json` names for this collection. Don't go by the order of the models in that file, because it is sorted. Without a `contract.json`, it was the model that your list from step 1 has for the name, or, if nothing sets `roots`, the one that stands last in `models` of `defineContract`. Replace every such call:
-
-- with `db.raw.collection(...)`. **The values in its rows are the driver's.** `_id` is an `ObjectId`, where `from(...)` gave a string, so `row._id === id` is false without an error: compare `String(row._id)`. `Decimal`, `BigInt`, `Uuid` and `Bytes` differ, too, and so does every type that the application reads in another form than the driver. A filter needs `new ObjectId(id)`, from `@prisma/orm-mongo/bson`, as it did with `from(...)`. The rows have no type, and a field that a document doesn't have is missing, where `from(...)` gave `null`;
-- or with `db.orm`, if it has the model. Its rows have the names of the fields, so `id` where `from(...)` gave `_id`. An update or a delete gives what its method returns, such as a number from `updateAndCount()`, where the plan gave `{ affectedRows }`. **Nothing in a document says to which model it belongs, so the ORM also finds, updates and deletes the documents of the other models,** as `from(...)` did;
-- for a join, with `.pipe<Row>(new MongoLookupStage({ from, localField, foreignField, as }))`, from `@prisma/orm-mongo/query-ast/execution`. The rows are the same. `Row` gives the joined field its type. For owners with their `dogs`, it is `ModelToDocShape<Db['contract'], 'Owner'> & { readonly dogs: ModelArrayField<'Dog'> }`, with both types from `@prisma/orm-mongo/query-builder`.
-
-**A `migration.ts` uses the builder with a name from `roots` or on a collection that stores several models.** Change it as above, so that it compiles and names the right collection. **Don't run it again if a database has applied the migration.** `db migrate` uses `ops.json`. Running the file writes this anew, and with another hash if the migration reads with the query builder, because `ops.json` no longer holds the shape of its rows. For a collection with several models, use `rawAggregate`, `rawUpdateMany` and the operation `deleteDocuments`, which need no builder, and for any other command `query.rawCommand(...)` with a raw command, such as `RawInsertManyCommand` from `@prisma/orm-mongo/query-ast/execution`:
+**In a `migration.ts`,** there is no `db`. Use `rawAggregate`, `rawUpdateMany` and the operation `deleteDocuments`, which need no builder, and for any other command `query.rawCommand(...)` with a raw command, such as `RawInsertManyCommand` from `@prisma/orm-mongo/query-ast/execution`:
 
 ```ts
 import { dataTransform, rawAggregate, rawUpdateMany } from '@prisma/orm-mongo/migration';
@@ -74,5 +72,29 @@ dataTransform('louder', {
   run: () => rawUpdateMany('animals', { bark: 'loud' }, { $set: { bark: 'LOUD' } }),
 });
 ```
+
+### 3. Replace the other names from `roots`
+
+In `from(...)`, also inside `lookup(...)`, and in `db.raw.collection(...)`, replace each name from the list by the collection of its model. Begin with the names that are another model's collection.
+
+**Search all code for each name itself,** as a word, and not only for `from` and `raw`. Include JavaScript, tests and scripts. `count(db, 'orders')` is such a use if the function calls `db.raw.collection(name)`. For each function that calls `from(...)` or `db.raw.collection(...)` with a variable, go through all its callers. Also look for names in tables and in configuration. A string that is used for `db.orm[name]` too needs two values now, one for each.
+
+**Search for `roots` and for `Object.keys(db.orm)`, too.** A loop that passes each of these names to `db.raw.collection(...)` contains none of them. Loop over `Object.keys(db.contract.storage.namespaces.unbound.entries.collection ?? {})` instead. That list can have collections that no name in `roots` stood for.
+
+For a parameter that takes a collection's name, use the type `CollectionName<Db['contract']>`, with `CollectionName` from `@prisma/orm-mongo/contract-types`, in place of `keyof Contract['roots']`.
+
+**If a name stands for a variant,** `from(...)` with the collection's name gives the fields of the base model. The variant's own fields don't compile any more: filter with `f.rawPath('severity')`. `_id` now has the form that the base model gives it, usually a string, where it was an `ObjectId`.
+
+### 4. Rename the query builder
+
+- `db.query.from(...)` and `db.query.rawCommand(...)` become `db.mql.from(...)` and `db.mql.rawCommand(...)`.
+- `query` of `mongoStatic(...)` becomes `mql`. `mongoQuery(...)` keeps its name.
+- Look at every place that takes the builder out of the client: `const { query } = db`, `const { query } = mongo(...)`, `{ query: db.query }`, `Db['query']`. They still compile, but `query` now runs a plan. Take `mql` instead.
+
+`(await db.runtime()).query(plan)` still works, and `db.query(plan)` does the same. A prepared statement still needs `await db.runtime()`: passing `db` compiles, and throws.
+
+### 5. Run the type checker until it reports nothing
+
+It reports a wrong collection name only when `db.mql` before it is right. `from(...)` on a shared collection often compiles and throws when it runs, so go by the list from step 1. Don't take an error away by choosing a name that compiles.
 
 **A name in `roots` stands for a model without a collection, or one with an `owner`.** A `contract.json` of an earlier release can have such a name. `from(...)` throws for it, and so does `db.raw.collection(...)` for a model without a collection. The entry `mongo-embedded-model-ownership`, in this same guide, says how to choose the collection.

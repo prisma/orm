@@ -153,7 +153,7 @@ The process of generating `contract.json` and `contract.d.ts` from a Contract IR
 
 ### Aggregate Root
 
-A model that owns its own storage unit (table or collection) and serves as an ORM entry point. In the contract, aggregate roots are declared in the `roots` section, which maps ORM accessor names to model names (e.g., `"users": "User"` produces `db.users`). Models not in `roots` are only reachable through a parent — either via an embedded relation or as a polymorphic variant. The SQL ORM client also offers each variant as a collection, which is the base's collection narrowed to the variant ([ADR 353](../architecture%20docs/adrs/ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
+A model that owns its own storage unit (table or collection) and serves as an ORM entry point. In the contract, aggregate roots are declared in the `roots` section, which maps ORM accessor names to model names (e.g., `"users": "User"` produces `db.users`). Models not in `roots` are only reachable through a parent — either via an embedded relation or as a polymorphic variant. The query builder for MongoDB doesn't read `roots`. For it, a *root model* is any model that has a collection and is neither a variant nor embedded, also one that `roots` doesn't name. The SQL ORM client also offers each variant as a collection, which is the base's collection narrowed to the variant ([ADR 353](../architecture%20docs/adrs/ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
 
 ### Model (Entity)
 

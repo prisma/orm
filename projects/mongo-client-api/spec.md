@@ -8,7 +8,7 @@ Linear: [MongoDB GA: the client's API agrees with PostgreSQL's](https://linear.a
 
 A TypeScript developer who knows Prisma 8 on PostgreSQL, or an agent that has read its docs, writes the same thing for MongoDB and gets something else:
 
-| They write | PostgreSQL | MongoDB on `main` |
+| They write | PostgreSQL | MongoDB in release 8.0.1 |
 | --- | --- | --- |
 | `upsert` with `create: { count: 0 }` and an update that adds 1, no document yet | stores 0 | stores 1 |
 | `db.orm…updateFirst({ … })` with no filter | does not compile | compiles, throws `ORM.WHERE_MISSING` when run |

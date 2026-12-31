@@ -31,7 +31,7 @@ const withOwnRoots = defineContract({}, () => ({
 
 type AnyContract = MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>;
 
-/** The `contract.json` of `source` with the roots that release 8.0.1 gave it. */
+/** Loads `source` as if release 8.0.1 had emitted it. `roots` are those that this release would have written. */
 function emittedBy801(source: MongoContract, roots: Readonly<Record<string, string>>) {
   const json = new MongoContractSerializer().serializeContract(source);
   return contractFromJson<AnyContract>({
@@ -146,6 +146,14 @@ describe('the collection names that the query builder and db.raw take', {
     const unknown = expect.objectContaining({ code: 'ORM.COLLECTION_UNKNOWN' });
     expect(() => db.mql.from('comments')).toThrow(unknown);
     expect(() => db.raw.collection('comments')).toThrow(unknown);
+  });
+
+  it('a collection with two models is refused with a contract.json of release 8.0.1, too', () => {
+    const contract801 = emittedBy801(contract, { animals: 'Dog', owners: 'Owner' });
+    const db = mongo({ contract: contract801, mongoClient: client, dbName });
+
+    expect(() => db.mql.from('animals')).toThrow(severalModels);
+    expect(db.mql.from('owners').build().collection).toBe('owners');
   });
 
   describe('the first statement of a client that has not connected', () => {

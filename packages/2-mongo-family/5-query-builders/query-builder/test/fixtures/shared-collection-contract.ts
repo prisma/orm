@@ -53,7 +53,7 @@ type FieldTypes = {
   };
 };
 
-/** Typed like an emitted contract. `Cat` and `Dog` share a collection, `Bug` is a variant of `Task`, and `Address` is embedded. `Visit` is embedded and has a collection all the same, which release 8.0.1 accepted. The names of the contract's roots don't match its collections: the root `owners` refers to `Cat`, and the collection `owners` stores `Owner`. So a test can tell whether a name was looked up as a root or as a collection. */
+/** Typed like an emitted contract. `Cat` and `Dog` share a collection, `Bug` is a variant of `Task`, and `Address` is embedded. `Visit` is embedded but also has a collection: no contract can be written like this any more, but one that release 8.0.1 emitted can have it. The names of the contract's roots don't match its collections: the root `owners` refers to `Cat`, and the collection `owners` stores `Owner`. So a test can tell whether a name was looked up as a root or as a collection. */
 export type SharedCollectionContract = ContractOf<Models>;
 
 type ContractOf<TModels extends MongoModelsMap<MongoContract>> = MongoContractWithTypeMaps<

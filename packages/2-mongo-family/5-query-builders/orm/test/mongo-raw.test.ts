@@ -47,7 +47,13 @@ describe('mongoRaw', () => {
         expect.objectContaining({
           code: 'ORM.COLLECTION_UNKNOWN',
           message:
-            'raw.collection(): the contract has no collection "User". Pass a collection\'s name in the database, not a model\'s. Collections: tasks, users',
+            'raw.collection(): the contract has no collection "User". Pass a collection\'s name in the database, not a model\'s: tasks, users',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: "Pass a collection's name in the database, not a model's: tasks, users",
+            },
+          ],
           meta: { collection: 'User' },
         }),
       );

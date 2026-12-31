@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "Aggregate roots and relation strategies"
-description: "The contract lists in `roots` which models the ORM can query directly, and under which name, such as `users` for the model `User`. The ORM client never infers this from the storage of a model. A model outside `roots` is reached through a relation or its base model. The second half of this record, a `strategy` on each relation, no longer holds: ADR 177 replaced it with an owner on the model."
+description: "The contract lists in `roots` which models the ORM client for MongoDB can query directly, and under which name, such as `users` for the model `User`. It never infers this from the storage of a model. A model outside `roots` is reached through a relation or its base model. The second half of this record, a `strategy` on each relation, no longer holds: ADR 177 replaced it with an owner on the model."
 x-belongs-to: "/design/subjects/data-contract.md"
 ---
 
@@ -147,7 +147,7 @@ The contract has a top-level `roots` section that maps ORM accessor names to mod
 
 - **Presence in `roots` means the model is an aggregate root.** No inference required.
 - **The root name controls the ORM accessor name.** If you want `db.tasks` (plural) but the model is `Task` (singular), the roots mapping handles it. Pluralization, casing, and naming are the emitter's concern.
-- **Only the ORM client for MongoDB reads `roots`.** The query builder and `db.raw` take the names of collections, as MongoDB does. SQL contracts have `roots`, too, but the ORM client for SQL finds a model by its namespace and name.
+- **Only the ORM client for MongoDB reads `roots`.** The query builder and `db.raw` take the names of collections, as MongoDB does. SQL contracts have `roots`, too, but the ORM client for SQL finds a model by its namespace and name. For the query builder, a *root model* is any model that has a collection and is neither a variant nor embedded, also one that `roots` doesn't name.
 - **Models not in `roots`** are accessed through relations (embedded) or through the base model (polymorphic variants). The SQL ORM client also offers each variant as a collection, which is the base's collection narrowed to the variant ([ADR 353](ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
 - **Orphaned models** (not in `roots` and not referenced by any relation) are structurally valid but should produce an emitter warning.
 

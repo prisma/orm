@@ -52,9 +52,9 @@ export interface MongoClient<
   readonly contract: TContract;
   readonly enums: UnboundEnums<TContract>;
   readonly context: MongoExecutionContext<TContract>;
-  /** Runs a plan from `db.mql` or `db.raw` and returns its rows. The first statement connects the client. */
+  /** Runs a plan from `db.mql` or `db.raw` and returns its rows, or for a write the one result document, such as `{ insertedId }`. The first statement connects the client. */
   query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>;
-  /** Runs an update or delete plan and resolves to `{ affectedRows }`, the number of documents that it changed or removed. Any other plan runs with `query(plan)`. The first statement connects the client. */
+  /** Runs an update or delete plan and resolves to `{ affectedRows }`, the number of documents that it changed or removed. It throws for any other plan: call `query(plan)` for that. The first statement connects the client. */
   execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>;
   connect(bindingInput?: MongoBindingInput): Promise<MongoRuntime>;
   runtime(): Promise<MongoRuntime>;

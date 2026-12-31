@@ -274,9 +274,9 @@ export class PipelineChain<
    * nested-path shape `N` is preserved (the lookup adds a sidecar array
    * field; existing keys are untouched).
    *
-   * The single callback receives a `from` callable that grounds the
-   * foreign collection's literal sequentially before the inner `on(...)`
-   * callback is type-checked — see `lookup-builder.ts`. The resulting
+   * The callback receives `from`. TypeScript infers the collection's name from
+   * `from('users')` first, so it knows the type of `foreign` when it checks
+   * the `on(...)` callback. The resulting
    * `Shape` gains the `As` key as a `ModelArrayField<ModelName>` so
    * `ResolveRow` produces `Array<ForeignRow>` (with concrete leaf
    * types) instead of the legacy `unknown[]`.
