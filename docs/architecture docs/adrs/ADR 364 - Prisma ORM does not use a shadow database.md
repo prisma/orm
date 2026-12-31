@@ -44,7 +44,7 @@ A Prisma 8 migration names the contract it starts from and the contract it leads
 - To try a migration earlier, run `db migrate` against a copy of the database that you made yourself.[^POS-46342] A preflight service would do this for users ([ADR 365](ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)).
 - No condition for reopening this decision is recorded.
 
-[^POS-49675]: **POS-49675.** `db migrate` must run the checks of each operation before and after it, and compare the schema with the last `to`-contract after the operations. *Applies to:* Every migration on every target. An operation whose postchecks all pass beforehand is skipped, and one without a postcheck never is. On MongoDB, it is skipped only once the indexes that it creates are finished, because MongoDB lists them before that, against POS-61871. The schema is compared once for a contract space, after its last migration, and not for the Prisma contract space, because introspection hides its tables.
+[^POS-49675]: **POS-49675.** `db migrate` must run the checks of each operation before and after it, and compare the schema with the last `to`-contract after the operations. *Applies to:* Every migration on every target. An operation whose postchecks all pass beforehand is skipped, and one without a postcheck never is. On MongoDB, it is skipped only once the listed indexes that it creates are finished, because MongoDB lists them before that, against POS-61871. The schema is compared once for a contract space, after its last migration, and not for the Prisma contract space, because introspection hides its tables.
 
 ## Alternatives considered
 

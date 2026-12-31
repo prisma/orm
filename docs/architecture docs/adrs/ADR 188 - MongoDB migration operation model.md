@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "MongoDB migration operation model: data-driven commands and checks"
-description: "A MongoDB migration operation is data with a precheck, a step to run and a postcheck, built from serializable commands and filters, not a class with behavior. A BSON value that JSON cannot hold is stored as Extended JSON, and the operation says so. A validator that the planner adds or changes first checks the documents. Rewrites of documents are classed by their effect. MongoDB has no transaction for a migration, so the planner refuses swaps and chains, and asks for two changes. Before the runner skips an operation, it waits until the indexes that it creates are finished."
+description: "A MongoDB migration operation is data with a precheck, a step to run and a postcheck, built from serializable commands and filters, not a class with behavior. A BSON value that JSON cannot hold is stored as Extended JSON, and the operation says so. A validator that the planner adds or changes first checks the documents. Rewrites of documents are classed by their effect. MongoDB has no transaction for a migration, so the planner refuses swaps and chains, and asks for two changes. Before the runner skips an operation, it waits until the listed indexes that it creates are finished."
 x-belongs-to: "/design/subjects/migrations.md"
 ---
 
@@ -171,15 +171,16 @@ Each operation of a migration is self-contained: its precheck, execute and postc
 
 To create an index, MongoDB reads every document of the collection. It calls this the build of the index. `listIndexes` lists the index from the beginning. If a document doesn't fit, for example because two hold the same value of a unique index, MongoDB removes the index again. It also goes on when the client that asked for the index is gone.
 
-So when a run of `db migrate` is interrupted while MongoDB creates an index, the next run finds the index in the list, and the postcheck of `createIndex` holds. If the run then skipped the operation, it would sign a database whose index can still disappear. Yet [the postchecks of an operation may all pass beforehand only if its full effect is there](../../design/subjects/migrations/running.md#every-operation-is-checked-before-and-after). Therefore an index counts as there only once MongoDB has finished it, in a sharded cluster on every shard that holds part of the collection.
+So when a run of `db migrate` is interrupted while MongoDB creates an index, the next run finds the index in the list, and the postcheck of `createIndex` holds. If the run then skipped the operation, it would sign a database whose index can still disappear. Yet [the postchecks of an operation may all pass beforehand only if its full effect is there](../../design/subjects/migrations/running.md#every-operation-is-checked-before-and-after). Therefore an index counts as there only once MongoDB has finished it. A sharded cluster spreads a collection over several servers, the shards: there, every shard that holds part of the collection must have finished it.
 
 **The runner waits.** When all postchecks of an operation hold, the runner sends its `createIndex` commands again. MongoDB answers such a command at once if the index is finished, and otherwise when it has finished or removed it. The runner then evaluates the postchecks once more, and skips the operation only if they still hold.
 
 - It sends no other command, and none for an index that isn't in the list, because the operation may have dropped that one again itself. So the postcheck of an operation written by hand has to name every index that the operation keeps.
 - MongoDB can refuse the command, because the user lacks the permission `createIndex`, or because the index has an option that the command doesn't name, such as `hidden`. Then the run goes on if the index is finished, and stops if it isn't.
+- At the end of a run, the runner compares the schema with the contract. If the only differences are unfinished indexes, which no operation of this run creates, it reads the schema again until MongoDB has finished or removed them. If the run stopped there, its operations would have run without being recorded, and the next run would repeat those without a check.
 - This is a rule of the runner and not part of the checks in `ops.json`, so it also holds for migrations written before it.
 
-**The other commands read the state of each index,** because `listIndexes` doesn't say it. The aggregation stage `$collStats` does, and every shard that holds part of the collection answers it. An unfinished index is a difference from the contract: `db verify` reports it, `db sign` refuses, and `db init` and `db update` plan a `createIndex`, for which the runner then waits. In the schema, the index has `building: true`, or `missingOnShards` with the shards that lack it. If the contract doesn't have the index, it is treated like a finished one, so that `db update` can drop it.
+**The other commands read the state of each index,** because `listIndexes` doesn't say it. The aggregation stage `$collStats` does, and every shard that holds part of the collection answers it. An unfinished index is a difference from the contract: `db verify` reports it, `db sign` refuses, and `db init` and `db update` plan a `createIndex`, for which the runner then waits. In the schema, the index has `building: true`, or `missingOnShards` with the shards that lack it. If the contract doesn't have the index, it is treated like a finished one, so that `db update` can drop it. There is one limit: in a sharded cluster only one shard answers `listIndexes`. An index that this shard lacks is reported as missing if the contract has it, and otherwise isn't seen.
 
 **This needs the permission `collStats`.** MongoDB's built-in roles `read` and `readWrite` include it. Without it, a command that finds an index beside the one on `_id` refuses with `CONTRACT.INDEX_STATE_READ_FAILED`, also when every index is finished, because it can't know that. A run with operations asks before its first one.
 
@@ -370,7 +371,7 @@ We could add a `displayCommands: string[]` field to each operation, populated by
 
 ### Another treatment of an unfinished index
 
-- **Stop while an index is unfinished, and don't wait.** The user could only wait and run the command again. Interrupting a run that waits does no harm, because MongoDB goes on without it.
+- **Stop while an index is unfinished, and don't wait.** The user could only wait and run the command again, and the next run repeats the operations without a check. The same happens if somebody interrupts a run that waits, while MongoDB goes on creating the index.
 - **Take every index as finished if the permission `collStats` is missing.** Nobody would know that a database was signed without this check.
 - **Read the state with the option `includeBuildUUIDs` of `listIndexes`, which needs no further permission.** In a sharded cluster only one shard answers: while the other of two was still creating the index, the option reported it as finished (MongoDB 8.0.40 and 9.0.9). A standalone server marks nothing, and MongoDB's manual doesn't describe the option.
 - **Leave an unfinished index out of the schema.** `db update` would then not see one that the contract doesn't have, and would not drop it.
