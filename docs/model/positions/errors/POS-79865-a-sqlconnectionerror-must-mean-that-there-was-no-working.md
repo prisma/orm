@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A `SqlConnectionError` must mean that there was no working connection."
+x-follows-from: [POS-99698]
 ---
 
 # Scope

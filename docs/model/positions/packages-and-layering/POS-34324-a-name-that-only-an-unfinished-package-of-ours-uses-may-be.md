@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A name that only an unfinished package of ours uses may be published with `ea_` in front, for Early Access."
+x-follows-from: [POS-51697]
 ---
 
 # Scope

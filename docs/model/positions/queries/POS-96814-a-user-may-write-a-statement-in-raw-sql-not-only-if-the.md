@@ -13,4 +13,5 @@ Every statement on a SQL database
 
 * [Principles](../../../design/principles.md)
 * [Glossary](../../../design/glossary.md)
+* [Extensions](../../../design/subjects/extensions.md)
 * [Queries](../../../design/subjects/queries.md)

@@ -6,3 +6,7 @@ description: "A migration of an extension that creates something a contract can'
 # Scope
 
 Every extension with migrations, for example for functions of the database
+
+# Presented in
+
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

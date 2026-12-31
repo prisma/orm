@@ -10,5 +10,6 @@ PostgreSQL. The extension for Supabase extends it
 
 # Presented in
 
+* [Writing an extension](../../../design/subjects/extensions/writing-an-extension.md)
 * [Structures that recur in the code](../../../design/subjects/packages-and-layering/recurring-structures.md)
 * [Extending the runtime](../../../design/subjects/runtime-and-middleware/extending.md)

@@ -6,3 +6,7 @@ description: "The descriptor of an extension must name the family and the target
 # Scope
 
 Every extension, for example one for PostgreSQL with MySQL
+
+# Presented in
+
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

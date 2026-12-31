@@ -11,3 +11,4 @@ Every error and finding. Only an extension can have a namespace with its own nam
 
 * [Glossary](../../../design/glossary.md)
 * [Errors](../../../design/subjects/errors.md)
+* [Writing an error or a warning](../../../design/subjects/errors/writing-errors.md)

@@ -9,4 +9,5 @@ description: "On SQL databases, the client must be able to generate values with 
 
 # Presented in
 
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)
 * [Generated values](../../../design/subjects/types-and-values/generated-values.md)

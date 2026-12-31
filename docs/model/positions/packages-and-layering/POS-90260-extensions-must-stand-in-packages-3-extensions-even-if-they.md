@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Extensions must stand in `packages/3-extensions`, even if they work with only one database."
+x-follows-from: [POS-99283]
 ---
 
 # Scope

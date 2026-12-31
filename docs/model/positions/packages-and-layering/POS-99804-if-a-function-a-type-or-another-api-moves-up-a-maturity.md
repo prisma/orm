@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a function, a type or another API moves up a maturity level, its old name must keep working until the next major version, marked as deprecated."
+x-follows-from: [POS-32022]
 ---
 
 # Scope

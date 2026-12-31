@@ -6,7 +6,7 @@ x-follows-from: [POS-76154]
 
 # Scope
 
-SQL databases, if the middleware was given to the client when it was created. The cache has this hook
+SQL databases, if the middleware was given to the client when it was created. The cache has this hook. The more statements a transaction has, the more memory this takes
 
 # Presented in
 

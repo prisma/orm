@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "In a transaction, the hook `activityFinalized` must not wait for another connection from the same pool."
-x-follows-from: [POS-63973]
+x-follows-from: [POS-63973, POS-70271]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Kinds of indexes must have no registry of types that packages extend by declaration merging."
+x-follows-from: [POS-74807]
 ---
 
 # Scope

@@ -10,5 +10,6 @@ Every facade that isn't on the list, before it is installed. If the package is t
 # Presented in
 
 * [Command line](../../../design/subjects/command-line.md)
+* [Setting up a project](../../../design/subjects/command-line/setting-up-a-project.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
 * [Adding a family of databases](../../../design/subjects/databases/adding-a-family.md)

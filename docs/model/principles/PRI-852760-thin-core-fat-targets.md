@@ -10,4 +10,6 @@ x-serves: [PRI-954905]
 
 * [Purpose](../../design/purpose.md)
 * [Principles](../../design/principles.md)
+* [Extensions](../../design/subjects/extensions.md)
+* [Packages and layering](../../design/subjects/packages-and-layering.md)
 * [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

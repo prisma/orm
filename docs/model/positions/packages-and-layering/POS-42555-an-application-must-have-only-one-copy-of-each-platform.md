@@ -12,4 +12,5 @@ Every application, for the code that exchanges values with it. Prisma Composer l
 * [Glossary](../../../design/glossary.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
 * [Adding a family of databases](../../../design/subjects/databases/adding-a-family.md)
+* [Prisma ORM's npm packages](../../../design/subjects/packages-and-layering/npm-packages.md)
 * [What a published package contains](../../../design/subjects/packages-and-layering/published-packages.md)

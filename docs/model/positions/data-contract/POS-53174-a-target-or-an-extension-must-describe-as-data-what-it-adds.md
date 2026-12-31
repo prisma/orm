@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "A target or an extension must describe as data what it adds to the Prisma Schema Language."
-x-follows-from: [POS-87871]
+x-follows-from: [POS-87871, POS-322614]
 ---
 
 # Scope
@@ -12,3 +12,4 @@ Every block, attribute and type that it adds: how it is called, and which values
 
 * [Emitting the contract](../../../design/subjects/data-contract/emitting.md)
 * [Prisma Schema Language](../../../design/subjects/data-contract/prisma-schema-language.md)
+* [Writing an extension](../../../design/subjects/extensions/writing-an-extension.md)

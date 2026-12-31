@@ -10,3 +10,4 @@ Every convenience type. `storage` is there even if a database has only one colum
 # Presented in
 
 * [Types and values](../../../design/subjects/types-and-values.md)
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

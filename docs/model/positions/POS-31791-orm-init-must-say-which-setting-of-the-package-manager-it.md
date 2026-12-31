@@ -6,3 +6,7 @@ description: "`orm init` must say which setting of the package manager it has wr
 # Scope
 
 Every such setting
+
+# Presented in
+
+* [Setting up a project](../../design/subjects/command-line/setting-up-a-project.md)

@@ -9,4 +9,5 @@ All code in `packages/2-sql-family`. The ORM client is an extension above the fa
 
 # Presented in
 
+* [Packages and layering](../../design/subjects/packages-and-layering.md)
 * [Where the code of Prisma ORM is](../../design/subjects/packages-and-layering/where-the-code-stands.md)

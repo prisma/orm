@@ -10,3 +10,4 @@ Data with known fields, on every database. Data whose fields aren't known is JSO
 # Presented in
 
 * [Types and values](../../../design/subjects/types-and-values.md)
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

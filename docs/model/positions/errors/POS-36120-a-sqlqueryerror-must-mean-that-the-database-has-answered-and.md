@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A `SqlQueryError` must mean that the database has answered and has refused something."
+x-follows-from: [POS-99698]
 ---
 
 # Scope

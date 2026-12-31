@@ -11,4 +11,5 @@ Every migration. `migration plan` and `db migrate` ask about none of it, and the
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Command line](../../design/subjects/command-line.md)
 * [The change policy and the data protection policy](../../design/subjects/migrations/policies.md)

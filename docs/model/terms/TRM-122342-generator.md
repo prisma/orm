@@ -7,3 +7,4 @@ description: "A generator is the part of the client that makes a value which a w
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

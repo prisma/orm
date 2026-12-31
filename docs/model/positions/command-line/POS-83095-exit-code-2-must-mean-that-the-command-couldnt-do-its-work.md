@@ -10,4 +10,5 @@ Every command, for example if a flag is wrong, consent is missing, a name that t
 # Presented in
 
 * [Command line](../../../design/subjects/command-line.md)
+* [Setting up a project](../../../design/subjects/command-line/setting-up-a-project.md)
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)

@@ -12,3 +12,5 @@ Every database, for example `@prisma/orm-mysql`. The exception is an application
 * [Glossary](../../../design/glossary.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)
+* [Prisma ORM's npm packages](../../../design/subjects/packages-and-layering/npm-packages.md)

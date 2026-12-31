@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The type to which the tag of a literal belongs must read the text, refuse it if it isn't one of its values, and bring it into the form that the contract stores."
+x-follows-from: [POS-87871]
 ---
 
 # Scope

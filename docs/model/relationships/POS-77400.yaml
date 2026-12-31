@@ -1,2 +1,4 @@
 follows_from POS-62307:
   "0b4ab328 f1d7a161"
+follows_from POS-70271:
+  "0b4ab328 fbc7ca3c"

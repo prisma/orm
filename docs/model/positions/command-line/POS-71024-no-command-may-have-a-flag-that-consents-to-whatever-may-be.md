@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "No command may have a flag that consents to whatever may be at stake, such as a `--force`."
+x-follows-from: [POS-56725]
 ---
 
 # Scope

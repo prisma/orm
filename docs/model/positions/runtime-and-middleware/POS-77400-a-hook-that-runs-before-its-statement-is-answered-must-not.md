@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "A hook that runs before its statement is answered must not wait for a transaction that has to wait for this statement."
-x-follows-from: [POS-62307]
+x-follows-from: [POS-62307, POS-70271]
 ---
 
 # Scope

@@ -13,3 +13,4 @@ The framework and the families. Asking the adapter for the name of its database,
 
 * [Principles](../../../design/principles.md)
 * [Databases](../../../design/subjects/databases.md)
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)

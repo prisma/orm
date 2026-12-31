@@ -10,3 +10,4 @@ Every published package of Prisma ORM. The release number is the major and minor
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Prisma ORM's npm packages](../../design/subjects/packages-and-layering/npm-packages.md)

@@ -10,3 +10,5 @@ Every extension outside of Prisma ORM's repository. The platform packages are `@
 # Presented in
 
 * [Adding a database](../../design/subjects/databases/adding-a-database.md)
+* [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)
+* [Prisma ORM's npm packages](../../design/subjects/packages-and-layering/npm-packages.md)

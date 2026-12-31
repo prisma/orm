@@ -6,7 +6,7 @@ x-follows-from: [POS-20659]
 
 # Scope
 
-Every client on a SQL database, unless the application turns it off with `verifyContractSignature: false`
+Every client on a SQL database, unless the application turns it off with `verifyContractSignature: false`. This also turns off the warning about a capability that the connection lacks (POS-61587)
 
 # Presented in
 

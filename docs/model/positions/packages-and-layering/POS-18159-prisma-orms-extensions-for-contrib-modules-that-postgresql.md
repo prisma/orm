@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Prisma ORM's extensions for contrib modules that PostgreSQL doesn't mark as trusted must be published together in a second package."
+x-follows-from: [POS-54275]
 ---
 
 # Scope

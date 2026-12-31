@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An extension, a target and an adapter must each state from which of its published modules its types are imported."
+x-follows-from: [POS-37223]
 ---
 
 # Scope

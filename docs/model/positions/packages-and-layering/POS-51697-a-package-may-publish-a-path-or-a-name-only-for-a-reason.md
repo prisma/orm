@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A package may publish a path or a name only for a reason, usually because something outside it uses it."
+x-follows-from: [POS-43790]
 ---
 
 # Scope

@@ -10,3 +10,4 @@ Every command. There may be warnings
 # Presented in
 
 * [Command line](../../../design/subjects/command-line.md)
+* [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)

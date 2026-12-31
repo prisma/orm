@@ -12,7 +12,7 @@ x-belongs-to: /design/overview.md
 
 **Prisma ORM will not offer the features in the two lists below.**[^POS-397446] Each entry says what to use instead, and the page that it links to gives the reason.
 
-[^POS-397446]: **POS-397446.** Prisma ORM must not get a feature that "Declined features" lists. *Scope:* Every feature in the two lists on that page, which are the entries and the decision records below them. Each says what to use instead.
+[^POS-397446]: **POS-397446.** Prisma ORM must not get a feature that an entry or a decision record on "Declined features" refuses. *Scope:* Only what the entry or the record refuses, and not everything that it describes. ADR 300, for example, refuses only the name `omit`: Prisma ORM is to get its own way to leave fields out of a result (POS-57245). Each says what to use instead.
 
 - **There is no preview of a deploy without the database,** and so no `--from` on `db migrate --dry-run` and `migration status`. Use the dry run with a role that may read only Prisma's own tables, or `migration graph` to see the migrations alone. [Checking a migration before the deploy](migrations/previewing.md#there-is-no-dry-run-without-the-database) gives the reason.[^POS-66222]
 

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Before the first report of an installation, the command must print a notice that says that usage is reported, where to read what and why, and how to switch it off."
+x-follows-from: [POS-93952]
 ---
 
 # Scope

@@ -1,6 +1,6 @@
 ---
 type: Position
-description: "In the MongoDB family, `query-builders` must belong to the execution plane, and `transport` to the shared plane."
+description: "In the MongoDB family, `query-builders` must belong to the execution plane, and `authoring`, `query` and `transport` to the shared plane."
 ---
 
 # Scope

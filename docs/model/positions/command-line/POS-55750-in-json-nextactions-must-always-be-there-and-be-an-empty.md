@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "In JSON, `nextActions` must always be there, and be an empty list if there is nothing to suggest."
+x-follows-from: [POS-691736]
 ---
 
 # Scope

@@ -5,7 +5,7 @@ description: "If a computation in another package needs the types of an extensio
 
 # Scope
 
-Types that packages contribute, such as the methods that they add to the ORM client. A type argument that TypeScript infers is preferred where there is one. Not types that belong to the contract, and not kinds of indexes
+Types that packages contribute, such as the methods that they add to the ORM client. A type argument that TypeScript infers is preferred where there is one. Not types that belong to the contract (POS-29749), and not kinds of indexes (POS-24396)
 
 # Presented in
 

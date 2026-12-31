@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "The client for Supabase's own tables must set no role, and run as the role with which the application has logged in."
-x-follows-from: [POS-44128]
+x-follows-from: [POS-44128, POS-644333]
 ---
 
 # Scope

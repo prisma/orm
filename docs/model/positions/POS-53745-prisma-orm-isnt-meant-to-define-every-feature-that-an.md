@@ -6,3 +6,7 @@ description: "Prisma ORM isn't meant to define every feature that an extension c
 # Scope
 
 Every extension
+
+# Presented in
+
+* [Extensions](../../design/subjects/extensions.md)

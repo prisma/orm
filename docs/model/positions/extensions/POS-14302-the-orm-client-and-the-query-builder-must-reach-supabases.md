@@ -6,7 +6,7 @@ x-follows-from: [POS-60586]
 
 # Scope
 
-The extension for Supabase. The clients for a user and for visitors who haven't signed in don't have it. If the application refers to such a table with a foreign key, its own queries can't follow it
+The extension for Supabase. The clients for a user and for visitors who haven't signed in must not have it, because whoever can read these tables usually sees the data of all users. If the application refers to such a table with a foreign key, its own queries can't follow it
 
 # Presented in
 

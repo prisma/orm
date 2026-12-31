@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The error for a removed command must exit with `2` and not run the new command."
+x-follows-from: [POS-81037]
 ---
 
 # Scope

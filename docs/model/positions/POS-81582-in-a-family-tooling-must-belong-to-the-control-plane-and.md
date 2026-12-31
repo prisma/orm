@@ -5,7 +5,7 @@ description: "In a family, `tooling` must belong to the control plane, and `runt
 
 # Scope
 
-The SQL family and the MongoDB family. In the SQL family, `authoring` belongs to the control plane as well
+The SQL family and the MongoDB family. In the SQL family, `authoring` belongs to the control plane as well, and `lanes` to the execution plane. For `authoring` in the MongoDB family, see POS-39341. The layer `family` has a separate part for each of the three planes
 
 # Presented in
 

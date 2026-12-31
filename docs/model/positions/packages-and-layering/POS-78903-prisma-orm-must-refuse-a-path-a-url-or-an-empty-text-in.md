@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Prisma ORM must refuse a path, a URL or an empty text in place of a module's name in the config."
+x-follows-from: [POS-83322]
 ---
 
 # Scope

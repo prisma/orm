@@ -10,3 +10,4 @@ The types `Date` and `Time` on every database, because the time zone could chang
 # Presented in
 
 * [Types and values](../../../design/subjects/types-and-values.md)
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

@@ -11,3 +11,4 @@ description: "Questions about a loss, and the flags that answer them, must use t
 
 * [Glossary](../../../design/glossary.md)
 * [Command line](../../../design/subjects/command-line.md)
+* [Writing a command](../../../design/subjects/command-line/writing-a-command.md)

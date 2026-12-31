@@ -178,7 +178,7 @@ Each command looks for the mistakes that can be found at its point on the way to
 
 An error message says what the reader can do.[^POS-75084] On staging, after the two branches were merged, it says that the database is signed with B, that the code needs D, and which command plans the missing migration.
 
-[^POS-75084]: **POS-75084.** An error of a migration command must lead its reader to a concrete remedy. *Scope:* Every command of the subject Migrations. The reader is often an agent, which does what the error offers. If no command can help, for example because the version of the server lacks a capability, the error says what is missing, and what the user can do without a command, such as to upgrade the database or to remove the capability from the contract. Resetting or dropping the database is never a remedy.
+[^POS-75084]: **POS-75084.** An error of a migration command must lead its reader to a concrete remedy. *Scope:* Every command of the subject Migrations. The reader is often an agent, which does what the error offers. If no command can help, for example because the version of the server lacks a capability, the error says what is missing, and what the user can do without a command, such as to upgrade the database or to remove the capability from the contract. Resetting or dropping the database is never a remedy. *Explained in:* [Errors](errors.md#no-error-advises-resetting-a-database-or-changing-its-policies)
 
 No error message ever suggests resetting the database, and there is no command for it.[^POS-37063] The reader is often an agent, and an agent does what the message says. A reset would make nearly every error go away, and the data with it.
 
@@ -209,7 +209,7 @@ A contract with its migrations and its signature is called a *contract space*. T
 
 `db update` compares the schema of the database with the contract, and immediately runs the operations that are needed to make the database satisfy it.[^POS-40320] It also drops tables that the contract doesn't list, with some exceptions ([Changing a database](migrations/changing-a-database.md)). It asks before it deletes data. Then it writes the contract into the signature.
 
-[^POS-40320]: **POS-40320.** `db update` must plan its changes from the live database, and neither walk the migration graph nor write a migration. *Scope:* The application's contract space, on every target. The contract space of an extension is excepted: `db update` changes it by the extension's migrations. *Explained in:* [Glossary](../glossary.md#plan)
+[^POS-40320]: **POS-40320.** `db update` must plan its changes from the live database, and neither walk the migration graph nor write a migration. *Scope:* The application's contract space, on every target. The contract space of an extension is excepted: `db update` changes it by the extension's migrations. *Explained in:* [Glossary](../glossary.md#plan), [Command line](command-line.md#every-question-that-a-command-asks-has-a-flag)
 
 This is quick while a model is still being worked on. Before the author planned the migration, they tried the required country out in this way on their own database, in which every user has one. They looked at the sign-up form, changed the model twice more, and ran `db update` each time. Nobody needs a reviewed migration for each of these steps.
 

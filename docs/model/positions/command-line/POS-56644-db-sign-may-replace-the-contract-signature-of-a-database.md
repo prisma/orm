@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`db sign` may replace the contract signature of a database without asking, and its report must name the old one."
+x-follows-from: [POS-26728]
 ---
 
 # Scope

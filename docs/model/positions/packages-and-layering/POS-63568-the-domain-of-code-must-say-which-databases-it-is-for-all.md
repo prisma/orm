@@ -9,4 +9,5 @@ All code under `packages/`. What is optional and built on top of the others is i
 
 # Presented in
 
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)
 * [Where the code of Prisma ORM is](../../../design/subjects/packages-and-layering/where-the-code-stands.md)

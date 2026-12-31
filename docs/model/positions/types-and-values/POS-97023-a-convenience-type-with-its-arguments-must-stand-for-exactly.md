@@ -11,3 +11,4 @@ Every use of a convenience type on a given database
 
 * [Glossary](../../../design/glossary.md)
 * [Types and values](../../../design/subjects/types-and-values.md)
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

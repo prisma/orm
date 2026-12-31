@@ -10,3 +10,4 @@ Packages that somebody other than Prisma publishes, except one that provides onl
 # Presented in
 
 * [Adding a family of databases](../../design/subjects/databases/adding-a-family.md)
+* [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)

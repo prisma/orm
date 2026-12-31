@@ -9,4 +9,5 @@ Every function that generates values, so whoever adds a type can make `now()` or
 
 # Presented in
 
+* [Writing an extension](../../../design/subjects/extensions/writing-an-extension.md)
 * [Generated values](../../../design/subjects/types-and-values/generated-values.md)

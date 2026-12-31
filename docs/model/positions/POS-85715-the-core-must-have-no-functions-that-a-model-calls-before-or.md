@@ -10,4 +10,5 @@ Prisma 8. An extension or the application can provide them. In place of such fun
 
 # Presented in
 
+* [Extensions](../../design/subjects/extensions.md)
 * [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

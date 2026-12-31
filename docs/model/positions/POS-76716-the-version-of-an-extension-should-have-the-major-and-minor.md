@@ -6,3 +6,7 @@ description: "The version of an extension should have the major and minor number
 # Scope
 
 Every extension that somebody other than Prisma publishes. It is a recommendation
+
+# Presented in
+
+* [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)

@@ -6,7 +6,7 @@ x-follows-from: [ASM-855388, POS-27225]
 
 # Scope
 
-Every such statement on every database, whatever the reason for the failure, also if the statement was never sent
+Every such statement on every database, whatever the reason for the failure, also if the statement was never sent. If the statement ran in a transaction that the runtime couldn't see, this outcome can be wrong (POS-60481)
 
 # Presented in
 

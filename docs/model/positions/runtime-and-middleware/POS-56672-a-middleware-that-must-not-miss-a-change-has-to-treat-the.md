@@ -6,7 +6,7 @@ x-follows-from: [POS-93954]
 
 # Scope
 
-Every middleware that acts on `activityFinalized`, for example one that removes entries of a cache
+Every middleware that acts on `activityFinalized`, for example one that removes entries of a cache. The price is that it can also act on a change that wasn't stored, for example announce an order that doesn't exist
 
 # Presented in
 

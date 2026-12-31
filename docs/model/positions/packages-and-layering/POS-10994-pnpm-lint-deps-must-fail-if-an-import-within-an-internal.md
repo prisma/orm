@@ -10,4 +10,5 @@ Every internal package, also in CI. Of the rules for imports between internal pa
 
 # Presented in
 
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)
 * [Where the code of Prisma ORM is](../../../design/subjects/packages-and-layering/where-the-code-stands.md)

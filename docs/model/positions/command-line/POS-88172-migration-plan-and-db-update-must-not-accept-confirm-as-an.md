@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`migration plan` and `db update` must not accept `--confirm` as an answer."
+x-follows-from: [POS-26728]
 ---
 
 # Scope

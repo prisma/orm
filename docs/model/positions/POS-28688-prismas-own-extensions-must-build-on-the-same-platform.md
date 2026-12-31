@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Prisma's own extensions must build on the same platform packages as those of others."
+status: deprecated
 ---
 
 # Scope

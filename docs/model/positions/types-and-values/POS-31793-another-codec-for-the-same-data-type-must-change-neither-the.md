@@ -10,3 +10,4 @@ Every column. If the choice of another value also changes a parameter, as with `
 # Presented in
 
 * [Types and values](../../../design/subjects/types-and-values.md)
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

@@ -12,3 +12,4 @@ Every adapter and every extension. What an extension brings is there as soon as 
 
 * [Glossary](../../../design/glossary.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
+* [Extensions](../../../design/subjects/extensions.md)

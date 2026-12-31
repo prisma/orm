@@ -10,4 +10,5 @@ Every client
 
 # Presented in
 
+* [Extensions](../../design/subjects/extensions.md)
 * [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

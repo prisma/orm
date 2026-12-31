@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The commands must contain no code for a family or a database, and call what the packages in the config bring."
+x-follows-from: [POS-19607]
 ---
 
 # Scope
@@ -11,4 +12,5 @@ Every command. So their code imports nothing from a family, a target or the runt
 
 * [Command line](../../../design/subjects/command-line.md)
 * [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)
 * [Where the code of Prisma ORM is](../../../design/subjects/packages-and-layering/where-the-code-stands.md)

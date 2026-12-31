@@ -10,3 +10,4 @@ x-serves: [PRI-954905]
 
 * [Principles](../../design/principles.md)
 * [Databases](../../design/subjects/databases.md)
+* [Packages and layering](../../design/subjects/packages-and-layering.md)

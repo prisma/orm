@@ -11,3 +11,4 @@ x-aliases: ["POS-77631"]
 
 * [Principles](../../design/principles.md)
 * [Errors](../../design/subjects/errors.md)
+* [Writing an error or a warning](../../design/subjects/errors/writing-errors.md)
