@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The runner must report what failed as facts, and the command line must write the advice."
+x-follows-from: [POS-70472]
 ---
 
 # Scope

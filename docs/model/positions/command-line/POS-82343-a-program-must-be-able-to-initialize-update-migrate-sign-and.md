@@ -11,3 +11,4 @@ Programs in TypeScript, such as a build tool or a script in a pipeline
 
 * [Glossary](../../../design/glossary.md)
 * [Command line](../../../design/subjects/command-line.md)
+* [Errors](../../../design/subjects/errors.md)

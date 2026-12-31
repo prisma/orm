@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`isStructuredError` must check only the message and the form of the code, and not the other fields."
+x-follows-from: [POS-42660]
 ---
 
 # Scope

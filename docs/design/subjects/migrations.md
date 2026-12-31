@@ -178,7 +178,7 @@ Each command looks for the mistakes that can be found at its point on the way to
 
 An error message says what the reader can do.[^POS-75084] On staging, after the two branches were merged, it says that the database is signed with B, that the code needs D, and which command plans the missing migration.
 
-[^POS-75084]: **POS-75084.** An error of a migration command must lead its reader to a concrete remedy. *Scope:* Every command of the subject Migrations. The reader is often an agent, which does what the error offers. If no command can help, for example because the version of the server lacks a capability, the error says what is missing, and what the user can do without a command, such as to upgrade the database or to remove the capability from the contract. Resetting or dropping the database is never a remedy.
+[^POS-75084]: **POS-75084.** An error of a migration command must lead its reader to a concrete remedy. *Scope:* Every command of the subject Migrations. The reader is often an agent, which does what the error offers. If no command can help, for example because the version of the server lacks a capability, the error says what is missing, and what the user can do without a command, such as to upgrade the database or to remove the capability from the contract. Resetting or dropping the database is never a remedy. *Explained in:* [Errors](errors.md#no-error-advises-resetting-a-database-or-changing-its-policies)
 
 No error message ever suggests resetting the database, and there is no command for it.[^POS-37063] The reader is often an agent, and an agent does what the message says. A reset would make nearly every error go away, and the data with it.
 

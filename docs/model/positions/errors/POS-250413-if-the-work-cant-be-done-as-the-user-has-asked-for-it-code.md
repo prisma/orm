@@ -9,4 +9,5 @@ All code of Prisma ORM that has a problem to report which is neither a finding (
 
 # Presented in
 
+* [Errors](../../../design/subjects/errors.md)
 * [Writing an error or a warning](../../../design/subjects/errors/writing-errors.md)

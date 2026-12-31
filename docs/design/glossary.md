@@ -491,7 +491,7 @@ The control plane produces artifacts (contract JSON, `.d.ts`, migrations); the e
 The object with which a TypeScript program does the work of the commands on a database, such as updating, migrating or verifying it.[^TRM-985250] The program creates it with `createControlClient`, and passes the packages for its database and the contract.[^POS-82343] It isn't the [client](#client), with which an application runs its queries. See [Command line](subjects/command-line.md#a-typescript-program-can-call-the-functions-behind-the-commands).
 
 [^TRM-985250]: **TRM-985250.** **Control client** The control client is the object with which a TypeScript program does the work of the commands on a database.
-[^POS-82343]: **POS-82343.** A program must be able to initialize, update, migrate, sign and verify a database with the control client, without starting a command. *Scope:* Programs in TypeScript, such as a build tool or a script in a pipeline. *Explained in:* [Command line](subjects/command-line.md#a-typescript-program-can-call-the-functions-behind-the-commands)
+[^POS-82343]: **POS-82343.** A program must be able to initialize, update, migrate, sign and verify a database with the control client, without starting a command. *Scope:* Programs in TypeScript, such as a build tool or a script in a pipeline. *Explained in:* [Command line](subjects/command-line.md#a-typescript-program-can-call-the-functions-behind-the-commands), [Errors](subjects/errors.md#queries-throw-their-errors-while-migrate-and-dbupdate-return-them)
 
 ### Error code
 
@@ -834,7 +834,7 @@ Two different things, which share the word.
 [^POS-30677]: **POS-30677.** `db migrate` must take a path whose migrations provide every data invariant that the target requires and the signature does not record yet. *Scope:* Every contract space, on every target. If there is no such path, the command refuses. *Explained in:* [Migrations](subjects/migrations.md#db-migrate-runs-the-migrations-that-a-database-still-needs)
 [^POS-94753]: **POS-94753.** `migration ref invariant add` must refuse an id that no migration on disk provides, and leave the file as it is. *Scope:* Every ref of the application. A migration provides an id once its `migration.ts` has been run.
 [^TRM-617968]: **TRM-617968.** **Code invariant** A code invariant is a condition that Prisma ORM's own code assumes, such as that a switch covers every known kind.
-[^POS-69425]: **POS-69425.** A bug in Prisma ORM must be reported as an `InvariantError`, which has no code. *Scope:* Every state that should be impossible. Nobody is meant to handle this error. *Explained in:* [Errors](subjects/errors.md#an-error-that-prisma-orm-finds-itself-has-a-code), [Writing an error or a warning](subjects/errors/writing-errors.md#a-check-returns-the-problems-that-it-finds-and-doesnt-throw-them)
+[^POS-69425]: **POS-69425.** A bug in Prisma ORM must be reported as an `InvariantError`, which has no code. *Scope:* Every state that should be impossible. Nobody is meant to handle this error. *Explained in:* [Errors: Errors](subjects/errors.md#errors), [Errors: An error that Prisma ORM finds itself has a code](subjects/errors.md#an-error-that-prisma-orm-finds-itself-has-a-code), [Errors: An `InvariantError` reports a bug in Prisma ORM](subjects/errors.md#an-invarianterror-reports-a-bug-in-prisma-orm), [Writing an error or a warning](subjects/errors/writing-errors.md#a-check-returns-the-problems-that-it-finds-and-doesnt-throw-them)
 
 ### Ledger
 

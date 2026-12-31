@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The field `transient` of a `SqlConnectionError` must be `true` only if another attempt might succeed."
+x-follows-from: [POS-79865]
 ---
 
 # Scope

@@ -9,4 +9,5 @@ Every extension. For one from somebody else, this is a convention, and Prisma OR
 
 # Presented in
 
+* [Errors](../../design/subjects/errors.md)
 * [Writing an error or a warning](../../design/subjects/errors/writing-errors.md)

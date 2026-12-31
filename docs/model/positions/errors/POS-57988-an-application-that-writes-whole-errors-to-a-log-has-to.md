@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An application that writes whole errors to a log has to decide who may read them."
+x-follows-from: [POS-24493]
 ---
 
 # Scope

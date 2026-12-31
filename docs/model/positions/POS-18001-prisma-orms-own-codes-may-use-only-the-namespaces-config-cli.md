@@ -9,4 +9,5 @@ Every code of Prisma ORM itself. `CONFIG` is for loading and checking the config
 
 # Presented in
 
+* [Errors](../../design/subjects/errors.md)
 * [Writing an error or a warning](../../design/subjects/errors/writing-errors.md)

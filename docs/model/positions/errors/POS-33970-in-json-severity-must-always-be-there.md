@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "In JSON, `severity` must always be there."
+x-follows-from: [POS-691736]
 ---
 
 # Scope

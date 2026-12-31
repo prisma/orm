@@ -221,7 +221,7 @@ INSERT INTO `User` (`email`, `role`) VALUES (?1, ?2) AS `new`
 
 **The errors of all SQL databases reach your application in one form** ([Errors](errors.md)).[^POS-99698]
 
-[^POS-99698]: **POS-99698.** The errors of a SQL database must reach the application in a form that is common to all SQL databases. *Scope:* Every SQL database: a query that fails there throws a `SqlQueryError` or a `SqlConnectionError`. An application on MongoDB doesn't get these two. *Explained in:* [Adding a database](databases/adding-a-database.md#the-driver-connects-and-applies-the-session-settings-to-every-connection), [Errors](errors.md#sqlqueryerror-and-sqlconnectionerror-have-the-same-form-for-every-sql-database), [Writing an error or a warning](errors/writing-errors.md#a-check-returns-the-problems-that-it-finds-and-doesnt-throw-them)
+[^POS-99698]: **POS-99698.** The errors of a SQL database must reach the application in a form that is common to all SQL databases. *Scope:* Every SQL database: a query that fails there throws a `SqlQueryError` or a `SqlConnectionError`. An application on MongoDB doesn't get these two. *Explained in:* [Adding a database](databases/adding-a-database.md#the-driver-connects-and-applies-the-session-settings-to-every-connection), [Errors: Errors](errors.md#errors), [Errors: An error that Prisma ORM finds itself has a code](errors.md#an-error-that-prisma-orm-finds-itself-has-a-code), [Errors: `SqlQueryError` and `SqlConnectionError` have the same form for every SQL database](errors.md#sqlqueryerror-and-sqlconnectionerror-have-the-same-form-for-every-sql-database), [Writing an error or a warning](errors/writing-errors.md#a-check-returns-the-problems-that-it-finds-and-doesnt-throw-them)
 
 ## The driver manages connections and transactions
 

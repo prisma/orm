@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "In JSON, an error or a finding must not have the field `cause` with the original error."
+x-follows-from: [POS-691736]
 ---
 
 # Scope

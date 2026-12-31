@@ -9,4 +9,5 @@ Every command of the subject Migrations. The reader is often an agent, which doe
 
 # Presented in
 
+* [Errors](../../../design/subjects/errors.md)
 * [Migrations](../../../design/subjects/migrations.md)

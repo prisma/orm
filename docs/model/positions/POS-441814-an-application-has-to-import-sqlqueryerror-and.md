@@ -10,4 +10,5 @@ Every application on a SQL database, although the facade is meant to offer every
 
 # Presented in
 
+* [Errors](../../design/subjects/errors.md)
 * [Prisma ORM's npm packages](../../design/subjects/packages-and-layering/npm-packages.md)

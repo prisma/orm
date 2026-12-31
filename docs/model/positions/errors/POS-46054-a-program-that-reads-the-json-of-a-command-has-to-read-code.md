@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A program that reads the JSON of a command has to read `code` directly, and not use `isStructuredError`."
+x-follows-from: [POS-31691]
 ---
 
 # Scope

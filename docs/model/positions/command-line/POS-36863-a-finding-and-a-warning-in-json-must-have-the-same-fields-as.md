@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A finding and a warning in JSON must have the same fields as an error, so that a program reads them with the same code."
+x-follows-from: [POS-691736]
 ---
 
 # Scope

@@ -12,3 +12,4 @@ Every command whose job is a check, such as `db verify` and `migration check`. `
 * [Command line](../../../design/subjects/command-line.md)
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
 * [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
+* [Errors](../../../design/subjects/errors.md)
