@@ -1,14 +1,5 @@
 ---
 changes:
-  - id: sql-codec-method-away-from-its-codec
-    summary: A `fromWire` or `toWire` of a Prisma SQL codec that is taken off its codec, or borrowed for another one, no longer converts as before. Call it on the codec it belongs to.
-    detection:
-      glob: "**/*.{ts,mts,cts}"
-      matches:
-        - "\\{[^{}]*\\b(?:fromWire|toWire)\\b[^{}]*\\}\\s*(?::\\s*[\\w$.<>\\[\\], ]+)?=(?![=>])"
-        - "\\(\\s*\\{[\\w$\\s,:]*\\b(?:fromWire|toWire)\\b[\\w$\\s,:]*\\}[^()]*\\)\\s*(?:=>|:|\\{)"
-        - "\\b(?:fromWire|toWire)\\s*[?!]?\\.\\s*(?:call|apply|bind)\\b"
-        - "\\.\\s*(?:fromWire|toWire)\\b(?!\\s*(?:!?\\(|\\?\\.|!?\\.|!?=))"
   - id: sql-codec-that-never-waits
     summary: Optional. A SQL codec that never waits can extend `SyncCodecImpl`, so that a query reads and writes its values without a promise.
     detection:
@@ -19,41 +10,9 @@ changes:
         - "\\bextends\\s+Pg(?:IntervalString|TimestampDate|TimestamptzDate)Codec\\b"
 ---
 
-## `sql-codec-method-away-from-its-codec`
-
-`fromWire` and `toWire` of the SQL codecs that Prisma ships now call `fromWireSync` and `toWireSync` on the object they are called on, so they work only as methods of their own codec. The same holds for each codec of yours that you change to `SyncCodecImpl`. Two uses that worked with many of these codecs no longer do:
-
-- **Taken off as a function**, as in `const { fromWire } = textCodec` or `const read = textCodec.fromWire`. The promise that the call returns rejects, and if a codec made the call for a query, the query reports `RUNTIME.DECODE_FAILED` or `RUNTIME.ENCODE_FAILED`.
-- **Borrowed for another codec**, as in `intCodec.fromWire.call(this, wire, ctx)`, or by assigning the method to another codec. The same goes for `intCodec.fromWire.bind(this)`. The call fails if the borrowing codec extends `CodecImpl`, because it then has no `fromWireSync`. If it has one, that one runs without an error, so the value can be wrong.
-
-In both cases, call the method on the codec that it belongs to. `SqlCodecCallContext` comes from `@prisma/orm-family-sql/relational-core/ast`.
-
-```ts
-// Before: taken off as a function
-const { fromWire } = textCodec;
-// After
-const fromWire = (wire: string, ctx: SqlCodecCallContext) => textCodec.fromWire(wire, ctx);
-```
-
-```ts
-// Before: borrowed, in a method of another codec
-return intCodec.fromWire.call(this, wire, ctx);
-// After
-return intCodec.fromWire(wire, ctx);
-```
-
-```ts
-// Before: borrowed by assigning it
-labelCodec.fromWire = textCodec.fromWire;
-// After
-labelCodec.fromWire = (wire, ctx) => textCodec.fromWire(wire, ctx);
-```
-
-These need no change: `super.fromWire(wire, ctx)` in a subclass, a method bound to its own codec (`textCodec.fromWire.bind(textCodec)`), a comparison of two methods, and MongoDB codecs. Then run your codecs' tests.
-
 ## `sql-codec-that-never-waits` (optional)
 
-You can skip this change. A codec that extends `CodecImpl` keeps working as it is, apart from the uses in the entry above, and your package keeps working with the earlier releases it accepts now. If you make the change, your package no longer accepts those releases (step 2 below). The change makes queries on the codec's columns cheaper, most of all queries that return many rows.
+You can skip this change. A codec that extends `CodecImpl` keeps working as it is, and your package keeps working with the earlier releases it accepts now. If you make the change, your package no longer accepts those releases (step 2 below). The change makes queries on the codec's columns cheaper, most of all queries that return many rows.
 
 For a codec that extends `CodecImpl`, the SQL runtime awaits `fromWire` for each value it reads and `toWire` for each value it writes. A codec that only calculates, such as one that parses text, can extend `SyncCodecImpl` instead, and its values then cost no promise, except inside a list.
 

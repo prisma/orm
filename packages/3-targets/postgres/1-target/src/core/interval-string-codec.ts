@@ -86,6 +86,8 @@ export class PgIntervalStringDescriptor extends PostgresCodecDescriptor<Precisio
 }
 
 export const pgIntervalStringDescriptor = new PgIntervalStringDescriptor();
+// The first codec gives the class its `fromWire` and `toWire`, which its prototype always had in release 8.0.
+pgIntervalStringDescriptor.factory({})({ name: '' });
 
 export const pgIntervalStringColumn = (params: PrecisionParams = {}) =>
   column(pgIntervalStringDescriptor.factory(params), pgIntervalStringDescriptor.codecId, params);

@@ -9,6 +9,12 @@ export interface AggregateReducersOptions {
   readonly reduce: (collection: object, operation: string, field: string | undefined) => unknown;
 }
 
+interface ReducerNames {
+  readonly all: readonly string[];
+  /** Those for which the base class has a method of its own, so that its collections can't inherit the reducer. */
+  readonly takenByBase: readonly string[];
+}
+
 /**
  * Gives collections one include-scalar reducer per operation the composed registry contributes: the runtime mirror of the contract's emitted aggregate map, which types the reducers as `AggregateIncludeReducers` on the public `Collection` surface. Their names are the registry's, so no class declares them.
  *
@@ -16,56 +22,71 @@ export interface AggregateReducersOptions {
  */
 export class AggregateReducers {
   readonly #options: AggregateReducersOptions;
-  readonly #prototypes = new WeakMap<SqlAggregateDescriptorRegistry, WeakMap<object, object>>();
+  /** The reducers that every collection inherits, by operation. */
+  readonly #inherited = new Map<string, unknown>();
+  readonly #namesByRegistry = new WeakMap<SqlAggregateDescriptorRegistry, ReducerNames>();
 
   constructor(options: AggregateReducersOptions) {
     this.#options = options;
   }
 
   /**
-   * The prototype of the collections of one class and client: it inherits from the prototype of their class and has the reducers. It is made once, because a query constructs several collections, and giving each one reducers of its own costs more than the rest of its construction.
+   * Gives a new collection its reducers.
+   *
+   * It inherits them from the base class, because a query constructs several collections, and giving each one reducers of its own costs more than the rest of its construction. All clients share the base class, so a collection also inherits the reducers of operations that only another client has. Outside an `include` callback they throw, as every reducer does there. In one, the query fails with `ORM.AGGREGATE_UNSUPPORTED`.
+   *
+   * In an `include` callback a collection has its own, which work when they are taken off it, as in `include('posts', ({ count }) => count())`.
    */
-  prototypeFor(classPrototype: object, registry: SqlAggregateDescriptorRegistry): object {
-    let byClass = this.#prototypes.get(registry);
-    if (byClass === undefined) {
-      byClass = new WeakMap();
-      this.#prototypes.set(registry, byClass);
-    }
-    let prototype = byClass.get(classPrototype);
-    if (prototype === undefined) {
-      prototype = this.#createPrototype(classPrototype, registry);
-      byClass.set(classPrototype, prototype);
-    }
-    return prototype;
-  }
-
-  #createPrototype(classPrototype: object, registry: SqlAggregateDescriptorRegistry): object {
-    const { isMember, reduce } = this.#options;
-    const prototype: object = Object.create(classPrototype);
-    for (const operation of aggregateOperationNames(registry)) {
-      if (isMember(operation) || this.#declaredByCustomClass(classPrototype, operation)) continue;
-      Object.defineProperty(prototype, operation, {
-        // A getter and not a method, so that a reducer works when it is taken off its collection, as in `include('posts', ({ count }) => count())`.
-        // biome-ignore lint/plugin/no-per-call-hidden-class: made once per collection class and client
-        get(this: object) {
-          return (field?: string) => reduce(this, operation, field);
-        },
-        // biome-ignore lint/plugin/no-per-call-hidden-class: made once per collection class and client
-        set(this: object, value: unknown) {
-          Object.defineProperty(this, operation, {
-            value,
-            writable: true,
-            enumerable: false,
-            configurable: true,
-          });
-        },
+  addTo(collection: object, registry: SqlAggregateDescriptorRegistry, inCallback: boolean): void {
+    const names = this.#namesOf(registry);
+    for (const operation of inCallback ? names.all : names.takenByBase) {
+      if (Object.hasOwn(collection, operation)) continue;
+      if (this.#declaredByCustomClass(Object.getPrototypeOf(collection), operation)) continue;
+      const { reduce } = this.#options;
+      const reducer = (field?: string) => reduce(collection, operation, field);
+      Object.defineProperty(collection, operation, {
+        value: reducer,
+        writable: true,
         enumerable: false,
         configurable: true,
       });
     }
-    return prototype;
   }
 
+  #namesOf(registry: SqlAggregateDescriptorRegistry): ReducerNames {
+    let names = this.#namesByRegistry.get(registry);
+    if (names === undefined) {
+      const all = aggregateOperationNames(registry).filter(
+        (operation) => !this.#options.isMember(operation),
+      );
+      names = { all, takenByBase: all.filter((operation) => !this.#addToBaseClass(operation)) };
+      this.#namesByRegistry.set(registry, names);
+    }
+    return names;
+  }
+
+  /** Adds the reducer of this operation to the base class, unless an earlier client did, and tells whether collections now inherit it. They don't when the base class has a method of that name. */
+  #addToBaseClass(operation: string): boolean {
+    if (this.#inherited.has(operation)) return true;
+    const { base, reduce } = this.#options;
+    if (Object.hasOwn(base(), operation)) return false;
+    // An ordinary method, because mocking tools such as `mock.method` of `node:test` refuse a getter.
+    const { reducer } = {
+      reducer(this: object | undefined, field?: string) {
+        return reduce(this ?? {}, operation, field);
+      },
+    };
+    Object.defineProperty(base(), operation, {
+      value: reducer,
+      writable: true,
+      enumerable: false,
+      configurable: true,
+    });
+    this.#inherited.set(operation, reducer);
+    return true;
+  }
+
+  /** A mocking tool may leave the inherited reducer on the class when it takes a mock back. That is no declaration. */
   #declaredByCustomClass(classPrototype: object, name: string): boolean {
     const base = this.#options.base();
     for (
@@ -73,7 +94,8 @@ export class AggregateReducers {
       typeof prototype === 'object' && prototype !== null && prototype !== base;
       prototype = Object.getPrototypeOf(prototype)
     ) {
-      if (Object.hasOwn(prototype, name)) return true;
+      const own = Object.getOwnPropertyDescriptor(prototype, name);
+      if (own !== undefined && !(own.value && own.value === this.#inherited.get(name))) return true;
     }
     return false;
   }

@@ -160,6 +160,8 @@ export class PgTimestamptzDateDescriptor extends PostgresCodecDescriptor<Precisi
 }
 
 export const pgTimestamptzDateDescriptor = new PgTimestamptzDateDescriptor();
+// The first codec gives the class its `fromWire` and `toWire`, which its prototype always had in release 8.0.
+pgTimestamptzDateDescriptor.factory({})({ name: '' });
 
 export const pgTimestamptzDateColumn = (params: PrecisionParams = {}) =>
   column(pgTimestamptzDateDescriptor.factory(params), pgTimestamptzDateDescriptor.codecId, params);
@@ -205,6 +207,8 @@ export class PgTimestampDateDescriptor extends PostgresCodecDescriptor<Precision
 }
 
 export const pgTimestampDateDescriptor = new PgTimestampDateDescriptor();
+// The first codec gives the class its `fromWire` and `toWire`, which its prototype always had in release 8.0.
+pgTimestampDateDescriptor.factory({})({ name: '' });
 
 export const pgTimestampDateColumn = (params: PrecisionParams = {}) =>
   column(pgTimestampDateDescriptor.factory(params), pgTimestampDateDescriptor.codecId, params);

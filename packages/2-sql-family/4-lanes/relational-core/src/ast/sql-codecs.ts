@@ -43,7 +43,7 @@ import {
   sqlVarcharDecode,
   sqlVarcharEncode,
 } from './sql-codec-helpers';
-import { SyncCodecImpl } from './sync-codec';
+import { deriveAsyncMethods, SyncCodecImpl } from './sync-codec';
 
 type LengthParams = { readonly length?: number };
 
@@ -60,6 +60,9 @@ export class SqlTextCodec extends SyncCodecImpl<
   string,
   string
 > {
+  static {
+    deriveAsyncMethods(SqlTextCodec);
+  }
   toWireSync(value: string, _ctx: CodecCallContext): string {
     return sqlTextEncode(value);
   }
@@ -100,6 +103,9 @@ export class SqlIntCodec<TRead = number> extends SyncCodecImpl<
   number,
   TRead
 > {
+  static {
+    deriveAsyncMethods(SqlIntCodec);
+  }
   toWireSync(value: number, _ctx: CodecCallContext): number {
     return sqlIntEncode(value);
   }
@@ -141,6 +147,9 @@ export class SqlFloatCodec<TRead = number> extends SyncCodecImpl<
   number,
   TRead
 > {
+  static {
+    deriveAsyncMethods(SqlFloatCodec);
+  }
   toWireSync(value: number, _ctx: CodecCallContext): number {
     return sqlFloatEncode(value);
   }
@@ -179,6 +188,9 @@ export class SqlCharCodec extends SyncCodecImpl<
   string,
   string
 > {
+  static {
+    deriveAsyncMethods(SqlCharCodec);
+  }
   toWireSync(value: string, _ctx: CodecCallContext): string {
     return sqlCharEncode(value);
   }
@@ -217,6 +229,9 @@ export class SqlVarcharCodec extends SyncCodecImpl<
   string,
   string
 > {
+  static {
+    deriveAsyncMethods(SqlVarcharCodec);
+  }
   toWireSync(value: string, _ctx: CodecCallContext): string {
     return sqlVarcharEncode(value);
   }
@@ -281,6 +296,9 @@ export class SqlRawCodec extends SyncCodecImpl<
   unknown,
   unknown
 > {
+  static {
+    deriveAsyncMethods(SqlRawCodec);
+  }
   toWireSync(value: unknown, _ctx: CodecCallContext): unknown {
     return value;
   }

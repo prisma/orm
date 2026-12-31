@@ -3706,6 +3706,7 @@
 ./relational-core/ast: class SubqueryExpr, static required method of(query: SelectAst): SubqueryExpr
 ./relational-core/ast: class SyncCodecImpl, abstract required method fromWireSync(wire: TRead | TWire, ctx: SqlCodecCallContext): TInput
 ./relational-core/ast: class SyncCodecImpl, abstract required method toWireSync(input: TInput, ctx: SqlCodecCallContext): TWire
+./relational-core/ast: class SyncCodecImpl, constructor(...args: ConstructorParameters<typeof CodecImpl>)
 ./relational-core/ast: class SyncCodecImpl, required method fromWire(wire: TRead | TWire, ctx: SqlCodecCallContext): Promise<TInput>
 ./relational-core/ast: class SyncCodecImpl, required method toWire(input: TInput, ctx: SqlCodecCallContext): Promise<TWire>
 ./relational-core/ast: class TableSource extends FromSource
@@ -4658,6 +4659,7 @@
 ./relational-core: class SubqueryExpr, static required method of(query: SelectAst): SubqueryExpr
 ./relational-core: class SyncCodecImpl, abstract required method fromWireSync(wire: TRead | TWire, ctx: SqlCodecCallContext): TInput
 ./relational-core: class SyncCodecImpl, abstract required method toWireSync(input: TInput, ctx: SqlCodecCallContext): TWire
+./relational-core: class SyncCodecImpl, constructor(...args: ConstructorParameters<typeof CodecImpl>)
 ./relational-core: class SyncCodecImpl, required method fromWire(wire: TRead | TWire, ctx: SqlCodecCallContext): Promise<TInput>
 ./relational-core: class SyncCodecImpl, required method toWire(input: TInput, ctx: SqlCodecCallContext): Promise<TWire>
 ./relational-core: class TableSource extends FromSource

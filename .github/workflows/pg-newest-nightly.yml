@@ -1,0 +1,44 @@
+name: Newest pg Nightly
+
+# Applications install a new version of pg on the day it comes out, and the lockfile has an older one. This looks on main whether the PostgreSQL driver knows the code of the newest version. When it fails, pg changed a method that the driver has to know, and reads are slower with that version until we have read it: packages/3-targets/postgres/3-driver/README.md, "How the driver knows that only pg handles a result", says what to do.
+# A failed scheduled run posts to the Slack webhook in the NIGHTLY_SLACK_WEBHOOK_URL repository secret.
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  newest-pg:
+    name: The driver knows the newest pg (nightly, main)
+    runs-on: ubuntu-latest
+    env:
+      TEST_TIMEOUT_MULTIPLIER: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      - name: Install the newest pg in the driver
+        run: pnpm --filter @internal/driver-postgres add --save-dev pg@latest
+      - name: Test that the driver knows it
+        run: pnpm --filter @internal/driver-postgres test test/known-pg-code.test.ts
+      - name: Report failure to Slack
+        if: failure() && github.event_name == 'schedule'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.NIGHTLY_SLACK_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "::warning::The NIGHTLY_SLACK_WEBHOOK_URL secret is not set, so this failure was not posted to Slack."
+            exit 0
+          fi
+          jq -n --arg text "Newest pg Nightly failed on main: $RUN_URL" '{text: $text}' |
+            curl --fail --silent --show-error -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"

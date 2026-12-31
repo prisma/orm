@@ -66,12 +66,20 @@ const codecDataTypes: Readonly<Record<string, AnyCodecDescriptor['dataType']>> =
   't/jsonb@1': jsonb.id,
   't/text@1': text.id,
   't/numeric@1': numeric.id,
+  't/numeric-with-default@1': numeric.id,
   'sql/raw@1': sqlRawDataType.id,
 };
 
 const codecParams: Readonly<Record<string, AnyCodecDescriptor['paramsSchema']>> = {
   't/varchar@1': varcharParams,
   't/numeric@1': type({ '+': 'reject', 'precision?': 'number', 'scale?': 'number' }),
+  't/numeric-with-default@1': {
+    '~standard': {
+      version: 1,
+      vendor: 'test',
+      validate: (value) => ({ value: Object.assign(value as object, { precision: 12 }) }),
+    },
+  },
   'sql/raw@1': type({ '+': 'reject', sql: 'string' }),
 };
 
@@ -215,6 +223,17 @@ describe('deserializeContract checks each column against the stack', () => {
       expect(() =>
         familyInstance('Jsonb').deserializeContract(named({ length: 20 })),
       ).not.toThrow();
+    });
+
+    it('get the default that the schema of the codec writes to its input, so that migrations are planned with it', () => {
+      const typeParams = {};
+      const contract = contractWith({
+        user: table({ total: { ...col('t/numeric', 't/numeric-with-default@1'), typeParams } }),
+      });
+
+      const read = familyInstance('Jsonb').deserializeContract(contract);
+
+      expect(JSON.stringify(read)).toContain('"typeParams":{"precision":12}');
     });
 
     it('are refused on a column when one is a key the codec does not define, naming the column', () => {

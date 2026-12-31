@@ -1,8 +1,9 @@
+import { mock } from 'node:test';
 import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import { AggregateExpr } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Collection } from '../src/collection';
 import { createMockRuntime, getTestContext, type TestContract } from './helpers';
 
@@ -66,7 +67,6 @@ describe.each(['constructed', 'derived'] as const)('the reducers of a %s collect
     const posts = collectionsOf(Collection, context)[which];
 
     expect(['tally' in posts, 'headcount' in posts, 'other' in posts]).toEqual([true, true, false]);
-    members(posts)['tally'];
     expect(Object.keys(posts)).not.toContain('tally');
     expect(Object.keys({ ...posts })).not.toContain('tally');
   });
@@ -162,13 +162,168 @@ describe.each(['constructed', 'derived'] as const)('the reducers of a %s collect
   });
 
   it('are those of its own client', () => {
-    const other = contextWith('median');
-    const here = collectionsOf(Collection, context)[which];
-    const there = collectionsOf(Collection, other)[which];
+    const here = members(collectionsOf(Collection, context)[which]);
+    const there = members(collectionsOf(Collection, contextWith('median'))[which]);
 
-    expect(['tally', 'median'].map((name) => [name in here, name in there])).toEqual([
-      [true, false],
-      [false, true],
+    expect([here['tally']?.(), there['median']?.()]).toMatchObject([
+      { fn: 'tally' },
+      { fn: 'median' },
     ]);
   });
+});
+
+/** A collection as an `include` callback gets it, and one as `db.orm` gives it, on which a reducer throws unless it is mocked. */
+const places: Record<string, () => Collection<TestContract, 'Post'>> = {
+  'in an include callback': () => collectionsOf(Collection, context).constructed,
+  'on db.orm': () =>
+    new Collection({ runtime: createMockRuntime(), context }, 'Post', { namespaceId: 'public' }),
+};
+
+// All of this worked on release 8.0, so it has to go on working: docs/oss/versioning.md, "What stays compatible".
+describe.each(Object.entries(places))('a mock of a reducer %s', (place, collection) => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    mock.restoreAll();
+  });
+
+  const outcomeOf = (reducer: Reducer | undefined) => {
+    try {
+      return reducer?.();
+    } catch (error) {
+      return error;
+    }
+  };
+  const real =
+    place === 'on db.orm'
+      ? expect.objectContaining({ code: 'ORM.INCLUDE_INVALID' })
+      : expect.objectContaining({ kind: 'includeScalar', fn: 'tally' });
+
+  it.each([
+    [
+      'vi.spyOn',
+      (posts: Members) => {
+        const spy = vi.spyOn(posts, 'tally');
+        return () => spy.mock.calls.length;
+      },
+    ],
+    [
+      'mock.method of node:test',
+      (posts: Members) => {
+        const spy = mock.method(posts, 'tally');
+        return () => spy.mock.callCount();
+      },
+    ],
+  ])('made with %s counts the calls and calls the real one', (_tool, spyOn) => {
+    const posts = members(collection());
+    const count = spyOn(posts);
+
+    expect(outcomeOf(() => posts['tally']?.())).toEqual(real);
+    expect(count()).toBe(1);
+  });
+
+  it.each([
+    ['vi.spyOn', (posts: Members) => vi.spyOn(posts, 'tally').mockReturnValue('mocked')],
+    ['mock.method of node:test', (posts: Members) => mock.method(posts, 'tally', () => 'mocked')],
+  ])('made with %s and a replacement answers, and can be taken back', (_tool, replace) => {
+    const posts = members(collection());
+    replace(posts);
+    expect(posts['tally']?.()).toBe('mocked');
+
+    vi.restoreAllMocks();
+    mock.restoreAll();
+
+    expect(outcomeOf(() => posts['tally']?.())).toEqual(real);
+  });
+
+  it('can be made by any tool that looks for a method, such as Sinon', () => {
+    let owner: object | null = collection();
+    while (owner !== null && !Object.hasOwn(owner, 'tally')) owner = Object.getPrototypeOf(owner);
+
+    expect(Object.getOwnPropertyDescriptor(owner, 'tally')).toMatchObject({
+      value: expect.any(Function),
+      writable: true,
+      configurable: true,
+    });
+  });
+});
+
+describe('a change to the class of a collection', () => {
+  const ofClient = (Class: typeof Collection, own: Context, includeRefinementMode = false) =>
+    members(
+      new Class({ runtime: createMockRuntime(), context: own }, 'Post', {
+        namespaceId: 'public',
+        includeRefinementMode,
+      }),
+    );
+  /** A class of its own for each test, because each one changes it. */
+  const freshClass = () =>
+    class extends Collection<TestContract, 'Post'> {} as unknown as typeof Collection;
+  const sameNames = () => contextWith('headcount', 'tally');
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    mock.restoreAll();
+  });
+
+  it('through one collection reaches those of every client', () => {
+    const Class = freshClass();
+    const prototype = Object.getPrototypeOf(ofClient(Class, context)) as Members;
+    vi.spyOn(prototype, 'all').mockReturnValue('mocked');
+
+    expect(ofClient(Class, sameNames())['all']?.()).toBe('mocked');
+  });
+
+  it.each(['all', 'tally'])('mocks %s again after node:test took a mock back', (name) => {
+    const Class = freshClass();
+    const posts = ofClient(Class, context);
+    mock.method(Object.getPrototypeOf(posts) as Members, name, () => 'first');
+    expect(posts[name]?.()).toBe('first');
+    mock.restoreAll();
+
+    mock.method(members(Class.prototype), name, () => 'second');
+
+    expect([posts, ofClient(Class, sameNames())].map((own) => own[name]?.())).toEqual([
+      'second',
+      'second',
+    ]);
+  });
+
+  it('leaves the reducers of an include callback whole when node:test took a mock back', () => {
+    const Class = freshClass();
+    ofClient(Class, context);
+    mock.method(members(Class.prototype), 'tally', () => 'mocked');
+    mock.restoreAll();
+    const { tally } = ofClient(Class, context, true);
+
+    expect(tally?.()).toMatchObject({ fn: 'tally' });
+  });
+
+  it.each([
+    ['on db.orm', false],
+    ['in an include callback', true],
+  ])('adds a method with the name of a reducer at any time, %s', (_place, inCallback) => {
+    const Class = freshClass();
+    ofClient(Class, context, inCallback);
+    members(Class.prototype)['tally'] = () => 'added late';
+
+    expect(
+      [context, sameNames()].map((own) => ofClient(Class, own, inCallback)['tally']?.()),
+    ).toEqual(['added late', 'added late']);
+  });
+});
+
+it('a reducer keeps its name when the base class has a method of that name', () => {
+  const base = Object.getPrototypeOf(Posts.prototype) as Members;
+  base['later'] = () => 'a method that a later release added';
+  try {
+    const own = contextWith('later');
+    const reads = [own, context].map((of) => members(collectionsOf(Collection, of).derived));
+
+    expect(reads.map((posts) => posts['later']?.())).toEqual([
+      expect.objectContaining({ fn: 'later' }),
+      'a method that a later release added',
+    ]);
+  } finally {
+    delete base['later'];
+  }
 });

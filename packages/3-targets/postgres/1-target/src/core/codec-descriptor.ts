@@ -47,6 +47,13 @@ export interface AnyPostgresCodecDescriptor extends AnyCodecDescriptor {
   projectJson(expression: ProjectionExpr, ref: CodecRef): ProjectionExpr;
 }
 
+/** The reference with a copy of its parameters. A codec's schema may write to its input, for example to fill in a default, but the original parameters are frozen, and every query shares them. */
+function withCopiedParams(ref: CodecRef): CodecRef {
+  return ref.typeParams === undefined
+    ? ref
+    : { ...ref, typeParams: structuredClone(ref.typeParams) };
+}
+
 export abstract class PostgresCodecDescriptor<P = void>
   extends CodecDescriptorImpl<P>
   implements AnyPostgresCodecDescriptor
@@ -101,7 +108,7 @@ export abstract class PostgresCodecDescriptor<P = void>
     return blindCast<
       P,
       'validateCodecTypeParams synchronously validates this descriptor schema before the typed hook'
-    >(validateCodecTypeParams(this, ref));
+    >(validateCodecTypeParams(this, withCopiedParams(ref)));
   }
 }
 
