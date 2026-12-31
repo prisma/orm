@@ -19,7 +19,7 @@ describe('Mongo pack composition', () => {
       targetFamily: 'mongo',
       target: 'mongo',
       roots: {
-        users: { namespace: 'unbound', model: 'User' },
+        User: { namespace: 'unbound', model: 'User' },
       },
       storage: {
         namespaces: {

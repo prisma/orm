@@ -513,9 +513,7 @@ type ContractModelsFromRecord<Models extends Record<string, AnyModelBuilder>> = 
 type CrossRefFor<M extends string> = CrossReference & { readonly model: M };
 
 type DerivedRootModels<Models extends Record<string, AnyModelBuilder>> = Simplify<{
-  readonly [K in keyof Models as RootModelCollection<Models[K]>]: CrossRefFor<
-    RootModelName<Models[K]>
-  >;
+  readonly [K in keyof Models as RootModelName<Models[K]>]: CrossRefFor<RootModelName<Models[K]>>;
 }>;
 
 type StorageCollectionsFromModels<Models extends Record<string, AnyModelBuilder>> = Simplify<{

@@ -49,7 +49,7 @@ A deploy compares contracts, not files: it follows the migration graph from the 
 
 ## The canonical model (one paragraph)
 
-You author a **data contract** (a `contract.prisma` file, or a TypeScript builder). The framework emits machine-readable artifacts (`contract.json`, `contract.d.ts`) and gives you two runtime surfaces on SQL targets: a typed SQL query builder (`db.sql.<ns>.<table>`) and a typed ORM client (`db.orm.<ns>.<Model>`). On MongoDB, the two are the ORM, whose keys are collection storage names (`db.orm.users`) rather than PSL model names, and `db.mql.from('users')`, which builds aggregation pipelines that `db.query(plan)` runs: see [`references/queries-mongo.md`](references/queries-mongo.md). Migrations are planned from the contract diff; you review them, optionally edit the `migration.ts` for data transforms, and apply.
+You author a **data contract** (a `contract.prisma` file, or a TypeScript builder). The framework emits machine-readable artifacts (`contract.json`, `contract.d.ts`) and gives you two runtime surfaces on SQL targets: a typed SQL query builder (`db.sql.<ns>.<table>`) and a typed ORM client (`db.orm.<ns>.<Model>`). On MongoDB the ORM has no namespace (`db.orm.User`), and `db.mql.from('users')` builds aggregation pipelines by collection name; see [`references/queries-mongo.md`](references/queries-mongo.md). Migrations are planned from the contract diff; you review them, optionally edit the `migration.ts` for data transforms, and apply.
 
 Three steps the user does:
 

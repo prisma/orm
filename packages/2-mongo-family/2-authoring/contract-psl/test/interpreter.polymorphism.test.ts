@@ -108,7 +108,7 @@ describe('interpretPslDocumentToMongoContract — polymorphism', () => {
       discriminator: { field: 'kind' },
       variants: { bug: crossRef('Bug', UNBOUND_NAMESPACE_ID) },
     });
-    expect(forward.roots).toEqual({ tasks: crossRef('Task', UNBOUND_NAMESPACE_ID) });
+    expect(forward.roots).toEqual({ Task: crossRef('Task', UNBOUND_NAMESPACE_ID) });
     expect((mongoCollectionsOf(forward)['tasks'] as { indexes: unknown }).indexes).toEqual([
       new MongoIndex({
         name: 'level_1',
@@ -275,7 +275,7 @@ namespace scoped {
         }
       `);
 
-      expect(ir.roots).toHaveProperty('tasks', crossRef('Task'));
+      expect(ir.roots).toHaveProperty('Task', crossRef('Task'));
       expect(Object.values(ir.roots)).not.toContainEqual(crossRef('Bug'));
     });
 
@@ -299,7 +299,7 @@ namespace scoped {
         }
       `);
 
-      expect(ir.roots).toHaveProperty('tasks', crossRef('Task'));
+      expect(ir.roots).toHaveProperty('Task', crossRef('Task'));
       expect(Object.values(ir.roots)).not.toContainEqual(crossRef('Bug'));
     });
   });

@@ -56,7 +56,7 @@ describe('a passed-in client that sets forceServerObjectId', {
   }
 
   it('create() and createAll() return the stored _id', async () => {
-    const { notes } = mongo({ contract, mongoClient: client, dbName }).orm;
+    const { Note: notes } = mongo({ contract, mongoClient: client, dbName }).orm;
 
     const created = [
       await notes.create({ title: 'one' }),

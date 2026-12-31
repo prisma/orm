@@ -17,7 +17,7 @@ This applies only to a project that uses `@prisma/orm-mongo`, and there to every
 When no document matches the `where`, `upsert` now inserts the values of `create` and nothing from `update`. Before, a field in both got its value from `update`, and a field only in `update` was stored too:
 
 ```ts
-await db.orm.counters.where({ key: 'visits' }).upsert({
+await db.orm.Counter.where({ key: 'visits' }).upsert({
   create: { key: 'visits', count: 0 },
   update: (u) => [u.count.inc(1), u.lastVisit.set(now)],
 });

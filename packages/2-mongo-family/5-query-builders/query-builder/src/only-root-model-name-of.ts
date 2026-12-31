@@ -47,6 +47,10 @@ function adviceOf(
   return { fix: `${sentences.join('. ')}.`, nextActions };
 }
 
+function dbOrmExpression(root: string): string {
+  return /^[A-Za-z_$][\w$]*$/.test(root) ? `db.orm.${root}` : `db.orm[${JSON.stringify(root)}]`;
+}
+
 function waysAround(
   contract: MongoContract,
   collection: string,
@@ -77,7 +81,7 @@ function waysAround(
       .map(
         ([root, { model }]): NextAction => ({
           kind: 'user-choice',
-          label: `In an application, use db.orm.${root} for the model ${model}`,
+          label: `In an application, use ${dbOrmExpression(root)} for the model ${model}`,
           reason:
             'Its queries also find, update and delete the documents of the other models, and its rows leave out the fields that this model lacks',
         }),

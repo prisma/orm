@@ -31,10 +31,7 @@ import type { MongoStaticContext } from '../src/static/mongo-static';
 
 type UserRow = IncludedRow<Contract, 'User', NoIncludes>;
 
-// Pin the type chain that `init`'s scaffold relies on. The headline trap was
-// `db.orm.X.where(...)` resolving to `never` against an emitted `Contract`
-// (lowercased plural roots). These tests fail loudly if a future emitter or
-// type-system change reintroduces that regression.
+// The code that `init` generates calls `db.orm.X.where(...)`. With an emitted `Contract`, that call once had the type `never`.
 
 type Db = MongoClient<Contract>;
 
@@ -69,9 +66,9 @@ test('db.orm.tasks.variant() rejects a variant model name', () => {
   db.orm.tasks.variant('Bug');
 });
 
-test('db.orm key set matches the emitted roots (lowercased plurals only)', () => {
+test('db.orm has one entry per root model, under its name', () => {
   type OrmKeys = keyof Db['orm'];
-  expectTypeOf<OrmKeys>().toEqualTypeOf<'tasks' | 'users'>();
+  expectTypeOf<OrmKeys>().toEqualTypeOf<'Task' | 'User'>();
 });
 
 test('db.raw is MongoRawClient<Contract>', () => {

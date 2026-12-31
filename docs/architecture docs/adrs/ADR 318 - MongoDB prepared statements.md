@@ -44,7 +44,7 @@ const promote = await db.prepare({ from: 'mongo/string@1', to: 'mongo/string@1' 
 const { affectedRows } = await promote.execute(runtime, { from: 'new', to: 'active' });
 
 const byEmail = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-  db.orm.accounts.where({ email: p.email }).prepared.first(),
+  db.orm.Account.where({ email: p.email }).prepared.first(),
 );
 const account = await byEmail.query(runtime, { email: 'alice@example.com' });
 ```

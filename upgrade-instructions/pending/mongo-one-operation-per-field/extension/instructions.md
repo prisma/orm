@@ -54,7 +54,7 @@ await db.execute(
 In an `upsert`, return one combined operation where there is one, such as `inc(3)`, or the last of two `set`: the `upsert` then stays one atomic command. When it inserts, it now stores what `create` says and nothing of the operation. Only where there is none, as with several `push` or `addToSet`, or `inc` with `mul`, replace the `upsert`: update the document first, and create it only when there was none. Give `create` the values of the `upsert`'s `create` and those of its `where`, which an `upsert` stores by itself. If you leave out the `id` here, the new document gets another one, and each run creates one more:
 
 ```ts
-// ORM, refused: db.orm.users.where({ id }).upsert({
+// ORM, refused: db.orm.User.where({ id }).upsert({
 //   create: { email, tags: ['new'] },
 //   update: (u) => [u.tags.push('returning'), u.tags.push('trial')],
 // })
@@ -64,7 +64,7 @@ const [existing] = await db.query(
     .match((f) => f._id.eq(new ObjectId(id)))
     .findOneAndUpdate((f) => [f.tags.push({ $each: ['returning', 'trial'] })]),
 );
-if (existing === undefined) await db.orm.users.create({ id, email, tags: ['new'] });
+if (existing === undefined) await db.orm.User.create({ id, email, tags: ['new'] });
 ```
 
 With these two steps, a new document holds what `create` says for the field, as with every `upsert` after this upgrade. Before it, an `upsert` that inserted left that value out and stored the result of the update instead.

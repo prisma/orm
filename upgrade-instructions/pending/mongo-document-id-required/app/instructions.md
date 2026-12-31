@@ -38,7 +38,7 @@ This applies only to a MongoDB model whose field stored as `_id` is not an `Obje
 await db.orm.countries.create({ name: 'Netherlands' });
 
 // After
-await db.orm.countries.create({ id: 'nl', name: 'Netherlands' });
+await db.orm.Country.create({ id: 'nl', name: 'Netherlands' });
 ```
 
 - Give the id the value the application means it to have. Do the same in code TypeScript does not check, which now gets `ORM.FIELD_REQUIRED`.

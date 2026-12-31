@@ -4,7 +4,7 @@
 - heading: "ADR 359 — The MongoDB ORM does not retry an upsert after a duplicate key"
   hash: "781a296f"
 - heading: "At a glance"
-  hash: "8d1d0f2d"
+  hash: "a1ab8583"
 - heading: "Decision"
   hash: "149b0bc3"
   entries: "POS-31059 d3853999, POS-79672 3cb3ace8"

@@ -153,7 +153,7 @@ The process of generating `contract.json` and `contract.d.ts` from a Contract IR
 
 ### Aggregate Root
 
-A model that owns its own storage unit (table or collection) and serves as an ORM entry point. In the contract, aggregate roots are declared in the `roots` section, which maps ORM accessor names to model names (e.g., `"users": "User"` produces `db.users`). Models not in `roots` are only reachable through a parent — either via an embedded relation or as a polymorphic variant. The query builder for MongoDB doesn't read `roots`. For it, a *root model* is any model that has a collection and is neither a variant nor embedded, also one that `roots` doesn't name. The SQL ORM client also offers each variant as a collection, which is the base's collection narrowed to the variant ([ADR 353](../architecture%20docs/adrs/ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
+A model that owns its own storage unit (table or collection) and serves as an ORM entry point. In the contract, aggregate roots are declared in the `roots` section, which maps names to models. On MongoDB these are the names in `db.orm`: by default one for each model with a collection that is neither a variant nor embedded, under the model's name (`db.orm.User`). On SQL they are named after the tables, and no client reads them. In the ORM client for MongoDB, models not in `roots` are only reachable through a parent — either via an embedded relation or as a polymorphic variant. The query builder for MongoDB doesn't read `roots`. For it, a *root model* is any model that has a collection and is neither a variant nor embedded, also one that `roots` doesn't name. The SQL ORM client also offers each variant as a collection, which is the base's collection narrowed to the variant ([ADR 353](../architecture%20docs/adrs/ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
 
 ### Model (Entity)
 
@@ -208,7 +208,7 @@ A higher-level query interface that coordinates multiple queries on your behalf.
 
 ### Collection
 
-The primary ORM abstraction for querying a model. Each aggregate root gets a `Collection` instance (e.g., `db.users` is a `Collection<Contract, 'User'>`). Collections use immutable fluent chaining — each method call (`.where()`, `.include()`, `.limit()`) returns a new Collection with accumulated state. Nothing executes until a terminal method (`.all()`, `.first()`) compiles the state into a family-specific query plan. The Collection interface is shared across families; only the terminal compilation differs. See [ADR 175](../architecture%20docs/adrs/ADR%20175%20-%20Shared%20ORM%20Collection%20interface.md).
+The primary ORM abstraction for querying a model. Each aggregate root gets a `Collection` instance (e.g., `db.orm.User` on MongoDB is a collection of the model `User`). Collections use immutable fluent chaining — each method call (`.where()`, `.include()`, `.limit()`) returns a new Collection with accumulated state. Nothing executes until a terminal method (`.all()`, `.first()`) compiles the state into a family-specific query plan. The Collection interface is shared across families; only the terminal compilation differs. See [ADR 175](../architecture%20docs/adrs/ADR%20175%20-%20Shared%20ORM%20Collection%20interface.md).
 
 ### Runtime types (SQL)
 
