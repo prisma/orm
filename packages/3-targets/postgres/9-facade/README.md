@@ -315,7 +315,7 @@ for await (const post of db.orm.public.Post.all()) {
 }
 ```
 
-The first batch has 100 rows. Each later one has as many as the loop has received so far, but at most 5,000, and fewer when the rows of the batch before were so wide that it would be larger than about 4 MB. Set a number instead in these cases:
+The first batch has 100 rows. Each later one has as many as the loop has received so far, but at most 5,000, and fewer when the rows of the batch before were so wide that it would be larger than about 4 MB. A later release may choose other sizes for `'auto'`. Set a number instead in these cases:
 
 - **5,000 of your widest rows don't fit in memory.** The driver knows how wide rows are only once they have arrived. So when wide rows follow narrow ones, one batch can be far larger than 4 MB: 5,000 rows of 100 KB are 500 MB.
 - **You stop early, and each row costs the database much,** or is locked, as with `SELECT … FOR UPDATE`. When the loop stops, the database may have read and locked more rows than the loop received: up to 100 rows or twice as many as the loop received, whichever is more.
