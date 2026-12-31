@@ -491,6 +491,26 @@
                         "kind": "scalar"
                       }
                     },
+                    "level": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/int32@1",
+                        "dataType": "mongo/int32",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                },
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid",
+                        "kind": "scalar"
+                      }
+                    },
                     "address": {
                       "nullable": true,
                       "type": {
@@ -537,26 +557,6 @@
                         "entityName": "Role",
                         "namespaceId": "unbound",
                         "plane": "storage"
-                      }
-                    }
-                  }
-                },
-                {
-                  "fields": {
-                    "_id": {
-                      "nullable": false,
-                      "type": {
-                        "codecId": "mongo/objectId@1",
-                        "dataType": "mongo/objectid",
-                        "kind": "scalar"
-                      }
-                    },
-                    "level": {
-                      "nullable": false,
-                      "type": {
-                        "codecId": "mongo/int32@1",
-                        "dataType": "mongo/int32",
-                        "kind": "scalar"
                       }
                     }
                   }
@@ -686,7 +686,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "c608920ba1fc20b1ebca1b690b0c9bb7452289286234edff20a5da797fdae9c3"
+    "storageHash": "c3bcf7c00ef05b9f4a9e3a8f40706056f073c46ddc7c1523adbfbfc59d3f4b25"
   },
   "requiredCapabilities": [],
   "extensions": {},

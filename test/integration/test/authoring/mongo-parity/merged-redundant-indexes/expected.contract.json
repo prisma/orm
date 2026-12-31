@@ -131,6 +131,34 @@
                       }
                     }
                   }
+                },
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid",
+                        "kind": "scalar"
+                      }
+                    },
+                    "email": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string",
+                        "kind": "scalar"
+                      }
+                    },
+                    "name": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
                 }
               ],
               "indexes": [
@@ -206,7 +234,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "17e806f208e53ef161eb0368c9b0036dce36d375034fa4d6c25654a5a84b6e28"
+    "storageHash": "db254333e0010f1e10372f9b5d0e971e2d41763879f09a679cb15ee7777d181d"
   },
   "requiredCapabilities": [],
   "extensions": {},
