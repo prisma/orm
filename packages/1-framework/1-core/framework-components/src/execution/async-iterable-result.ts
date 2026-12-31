@@ -1,6 +1,6 @@
 import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
-import { FirstReadRows, type GetRows } from './first-read-rows';
+import { FirstReadRows, type GetRows, isPromise } from './first-read-rows';
 import {
   ArrayRows,
   CallerIterator,
@@ -22,11 +22,27 @@ export let resultOf: <Row>(rows: RowsReader<Row>) => AsyncIterableResult<Row>;
 
 let takeOwnRows: <Row>(result: AsyncIterableResult<Row>, consumer: RowConsumer) => RowsReader<Row>;
 
+async function* eachRowOf<Row>(rows: Iterable<Row, void>): AsyncGenerator<Row, void, unknown> {
+  // Not `yield*`, which replaces an error that the caller throws in when `rows` has no `throw()`.
+  for await (const row of rows) yield row;
+}
+
 /** Takes the rows out of `result` and marks it as read. Throws when it was read before. When the result has its own `[Symbol.asyncIterator]`, assigned or from a class that extends `AsyncIterableResult`, the rows are read through that iterator, because it may hide or change values. */
 export function takeRows<Row>(result: AsyncIterableResult<Row>): RowsReader<Row> {
-  return result[Symbol.asyncIterator] === AsyncIterableResult.prototype[Symbol.asyncIterator]
-    ? takeOwnRows(result, 'anotherResult')
-    : new IteratorRows(result[Symbol.asyncIterator]());
+  if (result[Symbol.asyncIterator] === AsyncIterableResult.prototype[Symbol.asyncIterator]) {
+    return takeOwnRows(result, 'anotherResult');
+  }
+  // The types don't stop a mock that gives an array.
+  return new IteratorRows(
+    isAsyncIterable<Row>(result) ? result[Symbol.asyncIterator]() : eachRowOf<Row>(result),
+  );
+}
+
+/** Reads what somebody gave to a result in place of its rows by a real `for await`, as release 8.0 did, because no look at the members of an object can prove that calling its `next()` gives the same. */
+async function readByForAwait<Row>(source: AsyncIterable<Row, void>): Promise<Row[]> {
+  const read: Row[] = [];
+  for await (const row of source) read.push(row);
+  return read;
 }
 
 function isIterable<Row>(rows: object): rows is Iterable<Row, void> {
@@ -44,7 +60,12 @@ function readerOf<Row>(rows: unknown): RowsReader<Row> | undefined {
   if (typeof rows !== 'object' || rows === null) return undefined;
   if (rows instanceof AsyncIterableResult) return takeRows<Row>(rows);
   if (isAsyncIterable<Row>(rows)) return new IteratorRows(rows[Symbol.asyncIterator]());
-  if (isIterable<Row>(rows)) return new ArrayRows(rows);
+  if (isIterable<Row>(rows)) {
+    // The types refuse a list of promises, but a mock beneath the ORM may give one. Only its first row is tested, because a test of each would slow down every list.
+    return Array.isArray(rows) && !isPromise(rows[0])
+      ? new ArrayRows<Row>(rows)
+      : new IteratorRows(eachRowOf<Row>(rows));
+  }
   return undefined;
 }
 
@@ -147,7 +168,16 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
     if (this.consumedBy !== undefined) {
       return Promise.reject(iteratorConsumedError(this.consumedBy));
     }
-    this.bufferedArrayPromise = takeOwnRows(this, 'bufferedArray').readAll(sameRow);
+    const rows = takeOwnRows(this, 'bufferedArray');
+    this.bufferedArrayPromise =
+      rows instanceof IteratorRows
+        ? readByForAwait(
+            blindCast<
+              AsyncGenerator<Row, void, unknown>,
+              'only a generator that somebody gave to this result is read by its iterator'
+            >(rows.iterator),
+          )
+        : rows.readAll(sameRow);
     return this.bufferedArrayPromise;
   }
 
