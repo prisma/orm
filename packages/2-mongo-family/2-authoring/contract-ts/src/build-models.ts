@@ -103,10 +103,11 @@ function buildValueObjectMembers(
 
 /** The unmapped fields of `model`, without those whose stored name the model maps. */
 export function unmappedFieldsOf(model: ModelNode): readonly UnmappedFieldNode[] {
-  const mapped = new Set([
-    ...model.fields.map(storedNameOf),
-    ...embedStoredNamesOf(model).values(),
-  ]);
+  const embedStoredNames = embedStoredNamesOf(model);
+  const embedded = (model.relations ?? [])
+    .filter(({ on }) => on === undefined)
+    .map(({ relationName }) => embedStoredNames.get(relationName));
+  const mapped = new Set([...model.fields.map(storedNameOf), ...embedded]);
   return (model.unmappedFields ?? []).filter(({ storedName }) => !mapped.has(storedName));
 }
 

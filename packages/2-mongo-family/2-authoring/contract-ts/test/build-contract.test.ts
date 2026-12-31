@@ -883,6 +883,50 @@ describe('stored fields that no model maps', () => {
 
   const note = { modelName: 'Note', collection: 'tasks', fields: [id] };
 
+  it('are listed when only a relation that stores nothing in the documents has the stored name', () => {
+    const relation = {
+      relationName: 'notes',
+      toModel: 'Note',
+      cardinality: '1:N',
+      on: { localFields: ['_id'], targetFields: ['_id'] },
+      nullable: undefined,
+    } as const;
+    const models = [
+      {
+        ...plain,
+        relations: [relation],
+        storageRelations: { notes: { field: 'legacy' } },
+        unmappedFields: [legacy],
+      },
+      { ...note, collection: 'notes' },
+    ];
+    expect(shapesOf({ models, ...withoutValidators })).toMatchObject([
+      { fields: { legacy: { type: { codecId: 'mongo/int32@1' } } } },
+    ]);
+  });
+
+  it('are left out when an embedded model has the stored name', () => {
+    const owned = { modelName: 'Place', owner: 'Task', fields: [scalar('city')] };
+    const embedding = {
+      ...plain,
+      relations: [
+        {
+          relationName: 'place',
+          toModel: 'Place',
+          cardinality: '1:1',
+          nullable: undefined,
+        },
+      ],
+      storageRelations: { place: { field: 'legacy' } },
+    } as const;
+    expect(
+      contractOf({
+        models: [{ ...embedding, unmappedFields: [legacy] }, owned],
+        ...withoutValidators,
+      }),
+    ).toEqual(contractOf({ models: [embedding, owned], ...withoutValidators }));
+  });
+
   it('are left out when the model maps the stored name, also where another root model shares the collection', () => {
     const models = [{ ...plain, unmappedFields: [{ ...legacy, storedName: 't' }] }, note];
     expect(contractOf({ models, ...withoutValidators })).toEqual(
