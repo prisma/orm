@@ -32,6 +32,11 @@ import {
   arktypeJsonColumn,
   arktypeJsonDescriptor,
 } from '../src/core/arktype-json-codec';
+import type { CodecTypes } from '../src/types/codec-types';
+
+test('the codec exposes the JSON type used by generated default literals', () => {
+  expectTypeOf<CodecTypes['arktype/json@1']['json']>().toEqualTypeOf<JsonValue>();
+});
 
 test('arktypeJsonColumn: typeParams shape is ArktypeJsonTypeParams', () => {
   const ProductSchema = type({ name: 'string', price: 'number' });
