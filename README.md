@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 15:07 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 15:10 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 4 other things.
 
@@ -103,7 +103,7 @@ Nothing to approve.
 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0.3 is the oldest server that Prisma supports, and the commands refuse an older one | Rebuilt so that every supported server has all that Prisma offers. Its reviews run side by side now, then Steward, then you |
 | [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | Back in work, so that nothing in it contradicts the design any more: Steward objects that the runner writes the instructions. Then its last reviews, Steward, and you |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | On hold with [#31695](https://github.com/prisma/orm/pull/31695), until you have decided what `db init` is for |
-| [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Rebuilt, half its size. Its reviews run side by side now, then Steward, then you |
+| [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Rebuilt, half its size. What its reviews found is being corrected in one push, then Steward, then you |
 
 ## Pull requests: halted
 
