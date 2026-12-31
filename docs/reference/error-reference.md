@@ -2310,7 +2310,7 @@ When the advice after a failed `db migrate` prints a `db migrate` without `--to`
 
 All of this advice is for operations in the application's contract space. `db migrate` and `db update` can also be refused for an operation in an extension's contract space. Then `db migrate` says "For an application migration no database has applied", and `db update` starts its advice with "For the application's operations". Both add that the named contract space belongs to an extension, so its migrations must not be edited or deleted, and that the extension's author should be asked for a version without the operation. For a setting whose refused operations are all in extensions' spaces, they give only that advice.
 
-No advice suggests changing the database's or the ref's data protection policy (ADR 334). The next actions never offer `--delete`, `--allow` or `--permit-policy-change` as a way past the refusal. A re-run they print keeps a `--delete` or `--allow` the user gave only when its setting did not refuse. The one command with `--permit-policy-change` they print records the ref's existing policies once the ref names the emitted contract; it does not change the policy that refused.
+No advice suggests changing the database's or the ref's data protection policy. The next actions never offer `--delete`, `--allow` or `--permit-policy-change` as a way past the refusal. A re-run they print keeps a `--delete` or `--allow` the user gave only when its setting did not refuse. The one command with `--permit-policy-change` they print records the ref's existing policies once the ref names the emitted contract; it does not change the policy that refused.
 
 Payload: `spaceId`, always `app`; `command`, one of `db migrate`, `db update`, `migration plan`; `settings`, each `{ setting, level }` that refused; `operations`, each `{ setting, spaceId, dirName?, operationId?, subject, label, loss? }`, where `loss` (`drop` or `typeChange`) is present when the plan says how the operation loses data.
 
@@ -2618,6 +2618,7 @@ A swap of two tables or columns of the same shape, with nothing else changed and
 - renaming or removing a field of one root model in a collection that stores several root models without a discriminator, when another of them stores the same field and does not rename it to the same new name in the same plan. Removal is a `MIGRATION.CHANGE_CANNOT_BE_PLANNED` conflict. The message says to move the models to separate collections, or to carry out the change in a `dataTransform` operation with a filter;
 - a collection the schema being planned from does not have, which includes a view; a collection rename onto a name the schema already has, or onto a name MongoDB rejects (empty, containing `$` or a null character, or starting with `system.`);
 - a field stored in documents on one side of the statement only, an embedded relation, or a field of a model that is embedded on one side of the statement only;
+- a collection rename out of a collection another contract space declares, as in `Cannot rename collection "events" to "app_events": another contract space declares collection "events"`, since the rename would take that contract space's collection away. The steps are in [Moving a model off a collection an extension declares](#moving-a-model-off-a-collection-an-extension-declares), which the message names by that heading;
 - a collection whose control policy is not `managed`;
 - a field rename whose model's name and collection both change with no statement renaming the model. The message says to add the model rename before the field statement, so the collection is renamed with its documents;
 - `--convert` of a variant of an embedded model, since its documents are inside another model's.
@@ -2659,6 +2660,33 @@ None of these enum messages offers a hand-written migration: on Postgres an enum
 - when `db update` allows all of them (`widening` and `destructive`), the next action is `db update`, which applies them, asking what each operation that would lose data means;
 - when one is `data`, which `db update` does not apply, the next action is `migration plan`, to plan a migration that `db migrate` then applies.
 
+#### Moving a model off a collection an extension declares
+
+On MongoDB, one change can add or upgrade an extension that declares a collection, and move your own model off that collection. The plan is refused, because a command runs the migrations of extensions before those of the application: by the time the rename ran, the collection would be the extension's. In these steps, your model `Event` moves from `events` to `app_events`, the extension declares `events`, and `events` holds the documents of `Event`.
+
+**If you change your databases with `prisma db update`,** leave the extension in `extensions`, run `prisma contract emit`, and do this for each database in which `events` holds documents of `Event`:
+
+1. Stop the application's writes to `events`, until the version that uses `app_events` is deployed.
+2. Rename the collection in `mongosh`: `db.getCollection("events").renameCollection("app_events")`.
+3. Run `prisma db update`, without a `--rename` for this model. It creates the extension's `events`.
+
+**If you change them with migrations:**
+
+1. Stop the application's writes to `events` in every database, until the version that uses `app_events` is deployed.
+2. If the project already used the extension, install the version it used before. Don't take it out: once it is back, its whole history would run again, over collections that hold documents. If the extension is new to the project, take it out of `extensions` in `prisma.config.ts`.
+3. Run `prisma contract emit`, and `prisma migration plan --name <name>`, with a `--rename` for the model if it gets a new name, too. The plan has to rename `events` to `app_events` and drop nothing. If it doesn't, stop.
+4. Run `prisma db migrate` on every database in which `events` holds documents of `Event`. With `--to <ref>`, the ref first has to name the new contract. Don't run `prisma db update` in its place: it also drops what no contract declares.
+5. Install the new version of the extension, or put the extension that is new into `extensions`, and run `prisma contract emit`. Add the migration described next, and then run `prisma db migrate` on every database.
+
+**A new database needs one more migration.** Your older migrations still create `events` and rename it, and on a new database the extension has created its own `events` before they run. Then `prisma db migrate` stops with `MIGRATION.PRECHECK_FAILED`, or, when both create the collection with the same options, reports success although the rename has taken the extension's collection. So add a migration that goes past them:
+
+1. Find the migration that creates `events`, and the contract it starts from: `prisma migration list` shows both. The contract is `empty` when it is your first migration.
+2. Run `prisma migration plan --from <that contract> --name <name>`. It writes one migration from there to the current contract, which creates `app_events` and never touches `events`. If you deploy with `db migrate --to <ref>`, give this command the same `--to <ref>`.
+3. If a migration that it goes past has a `dataTransform`, a new database no longer runs that. If it needs the data change, or a ref requires it, copy the `dataTransform` into the new `migration.ts`, with its `invariantId`, and run that file with `node`. One that wrote to `events` has to write to `app_events` in the copy, after the operation that creates it.
+4. Commit the migration, and keep the others. `prisma db migrate` takes the path with the fewest migrations that provides the data changes the ref requires, so a new database takes the new one.
+
+**If the documents in `events` belong to the extension, or a command stops because `events` or `app_events` exists already,** stop there and make a backup of the database before you change anything. What the error then advises can delete the documents, or take the collection away from the extension.
+
 ### MIGRATION.PLAN_ANSWER_INVALID
 
 A program called the control client's `dbUpdate` with an `answerQuestions` callback, or `prisma migration plan` passed on the answers it was given, and the answers do not fit the questions asked: it gave more or fewer answers than questions, left a question unanswered without an answer that plans again (a `rename` or `convert`), answered with a verb the question does not list in its `verbs`, or gave text the question's `validate` rejects. Nothing is applied. Return one answer per question, in order, each with a verb from the question's `verbs` and text its `validate` accepts, or throw from the callback to refuse. Payload: `questions` (the subjects asked about) and `answers` when the count or an open answer is wrong; otherwise `question` (the subject), `verbs` and `answer`.
@@ -2677,7 +2705,7 @@ A `warn` diagnostic of `migration plan`: no `--from` was given, and the default 
 
 ### MIGRATION.POLICY_MISMATCH
 
-`db migrate --to <ref>`, `db update --to <ref>`, `db migrate --dry-run --to <ref>` or the control API's `migrate` or `dbUpdate` given a ref: the ref declares policies (its `policies` field) that differ from those the database records (on PostgreSQL in `prisma.config`, on SQLite, MySQL, MariaDB and MongoDB in `prisma_config`), or from the defaults when it records none. Only the settings the ref declares are compared, and the change strategies are compared as a set. Raised before anything is planned or written, for the application space only. On PostgreSQL the command has by then brought Prisma's own tables up to date, which on a release candidate's database renames the schema and moves its signature; that is the one change a refused command makes. The `why` has one sentence per differing setting, `<ref> declares <setting>: <declared>; the database has <setting>: <in force>.`, with change strategies printed comma-separated. The next action is a user choice that suggests no policy change (ADR 334): `Nothing runs while <ref> declares policies that differ from the database's. Report the difference to whoever owns the database.` Payload: `spaceId`; `ref` (`{ name }`); `differences`, a list of `{ setting, declared, inForce }` where `setting` is the setting's key path in the ref's `policies`: `change`, `dataProtection.dataLoss` or `dataProtection.accessWidening`.
+`db migrate --to <ref>`, `db update --to <ref>`, `db migrate --dry-run --to <ref>` or the control API's `migrate` or `dbUpdate` given a ref: the ref declares policies (its `policies` field) that differ from those the database records (on PostgreSQL in `prisma.config`, on SQLite, MySQL, MariaDB and MongoDB in `prisma_config`), or from the defaults when it records none. Only the settings the ref declares are compared, and the change strategies are compared as a set. Raised before anything is planned or written, for the application space only. On PostgreSQL the command has by then brought Prisma's own tables up to date, which on a release candidate's database renames the schema and moves its signature; that is the one change a refused command makes. The `why` has one sentence per differing setting, `<ref> declares <setting>: <declared>; the database has <setting>: <in force>.`, with change strategies printed comma-separated. The next action is a user choice that suggests no policy change: `Nothing runs while <ref> declares policies that differ from the database's. Report the difference to whoever owns the database.` Payload: `spaceId`; `ref` (`{ name }`); `differences`, a list of `{ setting, declared, inForce }` where `setting` is the setting's key path in the ref's `policies`: `change`, `dataProtection.dataLoss` or `dataProtection.accessWidening`.
 
 ### MIGRATION.POLICY_VIOLATION
 
