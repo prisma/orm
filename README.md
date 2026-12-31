@@ -100,7 +100,7 @@ Nothing to approve.
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | Goes into [#31695](https://github.com/prisma/orm/pull/31695) |
 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Is reduced to one point, about half its size: 7.0 is the oldest server, tested and enforced |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Steward found ten points. Seven come from a commit that it shares with [#31686](https://github.com/prisma/orm/pull/31686) and go away when that one has merged; its author corrects the rest. Then Steward once more |
-| [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Goes on since 31 December. Its author first lists what does not belong to its purpose |
+| [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Is reduced to the read itself. The script and the long repair instructions leave it |
 
 ## Pull requests: halted
 
