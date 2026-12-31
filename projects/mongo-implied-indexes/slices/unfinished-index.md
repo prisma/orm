@@ -14,7 +14,7 @@ Ticket: TML-4483. Pull request: [#31648](https://github.com/prisma/orm/pull/3164
 - The permission `collStats`, which reading this needs, is asked for before the first operation. An error of its own says what is missing.
 - The errors in which the waiting itself can end.
 - The rules, ADRs and reference pages that say when an index counts as there.
-- An upgrade note: how to find an index that 8.0.1 signed without, how to create it, and how to give the permission.
+- An upgrade note: how to find an index that 8.0.1 signed without, what the user has to know before creating it, and how to give the permission. It is no manual for creating indexes by hand.
 
 ## What does not
 
@@ -24,7 +24,7 @@ Ticket: TML-4483. Pull request: [#31648](https://github.com/prisma/orm/pull/3164
 | When two index filters count as the same | with TML-4484 |
 | Steps in the errors of failed checks, going around a migration, planning one again, a refused rename | the later pull request on the steps |
 | Signing after each migration, so that a run that stopped repeats nothing | #31646 |
-| Repairing a database that already lacks an index | nobody: `db verify` shows it, and the upgrade note says what to do |
+| Repairing a database that already lacks an index | nobody: `db verify` shows it, the upgrade note has the agent show it to the user, and the user decides |
 
 ## Accepted
 
@@ -39,6 +39,6 @@ Ticket: TML-4483. Pull request: [#31648](https://github.com/prisma/orm/pull/3164
 2. A plan that creates a new unique index and then drops the old one never drops the old one before the new one is finished.
 3. `db verify` and `db sign` report an unfinished index, and one that a shard lacks.
 4. A user without `collStats` is refused before the first operation, by an error that names the permission.
-5. The steps of the upgrade note that change data or indexes have been followed on a real server, with the least lucky choice that the text allows.
+5. The upgrade note has been followed on a real server, with the least lucky choice that the text allows.
 
 **A review finding** is held against this page. What lies outside becomes a ticket, unless this change causes the fault or makes it worse.
