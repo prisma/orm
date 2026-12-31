@@ -10,3 +10,4 @@ Every extension, such as the one for arktype, whose values are JSON documents of
 # Presented in
 
 * [Adding a type](../../../design/subjects/types-and-values/adding-a-type.md)
+* [Enums, lists and structured data](../../../design/subjects/types-and-values/enums-and-structured-data.md)

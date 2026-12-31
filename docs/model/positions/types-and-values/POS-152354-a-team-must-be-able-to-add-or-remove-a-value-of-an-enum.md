@@ -11,3 +11,4 @@ Every enum that is written with `enum` in a contract source for Prisma 8 on a SQ
 # Presented in
 
 * [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)
+* [Enums, lists and structured data](../../../design/subjects/types-and-values/enums-and-structured-data.md)

@@ -2,7 +2,7 @@
 type: Subject Page
 title: "How a default is written and stored"
 description: "How a default or another written value gets its type, which types take values of which others, in which form the contract stores numbers, dates and documents, and how a default in a database is compared with the contract. For example: a written number has the smallest type into which it fits, and a wider integer column takes it by a cast. Why a data type decides this, and not a codec, is on \"Types and values\"."
-x-presents: [POS-49388]
+x-presents: [POS-49388, POS-14782]
 x-belongs-to: /design/subjects/types-and-values.md
 ---
 
@@ -17,8 +17,9 @@ A default is written in the *contract source*, the file with the models, and Pri
 
 ## A default's type follows from how you write it
 
-In a Prisma schema, text in quotes is text, and `true` and `false` are boolean values. A number gets a type by its size: on PostgreSQL, an integer has the smallest of `int2`, `int4` and `int8` into which it fits.[^POS-49388] A larger integer, or a number with a decimal point, is a `numeric`.
+In a Prisma schema, text in quotes is text, and `true` and `false` are boolean values.[^POS-104690] A number gets a type by its size: on PostgreSQL, an integer has the smallest of `int2`, `int4` and `int8` into which it fits.[^POS-49388] A larger integer, or a number with a decimal point, is a `numeric`.
 
+[^POS-104690]: **POS-104690.** In a Prisma schema, text in quotes must be text, and `true` and `false` must be boolean values. *Scope:* Every value that is written out in a Prisma schema. A date or a document is therefore written with a tag, except where text in quotes is how its type is written (POS-79581).
 [^POS-49388]: **POS-49388.** A written number must get its type by its size: on PostgreSQL, an integer the smallest of `int2`, `int4` and `int8` into which it fits, and every other number `numeric`. *Scope:* Numbers in a Prisma schema. Each target decides its own types for this.
 
 On PostgreSQL, other kinds of values, such as dates, documents and bytes, are written with a *tag* that names the type of the text:[^POS-79581]
@@ -37,11 +38,12 @@ The type to which a tag belongs reads the text, and refuses it if it isn't a doc
 [^POS-58102]: **POS-58102.** If text in quotes is given to a type that needs a tag, the message must show the tag. *Scope:* Every such type in a Prisma schema.
 [^POS-98244]: **POS-98244.** The types and tags that an extension adds must have the name of the extension as a prefix, as in `pgvector.Vector(1536)`. *Scope:* Every extension. Only the family and the target add such names without a prefix, although they can have one, too, as in `pg.enum(…)`. *Explained in:* [Glossary](../../glossary.md#namespace), [Prisma Schema Language](../data-contract/prisma-schema-language.md#targets-and-extensions-can-add-blocks-and-types-but-no-new-grammar), [Extensions](../extensions.md#an-extension-adds-types-and-functions-and-never-replaces-existing-ones), [Types and values](../types-and-values.md#column-types-come-from-targets-and-extensions)
 
-Prisma ORM doesn't interpret the SQL in the tag `sql`, unlike the text of the other tags.[^POS-52348] A text with a semicolon, a comment, `$$` or the word `SELECT` is refused, because a default has to be a single expression. So is a text that is exactly `now()` or `autoincrement()`, which are written without the tag.[^POS-14771] An expression has a type of its own, and `@default` takes it for any column.[^POS-83920] No type takes it as one of its values.
+Prisma ORM doesn't interpret the SQL in the tag `sql`, unlike the text of the other tags.[^POS-52348] A text with a semicolon, a comment, `$$` or the word `SELECT` is refused, because a default has to be a single expression. So is a text that is exactly `now()` or `autoincrement()`, which are written without the tag.[^POS-14771] An expression has a type of its own, and `@default` takes it for any column.[^POS-83920] No type takes it as one of its values.[^POS-114243]
 
 [^POS-52348]: **POS-52348.** `contract emit` must not interpret raw SQL in a contract source, and only bring its white space into one form, such as by removing the indentation that all lines share. *Scope:* Raw SQL in a Prisma schema and in TypeScript. This can change a string constant that spans several lines. Two places check the form of the text: a default is refused for example with a semicolon or a comment, because it has to be a single expression, and the text in `Raw` has to be a single type name. The exception in TypeScript is `.default({ kind: 'function', expression })`, which stores its text as it is written, without these checks. `db verify` and migrations parse a default only to compare it with the one that the database reports. *Explained in:* [Data contract](../data-contract.md#the-contract-is-data-and-contains-no-code), [Prisma Schema Language](../data-contract/prisma-schema-language.md#sql-text-in-a-prisma-schema-needs-the-sql-tag)
 [^POS-14771]: **POS-14771.** Prisma ORM must refuse a default with the tag `sql` that contains a semicolon, a comment, `$$` or the word `SELECT`, or that is exactly `now()` or `autoincrement()`. *Scope:* Defaults on SQL databases, in a Prisma schema and in TypeScript. A default has to be a single expression, and `now()` and `autoincrement()` are written without the tag.
 [^POS-83920]: **POS-83920.** `@default` must take an expression with the tag `sql` for a column of any type. *Scope:* SQL databases, also for lists and raw columns, if the text passes the checks for defaults. Prisma ORM doesn't check whether the expression gives a value of the column's type: the database reports this when the migration runs.
+[^POS-114243]: **POS-114243.** An expression with the tag `sql` must have a type of its own, which no other type takes as one of its values. *Scope:* Every such expression in a Prisma schema. Only `@default` takes it (POS-83920).
 
 ## A default of another type needs a cast
 
@@ -69,16 +71,17 @@ The data type brings a value into its own form, because the same value can be wr
 | Type | Form in the contract |
 | --- | --- |
 | `int4` | a JSON number |
-| `int8`, `numeric` | digits as text. With a scale of 2, `1.5` is stored as `"1.50"` |
+| `int8`, `numeric` | digits as text.[^POS-68023] With a scale of 2, `1.5` is stored as `"1.50"` |
 | `json`, `jsonb` | the document |
 | `timestamptz` | the moment in UTC, as in `2027-03-14T00:00:00Z` |
 | `date`, `time`, `interval` | text in ISO 8601 |
 | `bytea` | base64 |
-| `uuid` | lower case |
+| `uuid` | lower case[^POS-68998] |
+
+[^POS-68998]: **POS-68998.** If the database normalizes how a value is written, the contract must store it in the database's form, unless the data type defines another one. *Scope:* For example lower case for `uuid`, and two digits after the point for `numeric(10,2)`. Data types with a form of their own are those for dates and times (ISO 8601), bytes (base64) and `money` (digits without a symbol).
 
 Equal values thus have the same form in most types. For some, such as `uuid`, it is the form that the database itself prefers.[^POS-68998] Some keep how a value was written, such as a `numeric` without a scale: there, `0.5` and `0.50` remain two texts. Such a type says itself which of its values are equal, and an enum with the value `0.5` also accepts `0.50`.[^POS-71754] So whether a value belongs to an enum doesn't depend on the codec of the field.[^POS-56492]
 
-[^POS-68998]: **POS-68998.** If the database normalizes how a value is written, the contract must store it in the database's form, unless the data type defines another one. *Scope:* For example lower case for `uuid`, and two digits after the point for `numeric(10,2)`. Data types with a form of their own are those for dates and times (ISO 8601), bytes (base64) and `money` (digits without a symbol).
 [^POS-71754]: **POS-71754.** If a data type keeps how a value was written, and the database takes differently written values for equal, the data type must say itself which are equal. *Scope:* For example `numeric` without a scale, so an enum with the value `0.5` also accepts `0.50`. Durations that are stored as text, and decimals on SQLite, are equal only if their text is.
 [^POS-56492]: **POS-56492.** Whether a value belongs to an enum must be decided by the data type's equality, and not by the codec of the field. *Scope:* Every enum.
 
@@ -109,7 +112,8 @@ A default that is an expression, such as `now()`, has no value to compare. Prism
 
 ## Prisma ORM can read `money` only in the form `$1,234.56`
 
-The database has to print amounts of the type `money` as in `$1,234.56`, so that Prisma ORM can read them. How they are printed depends on the setting `lc_monetary`, with a symbol and separators of a country. The client doesn't change the setting, because some connection poolers refuse a connection that asks for it, whether or not the application uses `money`.[^POS-87923] A read in a form such as `1.234,56 €` fails, and the error says what has to be set.[^POS-18073] Under a setting whose currency doesn't have two digits after the point, an amount can even be stored wrongly when it is written, so the setting has to be right before the first write ([ADR 254](../../../architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md)).
+The database has to print amounts of the type `money` as in `$1,234.56`, so that Prisma ORM can read them. How they are printed depends on the setting `lc_monetary`, with a symbol and separators of a country. The client doesn't change the setting, because some connection poolers refuse a connection that asks for it, whether or not the application uses `money`.[^POS-87923] A read in a form such as `1.234,56 €` fails, and the error says what has to be set.[^POS-18073] Under a setting whose currency doesn't have two digits after the point, an amount can even be stored wrongly when it is written[^POS-716732], so the setting has to be right before the first write ([ADR 254](../../../architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md)).
 
 [^POS-87923]: **POS-87923.** The client must not change the setting `lc_monetary`, and the team has to make sure that the database prints amounts as in `$1,234.56`. *Scope:* PostgreSQL, for columns of the type `money`, because some poolers refuse a connection that asks for the setting. `C`, `POSIX` and `en_US` print this form. It has to be right before the first write. The commands of Prisma ORM set `lc_monetary=C` themselves when they read a schema or run a migration. *Explained in:* [Choosing a type](choosing-a-type.md#decimal-is-read-exactly-and-money-depends-on-a-database-setting)
 [^POS-18073]: **POS-18073.** If an amount of the type `money` arrives in another form than `$1,234.56`, reading it must fail with an error that says what has to be set. *Scope:* PostgreSQL. `-$1,234.56` and a plain number such as `12.50` can be read, too. *Explained in:* [Choosing a type](choosing-a-type.md#decimal-is-read-exactly-and-money-depends-on-a-database-setting)
+[^POS-716732]: **POS-716732.** If the currency of `lc_monetary` doesn't have two digits after the point, the database can store an amount wrongly without an error, and correcting the setting afterwards changes how the existing rows are read. *Scope:* PostgreSQL, for columns of the type `money`, for example with the Japanese yen. *Explained in:* [Choosing a type](choosing-a-type.md#decimal-is-read-exactly-and-money-depends-on-a-database-setting)

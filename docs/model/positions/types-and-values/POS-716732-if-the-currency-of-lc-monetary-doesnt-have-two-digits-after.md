@@ -10,3 +10,4 @@ PostgreSQL, for columns of the type `money`, for example with the Japanese yen
 # Presented in
 
 * [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)
+* [How a default is written and stored](../../../design/subjects/types-and-values/values-in-the-contract.md)

@@ -11,3 +11,4 @@ Collections on MongoDB whose control policy is `managed`, so that programs witho
 
 * [MongoDB](../../../design/subjects/databases/mongodb.md)
 * [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)
+* [Enums, lists and structured data](../../../design/subjects/types-and-values/enums-and-structured-data.md)

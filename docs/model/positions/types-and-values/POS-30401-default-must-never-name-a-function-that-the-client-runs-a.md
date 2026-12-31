@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`@default` must never name a function that the client runs: a generated value is written with `@onCreate` or `@onUpdate`."
+x-follows-from: [ASM-990893]
 ---
 
 # Scope

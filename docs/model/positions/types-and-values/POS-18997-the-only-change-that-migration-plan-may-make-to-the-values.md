@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The only change that `migration plan` may make to the values of an existing native enum type is to append one."
+x-follows-from: [ASM-111515]
 ---
 
 # Scope

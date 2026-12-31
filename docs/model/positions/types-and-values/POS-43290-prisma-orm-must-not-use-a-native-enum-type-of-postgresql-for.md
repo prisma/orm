@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "Prisma ORM must not use a native enum type of PostgreSQL for an `enum` in the contract."
-x-follows-from: [POS-152354]
+x-follows-from: [ASM-111515, POS-152354]
 ---
 
 # Scope

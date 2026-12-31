@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Each kind of generated id in text form must have a type alias that stands for a column of the right length, such as `Ulid` for `Char(26)`."
+x-follows-from: [ASM-303391]
 ---
 
 # Scope

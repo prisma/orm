@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a generator that the contract names is missing, creating the client must fail, with an error that lists all that are missing and their fields."
+x-serves: [PRI-245748]
 ---
 
 # Scope
