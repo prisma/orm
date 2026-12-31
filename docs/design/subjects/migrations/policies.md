@@ -29,7 +29,7 @@ From then on, only migrations can change production, and `db update` is refused 
 
 A migration can still drop a table, and the deploy [doesn't ask](#by-default-db-migrate-drops-a-table-without-asking). If a deploy must never lose data, add `--data-loss forbidden` to the first command, and `--access-widening forbidden` if it must never remove row-level security. This has a price: when you want to drop a column one day, you have to change the policy first.
 
-The policies stop mistakes. They don't replace the review of the migrations, because [some losses can't be recognized](#the-data-protection-policy-covers-the-loss-of-data-and-the-removal-of-row-level-security). And they don't replace the access rights of the database, because [some people can get around them](#the-policies-stop-mistakes-and-dont-replace-access-rights).
+The policies stop mistakes. They don't replace the review of the migrations, because [some losses can't be recognized](#the-data-protection-policy-covers-lost-data-and-removed-row-level-security). And they don't replace the access rights of the database, because [some people can get around them](#the-policies-stop-mistakes-and-dont-replace-access-rights).
 
 If a command has refused because of a policy, correct what you were about to do, and leave the policy alone. If the error says that the ref and the database have different policies, report it to whoever owns the database.
 
@@ -50,7 +50,7 @@ The policies cover the whole database, also the migrations of extensions. A comm
 
 ## The change policy allows migrations, `db update`, or both
 
-The change policy contains `migrate`, `reconcile` or both, the names of the [two ways to change a database](changing-a-database.md#use-migrations-if-you-have-to-control-what-happens-to-a-database-and-its-data-and-otherwise-db-update). `migrate` allows migrations: `db migrate` needs it, and so does a deploy with Prisma Composer, our deployment tool. `reconcile` allows direct changes: `db update`, `db init` and `db sign` need it.
+The change policy contains `migrate`, `reconcile` or both, the names of the [two ways to change a database](changing-a-database.md#use-migrations-where-changes-must-be-controlled-and-db-update-elsewhere). `migrate` allows migrations: `db migrate` needs it, and so does a deploy with Prisma Composer, our deployment tool. `reconcile` allows direct changes: `db update`, `db init` and `db sign` need it.
 
 `db sign` needs `reconcile` although it changes no table. It signs the database with whatever contract this satisfies, also one at which no migration starts or ends, and then `db migrate` could no longer change this database. `db sign` goes by the policy that the database records. It has no flag with which it could write another one from a ref into the database.
 
@@ -58,9 +58,9 @@ A command that isn't allowed is refused with `MIGRATION.CHANGE_POLICY_FORBIDS`, 
 
 `db sign --force` signs a database in spite of its change policy. It overrides nothing else. It still checks that the schema satisfies the contract, and changes neither the schema nor a policy. It exists for upgrades of Prisma ORM that change how hashes are computed, and only their instructions offer it.
 
-## The data protection policy covers the loss of data and the removal of row-level security
+## The data protection policy covers lost data and removed row-level security
 
-The data protection policy has two settings, `dataLoss` for the loss of data and `accessWidening` for the removal of row-level security. `dataLoss` covers the operations of the [class](planning.md#the-class-of-an-operation-such-as-destructive-says-whether-it-can-lose-data) `destructive`, such as one that drops a table.
+The data protection policy has two settings, `dataLoss` for the loss of data and `accessWidening` for the removal of row-level security. `dataLoss` covers the operations of the [class](planning.md#an-operations-class-says-whether-it-can-lose-data) `destructive`, such as one that drops a table.
 
 `accessWidening` covers two operations on PostgreSQL: disabling row-level security on a table, and dropping a row-level security policy that the same migration doesn't replace. Without this row-level security policy, more people may see the rows, or fewer. The operation doesn't show which, so it counts in both cases. On other databases, this setting covers nothing. Whether an operation changes access is decided by what it does, and never by a label that somebody has given it.
 
@@ -83,7 +83,7 @@ The *control policy* in a contract is not one of these policies. It says whether
 
 Under `with-consent`, everything depends on the review of the migration:
 
-- The migration `tidy-parcels` in [Planning a migration](planning.md) drops the table `Coupon`. Its author consented when `migration plan` asked.
+- The migration `tidy_parcels` in [Planning a migration](planning.md) drops the table `Coupon`. Its author consented when `migration plan` asked.
 - Somebody writes an operation by hand that drops a table. Nobody was asked.
 - A migration disables row-level security on the table of parcels. Nobody was asked either, because `migration plan` leaves this to the review.
 

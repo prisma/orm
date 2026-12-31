@@ -41,7 +41,7 @@ In F, the weight is a text in kilograms, such as `1.2`. In G, it is a whole numb
 
 What follows describes PostgreSQL, and says where another database differs.
 
-## `migration plan` works out a migration from the difference between two contracts, without a database
+## `migration plan` compares two contracts, and needs no database
 
 When you have changed your models, `migration plan` works out what has to happen in a database that satisfies the old contract, so that it satisfies the new one. Both contracts are files in the repository, so the command connects to no database. The same two contracts, with the same flags and the same answers to its questions, give the same plan, on whichever computer it runs.
 
@@ -62,11 +62,11 @@ In the example, the migration is to start at F, which the [ref](refs.md) `produc
 
 The planner can't rename a table that holds several models if only some of them are to move. Then the command asks about the data that would be dropped. A table is also renamed only if Prisma ORM manages it under both contracts. What a contract declares as managed by somebody else, the planner leaves alone. For MySQL and MariaDB, the planner has no renames. There, another `@@map` means that the old table is dropped and a new one created, and the command asks first.
 
-## With `--rename` or `--delete`, you tell `migration plan` whether something was renamed or its data may be lost
+## `--rename` and `--delete` answer the questions of `migration plan` beforehand
 
-You answer the questions of `migration plan` at the prompt, or beforehand with a flag such as `--rename` or `--delete`. Such a flag is called a *[statement](../../glossary.md#statement-migration)*. The command writes nothing until every question is answered. If nobody can answer, for example in a script, it fails and prints the flags to choose from.
+You answer the questions of `migration plan` at the prompt, or beforehand with a flag. For example, `--rename` says that something only has another name, and `--delete` that its data may be lost. Such a flag is called a *[statement](../../glossary.md#statement-migration)*. The command writes nothing until every question is answered. If nobody can answer, for example in a script, it fails and prints the flags to choose from.
 
-`--rename` says that something only has another name, and `--delete` consents to a loss. In G, `User.name` is gone and `User.fullName` is new. The contracts can't say whether that is one field with another name or two different ones, and only the author knows. `--rename User.name:User.fullName` keeps the names of all users. With `--delete Coupon`, the table and its coupons may go.
+In G, `User.name` is gone and `User.fullName` is new. The contracts can't say whether that is one field with another name or two different ones, and only the author knows. `--rename User.name:User.fullName` keeps the names of all users. With `--delete Coupon`, the table and its coupons may go.
 
 There is no flag that accepts all losses, because it would also cover those that you haven't noticed. And if you consent to a loss that isn't in the plan, the command fails.
 
@@ -74,14 +74,14 @@ A statement applies to one run. Don't leave it in a script: next time, the old n
 
 The command doesn't ask about everything. An operation written by hand may lose data, and a migration may remove row-level security. There, the [review has to find it](policies.md#by-default-db-migrate-drops-a-table-without-asking).
 
-## `--convert` and `--backfill` leave a place for the author's code in `migration.ts`
+## `--convert` and `--backfill` leave a place for your own code
 
-SQL and values never go on the command line, so `--backfill`, and `--convert` for a field, leave a *placeholder* in the file, and the author replaces it with code. Nobody can be expected to type SQL into a shell, and a value there has no type.
+SQL and values never go on the command line, so `--backfill`, and `--convert` for a field, leave a *placeholder* in the file `migration.ts`, and the author replaces it with code. Nobody can be expected to type SQL into a shell, and a value there has no type.
 
 The author passes `--convert Parcel.weight`, because they know a better conversion than the database. The new type of the weight could lose something, so the command asks about it. With `--delete Parcel.weight`, the author would consent to that. The column would stay, and the database would convert the values as well as it can. A parcel of `2` kilograms would then weigh two grams, and at `1.2` the run would stop, because PostgreSQL doesn't read this as a whole number. This is the whole command:
 
 ```bash
-prisma migration plan --advance-ref production --name tidy-parcels \
+prisma migration plan --advance-ref production --name tidy_parcels \
   --rename User.name:User.fullName --delete Coupon --convert Parcel.weight
 ```
 
@@ -103,7 +103,7 @@ The author replaces the placeholder with one SQL expression, `'round("weight"::n
 
 A migration isn't finished until every placeholder is filled. Until then, its `ops.json` is an empty list. If the author runs `migration.ts` too early, it fails and names the open place. `db migrate` refuses such a migration, if [`migration.ts` is in the deploy](migration-files.md#a-deploy-needs-the-json-files-and-can-leave-out-migrationts).
 
-## `migration plan` can fill in a new required field in the rows that exist already
+## `migration plan` can fill a new required field in existing rows
 
 On PostgreSQL, SQLite and MongoDB, `migration plan` fills in a safe value, such as an empty text or `0`, if there is one and the field has no default in the contract. The value stays in the rows until you change it. The command doesn't guess what the right one would be, and says which one it has taken. It also names the statement that leaves a place for a better one. For the field `phone` in G, this is `--backfill User.phone`. In the example, an empty text will do, because the application asks for the number with the next order. It is no default: new rows have to bring a value of their own.
 
@@ -117,7 +117,7 @@ On PostgreSQL, SQLite and MongoDB, `migration plan` fills in a safe value, such 
 
 No message of Prisma ORM advises a default in the contract instead, because all rows of a unique field would get the same value, and rows that hold `NULL` would keep it.
 
-## `migration plan` refuses a change after which rows could belong to the wrong model, such as a swap of two tables
+## `migration plan` refuses a change that could mix up two models' rows
 
 `migration plan` refuses to let two models swap their tables, because each table could be left with the rows of the other model. The contracts do say exactly what is meant. Suppose that `User` were to be stored in the table `Parcel`, and `Parcel` in the table `User`. Both tables exist already. If the planner took them for the ones that the new contract asks for, each would stay in place and hold the rows of the other model, and nobody would have been asked.
 
@@ -129,7 +129,7 @@ On MongoDB, the planner also refuses a plan in which one operation writes what a
 
 The planner also refuses a statement that it doesn't support on this database, such as `--convert` on MySQL. The author then writes the change by hand.
 
-## `migration new` begins a migration that the author writes by hand
+## With `migration new`, you write a migration by hand
 
 `migration new` writes the same files with an empty list of operations, for a change that the planner doesn't plan, such as splitting a table, or that no contract shows.
 
@@ -143,7 +143,7 @@ this.dataTransform(this.endContract, 'Turn country names into codes', {
 }),
 ```
 
-`check` finds the rows that still have to be changed, and `run` changes them. Without `check`, the change is made each time that the migration is run. SQLite, MySQL and MariaDB have no `dataTransform` with a `check`. [Running a migration](running.md#db-migrate-takes-a-lock-so-that-two-runs-dont-change-a-database-at-the-same-time-except-on-mongodb) says how you write a change of data there.
+`check` finds the rows that still have to be changed, and `run` changes them. Without `check`, the change is made each time that the migration is run. SQLite, MySQL and MariaDB have no `dataTransform` with a `check`. [Running a migration](running.md#db-migrate-takes-a-lock-against-a-second-run-except-on-mongodb) says how you write a change of data there.
 
 `invariantId` gives the change an id, its *[data invariant](../../glossary.md#invariant)*. A database can satisfy the right contract and still lack this change, because the contract doesn't describe the data. With the id, a [ref can require the change](refs.md#you-add-the-required-data-changes-and-policies-to-a-ref-yourself).
 
@@ -152,11 +152,11 @@ this.dataTransform(this.endContract, 'Turn country names into codes', {
 
 Whatever the author writes has to be right on every database that is at this contract, and not only on their own. The rows in them differ.
 
-## The class of an operation, such as `destructive`, says whether it can lose data
+## An operation's class says whether it can lose data
 
-The *class* of an operation means the same on every database, so a reviewer, a check in CI and the [policy of a database](policies.md) can go by it:
+The *class* of an operation, such as `destructive`, means the same on every database, so a reviewer, a check in CI and the [policy of a database](policies.md) can go by it:
 
-| Class | What it does | In `tidy-parcels` |
+| Class | What it does | In `tidy_parcels` |
 | --- | --- | --- |
 | `additive` | Adds something, and leaves the rest as it is | Adds the column `phone` |
 | `widening` | Changes something without losing data, or fails | Renames the table to `customers` |
@@ -169,7 +169,7 @@ If the planner has set the class, you can rely on `additive`, `widening` and `de
 
 The class is about data only. An operation that disables row-level security is `widening`, although afterwards more people may be able to read the rows.
 
-## Once a project has migrations, `migration plan` starts only from one of their contracts, or from the empty contract
+## `migration plan` starts only from the contract of another migration
 
 `migration plan` can start from each contract at which another migration starts or ends, and from the *empty contract*, which stands for an empty database. Once the project has migrations, it refuses any other, because a migration from there could never run in a database that is changed only by migrations. Such a database is always at one of these contracts.
 
@@ -180,19 +180,21 @@ Without either flag, the ref `db` decides:
 | Your project | What a plan does |
 | --- | --- |
 | Has migrations, and `db` names a contract in their graph | Starts there |
-| Has migrations, and `db` names another contract | [Refuses](changing-a-database.md#if-migration-plan-refuses-to-start-tell-it-from-which-contract-to-plan) |
+| Has migrations, and `db` names another contract | [Refuses](changing-a-database.md#if-migration-plan-refuses-to-start-name-its-start-with---from) |
 | Has migrations, but no `db` | Refuses, until you name a start |
 | Has no migrations, but a `db` | Writes one from the empty contract to that of `db`, and another from there to the present one, if they differ |
 | Has neither | Starts at the empty contract |
 
 A project that began with `db update` changes to migrations in this way. The migration from the empty contract is often called a baseline, but it is a migration like any other. `migration new` doesn't write it, and refuses here unless you pass `--from @empty`.
 
+In a project that has migrations, `migration new` starts by the same rules. If another migration already leads on from the contract in `db`, the plan forks the graph. The command goes on, and warns you (`MIGRATION.PLAN_ORIGIN_FORKS`). With `--from`, you name another start.
+
 No command guesses a start or a target contract from the shape of the graph, in which no contract is the main one and no path is the official history. The graph may have branches, cycles and gaps, though [`migration check`](previewing.md#migration-check-finds-faults-in-the-files-without-a-database) reports a gap as a fault. Start and target contract come from a ref, from the present contract, from the signature or from a flag.
 
-A message that advises a plan to the present contract names the contract at which the existing migrations end, and if there are several, you choose. If the project has no migrations and the database no signature, the message offers a plan from the empty contract only as one possibility. The database may have tables already, and is then [signed first](verifying.md#if-a-database-has-its-tables-already-you-sign-it-with-db-sign).
+A message that advises a plan to the present contract names the contract at which the existing migrations end, and if there are several, you choose. If the project has no migrations and the database no signature, the message offers a plan from the empty contract only as one possibility. The database may have tables already, and is then [signed first](verifying.md#db-sign-signs-a-database-that-has-tables-already).
 
-## `db init` and `db update` plan by the same rules as `migration plan`, but start from the live database
+## `db init` and `db update` plan from the live database
 
-`db init` and `db update` give the same planner the schema of the live database in place of the first contract, so what they plan depends on this database. `db init` runs only operations that add something.
+`db init` and `db update` plan by the same rules as `migration plan`, with the same planner. They give it the schema of the live database in place of the first contract, so what they plan depends on this database. `db init` runs only operations that add something.
 
 In `db update`, a statement means the same as in `migration plan`. But there is no file for the author's code. So it refuses `--backfill`, and it accepts `--convert` only for a [variant](../../glossary.md#variant), which needs no code. Where `migration plan` demands a `--backfill` in a value object, `db update` fills in a temporary value, or refuses if there is none. `db update` also asks before it removes row-level security, because no review follows. Whether it asks at all [depends on the database](policies.md).

@@ -19,7 +19,7 @@ The two JSON files *are* the migration. `migration.ts` is the tool with which yo
 
 Never edit the JSON files. To correct a migration, change `migration.ts` and run it. You can do that until a database that allows only migrations, such as production, has run the migration. After that, write a new one. [One kind of correction](#you-can-correct-a-migration-until-it-is-deployed) is allowed even then.
 
-The example is the migration `tidy-parcels` from [Planning a migration](planning.md). It leads from contract F to G, and among other things converts the weight of a parcel from a text in kilograms to a whole number of grams. The author has written this conversion in SQL, and has opened a pull request.
+The example is the migration `tidy_parcels` from [Planning a migration](planning.md). It leads from contract F to G, and among other things converts the weight of a parcel from a text in kilograms to a whole number of grams. The author has written this conversion in SQL, and has opened a pull request.
 
 ## `db migrate` runs `ops.json`, and not `migration.ts`
 
@@ -36,7 +36,7 @@ If `db migrate` ran `migration.ts`, `ops.json` would be a mere copy of the last 
 
 `migration plan` writes `migration.ts` and `ops.json` together, from one plan, so they agree from the start. `migration.ts` has the same form for every database, a class with a list of operations.
 
-`ops.json` can be an empty list. If two contracts differ, but nothing has to be done in the database, `migration plan` writes a migration without operations. It says so, because you would expect that something happens. (If there is no earlier contract either, it refuses, because there is nothing to create.) A migration that still has a [placeholder](planning.md#--convert-and---backfill-leave-a-place-for-the-authors-code-in-migrationts) has an empty list, too, but that one isn't finished.
+`ops.json` can be an empty list. If two contracts differ, but nothing has to be done in the database, `migration plan` writes a migration without operations. It says so, because you would expect that something happens. (If there is no earlier contract either, it refuses, because there is nothing to create.) A migration that still has a [placeholder](planning.md#--convert-and---backfill-leave-a-place-for-your-own-code) has an empty list, too, but that one isn't finished.
 
 ## The migration hash shows whether the JSON files were changed
 
@@ -46,7 +46,7 @@ If the hash doesn't match, `db migrate` refuses. Then a file is damaged or incom
 
 Besides the date, the hash covers only what the migration does to a database. So if you rename a relation in your models, give the folder another name, or format `migration.ts` anew, the hash stays the same, and every migration remains valid ([ADR 199](../../../architecture%20docs/adrs/ADR%20199%20-%20Storage-only%20migration%20identity.md)).
 
-## `db migrate` refuses if `migration.ts` would write other operations than `ops.json` has
+## `db migrate` refuses if `migration.ts` and `ops.json` differ
 
 If `migration.ts` is there, `db migrate` works out from it what `ops.json` should contain, and refuses if the two differ. It uses the result for nothing else.
 
@@ -62,7 +62,7 @@ The *snapshot store* is the folder `migrations/snapshots/` in your repository. I
 
 Snapshots aren't part of a migration. If one is missing, no migration has changed, and their hashes are right. Still, don't delete them. Without a snapshot, you can't plan a migration that starts at this contract. And a `migration.ts` that needs it can't be evaluated any more, neither by you nor by `db migrate`, if the file is there.
 
-The snapshots are for people who write migrations. The [contract store](running.md#the-ledger-the-record-of-past-changes-never-decides-which-migrations-run), which has a similar name, is in the database, and is for tools that show its history.
+The snapshots are for people who write migrations. The [contract store](running.md#the-ledger-never-decides-which-migrations-run), which has a similar name, is in the database, and is for tools that show its history.
 
 ## A deploy needs the JSON files, and can leave out `migration.ts`
 
@@ -71,7 +71,7 @@ A deploy runs a migration from its two JSON files, and also reads the contract o
 - the configuration of Prisma ORM, `contract.json`, and the two JSON files of each migration
 - if you deploy with `--to production`, the file of this ref, and the snapshot of the contract that it names
 - for each extension, its whole folder under `migrations/`, and the snapshot of its newest contract. The file `refs/head.json` in this folder names it
-- all snapshots, if you have told Prisma ORM to [keep every contract in the database](running.md#the-ledger-the-record-of-past-changes-never-decides-which-migrations-run)
+- all snapshots, if you have told Prisma ORM to [keep every contract in the database](running.md#the-ledger-never-decides-which-migrations-run)
 
 A deploy can leave out `migration.ts`. Then no code from a migration is evaluated in the deploy. But then it can't notice two mistakes beforehand. If somebody has edited the file and not run it, the old operations run. If a placeholder is still open, no operation of this migration runs, and the deploy fails at the end, because the schema doesn't satisfy the new contract. A [dry run](previewing.md) on the pull request, where the file is there, finds both. If you ship the file, also ship the snapshots that it imports.
 
@@ -90,15 +90,15 @@ If production has run the migration, leave its files as they are. They are the r
 
 If the old migration would do harm in another database that still has to run it, write one that leads around it. The new one starts at the same contract as the old one and ends at the newest contract. Copy the data changes that the database needs into it. Then look at a dry run on this database, to see that the deploy takes the new path.
 
-There is one exception: you may correct a migration even if it has run in a database that allows only migrations, such as staging, if three things are true: it still ends at the same contract, the databases that have run it have the same schema as with the correction, and their data needs no correction. Suppose that staging allows only migrations. `tidy-parcels` has run there, but stops in production at a parcel with the weight `1.2 kg`. The author changes the conversion so that it can read this. Staging had no such parcel, so for staging nothing would have been different.
+There is one exception: you may correct a migration even if it has run in a database that allows only migrations, such as staging, if three things are true: it still ends at the same contract, the databases that have run it have the same schema as with the correction, and their data needs no correction. Suppose that staging allows only migrations. `tidy_parcels` has run there, but stops in production at a parcel with the weight `1.2 kg`. The author changes the conversion so that it can read this. Staging had no such parcel, so for staging nothing would have been different.
 
 To find out whether a database has run a migration, look at its signature: at the contract in it, for example with `migration status`, and for a migration that changes only data, at the data invariants. Don't go by the ledger. `db sign` and `db update` can bring a database past a migration that it never ran. If you can't look, assume that production has run everything on the main branch.
 
-If somebody deletes a migration that a database has run, or plans it again, the signature of this database may name [a contract at which no migration starts or ends](changing-a-database.md#if-the-contract-in-a-databases-signature-is-in-none-of-your-migrations-the-database-needs-no-reset).
+If somebody deletes a migration that a database has run, or plans it again, the signature of this database may name [a contract at which no migration starts or ends](changing-a-database.md#you-can-bring-a-database-back-into-the-migration-graph-without-a-reset).
 
-## Squashing writes one new migration with the same result as many old ones, and keeps the old ones
+## Squashing combines many migrations into a new one, and keeps them
 
-*Squashing* means to write one new migration with the same result as a whole range of old ones. A new database then gets there in one step. Without it, each new database runs all migrations of the project, and after some years, these may be hundreds.
+*Squashing* means to write one new migration with the same result as a whole range of old ones, which stay in the repository. A new database then gets there in one step. Without it, each new database runs all migrations of the project, and after some years, these may be hundreds.
 
 The old migrations stay. A database in the middle of the range is at a contract from which only the old migrations lead on, so it goes on with these ([ADR 001](../../../architecture%20docs/adrs/ADR%20001%20-%20Migrations%20as%20Edges.md)).
 

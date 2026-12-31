@@ -42,7 +42,7 @@ Mark a read only if old rows do no harm for a while, because a write can miss an
 
 Raw SQL can't have an annotation, so it can't be cached. On a write, `cacheAnnotation` is a type error.
 
-## If the rows of a read depend on the user, the key of the cache entry has to contain the user
+## If rows depend on the user, the cache key must name the user
 
 If the rows of a read depend on the user or the customer in any way, write a key that names them, and any other value on which the rows depend, such as a page number. The cache looks only at the key. If the key doesn't name the user, the first one who asks fills the entry, and all others get their rows. With the key `profile`, everybody would see the profile of whoever came first. `profile-42` is right.
 
@@ -67,9 +67,9 @@ A *dedicated connection* is one that your code or an extension keeps for certain
 
 So if you tell the database in one of these ways for which customer a query runs, as row-level security needs it, nothing of these reads is cached. On Supabase, this is so for every read for a user ([The extension for Supabase](../extensions/supabase.md)).
 
-## A write lists the entries to remove, and the cache removes them only when nothing can undo the write any more
+## A write has to name the cache entries to remove
 
-You name the keys in an annotation on the write. The cache doesn't work out by itself which entries a write concerns, so every write that can change the rows has to name them. When the server merges two users, for example, one of them is deleted, and may be in the list of the newest:
+You name the keys in an annotation on the write, and the cache removes these entries only when nothing can undo the write any more. The cache doesn't work out by itself which entries a write concerns, so every write that can change the rows has to name them. When the server merges two users, for example, one of them is deleted, and may be in the list of the newest:
 
 ```ts
 await db.transaction(async (tx) => {
@@ -91,7 +91,7 @@ await db.orm.public.User.where({ id }).updateFirst({ country: 'FR' }, (meta) =>
 );
 ```
 
-The cache removes the entries when nothing can undo the write any more, in the first example when the transaction has committed. After a rollback, they stay. If the runtime can't know whether the write is stored, they are removed, because this costs one needless read at most. The entries are gone when your `await` returns, in a transaction that of `db.transaction`, because it waits for the store.
+In the first example, the entries are removed when the transaction has committed. After a rollback, they stay. If the runtime can't know whether the write is stored, they are removed, because this costs one needless read at most. The entries are gone when your `await` returns, in a transaction that of `db.transaction`, because it waits for the store.
 
 If the store can't remove an entry, only the log says so, because the write is stored already. The entry then stays until its time is over.
 
@@ -103,11 +103,11 @@ In a transaction, call it after `db.transaction` has returned. Before the commit
 
 If the store can't remove the entries, this call fails, so you learn of it.
 
-You can't name an entry with a computed key here, because you don't see the key. It goes with its [group](#the-store-decides-how-long-the-entries-of-the-cache-live), if your store has groups, or when its time is over.
+You can't name an entry with a computed key here, because you don't see the key. It goes with its [group](#the-store-decides-how-long-cache-entries-live), if your store has groups, or when its time is over.
 
-## As a rule, the store refuses the rows of a read during which the entry was removed
+## A read can't normally put outdated rows back into the cache
 
-If an entry is removed while a read of it is running, the store refuses the rows of this read, because they may be from before the write:
+If an entry is removed while a read of it is running, the store refuses the rows of this read, as long as it remembers the removal, because they may be from before the write:
 
 | Request A, a read | Request B, a write |
 | --- | --- |
@@ -121,7 +121,7 @@ For this, the store keeps a version for each key, also for one without an entry,
 
 A read that takes longer than the store remembers a raised version can still store old rows. So a store has to remember it for as long as a read can take. The one that comes with the cache does so for the lifetime of an entry, which is a minute by default.
 
-## The store decides how long the entries of the cache live
+## The store decides how long cache entries live
 
 You give the cache its store when you create it. The one that is supplied keeps up to 1,000 entries for a minute each, in the memory of one process, and you can change both numbers:
 

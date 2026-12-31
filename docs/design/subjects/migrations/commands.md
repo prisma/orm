@@ -16,14 +16,14 @@ These are the commands for one change, the required country on [Migrations](../m
 ```bash
 prisma contract emit                    # writes the new contract
 prisma db update                        # tries it out in the author's own database
-prisma migration plan --advance-ref production --name require-country --backfill User.country
+prisma migration plan --advance-ref production --name require_country --backfill User.country
 node migrations/app/…/migration.ts      # the queries are filled in: writes ops.json
 prisma migration check                  # in the pull request: checks the files
 prisma db migrate --to production       # in the deploy: runs the migration
 prisma db verify                        # does the database satisfy the contract?
 ```
 
-The first sections help you to choose a command and to run it. From [No command changes both](#no-command-changes-both-the-repository-and-a-database-except-to-record-in-a-file-which-contract-the-database-has-now) on, the design is explained, for whoever adds a command, or writes help, errors or documentation.
+The first sections help you to choose a command and to run it. From [No command changes both](#no-command-changes-both-the-repository-and-a-database) on, the design is explained, for whoever adds a command, or writes help, errors or documentation.
 
 ## A command changes a database, writes files, or only reads
 
@@ -58,7 +58,7 @@ Run `migration status` if you don't know what to do after `contract emit`. It pr
 
 A command that needs a database takes the URL after `--db`, or else the connection in `prisma.config.ts`.
 
-## `db update` asks by default before it deletes data, and `db migrate` never asks
+## `db update` normally asks before it deletes data, and `db migrate` never does
 
 `db update` asks before it deletes data, unless the database permits this without a question. `db migrate` doesn't ask, because `migration plan` has asked already about each loss that it planned. But `migration plan` doesn't ask about the removal of row-level security, and doesn't see what an author writes by hand. The review has to find both. A database can also [forbid the loss of data altogether](policies.md).
 
@@ -68,7 +68,7 @@ A command that has a question [stops](../command-line/what-a-script-can-rely-on.
 
 Commands that write files change no database now, but they can decide what happens to one later: a changed ref `production` determines the next deploy.
 
-## You can name a contract by its hash, by a ref or by the migration that leads to it
+## You name a contract by hash, ref or migration
 
 In a command, you name a contract by its hash, by a *ref*, which is a file that gives a contract a name, or by a migration, which stands for the contract to which it leads:
 
@@ -101,7 +101,7 @@ A name that fits more than one thing is refused. Users choose the names of the d
 
 A check runs only if somebody asks for it by name. What a command needs to know for its own safety is no such check. `db migrate` compares the hashes of the migrations, the signature, and at the end the schema, because it couldn't sign the database otherwise. But it doesn't look for drift, and if there is nothing to run, it compares no schema at all. [That is what `db verify` is for](verifying.md).
 
-## The error for a Prisma 7 command names its replacement, if there is one
+## A Prisma 7 command gives an error that names its replacement
 
 If you type a command of Prisma 7, the version before this one, the error names the command that takes its place, and gives a short reason. So people and agents find the new commands without searching the documentation. Nothing runs instead. The same happens with early commands of Prisma ORM that are gone. If nothing takes the place of a command, as for `db seed`, the error says so and links to the documentation.
 
@@ -118,7 +118,7 @@ If you type a command of Prisma 7, the version before this one, the error names 
 
 The error also says how to run the old command with Prisma 7's own command line, because a project can still use Prisma 7 beside Prisma ORM. For the `migrate` commands that change or judge a migration history, it adds that this is right only as long as Prisma 7 owns the project's migrations.
 
-## No command changes both the repository and a database, except to record in a file which contract the database has now
+## No command changes both the repository and a database
 
 A command that changes or signs a database writes at most a record of this into the repository, and a command that writes files changes no database. `migration plan` writes a migration and leaves every database as it is. `db migrate` runs it and leaves the migration as it is. If one command did the work on both sides, its files would take effect before anybody could look at them, and a failure halfway would leave two things to repair.
 
@@ -130,7 +130,7 @@ The record is a copy of the contract that the database has now, and a ref that n
 
 `db update` plans and runs at once, for databases that need no review, such as the author's own while a model is still changing. It compares the database with the contract, pays no attention to the application's migrations, and leaves nothing behind that could run in the next database. So we don't call what it does a migration.
 
-## `db migrate` is the same command in development and in production
+## `db migrate` is the same in development and production
 
 `db migrate` runs the migrations that lead from the contract in the signature to the target contract, in whatever database this is. What differs is the database: `--to` says which contract it should satisfy, and the database itself records which changes it allows. So there is no `migrate deploy`, and no other command for one environment. Many tools have two, because their command for development also plans and checks. Here, planning and checking are commands of their own.
 
@@ -156,7 +156,7 @@ The likeness ends at the migration. Git stores commits, and works out the differ
 
 There is no `HEAD` and no `~2`. "The contract before this one" would often have no clear answer, because several migrations can lead to the same contract. A migration starts at exactly one. So `^` is allowed after a migration, and not after a ref or a hash.
 
-## A *migration* is always a change to the database that is kept as files, and to *migrate* always means to run migrations
+## A *migration* is kept as files, and to *migrate* is to run it
 
 *Migration* is used only as a noun, for a change to the database that is kept as files, and *migrate* only as a verb, for changing a database along the migration graph. So `db update` changes a database, but doesn't migrate it.
 
@@ -177,9 +177,9 @@ These are the words that are most often confused:
 
 Where the migration graph is meant, a migration may be called a *migration edge*, and never just an *edge*. Words from the code, such as "routing" for finding a path through the migration graph, don't appear in anything that users read. The [glossary](../../glossary.md) has the definitions.
 
-## A new command must say in its verb and help whether it changes a database
+## A command's verb and help say whether it changes a database
 
-The verb and the help of a command say whether it changes anything, and whether it touches a live database. `migrate`, `update` and `verify` are for a database, `plan` and `check` for files.
+If you add a command, its verb and its help have to say whether it changes anything, and whether it touches a live database. `migrate`, `update` and `verify` are for a database, `plan` and `check` for files.
 
 The first word of a command is its subject: `db` for a live database, `contract` for contracts, and `migration` for migrations, their graph and refs. It doesn't say what the command connects to. `migration status` and `contract infer` read a database, but the one answers a question about migrations, and the other writes a contract. There is no `migration ref show`, because `migration ref list` shows all of a ref.
 

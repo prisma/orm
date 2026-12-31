@@ -17,7 +17,7 @@ If your extension stays in your application's own repository, only the two secti
 
 ## An extension uses the application's copy of the platform packages
 
-You name Prisma ORM's packages as *peer dependencies*. The package manager then installs no copy for your extension, and your code uses the one that the application has. If there were two copies, one would refuse the values that the other has created, and the message wouldn't show the cause ([Prisma ORM's npm packages](../packages-and-layering/npm-packages.md#an-application-must-have-exactly-one-copy-of-each-prisma-orm-package-beneath-the-one-that-it-imports-such-as-the-framework)).
+You name Prisma ORM's packages as *peer dependencies*. The package manager then installs no copy for your extension, and your code uses the one that the application has. If there were two copies, one would refuse the values that the other has created, and the message wouldn't show the cause ([Prisma ORM's npm packages](../packages-and-layering/npm-packages.md#an-application-must-have-only-one-copy-of-prisma-orms-packages)).
 
 This is the `package.json` of an extension `stats`, which adds the aggregate `statsStddev` from [Writing an extension](writing-an-extension.md). It was built with release 8.3 of Prisma ORM:
 
@@ -49,7 +49,7 @@ The package contains only ES modules, and no dependency that is CommonJS. The on
 
 If an application's version doesn't fit, npm refuses to install your extension. Other package managers only print a warning.
 
-## An extension accepts later releases as long as it uses only what is Generally Available
+## An extension that uses only Generally Available features accepts later releases
 
 What is Generally Available in our packages doesn't break within a major version, apart from a few [documented exceptions](../../../oss/versioning.md#what-stays-compatible). What isn't finished can change in the next minor version. So for each of our packages, the range depends on what you use of it:
 
@@ -67,7 +67,7 @@ Release 8.0 has numbers of its own. It begins at `8.0.1`, so you write `^8.0.1` 
 
 These ranges are our recommendation to you. For the extensions that Prisma publishes, they are binding, except in development builds, and with one easier rule. Our extensions may use an unfinished function of a finished package only if it is on a list that we keep, and then keep the wide range. We don't break what is on this list within the major version. We can promise this because both the function and the extension are ours ([ADR 330](../../../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package%27s%20version%20and%20an%20API%27s%20name.md)).
 
-## An extension's version should show from which release of Prisma ORM it works
+## An extension's version should show the release that it needs
 
 We recommend the major and minor number of the first release with which your extension works. `prisma-orm-stats` 8.3.0 needs at least release 8.3. The last number is your own. If your extension isn't finished, use the same suffixes as we do: `-ea.0` for Early Access, `-preview.0` for Preview, and `-rc.0` for a Release Candidate.
 
@@ -75,19 +75,19 @@ This numbering has two costs for you. A new feature of yours that needs no newer
 
 Whatever the number, your own users rely on you in the same way. An extension that is Generally Available breaks something only in a new major version, and offers another way before it removes something. If it has tables, it also ships with each migration the contract that the database satisfies after it ([Writing an extension](writing-an-extension.md#an-extension-with-tables-has-its-own-contract-and-migrations)).
 
-## A function whose name begins with that of its extension, such as `statsStddev`, hardly ever clashes with another
+## Begin a function's name with the name of your extension
 
-Put the name of your extension in front of the names of your functions, as in `statsStddev`. Neither another extension nor a later release of ours is then likely to use the same one. In most cases, you need no other rule on names. (This section and the next are about extensions for SQL databases.)
+A name such as `statsStddev`, which begins with that of the extension `stats`, is unlikely to be used by another extension or by a later release of ours. In most cases, you need no other rule on names. (This section and the next are about extensions for SQL databases.)
 
 Some names are refused from the beginning. For a query function, this happens when a command loads the config and when the client starts, and for an aggregate when the client starts:
 
 - **For a query function:** the names that Prisma ORM's own functions and the methods of a field have in release 8.0, such as `eq`, `ilike` or `sum`. This includes the functions for all SQL databases, so `ilike` is refused on SQLite, too.
 - **For an aggregate:** the names of the ORM client's own methods in release 8.0. An aggregate may have the name of one of ours, such as `sum`, if it is for another type.
-- **For both:** names that every object or promise in JavaScript has, such as `then`.
+- **For both:** names that every object or promise in JavaScript has, such as `then`. An aggregate and a query function with the same name are refused as well, for any types, even if one extension brings both.
 
 These lists don't grow within the major version, because an update could otherwise break an extension that worked.
 
-## If a later release adds a function with the name of yours, queries normally go on calling yours
+## If a later release uses the same name, queries normally call yours
 
 If we add a function with a name that your extension has already, the queries that call yours normally go on calling it. There is one exception, in the last row, in which the application doesn't start, and one case in which the application itself changes a call, which is explained below. What happens depends on what we add:
 

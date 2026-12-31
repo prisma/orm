@@ -12,7 +12,7 @@ x-belongs-to: /design/overview.md
 
 **Prisma ORM will not offer the features in the two lists below.** Each entry says what to use instead, and the page that it links to gives the reason.
 
-- **There is no preview of a deploy without the database,** and so no `--from` on `db migrate --dry-run` and `migration status`. Use the dry run with a role that may read only Prisma's own tables, or `migration graph` to see the migrations alone. [Checking a migration before the deploy](migrations/previewing.md) gives the reason.[^POS-66222]
+- **There is no preview of a deploy without the database,** and so no `--from` on `db migrate --dry-run` and `migration status`. Use the dry run with a role that may read only Prisma's own tables, or `migration graph` to see the migrations alone. [Checking a migration before the deploy](migrations/previewing.md#there-is-no-dry-run-without-the-database) gives the reason.[^POS-66222]
 
 [^POS-66222]: **POS-66222.** `db migrate --dry-run` and `migration status` must read the database that they report on and start where it is, so they have no `--from` and there is no preview of a deploy without the database. *Applies to:* Every contract space, also in CI and for pull requests. `migration graph` shows the migrations without a database, and `migration plan` and `migration new` have a `--from`, because it says where a new migration starts. *Why:* [What a script can rely on](command-line/what-a-script-can-rely-on.md#in-a-typical-pipeline-only-db-migrate-changes-a-database), [Migrations](migrations.md#prisma-orm-reports-a-mistake-as-early-as-it-can-and-says-what-to-do-next)
 

@@ -14,7 +14,7 @@ A *prepared statement* is a query whose SQL is written only once, by `db.prepare
 
 [^POS-74518]: **POS-74518.** A query that is run many times must need its SQL written only once, if the application prepares it with `db.prepare`. *Applies to:* SQL databases. `db.prepare` itself needs no capability. A list as a parameter needs `db.scalarList`, and a read of the ORM client with `include` needs those with which related records are loaded in the same statement. On MongoDB, it is the command that is written only once.
 
-## `db.prepare` takes the types of the parameters, and a function that builds the query with them
+## `db.prepare` takes the parameter types and a function for the query
 
 ```ts
 const userById = await db.prepare({ id: 'pg/int4@1' }, (params) =>
@@ -45,21 +45,21 @@ The query can come from the builder, from raw SQL, or be a read of the ORM clien
 [^POS-86405]: **POS-86405.** A parameter of a prepared statement may be a list, so that one statement serves any number of values. *Applies to:* PostgreSQL. In the query builder: in filters with `in` and `notIn`, compared with a list column by `eq` and `ne`, and as the value of a list column in an update, but not in an insert. In the ORM client: only with `in` and `notIn` on a field with a single value, if neither the list nor its elements may be `null`. In raw SQL: anywhere.
 [^POS-85567]: **POS-85567.** A list as a parameter of a prepared statement must need the capability `db.scalarList` in the contract. *Applies to:* SQL databases. Only PostgreSQL provides it.
 
-## For each run, the caller names the connection or transaction in which the statement is to run
+## You pass each run its connection or transaction
 
 The first argument of `query` is `tx`, a connection, the client's runtime, which takes any free connection, or on Supabase the client for a role, which runs the statement in this role.[^POS-86603] A statement that returns only the number of changed rows is run with `execute` in place of `query`, in the same way. So a statement that was prepared when the server started can run in any transaction.[^POS-44758] It then sees what the transaction has written.
 
-[^POS-86603]: **POS-86603.** Each run of a prepared statement must name where it is to run: on the client's runtime, on a connection, or in a transaction. *Applies to:* Every run, with `query` and with `execute`. On Supabase, the client for a role takes the place of the runtime. On MongoDB, only the runtime.
+[^POS-86603]: **POS-86603.** Each run of a prepared statement must name where it is to run: on the client's runtime, on a connection, or in a transaction. *Applies to:* Every run, with `query` and with `execute`. On Supabase, the client for a role takes the place of the runtime. On MongoDB, only the runtime. *Why:* [Runtime and middleware](../runtime-and-middleware.md#a-prepared-statement-has-its-sql-written-once-and-is-run-with-different-values)
 [^POS-44758]: **POS-44758.** A prepared statement must be able to run in any transaction and on any connection of the application, wherever it was prepared. *Applies to:* SQL databases, for the same contract. It then sees what the transaction has written.
 
 If the argument could be left out, the statement would run on the client that has prepared it.[^POS-86603] Somebody who forgets it in a transaction would then get a query outside of it, and nothing would show this.
 
-## The SQL is kept as long as the application keeps the prepared statement
+## The SQL is kept as long as the prepared statement
 
 The SQL belongs to the value that `db.prepare` has returned.[^POS-93985] If the application drops this value, the SQL is gone. What the database keeps belongs to the connection, and ends with it.[^POS-80864] So there is no method to dispose of a prepared statement: it would have nothing left to do.[^POS-82215]
 
-[^POS-93985]: **POS-93985.** The SQL of a prepared statement must be kept as long as the application keeps the value that `db.prepare` has returned, and no longer. *Applies to:* Every prepared statement on SQL databases.
-[^POS-80864]: **POS-80864.** The driver may have the database keep the parsed statement of a prepared statement, for as long as the connection lives. *Applies to:* SQL databases. Each driver decides how, and the application can turn it off with `preparedStatements: false`.
+[^POS-93985]: **POS-93985.** The SQL of a prepared statement must be kept as long as the application keeps the value that `db.prepare` has returned, and no longer. *Applies to:* Every prepared statement on SQL databases. *Why:* [Runtime and middleware](../runtime-and-middleware.md#a-prepared-statement-has-its-sql-written-once-and-is-run-with-different-values)
+[^POS-80864]: **POS-80864.** The driver may have the database keep the parsed statement of a prepared statement, for as long as the connection lives. *Applies to:* SQL databases. Each driver decides how, and the application can turn it off with `preparedStatements: false`. *Why:* [Runtime and middleware](../runtime-and-middleware.md#a-prepared-statement-has-its-sql-written-once-and-is-run-with-different-values)
 [^POS-82215]: **POS-82215.** A prepared statement must have no method to dispose of it. *Applies to:* Every prepared statement.
 
 Two calls of `db.prepare` with the same query give two independent statements.[^POS-94449] If Prisma ORM shared one between them, it would also have to decide how long to keep it, and the user couldn't tell any more what is reused.
@@ -68,19 +68,19 @@ Two calls of `db.prepare` with the same query give two independent statements.[^
 
 `db.prepare` itself sends nothing.[^POS-64711] The database learns of the statement on the first run on each connection.
 
-[^POS-64711]: **POS-64711.** `db.prepare` must send nothing to the database. *Applies to:* Every call of `db.prepare`, on every database. If the driver has the database keep the statement, the database learns of it on the first run on each connection. MongoDB keeps none, and neither does a SQL database with `preparedStatements: false`.
+[^POS-64711]: **POS-64711.** `db.prepare` must send nothing to the database. *Applies to:* Every call of `db.prepare`, on every database. If the driver has the database keep the statement, the database learns of it on the first run on each connection. MongoDB keeps none, and neither does a SQL database with `preparedStatements: false`. *Why:* [Runtime and middleware](../runtime-and-middleware.md#a-prepared-statement-has-its-sql-written-once-and-is-run-with-different-values)
 
-## Middleware can rewrite a prepared query only once, and sees the values and rows of every run
+## Middleware can rewrite a prepared query only once
 
 An interceptor that rewrites a query changes its SQL. So it can run only when the statement is prepared.[^POS-39440] If it added a condition for the customer of the present request, this condition would stay the same in every later run.
 
-[^POS-39440]: **POS-39440.** Middleware must be able to rewrite a prepared query only once, when it is prepared. *Applies to:* SQL databases, with the hook `beforeCompile`, because its SQL would change otherwise. A condition that depends on the present request would stay the same in every later run.
+[^POS-39440]: **POS-39440.** Middleware must be able to rewrite a prepared query only once, when it is prepared. *Applies to:* SQL databases, with the hook `beforeCompile`, because its SQL would change otherwise. A condition that depends on the present request would stay the same in every later run. *Why:* [Runtime and middleware](../runtime-and-middleware.md#a-prepared-statement-has-its-sql-written-once-and-is-run-with-different-values)
 
 All other hooks run each time, as for any other statement: those that change parameters, answer the query or look at its rows, and the events for its beginning and end.[^POS-46533]
 
-[^POS-46533]: **POS-46533.** All hooks of middleware except the one that rewrites a query must run on each run of a prepared statement. *Applies to:* Every prepared statement.
+[^POS-46533]: **POS-46533.** All hooks of middleware except the one that rewrites a query must run on each run of a prepared statement. *Applies to:* Every prepared statement. *Why:* [Runtime and middleware](../runtime-and-middleware.md#a-prepared-statement-has-its-sql-written-once-and-is-run-with-different-values)
 
-## In a multi-tenant application, a prepared query has to contain the condition for the tenant itself
+## A prepared query has to contain the tenant's condition itself
 
 Middleware can't be relied on for a condition that depends on the present request, such as the one for a *tenant*, a customer whose data is kept apart from that of others, because a prepared query is rewritten only once. If the rows depend on the customer, the query either isn't prepared, or its author writes the condition into it, with a parameter that each run supplies:
 
@@ -97,19 +97,19 @@ const orders = await ordersOf.query(db.runtime(), { customerId });
 
 A middleware that stops every query for which it finds no customer also stops this one, if it is prepared when the server starts. To prepare it only during a request doesn't help either: the middleware then adds its condition for the first customer, which stays in the statement, so for everybody else the query returns nothing. Such an application sends the query as an ordinary one ([Runtime and middleware](../runtime-and-middleware.md#a-prepared-statement-keeps-what-middleware-added-when-it-was-prepared)).
 
-## If the database no longer has a prepared statement, the driver prepares it again and retries once
+## The driver prepares a statement again if the database has lost it
 
-This can happen, for example, after somebody has reset the session. The same applies if what the database has prepared is out of date, for example because a migration has changed the type of a column. The driver then prepares the statement again and repeats it once.[^POS-35814] If this fails, too, the application gets an error with a [code of its own](../../../reference/error-reference.md).[^POS-21876]
+The database may no longer have a prepared statement, for example after somebody has reset the session. The same applies if what the database has prepared is out of date, for example because a migration has changed the type of a column. The driver then prepares the statement again and repeats it once.[^POS-35814] If this fails, too, the application gets an error with a [code of its own](../../../reference/error-reference.md).[^POS-21876]
 
 [^POS-35814]: **POS-35814.** If the database no longer has a prepared statement, or its plan is out of date, the driver must prepare it again and repeat it once. *Applies to:* SQL databases, for drivers that have the database keep it. The driver doesn't repeat it if the first attempt may have stored something, or if its transaction or savepoint has begun to end. How a driver recognizes the case is different for each database.
 [^POS-21876]: **POS-21876.** If a prepared statement fails again after the driver has prepared it anew, the application must get an error with a code of its own. *Applies to:* SQL databases. The code is `DRIVER.PREPARE_FAILED`.
 
-This differs from a [broken connection](../runtime-and-middleware.md#if-the-connection-to-a-sql-database-breaks-you-decide-whether-to-try-again), after which nothing is sent again: here the database has answered.[^POS-15191] The driver repeats a statement only if it can tell that the first attempt has stored nothing.[^POS-53161] It also doesn't repeat it if its transaction has begun to end, because the second attempt would then run outside of the transaction. How a driver recognizes the case is different for each database.
+This differs from a [broken connection](../runtime-and-middleware.md#if-a-connection-breaks-you-decide-whether-to-try-again), after which nothing is sent again: here the database has answered.[^POS-15191] The driver repeats a statement only if it can tell that the first attempt has stored nothing.[^POS-53161] It also doesn't repeat it if its transaction has begun to end, because the second attempt would then run outside of the transaction. How a driver recognizes the case is different for each database.
 
-[^POS-15191]: **POS-15191.** A driver for a SQL database must not send a statement again after its connection has failed or the answer has taken too long: the application gets the error and decides itself whether to retry. *Applies to:* Every statement, read or write, inside or outside of a transaction. A driver repeats only a prepared statement that has failed because the database no longer has it or because its plan is out of date, and only if the first attempt can't have stored anything. *Why:* [Errors](../errors.md#sqlqueryerror-and-sqlconnectionerror-have-the-same-form-for-every-sql-database)
+[^POS-15191]: **POS-15191.** A driver for a SQL database must not send a statement again after its connection has failed or the answer has taken too long: the application gets the error and decides itself whether to retry. *Applies to:* Every statement, read or write, inside or outside of a transaction. A driver repeats only a prepared statement that has failed because the database no longer has it or because its plan is out of date, and only if the first attempt can't have stored anything. *Why:* [Runtime and middleware](../runtime-and-middleware.md#if-a-connection-breaks-you-decide-whether-to-try-again)
 [^POS-53161]: **POS-53161.** The driver may repeat a prepared statement only if it can tell that the first attempt has stored nothing, and not if its transaction or savepoint has begun to end. *Applies to:* SQL databases. Otherwise the application gets the original error.
 
-## Behind some connection poolers, the application has to turn off prepared statements in the database
+## Some connection poolers need prepared statements turned off
 
 A *pooler* is a program that shares a few connections to the database among many clients. Some can give each statement another connection, and the prepared statement isn't known there. The application then sets the driver's option `preparedStatements` to `false`.[^POS-12470] The SQL is still written only once, but the database parses it on each run.
 

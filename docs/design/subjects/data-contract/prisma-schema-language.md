@@ -10,11 +10,11 @@ x-belongs-to: /design/subjects/data-contract.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Data contract](../data-contract.md). <!-- recall -->
 
-The Prisma Schema Language is one of the two languages in which you write your models, and the other is TypeScript ([Data contract](../data-contract.md)).[^POS-11757] A text in this language is called a *Prisma schema*. It consists of blocks, such as `model Customer { … }`. A block has fields, or entries with a value, and attributes, which begin with `@` or `@@`. The [Prisma 8 skill](../../../../skills/prisma-8/references/contract.md) shows how each is written. The grammar of the language is fixed, so every Prisma schema can be read by the same rules.[^POS-87871] Even so, a database or an extension can add to the language, because it describes as data what it adds.[^POS-53174] This page first explains how you write a Prisma schema, and then [how something is added](#targets-and-extensions-can-add-blocks-and-types-but-cant-change-the-grammar).
+The Prisma Schema Language is one of the two languages in which you write your models, and the other is TypeScript ([Data contract](../data-contract.md)).[^POS-11757] A text in this language is called a *Prisma schema*. It consists of blocks, such as `model Customer { … }`. A block has fields, or entries with a value, and attributes, which begin with `@` or `@@`. The [Prisma 8 skill](../../../../skills/prisma-8/references/contract.md) shows how each is written. The grammar of the language is fixed, so every Prisma schema can be read by the same rules.[^POS-87871] Even so, a database or an extension can add to the language, because it describes as data what it adds.[^POS-53174] This page first explains how you write a Prisma schema, and then [how something is added](#targets-and-extensions-can-add-blocks-and-types-but-no-new-grammar).
 
-[^POS-11757]: **POS-11757.** A team must be able to write its models in the Prisma Schema Language or in TypeScript. *Applies to:* Every contract.
+[^POS-11757]: **POS-11757.** A team must be able to write its models in the Prisma Schema Language or in TypeScript. *Applies to:* Every contract. *Why:* [Data contract](../data-contract.md#the-team-writes-its-models-in-the-prisma-schema-language-or-in-typescript)
 [^POS-87871]: **POS-87871.** Only Prisma ORM itself may read the text of a Prisma schema, and no target or extension may bring code for this or change the grammar. *Applies to:* Every target and every extension. The exception is the text of a literal with a tag, which the type of the tag reads.
-[^POS-53174]: **POS-53174.** A target or an extension must describe as data what it adds to the Prisma Schema Language. *Applies to:* Every block, attribute and type that it adds: how it is called, and which values it takes. The description can also demand that a block and an attribute go together. For a block or an attribute, it also brings a function that makes entries of the contract from it. *Why:* [Emitting the contract](emitting.md#contract-emit-validates-the-contract-without-a-database)
+[^POS-53174]: **POS-53174.** A target or an extension must describe as data what it adds to the Prisma Schema Language. *Applies to:* Every block, attribute and type that it adds: how it is called, and which values it takes. The description can also demand that a block and an attribute go together. For a block or an attribute, it also brings a function that makes entries of the contract from it. *Why:* [From a source to the files](emitting.md#contract-emit-validates-the-contract-without-a-database)
 
 ## A Prisma schema can consist of several files
 
@@ -32,9 +32,9 @@ On PostgreSQL, a Prisma schema can put its models into several *[namespaces](../
 
 [^POS-69843]: **POS-69843.** In a Prisma schema, a name without its namespace must mean the nearest declaration: in the same namespace, then at the top level, then among the types of the target and the extensions. *Applies to:* Every name in a Prisma schema. The name of a mixin after `+` never means a type: there, the supplied mixins such as `postgres18` come last. Other namespaces are never searched.
 
-## A Prisma schema for a SQL database lists the required capabilities in a `capabilities` block
+## You list the required capabilities in a `capabilities` block
 
-The `capabilities` block is written once, at the top level of one of the files, and has a line for each *[capability](../databases/capabilities.md)*, a feature that not every database or connection has. This is the beginning of a Prisma schema for PostgreSQL 18:
+In a Prisma schema for a SQL database, the `capabilities` block is written once, at the top level of one of the files, and has a line for each *[capability](../databases/capabilities.md)*, a feature that not every database or connection has. This is the beginning of a Prisma schema for PostgreSQL 18:
 
 ```prisma
 // use prisma-8
@@ -51,19 +51,19 @@ capabilities {
 
 A type with arguments is written like a call, such as `Varchar(191)` or `pgvector.Vector(1536)`.[^POS-83914] A type without arguments is only a name, such as `Int` ([Types and values](../types-and-values.md)).[^POS-83914] If the same type with the same arguments is needed often, you give it a short name, an *alias*, in a `types` block:
 
-[^POS-83914]: **POS-83914.** A column type with arguments must be written like a call, such as `Varchar(191)`, and one without arguments as a name only. *Applies to:* Every column type in a Prisma schema.
-
 ```prisma
 types {
   Embedding1536 = pgvector.Vector(1536)
 }
 ```
 
+[^POS-83914]: **POS-83914.** A column type with arguments must be written like a call, such as `Varchar(191)`, and one without arguments as a name only. *Applies to:* Every column type in a Prisma schema.
+
 The alias is only in the contract source. In the contract, each column has the type itself.[^POS-18404]
 
-[^POS-18404]: **POS-18404.** An alias for a column type must not appear in `contract.json`: each column has the type itself. *Applies to:* Every alias, also one from a `types` block of a Prisma schema. *Why:* [The contents of contract.json](contract-json.md#a-table-has-the-name-of-its-model-unless-it-is-mapped-to-another-name), [Generated values](../types-and-values/generated-values.md#each-kind-of-generated-id-has-a-type-alias-such-as-ulid)
+[^POS-18404]: **POS-18404.** An alias for a column type must not appear in `contract.json`: each column has the type itself. *Applies to:* Every alias, also one from a `types` block of a Prisma schema. *Why:* [The contents of contract.json](contract-json.md#a-table-is-named-after-its-model-unless-you-map-it)
 
-## SQL text in a Prisma schema, such as the condition of an index, needs the `sql` tag
+## SQL text in a Prisma schema needs the `sql` tag
 
 A Prisma schema takes SQL text only as a *tagged literal*: a tag that names the type of the text, and then the text in backticks or quotes. An example is the condition of an index, which makes it cover only some of the rows: `` @@index([authorId], where: sql`(archived_at IS NULL)`, name: "posts_author_active") ``. A plain string wouldn't say whether it is a text or SQL, and quotes in the SQL would have to be escaped. Between backticks, SQL looks like SQL, also across several lines ([ADR 268](../../../architecture%20docs/adrs/ADR%20268%20-%20Raw%20SQL%20is%20a%20value%20of%20the%20data%20type%20sql-expression.md)).[^POS-23833]
 
@@ -71,12 +71,12 @@ A Prisma schema takes SQL text only as a *tagged literal*: a tag that names the 
 
 `contract emit` doesn't interpret such SQL.[^POS-52348] It only brings the white space into one form, for example by removing the indentation that all lines share.[^POS-52348] The default of a column has checks of its own, and refuses for example a text with a semicolon or a comment, because it has to be a single expression.[^POS-52348] TypeScript has the same `sql` tag, and the same SQL gives the same contract.[^POS-48438]
 
-[^POS-52348]: **POS-52348.** `contract emit` must not interpret raw SQL in a contract source, and only bring its white space into one form, such as by removing the indentation that all lines share. *Applies to:* Raw SQL in a Prisma schema and in TypeScript. This can change a string constant that spans several lines. Two places check the form of the text: a default is refused for example with a semicolon or a comment, because it has to be a single expression, and the text in `Raw` has to be a single type name. The exception in TypeScript is `.default({ kind: 'function', expression })`, which stores its text as it is written, without these checks. `db verify` and migrations parse a default only to compare it with the one that the database reports. *Why:* [How a default is written and stored](../types-and-values/values-in-the-contract.md#in-a-prisma-schema-the-type-of-a-default-follows-from-how-it-is-written)
+[^POS-52348]: **POS-52348.** `contract emit` must not interpret raw SQL in a contract source, and only bring its white space into one form, such as by removing the indentation that all lines share. *Applies to:* Raw SQL in a Prisma schema and in TypeScript. This can change a string constant that spans several lines. Two places check the form of the text: a default is refused for example with a semicolon or a comment, because it has to be a single expression, and the text in `Raw` has to be a single type name. The exception in TypeScript is `.default({ kind: 'function', expression })`, which stores its text as it is written, without these checks. `db verify` and migrations parse a default only to compare it with the one that the database reports.
 [^POS-48438]: **POS-48438.** The same SQL with the tag `sql` must give the same contract in a Prisma schema and in TypeScript. *Applies to:* Every contract source.
 
 There are tags for other types, too, such as `json`. The type to which the tag belongs then reads the text, refuses it if it isn't one of its values, and brings it into the form that the contract stores.[^POS-45125] The contract stores such a value where any other value would stand, for example as the default of a column ([ADR 129](../../../architecture%20docs/adrs/ADR%20129%20-%20Template-Tagged%20Literals%20for%20Extensions.md)).[^POS-45125]
 
-[^POS-45125]: **POS-45125.** The type to which the tag of a literal belongs must read the text, refuse it if it isn't one of its values, and bring it into the form that the contract stores. *Applies to:* Every tagged literal in a Prisma schema, such as `json`. The text of `sql` isn't interpreted. The contract stores the value where any other value would stand. *Why:* [How a default is written and stored](../types-and-values/values-in-the-contract.md#in-a-prisma-schema-the-type-of-a-default-follows-from-how-it-is-written)
+[^POS-45125]: **POS-45125.** The type to which the tag of a literal belongs must read the text, refuse it if it isn't one of its values, and bring it into the form that the contract stores. *Applies to:* Every tagged literal in a Prisma schema, such as `json`. The text of `sql` isn't interpreted. The contract stores the value where any other value would stand.
 
 ## Models can share fields through a mixin
 
@@ -101,7 +101,7 @@ The contract is the same as if the fields stood in `Document`, and doesn't menti
 [^POS-42469]: **POS-42469.** If a block gets two fields or other entries of the same name, this must be an error, and neither may override the other. *Applies to:* Fields, entries and keys of a block that includes a mixin. Attributes are not compared.
 [^POS-25158]: **POS-25158.** A mixin must not include another mixin. *Applies to:* Every mixin in a Prisma schema.
 
-## Targets and extensions can add blocks and types, but can't change the grammar
+## Targets and extensions can add blocks and types, but no new grammar
 
 Only Prisma ORM itself reads the text of a Prisma schema.[^POS-87871] No target, which is the support for one database, and no extension can bring code for this.[^POS-87871] So every Prisma schema can be read by the same rules, and no extension can change what the text of another one means.
 
@@ -125,12 +125,12 @@ policy_select profile_owner_read {
 **An attribute stands inside a block and says something about it or one of its fields, and a block adds an entry** with a name of its own.[^POS-27896] `@@rls` turns on row-level security for the table of `Profile`, and `profile_owner_read` is a new policy. The description can also demand that the two go together.[^POS-53174] Without `@@rls` on `Profile`, the policy is an error.[^POS-86036] Prisma ORM checks what an added block or attribute means only when it has read the whole Prisma schema, so the order of the blocks makes no difference.[^POS-10762]
 
 [^POS-27896]: **POS-27896.** A block must add an entry with a name of its own to the contract, and an attribute must stand inside a block and say something about it or one of its fields. *Applies to:* Every attribute and block that a target or an extension adds.
-[^POS-86036]: **POS-86036.** A policy may stand only on a model with `@@rls`. *Applies to:* PostgreSQL. *Why:* [Row-level security on PostgreSQL](../databases/row-level-security.md#row-level-security-policies-are-part-of-the-contract-and-only-the-postgresql-target-interprets-them)
+[^POS-86036]: **POS-86036.** A policy may stand only on a model with `@@rls`. *Applies to:* PostgreSQL. *Why:* [PostgreSQL](../databases/postgresql.md#row-level-security-policies-are-part-of-the-contract-and-only-the-postgresql-target-interprets-them)
 [^POS-10762]: **POS-10762.** The order of the blocks in a Prisma schema must make no difference. *Applies to:* Every Prisma schema. What an added block or attribute means is checked only when the whole schema has been read.
 
 **In a Prisma schema, you write the types and tags of an extension with its name in front,** as in `pgvector.Vector(1536)`.[^POS-98244] The extension has to be in `prisma.config.ts`, because a Prisma schema can't add one.[^POS-16721] A prefix can also be a namespace of the Prisma schema itself, as in `auth.Role`. One that belongs to nobody is an error ([ADR 104](../../../architecture%20docs/adrs/ADR%20104%20-%20PSL%20extension%20namespacing%20%26%20syntax.md)).[^POS-96546] `extension postgis {}` in a Prisma schema declares something else: an extension of PostgreSQL that the database must have.
 
-[^POS-98244]: **POS-98244.** The types and tags that an extension adds must have the name of the extension as a prefix, as in `pgvector.Vector(1536)`. *Applies to:* Every extension. Only the family and the target add such names without a prefix, although they can have one, too, as in `pg.enum(…)`. *Why:* [Types and values](../types-and-values.md#column-types-come-from-targets-and-extensions-and-not-from-the-framework), [How a default is written and stored](../types-and-values/values-in-the-contract.md#in-a-prisma-schema-the-type-of-a-default-follows-from-how-it-is-written)
+[^POS-98244]: **POS-98244.** The types and tags that an extension adds must have the name of the extension as a prefix, as in `pgvector.Vector(1536)`. *Applies to:* Every extension. Only the family and the target add such names without a prefix, although they can have one, too, as in `pg.enum(…)`.
 [^POS-16721]: **POS-16721.** The team must add an extension of Prisma ORM in `prisma.config.ts`, and not in the Prisma schema. *Applies to:* Every extension of Prisma ORM except middleware, which is named only in the client's list `middleware`. The client needs most extensions in its own list, too. `extension postgis {}` in a Prisma schema declares an extension of PostgreSQL.
 [^POS-96546]: **POS-96546.** A prefix that belongs neither to the family, the target nor an extension of the config must be an error. *Applies to:* Every type and tag in a Prisma schema. A prefix can also be a namespace of the schema itself, as in `auth.Role`.
 
@@ -155,7 +155,7 @@ policy_select profile_owner_read {
 
 Each mistake is reported at its place in the text, while you are still writing, and long before a query or a migration reaches a database.[^POS-35112]
 
-[^POS-35112]: **POS-35112.** An error of `contract emit` or of the editor must name the place in the source. *Applies to:* Every mistake whose place is known: the line in the Prisma schema, or the call in TypeScript. *Why:* [Emitting the contract](emitting.md#contract-emit-validates-the-contract-without-a-database), [The fields of an error](../errors/fields.md#inside-a-program-only-code-and-message-are-always-there)
+[^POS-35112]: **POS-35112.** An error of `contract emit` or of the editor must name the place in the source. *Applies to:* Every mistake whose place is known: the line in the Prisma schema, or the call in TypeScript. *Why:* [Data contract](../data-contract.md#contract-emit-writes-contractjson-and-its-types-to-contractdts), [From a source to the files](emitting.md#contract-emit-validates-the-contract-without-a-database)
 
 <!-- recall:begin -->
 

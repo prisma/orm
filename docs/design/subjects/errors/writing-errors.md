@@ -7,8 +7,6 @@ x-belongs-to: /design/subjects/errors.md
 
 # Writing an error or a warning
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Errors](../errors.md). <!-- recall -->
-
 Code of Prisma ORM and of its extensions reports a problem in one of four forms: as a finding, a bug, a warning or an error with a code. If you write such code, this page tells you which form to choose, and how your report gets to the user.
 
 As a rule, your code reports a problem in the place where it finds it, because it knows best there what exactly is wrong. This is how a command reports that the file of a migration is missing:
@@ -31,13 +29,13 @@ The command adds the next steps if a migration fails while it runs, because only
 
 [Errors](../errors.md) explains what the fields mean, what an error may advise, and what it can contain.
 
-## A check returns the problems that it was asked to find, and reports an error only if it can't do its work
+## A check returns the problems that it finds, and doesn't throw them
 
 A check that has found a problem has done its work, so it returns a finding. An error is for code that couldn't do its work. Four questions, asked in this order, also tell a bug and a warning apart from these:
 
 1. **Was the code asked to look for this problem, and does the check fail because of it?** Then it is a *finding*. The code has done its work, so it returns the finding as data, beside its result, and never throws it. If the code has only noticed something that needn't be corrected, this is at most a warning. `db verify`, for example, looks for missing indexes. If one is missing in the user's own table, this is a finding, because the database then doesn't have what the user's contract lists. If Supabase, a service that manages the users of an application, has dropped one from a table of its own, it isn't a finding, because Supabase may change its tables.
 2. **Should this state be impossible?** Then the code has a *bug*, and it throws an `InvariantError`. It does so even if it could go on somehow, because nothing after an impossible state can be relied on. For Prisma ORM's own code, this reports a bug to the developers of Prisma ORM ([Errors](../errors.md#an-invarianterror-reports-a-bug-in-prisma-orm)). For an extension from somebody else, it isn't decided who is to be told.
-3. **Can the work be done all the same, as the user has asked for it?** Then it is at most a *warning*. [When one is due](#a-warning-is-for-work-that-can-be-done-all-the-same-and-advises-only-what-the-user-can-do) is explained below.
+3. **Can the work be done all the same, as the user has asked for it?** Then it is at most a *warning*. [When one is due](#a-warning-gives-only-advice-that-the-user-can-follow) is explained below.
 4. **None of these?** Then the work can't be done, and it is an *error with a code*. The user may have made a mistake, a file may be missing, or a server may be out of reach.
 
 A command of Prisma ORM returns its findings and warnings in the list `diagnostics`, beside its result. [Writing a command](../command-line/writing-a-command.md) shows where, and [The fields of an error](fields.md) which fields each entry has. For a check that belongs to an extension, no way is documented by which such a command could call it and receive its findings.
@@ -50,15 +48,15 @@ Code of Prisma ORM never throws a plain `new Error('…')`. A program couldn't r
 
 If a query fails in a SQL database, the driver has to bring what the database or its library reports into the form that is common to all SQL databases, `SqlQueryError` or `SqlConnectionError`. [Errors](../errors.md#sqlqueryerror-and-sqlconnectionerror-have-the-same-form-for-every-sql-database) says what the application receives.
 
-## Code inside a package usually throws, and commands return an error in a result
+## Code inside a package usually throws, and commands return their errors
 
 Inside a package, an error is thrown, because this ends the work at once and keeps the context. If each function returned its failures instead, each would have to pass on those of all functions that it calls. A function may still do so if its caller has to handle the failure.
 
-These return an expected error in a result: the commands, the *runner*, which executes migrations, and [four functions of the control client](../errors.md#queries-throw-their-errors-and-migrate-and-dbupdate-return-theirs-in-a-result), `migrate`, `dbInit`, `dbUpdate` and `dbSign`. Not everything that is called from outside does so. A query throws, because its rows are read one after the other. `connect()` and `bringPrismaContractSpaceUpToDate` of the control client throw, too, and so do the functions that build a contract in TypeScript. The same error object can be thrown and returned, so nothing has to be converted.
+These return an expected error in a result: the commands, the *runner*, which executes migrations, and [four functions of the control client](../errors.md#queries-throw-their-errors-while-migrate-and-dbupdate-return-them), `migrate`, `dbInit`, `dbUpdate` and `dbSign`. Not everything that is called from outside does so. A query throws, because its rows are read one after the other. `connect()` and `bringPrismaContractSpaceUpToDate` of the control client throw, too, and so do the functions that build a contract in TypeScript. The same error object can be thrown and returned, so nothing has to be converted.
 
 Three rules keep an error whole on its way from the place where it is thrown to the outside:
 
-- **Code catches only what it can handle.** It lets an error that it doesn't know pass, and doesn't wrap it so that it looks expected. Only the outermost function catches what is left. Nobody adds a code that only says "something has failed", because its reader could do nothing with it.
+- **Code catches only what it can handle.** It lets an error that it doesn't know pass, and doesn't wrap it so that it looks expected. Only the outermost function catches what is left, and reports an error without a code as a bug. Nobody adds a code that only says "something has failed", because its reader could do nothing with it.
 - **An error of a driver or a database passes through the lower layers.** It is wrapped only where Prisma ORM can say more to the user, and then stays there as the `cause`.
 - **Only `ok` says whether an operation has succeeded.** There is no second word for it, such as a status `failed`, because each caller would have to learn that one, too. The field `outcome` of a check says something else: what the check has found ([ADR 245](../../../architecture%20docs/adrs/ADR%20245%20-%20Errors%20are%20structured%20at%20origin%3B%20results%20carry%20one%20ok%20discriminator.md)).
 
@@ -100,7 +98,7 @@ If your code is in Prisma ORM's own repository, change the [error reference](../
 
 A code that is Generally Available can be removed or renamed [only in a new major version](../errors.md#programs-compare-an-errors-code-and-never-its-text), because programs that compare it would stop working without any error from TypeScript. Each removal is recorded in `packages/9-public/removed-error-codes.json`, with its reason and the code that replaces it, if there is one. CI fails without this record, and the release notes name the change.
 
-## A warning is for work that can be done all the same, and advises only what the user can do
+## A warning gives only advice that the user can follow
 
 A warning says that the work can be done, but that there is something the user should know. It gives advice only to somebody who can follow it. If it asks for something that its reader can't do, it comes back on every run, and teaches them to ignore warnings, also those that matter. A fact may be stated even if nobody can do anything about it:
 

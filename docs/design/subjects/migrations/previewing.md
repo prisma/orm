@@ -12,7 +12,7 @@ x-belongs-to: /design/subjects/migrations.md
 Two commands check a migration before it is deployed. `migration check` looks at the files in the repository, and `db migrate --dry-run` at the database that the deploy will change:
 
 - **`migration check`** finds damaged files, gaps in the migration graph, and refs to a contract at which no migration starts or ends. If it fails, don't merge.
-- **`db migrate --dry-run`** lists the migrations that the deploy will run, or says why the deploy would be refused. If it fails, don't merge and don't deploy. ([One rare case](#the-dry-run-db-migrate---dry-run-lists-the-migrations-that-the-deploy-will-run) is different.)
+- **`db migrate --dry-run`** lists the migrations that the deploy will run, or says why the deploy would be refused. If it fails, don't merge and don't deploy. ([One rare case](#db-migrate---dry-run-lists-the-migrations-that-the-deploy-will-run) is different.)
 
 The deploy can still be refused if both pass, because the dry run doesn't check whether the server has every capability that the contract lists. And it can still fail, because neither command runs an operation. To know more beforehand, run `db migrate` against a copy of the real database.
 
@@ -26,7 +26,7 @@ prisma db migrate --dry-run --to production --db "$PRODUCTION_READ_ONLY_URL"
 
 The first line fails if somebody has changed the models and not committed the [new contract](../data-contract/emitting.md).
 
-The example is a pull request with the migration `tidy-parcels`. It leads from contract F to G, and converts the weight of a parcel from a text to a number. It also points the [ref](refs.md) `production` to G. An earlier migration, `add-tracking`, leads from E to F. It is merged but not deployed yet, so the production database is still at E.
+The example is a pull request with the migration `tidy_parcels`. It leads from contract F to G, and converts the weight of a parcel from a text to a number. It also points the [ref](refs.md) `production` to G. An earlier migration, `add_tracking`, leads from E to F. It is merged but not deployed yet, so the production database is still at E.
 
 ## `migration check` finds faults in the files, without a database
 
@@ -38,9 +38,9 @@ The example is a pull request with the migration `tidy-parcels`. It leads from c
 
 `migration check` doesn't report two mistakes that an author makes easily: a placeholder in `migration.ts` that is still open, and a change in this file that never reached `ops.json`. The dry run refuses both, as long as `migration.ts` is there.
 
-## The dry run, `db migrate --dry-run`, lists the migrations that the deploy will run
+## `db migrate --dry-run` lists the migrations that the deploy will run
 
-The dry run lists all migrations that lead this database to the target contract, and not only those of your pull request. For the pull request with `tidy-parcels`, these are two: `add-tracking` from E to F, which an earlier pull request has brought, and then `tidy-parcels` from F to G. What each migration does is in its `ops.json`.
+The dry run lists all migrations that lead this database to the target contract, and not only those of your pull request. For the pull request with `tidy_parcels`, these are two: `add_tracking` from E to F, which an earlier pull request has brought, and then `tidy_parcels` from F to G. What each migration does is in its `ops.json`.
 
 The dry run previews exactly one run, and takes the same options as this run, besides `--config` and those for the output. So if you change a policy in the ref and will deploy [with `--permit-policy-change`](policies.md#a-changed-policy-takes-effect-in-a-database-only-with---permit-policy-change), give this flag to the dry run as well.
 
@@ -71,7 +71,7 @@ Run the dry run only for code that you trust, and not for pull requests from for
 
 A dry run can't tell you whether an operation will fail. It says which migrations will run, and runs none of them. So it can't find a row that an operation can't handle, or an error of the server, and it doesn't know what somebody else will change before the deploy. In production, for example, a few old parcels have the weight `1.2 kg`. `migration check` passes, the dry run passes, and the deploy fails, because PostgreSQL can't turn this into a number. No documentation, skill or output of Prisma ORM may present the dry run as a promise.
 
-## Prisma ORM checks migrations without a shadow database, a second database in which they would be tried out
+## Prisma ORM checks migrations without a shadow database
 
 To check a migration, you need no *shadow database*, a temporary second database in which other tools run all migrations to find out which schema their scripts produce. Prisma ORM needn't find this out, because each migration names the contract to which it leads. And the trial would say little. In an empty database, no parcel weighs `1.2 kg`. So no part of Prisma ORM creates, manages or connects to a shadow database ([ADR 364](../../../architecture%20docs/adrs/ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)).
 

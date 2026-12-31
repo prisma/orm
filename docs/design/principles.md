@@ -63,7 +63,7 @@ For your queries, Prisma ORM uses a special feature of a database only if the co
 
 `migration plan`, the command that writes a planned change to the schema into files, asks you when it can't know whether you have renamed a field or deleted it. If the field `country` is gone from the model for your users and `homeCountry` is new, the old contract and the new one don't show which of the two you mean, and deleting the field would delete every country in it. A loss of data must be something that somebody has decided, and never a side effect.
 
-## Feedback before execution: a mistake is reported at the earliest stage that can find it
+## Feedback before execution: a mistake is reported as early as possible
 
 Prisma ORM reports a mistake as early as it can: when code is written, when a change is planned, or when it is about to be carried out. A mistake must be found before it does harm, so Prisma ORM doesn't leave it to a later stage if an earlier one can find it. The feedback is fast and targeted. It says what is wrong and how to fix it, and if a change fails, which part of the contract or which extension has caused this. Agents work in short rounds: they try something, read the answer, and try again. The later the answer comes, the more the mistake has already caused.
 
@@ -75,7 +75,7 @@ Prisma ORM gives no warning whose advice you can't follow. Suppose that a hostin
 
 Prisma ORM still reports every error, because the rule restricts advice, and not information. It also says what it has left out or couldn't check. Otherwise you would take the result for complete.
 
-## Database tools must be safe to delegate: an agent must be able to use them without a person who checks every operation
+## Database tools must be safe to delegate to an agent
 
 You must be able to hand Prisma ORM to an agent, without a person who checks every operation. So it must show what it will do before it does it, check its own work afterwards, and ask before it destroys anything. More and more people build applications with agents, and many of them can't judge what an agent does to their database. Traditional tools leave this to whoever runs them, and are only as safe as that person. A tool that is safe to delegate takes on this responsibility itself. It serves people who change a database themselves just as much. An agent only meets the same risks more often.
 
@@ -97,13 +97,13 @@ Production is treated like any other database until your team has recorded these
 
 **Your review has to look for what nobody was asked about.** This is the removal of row-level security, about which `migration plan` doesn't ask, and a loss of data that somebody has added to a migration by hand. Prisma ORM doesn't check that somebody has reviewed a migration. Nor does it read SQL written by hand, or a change of data that somebody has written, so your rules can't recognize what these destroy, and only a review can find it.
 
-## Developer experience must be exceptional: explicit, in your application's terms, with escape hatches, and familiar on every database
+## Developer experience must be exceptional: code says what it means
 
 Code written with Prisma ORM must say what it means and do what you expect, whether you write it or review it. People still read what agents have done, and answer for it, so they must be able to judge it. A good developer experience is also what brought many people to Prisma, and it matters to us as much as ever.
 
 We hold every part of Prisma ORM that we maintain to four standards: code is explicit, and never magical, it speaks in the terms of your application, a high-level abstraction is never the only way to do something, and what you learn on one database carries over to another. This goes for the contract, migrations and the command line as much as for queries, and also for what authors outside the core team contribute to the parts that we maintain. The standards decide how we choose between possible designs. If you maintain an extension yourself, its design is your decision, and you can apply them, too.
 
-### Prisma ORM must speak in the terms of your application, and the details of storage come second
+### Prisma ORM must speak in your application's terms, not the database's
 
 With Prisma ORM, your code speaks in the terms of your application, and not in those of the database. What your application is about, for example users and the countries in which they live, is its *domain*. So the parts of Prisma ORM with which you work, above all the models and the ORM client, are *domain-first*: they speak of users, fields and relations. You needn't name a table to describe your domain or to query it. Names of tables, types of columns, indexes and foreign keys can all be set, but they come second, and have places of their own.
 
@@ -117,7 +117,7 @@ No high-level abstraction in Prisma ORM may be the only way to do something. It 
 
 You can write a query as SQL text if the query builder lacks something, or wherever SQL is simply clearer. A report that ranks the countries by their number of users, for example, takes a window function, which the query builder doesn't have. The query is still planned under your contract, and *[middleware](glossary.md#middleware)*, the functions that you add and that Prisma ORM calls for every query, still sees it.
 
-Prisma ORM doesn't read SQL text, so a wrong name in it shows only when the statement runs, and middleware can stop the query, but not change it. If you use middleware to keep the data of your customers apart, by adding a condition to each query, SQL text gets past it. Such an application needs a safeguard in the database as well, for example row-level security, with which the database itself decides who may see each row ([Queries](subjects/queries.md#every-plan-passes-your-middleware-and-one-for-another-contract-than-your-applications-is-refused)).
+Prisma ORM doesn't read SQL text, so a wrong name in it shows only when the statement runs, and middleware can stop the query, but not change it. If you use middleware to keep the data of your customers apart, by adding a condition to each query, SQL text gets past it. Such an application needs a safeguard in the database as well, for example row-level security, with which the database itself decides who may see each row ([Queries](subjects/queries.md#every-query-passes-your-middleware-however-you-write-it)).
 
 ### What you learn on one database must carry over to another
 
@@ -125,7 +125,7 @@ The interface of Prisma ORM is symmetrical across databases: PostgreSQL is the r
 
 How you write a query differs little between the SQL databases, and more on MongoDB, which stores documents and not rows. The query for the users of one country, for example, is the same on PostgreSQL and on MySQL, except for its beginning. On PostgreSQL, it is `db.orm.public.User`, because a database can have several schemas there, and you have to say which one you mean. On MySQL, it is `db.orm.User`. MongoDB's own ORM client follows the same patterns.
 
-## Prisma ORM is an open framework: the core team must never be the bottleneck
+## An open framework: the core team must never be the bottleneck
 
 Prisma ORM is an open framework and an open ecosystem: anybody can build on it without waiting for the core team, and anybody can read and change its code. The core team must never be the bottleneck. In earlier versions, it was: Prisma ORM was one tightly coupled system, partly written in Rust. A new feature meant changes in several of its layers, so every fix and every feature depended on a small group of people.
 
@@ -141,7 +141,7 @@ The core defines the contract, which binds an application and its database, and 
 
 What can be built outside the core isn't built into it. The question is whether it *can* be, and not how many applications need it. Vector search, for example, is an extension, and would be one if every application used it. We judge the command line by this, too: it has no service that tries out a migration before a deploy, because an extension can provide one ([ADR 365](../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)). We are strict about this because others build on the core. They can do so only if it doesn't change beneath them, and if they needn't change it themselves ([ADR 005](../architecture%20docs/adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md)).
 
-## The framework defines the interfaces, and the code for each database implements them
+## The framework defines interfaces, and each database's code implements them
 
 It is the framework's job to define interfaces and classes for what differs between databases, and the extension that supports a database, its *[target](glossary.md#target)*, implements them. We call such an interface or class an *affordance*, and what a target puts into it are its *specifics*. PostgreSQL, for example, writes the name of a table as `"User"`, and MySQL as `` `User` ``. The framework doesn't decide between the two. It asks the target of your application's database for the finished statement.
 
@@ -149,17 +149,17 @@ If you write a target, you needn't invent a design. You implement what is asked 
 
 The framework never asks which database it is working with, never has a field that only one database needs, and never does a target's work for it. An `if (database === 'postgres')` would often be quicker to write. But then, the framework would have to be changed for each new database, and whoever adds one would depend on us. An affordance is made only where databases really differ. What only one database will ever need stays in its target ([Databases](subjects/databases.md)).
 
-### Familiar with one target, fluent in another: whoever knows the code for one database can read that for any other
+### Familiar with one target, fluent in another: all are built alike
 
 If you know the code for one database, its *[target](glossary.md#target)*, you can read that for any other, because all targets implement the same interfaces, which the framework defines. You have to learn what is particular to the other database, and not how the whole is built. Whether a database has everything that the application's contract demands of it, for example, is checked through the same interface for PostgreSQL and for MongoDB. This is what lets the ecosystem grow. A target for CockroachDB, which resembles PostgreSQL, can take over PostgreSQL's and replace only what differs, as MariaDB's does with MySQL's.
 
-## Compose, don't configure: behavior comes from the parts that you add, and not from global flags or modes
+## Compose, don't configure: you add parts, and set no global flags
 
 To change how Prisma ORM behaves, you add a part to your application. You don't set a global flag, or switch on a magic mode, that changes what code elsewhere does. Suppose that the users of a country are queried often, and you want to keep the result instead of asking the database each time. Then you add the cache, which is *[middleware](glossary.md#middleware)*, a part that Prisma ORM calls for every query, and mark this one query for it. No other query changes.
 
 Your code shows what is in use, and new behavior needs no change in the core. You also choose the parts yourself: you needn't even use the ORM client, and can work with the query builder alone ([ADR 015](../architecture%20docs/adrs/ADR%20015%20-%20ORM%20as%20Optional%20Extension.md)).
 
-## Prisma ORM must fit the modern JavaScript landscape: it must run wherever your JavaScript runs, and change as JavaScript changes
+## Prisma ORM must run wherever your JavaScript runs, and change with it
 
 Prisma ORM must run wherever your JavaScript runs, and work with the frameworks and build tools that you already use, today and as they change. Prisma ORM 6 still had a native binary, which was hard to bundle and difficult to run in serverless and edge environments. Now there is none. [Supported platforms](subjects/supported-platforms.md) says which runtimes are supported at present, and which aren't.
 
@@ -169,7 +169,7 @@ Prisma ORM changes as JavaScript changes, always forward and in small steps, and
 
 Your application carries only what it imports. A build tool can leave out the rest, because importing a package of Prisma ORM does nothing by itself: nothing registers itself, and nothing is activated behind your back. We choose deliberately what each package exports, give each export a name, and let you import each module alone. We ship ES modules, together with the TypeScript source, because modern build tools and editors work best with these ([Packages and layering](subjects/packages-and-layering.md)).
 
-## We are stewards, not gatekeepers: we look after the foundation, and don't decide what others build on it
+## Stewards, not gatekeepers: we don't decide what others build on Prisma ORM
 
 The core team looks after the foundation of Prisma ORM, and helps others to build on it. It doesn't decide what they build. We had to be gatekeepers as long as nobody else could change the code. That reason is gone, because anybody can change it now, and build on it without us.
 
@@ -184,13 +184,3 @@ If you show that you are more capable and more committed than we are, for the su
 We won't make Prisma ORM worse for anybody to serve our own products. Prisma earns money with hosted products such as Prisma Postgres, and some users worry that the open-source ORM will have to pay for that. We do want our products to take advantage of Prisma ORM, and our business influences what we ourselves work on. But we don't limit what you can build, and never want to. This is why the framework is open. Prisma ORM works in the same way wherever your database is hosted, and you don't need our products for it.
 
 All of Prisma's hosted products build on the same interfaces of Prisma ORM that are available to everybody else, with the same access and no more. This is how we enforce the promise. A service that tries out a migration before a deploy, for example, can come from us or from anybody else, and both use the same interface ([ADR 365](../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)). If one of our products needs an interface that Prisma ORM doesn't have, we add it for everybody.
-
-<!-- recall:begin -->
-
-## More on this subject
-
-**ADR**
-
-- [ADR 005: Thin Core, Fat Targets](../architecture%20docs/adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md): The core holds contracts, plans, the lifecycle and verification, and no behaviour of one database. What is specific to a database stands in its target and adapter, behind interfaces. Query code asks which capabilities the contract requires, and never which database it runs on. Targets and drivers declare capabilities, adapters don't. Its package names and list of hooks are out of date.
-
-<!-- recall:end -->

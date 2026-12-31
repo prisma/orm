@@ -13,15 +13,15 @@ You can extend the runtime of Prisma ORM in three places: how a plan becomes a s
 
 | You want to | You supply | You are the author of |
 | --- | --- | --- |
-| run plans on another kind of database | [a runtime that extends the framework's](#the-runtime-of-a-family-has-the-adapter-write-the-statement-and-the-driver-run-it) | a family or a target |
+| run plans on another kind of database | [a runtime that extends the framework's](#a-familys-runtime-calls-the-adapter-and-then-the-driver) | a family or a target |
 | set something on a connection before queries run on it | [a runtime that extends that of the database](#an-extension-can-prepare-a-connection-before-queries-run-on-it) | an extension |
 | report several statements to middleware as one activity | [an activity](#a-package-can-report-several-statements-to-middleware-as-one-activity) | a package that sends queries for its users |
 
 **What middleware is told has to be true, because it acts on it.** If the cache hears that a change was committed, it removes an entry. If it heard this too early, another request could store the old rows again. If it never heard it, it would go on returning them. So the *framework*, the part that serves every database, tells middleware what has begun, what has ended, and with which outcome, and calls the hooks of all middleware in their order. This is written once, so whoever builds on the runtime can't do it differently by accident. Two things remain for you: a family calls the hook `beforeEncode` itself, and a package says how its own call has ended.
 
-If you only want to log, change or answer queries, you need nothing of this page, and [write a middleware](writing-middleware.md). If your code wraps a runtime, for example to record each statement, one section concerns you: [Code that wraps a runtime also has to wrap `activitySource`, or it misses the statements of the ORM client](#code-that-wraps-a-runtime-also-has-to-wrap-activitysource-or-it-misses-the-statements-of-the-orm-client).
+If you only want to log, change or answer queries, you need nothing of this page, and [write a middleware](writing-middleware.md). If your code wraps a runtime, for example to record each statement, one section concerns you: [Code that wraps a runtime also has to wrap `activitySource`, or it misses the statements of the ORM client](#code-that-wraps-a-runtime-must-also-wrap-activitysource).
 
-## The runtime of a family has the adapter write the statement and the driver run it
+## A family's runtime calls the adapter and then the driver
 
 The runtime of a *[family](../../glossary.md#family)*, the code for what several databases have in common, such as all SQL databases, extends that of the framework and supplies four things:
 
@@ -47,7 +47,7 @@ What only one family needs is in its runtime, such as the comparison of the cont
 
 Such an extension takes a connection from the runtime, sends its own statements on it, and only then runs the queries of the application there. The extension for Supabase, for example, sets for which user the queries run, and the database then decides which rows this user may see. This is possible on SQL databases.
 
-**The functions for this may change in any release.** They are in *Early Access*, as the `ea` in their names says, and the form of the class isn't promised until a second extension uses it. So you publish a new version of your extension for each release of Prisma ORM, and name a narrow range such as `~8.3.0` ([Publishing an extension](../extensions/publishing-an-extension.md#an-extension-accepts-later-releases-as-long-as-it-uses-only-what-is-generally-available)).
+**The functions for this may change in any release.** They are in *Early Access*, as the `ea` in their names says, and the form of the class isn't promised until a second extension uses it. So you publish a new version of your extension for each release of Prisma ORM, and name a narrow range such as `~8.3.0` ([Publishing an extension](../extensions/publishing-an-extension.md#an-extension-that-uses-only-generally-available-features-accepts-later-releases)).
 
 **On PostgreSQL, you name `@prisma/orm-postgres` as a peer dependency,** because you extend a class of this package. Other extensions must not name the package from which an application imports its client, so that they work with each such package for the database. Yours works only with this one, as our extension for Supabase does.
 
@@ -56,7 +56,7 @@ You need five things:
 - **A class that extends the runtime of the database.** For PostgreSQL, this is `Ea_PostgresRuntimeImpl` from `@prisma/orm-postgres/runtime`. It is exported only to be extended, and never to be used as a type. The design speaks only of PostgreSQL and SQLite. That the class for SQLite, `SqliteRuntimeImpl`, is there to be extended, too, stands only in [ADR 230](../../../architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md).
 - **`ea_acquireRawConnection()`** gives you a connection. No middleware is called for what you send directly on it, so none can observe, move or remove it.
 - **`ea_queryAgainstQueryable()` and `ea_executeStatisticsAgainstQueryable()`** run a plan of the application on this connection, the first for its rows, the second for the number of changed rows. The plan takes all the usual steps, with middleware.
-- **An `activitySource` of your own,** through which the ORM client sends its statements. Without it, they run on connections that you haven't prepared, as the [next section](#if-your-extension-sets-a-user-or-a-role-on-the-connection-no-query-may-run-without-it) explains.
+- **An `activitySource` of your own,** through which the ORM client sends its statements. Without it, they run on connections that you haven't prepared, as the [next section](#no-query-may-run-without-the-user-that-your-extension-sets) explains.
 - **A function that creates the client,** as `supabase()` does. It creates your runtime, and gives the application only an interface, so that you can change the class.
 
 The complete example is [the runtime of the extension for Supabase](../../../../packages/3-extensions/supabase/src/runtime/supabase-runtime.ts). Look there for `openRoleSession`, which prepares and resets a connection, and for `forRole`, which gives everything that a client for one user needs to send queries, with its `activitySource`. How you build an `activitySource` is described in no document, so this code is the only example.
@@ -69,15 +69,15 @@ Every such extension has to follow three rules:
 - **It takes each connection from the runtime, and never from the driver.** The runtime compares the contract signature before it gives out the first one. If this happened later, it would need a second connection while the first is in use, and a pool with only one would block itself.
 - **If several runtimes share a driver, none of them closes it.** Their owner closes the runtimes first, and then the driver, once.
 
-## If your extension sets a user or a role on the connection, no query may run without it
+## No query may run without the user that your extension sets
 
 If your extension sets a user or a role on the connection, a query without this setting can return the rows of others, and no error tells you. So the client that you give to the application must have no way to a connection that isn't prepared. Whether a query can run without a user can then be seen from the methods of this client, and nobody has to check every place that sends a query. These are the ways in which it can happen all the same, the most dangerous first:
 
-- **The ORM client goes past your functions.** It doesn't send its statements through your `query` and `execute`, but by way of an *activity*, which it starts through the member `activitySource`. If your client passes on that of the runtime, these statements run without the user. So your client needs an `activitySource` of its own, whose statements run on prepared connections, too. Its activities also need the `scope` `'connection'`, because the cache can store the result of a whole call of the ORM client, and give it to the next user. [Code that wraps a runtime](#code-that-wraps-a-runtime-also-has-to-wrap-activitysource-or-it-misses-the-statements-of-the-orm-client) has to replace the same member.
+- **The ORM client goes past your functions.** It doesn't send its statements through your `query` and `execute`, but by way of an *activity*, which it starts through the member `activitySource`. If your client passes on that of the runtime, these statements run without the user. So your client needs an `activitySource` of its own, whose statements run on prepared connections, too. Its activities also need the `scope` `'connection'`, because the cache can store the result of a whole call of the ORM client, and give it to the next user. [Code that wraps a runtime](#code-that-wraps-a-runtime-must-also-wrap-activitysource) has to replace the same member.
 - **The cache answers one user with the rows of another.** It leaves out queries on a [dedicated connection](the-cache.md#the-cache-never-answers-a-read-in-a-transaction-or-on-a-dedicated-connection), and recognizes them by their `scope`. So you pass `scope: 'connection'` with each plan that you run on your connection.
 - **Your class inherits methods that prepare nothing.** `connection()` and `execute()` of the runtime still work, and give or use an ordinary connection. So the application must never get the object itself, but only a client whose methods all use prepared connections.
 - **The preparation fails halfway.** For example, the role is set, and the user isn't. Then you run no query on this connection and destroy it, because its state is unknown.
-- **A pooler gives each transaction another connection.** What you have set for one user is then on a connection that also serves others. So the application must not connect through such a pooler. Supabase's *transaction pooler* is one ([The extension for Supabase](../extensions/supabase.md#the-role-and-the-user-are-set-on-the-connection-before-a-query-and-reset-afterwards)).
+- **A pooler gives each transaction another connection.** What you have set for one user is then on a connection that also serves others. So the application must not connect through such a pooler. Supabase's *transaction pooler* is one ([The extension for Supabase](../extensions/supabase.md#the-extension-sets-the-role-and-the-user-on-the-connection)).
 
 **Send the values as parameters, and never put them into the text of the statement.** A user's name or id comes from outside, and as text it could change the statement, which is an *SQL injection*. PostgreSQL takes no parameter in `SET role = …`, but it does in this function:
 
@@ -157,7 +157,7 @@ You can start an activity on the runtime, on a connection or on a transaction. A
 
 The types that applications see don't show the functions for activities, because an application doesn't need them.
 
-## Code that wraps a runtime also has to wrap `activitySource`, or it misses the statements of the ORM client
+## Code that wraps a runtime must also wrap `activitySource`
 
 If your code replaces `query` and `execute` of a runtime, for example to record each statement, the statements of the ORM client go past it. They are sent by way of an activity, which is started through the member `activitySource`. So your wrapper has to replace four things more:
 
@@ -166,9 +166,9 @@ If your code replaces `query` and `execute` of a runtime, for example to record 
 - what each activity uses to start further ones, its own `activitySource` and `startActivity`
 - `query`, `execute` and `activitySource` of the `tx` that the `transaction` of such an activity gives to its function
 
-An extension that prepares connections doesn't wrap this member, but [supplies one of its own](#if-your-extension-sets-a-user-or-a-role-on-the-connection-no-query-may-run-without-it).
+An extension that prepares connections doesn't wrap this member, but [supplies one of its own](#no-query-may-run-without-the-user-that-your-extension-sets).
 
-## A runtime of your own has to refuse plans for another contract, and call all middleware in its order
+## Your own runtime must check each plan and call all middleware
 
 You can also write a whole runtime, which takes the same plans. Applications will use it with the same middleware, so it has to keep the same promises ([ADR 017](../../../architecture%20docs/adrs/ADR%20017%20-%20Extension%20Compatibility%20Policy.md)):
 

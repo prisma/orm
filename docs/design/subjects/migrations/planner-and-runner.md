@@ -24,9 +24,9 @@ The three main commands use the planner and the runner like this:
 
 Other programs can run `db update` and `db migrate` without the command line, through the *control client*, a set of functions in TypeScript. They then talk to their users themselves. Migrations are planned only on the command line.
 
-If you want to add something to Prisma ORM, ask what your code has to know, and put it where this is known. The example is `tidy-parcels` from [Planning a migration](planning.md), a migration that renames a field, drops the table `Coupon`, and converts the weight of a parcel.
+If you want to add something to Prisma ORM, ask what your code has to know, and put it where this is known. The example is `tidy_parcels` from [Planning a migration](planning.md), a migration that renames a field, drops the table `Coupon`, and converts the weight of a parcel.
 
-## The planner never guesses what the author meant, for example whether a field was renamed
+## The planner never guesses what the author meant
 
 The planner works out the operations from the new contract, from the old one or the live schema, and from the flags `--rename`, `--convert` and `--backfill`. If you teach it a new kind of change, there are three rules:
 
@@ -34,15 +34,15 @@ The planner works out the operations from the new contract, from the old one or 
 2. **If they don't show it, don't guess.** `name` is gone and `fullName` is new. Plan what the contracts show, a dropped and a new column, and let the author say if it is a rename. Don't plan a rename with a warning because the two fields have the same type.
 3. **If it can't be done safely, refuse it,** even if the wish is clear. Rows could be taken for those of another model, for example, or a repeated run could do damage. If your target doesn't support a flag such as `--rename`, refuse it, too, and never ignore it.
 
-For a new required field without a default in the contract, the planner for PostgreSQL, SQLite or MongoDB takes a safe value of the type for the existing rows, if there is one, and reports this ([which fields have one](planning.md#migration-plan-can-fill-in-a-new-required-field-in-the-rows-that-exist-already)). This is no guess at what the author meant. The command tells them the value, and in `migration plan`, they can choose another with `--backfill`. No other value is made up.
+For a new required field without a default in the contract, the planner for PostgreSQL, SQLite or MongoDB takes a safe value of the type for the existing rows, if there is one, and reports this ([which fields have one](planning.md#migration-plan-can-fill-a-new-required-field-in-existing-rows)). This is no guess at what the author meant. The command tells them the value, and in `migration plan`, they can choose another with `--backfill`. No other value is made up.
 
-The planner gives each operation its [class](planning.md#the-class-of-an-operation-such-as-destructive-says-whether-it-can-lose-data), such as `destructive`, because only the planner knows what was there before. Whether a new type can lose something, for example, depends on the old one.
+The planner gives each operation its [class](planning.md#an-operations-class-says-whether-it-can-lose-data), such as `destructive`, because only the planner knows what was there before. Whether a new type can lose something, for example, depends on the old one.
 
 The planner plans nothing for tables that belong to somebody else. These are the tables of [other contract spaces](contract-spaces.md), and those for which the contract says so by a *control policy*. With the control policy `tolerated`, it may create a missing table, but never change an existing one.
 
 A target has only one planner, for `migration plan`, `db init` and `db update`. It writes `ops.json` and `migration.ts` from the same plan. So a new kind of operation has to appear in both.
 
-## The planner lists what a plan would lose, and the command line asks the user
+## The planner lists data losses, and the command line asks about them
 
 The planner returns a list with each plan: what would be lost, on which models access to the rows would change, and which temporary values it has filled in. If you add an operation that loses data, let the planner put it on this list. It doesn't refuse the operation, and prints no warning and no question. It has no terminal, and perhaps another program has called it, without a user in front of it.
 
@@ -52,7 +52,7 @@ The command compares the list with the flags that the user has passed. For what 
 
 `migration plan` asks about losses, and `db update` also about access to the rows. In `db update`, the [policies of the database](policies.md) come first. What they permit isn't asked about, and what they forbid is refused. `db migrate` never asks.
 
-## The command checks the migrations in the repository before it calls the runner
+## The command checks the migration files before it calls the runner
 
 To check what the files and the graph can show is the task of the command, and not of the runner, because the command has read all migrations. In `db migrate`, for example, it finds out whether a migration starts or ends at the contract in the signature. (`db update` doesn't check this for the application, because you can use it if a database is outside the graph. For an extension, it does, because it runs the extension's migrations.)
 
@@ -60,7 +60,7 @@ Reading the files and judging them are separate. The files are read, every fault
 
 A command reads the files once, and all its parts work with what was read. So they can't come to different views of the same files.
 
-## The runner carries out the operations, and never adds or changes one
+## The runner never adds or changes an operation
 
 The runner carries out the operations that it is given, and only skips one whose work is done already. If it notices that an index is missing, it doesn't create it, because then something would happen that nobody has reviewed. These are its tasks:
 
@@ -72,17 +72,17 @@ The runner carries out the operations that it is given, and only skips one whose
 
 A new check belongs in the runner if only the live database can answer it, or if the answer must stay true while the run has the lock. For example, the runner of a SQL database asks whether the server has the capabilities that the contract requires. And each runner compares the signature and the policies again, although the command has read both already. Somebody could have changed them in between.
 
-The runner compares no signature for the application in `db init` and `db update`, because their plan was made from the live schema, and not from a contract. `db update` has to work even if the database has drifted. (`db init` [fails if the signature names another contract](changing-a-database.md#set-up-a-new-database-with-db-init-if-you-will-change-it-with-db-update-and-otherwise-with-migrations), but this isn't a check of the runner.)
+The runner compares no signature for the application in `db init` and `db update`, because their plan was made from the live schema, and not from a contract. `db update` has to work even if the database has drifted. (`db init` [fails if the signature names another contract](changing-a-database.md#set-up-a-new-database-with-db-init-or-with-migrations), but this isn't a check of the runner.)
 
 The runner doesn't use the driver of a database directly, but only interfaces. So it can be tested without a database, and works unchanged with another driver ([ADR 198](../../../architecture%20docs/adrs/ADR%20198%20-%20Runner%20decoupled%20from%20driver%20via%20visitor%20SPIs.md)).
 
-## `db migrate` and `db verify` compare a schema by the same function, so they agree unless you pass `--strict`
+## `db migrate` and `db verify` compare a schema with the same function
 
 If `db migrate` finds that a database has everything in the contract, `db verify` finds the same, unless somebody asks for more with `--strict`. Both use one function for the comparison, and so does `db sign`.
 
 `db migrate`, `db verify` and `db sign` never call each other. If you need something that another command does, take it out of that command as a function, and let both use it. A command is one thing that a user wants done, with its own report and its own entry in logs. If `db migrate` called `db verify` at its end, a single `db migrate` would look like two ([ADR 204](../../../architecture%20docs/adrs/ADR%20204%20-%20Domain%20actions%20vs%20composable%20primitives%20in%20the%20control%20plane.md)).
 
-## After a failed run, the command line, and not the runner, says what the user can do next
+## After a failed run, the command line says what to do next
 
 An error message says what the user can do next, and this advice comes from the part that knows the way out: from the command line if a run has failed, and from the planner if it has refused to plan a change ([ADR 245](../../../architecture%20docs/adrs/ADR%20245%20-%20Errors%20are%20structured%20at%20origin%3B%20results%20carry%20one%20ok%20discriminator.md)):
 

@@ -11,7 +11,7 @@ x-belongs-to: /design/subjects/migrations.md
 
 A *contract space* is a contract with its migrations and its signature, and every table that a contract lists belongs to exactly one. So an application and its extensions can share a database, and a change to one contract space leaves the tables of the others alone.
 
-## A contract space is the contract, the migrations and the signature of your application, of an extension or of Prisma ORM
+## The application and each extension with tables have their own contract space
 
 Your application has a contract space, and so have Prisma ORM and each extension that creates tables, types or functions of its own. The database holds the signatures of all contract spaces side by side. The contracts and migrations of the application and its extensions are in the repository. An extension that needs nothing of its own in the database has no contract space. Nor has one that only uses an extension of PostgreSQL, such as pgvector, because your application's contract lists that.
 
@@ -63,9 +63,9 @@ Each contract space has its own contract and its own migrations, and they come t
 
 If two contracts claim the same table, `migration check` reports it, and the commands that change or verify a database refuse. This can happen if both use a common name. One of them has to change its contract. If it is yours, give your table another name.
 
-## While an extension is in the project, only its own migrations change its tables
+## Only an extension's own migrations change its tables
 
-`db init` and `db update` run an extension's migrations as well, although they change the application's tables without any. For the application, they compare the database with the contract. For an extension, that wouldn't be enough: the contract of `audit` doesn't contain `record_event`, so a comparison would never create it.
+As long as an extension is in the project, only its own migrations change its tables. So `db init` and `db update` run them as well, although they change the application's tables without any. For the application, they compare the database with the contract. For an extension, that wouldn't be enough: the contract of `audit` doesn't contain `record_event`, so a comparison would never create it.
 
 `db migrate`, `db init` and `db update` bring an extension to the newest contract of which the repository has a copy. Its author writes the migrations for this, and knows how the tables may change.
 
@@ -75,17 +75,17 @@ Whoever plans a migration, or names a contract or a ref after `--to`, always mea
 
 Some extensions list tables in their contract that Prisma ORM never changes, because a service manages them. The extension for [Supabase](../extensions/supabase.md) is one. It brings no migrations, and the commands only record its newest contract in the database.
 
-## Every run carries out the migrations of extensions before it changes the application's tables
+## Extensions' migrations run before the application's
 
 Every run goes through the extensions in alphabetical order, and through the application last, because an application may build on an extension, and an extension never on the application. The foreign key of `CountryChange` can only be created when `audit_event` exists, and a column can only have a type of an extension when the extension has created it.
 
-## `db init` and `db update` refuse to run an extension's migration that fills in or converts data
+## Only `db migrate` runs an extension's data changes
 
 If an extension's migration that still has to run contains a data change, that is, a query that fills in or converts values, only `db migrate` runs it. `db init` and `db update` refuse. The two commands keep their own limits, also for migrations that somebody else has written: `db update` runs no data changes, and `db init` runs only operations that add something to the schema. An operation that deletes data is another matter: `db update` asks for consent, and refuses if [the database forbids the loss](policies.md).
 
 A new development database can need `db migrate` instead of `db init`. Suppose that a migration of `audit` adds a column and also fills it in for the old events. A colleague sets up a new development database with `db init`, and it refuses, because filling in a column adds nothing to the schema. `db migrate` builds the database, if the application's migrations lead to its present contract. It runs all migrations from the beginning, those of `audit` and those of the application.
 
-`db migrate` can refuse the database, too. If no migration starts or ends at the contract with which `db update` has signed it, [plan the missing migration](changing-a-database.md#if-the-contract-in-a-databases-signature-is-in-none-of-your-migrations-the-database-needs-no-reset) first. If the database permits only `reconcile`, that is, changes without a migration, it refuses `db migrate`. Report this to whoever is responsible for the database.
+`db migrate` can refuse the database, too. If no migration starts or ends at the contract with which `db update` has signed it, [plan the missing migration](changing-a-database.md#you-can-bring-a-database-back-into-the-migration-graph-without-a-reset) first. If the database permits only `reconcile`, that is, changes without a migration, it refuses `db migrate`. Report this to whoever is responsible for the database.
 
 [The policies](policies.md) of a database apply to all contract spaces in it. But `db init` and `db update` run an extension's migrations even in a database that permits only `reconcile`, because a comparison couldn't take their place.
 
@@ -104,7 +104,7 @@ Decide about the data before you remove an extension. `CountryChange` refers to 
 
 Keep the snapshots of a removed extension. If they are gone, the commands no longer remove its signature from the database, `db init` and `db update` refuse, and `db verify` fails. As long as `migrations/snapshots/` has the contract that the signature names, the next command that writes signatures removes it, and until then `db verify` passes. This contract shows that the project once had the extension. Without it, the signature could belong to another version of the project that uses the same database.
 
-## If a command refuses because an extension lacks a migration, install another version of the extension
+## If an extension lacks a migration, install a version that has it
 
 You can restore a folder or a contract that is missing in your repository yourself, but only the author of an extension can supply a migration that it lacks. A command can refuse for these causes:
 
@@ -117,7 +117,7 @@ You can restore a folder or a contract that is missing in your repository yourse
 
 `db init` and `db update` refuse a database with an unknown signature of an extension, as in the last row, and `db verify` fails. `db migrate` and `db sign` leave the signature alone and do their work. Delete it only if no version of the project that uses the extension still runs on this database.
 
-## Prisma ORM's own tables, such as the one with the signatures, are updated first
+## Every command that changes a database updates Prisma ORM's own tables first
 
 Prisma ORM stores the signatures, the policies and the ledger in tables of its own, and every command that changes a database brings these up to date before it reads another signature or checks a policy. The installed release must be able to read them before it can do anything else.
 

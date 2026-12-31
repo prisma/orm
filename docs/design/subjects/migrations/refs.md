@@ -26,25 +26,25 @@ People decide what the ref of an environment says, and it says what the database
 
 The examples come from [Migrations](../migrations.md), where a team makes the country of its users required. A is the contract with the optional country, and B the one with the required country. C adds a colleague's `Post` model to A, and D has both changes.
 
-## A ref such as `production` is a file that names the contract for the next deploy
+## A ref such as `production` names the contract for the next deploy
 
-A deploy runs `prisma db migrate --to production`, and this brings the database to the contract that `production` names. So a team names its refs after its environments, keeps them with the migrations, and changes them in pull requests. A changed ref is a promise about the next deploy, and the pull request is where the team makes it: everybody sees what the deploy will do to production, and can still say no.
+A deploy runs `prisma db migrate --to production`, and this brings the database to the contract that the ref `production` names, a small file in the repository. So a team names its refs after its environments, keeps them with the migrations, and changes them in pull requests. A changed ref is a promise about the next deploy, and the pull request is where the team makes it: everybody sees what the deploy will do to production, and can still say no.
 
 A ref says what a database *should* satisfy, and never what it satisfies now. When the pull request for the required country is merged, `production` names B, but the signature of the production database still names A. That is why `db migrate` starts from the signature and not from a ref.
 
 `migration ref list` and `migration graph`, compared with the main branch, show a reviewer which migrations lead to the new contract. The hash alone tells them little. What will really run depends on the database, and [a dry run](previewing.md) shows it.
 
-## With `--advance-ref production`, `migration plan` also points the ref `production` to the contract at the end of the migration
+## `migration plan --advance-ref production` also points the ref to the new contract
 
 `migration plan --advance-ref production` writes a migration that starts at the contract of `production`, and points the ref to the contract at which this migration ends. So the migration and the decision to run it in production are in one pull request. The author of the required country runs it like this:
 
 ```bash
-prisma migration plan --advance-ref production --name require-country --backfill User.country
+prisma migration plan --advance-ref production --name require_country --backfill User.country
 ```
 
 Here, the plan starts at A and leads to the contract of the present code, B. So it begins where production should be, and not where the author's own database is. This is the ordinary way to change the ref of an environment. Without the option, `migration plan` changes none.
 
-A team that has a ref for staging and deploys there first plans with `--advance-ref staging`, and later [promotes the contract to production](#after-migration-ref-set-production-staging-production-has-the-contract-of-staging-and-also-requires-the-data-changes-that-staging-requires).
+A team that has a ref for staging and deploys there first plans with `--advance-ref staging`, and later [promotes the contract to production](#migration-ref-set-production-staging-points-production-to-the-contract-of-staging).
 
 If two branches have each planned a migration with `--advance-ref production`, the migration from the contract on the main branch to the merged one is still missing. Suppose that the colleague has also planned with `--advance-ref production`, from A to C. When the second branch is merged, Git reports a conflict in `production.json`: one side says B, the other C. Neither is right, because the merged code needs D. The colleague takes the hash of the main branch, keeps the ids of both sides, and plans again, from B to D.
 
@@ -79,7 +79,7 @@ Nothing reports a data invariant that somebody has forgotten to add to a ref. `m
 
 Every command that writes a ref keeps the fields that it isn't meant to change, and sorts the ids, so that two branches that add the same ids write the same file. A ref with an unknown field is refused.
 
-## After `migration ref set production staging`, `production` has the contract of `staging`, and also requires the data changes that `staging` requires
+## `migration ref set production staging` points `production` to the contract of `staging`
 
 With `migration ref set production staging`, a team promotes a contract from staging to production: `production` gets the contract that `staging` names, and the data invariants of both refs. The command prints those that it has added.
 
@@ -87,9 +87,9 @@ Suppose that `staging` requires `country-codes`, and `production` requires `unkn
 
 `production` keeps its own policies. And only a ref brings data invariants along. If the second argument is a hash or a migration, the list of `production` stays as it is.
 
-## `db migrate` refuses if it would leave out a data change that the ref requires and the database hasn't had
+## `db migrate` refuses if it would leave out a required data change
 
-`db migrate` refuses to run if the signature lacks a data invariant that the ref requires, and no path from the contract in the signature provides it. This can happen, for example, when a team requires a data change too late. Suppose that the author had forgotten `country-codes`. In the meantime, another change has led to a new contract, E, and production has been migrated to it. Now the team adds the id to `production`. The migration with this id starts at D, but the signature names E, and no path from there leads through it.
+`db migrate` refuses to run if the signature lacks a data invariant, the id of a data change, that the ref requires, and no path from the contract in the signature provides it. This can happen, for example, when a team requires a data change too late. Suppose that the author had forgotten `country-codes`. In the meantime, another change has led to a new contract, E, and production has been migrated to it. Now the team adds the id to `production`. The migration with this id starts at D, but the signature names E, and no path from there leads through it.
 
 The refusal protects the data. If somebody took the id out again, the deploy would pass, and the countries would stay as they are. An agent that has been refused does what the error offers. So no error, output or skill of Prisma ORM suggests removing the data invariant, and the help of `migration ref invariant delete` says that a refused deploy is no reason to use it. [For policies, the rule is the same](policies.md).
 
@@ -97,7 +97,7 @@ Another migration with the same id solves this, if it starts and ends at the con
 
 `db migrate` also refuses if no migration in the repository provides the missing id. The error then lists the ids that migrations do provide. If yours is misspelt, it advises replacing it, because this skips no data change. It doesn't say which id is misspelt, because an unknown one can also belong to a migration whose `migration.ts` hasn't been run yet. In that case, run this file. But if a database has run the migration already, provide the id in a new one, because running the file changes the migration's hash.
 
-## The ref `db` records the contract of your development database
+## The ref `db` normally records the contract of your development database
 
 The ref `db` names the contract with which the project's development database was last signed, and `migration plan` starts there if nobody names another start. It needs such a ref because it connects to no database, and yet has to know where a change begins. [Planning a migration](planning.md) says what happens in each case.
 
@@ -111,7 +111,7 @@ Git tracks `db` like every ref, so after a `git pull` it can name the contract o
 
 If you have changed the development database with `--db`, the ref `db` is behind. Run the same `db init`, `db update` or `db migrate` again with `--advance-ref db`, and without the statements of the first run, such as `--rename`. As long as the contract is the same, this only sets the ref.
 
-## Without a flag, `db migrate` and `db update` change no ref other than `db`
+## By default, `db migrate` and `db update` change only the ref `db`
 
 Without a flag, `db migrate`, `db update` and `db init` change the ref `db` only with the connection from `prisma.config.ts`, and in CI not even then, because a deploy must not rewrite a file that Git tracks. The next `git pull` could refuse, and a job that commits its results would even commit a `db` that names the wrong database's contract. The table has all cases:
 
@@ -133,9 +133,9 @@ With `db migrate`, `db update` and `db init`, `--advance-ref` records which cont
 
 The [control client](../command-line/what-a-script-can-rely-on.md), with which a TypeScript program does the work of these commands, changes no ref. Nor does it have functions to change what a ref requires, because a program that only deploys has no reason to do that.
 
-## Without a flag, `db sign` sets the ref `db`, even for a production database
+## By default, `db sign` sets the ref `db`, even for production
 
-`db sign` sets the ref `db` also with `--db` and in CI, unless a flag says otherwise, because you also [sign an existing database](verifying.md#if-a-database-has-its-tables-already-you-sign-it-with-db-sign) with this command. The first plan has to start at the contract of that database, even if it is production. If the project has extensions with [contracts of their own](contract-spaces.md), `db sign` sets a ref `db` for each that it has signed.
+`db sign` sets the ref `db` also with `--db` and in CI, unless a flag says otherwise, because you also [sign an existing database](verifying.md#db-sign-signs-a-database-that-has-tables-already) with this command. The first plan has to start at the contract of that database, even if it is production. If the project has extensions with [contracts of their own](contract-spaces.md), `db sign` sets a ref `db` for each that it has signed.
 
 If the project has a development database and you sign another one, such as staging, pass `--no-advance-ref`, or `--advance-ref staging`. Otherwise `db` will name the contract of staging.
 
@@ -150,13 +150,3 @@ A ref can name a contract to which no migration leads, and `migration check` rep
 `db init`, `db update` and `db migrate` only warn if they have changed the database and then can't write the ref. They name a command that writes it later, and exit with `0`. The schema has changed, and an error would tell a pipeline to repeat the change or to roll it back. Neither would be right. `db sign` does fail, because it has changed no schema, and running it again writes the ref. Before they change a database, all these commands check the name of the ref, and that they can produce the copy.
 
 No command that changes a database learns from a ref where this database is. `db migrate` reads the signature, and `db update` the schema itself. A ref says what a database should have, or what it had. Only the database can say what it has now.
-
-<!-- recall:begin -->
-
-## More on this subject
-
-**ADR**
-
-- [ADR 218: A migration starts only at a contract in the migration graph](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
-
-<!-- recall:end -->

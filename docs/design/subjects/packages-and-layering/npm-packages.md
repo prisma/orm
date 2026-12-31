@@ -7,8 +7,6 @@ x-belongs-to: /design/subjects/packages-and-layering.md
 
 # Prisma ORM's npm packages
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Packages and layering](../packages-and-layering.md). <!-- recall -->
-
 Your application imports Prisma ORM from one npm package for its database, and also lists a few *platform packages* beneath it in its `package.json`, although its code hardly ever imports them. You list them because each may exist only once in an application, and only the application can make sure of that.
 
 Two further kinds of packages are published for applications, and you add them if you need them: [extensions](../extensions.md), and integrations with other libraries, such as `@prisma/orm-better-auth` for Better Auth.
@@ -43,7 +41,7 @@ import pgvector from '@prisma/orm-extension-pgvector/runtime';
 export const db = postgres({ contract, extensions: [pgvector] });
 ```
 
-`prisma orm init`, the command that sets up a project, writes all of these lines except the one for the extension. `pg` is the library that connects to PostgreSQL, `@types/pg` has the types for it, and Prisma ORM uses `temporal-polyfill` for dates and times. The extension is fixed at `8.3.0` here only to show that an extension from release 8.3 works with packages from release 8.4 ([why](#our-extensions-accept-later-releases-if-they-use-only-what-is-generally-available)).
+`prisma orm init`, the command that sets up a project, writes all of these lines except the one for the extension. `pg` is the library that connects to PostgreSQL, `@types/pg` has the types for it, and Prisma ORM uses `temporal-polyfill` for dates and times. The extension is fixed at `8.3.0` here only to show that an extension from release 8.3 works with packages from release 8.4 ([why](#our-extensions-accept-later-releases-of-the-same-major-version)).
 
 ## An application imports from one package for its database, such as `@prisma/orm-postgres`
 
@@ -56,11 +54,11 @@ The package that an application imports for its database is called the *[facade]
 | `@prisma/orm-target-postgres` | What is particular to PostgreSQL |
 | `@prisma/orm-toolchain` | The code behind the commands, such as the one that writes the contract |
 
-Your own code may import from a platform package only for a few purposes: for a setting in `prisma.config.ts` that the facade doesn't offer, for the work of an extension, or to replace a part, such as [the adapter](published-packages.md#if-you-replace-the-adapter-you-create-the-client-from-the-parts-of-the-target-yourself). A test that calls the planner or the runner for migrations by hand may do so, too. The facade is to offer everything else that an application needs. Two classes are missing there: `SqlQueryError` and `SqlConnectionError`, by which you [recognize that a query has failed in the database](../errors.md#sqlqueryerror-and-sqlconnectionerror-have-the-same-form-for-every-sql-database), can be imported only from the package of the SQL family.
+Your own code may import from a platform package only for a few purposes: for a setting in `prisma.config.ts` that the facade doesn't offer, for the work of an extension, or to replace a part, such as [the adapter](published-packages.md#with-your-own-adapter-you-assemble-the-client-yourself). A test that calls the planner or the runner for migrations by hand may do so, too. The facade is to offer everything else that an application needs. Two classes are missing there: `SqlQueryError` and `SqlConnectionError`, by which you [recognize that a query has failed in the database](../errors.md#sqlqueryerror-and-sqlconnectionerror-have-the-same-form-for-every-sql-database), can be imported only from the package of the SQL family.
 
 There are few published packages so that everybody can tell which are meant for them. Prisma ORM's code consists of many small [internal packages](../packages-and-layering.md). When each of them was published, users couldn't see which were for applications, and an application needed more than a dozen ([ADR 242](../../../architecture%20docs/adrs/ADR%20242%20-%20Public%20npm%20surface%20-%20single%20%40prisma%20scope%20with%20consolidated%20publish%20packages.md)).
 
-## An application must have exactly one copy of each Prisma ORM package beneath the one that it imports, such as the framework
+## An application must have only one copy of Prisma ORM's packages
 
 Two copies of a platform package break an application, because one refuses the values of the other. When the framework creates a value of a database type, such as the default of a `vector` column, it marks the value. The mark is a private field of a JavaScript class. Such a field can be read only by the same copy of the class that has written it, and a second copy of the same code counts as another class.
 
@@ -87,12 +85,12 @@ bun why @prisma/orm-framework
 You get back to one copy of each package in three steps:
 
 1. List the facade, and every package of Prisma ORM that it or an extension requires, in the application's own `package.json`.
-2. Bring all of them, and `prisma`, to releases that [fit together](#our-extensions-accept-later-releases-if-they-use-only-what-is-generally-available).
+2. Bring all of them, and `prisma`, to releases that [fit together](#our-extensions-accept-later-releases-of-the-same-major-version).
 3. Install again. If a package stays at another version, something holds it there, such as an override in `package.json` or the lockfile. Remove this first.
 
 So that a second copy can't come from our own packages, each piece of our code is published in one package, and in no other. The facade doesn't contain the code of the platform packages, but only refers to it.
 
-## Our packages name each other as peer dependencies, so the application lists them
+## The application lists our packages, because they are peer dependencies
 
 The facade, the platform packages and all extensions name the packages of Prisma ORM that they need as *peer dependencies*. This means: use the copy that the application has. An ordinary dependency would allow the package manager to install a copy for one package alone, as soon as the versions don't fit.
 
@@ -100,7 +98,7 @@ The application lists these packages because package managers don't agree on wha
 
 The toolchain is listed under `dependencies`, and not under `devDependencies`, because the facade needs it, too. The application's config imports the facade, and the facade uses the toolchain for it. The SQL family and the target use parts of it as well. It is still a package of its own, because we aim for a deployed application that doesn't load it.
 
-The package manager reports versions that don't fit together. npm refuses to install them. pnpm, Yarn and Bun go ahead and print a warning, so read a warning about a peer dependency on one of our packages ([one is harmless](published-packages.md#normally-an-application-doesnt-list-prismacli-engine-because-the-prisma-tool-brings-it)).
+The package manager reports versions that don't fit together. npm refuses to install them. pnpm, Yarn and Bun go ahead and print a warning, so read a warning about a peer dependency on one of our packages ([one is harmless](published-packages.md#an-application-neednt-list-prismacli-engine-because-prisma-brings-it)).
 
 An application on MariaDB lists two packages more. Its facade and its target package are built on those for MySQL, so these have to be there as well.
 
@@ -116,7 +114,7 @@ If there are two copies, `prisma` stops before it runs a command of Prisma ORM. 
 - If the versions differ, be it only in the last number, update `prisma` and the application's packages together.
 - If the versions are the same, there are two installations of the same version. Often one of them is the global one.
 
-## Our extensions accept later releases if they use only what is Generally Available
+## Our extensions accept later releases of the same major version
 
 An extension that Prisma publishes accepts all later releases of the same major version if it uses only what is Generally Available. For the extensions of others, this is a recommendation, because their maintainers decide, so look at the range of such an extension before you update.
 
@@ -135,7 +133,7 @@ What isn't finished may change in the next release, and shows this in its versio
 
 Whether an extension accepts later releases depends on what it uses, and not on how finished it is itself. The extension for pgvector uses nothing unfinished. One for SQLite needs SQLite's target package, which is at Early Access at release 8.0. As long as this is so, the extension accepts this package only from one release, and an application has to update both together. A development build, such as `8.4.0-dev.1`, also accepts our packages only from the same build.
 
-## As a rule, an extension is built on the framework, a family or a target, and not on the package that applications import for their database
+## An extension is built on the platform packages, not on a facade
 
 If you write an extension, you normally name the platform packages that it needs, and no facade. The extension for pgvector adds something to PostgreSQL, so it uses the framework, the SQL family and PostgreSQL's target package. An extension that works with every database, such as our cache for the results of queries, uses the framework alone. If you write the support for a further database, you build on these packages, too.
 
