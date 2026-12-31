@@ -68,7 +68,7 @@ The model it refers to needs a collection, as the next section describes. If the
 
 If the model has an `owner`, remove it when you add the collection. For a variant, give the collection to the base, and remove the base's `owner`.
 
-Then apply the contract, in this order:
+Then apply the contract. **Where Prisma 8 has only signed a database so far, or an earlier Prisma or another program still changes it, never run `prisma db update` or `prisma db migrate`.** Set the options of the collection by hand there, as the paragraph "If you may not run `db update` on a database" below says, and then take the second case of step 3 of `mongo-document-shapes`. On every other database, go on in this order:
 
 1. If you use migrations, run `prisma migration plan`. Do this before `db update`, which moves the `db` ref to a contract no migration ends at, so that `migration plan` stops with `MIGRATION.HASH_NOT_IN_GRAPH`.
 2. On each database that already has the collection, run `prisma db update --dry-run` and read what it plans, above all any collection it drops. Then run `prisma db update`. It adds the validator to it. If a document does not fit, it stops before it changes the validator and names the document. Changes it made earlier in the same run, such as another new collection, stay. Correct the document and run it again: it skips what is already done.
@@ -79,9 +79,9 @@ Then apply the contract, in this order:
 - **It drops the collection you copied documents from,** such as `comments`. Agree, with `--delete comments`, only after you have checked the copy, and only if nothing else uses that collection.
 - **It drops the collection named after the model,** `Comment`. The name in the contract is then wrong. Do not agree and do not apply it; correct the `collection`.
 
-Do not run `db migrate` first on a database that has the collection. Unless the collection already has exactly the validator and options of the contract, it stops with `MIGRATION.PRECHECK_FAILED`, and the first thing the error offers is to drop the collection. **Do not drop it: it holds your documents.** Run `db update` instead.
+Do not run `db migrate` first on a database that has the collection. Unless the collection already has exactly the validator and options of the contract, it stops with `MIGRATION.PRECHECK_FAILED`, and the first thing the error offers is to drop the collection. **Do not drop it: it holds your documents.** Run `db update` instead, except on a database where you must never run it, as said above.
 
-If you may not run `db update` on a database, set the options by hand in `mongosh`. The `createCollection` call in the plan's `migration.ts` has them. The collection needs every option of that call, not only the validator: add the others, such as `changeStreamPreAndPostImages`, to the `collMod` command. Some, such as `capped` or `collation`, cannot be changed on an existing collection; if they differ, change the contract to match the collection. First find the documents that do not fit, and correct them, because `collMod` does not check them:
+If you may not run `db update` on a database, set the options by hand in `mongosh`. The `createCollection` call in the plan's `migration.ts` has them. In a project without migrations, don't plan one for this: `prisma db update --dry-run`, which changes nothing, prints them in its `collMod` command for the collection. Take only that command: the others can drop collections. The collection needs every option of that call, not only the validator: add the others, such as `changeStreamPreAndPostImages`, to the `collMod` command. Some, such as `capped` or `collation`, cannot be changed on an existing collection; if they differ, change the contract to match the collection. First find the documents that do not fit, and correct them, because `collMod` does not check them:
 
 ```js
 const schema = { /* the $jsonSchema of the createCollection call */ }
@@ -94,7 +94,7 @@ db.runCommand({
 })
 ```
 
-Then run `prisma db migrate`.
+If you use migrations, then run `prisma db migrate`.
 
 ### A model has both an owner and a collection
 

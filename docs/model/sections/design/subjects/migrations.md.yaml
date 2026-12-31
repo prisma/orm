@@ -34,7 +34,7 @@
   hash: "11826cbd"
   entries: "POS-25785 6d85f91a, POS-79266 7a762825"
 - heading: "`db update` changes a database without a migration"
-  hash: "64459eec"
+  hash: "63599d73"
   entries: "POS-38172 700f1a7c, POS-40320 22a40b8d, POS-62109 36ad59e7, POS-69583 4f2a1915"
 - heading: "A team can record in a database which changes are allowed there"
   hash: "21251e22"

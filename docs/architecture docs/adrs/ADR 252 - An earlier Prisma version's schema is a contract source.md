@@ -157,7 +157,7 @@ For as long as the Prisma version it reads is supported. The repository's [READM
 
 ## Consequences
 
-- A project in transition keeps one schema file. After each migration by the earlier version, `contract emit` and `db sign` bring Prisma 8 back in step.
+- A project in transition keeps one schema file. After each migration by the earlier version, `contract emit` and `db sign` bring Prisma 8 back in step. On MongoDB, somebody has to check the stored documents before signing, because `db sign` doesn't look at them ([`CONTRACT.SIGNATURE_MISMATCH`](../../reference/error-reference.md#contractsignature_mismatch)).
 - Prisma 8 ships no dependency on any earlier Prisma package. The reader is built on the shared parser.
 - The refusals are a list of Prisma 8 features to build, recorded with the project that owns them.
 - A new family or target needs a new binding and a new family package, and nothing else.
