@@ -1,8 +1,8 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 14:20 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 14:21 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
-**[Needs you](#what-needs-you):** 1 pull request to approve, and 3 other things.
+**[Needs you](#what-needs-you):** 1 pull request to approve, and 4 other things.
 
 ## How far from GA
 
@@ -86,6 +86,7 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | What | When |
 | --- | --- |
+| **May the framework get a third reason for a difference, `in-progress`?** `db verify` can then say "wait, then verify again" for an index that MongoDB is still creating, in place of steps that change the database or the contract. About 25 lines in `packages/1-framework`; PostgreSQL could use it, too. I would allow it | Now: [#31648](https://github.com/prisma/orm/pull/31648) waits, and [#31646](https://github.com/prisma/orm/pull/31646) after it |
 | **Should `db init` warn about a contract that has changed until Prisma 9, or refuse it now?** It is for the first contract only, and ignores on every database that another one is signed. Refusing breaks what the 8.0.1 docs say, so on PostgreSQL the compatibility policy allows only the warning. I would warn | Now: [#31695](https://github.com/prisma/orm/pull/31695) and [#31700](https://github.com/prisma/orm/pull/31700) wait |
 | **Nested transactions on MongoDB.** [#31627](https://github.com/prisma/orm/pull/31627) said that there are none, and you rejected that. The session vader-75 discusses it with you in its own chat (workspace `mongo-transactions`) | Soon: [#31627](https://github.com/prisma/orm/pull/31627) and [#31643](https://github.com/prisma/orm/pull/31643) wait |
 | **A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it | Soon: it holds up each review |
