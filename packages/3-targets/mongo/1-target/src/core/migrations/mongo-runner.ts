@@ -158,7 +158,7 @@ import {
   signatureNotAtPlanStart,
 } from './mongo-apply-records';
 import { type CopyTarget, copyTargetOf } from './mongo-copy-target';
-import { ASIDE_TEXT, dropOfRenamedCollection } from './mongo-dropped-after-rename';
+import { dropOfRenamedCollection } from './mongo-dropped-after-rename';
 import {
   collationSteps,
   createIndexRightSteps,
@@ -692,7 +692,7 @@ function checkBeforeRenameSteps(
   return kind === 'appMigration'
     ? [
         edit(
-          `${look}. If one reads ${from}, it must not run again once ${from} is missing. If it has no check that ${STILL_DONE}, and no database has finished the migration, give it one in migration.ts before you rename ${from}`,
+          `${look}. If one reads ${from}, it must not run again once ${from} is missing, because a copy with $out would then empty what it filled. If it has no check that ${STILL_DONE}, and no database has finished the migration, give it one in migration.ts before you rename ${from}`,
         ),
         runMigrationTs(
           `After you gave the data transform that reads ${from} a check that ${STILL_DONE}`,
@@ -706,7 +706,7 @@ function checkBeforeRenameSteps(
       ]
     : [
         choice(
-          `${look}. If one reads ${from}, and has no check that ${STILL_DONE}, don't rename ${from}: only a new version of the extension can give it such a check`,
+          `${look}. If one reads ${from}, and has no check that ${STILL_DONE}, don't rename ${from}, because a copy with $out would then run again and empty what it filled: only a new version of the extension can give it such a check`,
         ),
       ];
 }
@@ -730,15 +730,8 @@ function renameTargetExistsRefusal(
   const kind = sourceOf(migration);
   const transformsRan = before.operations.some(isMongoDmlOperation);
   const why = [
-    `The database has both ${from} and ${to}, and this migration gives ${from} the name ${to}, which has to be free for that.`,
-    `After an earlier run that stopped, ${to} may hold the documents that were in ${from}.`,
+    `The database has both ${from} and ${to}, and this migration gives ${from} the name ${to}, which has to be free for that; after an earlier run that stopped, ${to} may hold the documents that were in ${from}.`,
     nextRunText(before),
-    ...(transformsRan && kind !== 'contract'
-      ? [
-          `A data transform has run before the rename. If it reads ${from}, as a copy with $out does, it would empty what it filled once ${from} is missing, unless it has a check that ${STILL_DONE}.`,
-        ]
-      : []),
-    ASIDE_TEXT,
   ].join(' ');
   const stopped = stopWrites(`${from} and ${to}`, 'the run has finished and the two are compared');
   const safeToRename = transformsRan

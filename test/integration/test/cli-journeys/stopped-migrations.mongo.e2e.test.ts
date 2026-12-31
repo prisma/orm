@@ -230,7 +230,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
       code: 'MIGRATION.PRECHECK_FAILED',
       summary: `Nothing was dropped in this contract space: migration "${drop}" would drop collection old, which may hold the documents of collection new`,
       why: expect.stringMatching(
-        /Then old holds the only copy of the documents that were in new\. db sign compares .*db update can drop old\./,
+        /an earlier db migrate that stopped may have renamed it already, and then old holds the only copy of the documents that were in new\./,
       ),
       meta: { renamingMigration: rename, databaseUnchanged: true, failingSpace: 'app' },
     });
@@ -244,7 +244,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
       expect({ command, commands }).toEqual({ command: undefined, commands: undefined });
     }
     expect(shown).toMatch(
-      /→ Look at what old holds, and run neither db sign nor db update[\s\S]*→ If old holds [\s\S]*→ Only if old does not hold the documents that were in new, and the upgrade instructions are done if db migrate of Prisma 8\.0\.1 ever stopped on this database: restore new/,
+      /→ Look at what old holds\. Before you know [^\n]* run neither db sign, [^\n]* nor db update, which can drop old[\s\S]*→ If old holds [\s\S]*→ Only if old does not hold the documents that were in new, and the upgrade instructions are done if db migrate of Prisma 8\.0\.1 ever stopped on this database: restore new/,
     );
     expect(shown).not.toMatch(/prisma\S* db sign/);
     expect(await db.collection('old').countDocuments()).toBe(2);

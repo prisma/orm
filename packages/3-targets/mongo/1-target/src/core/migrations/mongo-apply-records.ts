@@ -47,7 +47,7 @@ export interface SpaceApply {
 }
 
 const PLANNED_ELSEWHERE_WHY =
-  'This run was planned for a database in another state, so it stopped before the first op of this contract space. Another command may have run migrations since. The next run plans from where the database is now.';
+  'This run was planned for a database in another state, so it stopped before the first op of this contract space: another command may have run migrations since.';
 
 /** What to do before a command runs again after another one: that one may have stopped at an operation that is not safe to repeat, and only its own error says so. */
 const IF_OTHER_STOPPED = 'If the other command stopped with an error, first do what its error says';

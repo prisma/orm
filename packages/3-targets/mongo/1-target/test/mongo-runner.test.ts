@@ -840,7 +840,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         'Operation collection.events.rename(occasions) stopped: collection occasions already exists, so collection events cannot be renamed to it',
-      why: `${NO_SIGNATURE} The database has both events and occasions, and this migration gives events the name occasions, which has to be free for that. After an earlier run that stopped, occasions may hold the documents that were in events. The next run starts at the first op of this migration; operations that already ran are skipped. A collection under an unused name stays until somebody drops it, but no contract has it, so db update drops it. The failed apply changed nothing.`,
+      why: `${NO_SIGNATURE} The database has both events and occasions, and this migration gives events the name occasions, which has to be free for that; after an earlier run that stopped, occasions may hold the documents that were in events. The next run starts at the first op of this migration; operations that already ran are skipped. The failed apply changed nothing.`,
       meta: { operationId: 'collection.events.rename(occasions)', databaseUnchanged: true },
     });
     expect(result.assertNotOk().nextActions?.map(({ kind, label }) => [kind, label])).toEqual([
@@ -891,7 +891,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
 
     const { why, nextActions } = result.assertNotOk();
     expect(why).toBe(
-      `${ofSpace('audit', NO_SIGNATURE)} The database has both events and occasions, and this migration gives events the name occasions, which has to be free for that. After an earlier run that stopped, occasions may hold the documents that were in events. The next run starts at the first op of this migration; operations that already ran are skipped. A collection under an unused name stays until somebody drops it, but no contract has it, so db update drops it. The failed apply changed nothing.`,
+      `${ofSpace('audit', NO_SIGNATURE)} The database has both events and occasions, and this migration gives events the name occasions, which has to be free for that; after an earlier run that stopped, occasions may hold the documents that were in events. The next run starts at the first op of this migration; operations that already ran are skipped. The failed apply changed nothing.`,
     );
     expect(nextActions?.at(-1)?.label).toMatch(
       /^If no db migrate ever stopped part way on this database, or that stop is corrected as the upgrade instructions say: only once events or occasions has an unused name and the writes are still stopped: run the command again$/,
@@ -907,7 +907,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
 
     const { why, nextActions } = result.assertNotOk();
     expect(why).toBe(
-      'The database has both events and occasions, and this migration gives events the name occasions, which has to be free for that. After an earlier run that stopped, occasions may hold the documents that were in events. The next run starts at the first op of this migration; operations that already ran are skipped. A collection under an unused name stays until somebody drops it, but no contract has it, so db update drops it. The failed apply changed nothing.',
+      'The database has both events and occasions, and this migration gives events the name occasions, which has to be free for that; after an earlier run that stopped, occasions may hold the documents that were in events. The next run starts at the first op of this migration; operations that already ran are skipped. The failed apply changed nothing.',
     );
     expect(nextActions?.map(({ kind, label }) => [kind, label])).toEqual([
       [

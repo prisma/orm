@@ -209,7 +209,9 @@ describe('two pending migrations, the first dropping a collection and the second
         },
       });
       expect(nextActions?.map(({ label }) => label)).toEqual([
-        expect.stringMatching(/^Look at what notes holds, and run neither db sign nor db update/),
+        expect.stringMatching(
+          /^Look at what notes holds\. Before you know .* run neither db sign, .* nor db update, which can drop notes$/,
+        ),
         expect.stringContaining('follow "mongo-recorded-migrations" in the upgrade instructions'),
         expect.stringMatching(
           /^If db migrate of Prisma 8\.0\.1 ever stopped on this database, follow/,
@@ -276,7 +278,7 @@ describe('two pending migrations, the first dropping a collection and the second
 
         expect(message).toMatch(/^Nothing was dropped in this contract space: /);
         expect(why).toMatch(/^notes holds 2 documents, and memos holds 1 document\. /);
-        expect(why).toContain('MongoDB made memos again for a write');
+        expect(why).toContain('memos looks as if MongoDB made it for a write');
         expect(await database()).toEqual(before);
 
         await db().collection('notes').insertOne({ text: 'late memo' });
@@ -435,7 +437,7 @@ describe('two pending migrations, the first dropping a collection and the second
 
       const { why } = (await run(takeCopy)).assertNotOk();
 
-      expect(why).toContain('MongoDB made notes_new again for a write');
+      expect(why).toContain('notes_new looks as if MongoDB made it for a write');
       expect((await database()).notes).toEqual(['old note']);
     });
   });

@@ -303,7 +303,7 @@ export async function dropOfRenamedCollection(
   const databaseUnknown = namesDatabase && database === undefined;
   const stillToRename = `Migration ${JSON.stringify(renaming)} is still to rename collection ${failing.from} to ${failing.to}`;
   const sourceMissing = (source: string) =>
-    `${stillToRename}, but the database has no ${source}, and nothing before that can make one.`;
+    `${stillToRename}, but the database has no ${source}, and nothing before that can make one`;
   const holdsThem = `${name} holds the documents that were in ${from}`;
   const undo = (condition: string, inTheWay?: string) =>
     dropping === renaming
@@ -316,7 +316,7 @@ export async function dropOfRenamedCollection(
           summary: mayHold,
           safeToRun: `${made} was filled on purpose, and ${EARLIER_STOP_CORRECTED}`,
           ...madeByWriteStop({
-            stillToRename: `${stillToRename}${made === failing.from ? '' : `, which the pending migrations make from ${made}`}.`,
+            stillToRename: `${stillToRename}${made === failing.from ? '' : `, which the pending migrations make from ${made}`}`,
             name,
             from,
             made,
@@ -328,10 +328,10 @@ export async function dropOfRenamedCollection(
         ? {
             summary: mayHold,
             safeToRun: `${name} does not hold the documents that were in ${from}, and ${EARLIER_STOP_CORRECTED}`,
-            why: `${sourceMissing(failing.from)} An earlier db migrate may have renamed it already, and then stopped without recording that. Then ${name} holds the only copy of the documents that were in ${from}. ${signAndUpdateText(name)}`,
+            why: `${sourceMissing(failing.from)}: an earlier db migrate that stopped may have renamed it already, and then ${name} holds the only copy of the documents that were in ${from}.`,
             steps: [
               choice(
-                `Look at what ${name} holds, and run neither db sign nor db update before you know whether it holds the documents that were in ${from}`,
+                `Look at what ${name} holds. Before you know whether it holds the documents that were in ${from}, ${neitherSignNorUpdate(name)}`,
               ),
               ...undo(holdsThem),
               followStep('db migrate of Prisma 8.0.1 ever stopped on this database'),
@@ -343,10 +343,10 @@ export async function dropOfRenamedCollection(
         : {
             summary: `Nothing was dropped in this contract space: collections ${from} and ${name} are both missing, and their documents may be gone`,
             safeToRun: 'no db migrate has stopped on this database',
-            why: `${sourceMissing(from)} An earlier db migrate may have renamed it, and a later one may have dropped it under the name ${name}, as can happen after a stop of Prisma 8.0.1. db sign compares only the schema, so it can record data changes that never ran.`,
+            why: `${sourceMissing(from)}: an earlier db migrate that stopped may have renamed it, and a later one may have dropped it under the name ${name}.`,
             steps: [
               choice(
-                `Look for ${from} in a backup made before the first db migrate that stopped, and run neither db sign nor db update`,
+                `Look for ${from} in a backup made before the first db migrate that stopped, and run neither db update nor db sign, which compares only the schema, so it can record data changes that never ran`,
               ),
               followStep('a db migrate has stopped on this database'),
               choice(
@@ -400,7 +400,7 @@ export async function dropOfRenamedCollection(
 const EARLIER_STOP_CORRECTED =
   'the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database';
 
-/** What a stop says: what happened and what is at stake in `why`, and what to do in `steps`. */
+/** What a stop says: what happened and what is at stake in `why`, on one line, and what to do in `steps`, with the warnings where somebody would act against them. */
 interface Stop {
   readonly summary: string;
   /** What has to be true before the run may drop the collection. Somebody may read only one step, so each that leads to another run names it. */
@@ -418,13 +418,10 @@ function followStep(condition: string): NextAction {
   };
 }
 
-function signAndUpdateText(name: string): string {
-  return `db sign compares only the schema, so it can record data changes that never ran, and db update can drop ${name}.`;
+/** The warning of a step at which somebody could take either command for the way on. */
+function neitherSignNorUpdate(name: string): string {
+  return `run neither db sign, which compares only the schema and can record data changes that never ran, nor db update, which can drop ${name}`;
 }
-
-/** What becomes of a collection the user renamed to an unused name: no contract has it, so `db update` plans to drop it. */
-export const ASIDE_TEXT =
-  'A collection under an unused name stays until somebody drops it, but no contract has it, so db update drops it.';
 
 function holdsText(collection: string, documents: number): string {
   return `${collection} holds ${documents} ${documents === 1 ? 'document' : 'documents'}`;
@@ -452,25 +449,19 @@ function madeByWriteStop(stop: {
       ? 'Prisma could not count the documents of both collections.'
       : `${holdsText(name, counts.dropped)}, and ${holdsText(made, counts.made)}.`;
   return {
-    why: [
-      `${numbers} ${stillToRename} But ${made} has no validator and no index, while ${name} has a validator. That has one of two causes:`,
-      `1. A migration or a script filled ${made} on purpose. Then it holds about as many documents as the collection it was copied from.`,
-      `2. An earlier db migrate renamed the real ${made} and then stopped, and MongoDB made ${made} again for a write. Then ${made} holds only a few documents, all recent, and ${name} holds the only copy of those that were in ${from}.`,
-      ...(counts.made === 0 ? [`${made} is empty, so neither fits.`] : []),
-      `${signAndUpdateText(name)} ${ASIDE_TEXT}`,
-    ].join('\n'),
+    why: `${numbers} ${stillToRename}, but ${made} looks as if MongoDB made it for a write: it has no validator and no index, while ${name} has a validator.`,
     steps: [
       choice(
-        `Find out whether ${made} was filled on purpose, by a migration or a script, or whether MongoDB made it again for a write after an earlier run had renamed the real one${
+        `Find out which of the two it is. Either a migration or a script filled ${made} on purpose, and then it holds about as many documents as the collection it was copied from. Or an earlier db migrate renamed the real ${made} and then stopped, and MongoDB made ${made} again for a write; then ${made} holds only a few documents, all recent, and ${name} holds the only copy of those that were in ${from}. ${
           counted
             ? ''
-            : `, and count the documents in mongosh, with db.getCollection(${JSON.stringify(name)}).countDocuments() and db.getCollection(${JSON.stringify(made)}).countDocuments()`
-        }. If you cannot tell, change nothing, and run neither db sign nor db update`,
+            : `Count the documents in mongosh, with db.getCollection(${JSON.stringify(name)}).countDocuments() and db.getCollection(${JSON.stringify(made)}).countDocuments(). `
+        }If you cannot tell, change nothing, and ${neitherSignNorUpdate(name)}`,
       ),
       ...(counts.made === 0
         ? [
             choice(
-              `If somebody created the empty ${made} after a stop, drop it, and look at what ${name} holds`,
+              `${made} is empty, so neither fits. If somebody created it after a stop, drop it, and look at what ${name} holds`,
             ),
           ]
         : []),
@@ -553,7 +544,7 @@ function sameMigrationSteps(
           ),
         ]),
     choice(
-      `${mayUndo}, and only once the writes are stopped${madeByWrite === undefined ? '' : ` and ${madeByWrite} has an unused name`}: undo the ${renames.length === 1 ? 'rename' : 'renames'} in mongosh with ${back}`,
+      `${mayUndo}, and only once the writes are stopped${madeByWrite === undefined ? '' : ` and ${madeByWrite} has an unused name`}: undo the ${renames.length === 1 ? 'rename' : 'renames'} in mongosh with ${back}. Don't run db update before the run has finished, because it can drop a collection under its old name`,
     ),
     choice(
       `${mayUndo}, and only once ${undone} and the writes are still stopped: run the command again`,

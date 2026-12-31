@@ -70,14 +70,14 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
 
     const { why, nextActions } = result.assertNotOk();
     expect(why).toMatch(
-      /After an earlier run that stopped, occasions may hold the documents that were in events\. .*an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again\. .*it would empty what it filled once events is missing, unless it has a check that still finds nothing left to do after the later ops\. /,
+      /after an earlier run that stopped, occasions may hold the documents that were in events\. .*an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again\./,
     );
     const steps = nextActions?.map(({ label }) => label) ?? [];
     const checkFirst = steps.findIndex((step) =>
       step.startsWith('First look at the data transforms'),
     );
     expect(steps[checkFirst]).toMatch(
-      /If one reads events, it must not run again once events is missing\. If it has no check that still finds nothing left to do after the later ops, and no database has finished the migration, give it one in migration\.ts before you rename events$/,
+      /If one reads events, it must not run again once events is missing, because a copy with \$out would then empty what it filled\. If it has no check that still finds nothing left to do after the later ops, and no database has finished the migration, give it one in migration\.ts before you rename events$/,
     );
     expect(steps[checkFirst + 1]).toMatch(
       /^After you gave the data transform that reads events a check that .*, run the file/,
@@ -110,8 +110,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
 
     const result = await execute(harness, [checkedCopy, renameCollection('events', 'occasions')]);
 
-    const { why, nextActions } = result.assertNotOk();
-    expect(why).toContain('unless it has a check that still finds nothing left to do');
+    const { nextActions } = result.assertNotOk();
     expect(nextActions?.map(({ label }) => label)).toEqual(
       expect.arrayContaining([
         expect.stringMatching(/^First look at the data transforms/),
