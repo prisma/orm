@@ -10,4 +10,5 @@ Contracts for SQL databases. There are three exceptions: a Prisma 7 schema has i
 # Presented in
 
 * [Glossary](../../../design/glossary.md)
+* [Prisma Schema Language](../../../design/subjects/data-contract/prisma-schema-language.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)

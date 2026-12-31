@@ -10,3 +10,4 @@ PostgreSQL. A Prisma extension that brings types for it is added to the config, 
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Prisma Schema Language](../../design/subjects/data-contract/prisma-schema-language.md)

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The language server must also read the files of the Prisma schema that aren't open."
+x-follows-from: [POS-49036]
 ---
 
 # Scope

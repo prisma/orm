@@ -5,7 +5,7 @@ description: "`contract format` must format every file that matches the pattern 
 
 # Scope
 
-Every project whose source is a Prisma schema
+Every project whose source is a Prisma schema. So the pattern must not match the schema of Prisma 7 if this one has to stay as it is
 
 # Presented in
 
