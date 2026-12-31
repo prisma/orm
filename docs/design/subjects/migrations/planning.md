@@ -187,7 +187,7 @@ Without either flag, the ref `db` decides:
 
 A project that began with `db update` changes to migrations in this way. The migration from the empty contract is often called a baseline, but it is a migration like any other. `migration new` doesn't write it, and refuses here unless you pass `--from @empty`.
 
-In a project that has migrations, `migration new` starts by the same rules. If another migration already leads on from the contract in `db`, the plan forks the graph. The command goes on, and warns you (`MIGRATION.PLAN_ORIGIN_FORKS`). With `--from`, you name another start.
+In a project that has migrations, `migration new` starts by the same rules. If another migration already leads on from the contract in `db`, the plan forks the graph. `migration plan` then goes on, and warns you (`MIGRATION.PLAN_ORIGIN_FORKS`). With `--from`, you name another start.
 
 No command guesses a start or a target contract from the shape of the graph, in which no contract is the main one and no path is the official history. The graph may have branches, cycles and gaps, though [`migration check`](previewing.md#migration-check-finds-faults-in-the-files-without-a-database) reports a gap as a fault. Start and target contract come from a ref, from the present contract, from the signature or from a flag.
 
