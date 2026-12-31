@@ -6,7 +6,7 @@ import type { ClientBase } from 'pg';
 const absent = 'absent';
 
 /**
- * A hash of the source of each method of pg that handles a statement and its result: those of `Client` that send a statement and get its answer, and every method of `Query` and `Result`. `constructor` stands for the source of the whole class. We have read these sources. They give a result or a row to no other code before the driver gets it, except to `emit`, which is checked, too.
+ * A hash of the source of each method of pg through which a statement goes out and its rows come back: those of `Client` on that way, and every method of `Query` and `Result`. `constructor` stands for the source of the whole class. We have read these sources. They give a result or a row to no other code before the driver gets it, except to `emit`, which is checked, too.
  *
  * They are those of pg 8.22.0 to 8.23.1. When the test of this file fails after an update of pg, read what changed in the method. If the rows still go only to whoever called `query()`, add the hash that the test prints. Until then the driver still works correctly with that version, only slower.
  */
