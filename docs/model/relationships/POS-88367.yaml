@@ -1,2 +1,4 @@
+follows_from POS-71620:
+  "38799b55 36bbaa04"
 serves PRI-206706:
   "38799b55 ee9d1836"

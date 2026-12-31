@@ -2,6 +2,7 @@
 type: Position
 description: "The ORM client must decide from the call and the contract alone which statements it sends, and try nothing out in the database."
 x-serves: [PRI-318604]
+x-follows-from: [POS-39994]
 ---
 
 # Scope

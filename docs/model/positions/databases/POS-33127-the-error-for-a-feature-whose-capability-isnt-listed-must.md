@@ -11,3 +11,4 @@ Every such error. The one exception is an index that is to place `NULL` values f
 # Presented in
 
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
+* [Queries](../../../design/subjects/queries.md)

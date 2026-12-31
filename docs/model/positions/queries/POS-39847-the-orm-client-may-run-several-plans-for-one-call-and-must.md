@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client may run several plans for one call, and must coordinate them so that the call has its result."
+x-follows-from: [POS-90169]
 ---
 
 # Scope

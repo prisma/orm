@@ -9,4 +9,5 @@ The ORM client on SQL databases
 
 # Presented in
 
+* [Queries](../../../design/subjects/queries.md)
 * [The ORM client](../../../design/subjects/queries/orm-client.md)

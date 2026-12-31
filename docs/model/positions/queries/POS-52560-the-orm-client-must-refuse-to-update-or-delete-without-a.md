@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client must refuse to update or delete without a filter."
+x-serves: [PRI-245748]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ Every update and delete on a collection in the ORM client. On SQL databases, one
 
 # Presented in
 
+* [Queries](../../../design/subjects/queries.md)
 * [The ORM client](../../../design/subjects/queries/orm-client.md)

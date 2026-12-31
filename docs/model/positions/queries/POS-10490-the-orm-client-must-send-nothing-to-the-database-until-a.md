@@ -1,6 +1,8 @@
 ---
 type: Position
 description: "The ORM client must send nothing to the database until a terminal method is called."
+x-follows-from: [POS-89530]
+x-serves: [PRI-318604]
 ---
 
 # Scope

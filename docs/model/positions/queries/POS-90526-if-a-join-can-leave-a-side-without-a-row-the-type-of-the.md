@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a join can leave a side without a row, the type of the result must let every column of this side be `null`, also one that is never `NULL` in its table."
+x-follows-from: [POS-75071]
 ---
 
 # Scope

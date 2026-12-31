@@ -2,6 +2,7 @@
 type: Position
 description: "The adapter must write the statement that the database receives, and what builds the plan must leave this to the adapter."
 x-serves: [PRI-831913]
+x-follows-from: [POS-90169]
 ---
 
 # Scope

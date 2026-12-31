@@ -11,3 +11,4 @@ Every feature that is a capability. If the contract doesn't list it, the ORM cli
 
 * [Databases](../../../design/subjects/databases.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
+* [Queries](../../../design/subjects/queries.md)

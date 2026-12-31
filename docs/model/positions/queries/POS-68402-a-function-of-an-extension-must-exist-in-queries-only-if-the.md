@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A function of an extension must exist in queries only if the team has added the extension to the client."
+x-serves: [PRI-913578]
 ---
 
 # Scope

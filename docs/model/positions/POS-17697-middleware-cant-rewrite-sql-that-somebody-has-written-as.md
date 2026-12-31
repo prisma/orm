@@ -10,4 +10,5 @@ Raw SQL statements, and pieces of raw SQL in a query. A query of the query build
 
 # Presented in
 
+* [Queries](../../design/subjects/queries.md)
 * [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

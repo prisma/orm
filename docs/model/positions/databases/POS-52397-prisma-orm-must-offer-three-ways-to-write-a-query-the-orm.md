@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Prisma ORM must offer three ways to write a query: the ORM client, the query builder and a raw query that the user writes out."
+x-serves: [PRI-759160]
 ---
 
 # Scope

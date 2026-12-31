@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The plan must record which function of an extension is called with what, so that middleware sees it without reading SQL."
+x-follows-from: [POS-26979]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A query in the query builder may contain a piece of raw SQL, whose author says which type it returns."
+x-serves: [PRI-759160]
 ---
 
 # Scope

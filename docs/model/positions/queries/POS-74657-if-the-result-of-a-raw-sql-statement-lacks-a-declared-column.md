@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the result of a raw SQL statement lacks a declared column, Prisma ORM must report an error."
+x-follows-from: [POS-23014]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client and the query builder must not decide for themselves how a certain database is to be treated."
+x-follows-from: [POS-25954]
 ---
 
 # Scope

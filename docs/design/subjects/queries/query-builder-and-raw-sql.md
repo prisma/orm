@@ -100,7 +100,7 @@ A lock never gets lost silently.[^POS-42428] An adapter writes it or refuses it,
 
 A raw statement isn't finished until you have said what it returns.[^POS-23014] `returnsRow` declares the columns, and `affectedCount` says that only the number of changed rows is wanted.[^POS-23014] This is all that Prisma ORM knows about the result:
 
-[^POS-23014]: **POS-23014.** The author of a raw SQL statement must declare what it returns: with `returnsRow` the columns, or with `affectedCount` that only the number of changed rows is wanted. *Scope:* Every raw statement with `db.raw.sql`. It isn't finished before. *Explained in:* [Queries](../queries.md#raw-sql-is-for-statements-that-are-clearest-in-sql)
+[^POS-23014]: **POS-23014.** The author of a raw SQL statement must declare what it returns: with `returnsRow` the columns, or with `affectedCount` that only the number of changed rows is wanted. *Scope:* Every raw statement with `db.raw.sql`. It isn't finished before. *Explained in:* [Queries: Raw SQL is for statements that are clearest in SQL](../queries.md#raw-sql-is-for-statements-that-are-clearest-in-sql), [Queries: For a single query, you can use the builder or SQL instead](../queries.md#for-a-single-query-you-can-use-the-builder-or-sql-instead)
 
 - **If a declared column is missing, that is an error,** because you have to see that the two don't match.[^POS-74657]
 - **A column that wasn't declared is dropped.**[^POS-30422] So you can add one to a `SELECT` without breaking the code that uses the rest.

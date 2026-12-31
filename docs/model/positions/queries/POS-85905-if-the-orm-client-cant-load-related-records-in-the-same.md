@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the ORM client can't load related records in the same statement, it must load each relation with a query of its own, for all parents together."
+x-follows-from: [POS-50893]
 ---
 
 # Scope

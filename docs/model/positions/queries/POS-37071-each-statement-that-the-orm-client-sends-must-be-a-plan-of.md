@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Each statement that the ORM client sends must be a plan of its own, so that middleware sees every one."
+x-follows-from: [POS-23945, POS-90169]
 ---
 
 # Scope

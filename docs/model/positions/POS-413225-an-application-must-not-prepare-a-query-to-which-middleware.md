@@ -10,4 +10,5 @@ SQL databases. The condition would stay as it was when the query was prepared, s
 
 # Presented in
 
+* [Queries](../../design/subjects/queries.md)
 * [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)
