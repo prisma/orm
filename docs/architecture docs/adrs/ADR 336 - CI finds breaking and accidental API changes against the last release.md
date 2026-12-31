@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "CI finds breaking and accidental API changes against the last release"
-description: "CI compares each pull request with the last release: it compiles type tests and that release's example apps against the build. A break fails unless it is recorded with a reason, which names what permits it: the record itself permits nothing. Only an export whose own name begins with `ea_`, `preview_` or `rc_` may break, with two exceptions. Each package commits a list of its API, `api.txt`. A pull request has to name and justify each change to it."
+description: "CI compares each pull request with the last release: it compiles type tests and that release's example apps against the build. A break fails unless it is recorded with a reason. The record permits nothing: the reason names what does, and reviewers check it. Only an export whose own name begins with `ea_`, `preview_` or `rc_` may break, with two exceptions. Each package commits a list of its API, `api.txt`. A pull request has to name and justify each change to it."
 x-belongs-to: "/oss/versioning.md"
 x-concerns:
   - "/design/policies/governance.md"
@@ -68,7 +68,7 @@ CI checks every pull request for changes that would break code written against t
 Four rules complete the decision:
 
 - **The last release** is the newest release tag at or below the version in the root `package.json` of the branch the pull request merges into. Development builds do not count, and the registry's `latest` tag is not consulted. Each package is compared with its version at the release's tag, read from its `package.json` there. From release 8.0 that version can differ from the root version: it shows the package's maturity level, as in `8.0.1-ea.0`. Before it publishes a release, and on every dry run of one, the publish workflow refuses if the committed versions differ from the ones it is about to publish, so the version at a release's tag is the version on the registry. A manual publish under any other registry tag, such as `beta`, skips that check. When no tag for its version exists yet, it creates one, which the job reads like any other. The release procedures never publish that way, and they say never to publish under `beta` while a release has no tag.
-- **A break fails unless it is recorded,** in a file beside the package, with a reason that names what permits it. The record lets the break pass CI and doesn't permit it. For what is Generally Available, [What has to keep working](../../oss/versioning.md#what-has-to-keep-working) says which breaks are permitted. The record stops applying when the export changes again.
+- **A break fails unless it is recorded,** with a reason, in a file beside the package. The record lets the break pass CI and doesn't permit it. The reason names what does, and reviewers check that. For what is Generally Available, [What has to keep working](../../oss/versioning.md#what-has-to-keep-working) says which breaks are permitted. The record stops applying when the export changes again.
 - **An API whose name carries a maturity level may break.** A break in an export named `ea_…`, `preview_…` or `rc_…` is listed and never fails, with two exceptions described under [Names that carry a level](#names-that-carry-a-level).
 - **A check that could not compare fails.** A registry that cannot be reached, or a package that cannot be read, must not look like a pass.
 
@@ -251,7 +251,7 @@ Reviewers, people and agents, then judge what CI cannot: whether a recorded brea
 
 ## Consequences
 
-- Where the checks are required, a break cannot merge unless someone records what permits it, and a new export cannot merge unless the description names it.
+- Where the checks are required, a break cannot merge unless someone records it with a reason, and a new export cannot merge unless the description names it.
 - The release notes must name each record of kind `break`. No check enforces that.
 - Some reported breaks are permitted by the policy, and someone has to record them as `allowed`.
 - Some changed lines in an `api.txt` are not API changes, and the description must still name their package.
