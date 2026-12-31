@@ -1,7 +1,7 @@
 import { type ControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import { defineContract, field, model, rel, valueObject } from '../src/contract-builder';
-import type { AnyModelBuilder } from '../src/contract-dsl';
+import type { AnyFieldBuilder, AnyModelBuilder } from '../src/contract-dsl';
 import { mongoFamilyPack, mongoTargetPack, type } from './mongo-test-packs';
 
 const scaffold = { family: mongoFamilyPack, target: mongoTargetPack } as const;
@@ -65,7 +65,7 @@ describe('documentShapes in a built contract', () => {
     interface Names {
       readonly model?: string;
       readonly embedded?: string;
-      readonly title?: typeof text;
+      readonly title?: AnyFieldBuilder;
     }
 
     function hash({ model: Post = 'Post', embedded = 'Author', title = text }: Names = {}) {
@@ -96,9 +96,9 @@ describe('documentShapes in a built contract', () => {
 
     it.each<[string, Names]>([
       ['stored name', { title: text.mongo({ field: 't' }) }],
-      ['type', { title: field.scalar(type.Int32()) as never }],
-      ['nullability', { title: text.optional() as never }],
-      ['list setting', { title: text.many() as never }],
+      ['type', { title: field.scalar(type.Int32()) }],
+      ['nullability', { title: text.optional() }],
+      ['list setting', { title: text.many() }],
     ])('changes with the %s of a field', (_label, names) => {
       expect(hash(names)).not.toBe(hash());
     });

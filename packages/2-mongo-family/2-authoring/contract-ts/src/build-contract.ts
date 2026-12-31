@@ -4,14 +4,15 @@ import type { CodecLookupWithDescriptors, TypeLookups } from '@internal/framewor
 import { assembleGeneratorFunctions } from '@internal/framework-components/components';
 import {
   buildMongoStorage,
-  collectionDocumentShapesOf,
   deriveCollectionValidators,
+  fieldBsonTypeRefusalOf,
   type MongoContract,
   type MongoContractRefusal,
   mongoContractRefusalsOf,
   mongoValueSetsOf,
   storedValueObjectsOf,
 } from '@internal/mongo-contract';
+import { documentShapesWithUnmappedFieldsOf } from '@internal/mongo-contract/stored-names';
 import { assertDefined } from '@internal/utils/assertions';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -117,13 +118,25 @@ export function buildMongoContractFromDefinition(
     ),
     defaultControlPolicy: definition.defaultControlPolicy,
   };
+  const unmappedFieldRefusals = Object.entries(unmappedFields).flatMap(([name, fields]) =>
+    Object.entries(fields).flatMap(([fieldName, { type }]): MongoContractRefusal[] => {
+      if (type.kind !== 'scalar') return [];
+      const { codecId } = type;
+      const refusal = fieldBsonTypeRefusalOf(codecId, lookups);
+      return refusal === undefined
+        ? []
+        : [{ kind: 'fieldBsonType', owner: { kind: 'model', name }, fieldName, codecId, refusal }];
+    }),
+  );
   const validatorRefusals = mongoContractRefusalsOf({
     models: builtModels,
     valueObjects: builtValueObjects,
     enums: builtEnums,
     lookups,
     controlPolicies,
-  }).filter((refusal) => definition.writesCollectionValidators || !isAboutEnumListing(refusal));
+  })
+    .filter((refusal) => definition.writesCollectionValidators || !isAboutEnumListing(refusal))
+    .concat(unmappedFieldRefusals);
   if (validatorRefusals.length > 0) {
     return notOk({
       refusals: validatorRefusals.map((refusal) => ({
@@ -157,7 +170,11 @@ export function buildMongoContractFromDefinition(
     );
     return descriptor.dataType;
   };
-  const documentShapes = collectionDocumentShapesOf(builtModels, dataTypeOf, unmappedFields);
+  const documentShapes = documentShapesWithUnmappedFieldsOf(
+    builtModels,
+    dataTypeOf,
+    unmappedFields,
+  );
   const storage = buildMongoStorage({
     namespaceId,
     collections: Object.fromEntries(

@@ -427,6 +427,15 @@ describe('normalizeMongoDocumentShapes', () => {
     expect(normalizeMongoDocumentShapes(documents)).toStrictEqual(documents);
   });
 
+  it.each([[null, 'text', { fields: null }], 'text', null].map((value) => ({ value })))(
+    'keeps a list that a reader refuses as it is, so that its hash can be compared: $value',
+    ({ value }) => {
+      expect(normalizeMongoStorage(storageWith({ documentShapes: value }))).toEqual(
+        storageWith({ documentShapes: value }),
+      );
+    },
+  );
+
   it('keeps the order of entries, and entries that are equal', () => {
     const entry = (name: string, field: unknown) => ({ fields: { [name]: field } });
 

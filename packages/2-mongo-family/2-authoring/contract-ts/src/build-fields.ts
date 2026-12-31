@@ -1,5 +1,6 @@
 import type { TypeLookups } from '@internal/framework-components/codec';
 import { codecTypeParamsProblem } from '@internal/mongo-contract/data-type';
+import { unmappedFieldsOf } from './build-models';
 import {
   type BuildRefusal,
   type BuildWarning,
@@ -30,7 +31,7 @@ function checkField(
 }
 
 /**
- * Checks each field of the models and value objects on its own: its enum is declared, and its data type accepts its type parameters.
+ * Checks each field of the models and value objects on its own, those that a model does not map included: its enum is declared, and its data type accepts its type parameters.
  */
 export function checkFields(input: {
   readonly models: readonly ModelNode[];
@@ -43,6 +44,13 @@ export function checkFields(input: {
   for (const model of input.models) {
     for (const field of model.fields) {
       checkField(field, modelFieldKey(model.modelName, field.fieldName), input);
+    }
+    for (const { storedName, ...field } of unmappedFieldsOf(model)) {
+      checkField(
+        { ...field, fieldName: storedName },
+        modelFieldKey(model.modelName, storedName),
+        input,
+      );
     }
   }
   for (const valueObject of input.valueObjects ?? []) {

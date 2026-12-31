@@ -97,10 +97,8 @@ function normalDocumentShape(shape: JsonRecord): JsonRecord {
 /**
  * The normal form of the shapes of the documents a collection holds: `many: false` and an empty `typeParams` are left out at every depth. The entries keep their order and are never merged, because entry n belongs to the collection's nth root model by name (ADR 360).
  */
-export function normalizeMongoDocumentShapes(
-  documentShapes: readonly JsonRecord[],
-): readonly JsonRecord[] {
-  return documentShapes.map(normalDocumentShape);
+export function normalizeMongoDocumentShapes(documentShapes: unknown): unknown {
+  return mapList(documentShapes, normalDocumentShape);
 }
 
 const normalCollation = (collation: JsonRecord): JsonRecord =>
@@ -148,11 +146,10 @@ function normalOptions(options: JsonRecord): JsonRecord {
 
 function normalCollection(collection: JsonRecord): JsonRecord {
   const kept = without(collection, (key, value) => key === 'indexes' && isEmptyList(value));
-  const documentShapes: unknown = kept['documentShapes'];
   return {
     ...kept,
-    ...(Array.isArray(documentShapes)
-      ? { documentShapes: normalizeMongoDocumentShapes(documentShapes) }
+    ...(kept['documentShapes'] !== undefined
+      ? { documentShapes: normalizeMongoDocumentShapes(kept['documentShapes']) }
       : {}),
     ...(kept['indexes'] !== undefined ? { indexes: mapList(kept['indexes'], normalIndex) } : {}),
     ...(isPlainRecord(kept['validator']) ? { validator: normalValidator(kept['validator']) } : {}),

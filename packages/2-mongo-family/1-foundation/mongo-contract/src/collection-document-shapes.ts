@@ -197,12 +197,12 @@ function documentShapeOf(
 }
 
 /**
- * The shapes of the documents each collection holds, keyed by collection name, as storage records them: one entry for each root model, in the order of the models' names, also when two are equal, whatever the collection's control policy. The order is part of the contract, because no name is written: it shows a change of one model that another model hides (ADR 360). A collection that stores no root model is absent. A field in `unmappedFields` is recorded like any other, unless the model maps the same stored name.
+ * The shapes of the documents each collection holds, like `collectionDocumentShapesOf`, with the stored fields in `unmappedFields`, unless the model maps the same stored name. It does not check whether a model may have them: the contract builder does.
  */
-export function collectionDocumentShapesOf(
+export function documentShapesWithUnmappedFieldsOf(
   models: DocumentModels,
   dataTypeOf: DataTypeOfCodec,
-  unmappedFields: UnmappedStoredFields = {},
+  unmappedFields: UnmappedStoredFields,
 ): Readonly<Record<string, readonly MongoDocumentShape[]>> {
   return Object.fromEntries(
     Object.entries(collectionRootModelsOf(models)).map(([collection, modelNames]) => [
@@ -214,4 +214,14 @@ export function collectionDocumentShapesOf(
       ),
     ]),
   );
+}
+
+/**
+ * The shapes of the documents each collection holds, keyed by collection name, as storage records them: one entry for each root model, in the order of the models' names, also when two are equal, whatever the collection's control policy. The order is part of the contract, because no name is written: it shows a change of one model that another model hides (ADR 360). A collection that stores no root model is absent.
+ */
+export function collectionDocumentShapesOf(
+  models: DocumentModels,
+  dataTypeOf: DataTypeOfCodec,
+): Readonly<Record<string, readonly MongoDocumentShape[]>> {
+  return documentShapesWithUnmappedFieldsOf(models, dataTypeOf, {});
 }

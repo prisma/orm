@@ -1929,7 +1929,7 @@ function storedNamesRenamedInto(
  * name a rename gives to another of its fields, in a collection
  * the plan keeps: removing it is data loss, carried out by unsetting it from the documents that
  * hold it, in a collection whose control policy is `managed`. A variant's field is unset only from that variant's documents, by the discriminator value they hold once the plan's replacements ran, unless its destination
- * base now stores it. A base field is unset from the documents of every variant that does not now
+ * base now stores it, or the variant is now a root model whose documents still hold the field unmapped. A base field is unset from the documents of every variant that does not now
  * store it itself.
  */
 export function planFieldRemovals(input: FieldRemovalInput): readonly FieldRemoval[] {
@@ -1960,7 +1960,10 @@ export function planFieldRemovals(input: FieldRemovalInput): readonly FieldRemov
         return ofVariant ?? { filter: undefined, discriminatorFilter: undefined };
       }
       if (ofVariant !== undefined) {
-        return storedFieldsOf(input.contract, destination).has(storedName) ? undefined : ofVariant;
+        const stillStored =
+          storedFieldsOf(input.contract, destination).has(storedName) ||
+          unmappedNamesOf(input.contract, destination).has(storedName);
+        return stillStored ? undefined : ofVariant;
       }
       return rootDocumentsLosing(input.contract, destination, storedName);
     };

@@ -116,11 +116,11 @@ export type BuildRefusal = NonExhaustive<
       readonly collection: string;
       readonly otherModel: string;
     }
-  /** A stored field that its model does not map, named by its stored name. `notRootModel`: its model is a variant, is embedded or has no collection. `writesValidators`: the collection's closed validator would refuse the documents that hold it. */
+  /** A stored field that its model does not map, named by its stored name. `notRootModel`: its model is a variant, is embedded or has no collection. `hasVariants`: a plan compares a variant only with its own fields, so it could move the values of the unmapped field. `writesValidators`: the collection's closed validator would refuse the documents that hold it. */
   | {
       readonly kind: 'unmappedFieldUnsupported';
       readonly key: FieldKey;
-      readonly problem: NonExhaustive<'notRootModel' | 'writesValidators'>;
+      readonly problem: NonExhaustive<'notRootModel' | 'hasVariants' | 'writesValidators'>;
     }
   | {
       readonly kind: 'relationLocalFieldUnknown';

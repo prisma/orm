@@ -52,7 +52,7 @@ In a Prisma schema:
 
 Then run `contract emit`. Before you run `db update` or `db migrate`, follow [the rule for unique indexes](#before-anything-drops-or-rebuilds-a-unique-index) below.
 
-**Without migrations,** run `db update`. It creates the index, or leaves one alone that somebody created by hand with the `simple` collation. If it refuses because the collection has a default collation that the contract does not set, create the index by hand as the contract has it, unless it exists, and run `db sign`. `db sign` records the new contract, and only when the database matches it.
+**Without migrations,** run `db update` if the project has changed the database only with `db init` or `db update` so far; otherwise see step 3 of `mongo-document-shapes`. `db update` creates the index, or leaves one alone that somebody created by hand with the `simple` collation. If it refuses because the collection has a default collation that the contract does not set, create the index by hand as the contract has it, unless it exists, and run `db sign`. `db sign` records the new contract, and only when the database matches it.
 
 **With migrations,** first run `migration status --db <url>` for every database of the application. The migration that creates the index is either pending in all of them or applied in some.
 
@@ -152,7 +152,7 @@ If Prisma does not manage the collection (its control policy is not `managed`), 
 
 1. Name the collation on the index: `collation: { locale: 'simple' }` in the index options in TypeScript, `collationLocale: "simple"` in a Prisma schema.
 2. Run `contract emit`.
-3. Without migrations, run `db update` on each database, and stop here. Where the index is `simple`, it leaves the index alone and records the new contract. If it refuses because the contract does not set the collection's default collation, first make sure that the index is `simple` in that database, replacing it by hand where it is not, and then run `db sign`.
+3. Without migrations, run `db update` on each database, and stop here, if the project has changed the database only with `db init` or `db update` so far; otherwise see step 3 of `mongo-document-shapes`. Where the index is `simple`, `db update` leaves the index alone and records the new contract. If it refuses because the contract does not set the collection's default collation, first make sure that the index is `simple` in that database, replacing it by hand where it is not, and then run `db sign`.
 4. With migrations, run `migration plan`. Leave the `dropIndex` and `createIndex` it may write.
 5. Run `db migrate` on each database. Where it stops with `MIGRATION.PRECHECK_FAILED` at the drop of this index, drop the index by hand, for example `db.people.dropIndex('email_1')`, and run `db migrate` again at once: it creates the index. Do not drop the index where `db migrate` does not stop at it, because then nothing creates it again.
 

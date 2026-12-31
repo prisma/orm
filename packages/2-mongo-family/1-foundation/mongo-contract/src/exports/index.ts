@@ -12,7 +12,6 @@ export type {
   MongoDocumentShape,
   MongoDocumentVariant,
   MongoEmbeddedDocumentType,
-  UnmappedStoredFields,
 } from '../collection-document-shapes';
 export { collectionDocumentShapesOf } from '../collection-document-shapes';
 export { collectionRootModelsOf } from '../collection-root-models';
