@@ -18,8 +18,9 @@ The code of Prisma ORM is in the folder `packages/`, which has one folder each f
 
 ## Code never imports from folders with a higher number
 
-Code may import from the folders beside its own that have a lower number, if the planes of the two allow it, and with one exception, the drivers. It never imports from one with a higher number:[^POS-76249]
+Code may import from the folders beside its own that have a lower number, if the planes of the two allow it, and with one exception, the drivers.[^POS-54921] It never imports from one with a higher number:[^POS-76249]
 
+[^POS-54921]: **POS-54921.** A driver must not import the target descriptor or the adapter, and the adapter may import the target descriptor. *Scope:* Every database in `packages/3-targets`.
 [^POS-76249]: **POS-76249.** The numbers of the folders must show the order: code imports from a folder with a lower number, and not from one with a higher number. *Scope:* Folders that stand in the same folder, if the planes of the two allow it. Extensions may import from targets although both have the number 3.
 
 ```text
@@ -38,7 +39,7 @@ packages/
 
 The folders with the repository's own tools are left out here.
 
-Only folders with the same parent are compared. So `4-lanes` in the SQL family says nothing about `2-adapter` of PostgreSQL. The two families have the same number, because neither may import from the other.[^POS-46731] Extensions may import from targets although both have the number 3. A [driver](#all-packages-for-one-database-are-in-one-folder) imports nothing from the lower folders of its database.[^POS-10044]
+Only folders with the same parent are compared.[^POS-76249] So `4-lanes` in the SQL family says nothing about `2-adapter` of PostgreSQL. The two families have the same number, because neither may import from the other.[^POS-46731] Extensions may import from targets although both have the number 3. A [driver](#all-packages-for-one-database-are-in-one-folder) imports nothing from the lower folders of its database.[^POS-10044] [^POS-54921]
 
 [^POS-46731]: **POS-46731.** A family may import only from the framework, and never from another family, a target or an extension. *Scope:* Every family, so that a change for the one can't break the other.
 [^POS-10044]: **POS-10044.** Targets may import only from the framework, the families and their own domain, and extensions from every domain. *Scope:* Every target and every extension. Within the targets domain, a package may import the code that several targets share, and packages of its own database with a lower number. In Prisma's repository, only MariaDB's packages may import those of another database, MySQL. A target from somebody else may build on another target of its family. The facades of SQL databases also contain the ORM client, which belongs to the extensions domain.
@@ -73,14 +74,16 @@ The framework has no layer for running queries.[^POS-89743] Its part of this is 
 
 [^POS-89743]: **POS-89743.** The framework must have no layer for running queries, but only an abstract base, which the runtime of each family extends directly. *Scope:* The runtime of every family. The base is in the layer `core`.
 
-The commands contain no code for a family. The config supplies the family, and the commands call the functions that it offers[^POS-11368] ([ADR 150](../../../architecture%20docs/adrs/ADR%20150%20-%20Family-Agnostic%20CLI%20and%20Pack%20Entry%20Points.md)). Only two lists in the framework name databases or their packages: the one from which `prisma orm init` offers a choice, and the one with the version of each package in a release. They have the names under which the packages are published, so the check of imports doesn't refuse them.
+The commands contain no code for a family. The config supplies the family, and the commands call the functions that it offers[^POS-11368] ([ADR 150](../../../architecture%20docs/adrs/ADR%20150%20-%20Family-Agnostic%20CLI%20and%20Pack%20Entry%20Points.md)). Only two lists in the framework name databases or their packages: the one from which `prisma orm init` offers a choice, and the one with the version of each package in a release.[^POS-19607] They have the names under which the packages are published, so the check of imports doesn't refuse them.
 
 [^POS-11368]: **POS-11368.** The commands must contain no code for a family or a database, and call what the packages in the config bring. *Scope:* Every command. So their code imports nothing from a family, a target or the runtime. `orm init`, which runs before there is a config, calls the facade that the user has named. Only two lists name databases or their packages: the one from which `orm init` offers a choice, and the one with the version of each package in a release. *Explained in:* [Command line](../command-line.md#the-commands-contain-no-code-for-a-particular-database), [Writing a command](../command-line/writing-a-command.md#a-command-contains-no-code-for-a-particular-database)
+[^POS-19607]: **POS-19607.** The framework must know no database and no query language. *Scope:* All code of the framework, in `packages/1-framework`, which serves every database. Only two lists there name databases or their packages: the one from which `orm init` offers a choice, and the one with the version of each package in a release. The parser for the Prisma Schema Language is there, too, because all families share it (POS-65754). *Explained in:* [Glossary](../../glossary.md#framework-component), [Principles](../../principles.md#thin-core-fat-targets-what-can-be-built-outside-the-core-isnt-built-into-it), [Databases](../databases.md#the-sql-databases-share-one-family-and-mongodb-has-its-own)
 
 ## A family has layers for contracts, plans and running queries
 
-The SQL family and the MongoDB family are divided in a similar way, but a layer of one needn't have a counterpart in the other. A *plan* in this table is the description of a query from which it is run:[^POS-95105]
+The SQL family and the MongoDB family are divided in a similar way[^POS-23707], but a layer of one needn't have a counterpart in the other. A *plan* in this table is the description of a query from which it is run:[^POS-95105]
 
+[^POS-23707]: **POS-23707.** The layers of the SQL family must be, from the innermost to the outermost: `core`, `authoring`, `tooling`, `lanes`, `runtime` and `family`. *Scope:* The SQL family. The framework and the MongoDB family have layers of their own.
 [^POS-95105]: **POS-95105.** A layer of one family needn't have a counterpart in another. *Scope:* Every family.
 
 | What the code is responsible for | Layer in SQL | Layer in MongoDB |
@@ -92,10 +95,11 @@ The SQL family and the MongoDB family are divided in a similar way, but a layer 
 | The ways to write a query | `lanes` | `query-builders` |
 | The interfaces and commands by which a plan gets to the database | none | `transport` |
 | How plans are run | `runtime` | `runtime` |
-| The family's descriptor, for the commands | `family` | `family` |
+| The family's descriptor, for the commands[^POS-78168] | `family` | `family` |
 
 [^POS-78725]
 
+[^POS-78168]: **POS-78168.** In the SQL family, `core` must say what a contract and a schema look like, `authoring` turn models into a contract, `tooling` supply what `contract.d.ts` contains, `lanes` turn queries into plans, `runtime` run plans, and `family` have the descriptor for the commands. *Scope:* All code in `packages/2-sql-family`. The ORM client is an extension above the family.
 [^POS-78725]: **POS-78725.** In the MongoDB family, `foundation` must say what a contract looks like, `authoring` turn models into one, `tooling` supply what `contract.d.ts` contains, `query` have the form of a plan, `query-builders` the ways to write a query, `transport` the interfaces and commands to the database, `runtime` run plans, and `family` have the descriptor. *Scope:* All code in `packages/2-mongo-family`.
 
 Each layer belongs to one plane, except `family`, which has a part for each of the three:
@@ -104,7 +108,11 @@ Each layer belongs to one plane, except `family`, which has a part for each of t
 | --- | --- | --- |
 | Shared plane | `core` | `foundation`, `authoring`, `query`, `transport` |
 | Control plane | `authoring`, `tooling` | `tooling` |
-| Execution plane | `lanes`, `runtime` | `query-builders`, `runtime` |[^POS-76037][^POS-39341][^POS-81582]
+| Execution plane | `lanes`, `runtime` | `query-builders`, `runtime`[^POS-76037][^POS-39341][^POS-81582] |
+
+[^POS-76037]: **POS-76037.** The layer of a family that says what a contract looks like must belong to the shared plane. *Scope:* `core` in the SQL family, and `foundation` in the MongoDB family.
+[^POS-39341]: **POS-39341.** In the MongoDB family, `query-builders` must belong to the execution plane, and `transport` to the shared plane. *Scope:* The MongoDB family.
+[^POS-81582]: **POS-81582.** In a family, `tooling` must belong to the control plane, and `runtime` to the execution plane. *Scope:* The SQL family and the MongoDB family. In the SQL family, `authoring` belongs to the control plane as well.
 
 The ORM client for SQL isn't in this table, because it is an extension above the family. The one for MongoDB is in `query-builders`.[^POS-58771]
 
@@ -118,7 +126,10 @@ A family also holds what its adapters and drivers have in common, such as the in
 
 ## All packages for one database are in one folder
 
-The folder of a database has a package for each part of its support. Extensions for a single database are elsewhere. This is the one for PostgreSQL:
+The folder of a database has a package for each part of its support.[^POS-58499] Extensions for a single database are elsewhere.[^POS-90260] This is the one for PostgreSQL:
+
+[^POS-58499]: **POS-58499.** The folders of a database must be numbered alike: `1-target` with the target descriptor, codecs, data types, and the planner and runner for migrations, `2-adapter` with the code that writes statements, `3-driver` with the connections, `4-codec-testkit` with help for testing codecs, and `9-facade` with the package that applications import. *Scope:* Every database in `packages/3-targets`. One that lacks a part leaves out its number. In the folder of MySQL, `1-mysql` and `2-mariadb` each have such a set, and `3-live-tests` has the tests that run on both.
+[^POS-90260]: **POS-90260.** Extensions must stand in `packages/3-extensions`, even if they work with only one database. *Scope:* Every extension in this repository.
 
 | Folder | What is in it | What it imports from this folder |
 | --- | --- | --- |
@@ -129,22 +140,20 @@ The folder of a database has a package for each part of its support. Extensions 
 | `9-facade` | the package that applications import, which puts the others together | all three parts of the target[^POS-66298] |
 
 [^POS-79642]: **POS-79642.** All packages for one database must stand in one folder, and import only those of this folder that have a lower number. *Scope:* Every database in `packages/3-targets`, for the packages of its own database. A driver imports none of the others, although its number is higher. MariaDB's packages stand in the folder of MySQL and import MySQL's. Extensions for a single database stand elsewhere.
-[^POS-54921]: **POS-54921.** A driver must not import the target descriptor or the adapter, and the adapter may import the target descriptor. *Scope:* Every database in `packages/3-targets`.
 [^POS-66298]: **POS-66298.** Of the packages for its database, a facade may import the target descriptor, the adapter and the driver. *Scope:* Every facade, in the folder `9-facade`. It may also import from the framework, from its family and from the code that several targets share, and the facade of a SQL database also the ORM client. MariaDB's may also import MySQL's packages.
 
 The parts are packages of their own so that an application can replace one. Their order prevents circles between packages.[^POS-67725] If you work on one database, you find everything in one folder, and a further database adds one folder.[^POS-12566] A database without such a test kit, such as MongoDB, leaves out the number 4.[^POS-58499]
 
 [^POS-67725]: **POS-67725.** The target descriptor, the adapter and the driver must be separate packages, so that an application can replace one of them. *Scope:* Every target. In npm, they are published together, with an entry point for each. *Explained in:* [What a published package contains](published-packages.md#with-your-own-adapter-you-assemble-the-client-yourself)
 [^POS-12566]: **POS-12566.** A further database must add one folder under `packages/3-targets`. *Scope:* Every database whose support is in this repository. MariaDB, which is built on MySQL, stands in MySQL's folder.
-[^POS-58499]: **POS-58499.** The folders of a database must be numbered alike: `1-target` with the target descriptor, codecs, data types, and the planner and runner for migrations, `2-adapter` with the code that writes statements, `3-driver` with the connections, `4-codec-testkit` with help for testing codecs, and `9-facade` with the package that applications import. *Scope:* Every database in `packages/3-targets`. One that lacks a part leaves out its number. In the folder of MySQL, `1-mysql` and `2-mariadb` each have such a set, and `3-live-tests` has the tests that run on both.
 
-MariaDB's packages build on MySQL's, so both are in one folder, MySQL as `1-mysql` and MariaDB as `2-mariadb`. In all other cases, the packages of one database don't import those of another.[^POS-22410]
+MariaDB's packages build on MySQL's, so both are in one folder, MySQL as `1-mysql` and MariaDB as `2-mariadb`.[^POS-33433] In all other cases, the packages of one database don't import those of another.[^POS-22410]
 
+[^POS-33433]: **POS-33433.** MariaDB's packages must stand in the folder of MySQL, because they are built on MySQL's. *Scope:* MariaDB. In all other cases, each database has a folder of its own.
 [^POS-22410]: **POS-22410.** The packages of one database must not import those of another. *Scope:* Every database in `packages/3-targets`. The exceptions are MariaDB, whose packages import MySQL's, and the package with the tests that run on both.
 
 Extensions are in `3-extensions`, even if they work with only one database, as the one for pgvector does.[^POS-90260] They use the same interfaces as an extension from somebody else, and a place of their own keeps this visible[^POS-99283] ([ADR 278](../../../architecture%20docs/adrs/ADR%20278%20-%20Each%20database%27s%20packages%20live%20in%20one%20folder.md)).
 
-[^POS-90260]: **POS-90260.** Extensions must stand in `packages/3-extensions`, even if they work with only one database. *Scope:* Every extension in this repository.
 [^POS-99283]: **POS-99283.** Prisma's own extensions must use the same interfaces as an extension from somebody else. *Scope:* Every extension in this repository. The one for Supabase also uses names below Generally Available that are kept for Prisma's own extensions.
 
 ## `3-targets/0-shared` has code that targets of any family can use
@@ -168,30 +177,32 @@ Commands import from `/control`, and the application from `/runtime`, so neither
 [^POS-45441]: **POS-45441.** The shared plane must import from neither the control plane nor the execution plane, and both may import from it. *Scope:* All code in the shared plane, such as the types of a contract and the code that validates one. *Explained in:* [Glossary](../../glossary.md#plane)
 [^POS-39075]: **POS-39075.** The entry point `/control` of a target or an extension must contain nothing of the runtime, which runs the application's queries. *Scope:* Every target and extension, so that emitting a contract loads no code of the runtime. What commands need to read or change a database may be there.
 
-Each of these parts has an entry of its own in `architecture.config.json`, the file with the domain, layer and plane of all code. It calls the control plane `migration`, and the execution plane `runtime`. The entries may not overlap.[^POS-35433] If a file had two, the rules of both would apply to it, and allowed imports would be reported as wrong.
+Each of these parts has an entry of its own in `architecture.config.json`, the file with the domain, layer and plane of all code.[^POS-97040] It calls the control plane `migration`, and the execution plane `runtime`.[^POS-29810] The entries may not overlap.[^POS-35433] If a file had two, the rules of both would apply to it, and allowed imports would be reported as wrong.
 
+[^POS-97040]: **POS-97040.** The domain, the layer and the plane of all code must be recorded in `architecture.config.json`. *Scope:* Every source file of an internal package. Examples, integration tests and scripts have no entries.
+[^POS-29810]: **POS-29810.** The plane of code must say whether the code belongs to commands, to the running application, or to both. *Scope:* All code under `packages/`. The control plane has the code for commands, which emit a contract, and plan and run migrations. The execution plane builds and runs queries in the application. The shared plane has what both need. `architecture.config.json` calls the first two `migration` and `runtime`.
 [^POS-35433]: **POS-35433.** Each source file of an internal package must have exactly one entry in `architecture.config.json`. *Scope:* Every internal package. A package that belongs to several planes has an entry for each part, and the entries must not overlap.
 
 The command `pnpm lint:deps` checks these entries in CI. It fails if a source file has none or more than one, so if you add a package, you have to decide where it belongs.[^POS-97040][^POS-35433] It compares the imports within each package with the rules. Between packages, it checks only that the framework names no target package, that no database depends on another, and the numbers of the folders of a database.[^POS-10994] Examples, integration tests and scripts have no entries, and the rules don't apply to them, because they use code from many layers.[^POS-22959]
 
-[^POS-97040]: **POS-97040.** The domain, the layer and the plane of all code must be recorded in `architecture.config.json`. *Scope:* Every source file of an internal package. Examples, integration tests and scripts have no entries.
 [^POS-10994]: **POS-10994.** `pnpm lint:deps` must fail if an import within an internal package breaks the rules for domain, layer and plane, or if a source file has no entry or more than one in `architecture.config.json`. *Scope:* Every internal package, also in CI. Of the rules for imports between internal packages, the command checks only the numbers of the folders of a database, that no database depends on another, and that the framework names no target package. The others hold there without a check. The command has further checks, for example that only facades export names of other packages.
 [^POS-22959]: **POS-22959.** The rules for imports by domain, layer and plane don't apply to examples, integration tests and scripts. *Scope:* Code that uses many layers and isn't part of an internal package. An example still imports only published packages, as an application does.
 
 ## Each language for models has a package that makes the contract
 
-These packages are in the layer `authoring` of each family: `contract-psl` turns a Prisma schema into a contract, and `contract-ts` has the builder for contracts in TypeScript. The parser for the Prisma Schema Language, which both families use, is in the framework.[^POS-16846] The config names the *contract source*, the file with your models, and how it is read. The commands get the contract through the config, and import neither of the two packages.[^POS-12379] So a further language needs no change to the commands. The code that interprets a schema reads no files itself, and returns what it finds wrong as data[^POS-21734] ([ADR 163](../../../architecture%20docs/adrs/ADR%20163%20-%20Provider-invoked%20source%20interpretation%20packages.md)).
+These packages are in the layer `authoring` of each family: `contract-psl` turns a Prisma schema into a contract, and `contract-ts` has the builder for contracts in TypeScript. The parser for the Prisma Schema Language, which both families use, is in the framework.[^POS-16846] The config names the *contract source*, the file with your models, and how it is read.[^TRM-795438] The commands get the contract through the config, and import neither of the two packages.[^POS-12379] So a further language needs no change to the commands. The code that interprets a schema reads no files itself, and returns what it finds wrong as data[^POS-21734] ([ADR 163](../../../architecture%20docs/adrs/ADR%20163%20-%20Provider-invoked%20source%20interpretation%20packages.md)).
 
 [^POS-16846]: **POS-16846.** The code that turns one way of writing models into a contract must stand in a package of its own, in the layer `authoring` of the family. *Scope:* Every way to write a contract, such as the Prisma Schema Language and TypeScript. The parser for the Prisma Schema Language is shared by all families and stands in the framework.
+[^TRM-795438]: **TRM-795438.** **Contract source** A contract source is the file or files in which a team writes its models, in the Prisma Schema Language or in TypeScript. *Explained in:* [Glossary](../../glossary.md#contract-source)
 [^POS-12379]: **POS-12379.** The commands must ask the source that the config names for the contract, and import no package that turns models into one. *Scope:* Contracts in the Prisma Schema Language and in TypeScript, so that a further language needs no change to the commands.
 [^POS-21734]: **POS-21734.** The code that interprets a Prisma schema must read no files itself, and return what it finds wrong as data. *Scope:* The packages that turn a Prisma schema into a contract. Reading the files is up to the contract provider in the config.
 
 ## An internal package for a family or database is named after it
 
-You can tell from most names what a package is for. If it belongs to a family or a database, the name says which one. Otherwise, as in the framework and in `3-targets/0-shared`, it says only what the package contains:[^POS-86621][^POS-17749]
+You can tell from most names what a package is for. If it belongs to a family or a database, the name says which one. Otherwise, as in the framework and in `3-targets/0-shared`, it says only what the package contains:[^POS-35681][^POS-75068]
 
-[^POS-86621]: **POS-86621.** Code must import another package by its name, and never by its folder. *Scope:* All code of Prisma ORM.
-[^POS-17749]: **POS-17749.** If the name of an internal package comes from nested folders, they must be joined by hyphens. *Scope:* Every internal package.
+[^POS-35681]: **POS-35681.** The name of a package of a family should begin with the family. *Scope:* Every internal package of a family, such as `@internal/sql-builder`. The exceptions are `@internal/family-sql` and `@internal/family-mongo`.
+[^POS-75068]: **POS-75068.** The name of a package for a database must have its part and the database. *Scope:* Every internal package in the folder of a database in `packages/3-targets`, such as `@internal/adapter-postgres`. A facade has only the database, as in `@internal/postgres`. The packages in `0-shared` belong to no database, and are named after their content.
 
 - **All internal packages are called `@internal/…`,** apart from the tools of the repository itself, which are `@repo/…`.[^POS-83650]
 - **A package of a family usually begins with the family,** as in `@internal/sql-builder` and `@internal/mongo-orm`.[^POS-35681]
@@ -199,12 +210,13 @@ You can tell from most names what a package is for. If it belongs to a family or
 - **A package that Prisma publishes as an extension is called `@internal/extension-<name>` inside the repository,** and not `ext-<name>`.[^POS-40639] `target`, `adapter` and `driver` are full words, too, and with a single form a search finds all of them ([ADR 153](../../../architecture%20docs/adrs/ADR%20153%20-%20Extension%20Package%20Naming%20Convention.md)).
 
 [^POS-83650]: **POS-83650.** Internal packages must be called `@internal/…`, and the repository's own tools `@repo/…`. *Scope:* Every package that isn't published, except examples, apps and the test packages outside `packages/`, which have a plain name without a scope.
-[^POS-35681]: **POS-35681.** The name of a package of a family should begin with the family. *Scope:* Every internal package of a family, such as `@internal/sql-builder`. The exceptions are `@internal/family-sql` and `@internal/family-mongo`.
-[^POS-75068]: **POS-75068.** The name of a package for a database must have its part and the database. *Scope:* Every internal package in the folder of a database in `packages/3-targets`, such as `@internal/adapter-postgres`. A facade has only the database, as in `@internal/postgres`. The packages in `0-shared` belong to no database, and are named after their content.
 [^POS-40639]: **POS-40639.** The internal package of an extension that Prisma publishes must be called `@internal/extension-<name>`. *Scope:* Every such extension, also those that are published together.
 
-The layer generally doesn't appear in the name, because the folder shows it. If a name comes from nested folders, they are joined by hyphens.
-
-Code imports a package by its name, and never by its folder. The folders are for people and for the check.[^POS-47398]
+The layer generally doesn't appear in the name, because the folder shows it.[^POS-47398] If a name comes from nested folders, they are joined by hyphens.[^POS-17749]
 
 [^POS-47398]: **POS-47398.** The name of an internal package should not contain its layer. *Scope:* Every internal package, because the folder shows the layer.
+[^POS-17749]: **POS-17749.** If the name of an internal package comes from nested folders, they must be joined by hyphens. *Scope:* Every internal package.
+
+Code imports a package by its name, and never by its folder.[^POS-86621] The folders are for people and for the check.
+
+[^POS-86621]: **POS-86621.** Code must import another package by its name, and never by its folder. *Scope:* All code of Prisma ORM.

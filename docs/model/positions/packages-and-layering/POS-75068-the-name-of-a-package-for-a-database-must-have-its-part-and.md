@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The name of a package for a database must have its part and the database."
+x-follows-from: [POS-83650]
 ---
 
 # Scope

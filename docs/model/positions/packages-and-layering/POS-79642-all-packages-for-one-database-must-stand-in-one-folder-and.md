@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "All packages for one database must stand in one folder, and import only those of this folder that have a lower number."
+x-follows-from: [POS-76249]
 ---
 
 # Scope

@@ -13,3 +13,4 @@ All code of the framework, in `packages/1-framework`, which serves every databas
 * [Principles](../../../design/principles.md)
 * [Glossary](../../../design/glossary.md)
 * [Databases](../../../design/subjects/databases.md)
+* [Where the code of Prisma ORM is](../../../design/subjects/packages-and-layering/where-the-code-stands.md)

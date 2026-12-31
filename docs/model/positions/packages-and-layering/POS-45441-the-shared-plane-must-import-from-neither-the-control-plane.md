@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The shared plane must import from neither the control plane nor the execution plane, and both may import from it."
+x-follows-from: [POS-59468]
 ---
 
 # Scope

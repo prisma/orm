@@ -50,7 +50,7 @@ In other ORMs, "schema" often refers to the user-authored model definitions. In 
 
 The file or files in which a team writes its models, in the Prisma Schema Language or in TypeScript.[^POS-11757] [^TRM-795438] A project has a single one, which its config names.[^POS-43377] `contract emit` makes the contract from it.[^POS-37312] See [Data contract](subjects/data-contract.md#contract-emit-makes-the-contract-from-your-models).
 
-[^TRM-795438]: **TRM-795438.** **Contract source** A contract source is the file or files in which a team writes its models, in the Prisma Schema Language or in TypeScript.
+[^TRM-795438]: **TRM-795438.** **Contract source** A contract source is the file or files in which a team writes its models, in the Prisma Schema Language or in TypeScript. *Explained in:* [Where the code of Prisma ORM is](subjects/packages-and-layering/where-the-code-stands.md#each-language-for-models-has-a-package-that-makes-the-contract)
 [^POS-43377]: **POS-43377.** A project must have only one source for its contract, which the config names. *Scope:* Every project. The source can be several files. The other form can be generated from it, but only for reference. *Explained in:* [Data contract](subjects/data-contract.md#contract-emit-makes-the-contract-from-your-models), [Emitting the contract](subjects/data-contract/emitting.md#a-contract-provider-reads-your-models-for-contract-emit)
 
 ### Contract Provider
@@ -311,7 +311,7 @@ The umbrella term for the five kinds of building blocks that make up a Prisma 8 
 
 Framework components are composed into stacks via `create*Stack()` functions. The framework-components package (`@internal/framework-components`) owns the base types and assembly logic that operate on framework components generically, without knowing which family or target they belong to.[^POS-19607]
 
-[^POS-19607]: **POS-19607.** The framework must know no database and no query language. *Scope:* All code of the framework, in `packages/1-framework`, which serves every database. Only two lists there name databases or their packages: the one from which `orm init` offers a choice, and the one with the version of each package in a release. The parser for the Prisma Schema Language is there, too, because all families share it (POS-65754). *Explained in:* [Principles](principles.md#thin-core-fat-targets-what-can-be-built-outside-the-core-isnt-built-into-it), [Databases](subjects/databases.md#the-sql-databases-share-one-family-and-mongodb-has-its-own)
+[^POS-19607]: **POS-19607.** The framework must know no database and no query language. *Scope:* All code of the framework, in `packages/1-framework`, which serves every database. Only two lists there name databases or their packages: the one from which `orm init` offers a choice, and the one with the version of each package in a release. The parser for the Prisma Schema Language is there, too, because all families share it (POS-65754). *Explained in:* [Principles](principles.md#thin-core-fat-targets-what-can-be-built-outside-the-core-isnt-built-into-it), [Databases](subjects/databases.md#the-sql-databases-share-one-family-and-mongodb-has-its-own), [Where the code of Prisma ORM is](subjects/packages-and-layering/where-the-code-stands.md#the-framework-has-four-layers-foundation-core-authoring-and-tooling)
 
 ### Contract IR
 

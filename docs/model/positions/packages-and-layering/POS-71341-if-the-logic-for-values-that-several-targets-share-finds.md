@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the logic for values that several targets share finds something wrong, it must return this as data, and the target must report the error."
+x-follows-from: [POS-75506]
 ---
 
 # Scope
