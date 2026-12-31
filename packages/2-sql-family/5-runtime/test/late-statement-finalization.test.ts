@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { startActivityOn } from '../src/activity-handle';
 import type { SqlMiddleware } from '../src/middleware/sql-middleware';
 import { deferred } from './closed-runtime-stub';
@@ -6,6 +6,7 @@ import {
   createSetup,
   type DriverFailures,
   finalized,
+  names,
   rawPlan,
 } from './transaction-activity-fixtures';
 
@@ -38,21 +39,19 @@ async function hold(failures: DriverFailures = {}) {
 }
 
 describe('a late statement that is sent in a transaction which was opened by hand after it', () => {
-  it.each([
-    { end: 'rollback', outcome: 'rolled-back' },
-    { end: 'commit', outcome: 'committed' },
-  ] as const)(
-    'is finalized with the $end of a transaction on its connection',
-    async ({ end, outcome }) => {
+  it.each(['rollback', 'commit'] as const)(
+    'is finalized unknown when it ends before the %s of a transaction on its connection',
+    async (end) => {
       const { connection, entered, resume, events, contexts } = await hold();
       const written = connection.execute(plan);
       await entered;
       const transaction = await connection.transaction();
       resume();
       await written;
-      expect(finalized(events)).toBe('');
+      expect(finalized(events)).toBe('statement:unknown');
       await transaction[end]();
-      expect(finalized(events)).toBe(`statement:${outcome}, transaction:${outcome}`);
+      const outcome = end === 'commit' ? 'committed' : 'rolled-back';
+      expect(finalized(events)).toBe(`statement:unknown, transaction:${outcome}`);
       expect(contexts).toEqual([{ parent: undefined, inTransaction: false }]);
     },
   );
@@ -117,9 +116,7 @@ describe('a late statement that is sent in a transaction which was opened by han
     await written;
     await call.end({ outcome: 'succeeded' });
     await transaction.rollback();
-    expect(finalized(events)).toBe(
-      'test-call:unknown, statement:rolled-back, transaction:rolled-back',
-    );
+    expect(finalized(events)).toBe('statement:unknown, test-call:unknown, transaction:rolled-back');
   });
 
   it('is finalized unknown when it is sent after a failed COMMIT', async () => {
@@ -149,5 +146,144 @@ describe('a late statement that is sent in a transaction which was opened by han
     heldCommit.resolve();
     await committed;
     expect(finalized(events)).toBe('statement:committed, transaction:committed');
+  });
+
+  it('is finalized with the savepoint while its rows are still being read', async () => {
+    const { connection, entered, resume, events } = await hold();
+    const transaction = await connection.transaction();
+    const rows = transaction.query(plan)[Symbol.asyncIterator]();
+    const first = rows.next();
+    await entered;
+    const savepoint = await transaction.transaction();
+    resume();
+    await first;
+    await savepoint.rollback();
+    expect(finalized(events)).toBe('transaction:rolled-back');
+    await rows.return?.();
+    expect(finalized(events)).toBe('transaction:rolled-back, statement:rolled-back');
+  });
+
+  it('keeps its own outcome when the BEGIN before it is refused', async () => {
+    const begin = deferred();
+    const { connection, entered, resume, events } = await hold({
+      begin: new Error('refused'),
+      beginHeldUntil: begin.promise,
+    });
+    const written = connection.execute(plan);
+    await entered;
+    const beginning = expect(connection.transaction()).rejects.toThrow('refused');
+    await vi.waitFor(() => expect(names(events)).toContain('begin'));
+    begin.resolve();
+    resume();
+    await beginning;
+    await written;
+    expect(finalized(events)).toBe('transaction:rolled-back, statement:committed');
+  });
+
+  it('is finalized with its own transaction when the SAVEPOINT before it is refused', async () => {
+    const opening = deferred();
+    const { connection, entered, resume, events } = await hold({
+      savepoint: new Error('refused'),
+      savepointHeldUntil: opening.promise,
+    });
+    const transaction = await connection.transaction();
+    const written = transaction.execute(plan);
+    await entered;
+    const savepoint = expect(transaction.transaction()).rejects.toThrow('refused');
+    await vi.waitFor(() => expect(names(events)).toContain('SAVEPOINT sp_1'));
+    resume();
+    await written;
+    opening.resolve();
+    await savepoint;
+    await transaction.commit();
+    expect(finalized(events)).toBe(
+      'transaction:rolled-back, statement:committed, transaction:committed',
+    );
+  });
+});
+
+describe('a statement that is refused because its transaction has ended', () => {
+  /** Keeps each statement whose SQL contains `late` back after its parameters were encoded. */
+  const slowIntercept = (resume: Promise<void>): SqlMiddleware => ({
+    name: 'slow intercept',
+    familyId: 'sql',
+    intercept: {
+      async onExecute({ sql }) {
+        if (sql.includes('late')) await resume;
+        return undefined;
+      },
+    },
+  });
+
+  it('does not count against the transaction that runs then', async () => {
+    const resume = deferred();
+    const { runtime, events } = createSetup({ middleware: [slowIntercept(resume.promise)] });
+    const connection = await runtime.connection();
+    const transaction = await connection.transaction();
+    const savepoint = await transaction.transaction();
+    const late = expect(savepoint.execute(rawPlan('insert late'))).rejects.toMatchObject({
+      code: 'RUNTIME.TRANSACTION_CLOSED',
+    });
+    // Longer than the turn for which nothing waits, so that the savepoint ends first.
+    await new Promise((resolve) => setImmediate(resolve));
+    await savepoint.rollback();
+    resume.resolve();
+    await late;
+    await transaction.commit();
+    expect(finalized(events)).toBe(
+      'transaction:rolled-back, statement:rolled-back, transaction:committed',
+    );
+  });
+});
+
+describe('a transaction or savepoint that a middleware opens for each statement', () => {
+  /** Opens one in `beforeEncode` and commits it in `hook`. */
+  const around = (
+    open: () => Promise<{ commit(): Promise<void> }>,
+    hook: 'activityEnded' | 'activityFinalized',
+  ): SqlMiddleware => {
+    const opened = new WeakMap<object, { commit(): Promise<void> }>();
+    return {
+      name: 'around',
+      familyId: 'sql',
+      async beforeEncode(_plan, ctx) {
+        opened.set(ctx, await open());
+      },
+      [hook]: async (_activity: unknown, _result: unknown, ctx: object) => {
+        await opened.get(ctx)?.commit();
+      },
+    };
+  };
+
+  it('finalizes the statement committed when activityEnded commits the transaction', async () => {
+    const { runtime, events } = createSetup({
+      middleware: [around(() => connection.transaction(), 'activityEnded')],
+    });
+    const connection = await runtime.connection();
+    await connection.execute(plan);
+    expect(finalized(events)).toBe('transaction:committed, statement:committed');
+  });
+
+  it('commits the transaction in activityFinalized, although the outcome is unknown then', async () => {
+    const { runtime, events } = createSetup({
+      middleware: [around(() => connection.transaction(), 'activityFinalized')],
+    });
+    const connection = await runtime.connection();
+    await connection.execute(plan);
+    expect(finalized(events)).toBe('statement:unknown, transaction:committed');
+    expect(names(events)).toContain('commit');
+  });
+
+  it('finalizes the statement with the outer transaction when activityEnded releases the savepoint', async () => {
+    const { runtime, events } = createSetup({
+      middleware: [around(() => transaction.transaction(), 'activityEnded')],
+    });
+    const transaction = await (await runtime.connection()).transaction();
+    await transaction.execute(plan);
+    expect(finalized(events)).toBe('');
+    await transaction.commit();
+    expect(finalized(events)).toBe(
+      'statement:committed, transaction:committed, transaction:committed',
+    );
   });
 });

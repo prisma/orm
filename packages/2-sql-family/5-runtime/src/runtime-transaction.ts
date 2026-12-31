@@ -37,6 +37,7 @@ import {
 import type { PreparedExecutionImpl, PreparedStatementImpl } from './prepared/prepared-statement';
 import type { PreparedExecution, PreparedStatement } from './prepared/types';
 import type { ActivityRoute, RuntimeTransaction, RuntimeTransactionOptions } from './sql-runtime';
+import type { RunningTransaction } from './statement-parent';
 import { type StackEntry, TransactionStack } from './transaction-stack';
 import {
   type SettledTransactionTarget,
@@ -56,7 +57,7 @@ export interface OpenTransaction {
   /** Records a statement that a caller has started on this transaction or savepoint. A savepoint that opens in it later waits until the database has answered the statement, unless a middleware hook or codec is still delaying it: see {@link UnansweredStatements.prepareForTransaction}. */
   readonly beginStatement: () => TrackedStatement;
   /** The innermost transaction in which the database runs what the driver gets now. */
-  readonly innermostRunning: () => TransactionRun | undefined;
+  readonly innermostRunning: () => RunningTransaction | undefined;
   readonly transactionBeneath: (parent: ActivityParent) => Promise<RuntimeTransaction>;
 }
 
@@ -151,7 +152,7 @@ abstract class TransactionBase
   protected readonly activity: TransactionRun;
   protected readonly stack: TransactionStack;
   protected readonly entry: StackEntry;
-  protected readonly openTransaction: OpenTransaction;
+  readonly openTransaction: OpenTransaction;
   private readonly route: ActivityRoute;
   private readonly unanswered = new UnansweredStatements();
 
@@ -261,6 +262,7 @@ abstract class TransactionBase
       commitEnding: undefined,
       state: 'open',
       running: false,
+      startFailed: false,
     };
     this.stack.push(entry);
     let activity: TransactionRun;
@@ -286,6 +288,7 @@ abstract class TransactionBase
         return this.driverTx.savepoint(name);
       });
     } catch (error) {
+      entry.startFailed = true;
       this.stack.pop();
       await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
       throw error;
@@ -352,6 +355,7 @@ export class OuterTransaction extends TransactionBase {
       commitEnding: undefined,
       state: 'open',
       running: true,
+      startFailed: false,
     };
     super(runtime, driverTx, activity, new TransactionStack(), entry);
     this.stack.push(entry);
@@ -365,10 +369,6 @@ export class OuterTransaction extends TransactionBase {
       this.timer = setTimeout(() => this.expire(), timeout);
       runtime.onConnectionReleased(connection, () => this.releaseConnection());
     }
-  }
-
-  get innermostRunning(): TransactionRun | undefined {
-    return this.stack.innermostRunning;
   }
 
   get isClosed(): boolean {

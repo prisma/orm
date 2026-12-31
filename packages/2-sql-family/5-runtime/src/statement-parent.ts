@@ -11,8 +11,20 @@ const noParent = blindCast<
   'a statement without a parent has no parent context, and the framework reads the context of a parent only if it is there'
 >({ activity: { kind: 'connection' }, ctx: undefined });
 
+/** A transaction whose `BEGIN` or `SAVEPOINT` the driver has got. */
+export interface RunningTransaction {
+  readonly activity: ActivityParent | undefined;
+  /** Whether the `BEGIN` or `SAVEPOINT` failed, so that the database ran nothing in this transaction. */
+  readonly startFailed: boolean;
+}
+
 /**
- * The parent of one statement on a held connection or a transaction. It passes everything on to the activity beneath which the statement started, if there is one. But if the statement is sent while a transaction runs that was opened after it, it is finalized with the outcome of that transaction, because the database undoes or keeps it with that one.
+ * The parent of one statement on a held connection or a transaction. It passes everything on to the activity beneath which the statement started, if there is one.
+ *
+ * But a middleware hook or a codec can keep the statement back until somebody has opened another transaction there. The database then undoes or keeps the statement with that transaction, so the statement is finalized with its outcome:
+ *
+ * - A statement that started in a transaction is finalized when the later one, a savepoint in it, has its outcome.
+ * - One that started outside any transaction isn't kept waiting. If the later transaction hasn't ended when the statement has, the statement is finalized `unknown`. A middleware may end that transaction only when the statement is finalized.
  */
 export class StatementParent implements ActivityParent {
   readonly activity: ActivityParent['activity'];
@@ -20,8 +32,8 @@ export class StatementParent implements ActivityParent {
   readonly #startedBeneath: ActivityParent | undefined;
   readonly #transactionAtStart: ActivityParent | undefined;
   #child: ActivityChild | undefined;
-  #slotInLaterTransaction: ActivityChildSlot | undefined;
-  #laterTransactionHasEnded = false;
+  #sentIn: RunningTransaction | undefined;
+  #slotInLater: ActivityChildSlot | undefined;
   #finalizedWith: ActivityFinalizedResult | undefined;
 
   constructor(
@@ -41,41 +53,50 @@ export class StatementParent implements ActivityParent {
   adopt(statement: ActivityChild): ActivityChildSlot {
     const child: ActivityChild = {
       finalize: (result) => {
-        this.#finalizedWith = result;
+        this.#finalizedWith ??= result;
         return statement.finalize(result);
       },
     };
     this.#child = child;
     const slot = this.#startedBeneath?.adopt({
       finalize: async (result) => {
-        if (!this.#sentInLaterTransaction) await child.finalize(result);
+        if (!this.#ranInLater) await child.finalize(result);
       },
     });
     return {
-      statementFailed: () => (this.#slotInLaterTransaction ?? slot)?.statementFailed(),
+      statementFailed: () =>
+        (this.#ranInLater ? (this.#slotInLater ?? slot) : slot)?.statementFailed(),
       transactionAcceptsChildren: () => slot?.transactionAcceptsChildren() ?? true,
       ended: async (own) => {
-        if (!this.#sentInLaterTransaction) {
+        await this.#slotInLater?.ended(own);
+        if (!this.#ranInLater) {
           await (slot === undefined ? child.finalize(own) : slot.ended(own));
           return;
         }
-        if (this.#slotInLaterTransaction === undefined)
-          await child.finalize({ outcome: 'unknown' });
-        else await this.#slotInLaterTransaction.ended(own);
+        if (this.#transactionAtStart === undefined || this.#slotInLater === undefined)
+          await child.finalize(this.#finalizedWith ?? { outcome: 'unknown' });
         await slot?.ended(this.#finalizedWith ?? { outcome: 'unknown' });
       },
     };
   }
 
-  /** Call this directly before the driver gets the statement. `running` is the innermost transaction in which the database runs what the driver gets now. */
-  sentIn(running: ActivityParent | undefined): void {
-    if (running === undefined || running === this.#transactionAtStart) return;
-    if (this.#child !== undefined && running.acceptsChildren())
-      this.#slotInLaterTransaction = running.adopt(this.#child);
-    else this.#laterTransactionHasEnded = true;
+  /** Call this directly before the driver gets the statement, and only if it does. `running` is the innermost transaction in which the database runs what the driver gets now. */
+  sentIn(running: RunningTransaction | undefined): void {
+    const later = running?.activity;
+    if (later === undefined || later === this.#transactionAtStart) return;
+    this.#sentIn = running;
+    // After a failed COMMIT or a timeout, the transaction may still run on the database although it takes no more children.
+    if (this.#child === undefined || !later.acceptsChildren()) return;
+    const child = this.#child;
+    this.#slotInLater = later.adopt({
+      finalize: async (result) => {
+        if (this.#ranInLater) await child.finalize(result);
+      },
+    });
   }
 
-  get #sentInLaterTransaction(): boolean {
-    return this.#slotInLaterTransaction !== undefined || this.#laterTransactionHasEnded;
+  /** Whether the database ran the statement in a transaction that was opened after it. */
+  get #ranInLater(): boolean {
+    return this.#sentIn !== undefined && !this.#sentIn.startFailed;
   }
 }

@@ -2,16 +2,18 @@ import type { TransactionActivityRun } from '@internal/framework-components/runt
 import { invariant } from '@internal/utils/assertions';
 import { InterruptionSignal } from './interruption-signal';
 import type { SqlMiddlewareContext } from './middleware/sql-middleware';
+import type { RunningTransaction } from './statement-parent';
 
 export type TransactionState = 'open' | 'commit-failed' | 'committed' | 'rolled-back';
 
-export interface StackEntry {
+export interface StackEntry extends RunningTransaction {
   readonly name: string | undefined;
   activity: TransactionActivityRun<SqlMiddlewareContext> | undefined;
   commitEnding: Promise<void> | undefined;
   state: TransactionState;
   /** Whether the database runs in this transaction what the driver gets now: from the moment when the driver gets the `BEGIN` or `SAVEPOINT` until it gets the end. */
   running: boolean;
+  startFailed: boolean;
 }
 
 export class TransactionStack {
@@ -38,8 +40,8 @@ export class TransactionStack {
   }
 
   /** The innermost transaction in which the database runs what the driver gets now. */
-  get innermostRunning(): StackEntry['activity'] {
-    return this.#entries.filter((entry) => entry.running).at(-1)?.activity;
+  get innermostRunning(): RunningTransaction | undefined {
+    return this.#entries.filter((entry) => entry.running).at(-1);
   }
 
   includes(entry: StackEntry): boolean {

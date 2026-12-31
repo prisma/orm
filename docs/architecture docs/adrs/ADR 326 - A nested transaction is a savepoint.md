@@ -157,7 +157,7 @@ What happens to a late statement depends on what ends the nested transaction:
 
 So a write that isn't awaited can still be undone although its caller was told that it is done: when it is late, and a transaction that is ended by hand is opened after it on the same transaction or connection, and rolled back. A transaction nested in that one can undo it, too, even with a callback, because each level holds back only the statements that were started on it. Awaiting each statement before the next call avoids this.
 
-A late statement that runs inside such a transaction belongs to it from then on: `activityFinalized` tells its outcome when that transaction has decided it, as for a statement that was started there ([ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md)).
+A late statement that runs inside such a transaction belongs to it from then on. `activityFinalized` tells its outcome when that transaction has decided it, or `unknown` if the statement was started outside a transaction and ends first ([ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md)).
 
 A late statement that is sent after the nested transaction also runs in another order than the calls. If the callback updates the row that the late statement stores, it finds no row. A statement whose caller aborts it while it is held back is not sent, and rejects with `RUNTIME.ABORTED` without waiting for the nested transaction.
 
