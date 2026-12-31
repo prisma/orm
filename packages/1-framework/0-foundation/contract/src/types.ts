@@ -8,11 +8,13 @@ export const $: unique symbol = Symbol('__prisma_8_brand__');
 /**
  * A helper type to brand a given type with a unique identifier.
  *
+ * The phantom member is string-keyed, not `$`-keyed: TS cannot name an unexported `unique symbol` in an inferred declaration (TS4058).
+ *
  * @template TKey Text used as the brand key.
  * @template TValue Optional value associated with the brand key. Defaults to `true`.
  */
 export type Brand<TKey extends string | number | symbol, TValue = true> = {
-  [$]: {
+  readonly __prisma_8_brand__: {
     [K in TKey]: TValue;
   };
 };
