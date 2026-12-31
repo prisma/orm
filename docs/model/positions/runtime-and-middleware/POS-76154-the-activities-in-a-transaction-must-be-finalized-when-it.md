@@ -9,4 +9,5 @@ SQL databases. Those in a savepoint that is rolled back are finalized at once. O
 
 # Presented in
 
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

@@ -11,4 +11,5 @@ Every read, also an annotated one
 
 * [Glossary](../../../design/glossary.md)
 * [The extension for Supabase](../../../design/subjects/extensions/supabase.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Middleware must be able to rewrite a prepared query only once, when it is prepared."
+x-follows-from: [POS-74518]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ SQL databases, with the hook `beforeCompile`, because its SQL would change other
 
 # Presented in
 
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Prepared statements](../../../design/subjects/runtime-and-middleware/prepared-statements.md)

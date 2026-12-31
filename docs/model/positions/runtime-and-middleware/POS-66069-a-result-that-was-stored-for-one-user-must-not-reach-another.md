@@ -9,4 +9,5 @@ Every middleware like the cache. On Supabase, all queries for a user run on such
 
 # Presented in
 
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

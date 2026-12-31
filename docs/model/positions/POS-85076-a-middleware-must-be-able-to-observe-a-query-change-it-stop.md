@@ -10,3 +10,4 @@ Every query on every database, with two limits. The query itself can be changed 
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

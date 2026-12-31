@@ -14,4 +14,5 @@ Keys that begin with `conn.`, on SQL databases, when the client is first used. T
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Creating and closing a client](../../../design/subjects/runtime-and-middleware/client.md)

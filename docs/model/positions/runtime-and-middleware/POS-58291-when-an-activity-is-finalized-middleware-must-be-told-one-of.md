@@ -10,4 +10,5 @@ Every activity on every database. The outcome is unknown if the runtime can't te
 # Presented in
 
 * [Glossary](../../../design/glossary.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

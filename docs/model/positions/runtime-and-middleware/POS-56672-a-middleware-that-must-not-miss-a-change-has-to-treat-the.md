@@ -9,4 +9,5 @@ Every middleware that acts on `activityFinalized`, for example one that removes 
 
 # Presented in
 
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

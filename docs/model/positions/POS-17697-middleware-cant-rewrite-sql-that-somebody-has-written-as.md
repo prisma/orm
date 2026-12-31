@@ -1,8 +1,13 @@
 ---
 type: Position
 description: "Middleware can't rewrite SQL that somebody has written as text."
+x-follows-from: [POS-47896]
 ---
 
 # Scope
 
 Raw SQL statements, and pieces of raw SQL in a query. A query of the query builder that is put into a raw statement can be rewritten
+
+# Presented in
+
+* [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

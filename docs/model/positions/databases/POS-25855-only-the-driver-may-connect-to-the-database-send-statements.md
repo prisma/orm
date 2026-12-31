@@ -11,3 +11,4 @@ Every target. An application may give the driver a pool or a client of the datab
 
 * [Glossary](../../../design/glossary.md)
 * [Databases](../../../design/subjects/databases.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)

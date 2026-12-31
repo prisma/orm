@@ -10,3 +10,4 @@ SQL databases. A statement whose rows are still being read at that moment is fin
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

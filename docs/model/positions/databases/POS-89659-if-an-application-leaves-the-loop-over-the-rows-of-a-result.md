@@ -10,3 +10,4 @@ Every driver, if the application leaves the loop, also by an error, or calls `re
 # Presented in
 
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)

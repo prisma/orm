@@ -12,7 +12,7 @@ x-belongs-to: /design/subjects/runtime-and-middleware.md
 
 A *prepared statement* is a query whose SQL is written only once, by `db.prepare`, and which an application then runs again and again with different values.[^POS-74518] It saves work on each run. An ordinary query has its SQL written anew each time, its parameters converted, and the database parses the SQL and plans its work. A prepared statement saves the first of these. It can also save the parsing: most SQL databases can keep a parsed statement under a name for as long as the connection lives. This page speaks of SQL databases ([ADR 210](../../../architecture%20docs/adrs/ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md)).
 
-[^POS-74518]: **POS-74518.** A query that is run many times must need its SQL written only once, if the application prepares it with `db.prepare`. *Scope:* SQL databases. `db.prepare` itself needs no capability. A list as a parameter needs `db.scalarList`, and a read of the ORM client with `include` needs those with which related records are loaded in the same statement. On MongoDB, it is the command that is written only once.
+[^POS-74518]: **POS-74518.** A query that is run many times must need its SQL written only once, if the application prepares it with `db.prepare`. *Scope:* SQL databases. `db.prepare` itself needs no capability. A list as a parameter needs `db.scalarList`, and a read of the ORM client with `include` needs those with which related records are loaded in the same statement. On MongoDB, it is the command that is written only once. *Explained in:* [Runtime and middleware](../runtime-and-middleware.md#a-prepared-statement-keeps-what-middleware-added-when-it-was-prepared)
 
 ## `db.prepare` takes the parameter types and a function for the query
 
@@ -74,11 +74,11 @@ Two calls of `db.prepare` with the same query give two independent statements.[^
 
 An interceptor that rewrites a query changes its SQL. So it can run only when the statement is prepared.[^POS-39440] If it added a condition for the customer of the present request, this condition would stay the same in every later run.
 
-[^POS-39440]: **POS-39440.** Middleware must be able to rewrite a prepared query only once, when it is prepared. *Scope:* SQL databases, with the hook `beforeCompile`, because its SQL would change otherwise. A condition that depends on the present request would stay the same in every later run.
+[^POS-39440]: **POS-39440.** Middleware must be able to rewrite a prepared query only once, when it is prepared. *Scope:* SQL databases, with the hook `beforeCompile`, because its SQL would change otherwise. A condition that depends on the present request would stay the same in every later run. *Explained in:* [Runtime and middleware: A prepared statement keeps what middleware added when it was prepared](../runtime-and-middleware.md#a-prepared-statement-keeps-what-middleware-added-when-it-was-prepared), [Runtime and middleware: Middleware alone can't enforce a rule for every query](../runtime-and-middleware.md#middleware-alone-cant-enforce-a-rule-for-every-query)
 
 All other hooks run each time, as for any other statement: those that change parameters, answer the query or look at its rows, and the events for its beginning and end.[^POS-46533]
 
-[^POS-46533]: **POS-46533.** All hooks of middleware except the one that rewrites a query must run on each run of a prepared statement. *Scope:* Every prepared statement.
+[^POS-46533]: **POS-46533.** All hooks of middleware except the one that rewrites a query must run on each run of a prepared statement. *Scope:* Every prepared statement. *Explained in:* [Runtime and middleware](../runtime-and-middleware.md#a-prepared-statement-keeps-what-middleware-added-when-it-was-prepared)
 
 ## A prepared query has to contain the tenant's condition itself
 
@@ -106,7 +106,7 @@ The database may no longer have a prepared statement, for example after somebody
 
 This differs from a [broken connection](../runtime-and-middleware.md#if-a-connection-breaks-you-decide-whether-to-try-again), after which nothing is sent again: here the database has answered.[^POS-15191] The driver repeats a statement only if it can tell that the first attempt has stored nothing.[^POS-53161] It also doesn't repeat it if its transaction has begun to end, because the second attempt would then run outside of the transaction. How a driver recognizes the case is different for each database.
 
-[^POS-15191]: **POS-15191.** A driver for a SQL database must not send a statement again after its connection has failed or the answer has taken too long: the application gets the error and decides itself whether to retry. *Scope:* Every statement, read or write, inside or outside of a transaction. A driver repeats only a prepared statement that has failed because the database no longer has it or because its plan is out of date, and only if the first attempt can't have stored anything. *Explained in:* [Errors](../errors.md#sqlqueryerror-and-sqlconnectionerror-have-the-same-form-for-every-sql-database)
+[^POS-15191]: **POS-15191.** A driver for a SQL database must not send a statement again after its connection has failed or the answer has taken too long: the application gets the error and decides itself whether to retry. *Scope:* Every statement, read or write, inside or outside of a transaction. A driver repeats only a prepared statement that has failed because the database no longer has it or because its plan is out of date, and only if the first attempt can't have stored anything. *Explained in:* [Errors](../errors.md#sqlqueryerror-and-sqlconnectionerror-have-the-same-form-for-every-sql-database), [Runtime and middleware](../runtime-and-middleware.md#if-a-connection-breaks-you-decide-whether-to-try-again)
 [^POS-53161]: **POS-53161.** The driver may repeat a prepared statement only if it can tell that the first attempt has stored nothing, and not if its transaction or savepoint has begun to end. *Scope:* SQL databases. Otherwise the application gets the original error.
 
 ## Some connection poolers need prepared statements turned off

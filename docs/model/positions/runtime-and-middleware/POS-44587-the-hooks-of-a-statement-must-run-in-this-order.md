@@ -9,4 +9,5 @@ Every statement; `beforeCompile` only on SQL databases. `beforeEncode` also runs
 
 # Presented in
 
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

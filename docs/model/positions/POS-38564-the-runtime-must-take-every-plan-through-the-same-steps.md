@@ -10,3 +10,4 @@ Every plan. Middleware can't rewrite the text of raw SQL. The first two steps of
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

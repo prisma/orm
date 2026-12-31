@@ -7,3 +7,4 @@ description: "A client is the object with which an application runs its queries,
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

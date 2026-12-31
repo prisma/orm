@@ -10,4 +10,5 @@ The outermost transaction, if it is started with a function, such as with `db.tr
 # Presented in
 
 * [Errors](../../../design/subjects/errors.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Transactions](../../../design/subjects/runtime-and-middleware/transactions.md)

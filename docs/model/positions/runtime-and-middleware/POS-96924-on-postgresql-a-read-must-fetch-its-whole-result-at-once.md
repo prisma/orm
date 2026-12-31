@@ -9,4 +9,5 @@ Clients made by `postgres()` and `postgresServerless()`, and the client for Supa
 
 # Presented in
 
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Creating and closing a client](../../../design/subjects/runtime-and-middleware/client.md)

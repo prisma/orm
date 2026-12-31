@@ -13,3 +13,4 @@ Every target. `db init`, `db update` and `db migrate` change the schema.
 * [Principles](../../design/principles.md)
 * [Glossary](../../design/glossary.md)
 * [Data contract](../../design/subjects/data-contract.md)
+* [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

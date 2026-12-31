@@ -80,7 +80,7 @@ No option of a call chooses between the two ways of loading related records, bec
 
 If a read takes several statements, they run one after the other, and each sees what is stored at its moment.[^POS-83936] If somebody publishes a post between the two, it can appear in the result, although the user was read before. If a user is deleted in between, together with their posts, the user is still there and the posts are missing.
 
-[^POS-83936]: **POS-83936.** A read of the ORM client that takes several statements must open no transaction of its own, so each statement sees what is stored at its moment. *Scope:* Reads with `include` that load each relation with a query of its own. If the application has opened a transaction, the statements run in it. An application that needs one state for all of them opens one at the level *repeatable read*, or on SQLite, which has only the level *serializable*, any transaction.
+[^POS-83936]: **POS-83936.** A read of the ORM client that takes several statements must open no transaction of its own, so each statement sees what is stored at its moment. *Scope:* Reads with `include` that load each relation with a query of its own. If the application has opened a transaction, the statements run in it. An application that needs one state for all of them opens one at the level *repeatable read*, or on SQLite, which has only the level *serializable*, any transaction. *Explained in:* [Runtime and middleware](../runtime-and-middleware.md#the-runtime-opens-no-transaction-and-runs-no-migration-by-itself)
 
 If this matters to you, open a transaction yourself, at the level *repeatable read*, and the statements of the call run in it.[^POS-83936] (On SQLite, any transaction will do.) For a web page with the newest users, you don't need this, but for a report that has to add up, you do. The ORM client doesn't open a transaction for every such read, because it would cost two more round trips, and hold a connection for the whole read.
 
@@ -97,7 +97,7 @@ A read that takes several statements also differs in these ways:
 
 The ORM client runs all statements of one write in one transaction, together with the reads for its result.[^POS-91882] If somebody signs up and writes a first post on the same form, for example, one call can store both, and return the new user with the post:
 
-[^POS-91882]: **POS-91882.** The ORM client must run all statements of one write in one transaction, together with the reads for its result. *Scope:* Every write of the ORM client that takes several statements, on SQL databases. If one fails, nothing of the write is left. *Explained in:* [Databases](../databases.md#the-driver-manages-connections-and-transactions), [Queries](../queries.md#one-call-of-the-orm-client-can-run-several-plans)
+[^POS-91882]: **POS-91882.** The ORM client must run all statements of one write in one transaction, together with the reads for its result. *Scope:* Every write of the ORM client that takes several statements, on SQL databases. If one fails, nothing of the write is left. *Explained in:* [Databases](../databases.md#the-driver-manages-connections-and-transactions), [Queries](../queries.md#one-call-of-the-orm-client-can-run-several-plans), [Runtime and middleware](../runtime-and-middleware.md#the-runtime-opens-no-transaction-and-runs-no-migration-by-itself)
 
 ```ts
 const user = await db.orm.public.User.include('posts').create({

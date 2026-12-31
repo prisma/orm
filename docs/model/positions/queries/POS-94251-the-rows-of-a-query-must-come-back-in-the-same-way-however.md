@@ -10,3 +10,4 @@ Every query that can return many rows, from the ORM client, the query builder or
 # Presented in
 
 * [Queries](../../../design/subjects/queries.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
