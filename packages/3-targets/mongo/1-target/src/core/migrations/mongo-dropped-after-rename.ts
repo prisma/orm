@@ -327,7 +327,7 @@ export async function dropOfRenamedCollection(
       : exists(name)
         ? {
             summary: mayHold,
-            safeToRun: `${name} does not hold the documents that were in ${from}, what you still need of ${name} is backed up, and ${EARLIER_STOP_CORRECTED}`,
+            safeToRun: `${name} does not hold the documents that were in ${from}, the application's writes to ${name} are stopped, what you still need of ${name} is backed up, and ${EARLIER_STOP_CORRECTED}`,
             why: `${sourceMissing(failing.from)}: an earlier db migrate that stopped may have renamed it already, and then ${name} holds the only copy of the documents that were in ${from}.`,
             steps: [
               choice(
@@ -426,7 +426,7 @@ function neitherSignNorUpdate(updateCan = ''): string {
 
 /** The words that run the command again once `name` is renamed. A write that came too late makes it anew, and the run would drop it with that document. */
 function runWithout(name: string): string {
-  return `see that ${name} does not exist, and run the command again, which then drops nothing. If ${name} exists again, the application has written to it: first rename it, too, to another unused name`;
+  return `see that ${name} does not exist, and run the command again, which then drops nothing. If ${name} exists again, the application has written to it: first rename it, too, to another unused name, and copy what you need of it into the new ${name} after the run`;
 }
 
 /** The step when a pending migration needs the collection to drop under its name, for when `condition` holds. */

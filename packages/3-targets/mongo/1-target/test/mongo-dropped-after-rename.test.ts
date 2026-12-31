@@ -293,7 +293,7 @@ describe('dropOfRenamedCollection', () => {
         `${may}: stop the application's writes to a and b, and keep them stopped until the run has finished and what you need of a is copied back`,
         `${may}, and only once the writes are stopped: rename a to an unused name. Don't run db update while somebody still needs the renamed collection, because it drops that one`,
         `${may}, and only once a has an unused name and the writes are still stopped: restore b, or create it empty if it held nothing. If it exists again, because the application has written to it, keep it, and restore the others into it. In each case, give it the validator and the indexes that it had, which stand in the ops.json of the finished migrations: without them, the run fails at its end`,
-        `${may}, and only once b is there again and the writes are still stopped: see that a does not exist, and run the command again, which then drops nothing. If a exists again, the application has written to it: first rename it, too, to another unused name`,
+        `${may}, and only once b is there again and the writes are still stopped: see that a does not exist, and run the command again, which then drops nothing. If a exists again, the application has written to it: first rename it, too, to another unused name, and copy what you need of it into the new a after the run`,
         `${may}, and only once that run has finished: copy the documents that you still need from the collection set aside into the new a, or the name that a later migration of that run gave it, before the application writes again. First make the changes in them that the migrations of that run made to documents, because no run makes them again`,
       ]);
       const goOn = steps.filter((step) => step.includes('run the command again'));
@@ -356,7 +356,7 @@ describe('dropOfRenamedCollection', () => {
         /^Only if b was filled on purpose, no pending migration reads .*, and only once the writes are stopped and b is up to date: rename a to an unused name\. Don't run db update while /,
       );
       expect(steps[5]).toMatch(
-        /^Only if b was filled on purpose, no pending migration reads .*, and only once a has an unused name and the writes are still stopped: see that a does not exist, and run the command again, which then drops nothing\. If a exists again, the application has written to it: first rename it, too, to another unused name$/,
+        /^Only if b was filled on purpose, no pending migration reads .*, and only once a has an unused name and the writes are still stopped: see that a does not exist, and run the command again, which then drops nothing\. If a exists again, the application has written to it: first rename it, too, to another unused name, and copy what you need of it into the new a after the run$/,
       );
       expect(steps[6]).toMatch(
         /^Only if b was filled on purpose, .*, and only once that run has finished: copy the documents that you need and that only a held from the collection set aside into the new a, or the name that a later migration of that run gave it, before the application writes again\. First make the changes in them /,
@@ -411,7 +411,7 @@ describe('dropOfRenamedCollection', () => {
         `${may}: stop the application's writes to a and b, and keep them stopped until the run has finished and the documents are copied back`,
         `${may}, and only once the writes are stopped: rename b to an unused name. Don't run db update while somebody still needs the renamed collection, because it drops that one`,
         `${may}, and only once the writes are stopped and b has an unused name: undo the rename in mongosh with db.getCollection("a").renameCollection("b"). Don't run db update before the run has finished, because it can drop a collection under its old name`,
-        `${may}, and only once the rename is undone and the writes are still stopped: see that a does not exist, and run the command again, which then drops nothing. If a exists again, the application has written to it: first rename it, too, to another unused name`,
+        `${may}, and only once the rename is undone and the writes are still stopped: see that a does not exist, and run the command again, which then drops nothing. If a exists again, the application has written to it: first rename it, too, to another unused name, and copy what you need of it into the new a after the run`,
         `${may}, and only once that run has finished: copy the documents that you need from the collection that was b into a, or the name that a later migration of that run gave it, before the application writes again. First make the changes in them that this migration and the later ones of that run made to documents, because no run makes them again`,
       ]);
     });
@@ -578,6 +578,15 @@ describe('dropOfRenamedCollection', () => {
         for (const step of stepsOf(stop).filter((text) => /renameCollection|: rename/.test(text))) {
           expect(step).toMatch(/Don't run db update (while|before)/);
           expect(step).toContain('only once the writes are stopped');
+        }
+        if (!known && Object.hasOwn(live, 'a') && !Object.hasOwn(live, 'b')) {
+          for (const step of stepsOf(stop).filter((text) =>
+            /copy that names|changed copy|out of the copy/.test(text),
+          )) {
+            expect(step).toContain(
+              "the application's writes to a are stopped, what you still need of a is backed up, ",
+            );
+          }
         }
         for (const step of again.filter((text) => !text.startsWith('After you added the checks'))) {
           expect(step).toMatch(CONDITION);
