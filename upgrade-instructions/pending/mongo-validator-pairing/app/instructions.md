@@ -19,6 +19,5 @@ This matters only when two or more models are stored in one MongoDB collection, 
 
 - **You renamed the field.** Keep its values: run `prisma db update --rename <Model>.<old field>:<Model>.<new field>`. If Prisma has no copy of the old contract, the command says how to save it.
 - **Nobody needs the values.** Remove the field, but only from the documents of the model that lost it. A document of another model may need a field of that name, and so may one of a model that you renamed.
-- **The documents belong to a model that you removed from the contract, and didn't only rename.** Move them to another collection, or delete them if nobody needs them.
 
 The update never deletes these values itself.

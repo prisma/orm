@@ -157,7 +157,10 @@ export function storedKindsOf(
       variant === undefined || hasValue(kind, variant) || canBeSelected(kind, variant);
     const own = roots.flatMap(kindsOf).filter(isOwn);
     const lacks = (kind: ValidatorDocumentShape) => fieldIn(kind) === 'absent';
-    if (!known) return own.some(lacks) ? 'leaveUncertain' : 'nothing';
+    if (!known) {
+      const isNew = before.documentShapes.every(lacks);
+      return isNew && own.length > 0 ? 'leaveUncertain' : 'nothing';
+    }
 
     const removed = removedKindsOf(name, models);
     const staying = own.filter((kind) => !removed.includes(kind));

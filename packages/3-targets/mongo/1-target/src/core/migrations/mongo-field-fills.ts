@@ -134,7 +134,7 @@ function notFilledWithoutOriginWarning(
   return {
     kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
     summary: `New required field "${field}" gets no value in the existing documents`,
-    why: `${NOT_FILLED_CAUSES[reason]}. ${stop} Set the value yourself before you apply the change, only in the documents of this model that lack the field: with an update in mongosh that sets bypassDocumentValidation: true, because the old validator may refuse the field.`,
+    why: `${NOT_FILLED_CAUSES[reason]}. ${stop}`,
   };
 }
 

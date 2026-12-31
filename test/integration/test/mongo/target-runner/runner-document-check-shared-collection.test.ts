@@ -1,7 +1,3 @@
-import {
-  type DatabasePolicies,
-  DEFAULT_DATABASE_POLICIES,
-} from '@internal/framework-components/control';
 import { MongoCollection } from '@internal/mongo-contract';
 import { mongoTargetDescriptor } from '@internal/target-mongo/control';
 import { timeouts } from '@repo/test-utils';
@@ -11,9 +7,7 @@ import { contract, useStatementsDatabase } from './runner-statements-fixtures';
 const live = useStatementsDatabase('runner_document_check_shared_test');
 
 const RENAME_TITLE =
-  'If "title" is the old name of a field, rename it in these documents too, or its values are not kept: only in documents of that field\'s model, and only in those without a field of the new name, because a rename overwrites it.';
-const MAY_BE_REMOVED =
-  'If that document is of a model that was removed from the contract, and not only renamed, do not change it: move it to another collection, or delete it if nobody needs it.';
+  'If "title" was renamed, use $rename in the documents of that model that have no field of the new name, or its values are lost.';
 const BY_HAND =
   'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "items", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).';
 const RUN_AGAIN =
@@ -67,7 +61,7 @@ async function whyOf(
   before: Readonly<Record<string, Properties>>,
   after: Readonly<Record<string, Properties>>,
   document: Record<string, unknown>,
-  options: { readonly savedContract?: boolean; readonly policies?: DatabasePolicies } = {},
+  options: { readonly savedContract?: boolean } = {},
 ) {
   const from = items('from', before);
   const validator = from.storage.namespaces['unbound']?.entries.collection?.['items']?.validator;
@@ -79,7 +73,6 @@ async function whyOf(
   const { result } = await live.planAndRun(from, items('to', after), [], [mongoTargetDescriptor], {
     initSignature: true,
     withoutOriginContract: options.savedContract !== true,
-    ...(options.policies === undefined ? {} : { policies: options.policies }),
   });
   if (result.ok) throw new Error('Expected the validator change to stop at its document check');
   return withoutIdAndQuery(result.failure.why ?? '');
@@ -91,7 +84,7 @@ describe('db update without a saved contract, stopped at a document with a field
   const ticket = { title: 'Fix it', level: '7' };
 
   it(
-    'says to keep the values of a renamed field, and what to do with a document of a removed model',
+    'says to keep the values of a renamed field, and nothing of deleting',
     async () => {
       expect(await whyOf({ Member, Ticket }, { Member }, ticket)).toBe(
         [
@@ -99,7 +92,6 @@ describe('db update without a saved contract, stopped at a document with a field
           'Find them all with <query>.',
           BY_HAND,
           RENAME_TITLE,
-          MAY_BE_REMOVED,
           RUN_AGAIN,
         ].join(' '),
       );
@@ -108,25 +100,7 @@ describe('db update without a saved contract, stopped at a document with a field
   );
 
   it(
-    'says to delete no document on a database that forbids the loss of data',
-    async () => {
-      const why = await whyOf({ Member, Ticket }, { Member }, ticket, {
-        policies: {
-          ...DEFAULT_DATABASE_POLICIES,
-          dataProtection: { ...DEFAULT_DATABASE_POLICIES.dataProtection, dataLoss: 'forbidden' },
-        },
-      });
-
-      expect(why).toContain(
-        `${RENAME_TITLE} If that document is of a model that was removed from the contract, and not only renamed, do not change it: move it to another collection.`,
-      );
-      expect(why).not.toContain('delete');
-    },
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it(
-    'speaks of neither for a document of a model that the contract still has, though the error reads it as another',
+    'says nothing of a field that another model has, when the error reads the document as the wrong one',
     async () => {
       const why = await whyOf(
         { Note: { text: STRING }, Post: { title: STRING } },
@@ -136,15 +110,14 @@ describe('db update without a saved contract, stopped at a document with a field
 
       expect({
         readAsNote: why.includes('has no "text"'),
-        renamed: why.includes('is the old name'),
-        removed: why.includes('removed from the contract'),
-      }).toEqual({ readAsNote: true, renamed: false, removed: false });
+        renamed: why.includes('was renamed'),
+      }).toEqual({ readAsNote: true, renamed: false });
     },
     timeouts.spinUpMongoMemoryServer,
   );
 
   it(
-    'speaks of a rename, and of no removed model, when the document has a field that no model has, inside an object too',
+    'names a field inside an object that no model has',
     async () => {
       const home = (...fields: readonly string[]) => ({
         home: all(Object.fromEntries(fields.map((field) => [field, STRING]))),
@@ -156,24 +129,20 @@ describe('db update without a saved contract, stopped at a document with a field
         { home: { city: 'Oslo', zip: '1' } },
       );
 
-      expect([
-        why.includes('If "home.zip" is the old name of a field'),
-        why.includes('removed from the contract'),
-      ]).toEqual([true, false]);
+      expect(why).toContain('If "home.zip" was renamed, use $rename');
     },
     timeouts.spinUpMongoMemoryServer,
   );
 
   it(
-    'speaks of neither with a saved contract, from which the plan asks about a lost field',
+    'says nothing of a rename with a saved contract, from which the plan asks about a lost field',
     async () => {
       const why = await whyOf({ Member, Ticket }, { Member }, ticket, { savedContract: true });
 
       expect({
         unknown: why.includes('has "title", a field the new validator does not name'),
-        renamed: why.includes('is the old name'),
-        removed: why.includes('removed from the contract'),
-      }).toEqual({ unknown: true, renamed: false, removed: false });
+        renamed: why.includes('was renamed'),
+      }).toEqual({ unknown: true, renamed: false });
     },
     timeouts.spinUpMongoMemoryServer,
   );

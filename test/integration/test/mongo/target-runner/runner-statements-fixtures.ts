@@ -2,7 +2,6 @@ import { introspectSchema, MongoControlAdapterImpl } from '@internal/adapter-mon
 import { asNamespaceId } from '@internal/contract/types';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
 import type {
-  DatabasePolicies,
   MigrationOperationPolicy,
   MigrationPlan,
   MigrationPlanOperation,
@@ -219,7 +218,6 @@ export function useStatementsDatabase(dbName: string) {
       readonly initSignature: boolean;
       /** Plans from the database alone, as `db update` does when the saved contract is missing. */
       readonly withoutOriginContract?: boolean;
-      readonly policies?: DatabasePolicies;
     } = { initSignature: true },
   ) {
     if (options.initSignature) await initSignature(from);
@@ -236,11 +234,8 @@ export function useStatementsDatabase(dbName: string) {
     });
     if (planned.kind !== 'success') throw new Error(JSON.stringify(planned.conflicts, null, 2));
     const operations = planned.plan.operations as readonly AnyMongoMigrationOperation[];
-    const result = await runOperations(operations, from, to, {
-      plan: planned.plan,
-      ...(options.policies === undefined ? {} : { policies: options.policies }),
-    });
-    return { planned, result };
+    const asPlanned = options.withoutOriginContract === true ? { plan: planned.plan } : {};
+    return { planned, result: await runOperations(operations, from, to, asPlanned) };
   }
 
   /** Runs `operations`, serialized as `ops.json` holds them, as the migration from `from` to `to`, or with `plan`, the plan as the planner gave it, as `db update` does. */
@@ -254,7 +249,6 @@ export function useStatementsDatabase(dbName: string) {
       readonly client?: MongoClient;
       readonly dirName?: string;
       readonly plan?: MigrationPlan;
-      readonly policies?: DatabasePolicies;
     } = {},
   ) {
     const client = options.client ?? connected();
@@ -283,7 +277,6 @@ export function useStatementsDatabase(dbName: string) {
       destinationContract: to,
       policy: options.policy ?? policy,
       ...(options.callbacks === undefined ? {} : { callbacks: options.callbacks }),
-      ...(options.policies === undefined ? {} : { policiesInForce: options.policies }),
       frameworkComponents: [],
     });
   }

@@ -1011,18 +1011,6 @@ function shapeOfDocument(
   );
 }
 
-/** Whether a document can be of the kind that `shape` describes: it has the kind's discriminator value, and no field that the kind does not have. */
-function canBeOfKind(
-  fields: ReadonlyMap<string, DocumentField>,
-  { discriminator, properties, closed }: ValidatorDocumentShape,
-): boolean {
-  return (
-    (discriminator === undefined ||
-      canonicalize(fields.get(discriminator.field)?.value) === canonicalize(discriminator.value)) &&
-    (!closed || [...fields.keys()].every((field) => Object.hasOwn(properties, field)))
-  );
-}
-
 /** Whether an object of `shape` may have the field at `path`. */
 function mayHaveField(shape: FieldsShape, [name = '', ...below]: readonly string[]): boolean {
   if (!Object.hasOwn(shape.properties, name)) return !shape.closed;
@@ -1031,36 +1019,20 @@ function mayHaveField(shape: FieldsShape, [name = '', ...below]: readonly string
 }
 
 /**
- * What to do with a document whose fields the new validator does not name, for `db update` without a saved contract, which does not ask about a lost field that may be another model's: keep the values of a renamed field, and move a document of a removed model. The document was read as one kind, and may be of another that is still in the contract, so neither is said of a field that some kind may have, nor of a document that can be of one.
+ * How to keep the values of a renamed field, for `db update` without a saved contract, which does not ask about a lost field that may be another model's. The document was read as one kind, and may be of another, so only fields that no kind may have are named.
  */
-function leftBehindAdvice(
-  fields: ReadonlyMap<string, DocumentField>,
+function renamedFieldAdvice(
   undeclared: readonly string[],
-  kinds: {
-    readonly removed: readonly ValidatorDocumentShape[];
-    readonly after: readonly ValidatorDocumentShape[];
-  },
-  policies: DatabasePolicies | undefined,
+  kinds: readonly ValidatorDocumentShape[],
 ): readonly string[] {
-  if (undeclared.length === 0) return [];
   const unknown = undeclared.filter(
-    (path) => !kinds.after.some((kind) => mayHaveField(kind, path.split('.'))),
+    (path) => !kinds.some((kind) => mayHaveField(kind, path.split('.'))),
   );
-  const canBeOneOf = (shapes: readonly ValidatorDocumentShape[]) =>
-    shapes.some((shape) => canBeOfKind(fields, shape));
-  const mayLoseData = policies?.dataProtection.dataLoss !== 'forbidden';
-  return [
-    ...(unknown.length === 0
-      ? []
-      : [
-          `If ${unknown.length === 1 ? quotedList(unknown) : `one of ${quotedList(unknown)}`} is the old name of a field, rename it in these documents too, or its values are not kept: only in documents of that field's model, and only in those without a field of the new name, because a rename overwrites it.`,
-        ]),
-    ...(canBeOneOf(kinds.removed) && !canBeOneOf(kinds.after)
-      ? [
-          `If that document is of a model that was removed from the contract, and not only renamed, do not change it: move it to another collection${mayLoseData ? ', or delete it if nobody needs it' : ''}.`,
-        ]
-      : []),
-  ];
+  return unknown.length === 0
+    ? []
+    : [
+        `If ${unknown.length === 1 ? quotedList(unknown) : `one of ${quotedList(unknown)}`} was renamed, use $rename in the documents of that model that have no field of the new name, or its values are lost.`,
+      ];
 }
 
 function joinedList(items: readonly string[]): string {
@@ -2490,7 +2462,6 @@ export class MongoMigrationRunner {
                   skips,
                   migration,
                   startsFromContract: !(options.plan instanceof PlanWithoutOriginContract),
-                  policies: options.policiesInForce,
                 },
               )) ??
               runnerFailure(
@@ -3003,7 +2974,6 @@ export class MongoMigrationRunner {
       readonly migration: MigrationOfOperation;
       /** Whether a plan could start from the contract the database is at. */
       readonly startsFromContract: boolean;
-      readonly policies: DatabasePolicies | undefined;
     },
   ): Promise<MongoMigrationRunnerResult | undefined> {
     const { operationIndex, plan } = position;
@@ -3106,11 +3076,9 @@ export class MongoMigrationRunner {
       ...found,
       ...advice,
       ...(isWithoutOrigin
-        ? leftBehindAdvice(
-            fields,
+        ? renamedFieldAdvice(
             problems.flatMap(({ undeclared }) => undeclared ?? []),
-            { removed: pairing.unpairedBefore, after: after.documentShapes },
-            position.policies,
+            after.documentShapes,
           )
         : []),
       ...{

@@ -102,7 +102,7 @@ describe('MongoMigrationPlanner, several root models in a collection and no orig
       {
         kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
         summary: 'New required field "Ticket.state" gets no value in the existing documents',
-        why: 'Prisma has no saved copy of the contract the database is at, and the old validator does not say for certain which documents the field is new to. So the plan writes nothing into the documents already in the collection, and applying it stops while one that lacks the field fails the new validator. Set the value yourself before you apply the change, only in the documents of this model that lack the field: with an update in mongosh that sets bypassDocumentValidation: true, because the old validator may refuse the field.',
+        why: 'Prisma has no saved copy of the contract the database is at, and the old validator does not say for certain which documents the field is new to. So the plan writes nothing into the documents already in the collection, and applying it stops while one that lacks the field fails the new validator.',
       },
     ]);
   });
@@ -159,7 +159,7 @@ describe('MongoMigrationPlanner, several root models in a collection and no orig
       {
         kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
         why: expect.stringContaining(
-          'which documents the field is new to. The new contract has no validator for the collection, so nothing checks the documents: the change applies, and they stay without the field. Set the value yourself',
+          'which documents the field is new to. The new contract has no validator for the collection, so nothing checks the documents: the change applies, and they stay without the field.',
         ),
       },
     ]);
@@ -191,6 +191,43 @@ describe('MongoMigrationPlanner, several root models in a collection and no orig
       lostField: [],
       oneModelForAnother: ['Note.text'],
     });
+  });
+
+  it('warns of no field that a model had, when two models each gain an optional field', () => {
+    const schemaWith = (...optional: readonly string[]) => ({
+      anyOf: ['name', 'title'].map((required, index) => {
+        const { properties, ...schema } = closedSchema({ [required]: 'string' });
+        const added = optional[index];
+        return {
+          ...schema,
+          properties: {
+            ...properties,
+            ...(added === undefined ? {} : { [added]: { bsonType: ['null', 'string'] } }),
+          },
+        };
+      }),
+    });
+    const model = (required: string, optional: string): ModelSpec => ({
+      collection: 'items',
+      fields: ['_id', required, optional],
+      types: {
+        _id: { codecId: 'mongo/objectId@1' },
+        [optional]: { codecId: 'mongo/string@1', nullable: true },
+      },
+    });
+
+    const result = plan({
+      from: null,
+      to: contract(
+        'to',
+        { Member: model('name', 'nick'), Ticket: model('title', 'note') },
+        { items: { jsonSchema: schemaWith('nick', 'note') } },
+      ),
+      schema: [schemaCollection('items', { jsonSchema: schemaWith() })],
+      fromDatabase: true,
+    });
+
+    expect(result.kind === 'success' ? (result.warnings ?? []) : result.conflicts).toEqual([]);
   });
 
   it('plans only the validator change when one model is removed and another added, and calls no field changed', () => {
@@ -405,7 +442,7 @@ describe('MongoMigrationPlanner, variants and no origin contract', () => {
           {
             kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
             summary: 'New required field "Task.note" gets no value in the existing documents',
-            why: 'The database may still have documents of a model or variant that is no longer in the contract, and a temporary value would be written into them too. So the plan writes nothing into the documents already in the collection, and applying it stops while one that lacks the field fails the new validator. Set the value yourself before you apply the change, only in the documents of this model that lack the field: with an update in mongosh that sets bypassDocumentValidation: true, because the old validator may refuse the field.',
+            why: 'The database may still have documents of a model or variant that is no longer in the contract, and a temporary value would be written into them too. So the plan writes nothing into the documents already in the collection, and applying it stops while one that lacks the field fails the new validator.',
           },
         ],
       },
