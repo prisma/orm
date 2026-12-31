@@ -1,3 +1,4 @@
+import type { MongoContract } from '@internal/mongo-contract';
 import {
   type AnyMongoDdlCommand,
   type AnyMongoMigrationOperation,
@@ -16,7 +17,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { MongoServerError } from 'mongodb';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createIndex,
   dropCollection,
@@ -54,6 +55,33 @@ function usersIndexedBy(
 const refusing = (name: string, error: Error) => async (command: AnyMongoDdlCommand) => {
   if (command instanceof CreateIndexCommand && command.name === name) throw error;
 };
+
+/** The contract of the harness, with collection `users` and an index on each field, by its name. */
+function contractWithIndexes(indexes: Readonly<Record<string, string>>): MongoContract {
+  const base = makeContract('dest');
+  return {
+    ...base,
+    storage: {
+      ...base.storage,
+      namespaces: {
+        unbound: {
+          id: 'unbound',
+          kind: 'mongo-namespace',
+          entries: {
+            collection: {
+              users: {
+                indexes: Object.entries(indexes).map(([name, field]) => ({
+                  name,
+                  keys: [{ field, direction: 1 }],
+                })),
+              },
+            },
+          },
+        },
+      },
+    },
+  } as unknown as MongoContract;
+}
 
 describe('MongoMigrationRunner, a createIndex whose after-check already holds', () => {
   function harnessWithIndex(options?: Parameters<typeof makeHarness>[0]) {
@@ -507,7 +535,7 @@ describe('MongoMigrationRunner, a database user who may not read whether indexes
   };
   const foundDone = dropIndex('users', [{ field: 'name', direction: 1 }]);
   const changed =
-    'The user lacks the permission. The operations that ran before stay applied, but the database is not signed with the new contract, so the next run starts where this one started';
+    'The user lacks the permission. What this run has changed stays applied, and the contract space that stopped is not signed with the new contract. Once the user has the permission, run the command again';
 
   it('stops the run before its first operation', async () => {
     const harness = makeHarness({ assertIndexStateReadable: () => Promise.reject(refused) });
@@ -530,7 +558,7 @@ describe('MongoMigrationRunner, a database user who may not read whether indexes
     {
       when: 'an operation of this run changed the database',
       run: () => failing([{ ...createEmailIndex, postcheck: [] }]),
-      why: expect.stringMatching(/^The user lacks .* where this one started\. .* runs again\.$/),
+      why: expect.stringMatching(/^The user lacks .* run the command again\. .* runs again\.$/),
       databaseUnchanged: false,
     },
     {
@@ -552,5 +580,103 @@ describe('MongoMigrationRunner, a database user who may not read whether indexes
       nextActions: refused.nextActions,
       meta: { permission: 'collStats', databaseUnchanged },
     });
+  });
+});
+
+describe('MongoMigrationRunner, an unfinished index of the contract that no operation of the run creates', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const again =
+    'Once the schema matches the contract, run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.';
+  const contract = contractWithIndexes({ email_1: 'email' });
+
+  /** Runs a drop, which has no check, and lets the schema be each of `schemas` in turn when it is compared. */
+  async function run(schemas: readonly MongoSchemaIR[]) {
+    const harness = makeHarness();
+    harness.inspectionExecutor.collections = [{ name: 'old' }];
+    const left = [...schemas];
+    let reads = 0;
+    Object.assign(harness.deps, {
+      introspectSchema: async () => {
+        reads += 1;
+        return left.length > 1 ? left.shift() : left[0];
+      },
+    });
+    const signed = vi.spyOn(harness.deps.prismaCollectionOps, 'initSignature');
+    const plan = makePlan([{ ...dropCollection('old'), precheck: [], postcheck: [] }]);
+    const running = harness.runner.execute({
+      plan,
+      migrationEdges: synthEdges(plan),
+      destinationContract: contract,
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+    });
+    await vi.runAllTimersAsync();
+    const result = await running;
+    return { result, reads, ddl: harness.ddlCalls, signed: signed.mock.calls.length };
+  }
+
+  const building = usersIndexedBy({ building: true });
+  const without = new MongoSchemaIR([new MongoSchemaCollection({ name: 'users' })], {
+    fromDatabase: true,
+  });
+
+  it('is waited for without a command, and then the run signs', async () => {
+    const { result, ...rest } = await run([building, building, building, usersIndexedBy({})]);
+
+    result.assertOk();
+    expect(rest).toEqual({ reads: 4, ddl: ['ddl:dropCollection:old'], signed: 1 });
+  });
+
+  it('stops the run when MongoDB removes it, and the error says what runs again', async () => {
+    const { result, signed } = await run([building, building, without]);
+
+    const failure = result.assertNotOk();
+    expect({ code: failure.code, signed }).toEqual({
+      code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
+      signed: 0,
+    });
+    expect(failure.why).toContain(again);
+  });
+
+  it('is not waited for when a shard lacks it, and the error says what runs again', async () => {
+    const { result, reads, signed } = await run([usersIndexedBy({ missingOnShards: ['s2'] })]);
+
+    const failure = result.assertNotOk();
+    expect({ code: failure.code, reads, signed }).toEqual({
+      code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
+      reads: 1,
+      signed: 0,
+    });
+    expect(failure.why).toContain(again);
+  });
+
+  it('is not waited for when something else differs, too', async () => {
+    const other = new MongoSchemaIR(
+      [
+        new MongoSchemaCollection({
+          name: 'users',
+          indexes: [
+            new MongoSchemaIndex({
+              name: 'email_1',
+              keys: [{ field: 'email', direction: 1 }],
+              building: true,
+            }),
+            new MongoSchemaIndex({ name: 'extra_1', keys: [{ field: 'extra', direction: 1 }] }),
+          ],
+        }),
+      ],
+      { fromDatabase: true },
+    );
+
+    const { result, reads } = await run([other]);
+
+    expect(result.assertNotOk().why).toContain(again);
+    expect(reads).toBe(1);
   });
 });

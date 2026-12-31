@@ -40,6 +40,7 @@ import {
   migrationSubjectKey,
   type OperationContext,
   type RowsWithoutValue,
+  type SchemaDiffIssue,
   schemaCheckWhy,
   type VerifyDatabaseSchemaResult,
   withDatabaseUnchanged,
@@ -87,7 +88,7 @@ import {
   RawDeleteManyCommand,
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
-import type { MongoSchemaIndex } from '@internal/mongo-schema-ir';
+import { MongoSchemaIndex } from '@internal/mongo-schema-ir';
 import type { MongoCollation } from '@internal/mongo-value';
 import { mongoshText } from '@internal/mongo-value/bson-text';
 import { blindCast } from '@internal/utils/casts';
@@ -294,7 +295,7 @@ function withStateOfDatabase(error: unknown, databaseUnchanged: boolean, before:
           why: withSentence(
             error.why,
             rerunText(
-              'The operations that ran before stay applied, but the database is not signed with the new contract, so the next run starts where this one started',
+              'What this run has changed stays applied, and the contract space that stopped is not signed with the new contract. Once the user has the permission, run the command again',
               before,
             ),
           ),
@@ -1669,6 +1670,15 @@ function unfinishedIndexFailure(
   });
 }
 
+/** The index that a schema issue is about, if the contract has it and the database has not finished it. */
+function unfinishedIndexOf({ expected, actual }: SchemaDiffIssue): MongoSchemaIndex | undefined {
+  return expected !== undefined &&
+    actual instanceof MongoSchemaIndex &&
+    (actual.building || actual.missingOnShards)
+    ? actual
+    : undefined;
+}
+
 /** Whether `op` does more than create indexes. */
 function hasOtherSteps(op: MongoMigrationPlanOperation): boolean {
   return op.execute.some(({ command }) => !(command instanceof CreateIndexCommand));
@@ -2628,7 +2638,7 @@ export class MongoMigrationRunner {
 
     if (!isNoOp || options.databasePolicies !== undefined) {
       if (!isPrismaContractSpace(space)) {
-        const verified = await this.verifySpaceSchema(options);
+        const verified = await this.verifySpaceSchema(options, ran(operations.length));
         if (verified !== undefined) return verified;
       }
 
@@ -2737,10 +2747,38 @@ export class MongoMigrationRunner {
 
   /**
    * Checks the space's schema after its operations ran, against the full live database, with the `extra` findings for collections a sibling space owns dropped by the `scopeVerifyResult` the target descriptor's `execute` injects.
+   *
+   * If the only differences are indexes of the contract that MongoDB is still creating, it reads the schema again until they are finished or removed. No operation of the run creates them, or it would have waited for them before. A run that stopped here would have run its operations without being recorded, so the next one would repeat those without a check.
    */
   private async verifySpaceSchema(
     options: MongoMigrationRunnerExecuteOptions,
+    ran: Ran,
   ): Promise<MongoMigrationRunnerResult | undefined> {
+    let waited = false;
+    for (let pause = 250; ; pause = Math.min(pause * 2, 10_000)) {
+      const { ok, summary, schema } = await this.compareSchema(options);
+      if (ok) return undefined;
+      const { issues } = schema;
+      if (issues.length > 0 && issues.every((issue) => unfinishedIndexOf(issue)?.building)) {
+        waited = true;
+        await new Promise((resolve) => setTimeout(resolve, pause));
+        continue;
+      }
+      const why = schemaCheckWhy(issues);
+      const warns = waited || issues.some((issue) => unfinishedIndexOf(issue) !== undefined);
+      return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', summary, {
+        why: warns
+          ? withSentence(
+              why,
+              rerunText('Once the schema matches the contract, run the command again', ran),
+            )
+          : why,
+        meta: { schemaIssues: issues },
+      });
+    }
+  }
+
+  private async compareSchema(options: MongoMigrationRunnerExecuteOptions) {
     const liveSchema = await this.deps.introspectSchema();
     const rawVerifyResult = verifyMongoSchema({
       contract: options.destinationContract,
@@ -2749,14 +2787,7 @@ export class MongoMigrationRunner {
       frameworkComponents: options.frameworkComponents,
       ...(options.context ? { context: options.context } : {}),
     });
-    const verifyResult = options.scopeVerifyResult
-      ? options.scopeVerifyResult(rawVerifyResult)
-      : rawVerifyResult;
-    if (verifyResult.ok) return undefined;
-    return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', verifyResult.summary, {
-      why: schemaCheckWhy(verifyResult.schema.issues),
-      meta: { schemaIssues: verifyResult.schema.issues },
-    });
+    return options.scopeVerifyResult ? options.scopeVerifyResult(rawVerifyResult) : rawVerifyResult;
   }
 
   /** Whether the release candidates' collection is gone, as another command bringing the Prisma contract space up to date drops it. A failed listing counts as not gone. */

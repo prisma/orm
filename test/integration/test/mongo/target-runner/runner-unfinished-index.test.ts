@@ -10,7 +10,12 @@ import {
   MongoMigrationRunner,
   serializeMongoOps,
 } from '@internal/target-mongo/control';
-import { createIndex, dropIndex } from '@internal/target-mongo/migration';
+import {
+  createIndex,
+  dropCollection,
+  dropIndex,
+  renameCollection,
+} from '@internal/target-mongo/migration';
 import { ifDefined } from '@internal/utils/defined';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
@@ -251,6 +256,39 @@ describe.each([
         waited: true,
         ok: true,
         indexes: ['_id_', 'slug_unique'],
+      });
+    });
+
+    it('is waited for at the end of a run that does not create it, so that the run signs and nothing runs again', async () => {
+      const { ended } = await leaveBuildRunning(['a', 'b']);
+      await db.collection('notes').insertOne({ text: 'old' });
+      await db.collection('memos').insertOne({ text: 'kept' });
+      let done = false;
+
+      const running = run(
+        [dropCollection('notes'), renameCollection('memos', 'notes')],
+        contractWith([{ name: 'slug_1', keys: slug }, newContractIndex], { notes: {} }),
+      ).finally(() => {
+        done = true;
+      });
+      await until(async () => (await db.listCollections({ name: 'memos' }).toArray()).length === 0);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const signedBefore = done || (await signed());
+      await holdBuilds('off');
+      const result = await running;
+
+      expect({
+        signedBefore,
+        ok: result.ok,
+        signed: await signed(),
+        firstBuild: await ended,
+        notes: (await db.collection('notes').find().toArray()).map(({ text }) => text),
+      }).toEqual({
+        signedBefore: false,
+        ok: true,
+        signed: true,
+        firstBuild: 'built',
+        notes: ['kept'],
       });
     });
 
