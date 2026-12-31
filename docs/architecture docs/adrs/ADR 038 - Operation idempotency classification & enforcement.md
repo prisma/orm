@@ -55,7 +55,7 @@ The Postgres, SQLite and MongoDB runners all do the same thing for each operatio
 3. **Execute.** Run the operation's statements or commands. On a database error, halt.
 4. **Postchecks again.** If one fails, halt with `MIGRATION.POSTCHECK_FAILED`.
 
-After the last operation, the runner introspects the database and compares it with the end contract, the same comparison `db verify` runs. A difference halts with `MIGRATION.SCHEMA_VERIFY_FAILED`, and the contract signature does not move to the end contract. Postgres and SQLite do this for the app space on every run. MongoDB does it on every run except one where no operation ran and the signature is already at the destination.
+After the last operation, the runner introspects the database and compares it with the end contract, the same comparison `db verify` runs. A difference halts with `MIGRATION.SCHEMA_VERIFY_FAILED`, and the last migration isn't recorded. Postgres and SQLite do this for the app space on every run. MongoDB does it on every run except one where no operation ran and the signature is already at the destination.
 
 Postgres and SQLite run the whole migration in one transaction, so a halt rolls back every operation (see [ADR 037](ADR%20037%20-%20Transactional%20DDL%20Fallback.md)). MongoDB has no transaction for DDL. A failed run leaves earlier operations applied, and the next run relies on step 1 to pass over them.
 
