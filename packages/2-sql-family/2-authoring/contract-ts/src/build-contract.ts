@@ -618,6 +618,7 @@ export function buildSqlContractFromDefinition(
     defaultControlPolicy: definition.defaultControlPolicy,
     indexTypeRegistry,
     warnings: authoringWarnings,
+    exactIndexNamesOnly: definition.exactIndexNamesOnly === true,
   };
   const tablesByNamespace: Record<string, Record<string, StorageTableInput>> = {};
   const modelStorages = components.map((c) => c.storage);

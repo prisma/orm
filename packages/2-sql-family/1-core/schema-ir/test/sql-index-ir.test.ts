@@ -313,6 +313,57 @@ describe('SqlIndexIR', () => {
     });
   });
 
+  describe('explainMismatch (this = expected)', () => {
+    const partial = (where?: string, rest: Partial<LooseIndexInput> = {}) =>
+      exact({ name: 'users_live', ...(where === undefined ? {} : { where }), ...rest });
+
+    it('gives both predicates, and says they can mean the same, when only their text differs', () => {
+      expect(
+        partial(`status = 'ACTIVE'`).explainMismatch?.(partial(`(status = 'ACTIVE'::"Status")`)),
+      ).toEqual({
+        text: `The contract's index has the predicate "status = 'ACTIVE'", and the database's index has the predicate "(status = 'ACTIVE'::\\"Status\\")". Each text is shown as a JSON string, so \\" stands for a double quote, \\\\ for a backslash and \\n for a line break. The two are compared exactly, and the database may store a predicate in a form of its own, so they can mean the same. If they do, write the predicate in the contract source as the database stores it.`,
+        cause: 'possibly-equivalent',
+      });
+    });
+
+    it('explains the escapes of a line break', () => {
+      expect(
+        partial("a = 'x\ny'").explainMismatch?.(partial("(a = 'x\ny'::text)"))?.text,
+      ).toContain(
+        `the predicate "a = 'x\\ny'", and the database's index has the predicate "(a = 'x\\ny'::text)". Each text is shown as a JSON string, so`,
+      );
+    });
+
+    it('explains no escapes when neither predicate has one', () => {
+      expect(partial('a IS NULL').explainMismatch?.(partial('(a IS NULL)'))?.text).toBe(
+        `The contract's index has the predicate "a IS NULL", and the database's index has the predicate "(a IS NULL)". The two are compared exactly, and the database may store a predicate in a form of its own, so they can mean the same. If they do, write the predicate in the contract source as the database stores it.`,
+      );
+    });
+
+    it('gives both predicates alone when something else differs too', () => {
+      expect(partial('a').explainMismatch?.(partial('(a)', { unique: true }))).toEqual({
+        text: `The contract's index has the predicate "a", and the database's index has the predicate "(a)".`,
+        cause: 'differs',
+      });
+    });
+
+    it('says which side has no predicate', () => {
+      expect(partial().explainMismatch?.(partial('(a)'))).toEqual({
+        text: `The contract's index has no predicate, and the database's index has the predicate "(a)".`,
+        cause: 'differs',
+      });
+    });
+
+    it('gives nothing for equal predicates, a missing index, or a wire-named index', () => {
+      const wire = wireNamed({ name: NAME, where: 'a' });
+      expect([
+        partial('(a)').explainMismatch?.(partial('(a)', { unique: true })),
+        partial('(a)').explainMismatch?.(undefined),
+        wire.explainMismatch?.(exact({ name: NAME, where: '(a)', unique: true })),
+      ]).toEqual([undefined, undefined, undefined]);
+    });
+  });
+
   describe('partial', () => {
     it('is readable, non-enumerable, and ignored by isEqualTo', () => {
       const partialIdx = wireNamed({ name: NAME, columns: ['email'], unique: true, partial: true });
