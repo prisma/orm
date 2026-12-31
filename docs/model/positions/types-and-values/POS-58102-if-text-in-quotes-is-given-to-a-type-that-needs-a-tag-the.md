@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If text in quotes is given to a type that needs a tag, the message must show the tag."
+x-follows-from: [POS-79581]
 ---
 
 # Scope

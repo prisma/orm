@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A team must be able to use the columns of the type `enum(…)` that its MySQL or MariaDB database already has without changing them."
+x-follows-from: [POS-66776]
 ---
 
 # Scope

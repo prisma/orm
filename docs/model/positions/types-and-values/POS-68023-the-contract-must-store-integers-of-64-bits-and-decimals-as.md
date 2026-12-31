@@ -5,7 +5,7 @@ description: "The contract must store integers of 64 bits and decimals as text, 
 
 # Scope
 
-Defaults and other values in a contract for PostgreSQL. A `timestamptz` is stored in UTC, and smaller integers are JSON numbers. MySQL stores bytes as hexadecimal text
+Defaults and other values in a contract for PostgreSQL. A `timestamptz` is stored in UTC, smaller integers are JSON numbers, and a JSON document stands there as it is. MySQL stores bytes as hexadecimal text
 
 # Presented in
 

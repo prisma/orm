@@ -5,7 +5,7 @@ description: "On PostgreSQL, a UUID should be stored in a column of the type `Uu
 
 # Scope
 
-PostgreSQL. With `uuid(7)`, new ids are also added at the end of the index
+PostgreSQL. A `Uuid` takes less space, and the database refuses what isn't a UUID. With `uuid(7)`, new ids are also added at the end of the index
 
 # Presented in
 

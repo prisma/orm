@@ -166,7 +166,7 @@ If the database is to refuse longer texts, you write `code String(storage: varch
 
 For an id, there are types of their own. For a UUID, `Uuid` takes less space than text, and the database refuses what isn't one.[^POS-88338] For the other kinds of ids that the client can generate, there are types such as `Ulid` ([Generated values](generated-values.md#each-kind-of-generated-id-has-a-type-alias-such-as-ulid)).
 
-[^POS-88338]: **POS-88338.** On PostgreSQL, a UUID should be stored in a column of the type `Uuid`, and not as text. *Scope:* PostgreSQL. With `uuid(7)`, new ids are also added at the end of the index. *Explained in:* [Generated values](generated-values.md#each-kind-of-generated-id-has-a-type-alias-such-as-ulid)
+[^POS-88338]: **POS-88338.** On PostgreSQL, a UUID should be stored in a column of the type `Uuid`, and not as text. *Scope:* PostgreSQL. A `Uuid` takes less space, and the database refuses what isn't a UUID. With `uuid(7)`, new ids are also added at the end of the index. *Explained in:* [Generated values](generated-values.md#each-kind-of-generated-id-has-a-type-alias-such-as-ulid)
 
 ## A field with a few fixed values is an `enum`
 

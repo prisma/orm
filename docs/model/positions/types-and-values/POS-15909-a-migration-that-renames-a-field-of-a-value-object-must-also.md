@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A migration that renames a field of a value object must also replace the check constraint."
+x-follows-from: [POS-43202]
 ---
 
 # Scope

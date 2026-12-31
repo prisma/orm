@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "A codec for a JavaScript `Date` must drop digits below a millisecond when it reads a row."
-x-follows-from: [POS-69131]
+x-follows-from: [POS-51538, POS-69131]
 ---
 
 # Scope

@@ -19,7 +19,7 @@ A default is written in the *contract source*, the file with the models, and Pri
 
 In a Prisma schema, text in quotes is text, and `true` and `false` are boolean values.[^POS-104690] A number gets a type by its size: on PostgreSQL, an integer has the smallest of `int2`, `int4` and `int8` into which it fits.[^POS-49388] A larger integer, or a number with a decimal point, is a `numeric`.
 
-[^POS-104690]: **POS-104690.** In a Prisma schema, text in quotes must be text, and `true` and `false` must be boolean values. *Scope:* Every value that is written out in a Prisma schema. A date or a document is therefore written with a tag, except where text in quotes is how its type is written (POS-79581).
+[^POS-104690]: **POS-104690.** In a Prisma schema, text in quotes must be text, and `true` and `false` must be boolean values. *Scope:* Every value that is written out in a Prisma schema for Prisma 8. In the schema of an earlier version, a date or a document stands in quotes, too. For Prisma 8, it is written with a tag, except where text in quotes is how its type is written (POS-79581).
 [^POS-49388]: **POS-49388.** A written number must get its type by its size: on PostgreSQL, an integer the smallest of `int2`, `int4` and `int8` into which it fits, and every other number `numeric`. *Scope:* Numbers in a Prisma schema. Each target decides its own types for this.
 
 On PostgreSQL, other kinds of values, such as dates, documents and bytes, are written with a *tag* that names the type of the text:[^POS-79581]
@@ -43,7 +43,7 @@ Prisma ORM doesn't interpret the SQL in the tag `sql`, unlike the text of the ot
 [^POS-52348]: **POS-52348.** `contract emit` must not interpret raw SQL in a contract source, and only bring its white space into one form, such as by removing the indentation that all lines share. *Scope:* Raw SQL in a Prisma schema and in TypeScript. This can change a string constant that spans several lines. Two places check the form of the text: a default is refused for example with a semicolon or a comment, because it has to be a single expression, and the text in `Raw` has to be a single type name. The exception in TypeScript is `.default({ kind: 'function', expression })`, which stores its text as it is written, without these checks. `db verify` and migrations parse a default only to compare it with the one that the database reports. *Explained in:* [Data contract](../data-contract.md#the-contract-is-data-and-contains-no-code), [Prisma Schema Language](../data-contract/prisma-schema-language.md#sql-text-in-a-prisma-schema-needs-the-sql-tag)
 [^POS-14771]: **POS-14771.** Prisma ORM must refuse a default with the tag `sql` that contains a semicolon, a comment, `$$` or the word `SELECT`, or that is exactly `now()` or `autoincrement()`. *Scope:* Defaults on SQL databases, in a Prisma schema and in TypeScript. A default has to be a single expression, and `now()` and `autoincrement()` are written without the tag.
 [^POS-83920]: **POS-83920.** `@default` must take an expression with the tag `sql` for a column of any type. *Scope:* SQL databases, also for lists and raw columns, if the text passes the checks for defaults. Prisma ORM doesn't check whether the expression gives a value of the column's type: the database reports this when the migration runs.
-[^POS-114243]: **POS-114243.** An expression with the tag `sql` must have a type of its own, which no other type takes as one of its values. *Scope:* Every such expression in a Prisma schema. Only `@default` takes it (POS-83920).
+[^POS-114243]: **POS-114243.** An expression with the tag `sql` must have a type of its own, which no other type takes as one of its values. *Scope:* Every such expression in a Prisma schema. It is accepted only in places for SQL, such as `Raw` and the condition of an index. `@default` takes it beside the values of the column's type (POS-83920).
 
 ## A default of another type needs a cast
 
@@ -66,7 +66,7 @@ There is no central table of conversions, because it couldn't know the types of 
 The data type brings a value into its own form, because the same value can be written in different ways, such as `1.5` and `1.50`:[^POS-59997][^POS-68023]
 
 [^POS-59997]: **POS-59997.** The data type must bring a written value into the form in which the contract stores it, and no codec may store it in another. *Scope:* Every value in a contract, so the same default stands there in the same way whichever codec the field has.
-[^POS-68023]: **POS-68023.** The contract must store integers of 64 bits and decimals as text, dates and times in ISO 8601, and bytes as base64. *Scope:* Defaults and other values in a contract for PostgreSQL. A `timestamptz` is stored in UTC, and smaller integers are JSON numbers. MySQL stores bytes as hexadecimal text.
+[^POS-68023]: **POS-68023.** The contract must store integers of 64 bits and decimals as text, dates and times in ISO 8601, and bytes as base64. *Scope:* Defaults and other values in a contract for PostgreSQL. A `timestamptz` is stored in UTC, smaller integers are JSON numbers, and a JSON document stands there as it is. MySQL stores bytes as hexadecimal text.
 
 | Type | Form in the contract |
 | --- | --- |

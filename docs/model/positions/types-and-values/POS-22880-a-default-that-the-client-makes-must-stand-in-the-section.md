@@ -1,11 +1,11 @@
 ---
 type: Position
-description: "A default that the client makes must stand in the section `execution`, with the field and the name of the generator."
+description: "A default that the client makes must stand in the section `execution`, with the field, the name of the generator, and its parameters if it has any."
 ---
 
 # Scope
 
-Every such value. For example, `@onCreate(uuid(7))` becomes the generator `uuidv7`
+Every such value. For example, `@onCreate(nanoid(12))` keeps the length as a parameter, and `@onCreate(uuid(7))` becomes the generator `uuidv7`, without parameters
 
 # Presented in
 

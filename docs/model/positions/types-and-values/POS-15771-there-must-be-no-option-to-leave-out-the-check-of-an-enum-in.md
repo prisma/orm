@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "There must be no option to leave out the check of an enum in a table that Prisma ORM manages."
+x-follows-from: [POS-41467]
 ---
 
 # Scope

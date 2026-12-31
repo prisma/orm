@@ -76,12 +76,12 @@ Such a name is an *alias*, a short name for a type with its arguments. The alias
 
 `contract emit` refuses a field whose generated id is longer than its column, as with `uuid()` on a `Ulid`.[^POS-16951] SQLite is the exception, because it stores longer values as well. A longer column is accepted, but it is wrong in another way: PostgreSQL fills up a `char` column with spaces[^ASM-303391], so the stored id isn't the one that the client has generated ([ADR 310](../../../architecture%20docs/adrs/ADR%20310%20-%20Each%20generated%20identifier%20has%20a%20type%20alias%20for%20its%20column.md)).
 
-[^POS-16951]: **POS-16951.** `contract emit` must refuse a field whose generated id is longer than its column. *Scope:* SQL databases except SQLite, which stores longer values as well. A longer column is accepted.
+[^POS-16951]: **POS-16951.** `contract emit` must refuse a field whose generated id is longer than its column. *Scope:* SQL databases except SQLite, which stores longer values as well. A longer column is accepted, but on PostgreSQL a `char` column then doesn't store the id as it was generated (ASM-303391).
 [^ASM-303391]: **ASM-303391.** PostgreSQL fills up a value in a `char` column with spaces, so an id that is shorter than its column isn't stored as it was generated.
 
 **On PostgreSQL, the type `Uuid` is better for a UUID than text:** it takes less space, and the database refuses what isn't a UUID.[^POS-88338] With `uuid(7)`, new ids are also added at the end of the index ([ADR 310](../../../architecture%20docs/adrs/ADR%20310%20-%20Each%20generated%20identifier%20has%20a%20type%20alias%20for%20its%20column.md)).
 
-[^POS-88338]: **POS-88338.** On PostgreSQL, a UUID should be stored in a column of the type `Uuid`, and not as text. *Scope:* PostgreSQL. With `uuid(7)`, new ids are also added at the end of the index. *Explained in:* [Choosing a type](choosing-a-type.md#string-has-no-maximum-length-on-postgresql)
+[^POS-88338]: **POS-88338.** On PostgreSQL, a UUID should be stored in a column of the type `Uuid`, and not as text. *Scope:* PostgreSQL. A `Uuid` takes less space, and the database refuses what isn't a UUID. With `uuid(7)`, new ids are also added at the end of the index. *Explained in:* [Choosing a type](choosing-a-type.md#string-has-no-maximum-length-on-postgresql)
 
 Other aliases do generate a value, such as `temporal.CreatedAt` and `temporal.UpdatedAt`.[^POS-83313] They stand for a `DateTime` with `now()` on creation, or on creation and on each update. The team can define aliases of its own in a `types` block, and add `@default`, `@onCreate` or `@onUpdate` to them, but never `@id` or `@unique`, which say something about the model and not about a type.[^POS-29265] The contract doesn't contain the alias: each column has the type and the attributes itself ([ADR 275](../../../architecture%20docs/adrs/ADR%20275%20-%20Client%20generators%20are%20field%20attributes%2C%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md)).[^POS-18404]
 
@@ -109,7 +109,7 @@ An update in which no field is set runs no generator.[^POS-71145] `updatedAt` th
 
 The contract stores the name of the generator in the section `execution`, together with parameters if it has any.[^POS-22880] The function `uuid(7)` has become the generator `uuidv7`, so nothing is left of the `7`:
 
-[^POS-22880]: **POS-22880.** A default that the client makes must stand in the section `execution`, with the field and the name of the generator. *Scope:* Every such value. For example, `@onCreate(uuid(7))` becomes the generator `uuidv7`. *Explained in:* [Glossary](../../glossary.md#generator), [Data contract](../data-contract.md#the-contract-is-data-and-contains-no-code), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
+[^POS-22880]: **POS-22880.** A default that the client makes must stand in the section `execution`, with the field, the name of the generator, and its parameters if it has any. *Scope:* Every such value. For example, `@onCreate(nanoid(12))` keeps the length as a parameter, and `@onCreate(uuid(7))` becomes the generator `uuidv7`, without parameters. *Explained in:* [Glossary](../../glossary.md#generator), [Data contract](../data-contract.md#the-contract-is-data-and-contains-no-code), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
 
 ```json
 {
