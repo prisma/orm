@@ -129,6 +129,15 @@ const tutorials = await db.orm.posts.variant('tutorial').where({ authorId }).all
 
 Mongo `.all()` returns the same `AsyncIterableResult` shape as Postgres — `await db.orm.users.all()` yields an array; see *Consuming the result* in [`queries.md`](./queries.md).
 
+## Workflow — A stored document that does not fit the contract
+
+MongoDB does not enforce the contract. A read throws `RUNTIME.DECODE_FAILED` for a document that lacks a required value or holds a value of another type, and one such document fails the whole query. `error.details` has the `collection`, the `path` and the `documentId`, with stored names, and `error.nextActions` says what to do.
+
+- **If `details.write` is `'applied'`, the write is stored.** Do not repeat it.
+- **To read the rest,** leave the field out with `select`. For an included document, whose own collection and `_id` the error names, leave out the include.
+- **To repair the document,** show the user what is stored and let them choose the value. `db.raw` reads it as it is stored, and `updateAndCount` writes without reading it back. First make sure that the document is of this model: if models share a collection without a discriminator, a document of another one is not damaged.
+- **A new required field, or a new enum member:** write the field into the existing documents before you deploy the contract. Deploy the contract with the new member everywhere before you write its value.
+
 ## Workflow — Eager-loading relations (`.include`)
 
 Mongo reference relations eager-load through the same `.include('<relation>')` surface; the ORM lowers to `$lookup`:

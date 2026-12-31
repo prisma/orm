@@ -93,10 +93,14 @@ export type MongoResultShape =
   | { readonly kind: 'unknown' };
 
 export type MongoFieldShape =
-  | { readonly kind: 'leaf';     readonly codecId: string; readonly nullable: boolean }
+  | { readonly kind: 'leaf';     readonly codecId: string; readonly nullable: boolean;
+                                 readonly members?: readonly JsonValue[] }
   | { readonly kind: 'document'; readonly nullable: boolean;
-                                 readonly fields: Readonly<Record<string, MongoFieldShape>> }
-  | { readonly kind: 'array';    readonly nullable: boolean; readonly element: MongoFieldShape }
+                                 readonly fields: Readonly<Record<string, MongoFieldShape>>;
+                                 readonly row?: true;
+                                 readonly collection?: string }
+  | { readonly kind: 'array';    readonly nullable: boolean; readonly element: MongoFieldShape;
+                                 readonly whenMissing?: { readonly kind: 'empty-list' } }
   | { readonly kind: 'unknown' };
 ```
 
@@ -107,7 +111,14 @@ Walking through the example one variant at a time:
 - **`kind: 'document'`** — a position holding a sub-object with its own field map. The example doesn't use this on `address` (it shows `unknown` instead — see below); a future lane upgrade that knows the value-object's shape would write `kind: 'document'` here, and the runtime would recurse.
 - **`kind: 'unknown'`** — a position the lane decides not to describe. The runtime returns the value unchanged. `address` and `posts` in the example.
 
-A row field that the shape *doesn't mention at all* also passes through unchanged. The decode walk is structurally additive: it transforms positions the shape describes and leaves the rest alone. Drop semantics belongs to projection (`select(...)`, `$project`), not to decode.
+The runtime checks what the shape describes, and refuses a row that doesn't fit ([ADR 356](ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20of%20the%20field's%20type,%20or%20fails.md)). It never reads the contract, so the lane puts what the check needs into the shape:
+
+- `nullable: false` means that a missing value or `null` is refused.
+- `members` on a leaf are the values of the enum that types the field, as `contract.json` holds them.
+- `whenMissing` on an array says what a required list reads as when the document has none.
+- `row` marks a stored document of the plan's own collection inside the result of a command, and `collection` one that was joined from that collection. A failure in either names that document, with the path from it.
+
+A row field that the shape *doesn't mention at all* passes through unchanged. The decode walk is structurally additive: it transforms positions the shape describes and leaves the rest alone. Drop semantics belongs to projection (`select(...)`, `$project`), not to decode.
 
 ### `undefined` vs. `kind: 'unknown'` — distinct on purpose
 
@@ -132,14 +143,14 @@ for await (const rawRow of stream) {
 }
 ```
 
-`decodeMongoRow` walks the shape and the row in lockstep, gathering one flat list of leaf-decode tasks as it descends, then awaits a single `Promise.all` per row. That keeps the per-row dispatch to one microtask hop regardless of nesting depth (the invariant from ADR 204). Three short-circuits at the leaf level honour the natural escape hatches: `null` and `undefined` cells skip the codec call; an unknown `codecId` (no entry in the registry) returns the wire value unchanged; a `kind: 'unknown'` slot anywhere in the tree is pass-through.
+`decodeMongoRow` walks the shape and the row in lockstep, gathering one flat list of leaf-decode tasks as it descends, then awaits a single `Promise.all` per row. That keeps the per-row dispatch to one microtask hop regardless of nesting depth (the invariant from ADR 204). `null` and missing cells of a nullable position read as `null` without a codec call, and a `kind: 'unknown'` slot anywhere in the tree is pass-through. A shape that names a `codecId` with no entry in the registry is refused before the command is sent.
 
 When a leaf decode throws, the runtime wraps the original error in a `RUNTIME.DECODE_FAILED` envelope keyed by the cell's dot-path:
 
 ```ts
 {
   code: 'RUNTIME.DECODE_FAILED',
-  message: "Failed to decode field address.city in collection 'users' with codec 'mongo/string@1': boom",
+  message: "Failed to decode field address.city in collection 'users' with codec 'mongo/string@1': boom. …",
   details: {
     collection: 'users',
     path: 'address.city',          // dot-joined; arrays use numeric indices, e.g. tags.0
@@ -149,6 +160,8 @@ When a leaf decode throws, the runtime wraps the original error in a `RUNTIME.DE
   cause: <original Error>,
 }
 ```
+
+A structure that doesn't fit, and a value outside the field's enum, fail with the same code, without `wirePreview`. [ADR 356](ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20of%20the%20field's%20type,%20or%20fails.md#the-failure) has the rest of the failure.
 
 The dotted code and the `cause` chain are those of [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). The runtime keeps the context in `details`, where ADR 239 has `meta`.
 
@@ -175,7 +188,7 @@ The dotted code and the `cause` chain are those of [ADR 239](ADR%20239%20-%20Err
 
 - **SQL and Mongo diverge on where codec resolution comes from.** SQL reads codec identity from the AST: `ProjectionItem.codec` and `ParamRef.codec` carry a `CodecRef`, and raw-statement result columns carry `column.codec`. Mongo uses the structural `resultShape`. A reader looking at one runtime cannot infer the other's pattern by symmetry. Mitigated by this ADR documenting the intentional split, and by the runtime *invocation* pattern (always-await, one `Promise.all` per row, ADR 239 envelopes) staying identical across both.
 - **Lanes carry a small amount of additional value-level work** (reify the existing type-level `DocShape` into a `MongoResultShape` value alongside it). Mostly mechanical translation; the type-level shape is already there.
-- **`kind: 'unknown'` opens a class of "lane forgot to populate" bugs.** A lane that quietly emits `kind: 'unknown'` when it could have produced a concrete shape produces silent pass-through (rows undecoded), not a loud failure. Mitigated by always-on integration tests around the headline cases (ObjectId, vector, Date, scalar arrays, end-to-end roundtrips). A strict-mode codec-registry-completeness check is a planned follow-up.
+- **`kind: 'unknown'` opens a class of "lane forgot to populate" bugs.** A lane that quietly emits `kind: 'unknown'` when it could have produced a concrete shape produces silent pass-through (rows undecoded), not a loud failure. Mitigated by always-on integration tests around the headline cases (ObjectId, vector, Date, scalar arrays, end-to-end roundtrips). 
 
 ### Walk-back path
 

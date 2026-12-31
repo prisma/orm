@@ -146,7 +146,9 @@ Code that moves from the Prisma 6 client to the Prisma 8 client reads the same d
   - The text inside `Unsupported("...")` is not kept, because it has no meaning on MongoDB.
 - **Models are reached by collection name.** `model User { @@map("users") }` is `db.orm.users`, where Prisma 6 has `prisma.user`.
 - **Enum values are the stored values.** A member with `@map` is read and written as its stored value: `ADMIN @map("admin")` is `'admin'` in Prisma 8, where the Prisma 6 client exposes `'ADMIN'`.
-- **Optional fields.** An optional field is typed `T | null`. Prisma 6 leaves an unset optional field out of the document, so a document it wrote can read with the field absent rather than `null`; test for it with `== null`, which covers both.
+- **Optional fields.** An optional field is typed `T | null`. Prisma 6 leaves an unset optional field out of the document, and it reads as `null`, as in Prisma 6.
+- **A list that Prisma 6 left out reads as `[]`,** as in Prisma 6. Inside a composite value, Prisma 6 returns `null` for it, and Prisma 8 `[]`. The list isn't stored, so `where({ tags: [] })` doesn't find the document. With a Prisma 8 schema the read fails, so write these lists before you move to one.
+- **A document that doesn't fit the schema fails the read** with `RUNTIME.DECODE_FAILED`, which names the document and the field. Prisma 6 fails in most of the same cases.
 - **`Bytes` is a `Uint8Array`**, as in Prisma 6. Write a `Uint8Array`, not a driver `Binary`. A value another program stored as a UUID, or as binary data of any other subtype but 0, fails to read with `RUNTIME.DECODE_FAILED`: leave the field out with `select`, load related documents with a query of their own, because an `include` takes no `select`, and read the field with `db.raw`. Don't declare it `Unsupported("...")` while Prisma 6 code uses the field: Prisma 8 would read it as `Bson`, which holds every subtype, but the Prisma 6 client would hide it.
 - **`BigInt` is a `bigint`**, as in Prisma 6, with no precision lost above 2^53.
 - **`Int` stays a `number`.** Prisma 6 stores a plain `Int` (and `Int @db.Long`) as a BSON long and presents it as a `number`. Prisma 8 does the same through `BigInt(as: number)`, the `Int64Number` type (`mongo/int64Number@1`): it reads a stored long as a `number` and writes a `number` back as a long. A value outside ±(2^53 − 1), or a stored fractional number, fails with `RUNTIME.DECODE_FAILED` or `RUNTIME.ENCODE_FAILED` instead of being rounded. `Int @db.Int` is a BSON int (`Int32`), also a `number`.
@@ -239,7 +241,10 @@ const shoutCodec = mongoCodec({
   typeId: 'shout/text@1',
   dataType: shoutText,
   toWire: (value: string) => value.toUpperCase(),
-  fromWire: (wire: string) => wire.toLowerCase(),
+  fromWire: (wire: unknown) => {
+    if (typeof wire !== 'string') throw new Error(`expected a string, received ${typeof wire}`);
+    return wire.toLowerCase();
+  },
   fromDataTypeValue: (value) => String(value.value),
 });
 

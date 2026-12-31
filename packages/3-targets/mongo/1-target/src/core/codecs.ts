@@ -24,14 +24,18 @@ import {
   binaryEncode,
   binaryFromBase64,
   binaryToBase64,
+  booleanDecode,
   booleanEncode,
+  dateDecode,
   dateEncode,
   dateToJson,
   decimal128Decode,
   decimal128Encode,
   decimal128ToJson,
   decimal128Wire,
+  doubleDecode,
   doubleEncode,
+  int32Decode,
   int32Encode,
   int32ToJson,
   int64Decode,
@@ -41,11 +45,14 @@ import {
   int64NumberFromDigits,
   int64NumberToJson,
   int64ToJson,
+  objectIdDecode,
   objectIdEncode,
   objectIdToJson,
+  stringDecode,
   stringEncode,
   uuidDecode,
   uuidEncode,
+  vectorDecode,
   vectorEncode,
 } from './bson-scalar-helpers';
 import {
@@ -95,7 +102,7 @@ import { errorBigNumberWrongType } from './mongo-target-errors';
 export const mongoObjectIdCodec = mongoCodec({
   typeId: MONGO_OBJECTID_CODEC_ID,
   dataType: mongoObjectId,
-  fromWire: (wire: ObjectId) => wire.toHexString(),
+  fromWire: (wire: ObjectId) => objectIdDecode(MONGO_OBJECTID_CODEC_ID, wire),
   toWire: (value: string) => objectIdEncode(MONGO_OBJECTID_CODEC_ID, value),
   toDataTypeValue: (value: string) =>
     mongoObjectId.valueFrom(objectIdToJson(MONGO_OBJECTID_CODEC_ID, value), {}),
@@ -105,7 +112,7 @@ export const mongoObjectIdCodec = mongoCodec({
 export const mongoStringCodec = mongoCodec({
   typeId: MONGO_STRING_CODEC_ID,
   dataType: mongoString,
-  fromWire: (wire: string) => wire,
+  fromWire: (wire: string) => stringDecode(MONGO_STRING_CODEC_ID, wire),
   toWire: (value: string) => stringEncode(MONGO_STRING_CODEC_ID, value),
   fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
 });
@@ -113,7 +120,7 @@ export const mongoStringCodec = mongoCodec({
 export const mongoDoubleCodec = mongoCodec({
   typeId: MONGO_DOUBLE_CODEC_ID,
   dataType: mongoDouble,
-  fromWire: (wire: number | Double) => Number(wire),
+  fromWire: (wire: number | Double) => doubleDecode(MONGO_DOUBLE_CODEC_ID, wire),
   toWire: (value: number): number | Double => doubleEncode(MONGO_DOUBLE_CODEC_ID, value),
   toDataTypeValue: (value: number) => mongoDouble.valueFrom(floatToJson(value), {}),
   fromDataTypeValue: (value) => readJsonFloat(MONGO_DOUBLE_CODEC_ID, value.value),
@@ -122,7 +129,7 @@ export const mongoDoubleCodec = mongoCodec({
 export const mongoInt32Codec = mongoCodec({
   typeId: MONGO_INT32_CODEC_ID,
   dataType: mongoInt32,
-  fromWire: (wire: number) => wire,
+  fromWire: (wire: number) => int32Decode(MONGO_INT32_CODEC_ID, wire),
   toWire: (value: number) => int32Encode(MONGO_INT32_CODEC_ID, value),
   toDataTypeValue: (value: number) =>
     mongoInt32.valueFrom(int32ToJson(MONGO_INT32_CODEC_ID, value), {}),
@@ -132,7 +139,7 @@ export const mongoInt32Codec = mongoCodec({
 export const mongoBooleanCodec = mongoCodec({
   typeId: MONGO_BOOLEAN_CODEC_ID,
   dataType: mongoBool,
-  fromWire: (wire: boolean) => wire,
+  fromWire: (wire: boolean) => booleanDecode(MONGO_BOOLEAN_CODEC_ID, wire),
   toWire: (value: boolean) => booleanEncode(MONGO_BOOLEAN_CODEC_ID, value),
   fromDataTypeValue: (value: DataTypeValue<boolean>) => value.value,
 });
@@ -140,7 +147,7 @@ export const mongoBooleanCodec = mongoCodec({
 export const mongoDateCodec = mongoCodec({
   typeId: MONGO_DATE_CODEC_ID,
   dataType: mongoDate,
-  fromWire: (wire: Date) => wire,
+  fromWire: (wire: Date) => dateDecode(MONGO_DATE_CODEC_ID, wire),
   toWire: (value: Date) => dateEncode(MONGO_DATE_CODEC_ID, value),
   toDataTypeValue: (value: Date) => mongoDate.valueFrom(dateToJson(MONGO_DATE_CODEC_ID, value), {}),
   fromDataTypeValue: (value: DataTypeValue<string>) => new Date(value.value),
@@ -152,7 +159,7 @@ function vectorCodec(params?: DataTypeParams) {
     typeId: MONGO_VECTOR_CODEC_ID,
     dataType: mongoVector,
     ...ifDefined('params', params),
-    fromWire: (wire: readonly number[]) => wire,
+    fromWire: (wire: readonly number[]) => vectorDecode(MONGO_VECTOR_CODEC_ID, wire),
     toWire: (value: readonly number[]) => vectorEncode(MONGO_VECTOR_CODEC_ID, value),
     fromDataTypeValue: (value: DataTypeValue<readonly number[]>) => value.value,
   });

@@ -1,4 +1,4 @@
-import type { ContractField, ContractModel, PlanMeta, StorageBase } from '@internal/contract/types';
+import type { ContractField, ContractModel, PlanMeta } from '@internal/contract/types';
 import { type MongoModelStorage, ownFieldStoredAs } from '@internal/mongo-contract';
 import type {
   MongoAggExpr,
@@ -25,7 +25,10 @@ import {
   MongoSortStage,
   MongoUnwindStage,
 } from '@internal/mongo-query-ast/execution';
-import { contractModelToMongoResultShape } from '@internal/mongo-query-builder';
+import {
+  contractModelToMongoResultShape,
+  type MongoShapeSource,
+} from '@internal/mongo-query-builder';
 import { ifDefined } from '@internal/utils/defined';
 import type { MongoCollectionState, MongoIncludeExpr } from './collection-state';
 import { keptStoredKeys, projectionOf } from './selection';
@@ -39,13 +42,18 @@ function isToOne(include: MongoIncludeExpr): boolean {
  */
 function includeShape(
   include: MongoIncludeExpr,
-  storage: Pick<StorageBase, 'namespaces'>,
+  contract: MongoShapeSource['contract'],
 ): MongoFieldShape {
-  const target = contractModelToMongoResultShape(include.targetModel, { storage });
+  const collection = include.from;
+  const target = contractModelToMongoResultShape(include.targetModel, { contract, collection });
   const fields = target.kind === 'document' ? target.fields : {};
   return isToOne(include)
-    ? { kind: 'document', nullable: true, fields }
-    : { kind: 'array', nullable: false, element: { kind: 'document', nullable: false, fields } };
+    ? { kind: 'document', nullable: true, fields, collection }
+    : {
+        kind: 'array',
+        nullable: false,
+        element: { kind: 'document', nullable: false, fields, collection },
+      };
 }
 
 function fieldStoredAs(
@@ -130,7 +138,7 @@ export function compileMongoQuery(
   state: Omit<MongoCollectionState, 'variantFilter' | 'whereAll'>,
   storageHash: string,
   model: ContractModel<MongoModelStorage>,
-  storage: Pick<StorageBase, 'namespaces'>,
+  contract: MongoShapeSource['contract'],
 ): MongoQueryPlan<Record<string, unknown>> {
   const stages: MongoPipelineStage[] = [];
 
@@ -170,9 +178,10 @@ export function compileMongoQuery(
   const resultShape = contractModelToMongoResultShape(model, {
     ...ifDefined('selection', kept === undefined ? undefined : [...kept]),
     includes: Object.fromEntries(
-      state.includes.map((inc) => [inc.alias, includeShape(inc, storage)]),
+      state.includes.map((inc) => [inc.alias, includeShape(inc, contract)]),
     ),
-    storage,
+    contract,
+    collection,
   });
 
   return { collection, command, meta, resultShape };

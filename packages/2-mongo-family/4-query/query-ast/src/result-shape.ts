@@ -1,19 +1,37 @@
+import type { JsonValue } from '@internal/contract/types';
 import { ifDefined } from '@internal/utils/defined';
+import type { NonExhaustive } from '@internal/utils/types';
 
 export type MongoResultShape =
   | { readonly kind: 'document'; readonly fields: Readonly<Record<string, MongoFieldShape>> }
   | { readonly kind: 'unknown' };
 
+/** What a required field reads as when the document has no value for it, or `null`. */
+export type MongoWhenMissing = NonExhaustive<{ readonly kind: 'empty-list' }, 'kind'>;
+
 export type MongoFieldShape =
-  | { readonly kind: 'leaf'; readonly codecId: string; readonly nullable: boolean }
+  | {
+      readonly kind: 'leaf';
+      readonly codecId: string;
+      readonly nullable: boolean;
+      /** The members of the enum that types the field, in the form `contract.json` holds them. A value that is none of them is refused. */
+      readonly members?: readonly JsonValue[];
+    }
   | {
       readonly kind: 'document';
       readonly nullable: boolean;
       readonly fields: Readonly<Record<string, MongoFieldShape>>;
       /** A stored document of the plan's collection inside a command result, such as the document an insert returns: a decode failure in it names its `_id` and gives the field's path from it. */
       readonly row?: true;
+      /** The collection that stores this document, when it was joined into the one that was read: a decode failure in it names this collection and its own `_id`, and gives the field's path from it. */
+      readonly collection?: string;
     }
-  | { readonly kind: 'array'; readonly nullable: boolean; readonly element: MongoFieldShape }
+  | {
+      readonly kind: 'array';
+      readonly nullable: boolean;
+      readonly element: MongoFieldShape;
+      readonly whenMissing?: MongoWhenMissing;
+    }
   | { readonly kind: 'unknown' };
 
 export function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape {
@@ -25,6 +43,7 @@ export function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape {
         kind: 'leaf' as const,
         codecId: shape.codecId,
         nullable: shape.nullable,
+        ...(shape.members === undefined ? {} : { members: Object.freeze([...shape.members]) }),
       });
     case 'document': {
       const fields: Record<string, MongoFieldShape> = {};
@@ -36,6 +55,7 @@ export function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape {
         nullable: shape.nullable,
         fields: Object.freeze(fields),
         ...ifDefined('row', shape.row),
+        ...ifDefined('collection', shape.collection),
       });
     }
     case 'array':
@@ -43,6 +63,9 @@ export function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape {
         kind: 'array' as const,
         nullable: shape.nullable,
         element: freezeMongoFieldShape(shape.element),
+        ...(shape.whenMissing === undefined
+          ? {}
+          : { whenMissing: Object.freeze({ ...shape.whenMissing }) }),
       });
     default: {
       const _exhaustive: never = shape;

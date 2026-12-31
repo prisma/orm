@@ -1,10 +1,13 @@
-import type { ContractValueObject } from '@internal/contract/types';
+import type { ContractValueObject, ControlPolicy } from '@internal/contract/types';
+import { MongoCollection, type MongoCollectionInput } from '@internal/mongo-contract';
 import { MongoFieldFilter, MongoProjectStage } from '@internal/mongo-query-ast/execution';
+import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
 import { mongoQuery } from '../src/query';
 import {
   contractFieldToMongoFieldShape,
   contractModelToMongoResultShape,
+  type MongoShapeSource,
 } from '../src/result-shape';
 import { contextOf } from './fixtures/test-context';
 import { testContract } from './fixtures/test-contract';
@@ -28,18 +31,25 @@ function storageWith(
   };
 }
 
+function sourceOf(storage: { readonly namespaces: object }): MongoShapeSource {
+  return { contract: { storage } as unknown as MongoShapeSource['contract'], collection: 'c' };
+}
+
+const orders = { contract: testContract, collection: 'orders' };
+const customers = { contract: testContract, collection: 'customers' };
+
 describe('contractModelToMongoResultShape', () => {
   it('treats omitted cardinality as scalar', () => {
     expect(
-      contractFieldToMongoFieldShape({
-        type: { kind: 'scalar', codecId: 'mongo/string@1' },
-        nullable: false,
-      }),
+      contractFieldToMongoFieldShape(
+        { type: { kind: 'scalar', codecId: 'mongo/string@1' }, nullable: false },
+        orders,
+      ),
     ).toEqual({ kind: 'leaf', codecId: 'mongo/string@1', nullable: false });
   });
   it('maps full Order model scalars to leaf shapes', () => {
     const model = testContract.domain.namespaces.unbound!.models['Order'];
-    const shape = contractModelToMongoResultShape(model);
+    const shape = contractModelToMongoResultShape(model, orders);
     expect(shape.kind).toBe('document');
     if (shape.kind !== 'document') return;
     expect(shape.fields['status']).toEqual({
@@ -57,7 +67,7 @@ describe('contractModelToMongoResultShape', () => {
   it('maps a value-object field to a document of its own fields, nested value objects too', () => {
     const shape = contractModelToMongoResultShape(
       testContract.domain.namespaces.unbound!.models['Customer'],
-      { storage: testContract.storage },
+      customers,
     );
     if (shape.kind !== 'document') throw new Error('expected document');
     const address = {
@@ -82,11 +92,13 @@ describe('contractModelToMongoResultShape', () => {
   it.each([false, true])('maps value-object lists with elementNullable=%s', (elementNullable) => {
     const shape = contractFieldToMongoFieldShape(
       { type: valueObjectRef('Point'), nullable: false, many: { elementNullable } },
-      storageWith({
-        Point: {
-          fields: { x: { type: { kind: 'scalar', codecId: 'mongo/double@1' }, nullable: false } },
-        },
-      }),
+      sourceOf(
+        storageWith({
+          Point: {
+            fields: { x: { type: { kind: 'scalar', codecId: 'mongo/double@1' }, nullable: false } },
+          },
+        }),
+      ),
     );
     expect(shape).toEqual({
       kind: 'array',
@@ -102,14 +114,16 @@ describe('contractModelToMongoResultShape', () => {
   it('stops at a value object that contains itself', () => {
     const shape = contractFieldToMongoFieldShape(
       { type: valueObjectRef('Node'), nullable: false },
-      storageWith({
-        Node: {
-          fields: {
-            label: { type: { kind: 'scalar', codecId: 'mongo/string@1' }, nullable: false },
-            child: { type: valueObjectRef('Node'), nullable: true },
+      sourceOf(
+        storageWith({
+          Node: {
+            fields: {
+              label: { type: { kind: 'scalar', codecId: 'mongo/string@1' }, nullable: false },
+              child: { type: valueObjectRef('Node'), nullable: true },
+            },
           },
-        },
-      }),
+        }),
+      ),
     );
     expect(shape).toEqual({
       kind: 'document',
@@ -124,7 +138,7 @@ describe('contractModelToMongoResultShape', () => {
   it('finds a value object in the storage namespace its reference names', () => {
     const shape = contractFieldToMongoFieldShape(
       { type: valueObjectRef('Point', 'geo'), nullable: false },
-      {
+      sourceOf({
         namespaces: {
           ...storageWith({ Point: { fields: {} } }).namespaces,
           ...storageWith(
@@ -138,7 +152,7 @@ describe('contractModelToMongoResultShape', () => {
             'geo',
           ).namespaces,
         },
-      },
+      }),
     );
     expect(shape).toEqual({
       kind: 'document',
@@ -150,22 +164,18 @@ describe('contractModelToMongoResultShape', () => {
   it('maps a value-object field to unknown when storage has no such value object', () => {
     const shape = contractFieldToMongoFieldShape(
       { type: valueObjectRef('Missing'), nullable: false },
-      storageWith({}),
+      sourceOf(storageWith({})),
     );
     expect(shape).toEqual({ kind: 'unknown' });
-  });
-
-  it('maps a value-object field to unknown when no storage is given', () => {
-    const model = testContract.domain.namespaces.unbound!.models['Customer'];
-    const shape = contractModelToMongoResultShape(model);
-    if (shape.kind !== 'document') throw new Error('expected document');
-    expect(shape.fields['address']?.kind).toBe('unknown');
   });
 
   it('describes an included relation with the shape it is given', () => {
     const model = testContract.domain.namespaces.unbound!.models['Order'];
     const included = { kind: 'leaf', codecId: 'mongo/string@1', nullable: true } as const;
-    const shape = contractModelToMongoResultShape(model, { includes: { customer: included } });
+    const shape = contractModelToMongoResultShape(model, {
+      ...orders,
+      includes: { customer: included },
+    });
     if (shape.kind !== 'document') throw new Error('expected document');
     expect(shape.fields['customer']).toEqual(included);
   });
@@ -183,8 +193,8 @@ describe('contractModelToMongoResultShape', () => {
       },
     } as const;
     expect([
-      contractModelToMongoResultShape(model),
-      contractModelToMongoResultShape(model, { selection: ['post_title'] }),
+      contractModelToMongoResultShape(model, orders),
+      contractModelToMongoResultShape(model, { ...orders, selection: ['post_title'] }),
     ]).toEqual([
       {
         kind: 'document',
@@ -202,7 +212,10 @@ describe('contractModelToMongoResultShape', () => {
 
   it('restricts fields with selection', () => {
     const model = testContract.domain.namespaces.unbound!.models['Order'];
-    const shape = contractModelToMongoResultShape(model, { selection: ['status', 'amount'] });
+    const shape = contractModelToMongoResultShape(model, {
+      ...orders,
+      selection: ['status', 'amount'],
+    });
     if (shape.kind !== 'document') throw new Error('expected document');
     expect(Object.keys(shape.fields).sort()).toEqual(['amount', 'status']);
   });
@@ -211,11 +224,14 @@ describe('contractModelToMongoResultShape', () => {
 describe('contractFieldToMongoFieldShape', () => {
   it('maps a required list with nullable elements exactly', () => {
     expect(
-      contractFieldToMongoFieldShape({
-        nullable: false,
-        many: { elementNullable: true },
-        type: { kind: 'scalar', codecId: 'mongo/string@1' },
-      }),
+      contractFieldToMongoFieldShape(
+        {
+          nullable: false,
+          many: { elementNullable: true },
+          type: { kind: 'scalar', codecId: 'mongo/string@1' },
+        },
+        orders,
+      ),
     ).toEqual({
       kind: 'array',
       nullable: false,
@@ -225,11 +241,14 @@ describe('contractFieldToMongoFieldShape', () => {
 
   it('maps a nullable list with required elements exactly', () => {
     expect(
-      contractFieldToMongoFieldShape({
-        nullable: true,
-        many: { elementNullable: false },
-        type: { kind: 'scalar', codecId: 'mongo/string@1' },
-      }),
+      contractFieldToMongoFieldShape(
+        {
+          nullable: true,
+          many: { elementNullable: false },
+          type: { kind: 'scalar', codecId: 'mongo/string@1' },
+        },
+        orders,
+      ),
     ).toEqual({
       kind: 'array',
       nullable: true,
@@ -238,15 +257,121 @@ describe('contractFieldToMongoFieldShape', () => {
   });
 
   it('union field maps to unknown', () => {
-    const f = contractFieldToMongoFieldShape({
-      nullable: false,
-      many: false,
-      type: {
-        kind: 'union',
-        members: [{ kind: 'scalar', codecId: 'mongo/string@1' }],
+    const f = contractFieldToMongoFieldShape(
+      {
+        nullable: false,
+        many: false,
+        type: {
+          kind: 'union',
+          members: [{ kind: 'scalar', codecId: 'mongo/string@1' }],
+        },
       },
-    });
+      orders,
+    );
     expect(f.kind).toBe('unknown');
+  });
+});
+
+describe('the members of an enum', () => {
+  const string = { kind: 'scalar', codecId: 'mongo/string@1' } as const;
+  const roleRef = (entityKind: 'enum' | 'valueSet', entityName = 'Role') =>
+    ({
+      plane: entityKind === 'enum' ? 'domain' : 'storage',
+      entityKind,
+      namespaceId: 'unbound',
+      entityName,
+    }) as const;
+  const source = sourceOf({
+    namespaces: {
+      unbound: {
+        id: 'unbound',
+        entries: { valueSet: { Role: { kind: 'valueSet', values: ['USER', 'ADMIN'] } } },
+      },
+    },
+  });
+  const leaf = { kind: 'leaf', codecId: 'mongo/string@1', nullable: false };
+
+  it.each(['enum', 'valueSet'] as const)('come with a field that refers to an %s', (kind) => {
+    const field = { type: string, nullable: false, valueSet: roleRef(kind) } as const;
+    expect([
+      contractFieldToMongoFieldShape(field, source),
+      contractFieldToMongoFieldShape({ ...field, many: { elementNullable: false } }, source),
+      contractFieldToMongoFieldShape({ ...field, valueSet: roleRef(kind, 'toString') }, source),
+    ]).toEqual([
+      { ...leaf, members: ['USER', 'ADMIN'] },
+      { kind: 'array', nullable: false, element: { ...leaf, members: ['USER', 'ADMIN'] } },
+      leaf,
+    ]);
+  });
+
+  it('are left out for the discriminator', () => {
+    const field = { type: string, nullable: false, valueSet: roleRef('enum') } as const;
+    const model = {
+      fields: { kind: field, role: field },
+      relations: {},
+      discriminator: { field: 'kind' },
+      storage: { collection: 'c', fields: { kind: { field: 'k' }, role: { field: 'role' } } },
+    } as const;
+    expect(contractModelToMongoResultShape(model, source)).toEqual({
+      kind: 'document',
+      fields: { k: leaf, role: { ...leaf, members: ['USER', 'ADMIN'] } },
+    });
+  });
+});
+
+describe('a missing required list', () => {
+  const tags = {
+    type: { kind: 'scalar', codecId: 'mongo/string@1' },
+    nullable: false,
+    many: { elementNullable: false },
+  } as const;
+  const fillsIn = (
+    entry: MongoCollectionInput,
+    defaultControlPolicy?: ControlPolicy,
+    other?: MongoCollectionInput,
+  ) => {
+    const { contract } = sourceOf({
+      namespaces: Object.fromEntries(
+        [entry, ...(other === undefined ? [] : [other])].map((each, index) => [
+          `ns${index}`,
+          { id: `ns${index}`, entries: { collection: { c: new MongoCollection(each) } } },
+        ]),
+      ),
+    });
+    const source = {
+      contract: { ...contract, ...ifDefined('defaultControlPolicy', defaultControlPolicy) },
+      collection: 'c',
+    };
+    return 'whenMissing' in contractFieldToMongoFieldShape(tags, source);
+  };
+  const validator = {
+    jsonSchema: { bsonType: 'object' },
+    validationLevel: 'strict',
+    validationAction: 'error',
+  } as const;
+
+  it('reads as empty in a managed collection without a validator', () => {
+    expect([fillsIn({}), fillsIn({ control: 'managed' }, 'tolerated')]).toEqual([true, true]);
+  });
+
+  it.each([
+    ['has a validator', fillsIn({ validator })],
+    ['is a time series', fillsIn({ options: { timeseries: { timeField: 'at' } } })],
+    ['is tolerated', fillsIn({ control: 'tolerated' })],
+    ['is external by default', fillsIn({}, 'external')],
+    ['has a validator in another namespace', fillsIn({}, undefined, { validator })],
+  ])('fails when the collection %s', (_condition, fills) => {
+    expect(fills).toBe(false);
+  });
+
+  it('fails in a collection that the contract does not hold, and reads null when optional', () => {
+    const source = sourceOf({ namespaces: {} });
+    expect(contractFieldToMongoFieldShape(tags, source)).not.toHaveProperty('whenMissing');
+    const collection = { c: new MongoCollection({}) };
+    const prisma6 = sourceOf({ namespaces: { ns: { id: 'ns', entries: { collection } } } });
+    expect(contractFieldToMongoFieldShape({ ...tags, nullable: true }, prisma6)).not.toHaveProperty(
+      'whenMissing',
+    );
   });
 });
 

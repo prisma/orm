@@ -46,7 +46,7 @@ type PipelineContract = MongoContract & {
               readonly name: ScalarField<'mongo/string@1'>;
               readonly category: ScalarField<'mongo/string@1'>;
               readonly price: ScalarField<'mongo/double@1'>;
-              readonly tags: ScalarField<'mongo/array@1'>;
+              readonly tags: ListField<'mongo/string@1'>;
               readonly createdAt: ScalarField<'mongo/date@1'>;
             };
             readonly relations: Record<string, never>;
@@ -78,6 +78,10 @@ type PipelineContract = MongoContract & {
     readonly products: { readonly namespace: NamespaceId; readonly model: 'Product' };
     readonly orders: { readonly namespace: NamespaceId; readonly model: 'Order' };
   };
+};
+
+type ListField<TCodecId extends string> = Omit<ScalarField<TCodecId>, 'many'> & {
+  readonly many: { readonly elementNullable: false };
 };
 
 type TestCodecTypes = {
@@ -132,7 +136,7 @@ const contractJson = {
               name: scalarField('mongo/string@1'),
               category: scalarField('mongo/string@1'),
               price: scalarField('mongo/double@1'),
-              tags: scalarField('mongo/array@1'),
+              tags: { ...scalarField('mongo/string@1'), many: { elementNullable: false } },
               createdAt: scalarField('mongo/date@1'),
             },
             relations: {},

@@ -13,7 +13,10 @@ import { contractModelToMongoResultShape } from '../src/result-shape';
 import { testContract } from './fixtures/test-contract';
 
 const orderModel = testContract.domain.namespaces.unbound!.models['Order'];
-const orderShape = contractModelToMongoResultShape(orderModel);
+const orderShape = contractModelToMongoResultShape(orderModel, {
+  contract: testContract,
+  collection: 'orders',
+});
 
 describe('computePipelineResultShape', () => {
   it('vectorSearch stage carries the input shape through unchanged', () => {
@@ -120,6 +123,31 @@ describe('computePipelineResultShape', () => {
       codecId: 'mongo/string@1',
       nullable: false,
     });
+  });
+
+  it('claims nothing about the field that the first segment of a dotted key names', () => {
+    const shape = {
+      kind: 'document',
+      fields: {
+        address: {
+          kind: 'document',
+          nullable: false,
+          fields: { label: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } },
+        },
+        status: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+      },
+    } as const;
+    const label = MongoAggFieldRef.of('status');
+
+    expect([
+      computePipelineResultShape([new MongoAddFieldsStage({ 'address.label': label })], shape),
+      computePipelineResultShape([new MongoProjectStage({ 'address.label': label })], shape),
+      computePipelineResultShape([new MongoProjectStage({ 'address.label': 1 })], shape),
+    ]).toEqual([
+      { kind: 'document', fields: { address: { kind: 'unknown' }, status: shape.fields.status } },
+      { kind: 'document', fields: { address: { kind: 'unknown' } } },
+      { kind: 'document', fields: { address: { kind: 'unknown' } } },
+    ]);
   });
 
   it('unhandled stage kind collapses the whole shape to unknown', () => {

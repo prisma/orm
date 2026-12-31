@@ -505,11 +505,16 @@ import { mongoString } from '@internal/target-mongo/data-types';
 export const mongoStringCodec = mongoCodec({
   typeId: MONGO_STRING_CODEC_ID,
   dataType: mongoString,
-  fromWire: (wire: string) => wire,
+  fromWire: (wire: unknown) => {
+    if (typeof wire !== 'string') throw new Error(`expected a string, received ${typeof wire}`);
+    return wire;
+  },
   toWire: (value: string) => value,
   fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
 });
 ```
+
+MongoDB doesn't enforce the contract, so `fromWire` can be given any BSON value. Throw if the type doesn't hold it, and keep the value out of the message, which can end up in a log: the runtime turns the error into a `RUNTIME.DECODE_FAILED` that names the document and the field. An application can configure its MongoDB client to return numbers as `Int32`, `Double`, `Long` or `bigint`, so a codec that reads a number accepts these.
 
 `Json` (`mongo/json@1`) means a JSON value, no more. `toWire` accepts exactly a plain JSON value (plain objects, arrays without holes, strings, finite numbers, booleans, `null`) and refuses anything else at any depth with `RUNTIME.ENCODE_FAILED`, naming its path. `fromWire` accepts a stored value whose every part is a BSON `object`, `array`, `string`, `double`, `int`, `bool`, `null`, or a `long` in the safe-integer range (returned as a `number`), and refuses anything else (a `Date`, `ObjectId`, `Decimal128`, `Binary`, regex, timestamp, a larger `long`, a non-finite double) with `RUNTIME.DECODE_FAILED`, naming its BSON type and path. The validator admits the same BSON types at the field's top level.
 

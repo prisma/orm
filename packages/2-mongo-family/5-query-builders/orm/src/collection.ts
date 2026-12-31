@@ -30,6 +30,10 @@ import {
   mongoModelsOf,
   ownDocumentIdFieldOf,
 } from '@internal/mongo-contract';
+import {
+  assertShapeCodecs,
+  decodeFailureAfterWrite,
+} from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
   InsertManyResult,
@@ -841,6 +845,10 @@ export class MongoCollectionImpl<
         self.#resolveUpdateDoc('updateAll', dataOrCallback),
         new Map(),
       );
+      const { resultShape } = self.#compile();
+      if (resultShape !== undefined) {
+        assertShapeCodecs(resultShape, self.#ctx.context.codecs, self.#collectionName);
+      }
       const ids = await self.#readMatchingIds();
       if (ids.length === 0) return;
 
@@ -852,7 +860,11 @@ export class MongoCollectionImpl<
         '_id',
         ids.map((id) => ormParam(id, '_id')),
       );
-      yield* self.#clone({ filters: [idFilter] }).#query();
+      try {
+        yield* self.#clone({ filters: [idFilter] }).#query();
+      } catch (error) {
+        throw decodeFailureAfterWrite(error);
+      }
     }
     return new AsyncIterableResult(gen());
   }
@@ -1179,7 +1191,7 @@ export class MongoCollectionImpl<
       this.#state,
       this.#contract.storage.storageHash,
       model,
-      this.#contract.storage,
+      this.#contract,
     );
   }
 
@@ -1276,7 +1288,10 @@ export class MongoCollectionImpl<
   #idFieldShape(): MongoFieldShape {
     const idField = this.#documentIdField()?.field;
     return idField
-      ? contractFieldToMongoFieldShape(idField)
+      ? contractFieldToMongoFieldShape(idField, {
+          contract: this.#contract,
+          collection: this.#collectionName,
+        })
       : Object.freeze({ kind: 'unknown' as const });
   }
 
@@ -1313,7 +1328,8 @@ export class MongoCollectionImpl<
     const kept = keptStoredKeys(this.#state);
     return contractModelToMongoResultShape(model, {
       ...ifDefined('selection', kept === undefined ? undefined : [...kept]),
-      storage: this.#contract.storage,
+      contract: this.#contract,
+      collection: this.#collectionName,
     });
   }
 

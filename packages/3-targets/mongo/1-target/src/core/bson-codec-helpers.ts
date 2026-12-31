@@ -5,7 +5,7 @@ import type { BsonInputValue, BsonValue } from '@internal/mongo-value';
 import { bsonClassTag, bsonTypeTag, documentEntries } from '@internal/mongo-value';
 import { isDate } from '@internal/type-implementations/date';
 import { blindCast } from '@internal/utils/casts';
-import { Binary, Code, type Document, Double, EJSON } from 'bson';
+import { Binary, Code, type Document, Double, EJSON, Long } from 'bson';
 import { BSON_MAJOR, createdByBsonMajor } from './bson-version';
 import { MONGO_BSON_CODEC_ID } from './codec-ids';
 import { mongoTargetError } from './mongo-target-errors';
@@ -110,6 +110,7 @@ function decodeEntries(entries: readonly [string, unknown][]): Record<string, un
 }
 
 function decodeValue(value: unknown): unknown {
+  if (typeof value === 'bigint') return Long.fromBigInt(value);
   if (typeof value !== 'object' || value === null) return value;
   if (bsonClassTag(value) === 'DBRef') return decodeEntries(documentEntries(value));
   if (Array.isArray(value)) {
@@ -130,7 +131,7 @@ function decodeValue(value: unknown): unknown {
 }
 
 /**
- * Returns the wire value as the driver produced it, except that a `DBRef` the `bson` library read from a `{ $ref, $id }` subdocument becomes that document again, `{ $ref, $id[, $db], ...fields }`, with its members' BSON types kept, at any depth and inside a `Code` scope. A value holding no `DBRef` is returned as the same object.
+ * Returns the wire value as the driver produced it, except that a `DBRef` the `bson` library read from a `{ $ref, $id }` subdocument becomes that document again, `{ $ref, $id[, $db], ...fields }`, with its members' BSON types kept, at any depth and inside a `Code` scope; and that a `bigint`, which the driver reads for a `long` with `useBigInt64`, becomes the `Long` that `BsonValue` types it as. A value holding neither is returned as the same object.
  */
 export function decodeBsonValue(wire: unknown): BsonValue {
   return blindCast<

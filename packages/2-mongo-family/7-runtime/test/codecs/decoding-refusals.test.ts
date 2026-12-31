@@ -1,0 +1,260 @@
+import { type DataTypeValue, dataType, readJsonString } from '@internal/framework-components/codec';
+import { type MongoCodecRegistry, mongoCodec, newMongoCodecRegistry } from '@internal/mongo-codec';
+import { mongoDataType } from '@internal/mongo-contract/data-type';
+import type { MongoFieldShape } from '@internal/mongo-query-ast/execution';
+import type { NextAction } from '@internal/utils/structured-error';
+import { structuredError } from '@internal/utils/structured-error';
+import { ObjectId } from 'mongodb';
+import { describe, expect, it } from 'vitest';
+import { decodeMongoRow } from '../../src/codecs/decoding';
+
+const text = { kind: 'leaf', codecId: 'test/text@1', nullable: false } as const;
+const anything = { kind: 'leaf', codecId: 'test/any@1', nullable: false } as const;
+const amount = { kind: 'leaf', codecId: 'test/amount@1', nullable: false } as const;
+const picky = { kind: 'leaf', codecId: 'test/picky@1', nullable: false } as const;
+const listOf = (element: MongoFieldShape) => ({ kind: 'array', nullable: false, element }) as const;
+const address = {
+  kind: 'document',
+  nullable: false,
+  fields: { city: text, tags: listOf(text) },
+} as const;
+
+const own: readonly NextAction[] = [{ kind: 'edit-file', label: 'Declare the field Bson' }];
+
+function registry(): MongoCodecRegistry {
+  const codecs = newMongoCodecRegistry();
+  codecs.register(
+    mongoCodec({
+      typeId: 'test/text@1',
+      dataType: dataType('test/text', { read: (json) => readJsonString('test/text', json) }),
+      toWire: (value: string) => value,
+      fromWire: (wire: string) => {
+        if (typeof wire !== 'string') throw new Error('not text');
+        return wire;
+      },
+      fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
+    }),
+  );
+  codecs.register(
+    mongoCodec({
+      typeId: 'test/any@1',
+      dataType: mongoDataType('test/any', { read: (json) => json, bsonTypes: [] }),
+      toWire: (value) => value,
+      fromWire: (wire) => wire,
+      toDataTypeValue: () => {
+        throw new Error('unused');
+      },
+      fromDataTypeValue: (value) => value.value,
+    }),
+  );
+  codecs.register(
+    mongoCodec({
+      typeId: 'test/amount@1',
+      dataType: mongoDataType('test/amount', {
+        read: (json) => json,
+        bsonTypes: ['decimal'],
+        equalityKey: (json) => String(Number(json)),
+      }),
+      toWire: (value: string) => value,
+      fromWire: (wire: string) => wire,
+      fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
+    }),
+  );
+  codecs.register(
+    mongoCodec({
+      typeId: 'test/picky@1',
+      dataType: dataType('test/picky', { read: (json) => json }),
+      toWire: (value: string) => value,
+      fromWire: (): string => {
+        throw structuredError('RUNTIME.DECODE_FAILED', 'Not today.', {
+          nextActions: own,
+          meta: { mood: 'bad', path: 'elsewhere' },
+        });
+      },
+      fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
+    }),
+  );
+  return codecs;
+}
+
+interface Failure {
+  readonly code: string;
+  readonly message: string;
+  readonly details: Readonly<Record<string, unknown>>;
+  readonly nextActions: readonly NextAction[];
+}
+
+function decode(row: unknown, fields: Record<string, MongoFieldShape>, deleted = false) {
+  return decodeMongoRow(row, { kind: 'document', fields }, registry(), 'users', {}, deleted);
+}
+
+async function failureOf(
+  row: unknown,
+  fields: Record<string, MongoFieldShape>,
+  deleted = false,
+): Promise<Failure> {
+  return decode(row, fields, deleted).then(
+    () => expect.unreachable('the read fails'),
+    (failure: Failure) => failure,
+  );
+}
+
+const labels = ({ nextActions }: Failure) => nextActions.map(({ label }) => label);
+
+describe('decodeMongoRow refuses a value where its shape allows none such', () => {
+  it.each([
+    [
+      'a missing value',
+      {},
+      text,
+      'f',
+      'the document has no value for the field, which is required',
+    ],
+    ['null', { f: null }, text, 'f', 'the document holds null for the field, which is required'],
+    ['null for Json', { f: null }, anything, 'f', 'the document holds null for the field'],
+    ['a missing list', {}, listOf(text), 'f', 'the document has no value for the field'],
+    ['a missing embedded document', {}, address, 'f', 'the document has no value for the field'],
+    ['null in a list', { f: ['a', null] }, listOf(text), 'f.1', 'the list holds null'],
+    ['null in a list of a type without null', { f: [null] }, listOf(amount), 'f.0', 'the list'],
+    ['null in a list of documents', { f: [null] }, listOf(address), 'f.0', 'the list holds null'],
+    [
+      'one value for a list',
+      { f: 'a' },
+      listOf(text),
+      'f',
+      'a single value is stored where a list',
+    ],
+    ['a list for a document', { f: [{}] }, address, 'f', 'a list is stored where an embedded'],
+    ['a string for a document', { f: 'x' }, address, 'f', 'a single value is stored where an'],
+    ['a date for a document', { f: new Date(0) }, address, 'f', 'a single value is stored'],
+    ['an ObjectId for a document', { f: new ObjectId() }, address, 'f', 'a single value is stored'],
+    [
+      'a missing value inside a list of documents',
+      { f: [{ city: 'Rome', tags: [] }, { city: 'Oslo' }] },
+      listOf(address),
+      'f.1.tags',
+      'the document has no value for the field',
+    ],
+  ] as const)('%s', async (_what, stored, shape, path, problem) => {
+    const failure = await failureOf({ _id: 1, ...stored }, { f: shape });
+    expect(failure).toMatchObject({
+      code: 'RUNTIME.DECODE_FAILED',
+      message: expect.stringContaining(
+        `Failed to decode field ${path} of the document with _id 1 in collection 'users': ${problem}`,
+      ),
+    });
+    expect(failure.details).toEqual({ collection: 'users', documentId: '1', path });
+  });
+
+  it('reads null in a list whose type holds null', async () => {
+    expect(await decode({ f: [1, null] }, { f: listOf(anything) })).toEqual({ f: [1, null] });
+  });
+
+  it('reads a missing or null list as empty where the shape says so, and still checks it', async () => {
+    const filled = { ...listOf(text), whenMissing: { kind: 'empty-list' } } as const;
+    const home = { kind: 'document', nullable: false, fields: { tags: filled } } as const;
+    expect(
+      await decode(
+        { b: null, home: {}, homes: [{ tags: null }] },
+        {
+          a: filled,
+          b: filled,
+          home,
+          homes: listOf(home),
+        },
+      ),
+    ).toEqual({ a: [], b: [], home: { tags: [] }, homes: [{ tags: [] }] });
+    expect(await failureOf({ a: 'x' }, { a: filled })).toMatchObject({ details: { path: 'a' } });
+  });
+
+  it('settles when several fields do not fit', async () => {
+    const row = { _id: 1, name: 5, home: 'x' };
+    expect(await failureOf(row, { name: text, home: address, tags: listOf(text) })).toMatchObject({
+      code: 'RUNTIME.DECODE_FAILED',
+    });
+  });
+});
+
+describe('decodeMongoRow checks a field typed by an enum', () => {
+  it('refuses a value that is no member, naming the members and not the value', async () => {
+    const role = { ...text, members: ['USER', 'ADMIN'] };
+    expect(await decode({ role: 'ADMIN' }, { role })).toEqual({ role: 'ADMIN' });
+    const failure = await failureOf({ _id: 1, role: 'OWNER' }, { role });
+    expect(failure.message).toBe(
+      'Failed to decode field role of the document with _id 1 in collection \'users\': the stored value is not a member of the enum that types the field, whose members are "USER", "ADMIN". A document of another model in the same collection is not damaged.',
+    );
+    expect(failure.details).toEqual({
+      collection: 'users',
+      documentId: '1',
+      path: 'role',
+      codec: 'test/text@1',
+    });
+  });
+
+  it('accepts a value that the data type holds equal to a member', async () => {
+    const price = { ...amount, members: ['1.50'] };
+    expect(await decode({ price: '1.5' }, { price })).toEqual({ price: '1.5' });
+  });
+});
+
+describe('a decode failure in an included document', () => {
+  const users = { kind: 'document', nullable: true, fields: { name: text }, collection: 'people' };
+  const author = users as MongoFieldShape;
+
+  it.each([
+    ['to-one', { author: { _id: 2, name: 5 } }, { author }],
+    [
+      'to-many',
+      {
+        author: [
+          { _id: 1, name: 'a' },
+          { _id: 2, name: 5 },
+        ],
+      },
+      { author: listOf(author) },
+    ],
+  ])('names that document, its collection and the path from it: %s', async (_what, row, fields) => {
+    const failure = await failureOf({ _id: 1, ...row }, fields);
+    expect(failure.message).toContain(
+      "field name of the document with _id 2 in collection 'people'",
+    );
+    expect(failure.details).toMatchObject({ collection: 'people', documentId: '2', path: 'name' });
+    expect(labels(failure)).toEqual([
+      'Repair the field in the included document, in its own collection',
+      'Leave the include out of the read',
+    ]);
+  });
+
+  it('gives no documentId when that document has no _id', async () => {
+    const { details } = await failureOf({ _id: 1, author: { name: 5 } }, { author });
+    expect(details).toMatchObject({ collection: 'people', path: 'name' });
+    expect(details).not.toHaveProperty('documentId');
+  });
+});
+
+describe('what a decode failure advises', () => {
+  const change = 'Change the type of the field in the schema to one that holds what is stored';
+  const leaveOut =
+    'Leave the field out of the result: with select on the ORM client, or with project in a pipeline';
+
+  it('repair, another type, or leaving the field out', async () => {
+    const failure = await failureOf({ _id: 1 }, { f: text });
+    expect(labels(failure)).toEqual(['Repair the field in the stored document', change, leaveOut]);
+    expect(failure.message).toContain('A document of another model');
+  });
+
+  it('no repair of a document that is deleted', async () => {
+    const failure = await failureOf({ _id: 1 }, { f: text }, true);
+    expect(labels(failure)).toEqual([change, leaveOut]);
+    expect(failure.message).not.toContain('A document of another model');
+  });
+
+  it("only what the codec advises, when it does, and the codec's details give way", async () => {
+    const failure = await failureOf({ _id: 1, f: 1 }, { f: picky });
+    expect(failure).toMatchObject({
+      message: expect.stringContaining("with codec 'test/picky@1': Not today. A document"),
+      details: { mood: 'bad', path: 'f' },
+    });
+    expect(failure.nextActions).toEqual(own);
+  });
+});

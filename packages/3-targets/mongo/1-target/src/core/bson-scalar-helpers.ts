@@ -11,6 +11,7 @@ import {
   SAFE_INTEGER_BIGINT_RANGE,
   SAFE_INTEGER_RANGE,
 } from '@internal/framework-components/codec';
+import { bsonClassTag } from '@internal/mongo-value';
 import { dateOfThisRealm, isDate, isValidDate } from '@internal/type-implementations/date';
 import {
   decimalTextWithoutExponent,
@@ -22,6 +23,7 @@ import { ifDefined } from '@internal/utils/defined';
 import type { NextAction } from '@internal/utils/structured-error';
 import { counted } from '@internal/utils/text';
 import { Binary, Decimal128, Double, Long, ObjectId, UUID } from 'bson';
+import { BSON_TYPE_BY_TAG } from './bson-types';
 import { mongoTargetError } from './mongo-target-errors';
 
 const BASE64_TEXT = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -48,6 +50,22 @@ function isDecimal128(value: unknown): value is Decimal128 {
 
 function isBinary(value: unknown): value is Binary {
   return hasBsonTypeTag(value, 'Binary');
+}
+
+/**
+ * A stored `int`, `long` or `double` as a `number` or `bigint`, in whichever form the driver hands it over: `promoteValues`, `promoteLongs` and `useBigInt64` decide between a `number`, a `bigint` and an `Int32`, `Double` or `Long`. Any other value is returned as it is.
+ */
+function unwrapNumber(wire: unknown): unknown {
+  if (typeof wire !== 'object' || wire === null) return wire;
+  switch (bsonClassTag(wire)) {
+    case 'Int32':
+    case 'Double':
+      return Number(wire);
+    case 'Long':
+      return isLong(wire) ? wire.toBigInt() : wire;
+    default:
+      return wire;
+  }
 }
 
 /** `RUNTIME.DECODE_FAILED` for binary data of a subtype the codec does not read. */
@@ -115,6 +133,96 @@ function refuseType(
     `value must be ${expected}; received ${received}`,
     value,
     nextActions,
+  );
+}
+
+/** What the driver handed over, by its BSON type as far as that is known, and never by its value. */
+function describeWire(wire: unknown): string {
+  if (typeof wire === 'bigint') return 'a BSON long';
+  if (typeof wire !== 'object') return `a ${typeof wire}`;
+  if (wire === null) return 'null';
+  if (Array.isArray(wire)) return 'an array';
+  if (isDate(wire)) {
+    return isValidDate(wire) ? 'a BSON date' : 'a BSON date outside the range of a JavaScript Date';
+  }
+  if (wire instanceof RegExp) return 'a BSON regex';
+  if (wire instanceof Uint8Array) return 'BSON binData';
+  const tag = bsonClassTag(wire);
+  return tag === undefined || tag === 'DBRef'
+    ? 'a document'
+    : `a BSON ${BSON_TYPE_BY_TAG[tag] ?? tag}`;
+}
+
+function refuseWire(
+  codecId: string,
+  expected: string,
+  wire: unknown,
+  received = describeWire(wire),
+): never {
+  return decodeFailed(codecId, `wire value must be ${expected}; received ${received}`, wire);
+}
+
+export function stringDecode(codecId: string, wire: unknown): string {
+  return typeof wire === 'string' ? wire : refuseWire(codecId, 'a string', wire);
+}
+
+export function booleanDecode(codecId: string, wire: unknown): boolean {
+  return typeof wire === 'boolean' ? wire : refuseWire(codecId, 'a boolean', wire);
+}
+
+export function dateDecode(codecId: string, wire: unknown): Date {
+  return isValidDate(wire) ? wire : refuseWire(codecId, 'a BSON date', wire);
+}
+
+export function objectIdDecode(codecId: string, wire: unknown): string {
+  const hex =
+    typeof wire === 'object' && wire !== null && bsonClassTag(wire) === 'ObjectId'
+      ? hexStringOf(wire)
+      : undefined;
+  return hex ?? refuseWire(codecId, 'an ObjectId', wire);
+}
+
+/** The `number` equal to a stored `int`, `long` or `double`; `undefined` for a `long` that no `number` equals and for any other value. */
+function exactNumberOf(wire: unknown): number | undefined {
+  const stored = unwrapNumber(wire);
+  if (typeof stored === 'number') return stored;
+  if (typeof stored !== 'bigint') return undefined;
+  const number = Number(stored);
+  return BigInt(number) === stored ? number : undefined;
+}
+
+export function doubleDecode(codecId: string, wire: unknown): number {
+  return exactNumberOf(wire) ?? refuseWire(codecId, 'a number that a double holds exactly', wire);
+}
+
+export function vectorDecode(codecId: string, wire: unknown): readonly number[] {
+  if (!Array.isArray(wire)) return refuseWire(codecId, 'an array of numbers', wire);
+  if (wire.every((element) => typeof element === 'number')) return wire;
+  return wire.map(
+    (element, index) =>
+      exactNumberOf(element) ??
+      refuseWire(
+        codecId,
+        'an array of numbers',
+        wire,
+        `an array whose element ${index} is ${describeWire(element)}`,
+      ),
+  );
+}
+
+export function int32Decode(codecId: string, wire: unknown): number {
+  const stored = unwrapNumber(wire);
+  const number = typeof stored === 'bigint' ? Number(stored) : stored;
+  if (typeof number === 'number' && isIntegerIn(number, INT32_RANGE)) return number;
+  const fault =
+    Number.isFinite(number) && !Number.isInteger(number)
+      ? 'a number with a fraction'
+      : 'a number outside the range';
+  return refuseWire(
+    codecId,
+    `a whole number from ${INT32_RANGE.min} to ${INT32_RANGE.max}`,
+    wire,
+    typeof number === 'number' ? fault : describeWire(wire),
   );
 }
 
@@ -303,12 +411,9 @@ function refuseFractionalDouble(codecId: string, wire: number): never {
   );
 }
 
-/**
- * The driver promotes a stored `long` that fits in 53 bits to a `number`, and hands larger ones over as `Long`, so both arrive here.
- */
-export function int64Decode(codecId: string, wire: Long | number | bigint): bigint {
+export function int64Decode(codecId: string, stored: unknown): bigint {
+  const wire = unwrapNumber(stored);
   if (typeof wire === 'bigint') return wire;
-  if (isLong(wire)) return wire.toBigInt();
   if (typeof wire === 'number' && Number.isSafeInteger(wire)) return BigInt(wire);
   if (typeof wire === 'number' && Number.isFinite(wire) && !Number.isInteger(wire)) {
     return refuseFractionalDouble(codecId, wire);
@@ -354,13 +459,10 @@ function safeIntegerOf(codecId: string, value: bigint): number {
   return Number(value);
 }
 
-/**
- * The driver hands a stored `long` over as a `number` when it fits in 53 bits (the default `promoteLongs`), as a `Long` otherwise or with `promoteLongs: false`, and as a `bigint` with `useBigInt64`.
- */
-export function int64NumberDecode(codecId: string, wire: Long | number | bigint): number {
+export function int64NumberDecode(codecId: string, stored: unknown): number {
+  const wire = unwrapNumber(stored);
   if (typeof wire === 'bigint') return safeIntegerOf(codecId, wire);
-  if (isLong(wire)) return safeIntegerOf(codecId, wire.toBigInt());
-  if (isIntegerIn(wire, SAFE_INTEGER_RANGE)) return wire;
+  if (typeof wire === 'number' && isIntegerIn(wire, SAFE_INTEGER_RANGE)) return wire;
   if (typeof wire === 'number' && Number.isFinite(wire) && !Number.isInteger(wire)) {
     return refuseFractionalDouble(codecId, wire);
   }

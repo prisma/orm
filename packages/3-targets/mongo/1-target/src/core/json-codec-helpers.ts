@@ -2,21 +2,10 @@ import type { JsonValue } from '@internal/contract/types';
 import { bsonClassTag, bsonTypeTag, documentEntries } from '@internal/mongo-value';
 import { findNonJsonValue } from '@internal/type-implementations/json';
 import { blindCast } from '@internal/utils/casts';
+import { BSON_TYPE_BY_TAG } from './bson-types';
 import { MONGO_JSON_CODEC_ID } from './codec-ids';
 import { mongoTargetError } from './mongo-target-errors';
 import { child, constructorName, isPlainObject, where } from './value-walk';
-
-const BSON_TYPE_BY_TAG: Readonly<Record<string, string>> = {
-  ObjectId: 'objectId',
-  Decimal128: 'decimal',
-  Binary: 'binData',
-  BSONRegExp: 'regex',
-  Timestamp: 'timestamp',
-  BSONSymbol: 'symbol',
-  Code: 'javascript',
-  MinKey: 'minKey',
-  MaxKey: 'maxKey',
-};
 
 const NOT_FINITE_FIX =
   'JSON has no NaN or Infinity; store null or a string, or declare the field Bson.';

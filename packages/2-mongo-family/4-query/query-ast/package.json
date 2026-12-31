@@ -52,6 +52,10 @@
       "types": "./dist/exports/control.d.mts",
       "import": "./dist/exports/control.mjs"
     },
+    "./document-reads": {
+      "types": "./dist/exports/document-reads.d.mts",
+      "import": "./dist/exports/document-reads.mjs"
+    },
     "./package.json": "./package.json"
   },
   "engines": {

@@ -43,7 +43,7 @@ describe('an Int in a Prisma 6 MongoDB schema', () => {
 
         await expect(db.Counter.where({ name: 'too large' }).first()).rejects.toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
-          message: `Failed to decode field hits of the document with _id ${insertedId.toHexString()} in collection 'Counter' with codec 'mongo/int64Number@1': mongo/int64Number@1 wire value must be a whole number from -9007199254740991 to 9007199254740991; received 9007199254740993`,
+          message: `Failed to decode field hits of the document with _id ${insertedId.toHexString()} in collection 'Counter' with codec 'mongo/int64Number@1': mongo/int64Number@1 wire value must be a whole number from -9007199254740991 to 9007199254740991; received 9007199254740993. A document of another model in the same collection is not damaged.`,
         });
       }),
     timeouts.spinUpMongoMemoryServer,

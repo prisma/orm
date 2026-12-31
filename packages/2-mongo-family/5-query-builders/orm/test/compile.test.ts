@@ -1,4 +1,4 @@
-import type { ContractModel } from '@internal/contract/types';
+import { type ContractModel, coreHash } from '@internal/contract/types';
 import type { MongoModelStorage } from '@internal/mongo-contract';
 import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import {
@@ -104,7 +104,7 @@ const testPostModel: ContractModel<MongoModelStorage> = {
 
 const testHash = 'test-hash';
 
-const noStorage = { namespaces: {} };
+const emptyContract = { storage: { storageHash: coreHash(testHash), namespaces: {} } };
 
 function stages(plan: MongoQueryPlan): ReadonlyArray<MongoPipelineStage> {
   if (plan.command.kind !== 'aggregate')
@@ -119,7 +119,7 @@ describe('compileMongoQuery', () => {
       emptyCollectionState(),
       testHash,
       testUserModel,
-      noStorage,
+      emptyContract,
     );
     expect(plan.collection).toBe('users');
     expect(plan.command.kind).toBe('aggregate');
@@ -133,7 +133,7 @@ describe('compileMongoQuery', () => {
       ...emptyCollectionState(),
       filters: [MongoFieldFilter.eq('name', 'Alice')],
     };
-    const plan = compileMongoQuery('users', state, testHash, testUserModel, noStorage);
+    const plan = compileMongoQuery('users', state, testHash, testUserModel, emptyContract);
     expect(stages(plan)).toHaveLength(1);
     const match = stages(plan)[0] as MongoMatchStage;
     expect(match).toBeInstanceOf(MongoMatchStage);
@@ -145,7 +145,7 @@ describe('compileMongoQuery', () => {
       ...emptyCollectionState(),
       filters: [MongoFieldFilter.eq('name', 'Alice'), MongoFieldFilter.gte('age', 18)],
     };
-    const plan = compileMongoQuery('users', state, testHash, testUserModel, noStorage);
+    const plan = compileMongoQuery('users', state, testHash, testUserModel, emptyContract);
     expect(stages(plan)).toHaveLength(1);
     const match = stages(plan)[0] as MongoMatchStage;
     expect(match.filter.kind).toBe('and');
@@ -157,7 +157,7 @@ describe('compileMongoQuery', () => {
       ...emptyCollectionState(),
       selectedFields: ['name', 'email'],
     };
-    const plan = compileMongoQuery('users', state, testHash, testUserModel, noStorage);
+    const plan = compileMongoQuery('users', state, testHash, testUserModel, emptyContract);
     expect(stages(plan)).toHaveLength(1);
     const project = stages(plan)[0] as MongoProjectStage;
     expect(project).toBeInstanceOf(MongoProjectStage);
@@ -169,7 +169,7 @@ describe('compileMongoQuery', () => {
       ...emptyCollectionState(),
       selectedFields: ['_id', 'name'],
     };
-    const plan = compileMongoQuery('users', state, testHash, testUserModel, noStorage);
+    const plan = compileMongoQuery('users', state, testHash, testUserModel, emptyContract);
     const project = stages(plan)[0] as MongoProjectStage;
     expect(project.projection).toEqual({ _id: 1, name: 1 });
   });
@@ -179,7 +179,7 @@ describe('compileMongoQuery', () => {
       ...emptyCollectionState(),
       selectedFields: [],
     };
-    const plan = compileMongoQuery('users', state, testHash, testUserModel, noStorage);
+    const plan = compileMongoQuery('users', state, testHash, testUserModel, emptyContract);
     expect(stages(plan)).toEqual([]);
   });
 
@@ -188,7 +188,7 @@ describe('compileMongoQuery', () => {
       ...emptyCollectionState(),
       orderBy: { age: -1, name: 1 },
     };
-    const plan = compileMongoQuery('users', state, testHash, testUserModel, noStorage);
+    const plan = compileMongoQuery('users', state, testHash, testUserModel, emptyContract);
     expect(stages(plan)).toHaveLength(1);
     const sort = stages(plan)[0] as MongoSortStage;
     expect(sort).toBeInstanceOf(MongoSortStage);
@@ -200,7 +200,7 @@ describe('compileMongoQuery', () => {
       ...emptyCollectionState(),
       limit: 10,
     };
-    const plan = compileMongoQuery('users', state, testHash, testUserModel, noStorage);
+    const plan = compileMongoQuery('users', state, testHash, testUserModel, emptyContract);
     expect(stages(plan)).toHaveLength(1);
     const limit = stages(plan)[0] as MongoLimitStage;
     expect(limit).toBeInstanceOf(MongoLimitStage);
@@ -212,7 +212,7 @@ describe('compileMongoQuery', () => {
       ...emptyCollectionState(),
       offset: 5,
     };
-    const plan = compileMongoQuery('users', state, testHash, testUserModel, noStorage);
+    const plan = compileMongoQuery('users', state, testHash, testUserModel, emptyContract);
     expect(stages(plan)).toHaveLength(1);
     const skip = stages(plan)[0] as MongoSkipStage;
     expect(skip).toBeInstanceOf(MongoSkipStage);
@@ -236,7 +236,7 @@ describe('compileMongoQuery', () => {
         },
       ],
     };
-    const plan = compileMongoQuery('posts', state, testHash, testPostModel, noStorage);
+    const plan = compileMongoQuery('posts', state, testHash, testPostModel, emptyContract);
     expect(stages(plan)).toEqual([
       new MongoLookupStage({
         from: 'users',
@@ -265,7 +265,7 @@ describe('compileMongoQuery', () => {
         },
       ],
     };
-    const plan = compileMongoQuery('users', state, testHash, testUserModel, noStorage);
+    const plan = compileMongoQuery('users', state, testHash, testUserModel, emptyContract);
     expect(stages(plan)).toEqual([
       new MongoLookupStage({
         from: 'posts',
@@ -295,7 +295,7 @@ describe('compileMongoQuery', () => {
         },
       ],
     };
-    const plan = compileMongoQuery('users', state, testHash, testUserModel, noStorage);
+    const plan = compileMongoQuery('users', state, testHash, testUserModel, emptyContract);
     expect(stages(plan)).toHaveLength(1);
     expect(stages(plan)[0]).toBeInstanceOf(MongoLookupStage);
   });
@@ -323,7 +323,7 @@ describe('compileMongoQuery', () => {
       limit: 5,
       selectedFields: ['_id', 'name', 'email'],
     };
-    const plan = compileMongoQuery('users', state, testHash, testUserModel, noStorage);
+    const plan = compileMongoQuery('users', state, testHash, testUserModel, emptyContract);
 
     const stageKinds = stages(plan).map((s) => s.kind);
     expect(stageKinds).toEqual(['match', 'sort', 'skip', 'limit', 'lookup', 'project']);
@@ -336,7 +336,7 @@ describe('compileMongoQuery', () => {
         emptyCollectionState(),
         testHash,
         testUserModel,
-        noStorage,
+        emptyContract,
       );
       expect(plan.resultShape?.kind).toBe('document');
       if (plan.resultShape?.kind !== 'document') return;
@@ -354,7 +354,7 @@ describe('compileMongoQuery', () => {
         emptyCollectionState(),
         testHash,
         testUserModel,
-        noStorage,
+        emptyContract,
       );
       if (plan.resultShape?.kind !== 'document') throw new Error('expected document');
       expect(plan.resultShape.fields['tags']).toEqual({
@@ -369,7 +369,7 @@ describe('compileMongoQuery', () => {
         ...emptyCollectionState(),
         selectedFields: ['name', 'email'],
       };
-      const plan = compileMongoQuery('users', state, testHash, testUserModel, noStorage);
+      const plan = compileMongoQuery('users', state, testHash, testUserModel, emptyContract);
       if (plan.resultShape?.kind !== 'document') throw new Error('expected document');
       expect(Object.keys(plan.resultShape.fields).sort()).toEqual(['email', 'name']);
     });
@@ -391,7 +391,7 @@ describe('compileMongoQuery', () => {
           },
         ],
       };
-      const plan = compileMongoQuery('posts', state, testHash, testPostModel, noStorage);
+      const plan = compileMongoQuery('posts', state, testHash, testPostModel, emptyContract);
       if (plan.resultShape?.kind !== 'document') throw new Error('expected document');
       expect(plan.resultShape.fields['author']).toMatchObject({
         kind: 'document',
@@ -423,7 +423,7 @@ describe('compileMongoQuery', () => {
           },
         ],
       };
-      const plan = compileMongoQuery('users', state, testHash, testUserModel, noStorage);
+      const plan = compileMongoQuery('users', state, testHash, testUserModel, emptyContract);
       const projectStage = stages(plan).find((s) => s.kind === 'project') as
         | MongoProjectStage
         | undefined;
@@ -449,7 +449,7 @@ describe('compileMongoQuery', () => {
           },
         ],
       };
-      const plan = compileMongoQuery('posts', state, testHash, testPostModel, noStorage);
+      const plan = compileMongoQuery('posts', state, testHash, testPostModel, emptyContract);
       expect(stages(plan).map((s) => s.kind)).toEqual(['lookup', 'unwind', 'project']);
       const projectStage = stages(plan).find((s) => s.kind === 'project') as
         | MongoProjectStage
