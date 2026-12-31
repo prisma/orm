@@ -2,10 +2,14 @@
  * Journey (MongoDB): while MongoDB is still creating an index of the contract, `db verify` fails and `db sign` refuses, and both advise only to wait. Once the index is finished, `db sign` signs. If the index is gone after `db migrate` has waited for it at its end, no advice speaks of the contract or the migration, and the run signs once the user has created the index.
  */
 
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { timeouts } from '@repo/test-utils';
+import type { Db } from 'mongodb';
 import { describe, expect, it, vi } from 'vitest';
 import {
   engineError,
+  latestMigrationDirName,
   runDbSign,
   runDbVerify,
   runMigrate,
@@ -33,6 +37,34 @@ const adviceOf = (run: { readonly stdout: string }) => {
     .map(({ nextActions }) => nextActions);
 };
 
+const wait = (verb: string) => ({
+  kind: 'user-choice',
+  label: `Wait until the database has finished what is still in progress, then ${verb} again`,
+});
+
+const holdIndexes = (db: Db, mode: 'alwaysOn' | 'off') =>
+  db.admin().command({ configureFailPoint: 'hangAfterStartingIndexBuild', mode });
+
+/** Calls `check` while MongoDB is still creating the index `slug_1`, and returns once the index is finished. */
+async function whileIndexIsUnfinished(db: Db, check: () => Promise<void>): Promise<void> {
+  const posts = db.collection('posts');
+  await holdIndexes(db, 'alwaysOn');
+  const created = posts.createIndex({ slug: 1 }, { name: 'slug_1', unique: true });
+  try {
+    await vi.waitFor(
+      async () => {
+        const names = (await posts.listIndexes().toArray()).map(({ name }) => name);
+        expect(names).toContain('slug_1');
+      },
+      { timeout: timeouts.databaseOperation },
+    );
+    await check();
+  } finally {
+    await holdIndexes(db, 'off');
+  }
+  await created;
+}
+
 describe('Journey (MongoDB): an unfinished index', {
   timeout: timeouts.spinUpMongoMemoryServer,
 }, () => {
@@ -47,22 +79,10 @@ describe('Journey (MongoDB): an unfinished index', {
     const posts = journey.db.collection('posts');
     await posts.insertMany([{ slug: 'a' }, { slug: 'b' }]);
     await useSchema(journey, postPsl(' @unique(map: "slug_1")'), 'with the index');
-    const holdIndexes = (mode: 'alwaysOn' | 'off') =>
-      journey.db.admin().command({ configureFailPoint: 'hangAfterStartingIndexBuild', mode });
     const signatures = () => journey.db.collection('prisma_signatures').find().toArray();
     const before = await signatures();
 
-    await holdIndexes('alwaysOn');
-    const created = posts.createIndex({ slug: 1 }, { name: 'slug_1', unique: true });
-    try {
-      await vi.waitFor(
-        async () => {
-          const names = (await posts.listIndexes().toArray()).map(({ name }) => name);
-          expect(names).toContain('slug_1');
-        },
-        { timeout: timeouts.databaseOperation },
-      );
-
+    await whileIndexIsUnfinished(journey.db, async () => {
       const refused = await runDbSign(journey.ctx);
 
       expect(refused.exitCode, refused.stdout).not.toBe(0);
@@ -71,25 +91,60 @@ describe('Journey (MongoDB): an unfinished index', {
       );
       expect(await signatures()).toEqual(before);
 
-      const wait = (verb: string) => ({
-        kind: 'user-choice',
-        label: `Wait until the database has finished what is still in progress, then ${verb} again`,
-      });
       const signJson = await runDbSign(journey.ctx, ['--json']);
       const verifyJson = await runDbVerify(journey.ctx, ['--schema-only', '--json']);
 
       expect(verifyJson.exitCode).not.toBe(0);
       expect(adviceOf(signJson)).toEqual([[wait('sign')]]);
       expect(adviceOf(verifyJson)).toEqual([[wait('verify')]]);
-    } finally {
-      await holdIndexes('off');
-    }
-    await created;
+    });
 
     const signed = await runDbSign(journey.ctx);
 
     expect(signed.exitCode, signed.stderr).toBe(0);
     expect(await signatures()).not.toEqual(before);
+  });
+
+  it('advises only to wait also when the database permits only migrations', async () => {
+    const journey = project('unfinished_index_migrate_only');
+    await begin(journey, 'migration plan', postPsl(''), 'start');
+    const migrations = join(journey.ctx.testDir, 'migrations/app');
+    const { to } = JSON.parse(
+      readFileSync(
+        join(migrations, latestMigrationDirName(journey.ctx), 'migration.json'),
+        'utf-8',
+      ),
+    );
+    mkdirSync(join(migrations, 'refs'), { recursive: true });
+    writeFileSync(
+      join(migrations, 'refs/production.json'),
+      JSON.stringify({
+        formatVersion: 1,
+        hash: to,
+        invariants: [],
+        policies: { change: ['migrate'] },
+      }),
+    );
+    const recorded = await runMigrate(journey.ctx, [
+      '--to',
+      'production',
+      '--permit-policy-change',
+    ]);
+    expect(recorded.exitCode, recorded.stderr).toBe(0);
+    await journey.db.collection('posts').insertMany([{ slug: 'a' }, { slug: 'b' }]);
+    await useSchema(journey, postPsl(' @unique(map: "slug_1")'), 'with the index');
+
+    await whileIndexIsUnfinished(journey.db, async () => {
+      const forbidden = await runDbSign(journey.ctx, ['--json']);
+      const refused = await runDbSign(journey.ctx, ['--force', '--json']);
+
+      expect(engineError(forbidden)?.code).toBe('MIGRATION.CHANGE_POLICY_FORBIDS');
+      expect(refused.exitCode).not.toBe(0);
+      expect(adviceOf(refused)).toEqual([[wait('sign')]]);
+    });
+
+    const signed = await runDbSign(journey.ctx, ['--force']);
+    expect(signed.exitCode, signed.stderr).toBe(0);
   });
 
   it('stops a run whose index is gone after the wait, and the run signs once the index is there', async () => {
@@ -107,14 +162,12 @@ describe('Journey (MongoDB): an unfinished index', {
     const planned = await runMigrationPlan(journey.ctx, ['--name', 'notes']);
     expect(planned.exitCode, planned.stderr).toBe(0);
     const admin = journey.db.admin();
-    const holdIndexes = (mode: 'alwaysOn' | 'off') =>
-      admin.command({ configureFailPoint: 'hangAfterStartingIndexBuild', mode });
     const indexLists = async (): Promise<number> =>
       Number((await admin.serverStatus())['metrics'].commands.listIndexes.total);
     const signatures = () => journey.db.collection('prisma_signatures').find().toArray();
     const before = await signatures();
 
-    await holdIndexes('alwaysOn');
+    await holdIndexes(journey.db, 'alwaysOn');
     const created = posts.createIndex({ slug: 1 }, { name: 'slug_1', unique: true }).then(
       () => 'finished',
       () => 'removed',
@@ -136,7 +189,7 @@ describe('Journey (MongoDB): an unfinished index', {
         { timeout: timeouts.databaseOperation, interval: 100 },
       );
     } finally {
-      await holdIndexes('off');
+      await holdIndexes(journey.db, 'off');
     }
     expect(await created).toBe('removed');
     const stopped = await running;
