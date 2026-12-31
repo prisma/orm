@@ -100,17 +100,17 @@ describe('the handle db.prepare returns', () => {
 });
 
 describe('the handle db.prepare returns for an ORM read', () => {
-  type AccountRow = Awaited<ReturnType<typeof db.orm.accounts.firstOrThrow>>;
+  type AccountRow = Awaited<ReturnType<typeof db.orm.Account.firstOrThrow>>;
 
   test('returns the result the ad-hoc read returns', async () => {
     const all = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.orm.accounts.where({ email: p.email }).prepared.all(),
+      db.orm.Account.where({ email: p.email }).prepared.all(),
     );
     const first = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.orm.accounts.where({ email: p.email }).prepared.first(),
+      db.orm.Account.where({ email: p.email }).prepared.first(),
     );
     const firstOrThrow = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.orm.accounts.where({ email: p.email }).prepared.firstOrThrow(),
+      db.orm.Account.where({ email: p.email }).prepared.firstOrThrow(),
     );
     const runtime = await db.runtime();
 
@@ -123,7 +123,7 @@ describe('the handle db.prepare returns for an ORM read', () => {
 
   test('types run params from the declaration', async () => {
     const page = await db.prepare({ email: 'mongo/string@1', take: 'mongo/int32@1' }, (p) =>
-      db.orm.accounts.where({ email: p.email }).limit(p.take).prepared.all(),
+      db.orm.Account.where({ email: p.email }).limit(p.take).prepared.all(),
     );
     expectTypeOf(page.query).parameter(1).toEqualTypeOf<{
       readonly email: string;
@@ -133,7 +133,7 @@ describe('the handle db.prepare returns for an ORM read', () => {
 
   test('has no execute', async () => {
     const all = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.orm.accounts.where({ email: p.email }).prepared.all(),
+      db.orm.Account.where({ email: p.email }).prepared.all(),
     );
     expectTypeOf(all).not.toHaveProperty('execute');
   });
@@ -141,18 +141,18 @@ describe('the handle db.prepare returns for an ORM read', () => {
   test('refuses an ad-hoc read, which would run inside the callback', () => {
     void db.prepare({ email: 'mongo/string@1' }, (p) =>
       // @ts-expect-error -- first() sends the query and returns a promise, not a prepared read
-      db.orm.accounts.where({ email: p.email }).first(),
+      db.orm.Account.where({ email: p.email }).first(),
     );
     void db.prepare({ email: 'mongo/string@1' }, (p) =>
       // @ts-expect-error -- all() sends the query and returns a row stream, not a prepared read
-      db.orm.accounts.where({ email: p.email }).all(),
+      db.orm.Account.where({ email: p.email }).all(),
     );
   });
 
   test('refuses a placeholder whose codec is not the field codec', () => {
     void db.prepare({ id: 'mongo/objectId@1' }, (p) =>
       // @ts-expect-error -- email is a string field
-      db.orm.accounts.where({ email: p.id }).prepared.all(),
+      db.orm.Account.where({ email: p.id }).prepared.all(),
     );
   });
 });
@@ -166,7 +166,7 @@ describe('MongoPrepareMember', () => {
 
   test('types an ORM read, a plan and an update plan', async () => {
     type Params = { readonly email: string };
-    type AccountRow = Awaited<ReturnType<typeof db.orm.accounts.firstOrThrow>>;
+    type AccountRow = Awaited<ReturnType<typeof db.orm.Account.firstOrThrow>>;
     type PlanRow = { readonly _id: string; readonly email: string };
     expectTypeOf<AccountRow>().toExtend<{ _id: string; email: string }>();
     expectTypeOf<{ _id: string; email: string }>().toExtend<AccountRow>();
@@ -174,10 +174,10 @@ describe('MongoPrepareMember', () => {
     const runtime = await db.runtime();
 
     const first = await member.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.orm.accounts.where({ email: p.email }).prepared.first(),
+      db.orm.Account.where({ email: p.email }).prepared.first(),
     );
     const all = await member.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.orm.accounts.where({ email: p.email }).prepared.all(),
+      db.orm.Account.where({ email: p.email }).prepared.all(),
     );
     const plan = await member.prepare({ email: 'mongo/string@1' }, (p) =>
       db.mql

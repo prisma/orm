@@ -86,7 +86,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
     expect(await migrateTo(contractOf('Uuid'))).toContain('No changes detected');
 
     await verify();
-    expect((await connect().orm.users.where({ deviceId: ada }).first())?.['deviceId']).toBe(ada);
+    expect((await connect().orm.User.where({ deviceId: ada }).first())?.['deviceId']).toBe(ada);
   });
 
   it('a field inside a value object: the plan has no operation, and a warning that needs nothing', async () => {
@@ -99,7 +99,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
     expect(output).toContain('Planned 0 operation(s)');
     expect(output).toContain('MIGRATION.DOCUMENTS_NOT_REWRITTEN');
     await verify();
-    expect((await connect().orm.users.first())?.['device']).toEqual({ serial: ada });
+    expect((await connect().orm.User.first())?.['device']).toEqual({ serial: ada });
   });
 
   it('a field inside a value object that was left Bson becomes Uuid without --convert', async () => {
@@ -114,7 +114,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
 
     expect(output).toContain('MIGRATION.DOCUMENTS_NOT_REWRITTEN');
     await verify();
-    const rows = await connect().orm.users.all();
+    const rows = await connect().orm.User.all();
     expect(rows.map(({ device }) => device)).toEqual([{ serial: ada }, { serial: bob }]);
   });
 
@@ -125,7 +125,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
 
     await migrateTo(contractOf('Uuid'), { convert: 'User.deviceId' });
 
-    await expect(connect().orm.users.first()).rejects.toMatchObject({
+    await expect(connect().orm.User.first()).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
     });
     expect(run('count users deviceId')).toContain('  1 × binary data of subtype 0, 16 bytes');
@@ -157,7 +157,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
 
     expect(await migrateTo(contractOf('Uuid'))).toContain('No changes detected');
     await verify();
-    const rows = await connect().orm.users.where({ deviceId: ada }).all();
+    const rows = await connect().orm.User.where({ deviceId: ada }).all();
     expect(rows.map(({ name }) => name)).toEqual(['four', 'zero']);
   });
 
@@ -175,7 +175,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
     const { orm } = connect();
     const deviceId = new UUID(ada);
 
-    const both = orm.users.where(
+    const both = orm.User.where(
       MongoFieldFilter.in('deviceId', [
         new MongoParamRef(deviceId),
         new MongoParamRef(deviceId.buffer),
@@ -183,7 +183,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
     );
     expect((await both.all()).map(({ name }) => name)).toEqual(['four', 'zero']);
 
-    await orm.users.create({ name: 'new', deviceId });
+    await orm.User.create({ name: 'new', deviceId });
     const byUuid = await users.find({ deviceId: new UUID(ada) }).toArray();
     expect(byUuid.map(({ name }) => name)).toEqual(['four', 'new']);
     expect((await both.all()).map(({ name }) => name)).toEqual(['four', 'zero', 'new']);
@@ -200,18 +200,16 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
       name: 'csharp',
       deviceId: new Binary(new UUID(LEGACY_BYTES.csharp).buffer, 3),
     });
-    await orm.users.create({ name: 'copy', deviceId: bytes });
-    const inCsharpOrder = await orm.users
-      .where(
-        MongoFieldFilter.in(
-          'deviceId',
-          [new Binary(bytes, 3), bytes].map((form) => new MongoParamRef(form)),
-        ),
-      )
-      .all();
+    await orm.User.create({ name: 'copy', deviceId: bytes });
+    const inCsharpOrder = await orm.User.where(
+      MongoFieldFilter.in(
+        'deviceId',
+        [new Binary(bytes, 3), bytes].map((form) => new MongoParamRef(form)),
+      ),
+    ).all();
     expect(inCsharpOrder.map(({ name }) => name)).toEqual(['csharp', 'copy']);
 
-    const three = orm.users.where({ name: 'three' });
+    const three = orm.User.where({ name: 'three' });
     await three.updateFirst({ deviceId: (await three.first())?.['deviceId'] });
     expect((await users.findOne({ name: 'three' }))?.['deviceId']).toEqual(old);
   });
@@ -234,7 +232,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
 
     expect(await migrateTo(contractWithIds('Uuid'))).toContain('No changes detected');
     await verify();
-    expect(await connect().orm.users.include('sessions').orderBy({ id: 1 }).all()).toEqual([
+    expect(await connect().orm.User.include('sessions').orderBy({ id: 1 }).all()).toEqual([
       { id: ada, email: 'ada@example.com', sessions: [{ id: expect.any(String), userId: ada }] },
       { id: bob, email: 'bob@example.com', sessions: [{ id: expect.any(String), userId: bob }] },
     ]);
@@ -262,7 +260,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
 
       await migrateTo(contractWithIds('Uuid'));
       await verify();
-      expect(await connect().orm.users.include('sessions').all()).toMatchObject([
+      expect(await connect().orm.User.include('sessions').all()).toMatchObject([
         { id: LEGACY_UUID, sessions: [{ userId: LEGACY_UUID }] },
       ]);
     },
@@ -303,6 +301,6 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
 
     await migrateTo(contractOf('Uuid'), { convert: 'User.deviceId' });
     await verify();
-    expect((await connect().orm.users.where({ deviceId: ada }).first())?.['name']).toBe('Ada');
+    expect((await connect().orm.User.where({ deviceId: ada }).first())?.['name']).toBe('Ada');
   });
 });

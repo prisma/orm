@@ -56,7 +56,7 @@ describe('a passed-in client that sets forceServerObjectId', {
   }
 
   it('create() and createAll() return the stored _id', async () => {
-    const { notes } = mongo({ contract, mongoClient: client, dbName }).orm;
+    const { Note: notes } = mongo({ contract, mongoClient: client, dbName }).orm;
 
     const created = [
       await notes.create({ title: 'one' }),
@@ -79,7 +79,7 @@ describe('a passed-in client that sets forceServerObjectId', {
   });
 
   it("leaves the client's own inserts to the server", async () => {
-    await mongo({ contract, mongoClient: client, dbName }).orm.notes.create({ title: 'prisma' });
+    await mongo({ contract, mongoClient: client, dbName }).orm.Note.create({ title: 'prisma' });
     await client.db(dbName).collection('notes').insertOne({ title: 'own' });
 
     expect(sentIds).toEqual([expect.any(ObjectId), undefined]);

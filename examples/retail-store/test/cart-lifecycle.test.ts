@@ -25,7 +25,7 @@ describe('cart lifecycle (integration)', { timeout: timeouts.spinUpMongoMemorySe
   const ctx = setupTestDb('cart_lifecycle_test');
 
   it('addToCart creates a cart when none exists', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Alice',
       email: 'alice@example.com',
       address: null,
@@ -40,7 +40,7 @@ describe('cart lifecycle (integration)', { timeout: timeouts.spinUpMongoMemorySe
   });
 
   it('addToCart appends to an existing cart', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Bob',
       email: 'bob@example.com',
       address: null,
@@ -57,7 +57,7 @@ describe('cart lifecycle (integration)', { timeout: timeouts.spinUpMongoMemorySe
   });
 
   it('removeFromCart removes item by productId', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Carol',
       email: 'carol@example.com',
       address: null,
@@ -74,7 +74,7 @@ describe('cart lifecycle (integration)', { timeout: timeouts.spinUpMongoMemorySe
   });
 
   it('clearCart empties the items array', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Dave',
       email: 'dave@example.com',
       address: null,
@@ -89,7 +89,7 @@ describe('cart lifecycle (integration)', { timeout: timeouts.spinUpMongoMemorySe
   });
 
   it('full lifecycle: add → add → remove → clear', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Eve',
       email: 'eve@example.com',
       address: null,

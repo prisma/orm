@@ -218,11 +218,11 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly comments_optional: {
+    readonly CommentOptional: {
       readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'CommentOptional';
     };
-    readonly comments_required: {
+    readonly CommentRequired: {
       readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'CommentRequired';
     };

@@ -25,7 +25,7 @@ describe('ports/prisma/functional/0-legacy-ports/malformed-id', () => {
     'should throw Malformed ObjectID error for: _id',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
-        const created = db.user.create({ ids: ['something invalid'], name: 'Jane Doe' });
+        const created = db.User.create({ ids: ['something invalid'], name: 'Jane Doe' });
         await expect(created).rejects.toMatchObject({ code: 'RUNTIME.ENCODE_FAILED' });
       }),
     timeouts.spinUpMongoMemoryServer,

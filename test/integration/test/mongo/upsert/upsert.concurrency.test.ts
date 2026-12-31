@@ -20,26 +20,26 @@ interface Case {
 
 const values = { int32: 0, int64: 0n, double: 0, decimal: '0', tags: [], items: [] };
 
-const upsertDoc = (docs: Orm['docs'], key: string, id = new ObjectId().toHexString()) =>
+const upsertDoc = (docs: Orm['Doc'], key: string, id = new ObjectId().toHexString()) =>
   docs.upsert({ create: { ...values, id, key }, update: (u) => [u.int32.inc(1)] });
 
 const byFilter = (filterOn: (id: string) => MongoFilterExpr): Case => ({
   collection: 'docs',
-  write: ({ docs }, id) => upsertDoc(docs.where(filterOn(id)), id, id),
+  write: ({ Doc: docs }, id) => upsertDoc(docs.where(filterOn(id)), id, id),
 });
 
 const settledByMongo: Record<string, Case> = {
   '$in with one _id': byFilter((id) => MongoFieldFilter.in('id', [id])),
   '$all with one _id': byFilter((id) => MongoFieldFilter.of('id', '$all', [id])),
   '$or with one branch on _id': byFilter((id) => MongoOrExpr.of([MongoFieldFilter.eq('id', id)])),
-  _id: { collection: 'docs', write: ({ docs }, id) => upsertDoc(docs.where({ id }), id, id) },
+  _id: { collection: 'docs', write: ({ Doc: docs }, id) => upsertDoc(docs.where({ id }), id, id) },
   'a unique field': {
     collection: 'docs',
-    write: ({ docs }, key) => upsertDoc(docs.where({ key }), key),
+    write: ({ Doc: docs }, key) => upsertDoc(docs.where({ key }), key),
   },
   'the fields of a compound unique index': {
     collection: 'accounts',
-    write: ({ accounts }, key) =>
+    write: ({ Account: accounts }, key) =>
       accounts.where({ owner: 'me', name: key }).upsert({
         create: {
           id: new ObjectId().toHexString(),
@@ -53,7 +53,7 @@ const settledByMongo: Record<string, Case> = {
 };
 
 /** The example of the `prisma-8` skill: an application that looks at a document before it changes it. */
-async function openAccount({ accounts }: Orm, id: string, owner: string) {
+async function openAccount({ Account: accounts }: Orm, id: string, owner: string) {
   try {
     return await accounts.create({ id, owner, name: id, balance: 0 });
   } catch (error) {
@@ -72,22 +72,22 @@ const leftToTheCaller: Record<string, Case & { readonly keyPattern: Record<strin
   },
   '_id and another condition': {
     collection: 'docs',
-    write: ({ docs }, id) => upsertDoc(docs.where({ id }).where({ double: 0 }), id, id),
+    write: ({ Doc: docs }, id) => upsertDoc(docs.where({ id }).where({ double: 0 }), id, id),
     keyPattern: { _id: 1 },
   },
   'a unique field and another condition': {
     collection: 'docs',
-    write: ({ docs }, key) => upsertDoc(docs.where({ key }).where({ double: 0 }), key),
+    write: ({ Doc: docs }, key) => upsertDoc(docs.where({ key }).where({ double: 0 }), key),
     keyPattern: { key: 1 },
   },
   'a unique field, when every create gives the same _id': {
     collection: 'docs',
-    write: ({ docs }, key) => upsertDoc(docs.where({ key }), key, key),
+    write: ({ Doc: docs }, key) => upsertDoc(docs.where({ key }), key, key),
     keyPattern: { _id: 1 },
   },
   'a unique field through variant()': {
     collection: 'tasks',
-    write: ({ tasks }, code) =>
+    write: ({ Task: tasks }, code) =>
       tasks
         .variant('bug')
         .where({ code })
@@ -99,7 +99,7 @@ const leftToTheCaller: Record<string, Case & { readonly keyPattern: Record<strin
   },
   '_id of a model without another required field': {
     collection: 'memos',
-    write: ({ memos }, id) =>
+    write: ({ Memo: memos }, id) =>
       memos.where({ id }).upsert({ create: { id, visits: 0 }, update: (u) => [u.visits.inc(1)] }),
     keyPattern: { _id: 1 },
   },
@@ -185,7 +185,7 @@ describe('simultaneous Mongo upserts of one new key', {
         account: await openAccount(orm, id, owner).catch((error: Error) => error.message),
       }));
       const results = await Promise.all(calls);
-      const stored = await orm.accounts.where({ id }).first();
+      const stored = await orm.Account.where({ id }).first();
       for (const { owner, account } of results) {
         if (owner === stored?.owner) expect(account).toMatchObject({ id, owner });
         else expect(account).toBe(`Account ${id} belongs to somebody else`);

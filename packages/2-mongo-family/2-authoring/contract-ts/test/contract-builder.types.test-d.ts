@@ -91,7 +91,11 @@ const polymorphicContract = defineContract({
 type UserRow = InferModelRow<typeof contract, 'User'>;
 
 test('contract roots stay specific', () => {
-  expectTypeOf(contract.roots.users.model).toEqualTypeOf<'User'>();
+  expectTypeOf(contract.roots.User.model).toEqualTypeOf<'User'>();
+});
+
+test('contract roots have the names of the root models, without variants', () => {
+  expectTypeOf<keyof (typeof polymorphicContract)['roots']>().toEqualTypeOf<'Task'>();
 });
 
 test('polymorphic variants are keyed by literal discriminator value', () => {

@@ -88,7 +88,7 @@ describe('Mongo upsert, pull through a codec', {
   let orm: ReturnType<typeof ormOver>;
 
   const ormOver = (mongoClient: UpsertServer['client']) =>
-    mongo({ contract, mongoClient, dbName: DB_NAME, extensions: [customRuntime] }).orm.docs;
+    mongo({ contract, mongoClient, dbName: DB_NAME, extensions: [customRuntime] }).orm.Doc;
 
   beforeAll(async () => {
     server = await startServer();

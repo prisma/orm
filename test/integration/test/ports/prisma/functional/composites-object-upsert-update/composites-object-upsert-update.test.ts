@@ -43,13 +43,13 @@ describe('ports/prisma/functional/composites/object/upsert-update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_required.create({
+          await db.CommentRequired.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_required.where({ id }).upsert({
+          const comment = await db.CommentRequired.where({ id }).upsert({
             create: { id, country: null, content: { text: 'Hello World', upvotes: [] } },
             update: {
               country: 'Mars',
@@ -74,13 +74,13 @@ describe('ports/prisma/functional/composites/object/upsert-update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_required.create({
+          await db.CommentRequired.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_required.where({ id }).upsert({
+          const comment = await db.CommentRequired.where({ id }).upsert({
             create: { id, country: null, content: { text: 'Hello World', upvotes: [] } },
             update: {
               country: 'Mars',
@@ -107,14 +107,14 @@ describe('ports/prisma/functional/composites/object/upsert-update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_required.create({
+          await db.CommentRequired.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
           // @ts-expect-error required `content` cannot be null
-          const promise = db.comments_required.where({ id }).upsert({
+          const promise = db.CommentRequired.where({ id }).upsert({
             create: { id, country: null, content: { text: 'Hello World', upvotes: [] } },
             update: {
               country: 'France',
@@ -131,13 +131,13 @@ describe('ports/prisma/functional/composites/object/upsert-update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_required.create({
+          await db.CommentRequired.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_required.where({ id }).upsert({
+          const comment = await db.CommentRequired.where({ id }).upsert({
             create: { id, country: null, content: { text: 'Hello World', upvotes: [] } },
             update: {
               country: 'Mars',
@@ -172,13 +172,13 @@ describe('ports/prisma/functional/composites/object/upsert-update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).upsert({
+          const comment = await db.CommentOptional.where({ id }).upsert({
             create: { id, country: null, content: null },
             update: {
               country: 'Mars',
@@ -203,13 +203,13 @@ describe('ports/prisma/functional/composites/object/upsert-update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).upsert({
+          const comment = await db.CommentOptional.where({ id }).upsert({
             create: { id, country: null, content: null },
             update: {
               country: 'Mars',
@@ -233,13 +233,13 @@ describe('ports/prisma/functional/composites/object/upsert-update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).upsert({
+          const comment = await db.CommentOptional.where({ id }).upsert({
             create: { id, country: null, content: null },
             update: {
               country: 'France',
@@ -261,13 +261,13 @@ describe('ports/prisma/functional/composites/object/upsert-update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).upsert({
+          const comment = await db.CommentOptional.where({ id }).upsert({
             create: { id, country: null, content: null },
             update: {
               country: 'France',
@@ -288,13 +288,13 @@ describe('ports/prisma/functional/composites/object/upsert-update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).upsert({
+          const comment = await db.CommentOptional.where({ id }).upsert({
             create: { id, country: null, content: null },
             update: {
               country: 'Mars',
@@ -330,13 +330,13 @@ describe('ports/prisma/functional/composites/object/upsert-update', () => {
       () =>
         withComposites(async ({ db }) => {
           const id = new ObjectId().toHexString();
-          await db.comments_optional.create({
+          await db.CommentOptional.create({
             id,
             country: 'France',
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).upsert({
+          const comment = await db.CommentOptional.where({ id }).upsert({
             create: { id, country: null, content: null },
             update: (u) => [u.content.unset()],
           });

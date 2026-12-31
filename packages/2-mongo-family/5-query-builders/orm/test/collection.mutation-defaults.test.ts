@@ -298,7 +298,7 @@ describe('mongoOrm', () => {
       context: contextOf(contract, fakeMutationDefaults()),
       runtime: executor,
     });
-    await orm.users.create(input(userData));
+    await orm.User.create(input(userData));
     expect(unwrap(commandOf(plans, 'insertOne')['document'])).toMatchObject({ loginCount: 7 });
   });
 });

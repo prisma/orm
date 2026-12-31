@@ -114,8 +114,8 @@ describe('db.enums member types', () => {
 describe('the Mongo ORM checks a written enum value against the enums of its context', () => {
   it('passes a member to the database and refuses a value outside the enum', async () => {
     const orm = mongoOrm({ context, runtime: unreachableDatabase });
-    await expect(orm.readings.create(reading)).rejects.toThrow('no database');
-    await expect(orm.readings.create({ ...reading, int32: 7 as never })).rejects.toMatchObject({
+    await expect(orm.Reading.create(reading)).rejects.toThrow('no database');
+    await expect(orm.Reading.create({ ...reading, int32: 7 as never })).rejects.toMatchObject({
       code: 'RUNTIME.ENCODE_FAILED',
       message:
         "Failed to encode field int32 in collection 'readings': 7 is not a value of enum Int32Level; the values are 1 and 10",
@@ -142,11 +142,11 @@ describe('the Mongo ORM checks a written enum value against the enums of its con
     const orm = mongoOrm({ context: countingContext, runtime: unreachableDatabase });
 
     expect(codecLookups).toHaveBeenCalledTimes(Object.keys(enums).length);
-    await expect(orm.readings.create(reading)).rejects.toThrow('no database');
-    await expect(orm.notes.create({ level: enums.TextLevel.members.Low })).rejects.toThrow(
+    await expect(orm.Reading.create(reading)).rejects.toThrow('no database');
+    await expect(orm.Note.create({ level: enums.TextLevel.members.Low })).rejects.toThrow(
       'no database',
     );
-    await expect(orm.notes.create({ level: 'medium' as never })).rejects.toMatchObject({
+    await expect(orm.Note.create({ level: 'medium' as never })).rejects.toMatchObject({
       code: 'RUNTIME.ENCODE_FAILED',
     });
   });

@@ -1,3 +1,4 @@
+import { crossRef } from '@internal/contract/types';
 import { MongoAggFieldRef, MongoLookupStage } from '@internal/mongo-query-ast/execution';
 import { describe, expect, it } from 'vitest';
 import { mongoQuery } from '../src/query';
@@ -78,6 +79,23 @@ describe('from()', () => {
             'Its queries also find, update and delete the documents of the other models, and its rows leave out the fields that this model lacks',
         },
       ],
+    });
+  });
+
+  it('writes a root that is no identifier in brackets', () => {
+    const contract = {
+      ...sharedCollectionContract,
+      roots: { ...sharedCollectionContract.roots, 'house-pets': crossRef('Dog') },
+    };
+
+    expect(
+      thrownBy(() => mongoQuery({ context: contextOf(contract) }).from('animals')),
+    ).toMatchObject({
+      nextActions: expect.arrayContaining([
+        expect.objectContaining({
+          label: 'In an application, use db.orm["house-pets"] for the model Dog',
+        }),
+      ]),
     });
   });
 

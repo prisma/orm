@@ -63,7 +63,7 @@ interface Collection {
 }
 
 interface UntypedClient {
-  readonly orm: { readonly users: Collection };
+  readonly orm: { readonly User: Collection };
 }
 
 /** A MongoDB server for a test file, and a function that starts a new project with a database of its own on it. */

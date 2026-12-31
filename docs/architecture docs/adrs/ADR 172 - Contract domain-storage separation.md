@@ -57,7 +57,7 @@ A User model in both families, showing the domain/storage separation. Note how `
 
 ```json
 {
-  "roots": { "users": "User" },
+  "roots": { "User": "User" },
   "models": {
     "User": {
       "fields": {

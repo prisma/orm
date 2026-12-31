@@ -13,7 +13,7 @@ describe('CRUD lifecycle', { timeout: timeouts.spinUpMongoMemoryServer }, () => 
   const ctx = setupTestDb('crud_lifecycle_test');
 
   it('creates and reads products with embedded Price and Image', async () => {
-    const product = await ctx.db.orm.products.create({
+    const product = await ctx.db.orm.Product.create({
       name: 'Test Shirt',
       brand: 'TestBrand',
       code: 'TB-001',
@@ -47,7 +47,7 @@ describe('CRUD lifecycle', { timeout: timeouts.spinUpMongoMemoryServer }, () => 
       postalCode: '12345',
       country: 'US',
     };
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Test User',
       email: 'test@example.com',
       address,
@@ -61,7 +61,7 @@ describe('CRUD lifecycle', { timeout: timeouts.spinUpMongoMemoryServer }, () => 
   });
 
   it('creates user with null address', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'No Address',
       email: 'noaddr@example.com',
       address: null,
@@ -74,7 +74,7 @@ describe('CRUD lifecycle', { timeout: timeouts.spinUpMongoMemoryServer }, () => 
   });
 
   it('creates and reads locations', async () => {
-    await ctx.db.orm.locations.createAll([
+    await ctx.db.orm.Location.createAll([
       {
         name: 'Store A',
         streetAndNumber: '1 Main St',
@@ -98,7 +98,7 @@ describe('CRUD lifecycle', { timeout: timeouts.spinUpMongoMemoryServer }, () => 
   });
 
   it('creates order with embedded line items and status history, then deletes', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Buyer',
       email: 'buyer@example.com',
       address: null,
@@ -142,7 +142,7 @@ describe('CRUD lifecycle', { timeout: timeouts.spinUpMongoMemoryServer }, () => 
   });
 
   it('upserts cart (insert and update paths)', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Shopper',
       email: 'shopper@example.com',
       address: null,
@@ -172,7 +172,7 @@ describe('CRUD lifecycle', { timeout: timeouts.spinUpMongoMemoryServer }, () => 
   });
 
   it('creates invoice with embedded line items', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'InvUser',
       email: 'inv@example.com',
       address: null,

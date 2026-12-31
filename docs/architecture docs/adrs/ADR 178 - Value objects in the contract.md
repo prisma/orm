@@ -17,7 +17,7 @@ A User model with scalar fields and value object fields. Value objects are defin
 
 ```json
 {
-  "roots": { "users": "User" },
+  "roots": { "User": "User" },
   "models": {
     "User": {
       "fields": {

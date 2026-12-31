@@ -56,7 +56,7 @@ describe('Mongo ORM polymorphism integration', {
 
   it('base query returns rows with discriminator values', async () => {
     const orm = mongoOrm({ context, runtime });
-    const user = await orm.users.create({
+    const user = await orm.User.create({
       name: 'Alice',
       email: 'alice@test.com',
       loginCount: 0,
@@ -64,18 +64,18 @@ describe('Mongo ORM polymorphism integration', {
       homeAddress: null,
     });
 
-    await orm.tasks.create({
+    await orm.Task.create({
       title: 'Fix crash',
       type: 'bug',
       assigneeId: user._id as string,
     } as never);
-    await orm.tasks.create({
+    await orm.Task.create({
       title: 'Add login',
       type: 'feature',
       assigneeId: user._id as string,
     } as never);
 
-    const tasks = await orm.tasks.all();
+    const tasks = await orm.Task.all();
     expect(tasks).toHaveLength(2);
     const types = tasks.map((t) => t.type).sort();
     expect(types).toEqual(['bug', 'feature']);
@@ -83,7 +83,7 @@ describe('Mongo ORM polymorphism integration', {
 
   it('variant("bug") filters to only Bug rows', async () => {
     const orm = mongoOrm({ context, runtime });
-    const user = await orm.users.create({
+    const user = await orm.User.create({
       name: 'Alice',
       email: 'alice@test.com',
       loginCount: 0,
@@ -91,18 +91,18 @@ describe('Mongo ORM polymorphism integration', {
       homeAddress: null,
     });
 
-    await orm.tasks.create({
+    await orm.Task.create({
       title: 'Fix crash',
       type: 'bug',
       assigneeId: user._id as string,
     } as never);
-    await orm.tasks.create({
+    await orm.Task.create({
       title: 'Add login',
       type: 'feature',
       assigneeId: user._id as string,
     } as never);
 
-    const bugs = await orm.tasks.variant('bug').all();
+    const bugs = await orm.Task.variant('bug').all();
     expect(bugs).toHaveLength(1);
     expect(bugs[0]!.type).toBe('bug');
     expect(bugs[0]!.title).toBe('Fix crash');
@@ -110,7 +110,7 @@ describe('Mongo ORM polymorphism integration', {
 
   it('variant("feature") filters to only Feature rows', async () => {
     const orm = mongoOrm({ context, runtime });
-    const user = await orm.users.create({
+    const user = await orm.User.create({
       name: 'Alice',
       email: 'alice@test.com',
       loginCount: 0,
@@ -118,18 +118,18 @@ describe('Mongo ORM polymorphism integration', {
       homeAddress: null,
     });
 
-    await orm.tasks.create({
+    await orm.Task.create({
       title: 'Fix crash',
       type: 'bug',
       assigneeId: user._id as string,
     } as never);
-    await orm.tasks.create({
+    await orm.Task.create({
       title: 'Add login',
       type: 'feature',
       assigneeId: user._id as string,
     } as never);
 
-    const features = await orm.tasks.variant('feature').all();
+    const features = await orm.Task.variant('feature').all();
     expect(features).toHaveLength(1);
     expect(features[0]!.type).toBe('feature');
     expect(features[0]!.title).toBe('Add login');
@@ -137,7 +137,7 @@ describe('Mongo ORM polymorphism integration', {
 
   it('variant create injects discriminator and persists it', async () => {
     const orm = mongoOrm({ context, runtime });
-    const user = await orm.users.create({
+    const user = await orm.User.create({
       name: 'Alice',
       email: 'alice@test.com',
       loginCount: 0,
@@ -145,7 +145,7 @@ describe('Mongo ORM polymorphism integration', {
       homeAddress: null,
     });
 
-    const bug = await orm.tasks.variant('bug').create({
+    const bug = await orm.Task.variant('bug').create({
       title: 'Null pointer',
       severity: 'critical',
       assigneeId: user._id as string,
@@ -161,7 +161,7 @@ describe('Mongo ORM polymorphism integration', {
 
   it('round-trip: create via variant, read back via base', async () => {
     const orm = mongoOrm({ context, runtime });
-    const user = await orm.users.create({
+    const user = await orm.User.create({
       name: 'Alice',
       email: 'alice@test.com',
       loginCount: 0,
@@ -169,20 +169,20 @@ describe('Mongo ORM polymorphism integration', {
       homeAddress: null,
     });
 
-    await orm.tasks.variant('bug').create({
+    await orm.Task.variant('bug').create({
       title: 'Memory leak',
       severity: 'high',
       assigneeId: user._id as string,
     } as never);
 
-    await orm.tasks.variant('feature').create({
+    await orm.Task.variant('feature').create({
       title: 'Dashboard',
       priority: 'p1',
       targetRelease: 'v2.0',
       assigneeId: user._id as string,
     } as never);
 
-    const allTasks = await orm.tasks.all();
+    const allTasks = await orm.Task.all();
     expect(allTasks).toHaveLength(2);
 
     const sorted = [...allTasks].sort((a, b) => a.title.localeCompare(b.title));
@@ -193,7 +193,7 @@ describe('Mongo ORM polymorphism integration', {
   it('non-polymorphic model unaffected by polymorphism changes', async () => {
     const orm = mongoOrm({ context, runtime });
 
-    await orm.users.createAll([
+    await orm.User.createAll([
       {
         name: 'Alice',
         email: 'alice@test.com',
@@ -210,7 +210,7 @@ describe('Mongo ORM polymorphism integration', {
       },
     ]);
 
-    const users = await orm.users.all();
+    const users = await orm.User.all();
     expect(users).toHaveLength(2);
     const names = users.map((u) => u.name).sort();
     expect(names).toEqual(['Alice', 'Bob']);
@@ -218,7 +218,7 @@ describe('Mongo ORM polymorphism integration', {
 
   it('variant().first() returns narrowed result', async () => {
     const orm = mongoOrm({ context, runtime });
-    const user = await orm.users.create({
+    const user = await orm.User.create({
       name: 'Alice',
       email: 'alice@test.com',
       loginCount: 0,
@@ -226,13 +226,13 @@ describe('Mongo ORM polymorphism integration', {
       homeAddress: null,
     });
 
-    await orm.tasks.variant('bug').create({
+    await orm.Task.variant('bug').create({
       title: 'Fix crash',
       severity: 'high',
       assigneeId: user._id as string,
     } as never);
 
-    const bug = await orm.tasks.variant('bug').first();
+    const bug = await orm.Task.variant('bug').first();
     expect(bug).not.toBeNull();
     expect(bug!.type).toBe('bug');
     expect(bug!.title).toBe('Fix crash');
@@ -240,7 +240,7 @@ describe('Mongo ORM polymorphism integration', {
 
   it('variant createAll injects discriminator into each document', async () => {
     const orm = mongoOrm({ context, runtime });
-    const user = await orm.users.create({
+    const user = await orm.User.create({
       name: 'Alice',
       email: 'alice@test.com',
       loginCount: 0,
@@ -248,23 +248,23 @@ describe('Mongo ORM polymorphism integration', {
       homeAddress: null,
     });
 
-    await orm.tasks.variant('bug').createAll([
+    await orm.Task.variant('bug').createAll([
       { title: 'Bug 1', severity: 'low', assigneeId: user._id as string },
       { title: 'Bug 2', severity: 'high', assigneeId: user._id as string },
     ] as never);
 
-    const bugs = await orm.tasks.variant('bug').all();
+    const bugs = await orm.Task.variant('bug').all();
     expect(bugs).toHaveLength(2);
     for (const b of bugs) {
       expect(b.type).toBe('bug');
     }
 
-    const allTasks = await orm.tasks.all();
+    const allTasks = await orm.Task.all();
     expect(allTasks).toHaveLength(2);
   });
   it('a variant is no filter for a write, and where(all()) after it changes every document of the variant', async () => {
     const orm = mongoOrm({ context, runtime });
-    const user = await orm.users.create({
+    const user = await orm.User.create({
       name: 'Alice',
       email: 'alice@test.com',
       loginCount: 0,
@@ -272,22 +272,22 @@ describe('Mongo ORM polymorphism integration', {
       homeAddress: null,
     });
     for (const type of ['bug', 'bug', 'feature']) {
-      await orm.tasks.create({ title: type, type, assigneeId: user._id as string } as never);
+      await orm.Task.create({ title: type, type, assigneeId: user._id as string } as never);
     }
 
-    expect(() => orm.tasks.variant('bug').deleteAll()).toThrow(
+    expect(() => orm.Task.variant('bug').deleteAll()).toThrow(
       expect.objectContaining({ code: 'ORM.WHERE_MISSING' }),
     );
     await expect(
-      orm.tasks.variant('bug').upsert({
+      orm.Task.variant('bug').upsert({
         create: { title: 'new', assigneeId: user._id as string } as never,
         update: { title: 'changed' },
       }),
     ).rejects.toMatchObject({ code: 'ORM.WHERE_MISSING' });
-    expect(await orm.tasks.all()).toHaveLength(3);
+    expect(await orm.Task.all()).toHaveLength(3);
 
-    const deleted = await orm.tasks.variant('bug').where(all()).deleteAll().toArray();
+    const deleted = await orm.Task.variant('bug').where(all()).deleteAll().toArray();
     expect(deleted.map((task) => task.type)).toEqual(['bug', 'bug']);
-    expect((await orm.tasks.all()).map((task) => task.type)).toEqual(['feature']);
+    expect((await orm.Task.all()).map((task) => task.type)).toEqual(['feature']);
   });
 });

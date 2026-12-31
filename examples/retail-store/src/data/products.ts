@@ -12,7 +12,7 @@ function productOf({ _id, ...product }: StoredProduct): Product {
 }
 
 export function findProducts(db: Db) {
-  return db.orm.products.all();
+  return db.orm.Product.all();
 }
 
 export async function findProductsPaginated(
@@ -25,7 +25,7 @@ export async function findProductsPaginated(
 }
 
 export function findProductById(db: Db, id: string) {
-  return db.orm.products.where({ id }).first();
+  return db.orm.Product.where({ id }).first();
 }
 
 function escapeRegex(str: string) {

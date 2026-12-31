@@ -40,7 +40,7 @@ describe('Mongo upsert that keeps a create value for a field with an update defa
     const commands: string[] = [];
     const listen = (event: { commandName: string }) => commands.push(event.commandName);
     const upsert = () =>
-      db.orm.counters.where({ key: 'k' }).upsert({
+      db.orm.Counter.where({ key: 'k' }).upsert({
         create: {
           key: 'k',
           tags: ['a', 'b'],
@@ -69,7 +69,7 @@ describe('Mongo upsert that keeps a create value for a field with an update defa
     expect(updated.updatedAt.getTime()).toBeGreaterThan(y2k.getTime());
     expect(commands.filter((name) => name === 'findAndModify')).toHaveLength(1);
 
-    const pulled = await db.orm.counters.where({ key: 'k' }).upsert({
+    const pulled = await db.orm.Counter.where({ key: 'k' }).upsert({
       create: { key: 'k', tags: [], scores: [], factor: 1, hits: 0, updatedAt: y2k },
       update: (u) => [u.tags.pull('a'), u.scores.push(9)],
     });

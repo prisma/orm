@@ -38,9 +38,9 @@ describe('a bare Decimal on MongoDB', () => {
           ['Infinity', '3'],
           ['-Infinity', '4'],
         ] as const) {
-          await db.purses.create(purse(amount, code));
+          await db.Purse.create(purse(amount, code));
         }
-        const rows = await db.purses.all();
+        const rows = await db.Purse.all();
         expectTypeOf(rows[0]?.amount).toEqualTypeOf<BigNumber | undefined>();
         const sorted = [...rows].sort((a, b) => (a.code.lt(b.code) ? -1 : 1));
         expect({
@@ -69,12 +69,12 @@ describe('a bare Decimal on MongoDB', () => {
         const failed = (field: string, codecId: string) =>
           `Failed to encode field ${field} in collection 'purses' with codec '${codecId}': `;
         await expect(
-          db.purses.create({ ...purse('1', '1'), printed: THIRTY_FIVE_DIGITS }),
+          db.Purse.create({ ...purse('1', '1'), printed: THIRTY_FIVE_DIGITS }),
         ).rejects.toThrow(
           `${failed('printed', 'mongo/decimal128@1')}mongo/decimal128@1 value cannot be stored as a Decimal128 exactly: "${THIRTY_FIVE_DIGITS}" is not a valid Decimal128 string - inexact rounding`,
         );
         await expect(
-          db.purses.create({ ...purse('1', '1'), amount: new BigNumber(THIRTY_FIVE_DIGITS) }),
+          db.Purse.create({ ...purse('1', '1'), amount: new BigNumber(THIRTY_FIVE_DIGITS) }),
         ).rejects.toThrow(
           `${failed('amount', 'mongo/decimal128-bignumber@1')}mongo/decimal128-bignumber@1 value cannot be stored as a Decimal128 exactly: "${THIRTY_FIVE_DIGITS}" is not a valid Decimal128 string - inexact rounding`,
         );
@@ -86,16 +86,16 @@ describe('a bare Decimal on MongoDB', () => {
     'finds documents by a unique BigNumber in concurrent lookups, and by a comparison',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
-        await db.purses.create(purse('1', '1.20'));
-        await db.purses.create(purse('20', '2.40'));
+        await db.Purse.create(purse('1', '1.20'));
+        await db.Purse.create(purse('20', '2.40'));
         const found = await Promise.all([
-          db.purses.where({ code: new BigNumber('1.2') }).first(),
-          db.purses.where({ code: new BigNumber('2.40') }).first(),
-          db.purses.where({ code: new BigNumber('7') }).first(),
+          db.Purse.where({ code: new BigNumber('1.2') }).first(),
+          db.Purse.where({ code: new BigNumber('2.40') }).first(),
+          db.Purse.where({ code: new BigNumber('7') }).first(),
         ]);
-        const greater = await db.purses
-          .where(MongoFieldFilter.gt('amount', new BigNumber('1.5') as never))
-          .all();
+        const greater = await db.Purse.where(
+          MongoFieldFilter.gt('amount', new BigNumber('1.5') as never),
+        ).all();
         expect({
           found: found.map((row) => (row === null ? null : described(row.code))),
           greater: greater.map((row) => described(row.amount)),
@@ -111,12 +111,12 @@ describe('a bare Decimal on MongoDB', () => {
     'writes and reads a list of BigNumber values and a BigNumber inside an embedded document',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
-        await db.purses.create({
+        await db.Purse.create({
           ...purse('1', '1'),
           history: [new BigNumber(THIRTY_FOUR_DIGITS), new BigNumber('NaN'), new BigNumber('1.50')],
           limit: { value: new BigNumber('0.000000000000000000000000000001') },
         });
-        const [row] = await db.purses.all();
+        const [row] = await db.Purse.all();
         expect({
           history: row?.history.map((value) => (value.isNaN() ? 'NaN' : described(value))),
           limit: described(row?.limit?.value),
@@ -132,14 +132,14 @@ describe('a bare Decimal on MongoDB', () => {
     'increments and multiplies a bare Decimal by a BigNumber',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
-        await db.purses.create(purse('1.25', '1'));
-        await db.purses
-          .where({ code: new BigNumber('1') })
-          .updateFirst((u) => [u.amount.mul(new BigNumber('2'))]);
-        await db.purses
-          .where({ code: new BigNumber('1') })
-          .updateFirst((u) => [u.amount.inc(new BigNumber('0.5'))]);
-        const row = await db.purses.where({ code: new BigNumber('1') }).first();
+        await db.Purse.create(purse('1.25', '1'));
+        await db.Purse.where({ code: new BigNumber('1') }).updateFirst((u) => [
+          u.amount.mul(new BigNumber('2')),
+        ]);
+        await db.Purse.where({ code: new BigNumber('1') }).updateFirst((u) => [
+          u.amount.inc(new BigNumber('0.5')),
+        ]);
+        const row = await db.Purse.where({ code: new BigNumber('1') }).first();
         expect(described(row?.amount)).toEqual({ bigNumber: '3' });
       }),
     timeouts.spinUpMongoMemoryServer,
@@ -149,7 +149,7 @@ describe('a bare Decimal on MongoDB', () => {
     'stores a BigNumber without trailing zeros, finds a stored 1.50 by BigNumber 1.5, and reads -0 as the library reads it, a zero that prints 0 and is negative',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        await db.purses.create(purse('1.50', '1'));
+        await db.Purse.create(purse('1.50', '1'));
         await mongoDb.collection('purses').insertOne({
           amount: Decimal128.fromString('1.50'),
           printed: Decimal128.fromString('-0'),
@@ -160,8 +160,8 @@ describe('a bare Decimal on MongoDB', () => {
           .collection('purses')
           .find({}, { projection: { _id: 0, amount: 1 } })
           .toArray();
-        const byValue = await db.purses.where({ amount: new BigNumber('1.5') }).all();
-        const negativeZero = await db.purses.where({ printed: '-0' }).first();
+        const byValue = await db.Purse.where({ amount: new BigNumber('1.5') }).all();
+        const negativeZero = await db.Purse.where({ printed: '-0' }).first();
         expect({
           stored: stored.map((document) => String(document['amount'])),
           byValue: byValue.length,

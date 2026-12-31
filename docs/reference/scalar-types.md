@@ -172,7 +172,7 @@ import { MongoParamRef } from '@prisma/orm-mongo/value';
 
 const uuid = new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
 const forms = [uuid, uuid.buffer].map((form) => new MongoParamRef(form)); // a UUID, and plain bytes
-await db.orm.users.where(MongoFieldFilter.in('deviceId', forms)).first();
+await db.orm.User.where(MongoFieldFilter.in('deviceId', forms)).first();
 ```
 
 This is for UUIDs and plain bytes in the usual byte order. If the field also holds text, it reads that as a string, and the filter needs the text too: `[uuid, uuid.buffer, uuid.toString()]`. That finds only lower-case text with hyphens, as `uuid()` of Prisma 6 writes it. It doesn't find another spelling, such as upper case or without hyphens, and gives no error, so add each spelling that the field holds. If an older driver wrote some of the values, so that `count` of `mongo-uuids.mjs` shows subtype 3, or if they are in that driver's order, both filters and writes differ: follow "Leave the field as it is" in the instructions of that script instead.

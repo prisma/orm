@@ -23,7 +23,7 @@ x-concerns:
 Two calls insert the same new page at the same moment:
 
 ```ts
-await db.orm.pages.where({ key: 'home', site: 1 }).upsert({
+await db.orm.Page.where({ key: 'home', site: 1 }).upsert({
   create: { key: 'home', site: 1, visits: 0 },
   update: (u) => [u.visits.inc(1)],
 });

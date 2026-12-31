@@ -36,12 +36,12 @@ describe('API flow: order ownership (auth guard)', {
   const ctx = setupTestDb('api_flows_order_auth');
 
   it('other user cannot see the order in their list', async () => {
-    const alice = await ctx.db.orm.users.create({
+    const alice = await ctx.db.orm.User.create({
       name: 'Alice',
       email: 'a@test.com',
       address: null,
     });
-    const bob = await ctx.db.orm.users.create({
+    const bob = await ctx.db.orm.User.create({
       name: 'Bob',
       email: 'b@test.com',
       address: null,
@@ -58,7 +58,7 @@ describe('API flow: order ownership (auth guard)', {
     const orderId = order.id;
     const fetched = await getOrderWithUser(ctx.db, orderId);
     expect(fetched).not.toBeNull();
-    // `alice.id` comes back from `orm.users.create()` as the raw driver
+    // `alice.id` comes back from `orm.User.create()` as the raw driver
     // value (an ObjectId); `fetched!.userId` is decoded to a hex string by
     // the typed-read path. Compare via String(...) until create() decodes
     // its return value (separate change).
@@ -69,12 +69,12 @@ describe('API flow: order ownership (auth guard)', {
   });
 
   it('user can only see their own orders via getUserOrders', async () => {
-    const alice = await ctx.db.orm.users.create({
+    const alice = await ctx.db.orm.User.create({
       name: 'Alice',
       email: 'a@test.com',
       address: null,
     });
-    const bob = await ctx.db.orm.users.create({
+    const bob = await ctx.db.orm.User.create({
       name: 'Bob',
       email: 'b@test.com',
       address: null,
@@ -106,7 +106,7 @@ describe('API flow: order ownership (auth guard)', {
   });
 
   it('deleteOrder only removes the targeted order', async () => {
-    const alice = await ctx.db.orm.users.create({
+    const alice = await ctx.db.orm.User.create({
       name: 'Alice',
       email: 'a@test.com',
       address: null,
@@ -144,7 +144,7 @@ describe('API flow: checkout (cart → order → clear)', {
   const ctx = setupTestDb('api_flows_checkout');
 
   it('creates order from cart items and clears the cart server-side', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Carol',
       email: 'c@test.com',
       address: null,
@@ -183,7 +183,7 @@ describe('API flow: checkout (cart → order → clear)', {
   });
 
   it('order retains items after cart is cleared', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Dave',
       email: 'd@test.com',
       address: null,
@@ -223,7 +223,7 @@ describe('API flow: order status progression', {
   const ctx = setupTestDb('api_flows_order_status');
 
   it('order with user relation includes user data after status update', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Frank',
       email: 'f@test.com',
       address: {
@@ -260,7 +260,7 @@ describe('API flow: duplicate cart add behavior', {
   const ctx = setupTestDb('api_flows_cart_duplicate');
 
   it('adding same product twice creates two separate line items', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Grace',
       email: 'g@test.com',
       address: null,

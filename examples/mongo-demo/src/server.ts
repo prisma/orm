@@ -23,19 +23,19 @@ const DB_NAME = 'blog';
 // ---------------------------------------------------------------------------
 
 export async function getPosts(orm: Db['orm']) {
-  return orm.posts.include('author').all();
+  return orm.Post.include('author').all();
 }
 
 export async function getArticles(orm: Db['orm']) {
-  return orm.posts.variant('article').all();
+  return orm.Post.variant('article').all();
 }
 
 export async function getTutorials(orm: Db['orm']) {
-  return orm.posts.variant('tutorial').all();
+  return orm.Post.variant('tutorial').all();
 }
 
 export async function getUsers(orm: Db['orm']) {
-  return orm.users.all();
+  return orm.User.all();
 }
 
 export function getRoles(enums: Db['enums']) {

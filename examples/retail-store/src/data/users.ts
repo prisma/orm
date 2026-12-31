@@ -2,13 +2,13 @@ import type { FieldInputTypes } from '../contract';
 import type { Db } from '../db';
 
 export function findUsers(db: Db) {
-  return db.orm.users.all();
+  return db.orm.User.all();
 }
 
 export function findUserById(db: Db, id: string) {
-  return db.orm.users.where({ id }).first();
+  return db.orm.User.where({ id }).first();
 }
 
 export function createUser(db: Db, data: Omit<FieldInputTypes['unbound']['User'], 'id'>) {
-  return db.orm.users.create(data);
+  return db.orm.User.create(data);
 }

@@ -121,7 +121,7 @@ List each new value object under `valueObjects` in the contract.
 
 Code that uses the data changes in three ways:
 
-- **Values.** The ORM client returns the fields of an embedded model as the MongoDB driver gives them, such as an `ObjectId` object, and those of a value object as the types the contract declares, such as an id as a string. Two reads still return the driver's values: the nested levels inside a value object that contains itself, and a value object field of a variant that is read through the base, `db.orm.tasks.all()`. Read it through the variant, `db.orm.tasks.variant('bug').all()`, to get the declared types.
+- **Values.** The ORM client returns the fields of an embedded model as the MongoDB driver gives them, such as an `ObjectId` object, and those of a value object as the types the contract declares, such as an id as a string. Two reads still return the driver's values: the nested levels inside a value object that contains itself, and a value object field of a variant that is read through the base, `db.orm.Task.all()`. Read it through the variant, `db.orm.Task.variant('bug').all()`, to get the declared types.
 - **Missing data.** A row had no key for embedded data its document does not hold. With a value object field it has `null`, so change a check such as `row.children !== undefined`. Inside a value object that contains itself, nested data that is missing still has no key.
 - **Creating.** TypeScript requires every optional field inside a value object to be written, such as `children: null`.
 

@@ -554,14 +554,14 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly assets: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Asset' };
-    readonly authors: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Author' };
-    readonly books: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Book' };
-    readonly posts: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
-    readonly purses: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Purse' };
-    readonly readings: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Reading' };
-    readonly series: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Series' };
-    readonly tallies: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Tally' };
+    readonly Asset: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Asset' };
+    readonly Author: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Author' };
+    readonly Book: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Book' };
+    readonly Post: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
+    readonly Purse: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Purse' };
+    readonly Reading: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Reading' };
+    readonly Series: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Series' };
+    readonly Tally: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Tally' };
   };
   readonly domain: {
     readonly namespaces: {

@@ -4,7 +4,7 @@
   "target": "mongo",
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
-    "readings": {
+    "Reading": {
       "model": "Reading",
       "namespace": "unbound"
     }

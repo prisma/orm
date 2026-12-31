@@ -2,6 +2,7 @@ import mongoFamilyPack from '@internal/family-mongo/pack';
 import mongoTargetPack from '@internal/target-mongo/pack';
 import { expectTypeOf } from 'vitest';
 import { defineContract, field, model, type } from '../../src/exports/contract-builder';
+import type { MongoClient } from '../../src/runtime/mongo';
 
 type SoleNamespaceModels<
   T extends { domain: { namespaces: Record<string, { models: unknown }> } },
@@ -41,3 +42,11 @@ expectTypeOf(type).not.toHaveProperty('Int64');
 expectTypeOf(type).toHaveProperty('Int');
 expectTypeOf(type).toHaveProperty('Float');
 expectTypeOf(type).toHaveProperty('Boolean');
+
+// The keys of db.orm are the names of the root models, or the keys of roots if the contract sets it.
+const Cat = model('Cat', { collection: 'animals', fields: { _id: field.scalar(type.ObjectId()) } });
+const Dog = model('Dog', { collection: 'animals', fields: { _id: field.scalar(type.ObjectId()) } });
+const byModel = defineContract({ models: { Cat, Dog } });
+expectTypeOf<keyof MongoClient<typeof byModel>['orm']>().toEqualTypeOf<'Cat' | 'Dog'>();
+const named = defineContract({}, () => ({ models: { Cat, Dog }, roots: { cats: 'Cat' } }));
+expectTypeOf<keyof MongoClient<typeof named>['orm']>().toEqualTypeOf<'cats'>();

@@ -50,7 +50,7 @@ Accessing an unknown namespace, table, or model yields `undefined` at runtime; t
 ## Consequences
 
 - **Breaking change (deliberate):** consumers of a target that supports multiple namespaces (Postgres) must qualify bare-name access with the namespace — including contracts that declare only one namespace. Recorded as the `qualify-flat-builder-accessors` upgrade entry (0.13 → 0.14).
-- Consumers of a single-namespace target (SQLite, Mongo) write flat `db.sql.<table>` / `db.<Model>` with no change.
+- Consumers of a single-namespace target (SQLite, Mongo) write flat `db.sql.<table>` / `db.orm.<Model>` with no change.
 
 ## References
 
