@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the function that `with` runs returns nothing to apply, the collection must stay as it is."
+x-follows-from: [POS-18033]
 ---
 
 # Scope

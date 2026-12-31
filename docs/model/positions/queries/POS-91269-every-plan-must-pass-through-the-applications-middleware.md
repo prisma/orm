@@ -13,5 +13,6 @@ Every plan, also one from raw SQL or from a way to write queries that a package 
 * [Principles](../../../design/principles.md)
 * [Glossary](../../../design/glossary.md)
 * [Queries](../../../design/subjects/queries.md)
+* [The ORM client](../../../design/subjects/queries/orm-client.md)
 * [Plans, and new ways to write a query](../../../design/subjects/queries/plans.md)
 * [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)

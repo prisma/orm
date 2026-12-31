@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A search that names an index must take from the index what it says about the searched text: its fields, weights and language."
+x-follows-from: [ASM-900243]
 ---
 
 # Scope

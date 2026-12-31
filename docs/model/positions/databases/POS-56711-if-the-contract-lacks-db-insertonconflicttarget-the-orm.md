@@ -12,3 +12,4 @@ Every SQL database, whether it lacks the capability, as MySQL and MariaDB do, or
 
 * [Databases](../../../design/subjects/databases.md)
 * [MySQL and MariaDB](../../../design/subjects/databases/mysql-and-mariadb.md)
+* [The ORM client](../../../design/subjects/queries/orm-client.md)

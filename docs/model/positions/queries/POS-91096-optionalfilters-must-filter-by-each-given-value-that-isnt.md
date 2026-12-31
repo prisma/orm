@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`optionalFilters` must filter by each given value that isn't `undefined`, and leave out the condition for each one that is."
+x-follows-from: [POS-18033]
 ---
 
 # Scope

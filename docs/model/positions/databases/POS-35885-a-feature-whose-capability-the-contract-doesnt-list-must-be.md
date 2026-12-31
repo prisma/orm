@@ -17,3 +17,4 @@ Features of queries, `transaction()`, and what a contract can contain, such as `
 * [Databases](../../../design/subjects/databases.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
 * [Queries](../../../design/subjects/queries.md)
+* [The ORM client](../../../design/subjects/queries/orm-client.md)

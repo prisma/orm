@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client must have no methods for conditions, such as `when`."
+x-follows-from: [POS-33300]
 ---
 
 # Scope

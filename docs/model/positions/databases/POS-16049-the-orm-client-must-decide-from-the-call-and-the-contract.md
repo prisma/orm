@@ -7,7 +7,7 @@ x-follows-from: [POS-39994]
 
 # Scope
 
-Every read and write of the ORM client on SQL databases
+Every read and write of the ORM client on SQL databases. The number of statements can still depend on the data, for example if an `include` loads each relation with a query of its own and there are very many parents (POS-85905)
 
 # Presented in
 

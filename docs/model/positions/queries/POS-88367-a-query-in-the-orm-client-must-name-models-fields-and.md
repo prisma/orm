@@ -13,3 +13,4 @@ Every query in the ORM client on SQL databases. The query builder uses the names
 
 * [Principles](../../../design/principles.md)
 * [Queries](../../../design/subjects/queries.md)
+* [The ORM client](../../../design/subjects/queries/orm-client.md)

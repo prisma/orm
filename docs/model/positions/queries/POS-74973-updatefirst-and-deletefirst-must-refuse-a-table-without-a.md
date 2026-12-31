@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`updateFirst` and `deleteFirst` must refuse a table without a key that tells the row from all others."
+x-follows-from: [POS-11800]
 ---
 
 # Scope

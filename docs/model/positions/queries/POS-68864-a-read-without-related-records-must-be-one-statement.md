@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A read without related records must be one statement."
+x-follows-from: [POS-38730]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client must write a filter on a relation as an `EXISTS` subquery."
+x-follows-from: [POS-68864]
 ---
 
 # Scope

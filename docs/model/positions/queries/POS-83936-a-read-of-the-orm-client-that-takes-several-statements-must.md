@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A read of the ORM client that takes several statements must open no transaction of its own, so each statement sees what is stored at its moment."
+x-serves: [PRI-318604]
 ---
 
 # Scope

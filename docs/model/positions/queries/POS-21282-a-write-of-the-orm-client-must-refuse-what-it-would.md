@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A write of the ORM client must refuse what it would otherwise have to ignore."
+x-serves: [PRI-318604]
 ---
 
 # Scope

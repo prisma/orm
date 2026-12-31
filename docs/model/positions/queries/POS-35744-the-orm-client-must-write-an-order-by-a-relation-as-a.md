@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client must write an order by a relation as a subquery in `ORDER BY`, and never as a join."
+x-follows-from: [POS-68864]
 ---
 
 # Scope
