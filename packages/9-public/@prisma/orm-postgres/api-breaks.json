@@ -5,7 +5,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "9ddd6c58c0b3209a",
+    "fingerprint": "745acabbdec7509e",
     "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
   },
   {
@@ -14,7 +14,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "f645c0817eaa6c06",
+    "fingerprint": "21c854e12442e80b",
     "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
   },
   {
@@ -23,7 +23,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "598710618064ac70",
+    "fingerprint": "398ffd575175303c",
     "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
   },
   {
@@ -32,7 +32,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "0f4cb25fca49db83",
+    "fingerprint": "c9187ab141a179d1",
     "reason": "cursor.batchSize also takes 'auto'. The function takes and returns the option as the user wrote it, and an earlier release of an extension that calls it only passes the result on to our driver."
   },
   {
@@ -41,7 +41,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "919b7e697fbfec30",
+    "fingerprint": "84eda345d59efcce",
     "reason": "cursor.batchSize also takes 'auto'. The function takes and returns the option as the user wrote it, and an earlier release of an extension that calls it only passes the result on to our driver."
   },
   {
@@ -50,7 +50,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "9ddd6c58c0b3209a",
+    "fingerprint": "745acabbdec7509e",
     "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
   },
   {
@@ -59,7 +59,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "6bab5abc97add6f1",
+    "fingerprint": "c2beff7c5f27ce46",
     "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
   },
   {
@@ -68,7 +68,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "242a9e006218931e",
+    "fingerprint": "1be73d5199f91505",
     "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
   }
 ]

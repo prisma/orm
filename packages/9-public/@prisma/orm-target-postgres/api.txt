@@ -304,7 +304,7 @@
 (not exported) interface FullTextSearchSignature, readonly required property orders: true
 (not exported) interface FullTextSearchSignature, readonly required property parameters: readonly [query: PostgresTsqueryArgument]
 (not exported) interface PostgresCursorOptions
-(not exported) interface PostgresCursorOptions, readonly optional property batchSize?: number | 'auto'
+(not exported) interface PostgresCursorOptions, readonly optional property batchSize?: 'auto' | number
 (not exported) interface PostgresCursorOptions, readonly optional property disabled?: boolean
 (not exported) interface PostgresDriverOptions
 (not exported) interface PostgresDriverOptions, readonly optional property cursor?: PostgresCursorOptions | undefined

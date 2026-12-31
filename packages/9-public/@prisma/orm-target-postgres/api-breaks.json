@@ -5,7 +5,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "79a526ccefee32a0",
+    "fingerprint": "9e0baf3cd1b78a97",
     "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
   },
   {
@@ -14,7 +14,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "79a526ccefee32a0",
+    "fingerprint": "9e0baf3cd1b78a97",
     "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
   }
 ]
