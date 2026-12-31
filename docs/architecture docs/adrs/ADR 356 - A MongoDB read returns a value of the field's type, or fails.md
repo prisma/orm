@@ -89,7 +89,7 @@ The list is filled in the row only. Nothing is written, and `where({ tags: [] })
 - **The message doesn't contain the stored value.** It can be personal data, and messages end up in logs. It names the BSON type as far as it is known: the driver hands over an `int`, a `long` and a `double` as the same JavaScript number, so the message says "a number". The members of an enum come from the contract, so it lists them. Codecs that refused values before this decision, such as those of `BigInt` and `Date`, still print them.[^POS-53984]
 - **What to do stands in `nextActions`:** repair the value, change the field's type, or leave the field out. A codec that knows better brings its own, which replace these. `select` can't leave out a field of an included document, so there the advice is to repair that document, or to leave out the include. After a delete there is nothing to repair.
 - **It says that a document of another model isn't damaged.** Models can share a collection without a discriminator, and each is then read from every document in it. Somebody could otherwise "repair" a correct document.
-- **After a write, `details.write` is `'applied'`.** `updateFirst` with an `inc` can fail on a field that it didn't touch, and a retry would count twice. The runtime adds it only if it sent the command to the driver, and not if a middleware answered. `updateAll` reads its documents with a second command, and adds it there. Other values can follow, for example for transactions.[^POS-22025]
+- **After a write, `details.write` is `'applied'`.** `updateFirst` with an `inc` can fail on a field that it didn't touch, and a retry would count twice. The runtime adds it only if it sent the command to the driver, and not if a middleware answered. `updateAll` reads its documents with a second command, and adds it there under the same condition. Other values can follow, for example for transactions.[^POS-22025]
 
 [^POS-53984]: **POS-53984.** The message of a failure to decode a stored value must not contain the value. *Applies to:* MongoDB, for the checks that ADR 356 added. The codecs that refused values before it still print them.
 [^POS-22025]: **POS-22025.** If a document that a stored write returns can't be decoded, the error must have `details.write: 'applied'`. *Applies to:* MongoDB, for `RUNTIME.DECODE_FAILED` after a command that was sent to the driver. Not if a middleware answered in its place.
@@ -100,9 +100,12 @@ For these, a read can still return a value that contradicts its type:
 
 - **The fields of a variant, read through its base.** The shape has the base's fields only.
 - **An include whose target is a variant.** Its own fields are checked. The base's fields, which the row's type doesn't have either, come back as they are stored.
+- **A discriminator** with a value that no variant declares, which its type doesn't have.
+- **An included required relation whose document is gone.** It reads as `null`, although its type is the related model.
+- **The parameters of a type.** A `Vector(4)` that holds three numbers is returned, because the client has one codec for each type, without its parameters ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version,%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)).
 - **A composite type inside itself,** below the first level.
 - **Embedded models.**
-- **A pipeline after a stage where the builder loses the shape,** such as `group` or `lookup`. A dotted key in `addFields` or `project`, such as `'address.label'`, loses the shape of `address` only.
+- **A pipeline after a stage where the builder loses the shape,** such as `group` or `lookup`, and a field that it computes. A dotted key in `addFields` or `project`, such as `'address.label'`, loses the shape of `address` only.
 
 ## Consequences
 

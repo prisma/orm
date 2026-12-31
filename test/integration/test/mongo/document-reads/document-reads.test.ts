@@ -11,6 +11,7 @@ import {
 import mongo from '@internal/mongo/runtime';
 import { all } from '@internal/mongo-orm';
 import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
+import type { MongoMiddleware } from '@internal/mongo-runtime';
 import { MongoParamRef } from '@internal/mongo-value';
 import { timeouts } from '@repo/test-utils';
 import { MongoClient, ObjectId } from 'mongodb';
@@ -187,6 +188,30 @@ describe('a write that returns a document that does not fit', () => {
     expect(await hits()).toBe(4);
     await expect(user.deleteFirst()).rejects.toMatchObject(applied);
     expect(await stored('users').countDocuments()).toBe(0);
+  });
+
+  it('says nothing about a write when a middleware answered the update of updateAll', async () => {
+    await stored('users').insertOne({ _id: id, tags: [] });
+    const answersUpdates: MongoMiddleware = {
+      name: 'answers updates',
+      familyId: 'mongo',
+      intercept: {
+        onQuery: async ({ command }) =>
+          command.kind === 'updateMany'
+            ? { rows: [{ matchedCount: 1, modifiedCount: 1 }] }
+            : undefined,
+      },
+    };
+    const db = mongo({ contract, mongoClient: client, dbName: DB, middleware: [answersUpdates] });
+    const error: unknown = await db.orm.users
+      .where({ _id: id.toHexString() })
+      .updateAll({ hits: 1 })
+      .toArray()
+      .catch((reason: unknown) => reason);
+    expect(await stored('users').findOne()).toEqual({ _id: id, tags: [] });
+    expect(error).toMatchObject(failure('users', 'name'));
+    expect(error).not.toHaveProperty('details.write');
+    expect(error).not.toMatchObject({ message: expect.stringContaining('The write was stored') });
   });
 
   it('says so also when updateAll includes the document that does not fit', async () => {

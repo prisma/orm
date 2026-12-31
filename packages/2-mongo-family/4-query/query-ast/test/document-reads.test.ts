@@ -1,6 +1,11 @@
 import { runtimeError } from '@internal/framework-components/runtime';
 import { describe, expect, it } from 'vitest';
-import { assertShapeCodecs, decodeFailureAfterWrite } from '../src/document-reads';
+import {
+  assertShapeCodecs,
+  decodeFailureAfterWrite,
+  isDatabaseAnswerToWrite,
+  recordDatabaseAnswerToWrite,
+} from '../src/document-reads';
 import type { MongoFieldShape } from '../src/result-shape';
 
 const known = { kind: 'leaf', codecId: 'test/known@1', nullable: false } as const;
@@ -69,5 +74,14 @@ describe('decodeFailureAfterWrite', () => {
     ['of the driver', new Error('connection lost')],
   ])('returns an error %s as it is', (_which, error) => {
     expect(decodeFailureAfterWrite(error)).toBe(error);
+  });
+});
+
+describe('isDatabaseAnswerToWrite', () => {
+  it('knows the row that was recorded, and no equal one', () => {
+    const row = { modifiedCount: 1 };
+    recordDatabaseAnswerToWrite(row);
+    recordDatabaseAnswerToWrite(undefined);
+    expect([row, { ...row }, undefined].map(isDatabaseAnswerToWrite)).toEqual([true, false, false]);
   });
 });

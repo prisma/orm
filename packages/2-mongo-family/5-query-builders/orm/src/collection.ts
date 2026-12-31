@@ -33,6 +33,7 @@ import {
 import {
   assertShapeCodecs,
   decodeFailureAfterWrite,
+  isDatabaseAnswerToWrite,
 } from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
@@ -854,7 +855,7 @@ export class MongoCollectionImpl<
 
       const filter = self.#mergeFilters();
       const command = new UpdateManyCommand(self.#collectionName, filter, updateDoc);
-      await self.#drainPlan(command);
+      const [answer] = await self.#drainPlan(command);
 
       const idFilter = MongoFieldFilter.in(
         '_id',
@@ -863,7 +864,7 @@ export class MongoCollectionImpl<
       try {
         yield* self.#clone({ filters: [idFilter] }).#query();
       } catch (error) {
-        throw decodeFailureAfterWrite(error);
+        throw isDatabaseAnswerToWrite(answer) ? decodeFailureAfterWrite(error) : error;
       }
     }
     return new AsyncIterableResult(gen());

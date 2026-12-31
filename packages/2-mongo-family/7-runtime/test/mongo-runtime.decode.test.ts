@@ -155,13 +155,14 @@ describe('MongoRuntime', () => {
       expect((await failureOf('findOneAndDelete')).nextActions).not.toContainEqual(repair);
     });
 
-    it('says nothing about a write after a read, or when a middleware answered', async () => {
+    it('says nothing about a write after a read, a command it does not know, or when a middleware answered', async () => {
       const cache: MongoMiddleware = {
         name: 'cache',
         intercept: { onQuery: async () => ({ rows: [{ _id: 1 }] }) },
       };
       for (const { message, details } of [
         await failureOf('aggregate'),
+        await failureOf('rawAggregate'),
         await failureOf('findOneAndDelete', [cache]),
       ]) {
         expect(message).toContain('Failed to decode field name');

@@ -23,6 +23,7 @@ import type { MongoAdapter, MongoDriver, MongoLoweredDraft } from '@internal/mon
 import {
   assertShapeCodecs,
   decodeFailureAfterWrite,
+  recordDatabaseAnswerToWrite,
 } from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
@@ -32,6 +33,7 @@ import type {
   MongoQueryPlan,
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
+import type { AnyMongoDmlWireCommand } from '@internal/mongo-wire';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
@@ -73,6 +75,18 @@ type MongoStatementOptions = StatementOptions<
   MongoParamRefMutator,
   MongoMiddlewareContext
 >;
+
+/** The commands that change documents. Any other one counts as a read. */
+const WRITE_COMMANDS: ReadonlySet<string> = new Set<AnyMongoDmlWireCommand['kind']>([
+  'insertOne',
+  'insertMany',
+  'updateOne',
+  'updateMany',
+  'deleteOne',
+  'deleteMany',
+  'findOneAndUpdate',
+  'findOneAndDelete',
+]);
 
 function isUnknownRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -422,11 +436,12 @@ class MongoRuntimeImpl
     return run.openRows(
       exec,
       () => {
-        written = command.kind !== 'aggregate';
+        written = WRITE_COMMANDS.has(command.kind);
         return this.runDriver(exec);
       },
       (row) => {
         checkAborted(codecCtx, 'stream');
+        if (written) recordDatabaseAnswerToWrite(row);
         return blindCast<
           Row | Promise<Row>,
           'a driver row, decoded by the result shape when the plan has one, matches the plan _row phantom'

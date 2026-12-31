@@ -1,6 +1,6 @@
 import { type ContractModel, coreHash } from '@internal/contract/types';
-import type { MongoModelStorage } from '@internal/mongo-contract';
-import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
+import { MongoCollection, type MongoModelStorage } from '@internal/mongo-contract';
+import type { MongoFieldShape, MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import {
   type MongoAndExpr,
   MongoFieldFilter,
@@ -403,6 +403,60 @@ describe('compileMongoQuery', () => {
       });
     });
   });
+
+  it.each([
+    { posts: 'managed', users: 'tolerated' },
+    { posts: 'tolerated', users: 'managed' },
+  ] as const)(
+    'lets the collection of each document decide whether its missing list is empty: %o',
+    (control) => {
+      const collection = {
+        posts: new MongoCollection({ control: control.posts }),
+        users: new MongoCollection({ control: control.users }),
+      };
+      const contract = {
+        storage: { namespaces: { unbound: { id: 'unbound', entries: { collection } } } },
+      } as unknown as Parameters<typeof compileMongoQuery>[4];
+      const { tags } = testUserModel.fields;
+      const { tags: storedTags } = testUserModel.storage.fields;
+      if (tags === undefined || storedTags === undefined) throw new Error('User has tags');
+      const postWithTags: ContractModel<MongoModelStorage> = {
+        ...testPostModel,
+        fields: { ...testPostModel.fields, tags },
+        storage: {
+          ...testPostModel.storage,
+          fields: { ...testPostModel.storage.fields, tags: storedTags },
+        },
+      };
+      const state: MongoCollectionState = {
+        ...emptyCollectionState(),
+        includes: [
+          {
+            relationName: 'author',
+            alias: 'author',
+            targetModelName: 'User',
+            targetModel: testUserModel,
+            variantFilter: undefined,
+            from: 'users',
+            localField: 'authorId',
+            foreignField: '_id',
+            cardinality: 'N:1',
+          },
+        ],
+      };
+      const { resultShape } = compileMongoQuery('posts', state, testHash, postWithTags, contract);
+      if (resultShape?.kind !== 'document') throw new Error('expected document');
+      const { author } = resultShape.fields;
+      if (author?.kind !== 'document') throw new Error('expected document');
+
+      const isFilled = (shape: MongoFieldShape | undefined) =>
+        shape?.kind === 'array' && shape.whenMissing?.kind === 'empty-list';
+      expect({
+        posts: isFilled(resultShape.fields['tags']),
+        users: isFilled(author.fields['tags']),
+      }).toEqual({ posts: control.posts === 'managed', users: control.users === 'managed' });
+    },
+  );
 
   describe('select combined with include', () => {
     it('$project retains to-many relation alias from includes', () => {

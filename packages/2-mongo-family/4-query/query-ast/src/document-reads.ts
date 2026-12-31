@@ -47,3 +47,15 @@ export function decodeFailureAfterWrite(error: unknown): unknown {
     'nextActions' in error ? { nextActions: error.nextActions } : {},
   );
 }
+
+const databaseAnswersToWrites = new WeakSet<object>();
+
+/** Records that `row` is the database's own answer to a write, which a row that a middleware supplied is not. The row itself stays as it is, because the application's middleware sees it too. */
+export function recordDatabaseAnswerToWrite(row: unknown): void {
+  if (typeof row === 'object' && row !== null) databaseAnswersToWrites.add(row);
+}
+
+/** Whether `recordDatabaseAnswerToWrite` was called with this same object, so that the write it answers was sent. */
+export function isDatabaseAnswerToWrite(row: unknown): boolean {
+  return typeof row === 'object' && row !== null && databaseAnswersToWrites.has(row);
+}

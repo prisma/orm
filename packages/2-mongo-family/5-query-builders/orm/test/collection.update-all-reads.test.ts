@@ -1,4 +1,5 @@
 import { AsyncIterableResult, runtimeError } from '@internal/framework-components/runtime';
+import { recordDatabaseAnswerToWrite } from '@internal/mongo-query-ast/document-reads';
 import type { MongoQueryExecutor, MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import { describe, expect, it } from 'vitest';
 import { createMongoCollection } from '../src/collection';
@@ -38,7 +39,9 @@ describe('updateAll()', () => {
     runtimeError('RUNTIME.DECODE_FAILED', 'Cannot read it.', { path: 'email' });
 
   it('says that the write was stored when an updated document cannot be decoded', async () => {
-    const { rows } = updateAll([[{ _id: 'u1' }], [], decodeFailed()], () => true);
+    const updated = { matchedCount: 1, modifiedCount: 1 };
+    recordDatabaseAnswerToWrite(updated);
+    const { rows } = updateAll([[{ _id: 'u1' }], [updated], decodeFailed()], () => true);
     await expect(rows).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
       message: 'Cannot read it. The write was stored, so do not repeat it.',
@@ -49,6 +52,8 @@ describe('updateAll()', () => {
   it('says nothing about a write that was not sent', async () => {
     const failure = decodeFailed();
     await expect(updateAll([failure], () => true).rows).rejects.toBe(failure);
+    const answered = [[{ _id: 'u1' }], [{ matchedCount: 1, modifiedCount: 1 }], failure];
+    await expect(updateAll(answered, () => true).rows).rejects.toBe(failure);
   });
 
   it('sends nothing when the client lacks the codec of a field that it returns', async () => {
