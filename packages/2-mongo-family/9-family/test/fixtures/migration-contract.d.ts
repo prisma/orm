@@ -175,7 +175,7 @@ type ContractBase = Omit<
 > & {
   readonly target: "mongo";
   readonly targetFamily: "mongo";
-  readonly roots: { readonly carts: { readonly namespace: "unbound" & NamespaceId; readonly model: "Cart" }; readonly events: { readonly namespace: "unbound" & NamespaceId; readonly model: "Event" }; readonly invoices: { readonly namespace: "unbound" & NamespaceId; readonly model: "Invoice" }; readonly locations: { readonly namespace: "unbound" & NamespaceId; readonly model: "Location" }; readonly orders: { readonly namespace: "unbound" & NamespaceId; readonly model: "Order" }; readonly products: { readonly namespace: "unbound" & NamespaceId; readonly model: "Product" }; readonly users: { readonly namespace: "unbound" & NamespaceId; readonly model: "User" } };
+  readonly roots: { readonly Cart: { readonly namespace: "unbound" & NamespaceId; readonly model: "Cart" }; readonly Event: { readonly namespace: "unbound" & NamespaceId; readonly model: "Event" }; readonly Invoice: { readonly namespace: "unbound" & NamespaceId; readonly model: "Invoice" }; readonly Location: { readonly namespace: "unbound" & NamespaceId; readonly model: "Location" }; readonly Order: { readonly namespace: "unbound" & NamespaceId; readonly model: "Order" }; readonly Product: { readonly namespace: "unbound" & NamespaceId; readonly model: "Product" }; readonly User: { readonly namespace: "unbound" & NamespaceId; readonly model: "User" } };
   readonly domain: {
     readonly namespaces: {
       readonly unbound: {

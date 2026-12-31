@@ -231,9 +231,9 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly blobs: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Blob' };
-    readonly owners: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Owner' };
-    readonly posts: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
+    readonly Blob: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Blob' };
+    readonly Owner: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Owner' };
+    readonly Post: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
   };
   readonly domain: {
     readonly namespaces: {

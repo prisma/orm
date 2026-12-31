@@ -3,16 +3,16 @@
   "target": "mongo",
   "storageHash": "stored-names-hash",
   "roots": {
-    "users": {
-      "model": "User",
-      "namespace": "unbound"
-    },
-    "posts": {
+    "Post": {
       "model": "Post",
       "namespace": "unbound"
     },
-    "tasks": {
+    "Task": {
       "model": "Task",
+      "namespace": "unbound"
+    },
+    "User": {
+      "model": "User",
       "namespace": "unbound"
     }
   },
