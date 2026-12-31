@@ -190,13 +190,18 @@ export async function executeContractEmit(
       renderContractDts = async (contractJson) => {
         const read = deserialized(contractJson);
         if (!read.ok) return read;
-        const rendered = await dependencies.emit(
-          read.contract,
-          stack,
-          config.family.emission,
-          emitOptions,
-        );
-        return { ok: true, contractDts: rendered.contractDts };
+        try {
+          const rendered = await dependencies.emit(
+            read.contract,
+            stack,
+            config.family.emission,
+            emitOptions,
+          );
+          return { ok: true, contractDts: rendered.contractDts };
+        } catch (error) {
+          if (isInvariantError(error)) throw error;
+          return { ok: false, reason: reasonOf(error) };
+        }
       };
     } catch (error) {
       endSpan(onProgress, 'emit', 'error');

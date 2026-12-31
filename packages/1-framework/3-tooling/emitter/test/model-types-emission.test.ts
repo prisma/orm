@@ -1,4 +1,5 @@
 import type { Contract } from '@internal/contract/types';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { generateContractDts } from '../src/generate-contract-dts';
 import { createMockSpi } from './mock-spi';
@@ -1067,6 +1068,57 @@ describe('Models namespace and models constant emission', () => {
         meta: { memberName: 'public_AnyTask', sources: ['public.AnyTask', 'public.Any<Task>'] },
       }),
     );
+  });
+
+  it('accepts a bare keyword exactly when TypeScript allows it as an exported type alias', () => {
+    // Isolate each alias so a syntax error in one cannot affect the next.
+    const files = new Map<string, ts.SourceFile>();
+    for (let kind = ts.SyntaxKind.FirstKeyword; kind <= ts.SyntaxKind.LastKeyword; kind++) {
+      const name = ts.tokenToString(kind);
+      if (!name) continue;
+      const file = `${name}.d.ts`;
+      const source = `export namespace Models { export type ${name} = {}; }`;
+      files.set(file, ts.createSourceFile(file, source, ts.ScriptTarget.ESNext));
+    }
+    const options = { noLib: true, types: [] };
+    const program = ts.createProgram([...files.keys()], options, {
+      ...ts.createCompilerHost(options),
+      getSourceFile: (file) => files.get(file),
+    });
+
+    for (const [file, source] of files) {
+      const name = file.slice(0, -'.d.ts'.length);
+      const contract = sqlContract({
+        unbound: { [name]: { fields: { id: int() }, relations: {}, storage: {} } },
+      });
+      const emit = () =>
+        generateContractDts(contract, sqlSpi, [], HASHES, TEST_TYPES_MODULE, {
+          supportsNamespaces: false,
+        });
+      // Built-in types such as string parse successfully but fail the semantic check.
+      if (
+        program.getSyntacticDiagnostics(source).length ||
+        program.getSemanticDiagnostics(source).length
+      ) {
+        expect(emit, name).toThrow(
+          expect.objectContaining({
+            code: 'CONTRACT.MODEL_TYPE_NAME_INVALID',
+            meta: { memberName: name, source: `unbound.${name}` },
+          }),
+        );
+      } else {
+        expect(emit()).toContain(`export type ${name} =`);
+      }
+    }
+  });
+
+  it('checks the emitted alias after applying the namespace prefix', () => {
+    const contract = sqlContract({
+      public: { string: { fields: { id: int() }, relations: {}, storage: {} } },
+    });
+    const dts = generateContractDts(contract, sqlSpi, [], HASHES, TEST_TYPES_MODULE);
+    expect(modelsBlock(dts)).toContain('export type public_string =');
+    expect(modelsBlock(dts)).toContain('string: Models.public_string;');
   });
 
   it('throws a structured error when a member name is not a TypeScript identifier', () => {
