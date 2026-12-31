@@ -92,6 +92,24 @@ describe.each(readers)('a function in JavaScript, whose result is %s,', (_name, 
     });
   });
 
+  it('leaves no unhandled rejection when its rows are a promise that rejects', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      const rows = async () => {
+        throw new Error('query failed');
+      };
+      await expect(read(untyped(async () => ({ rows, close: undefined })))).rejects.toMatchObject({
+        code: 'RUNTIME.ROWS_INVALID',
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
   it('closes what it opened when its rows cannot be read', async () => {
     const close = vi.fn(async () => {});
 
