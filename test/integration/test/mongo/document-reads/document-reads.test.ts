@@ -290,18 +290,21 @@ describe('a pipeline that writes a dotted key', () => {
     expect(await labelled('main.label')).toMatchObject([{ main: read }]);
     expect(await labelled('second.label')).toMatchObject([{ second: read }]);
     expect(await labelled('all.label')).toMatchObject([{ all: [read, read] }]);
+    await stored('places').updateOne({ _id: id }, { $set: { maybe: [place] } });
+    expect(await labelled('maybe.label')).toMatchObject([{ maybe: [read] }]);
 
     const wrong = { ...place, city: 5 };
     for (const [key, path] of [
       ['main.label', 'main.city'],
       ['second.label', 'second.city'],
       ['all.label', 'all.1.city'],
+      ['maybe.label', 'maybe.1.city'],
     ] as const) {
       await stored('places').updateOne({ _id: id }, { $set: { ...stays, second: place } });
       const [field = ''] = key.split('.');
       await stored('places').updateOne(
         { _id: id },
-        { $set: { [field]: field === 'all' ? [place, wrong] : wrong } },
+        { $set: { [field]: path.includes('.1.') ? [place, wrong] : wrong } },
       );
       await expect(labelled(key)).rejects.toMatchObject(failure('places', path));
     }
@@ -311,14 +314,18 @@ describe('a pipeline that writes a dotted key', () => {
     await stored('places').insertOne({ _id: id, name: 'L', main: place, all: [] });
     expect(await labelled('second.label')).toMatchObject([{ second: { label: 'L' } }]);
     expect(await labelled('all.label')).toMatchObject([{ all: [] }]);
-    expect(await labelled('maybe.label')).toMatchObject([{ maybe: { label: 'L' } }]);
   });
 
-  it('returns a list that may be missing as it is stored, which ADR 356 names as a gap', async () => {
-    const document = { _id: id, name: 'L', main: place, all: [], maybe: [place] };
-    await stored('places').insertOne(document);
-    expect(await labelled('maybe.label')).toMatchObject([
-      { maybe: [{ city: 'Paris', ownerId: other, label: 'L' }] },
-    ]);
+  it('refuses the one document that MongoDB creates where a list is missing', async () => {
+    await stored('places').insertOne({ _id: id, name: 'L', main: place, all: [] });
+    await expect(labelled('maybe.label')).rejects.toMatchObject({
+      ...failure('places', 'maybe'),
+      message: expect.stringContaining('has a single value where a list belongs'),
+      nextActions: expect.arrayContaining([
+        expect.objectContaining({ label: expect.stringContaining('filter out the documents') }),
+      ]),
+    });
+    await stored('places').updateOne({ _id: id }, { $set: { maybe: [] } });
+    expect(await labelled('maybe.label')).toMatchObject([{ maybe: [] }]);
   });
 });

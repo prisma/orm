@@ -143,7 +143,7 @@ describe('decodeMongoRow refuses a value where its shape allows none such', () =
       { f: 'a' },
       listOf(text),
       'f',
-      'a single value is stored where a list',
+      'the document has a single value where a list belongs',
     ],
     ['a list for a document', { f: [{}] }, address, 'f', 'a list is stored where an embedded'],
     ['a string for a document', { f: 'x' }, address, 'f', 'a single value is stored where an'],
@@ -312,6 +312,28 @@ describe('what a decode failure advises', () => {
     expect(labels(await failureOf({ _id: 'a', author: { _id: 2 } }, { author }))[0]).toContain(
       'Write a new document with the right _id',
     );
+  });
+
+  it('only the links of the codec for a wrong _id, which cannot be rewritten', async () => {
+    const failure = await failureOf({ _id: 1 }, { _id: picky });
+    expect(failure.message).toContain('Not today.');
+    expect(labels(failure)[0]).toContain('Write a new document with the right _id');
+    expect(failure.nextActions).not.toEqual(expect.arrayContaining([...own]));
+  });
+
+  it('for one document in place of a list, what helps whether it is stored or created by a pipeline', async () => {
+    const homes = listOf(address);
+    expect(labels(await failureOf({ _id: 1, homes: {} }, { homes }))).toEqual([
+      'Store a list in the field: with what it holds now, or an empty one if it holds nothing',
+      'If a pipeline writes to a key inside the list with addFields, filter out the documents without the list before that stage',
+      leaveOut,
+    ]);
+    const others = [
+      await failureOf({ _id: 1, homes: 'x' }, { homes }),
+      await failureOf({ _id: 1, homes: {} }, { homes }, 'write'),
+    ];
+    for (const failure of others)
+      expect(labels(failure)[0]).toBe('Repair the field in the stored document');
   });
 
   it('no repair of a document that is deleted', async () => {

@@ -48,6 +48,11 @@ describe('assertShapeCodecsRegistered', () => {
         message: `No codec is registered for codecId 'test/unknown@1', which field ${path} in collection '${collection}' uses.`,
         nextActions: expect.arrayContaining([
           expect.objectContaining({ label: expect.stringContaining('pass it the extension') }),
+          expect.objectContaining({
+            label: expect.stringContaining(
+              collection === 'users' ? 'leave the include out' : 'leave the field out',
+            ),
+          }),
         ]),
         details: { codecId: 'test/unknown@1', collection, path },
       }),

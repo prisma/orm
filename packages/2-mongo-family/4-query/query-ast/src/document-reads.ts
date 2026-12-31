@@ -3,17 +3,20 @@ import type { NextAction } from '@internal/utils/structured-error';
 import type { MongoCodecLookup } from './execution-context';
 import type { MongoFieldShape, MongoResultShape } from './result-shape';
 
-const CODEC_MISSING_ACTIONS: readonly NextAction[] = [
-  {
-    kind: 'edit-file',
-    label: 'When you create the client, pass it the extension that provides this codec',
-  },
-  {
-    kind: 'edit-file',
-    label:
-      'Or leave the field out of the result: with select on the ORM client, or with project in a pipeline',
-  },
-];
+const PASS_EXTENSION: NextAction = {
+  kind: 'edit-file',
+  label: 'When you create the client, pass it the extension that provides this codec',
+};
+const LEAVE_OUT_FIELD: NextAction = {
+  kind: 'edit-file',
+  label:
+    'Or leave the field out of the result: with select on the ORM client, or with project in a pipeline',
+};
+/** `select` cannot leave out a field of an included document. */
+const LEAVE_OUT_INCLUDE: NextAction = {
+  kind: 'edit-file',
+  label: 'Or leave the include out of the read',
+};
 
 /** Refuses a shape that names a codec the client does not have. Call it before the command is sent, so that no write is stored whose result cannot be read. */
 export function assertShapeCodecsRegistered(
@@ -25,14 +28,17 @@ export function assertShapeCodecsRegistered(
     fields: Readonly<Record<string, MongoFieldShape>>,
     owner: string,
     prefix: string,
+    included: boolean,
   ): void {
-    for (const [name, field] of Object.entries(fields)) visit(field, owner, `${prefix}${name}`);
+    for (const [name, field] of Object.entries(fields))
+      visit(field, owner, `${prefix}${name}`, included);
   }
-  function visit(field: MongoFieldShape, owner: string, path: string): void {
-    if (field.kind === 'array') visit(field.element, owner, path);
+  function visit(field: MongoFieldShape, owner: string, path: string, included: boolean): void {
+    if (field.kind === 'array') visit(field.element, owner, path, included);
     if (field.kind === 'document') {
-      const isStoredDocument = field.row === true || field.collection !== undefined;
-      visitFields(field.fields, field.collection ?? owner, isStoredDocument ? '' : `${path}.`);
+      const isIncluded = field.collection !== undefined;
+      const prefix = isIncluded || field.row === true ? '' : `${path}.`;
+      visitFields(field.fields, field.collection ?? owner, prefix, included || isIncluded);
     }
     if (field.kind === 'leaf' && !codecs.has(field.codecId)) {
       const { codecId } = field;
@@ -41,10 +47,12 @@ export function assertShapeCodecsRegistered(
         `No codec is registered for codecId '${codecId}', which field ${path} in collection '${owner}' uses.`,
         { codecId, collection: owner, path },
       );
-      throw Object.assign(failure, { nextActions: CODEC_MISSING_ACTIONS });
+      throw Object.assign(failure, {
+        nextActions: [PASS_EXTENSION, included ? LEAVE_OUT_INCLUDE : LEAVE_OUT_FIELD],
+      });
     }
   }
-  if (shape.kind === 'document') visitFields(shape.fields, collection, '');
+  if (shape.kind === 'document') visitFields(shape.fields, collection, '', false);
 }
 
 /** Adds to a decode failure that the write which returned the document took effect, so that the caller does not repeat it. Any other error is returned as it is. */

@@ -166,12 +166,18 @@ describe('computePipelineResultShape', () => {
       });
     });
 
-    it('of $addFields leaves no shape for a list that may be missing', () => {
-      expect([
-        after(list({ nullable: true })),
-        after(list({ whenMissing: { kind: 'empty-list' } })),
-      ]).toEqual([unknown, unknown]);
-    });
+    it.each([{ nullable: true }, { whenMissing: { kind: 'empty-list' } }])(
+      'of $addFields keeps the shape of a list that may be missing: %j',
+      (missing) => {
+        const element = { ...place(false), fields: written };
+        expect(after(list(missing))).toEqual(list({ ...missing, element }));
+        const outer = { kind: 'document', nullable: false, fields: { in: list(missing) } } as const;
+        expect(after(outer, 'at.in.label')).toEqual({
+          ...outer,
+          fields: { in: list({ ...missing, element }) },
+        });
+      },
+    );
 
     it('of $project claims nothing about the field that its first segment names', () => {
       const shape = { kind: 'document', fields: { at: place(false), name: text } } as const;

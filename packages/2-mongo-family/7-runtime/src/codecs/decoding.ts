@@ -105,6 +105,21 @@ const LEAVE_OUT_INCLUDE: NextAction = {
   label: 'Leave the include out of the read',
 };
 
+/** For one document where a list belongs. It can be stored like that, or a pipeline can have created it where the list is missing, and the read cannot tell. */
+const ONE_DOCUMENT_FOR_LIST: readonly NextAction[] = [
+  {
+    kind: 'user-choice',
+    label: 'Store a list in the field: with what it holds now, or an empty one if it holds nothing',
+  },
+  {
+    kind: 'edit-file',
+    label:
+      'If a pipeline writes to a key inside the list with addFields, filter out the documents without the list before that stage',
+    reason: 'Where the list is missing, MongoDB creates one document in its place.',
+  },
+  LEAVE_OUT_FIELD,
+];
+
 function nextActionsFor(
   { included, returnedBy }: DocumentLocation,
   path: string,
@@ -129,9 +144,15 @@ function decodeFailure(
   path: string,
   problem: string,
   codecDetails: Readonly<Record<string, unknown>> = {},
-  nextActions: readonly NextAction[] = nextActionsFor(location, path),
+  ownActions?: readonly NextAction[],
 ): Error {
   const { collection, documentId, returnedBy } = location;
+  const general = nextActionsFor(location, path);
+  // MongoDB cannot change an `_id`, so of a codec's own advice only the links hold for it.
+  const nextActions =
+    path === '_id'
+      ? [...general, ...(ownActions ?? []).filter(({ kind }) => kind === 'open-url')]
+      : (ownActions ?? general);
   const ofDocument = documentId === undefined ? '' : ` of the document with _id ${documentId}`;
   const sentence = /[.!?]$/.test(problem) ? problem : `${problem}.`;
   // A document that is gone needs no repair, and one that was just written is of this model.
@@ -150,7 +171,7 @@ function decodeFailure(
 }
 
 /**
- * A codec's own `RUNTIME.DECODE_FAILED` keeps its code, details and next actions, with the document and the field added; any other structured envelope (a dotted `code`, per `isStructuredError`) and an `InvariantError` are returned unchanged; everything else is wrapped in a `RUNTIME.DECODE_FAILED` envelope. The original error is the `cause`.
+ * A codec's own `RUNTIME.DECODE_FAILED` keeps its code, its details and, except for an `_id`, its next actions, with the document and the field added; any other structured envelope (a dotted `code`, per `isStructuredError`) and an `InvariantError` are returned unchanged; everything else is wrapped in a `RUNTIME.DECODE_FAILED` envelope. The original error is the `cause`.
  */
 function codecFailure(
   error: unknown,
@@ -239,8 +260,13 @@ export async function decodeMongoRow(
   const tasks: Array<Promise<void>> = [];
 
   // Queued and not thrown, because the codecs that already run have to be awaited: if one of them failed later, nobody would handle its rejection.
-  function fail(location: DocumentLocation, path: string, problem: string): void {
-    tasks.push(Promise.reject(decodeFailure(location, path, problem)));
+  function fail(
+    location: DocumentLocation,
+    path: string,
+    problem: string,
+    nextActions?: readonly NextAction[],
+  ): void {
+    tasks.push(Promise.reject(decodeFailure(location, path, problem, {}, nextActions)));
   }
 
   function codecOf(codecId: string): MongoCodec<string> {
@@ -372,7 +398,13 @@ export async function decodeMongoRow(
       }
       case 'array': {
         if (!Array.isArray(value)) {
-          fail(location, path, ': a single value is stored where a list belongs');
+          const canBeCreated = isDocument(value) && returnedBy === 'read' && !location.included;
+          fail(
+            location,
+            path,
+            ': the document has a single value where a list belongs',
+            canBeCreated ? ONE_DOCUMENT_FOR_LIST : undefined,
+          );
           return;
         }
         const arr: unknown[] = [];

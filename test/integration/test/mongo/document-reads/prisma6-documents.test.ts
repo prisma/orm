@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import mongo from '@internal/mongo/runtime';
 import { timeouts } from '@repo/test-utils';
 import { BSON, Double, Int32, Long, ObjectId, Timestamp } from 'mongodb';
 import { join } from 'pathe';
@@ -98,6 +99,37 @@ describe('documents that Prisma 6 wrote, read with the contract of the Prisma 6 
             details: { collection: 'T', path: field === 'points' ? 'points.0' : field },
           });
         }
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'keep the check of a list after a pipeline writes a key inside it, and are refused without the list',
+    () =>
+      withMongoPort<Contract>({ contractJson }, async ({ contract, client, mongoDb }) => {
+        const db = mongo({ contract, mongoClient: client, dbName: mongoDb.databaseName });
+        const labelled = async () =>
+          (await db.runtime())
+            .query(
+              db.query
+                .from('T')
+                .addFields((f) => ({ 'points.label': f.s }))
+                .build(),
+            )
+            .toArray();
+        const documentsOf = mongoDb.collection('T');
+        await documentsOf.insertOne({ ...documents[0], points: [{ x: 2 }] });
+        expect(await labelled()).toMatchObject([{ points: [{ x: 2, s: [], label: 'a' }] }]);
+
+        await documentsOf.updateOne({}, { $set: { points: [{ x: 2 }, { x: 'x' }] } });
+        await expect(labelled()).rejects.toMatchObject({ details: { path: 'points.1.x' } });
+
+        await documentsOf.updateOne({}, { $unset: { points: '' } });
+        await expect(labelled()).rejects.toMatchObject({
+          code: 'RUNTIME.DECODE_FAILED',
+          message: expect.stringContaining('has a single value where a list belongs'),
+          details: { path: 'points' },
+        });
       }),
     timeouts.spinUpMongoMemoryServer,
   );

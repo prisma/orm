@@ -30,7 +30,7 @@ function allowingMissing(shape: MongoFieldShape): MongoFieldShape {
 }
 
 /**
- * The shape of a field after `$addFields` wrote `written` to `path` inside it. MongoDB changes only that part of a document, or of each document in a list, and creates one document where nothing is stored. So what is stored beside the path keeps its shape. In a document that may be missing, the other fields may be missing too. A list that may be missing has no shape any more, because none describes a list or the one document in its place. ADR 356.
+ * The shape of a field after `$addFields` wrote `written` to `path` inside it. MongoDB changes only that part of a document, or of each document in a list, and creates one document where nothing is stored. So what is stored beside the path keeps its shape. In a document that may be missing, the other fields may be missing too. A list keeps its shape, also when it may be missing: the read then refuses the one document in its place, because the row type says that it is a list. ADR 356.
  */
 function shapeAfterPartialWrite(
   shape: MongoFieldShape,
@@ -40,9 +40,7 @@ function shapeAfterPartialWrite(
   const [key, ...rest] = path;
   if (key === undefined) return written;
   if (shape.kind === 'array') {
-    return shape.nullable || shape.whenMissing !== undefined
-      ? unknownShape
-      : { ...shape, element: shapeAfterPartialWrite(shape.element, path, written) };
+    return { ...shape, element: shapeAfterPartialWrite(shape.element, path, written) };
   }
   if (shape.kind !== 'document') return shape;
   const fields = shape.nullable

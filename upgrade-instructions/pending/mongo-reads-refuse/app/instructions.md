@@ -107,14 +107,19 @@ Then show the user what is stored, and let them choose: write another value, or 
   );
   ```
 
-- **Before you write a conversion, show the user what it makes of each stored value.** `$convert` changes values without an error: the text `'false'` becomes `true`, a number of seconds becomes a date in 1970, and a number can lose its fraction or its last digits. The first command lists each value with its result. With the field itself as `onError`, a value that can't be converted stays.
+- **Before you write a conversion, show the user what it makes of each stored value.** `$convert` changes values without an error: the text `'false'` becomes `true`, a number of seconds becomes a date in 1970, and a number can lose its fraction or its last digits. The first command lists each value with its result. `mongosh` shows 20 rows at a time, so type `it` until the user has seen all of them. With the field itself as `onError`, a value that can't be converted stays.
 
   ```js
   const converted = { $convert: { input: '$age', to: 'int', onError: '$age' } };
   db.users.aggregate([
     { $match: <filter> },
     { $group: { _id: { stored: '$age', converted }, documents: { $sum: 1 } } },
-  ])
+  ]);
+  ```
+
+  Only when the user agrees:
+
+  ```js
   db.users.updateMany(<filter>, [{ $set: { age: converted } }]);
   ```
 
@@ -143,6 +148,7 @@ Then show the user what is stored, and let them choose: write another value, or 
 - **Code that expects `undefined` in a required field,** such as `row.tags ?? []`, is never reached now. If old documents lack the field, repair them, or make the field optional.
 - **After a write, `error.details.write` can be `'applied'`.** The write is stored, and only the document that it returns couldn't be read. Don't repeat the write.
 - **Code that reads the stored value out of an error** finds it no longer. `error.details.wirePreview` holds its type and size, as in `string of 9 characters`, and the messages of the codecs name the type. Find the document by `error.details.collection` and `documentId`. What to do stands in `error.nextActions`.
+- **A pipeline that writes to a key inside a list,** as in `addFields((f) => ({ 'homes.label': f.name }))`, now fails on a document without that list, because MongoDB creates one document in its place. Store the list, `[]` included, or filter out these documents before the stage.
 - **A new required field** has to be written into the existing documents before you deploy the contract that has it. **A new enum member** has to be deployed everywhere before its value is written.
 - **Create a variant through `variant(...)`,** as in `db.orm.posts.variant('article').create({ … })`. A `create` on the base model doesn't ask for the fields of the variant, and a read through `variant('article')` then fails.
 

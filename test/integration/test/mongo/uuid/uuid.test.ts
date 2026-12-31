@@ -345,7 +345,12 @@ describe.each<[string, MongoClientOptions]>([
         await expect(orm.posts.all()).rejects.toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
           details: { path: '_id', collection: 'posts', received: 'binData', subtype: 0 },
-          nextActions: [{ kind: 'user-choice' }, { kind: 'open-url' }],
+          nextActions: [
+            { label: expect.stringContaining('Write a new document with the right _id') },
+            { kind: 'edit-file' },
+            { kind: 'edit-file' },
+            { kind: 'open-url' },
+          ],
         });
         await expect(
           mongoDb
