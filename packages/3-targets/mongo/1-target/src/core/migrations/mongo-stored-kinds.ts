@@ -1,12 +1,12 @@
 import type { ContractModel } from '@internal/contract/types';
 import type { ModelCoordinate } from '@internal/framework-components/control';
 import {
-  allMongoModelsOf,
   canonicalize,
   collectionRootModelsOf,
   type MongoContract,
   type MongoModelStorage,
   modelsOfShapes,
+  mongoModelsOf,
   pairValidators,
   parseValidator,
   type SelectedVariant,
@@ -18,6 +18,14 @@ import {
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 
 type ModelsByName = Readonly<Record<string, ContractModel<MongoModelStorage>>>;
+
+/** The models of every namespace of a contract, by name. */
+function modelsByName(contract: Pick<MongoContract, 'domain'>): ModelsByName {
+  return Object.assign(
+    {},
+    ...Object.keys(contract.domain.namespaces).map((id) => mongoModelsOf(contract.domain, id)),
+  );
+}
 
 /** What a kind of document says of a field: that its documents have it, may have it, or do not. */
 export type FieldInKind = 'required' | 'optional' | 'absent';
@@ -141,7 +149,7 @@ export function storedKindsOf(
   };
 
   const requiredField: StoredKinds['requiredField'] = (model, fieldIn) => {
-    const models = allMongoModelsOf(contract.domain);
+    const models = modelsByName(contract);
     const name = models[model.model]?.base?.model ?? model.model;
     const variant = selectedVariantOf(contract.domain, model);
     const { known, roots } = oldRootsOf(name, models);

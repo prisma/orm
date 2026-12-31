@@ -128,7 +128,7 @@ export {
   variantFilter,
 } from '../model-documents';
 export { mongoValueSetsOf } from '../mongo-enum';
-export { allMongoModelsOf, modelAndBasesOf, mongoModelsOf } from '../mongo-models';
+export { modelAndBasesOf, mongoModelsOf } from '../mongo-models';
 export type {
   ApplyScopeResult,
   PolymorphicIndexScope,
