@@ -152,3 +152,13 @@ Normally, no database runs the first of these two migrations. Staging is past it
 If the error can't name a last contract, stop here, too, and ask somebody who knows the database.
 
 A database outside the graph can always be changed so that `db migrate` runs on it again, because `db update` and new migrations together cover every state in which it can be. So nobody has to reset it, and lose data that no migration needs to lose. No error, document or skill of Prisma ORM advises to reset or drop such a database, and there is no command for that, not even for development databases. An agent would take such a command when it has run out of ideas, and neither the agent nor the command line can tell from a connection whether the data matters. So even a database with unimportant data is moved, and not reset ([ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)).
+
+<!-- recall:begin -->
+
+## More on this subject
+
+**ADR**
+
+- [ADR 320: Databases record a change policy and a data protection policy](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
+<!-- recall:end -->

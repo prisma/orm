@@ -4,7 +4,7 @@ okf_version: "0.3"
 
 # Purpose
 
-* [Purpose](design/purpose.md) - What Prisma ORM is for: software agents and the people who work with them, and an open framework on which others build. For whom it is: software agents, developers, teams that come from Prisma 7, and authors of extensions. What it optimises for and what not, such as CommonJS, and what nobody should assume, such as that a missing feature is unwanted.
+* [Purpose](design/purpose.md) - What Prisma ORM is for: it connects a TypeScript application to its database, is designed for software agents first and then for the people who work with them, and is an open framework on which others build. For whom it is: software agents, developers, teams that come from Prisma 7, and authors of extensions. What it optimises for and what not, such as CommonJS, and what nobody should assume, such as that a missing feature is unwanted.
 * [Vision](design/00-purpose/vision.md) - Where Prisma ORM is going, in two parts. The values are what every design has to weigh: for example, nothing in the core that an extension can provide, code that is explicit and never magical, and one interface that is familiar across databases. The durable themes are where the maintainers invest: databases in their order, the contract, queries, migrations, extensions, agents, tools and the way from Prisma 7.
 
 # Principles

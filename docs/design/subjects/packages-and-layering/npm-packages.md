@@ -7,6 +7,8 @@ x-belongs-to: /design/subjects/packages-and-layering.md
 
 # Prisma ORM's npm packages
 
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Packages and layering](../packages-and-layering.md). <!-- recall -->
+
 Your application imports Prisma ORM from one npm package for its database, and also lists a few *platform packages* beneath it in its `package.json`, although its code hardly ever imports them. You list them because each may exist only once in an application, and only the application can make sure of that.
 
 Two further kinds of packages are published for applications, and you add them if you need them: [extensions](../extensions.md), and integrations with other libraries, such as `@prisma/orm-better-auth` for Better Auth.

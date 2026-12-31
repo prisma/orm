@@ -55,8 +55,8 @@ The values are written like defaults: `0.5` for a decimal number, a date with it
 The section `domain` has the names and the values of an enum.[^POS-34418] `db.enums` and the types for TypeScript come from there. The section `storage` has only the list of values, the *value set*, and each column with this enum refers to it. The storage never refers to the domain, so a migration can be planned from the storage alone.[^POS-85625] The team writes the enum once, and `contract emit` makes both from it.[^POS-58892]
 
 [^POS-34418]: **POS-34418.** The contract must have the names and values of an enum in the section `domain`, and only the list of its values in `storage`. *Applies to:* Every enum that is written with `enum`, except in the schema of a Prisma 7 project. A native enum type of PostgreSQL stands only in `storage`, also one that a Prisma 7 schema writes with `enum`.
-[^POS-85625]: **POS-85625.** Entries in `domain` may refer to `storage`, but never the reverse. *Applies to:* Every contract, so that a migration can work with `storage` alone. *Why:* [The contents of contract.json](../data-contract/contract-json.md#each-entry-has-an-address-its-section-its-namespace-its-kind-and-its-name)
-[^POS-58892]: **POS-58892.** A fact that readers of `domain` and of `storage` both need must stand in both sections, and `contract emit` must write both from one source. *Applies to:* For example whether a field can be missing. The exceptions are the definitions of a value object and of an enum type of PostgreSQL, which stand only in `storage`. *Why:* [Data contract](../data-contract.md#the-contract-separates-the-models-from-their-storage)
+[^POS-85625]: **POS-85625.** Entries in `domain` may refer to `storage`, but never the reverse. *Applies to:* Every contract, so that a migration can work with `storage` alone. *Why:* [The contents of contract.json](../data-contract/contract-json.md#each-entry-is-found-by-section-namespace-kind-and-name)
+[^POS-58892]: **POS-58892.** A fact that readers of `domain` and of `storage` both need must stand in both sections, and `contract emit` must write both from one source. *Applies to:* For example whether a field can be missing. The exceptions are the definitions of a value object and of an enum type of PostgreSQL, which stand only in `storage`.
 
 `db.enums.public.Priority` has the values in their order, and can say whether a value belongs to the enum and which name it has.[^POS-92972] The values are those that a query returns: for a `BigInt`, `1n`, and not the text `"1"` that stands in the contract.[^POS-92972]
 
@@ -78,7 +78,7 @@ On PostgreSQL, Prisma ORM adds no check to a table of which the contract says th
 For an `enum` in the contract, Prisma ORM doesn't use PostgreSQL's own enum types, because they are hard to change.[^POS-43290] A value can't be removed from such a type without building it anew, and a new value can't be used in the same transaction that adds it. With a check constraint, adding or removing a value is an ordinary change to the table. Enum types that a database already has, such as those of Supabase, can still be used ([ADR 286](../../../architecture%20docs/adrs/ADR%20286%20-%20Prisma%208%20does%20not%20fully%20manage%20native%20Postgres%20enums.md)).[^POS-93819]
 
 [^POS-43290]: **POS-43290.** Prisma ORM must not use a native enum type of PostgreSQL for an `enum` in the contract. *Applies to:* PostgreSQL, for a contract source for Prisma 8, because such a type is hard to change. An `enum` in a Prisma 7 schema describes the native enum type that Prisma 7 has created.
-[^POS-93819]: **POS-93819.** A contract may use a native enum type that a PostgreSQL database already has. *Applies to:* PostgreSQL, with the block `native_enum` and the type `pg.enum(…)`. *Why:* [Enums and structured data](enums-and-structured-data.md#migration-plan-can-only-add-values-to-a-native-postgresql-enum)
+[^POS-93819]: **POS-93819.** A contract may use a native enum type that a PostgreSQL database already has. *Applies to:* PostgreSQL, with the block `native_enum` and the type `pg.enum(…)`.
 
 On MySQL and MariaDB, an enum whose values are text gets the column type `enum('open','paid','shipped')`, unless `@@type` names another codec, and the database refuses other values. An enum of integers gets an `int` column. Prisma ORM adds no check there, so nothing in the database enforces such an enum.[^POS-66776] Existing databases already have columns of the type `enum(…)`, and can be used unchanged. In such a column, these servers refuse a wrong value only in their strict mode, which is on by default. Otherwise they store an empty text and only warn, and Prisma ORM doesn't change this setting.[^POS-27144]
 
@@ -154,7 +154,7 @@ In a table that Prisma ORM manages, the check constraint on PostgreSQL has these
 
 A renamed field of a value object needs a migration, because the names of the fields are in every row. So the contract has the value object in the section `storage`, and if a field is renamed, `migration plan` sees it as it sees a renamed column.[^POS-31465] On PostgreSQL, the migration also replaces the check.[^POS-15909] PostgreSQL then locks the table and reads every row, which can take long for a large one ([ADR 309](../../../architecture%20docs/adrs/ADR%20309%20-%20Value%20objects%20are%20storage%20entities%2C%20and%20a%20discriminator%20column%20names%20a%20value%20set.md)).
 
-[^POS-31465]: **POS-31465.** Value objects must be defined in the section `storage`, so that a migration sees a changed field name. *Applies to:* Every value object, because the names of its fields are stored in every row or document. *Why:* [Data contract](../data-contract.md#models-have-an-identity-and-value-objects-such-as-an-address-dont)
+[^POS-31465]: **POS-31465.** Value objects must be defined in the section `storage`, so that a migration sees a changed field name. *Applies to:* Every value object, because the names of its fields are stored in every row or document.
 [^POS-15909]: **POS-15909.** A migration that renames a field of a value object must also replace the check constraint. *Applies to:* PostgreSQL, in tables that Prisma ORM manages. PostgreSQL then locks the table and reads every row.
 
 A value object can contain itself, such as an entry of a menu with a list of further entries.[^POS-81312] The database can't check this to any depth. It checks the entry in full, and below the point where the same type begins again, it accepts any object.[^POS-43202]
@@ -163,12 +163,15 @@ A value object can contain itself, such as an entry of a menu with a list of fur
 
 On MongoDB, a query can use a field inside a value object, with the same operators as any other field of its type.[^POS-81610] TypeScript checks the path to it, unless the query uses `rawPath` for a field that the contract doesn't know ([ADR 180](../../../architecture%20docs/adrs/ADR%20180%20-%20Dot-path%20field%20accessor.md)).[^POS-12453]
 
-[^POS-81610]: **POS-81610.** A field inside a stored object must be named by its path as text, such as `user("address.city")`, with the same operations as other fields. *Applies to:* The ORM client and the query builder on MongoDB. There is no chain such as `user.address.city`, because nobody could tell a field from an operation in it. *Why:* [Queries on MongoDB](../queries/mongodb.md#an-update-can-change-a-number-or-a-list-in-place)
+[^POS-81610]: **POS-81610.** A field inside a stored object must be named by its path as text, such as `user("address.city")`, with the same operations as other fields. *Applies to:* The ORM client and the query builder on MongoDB. There is no chain such as `user.address.city`, because nobody could tell a field from an operation in it. *Why:* [Queries on MongoDB](../queries/mongodb.md#a-field-inside-a-value-object-is-named-by-its-path)
 [^POS-12453]: **POS-12453.** TypeScript must check the path to a field inside a value object. *Applies to:* Queries on MongoDB. With `rawPath`, a query can use a field that the contract doesn't know.
 
 ## A field can be a union of several types
 
 A *union* is a list of types and value objects from which each value of a field has one.[^POS-71083] Sometimes a field contains a number in one record and a text in another, above all in documents that have grown over the years. The contract can say so with a union. TypeScript shows `number | string`.[^POS-74417] Without this, such a field could only be described as JSON. In `contract.json`, the field names each possibility by its codec or its value object:
+
+[^POS-71083]: **POS-71083.** A field may be a union, a list of types and value objects from which each value has one. *Applies to:* Every contract, above all for documents. If the possible values share fields and one field says which kind it is, a value object with variants describes them better.
+[^POS-74417]: **POS-74417.** TypeScript must show a field that is a union with all the types of the union. *Applies to:* Every field that is a union.
 
 ```json
 "score": {
@@ -179,9 +182,6 @@ A *union* is a list of types and value objects from which each value of a field 
   ]
 }
 ```
-
-[^POS-71083]: **POS-71083.** A field may be a union, a list of types and value objects from which each value has one. *Applies to:* Every contract, above all for documents. If the possible values share fields and one field says which kind it is, a value object with variants describes them better.
-[^POS-74417]: **POS-74417.** TypeScript must show a field that is a union with all the types of the union. *Applies to:* Every field that is a union.
 
 A value object with variants is better than a union if the possible values share fields and one field says which kind it is. TypeScript then knows from this field which others there are ([ADR 179](../../../architecture%20docs/adrs/ADR%20179%20-%20Union%20field%20types.md)).
 
