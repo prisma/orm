@@ -260,7 +260,6 @@ function withAdvice(
   return advised;
 }
 
-/** Appends each defined fact to `why`, as a sentence. */
 function withFacts(why: string | undefined, ...facts: readonly (string | undefined)[]) {
   return facts.reduce<string | undefined>(
     (text, fact) => (fact === undefined ? text : withSentence(text, fact)),
@@ -293,8 +292,8 @@ function rewritten(
   return advised;
 }
 
-/** Adds to a `CONTRACT.INDEX_STATE_READ_FAILED` error whether the run has already changed the database, and whether an operation that ran has no check. That can happen although the permission is checked before the first operation, because a user can lack it for only some collections. Returns any other error unchanged. */
-function indexStateReadErrorInRun(
+/** Adds to a `CONTRACT.INDEX_STATE_READ_FAILED` error whether the run has already changed the database, and whether an operation that ran has no check. Returns any other error unchanged. The error can still occur in the middle of a run: the check before the first operation reads the statistics of one collection only, and the user may lack `collStats` on another. */
+function withRunState(
   error: unknown,
   space: string,
   databaseUnchanged: boolean,
@@ -310,7 +309,7 @@ function indexStateReadErrorInRun(
             withFacts(
               error.why,
               `The changes that this run made before the error stay in the database. The run stopped in contract space "${space}", which is not signed with the new contract.`,
-              uncheckedOpText(before),
+              operationWithoutCheckText(before),
             ),
           ),
         }),
@@ -923,10 +922,10 @@ function rerunText(runAgain: string, before: Ran): string {
     : `${runAgain}; operations that already ran are skipped.`;
 }
 
-/** Says that an operation which ran has no check, or `undefined` when each has one. It states a fact of this run and says nothing of the next one or of a command, because only the command line knows them (POS-70648). */
-function uncheckedOpText({ operations }: Ran): string | undefined {
+/** Says that an operation which ran has no check, or `undefined` when each has one. The text must not say what the next run does or which command to run: the runner does not know that, and the command line adds it (POS-70648). */
+function operationWithoutCheckText({ operations }: Ran): string | undefined {
   return operations.some(({ postcheck }) => postcheck.length === 0)
-    ? 'At least one op that ran has no check, so running it again repeats it.'
+    ? 'At least one operation that ran has no check, so running it again repeats it.'
     : undefined;
 }
 
@@ -1601,14 +1600,11 @@ function rewriteErrorFix(mongoCode: number, reason: string, before: Ran): string
   return `The rewrite would give two documents the same value under ${named}. ${rerunText('Change or remove the documents that would collide, then run the command again', before)}`;
 }
 
-/** The fields of a duplicate key MongoDB reports, when every one of them is `null` or missing. */
+/** The fields of a duplicate key MongoDB reports that are `null` or missing. */
 function nullKeyFields(error: object): readonly string[] {
   const keyValue: unknown = Reflect.get(error, 'keyValue');
   if (typeof keyValue !== 'object' || keyValue === null) return [];
-  const entries = Object.entries(keyValue);
-  return entries.length > 0 && entries.every(([, value]) => value === null)
-    ? entries.map(([field]) => field)
-    : [];
+  return Object.entries(keyValue).flatMap(([field, value]) => (value === null ? [field] : []));
 }
 
 function isDuplicateKeyError(error: unknown): error is object {
@@ -1630,7 +1626,7 @@ function isIndexConflictError(error: object): boolean {
 }
 
 /** The database MongoDB names in its refusal of a command that the user lacks the permission for. */
-function unauthorizedDatabaseText(error: object): string {
+function databaseNamedIn(error: object): string {
   const named = /not authorized on (\S+) to execute/.exec(
     String(Reflect.get(error, 'message')),
   )?.[1];
@@ -1646,7 +1642,7 @@ function indexWaitRefusedFailure(
 ): MongoMigrationRunnerResult {
   const unauthorized = !isIndexConflictError(refusal);
   const reason = unauthorized
-    ? `that needs the permission createIndex on ${unauthorizedDatabaseText(refusal)}, which the database user lacks. The built-in role readWrite includes it`
+    ? `that needs the permission createIndex on ${databaseNamedIn(refusal)}, which the database user lacks. The built-in role readWrite includes it`
     : 'the index has other options than Prisma gives it, such as hidden';
   const index = indexNameOf(command);
   return runnerFailure(
@@ -1656,8 +1652,8 @@ function indexWaitRefusedFailure(
       ...ifDefined(
         'why',
         withFacts(
-          `Prisma could not wait for MongoDB to finish the index, because ${reason}. MongoDB removes the index if a document violates it, for example by repeating a value of a unique index. It counts as there once MongoDB has finished it.`,
-          uncheckedOpText(before),
+          `Prisma could not wait for MongoDB to finish the index, because ${reason}. MongoDB removes the index if a document violates it, for example by repeating a value of a unique index. Prisma treats it as missing until MongoDB has finished it.`,
+          operationWithoutCheckText(before),
         ),
       ),
       meta: {
@@ -1676,8 +1672,8 @@ interface GoneIndex {
   readonly collection: string;
 }
 
-function goneIndexText({ index, collection }: GoneIndex, further = false): string {
-  return `Index ${index} on collection ${collection} is missing${further ? ', too' : ''}: MongoDB was still creating it when this run waited for it, and it is gone now`;
+function goneIndexText({ index, collection }: GoneIndex, { alsoMissing = false } = {}): string {
+  return `Index ${index} on collection ${collection} is missing${alsoMissing ? ', too' : ''}: MongoDB was still creating it when this run waited for it, and it is gone now`;
 }
 
 /** The failure when indexes for which the run waited at its end are gone, and nothing else differs except indexes that are still unfinished. */
@@ -1690,9 +1686,9 @@ function goneIndexFailure(
     ...ifDefined(
       'why',
       withFacts(
-        'MongoDB removes an index if a document violates it, for example by repeating a value of a unique index. No op of this run creates it, so running the same ops again does not bring it back.',
-        ...others.map((other) => `${goneIndexText(other, true)}.`),
-        uncheckedOpText(ran),
+        'MongoDB removes an index if a document violates it, for example by repeating a value of a unique index. No operation of this run creates it, so running the same operations again does not bring it back.',
+        ...others.map((other) => `${goneIndexText(other, { alsoMissing: true })}.`),
+        operationWithoutCheckText(ran),
       ),
     ),
     meta: { ...first },
@@ -1714,23 +1710,22 @@ function createsIndex(op: MongoMigrationPlanOperation): boolean {
 }
 
 /**
- * The failure when MongoDB cannot build a unique index because two documents hold the same value
- * of its keys, as documents without the field all hold `null`. The build changes nothing.
+ * The failure when MongoDB cannot build a unique index because two documents have the same value for its keys. Two documents that both lack the field collide, too, because MongoDB indexes a missing field as `null`. A failed build leaves the database unchanged.
  */
 function indexBuildFailure(
   op: MongoMigrationPlanOperation,
   command: CreateIndexCommand,
   error: object,
-  /** The `--backfill` statement of each stored field for which the planner would accept one, such as `User.code`. */
-  backfillStatementsOf: (fields: readonly string[]) => ReadonlyMap<string, string>,
+  /** Maps a stored field, such as `code`, to its name in the contract, such as `User.code`, which `--backfill` takes. Leaves out fields for which the planner would refuse a backfill. */
+  modelFieldNamesOf: (fields: readonly string[]) => ReadonlyMap<string, string>,
   before: Ran,
 ): MongoMigrationRunnerResult {
   const reason = mongoErrorText(error);
   const duplicate = /dup key: (\{.*\})/.exec(reason)?.[1];
   const index = indexNameOf(command);
   const lacking = nullKeyFields(error);
-  const statements = backfillStatementsOf(lacking);
-  const named = lacking.map((field) => statements.get(field) ?? JSON.stringify(field));
+  const names = modelFieldNamesOf(lacking);
+  const named = lacking.map((field) => names.get(field) ?? JSON.stringify(field));
   return runnerFailure(
     'MIGRATION.EXECUTION_FAILED',
     `Operation ${op.id} failed: the unique index ${index} cannot be built, because two documents in collection ${command.collection} hold the same value${duplicate === undefined ? '' : ` ${duplicate}`}`,
@@ -1739,9 +1734,9 @@ function indexBuildFailure(
         'why',
         withFacts(
           lacking.length === 0
-            ? 'A document without the field counts as holding null.'
+            ? undefined
             : `The documents that collide lack ${joinedList(named)} or hold null in ${lacking.length === 1 ? 'it' : 'them'}, and a document without the field counts as holding null.`,
-          uncheckedOpText(before),
+          operationWithoutCheckText(before),
         ),
       ),
       meta: {
@@ -2400,15 +2395,10 @@ export class MongoMigrationRunner {
       );
     } catch (thrown) {
       if (isInvariantError(thrown)) throw thrown;
-      const caught = indexStateReadErrorInRun(
-        thrown,
-        spaceOfPlan(options.plan),
-        databaseUnchanged(),
-        {
-          operations: operationsThatMayHaveRun(progress),
-          skips: runSkips(options.executionChecks),
-        },
-      );
+      const caught = withRunState(thrown, spaceOfPlan(options.plan), databaseUnchanged(), {
+        operations: operationsThatMayHaveRun(progress),
+        skips: runSkips(options.executionChecks),
+      });
       const text = advice();
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
@@ -2808,7 +2798,7 @@ export class MongoMigrationRunner {
       const warns = waitedFor.size > 0 || unfinished.length > 0;
       const facts = gone.map((index) => `${goneIndexText(index)}.`);
       return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', summary, {
-        ...ifDefined('why', warns ? withFacts(why, ...facts, uncheckedOpText(ran)) : why),
+        ...ifDefined('why', warns ? withFacts(why, ...facts, operationWithoutCheckText(ran)) : why),
         meta: { schemaIssues: issues },
       });
     }

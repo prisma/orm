@@ -242,7 +242,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     ]);
 
     expect(result.assertNotOk().why).toBe(
-      'A document without the field counts as holding null. At least one op that ran has no check, so running it again repeats it. The operations that ran before the failure stay applied.',
+      'At least one operation that ran has no check, so running it again repeats it. The operations that ran before the failure stay applied.',
     );
   });
 });

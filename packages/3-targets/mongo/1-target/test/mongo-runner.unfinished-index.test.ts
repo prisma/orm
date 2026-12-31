@@ -45,8 +45,8 @@ function usersWithEmailIndex(state: Pick<MongoSchemaIndexOptions, 'building'>): 
   });
 }
 
-/** The sentence an error contains when an operation that already ran has no postcheck. */
-const hasNoCheck = 'At least one op that ran has no check, so running it again repeats it.';
+const noCheckSentence =
+  'At least one operation that ran has no check, so running it again repeats it.';
 
 const refusing = (name: string, error: Error) => async (command: AnyMongoDdlCommand) => {
   if (command instanceof CreateIndexCommand && command.name === name) throw error;
@@ -249,7 +249,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       'that needs the permission createIndex on database shop, which the database user lacks. The built-in role readWrite includes it.';
     const otherOptions = 'the index has other options than Prisma gives it, such as hidden.';
     const ending =
-      'MongoDB removes the index if a document violates it, for example by repeating a value of a unique index. It counts as there once MongoDB has finished it. The failed apply changed nothing.';
+      'MongoDB removes the index if a document violates it, for example by repeating a value of a unique index. Prisma treats it as missing until MongoDB has finished it. The failed apply changed nothing.';
 
     it.each([conflict, otherKeys, unauthorized])(
       'skips the operation when the index is finished ($codeName)',
@@ -328,10 +328,10 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       ) => (await execute(harness, [before, createEmailIndex], checks)).assertNotOk().why;
 
       expect(await whyAfter(checked)).toContain(
-        ' It counts as there once MongoDB has finished it. The failed apply changed nothing.',
+        ' Prisma treats it as missing until MongoDB has finished it. The failed apply changed nothing.',
       );
       expect(await whyAfter(unchecked)).toContain(
-        ` It counts as there once MongoDB has finished it. ${hasNoCheck} `,
+        ` Prisma treats it as missing until MongoDB has finished it. ${noCheckSentence} `,
       );
     });
   });
@@ -416,7 +416,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       code: 'MIGRATION.EXECUTION_FAILED',
       message:
         'Operation index.users.create(email_1) failed: the unique index email_1 cannot be built, because two documents in collection users hold the same value { email: "a" }',
-      why: 'A document without the field counts as holding null. The failed apply changed nothing.',
+      why: 'The failed apply changed nothing.',
       meta: { operationId: 'index.users.create(email_1)', databaseUnchanged: true },
     });
   });
@@ -503,7 +503,7 @@ describe('MongoMigrationRunner, a database user who may not read whether indexes
     {
       when: 'an operation of this run changed the database',
       run: () => failing([{ ...createEmailIndex, postcheck: [] }]),
-      why: `${changed} ${hasNoCheck}`,
+      why: `${changed} ${noCheckSentence}`,
       databaseUnchanged: false,
     },
     {
@@ -539,7 +539,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
   const contract = contractWithIndexes({ email_1: 'email' });
   const dropOld = { ...dropCollection('old'), precheck: [], postcheck: [] };
 
-  /** Runs `operation`, and lets the schema be each of `schemas` in turn when it is compared. */
+  /** Runs `operation`. Each time the runner reads the schema, it gets the next of `schemas`, and the last one from then on. */
   async function run(
     schemas: readonly MongoSchemaIR[],
     destinationContract = contract,
@@ -584,7 +584,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
   const staysApplied = 'The operations that ran before the failure stay applied.';
   const goneFact = 'MongoDB was still creating it when this run waited for it, and it is gone now';
   const removesIndexes =
-    'MongoDB removes an index if a document violates it, for example by repeating a value of a unique index. No op of this run creates it, so running the same ops again does not bring it back.';
+    'MongoDB removes an index if a document violates it, for example by repeating a value of a unique index. No operation of this run creates it, so running the same operations again does not bring it back.';
 
   it('stops the run as a failed wait when it is gone and nothing else differs', async () => {
     const { result, signed } = await run([building, building, without]);
@@ -594,7 +594,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
     expect(failure).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
       message: `Index email_1 on collection users is missing: ${goneFact}`,
-      why: `${removesIndexes} ${hasNoCheck} ${staysApplied}`,
+      why: `${removesIndexes} ${noCheckSentence} ${staysApplied}`,
       meta: { index: 'email_1', collection: 'users' },
     });
     expect(failure.meta).not.toHaveProperty('schemaIssues');
@@ -653,7 +653,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
     expect(result.assertNotOk()).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
       message: `Index email_1 on collection users is missing: ${goneFact}`,
-      why: `${removesIndexes} Index name_1 on collection users is missing, too: ${goneFact}. ${hasNoCheck} ${staysApplied}`,
+      why: `${removesIndexes} Index name_1 on collection users is missing, too: ${goneFact}. ${noCheckSentence} ${staysApplied}`,
       meta: { index: 'email_1', collection: 'users' },
     });
   });
@@ -664,7 +664,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
     const failure = result.assertNotOk();
     expect(failure.code).toBe('MIGRATION.SCHEMA_VERIFY_FAILED');
     expect(failure.why).toContain(
-      `Index email_1 on collection users is missing: ${goneFact}. ${hasNoCheck}`,
+      `Index email_1 on collection users is missing: ${goneFact}. ${noCheckSentence}`,
     );
     expect(failure.meta.schemaIssues).toHaveLength(2);
   });
@@ -720,7 +720,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
 
     const { result, reads } = await run([other]);
 
-    expect(result.assertNotOk().why).toContain(hasNoCheck);
+    expect(result.assertNotOk().why).toContain(noCheckSentence);
     expect(reads).toBe(1);
   });
 });

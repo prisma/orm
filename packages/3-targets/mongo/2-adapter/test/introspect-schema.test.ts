@@ -399,7 +399,7 @@ describe('introspectSchema', () => {
         await expect(introspected(cause)).rejects.toMatchObject({
           code: 'CONTRACT.INDEX_STATE_READ_FAILED',
           message: 'Could not read whether MongoDB has finished creating the indexes',
-          why: 'MongoDB lists an index while it still reads the documents to fill it, and removes it again if one violates it, for example by repeating a value of a unique index. To see whether an index is finished, Prisma reads the statistics of its collection. The database user lacks the permission for that, collStats, on database shop.',
+          why: 'The database user lacks the permission collStats on database shop. Prisma needs it to see whether MongoDB has finished an index, because MongoDB also lists the unfinished ones, and removes one again if a document violates it.',
           fix: 'Give the database user a role with the permission collStats on database shop, such as the built-in read or readWrite, or add it to the custom role that the user has. Once the user has this permission, run the command again.',
           nextActions: [
             {

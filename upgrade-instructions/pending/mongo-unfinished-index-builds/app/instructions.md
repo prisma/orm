@@ -51,6 +51,7 @@ If it is refused or doesn't print the index, show the user the index as the cont
 - Creating an index can take hours on a large collection.
 - A unique index refuses repeated values, and can't be created while documents repeat one. Then the command fails, names the value, which is `null` for a missing field, and changes no document. The user decides what happens to these documents.
 - **An index with `expireAfterSeconds` deletes every document older than that as soon as it is there.**
+- While the index is missing, `prisma db migrate` runs a pending migration and then stops with `MIGRATION.SCHEMA_VERIFY_FAILED`, without recording it. If that has happened on this database, the next run repeats those of its operations that have no `postcheck` in `ops.json`. Look at them with the user before anybody runs it again.
 
 Create the index only if the user says so.
 

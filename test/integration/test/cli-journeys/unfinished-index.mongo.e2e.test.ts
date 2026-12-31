@@ -72,11 +72,11 @@ async function whileIndexIsUnfinished(db: Db, check: () => Promise<void>): Promi
   await created;
 }
 
-/** Runs `run` while MongoDB is still creating the index `slug_1` over repeated values, and lets MongoDB go on once the run waits for it at its end. */
-async function whileIndexFails<T>(
+/** Starts to build the unique index `slug_1` over documents with a repeated value, and holds the build. Calls `run`, and releases the build once the run has finished its operations and waits for the index. The build then fails, and MongoDB removes the index. `expectRunAtItsEnd` has to throw until the run has finished its operations. */
+async function runUntilIndexIsGone<T>(
   db: Db,
   run: () => Promise<T>,
-  atTheEnd: () => Promise<void>,
+  expectRunAtItsEnd: () => Promise<void>,
 ): Promise<T> {
   const indexLists = async (): Promise<number> =>
     Number((await db.admin().serverStatus())['metrics'].commands.listIndexes.total);
@@ -88,22 +88,23 @@ async function whileIndexFails<T>(
       () => 'finished',
       () => 'removed',
     );
-  await vi.waitFor(
-    async () => {
-      const { inprog } = await db
-        .admin()
-        .command({ currentOp: 1, 'command.createIndexes': 'posts' });
-      expect(inprog).not.toEqual([]);
-    },
-    { timeout: timeouts.databaseOperation },
-  );
-  const running = run();
+  let running: Promise<T>;
   try {
-    await vi.waitFor(atTheEnd, { timeout: timeouts.databaseOperation });
+    await vi.waitFor(
+      async () => {
+        const { inprog } = await db
+          .admin()
+          .command({ currentOp: 1, 'command.createIndexes': 'posts' });
+        expect(inprog).not.toEqual([]);
+      },
+      { timeout: timeouts.databaseOperation },
+    );
+    running = run();
+    await vi.waitFor(expectRunAtItsEnd, { timeout: timeouts.databaseOperation });
     const listsAtTheEnd = await indexLists();
     await vi.waitFor(
       async () => {
-        // Each comparison of the schema lists the indexes of every collection, so by then the run is waiting.
+        // One comparison of the schema lists the indexes of at most two collections, so four more lists mean a second comparison, which the run makes only while it waits.
         expect((await indexLists()) - listsAtTheEnd).toBeGreaterThanOrEqual(4);
       },
       { timeout: timeouts.databaseOperation, interval: 100 },
@@ -220,7 +221,7 @@ describe('Journey (MongoDB): an unfinished index', {
     const signatures = () => journey.db.collection('prisma_signatures').find().toArray();
     const before = await signatures();
 
-    const stopped = await whileIndexFails(
+    const stopped = await runUntilIndexIsGone(
       journey.db,
       () => runMigrate(journey.ctx, ['--json']),
       async () => {
@@ -256,7 +257,7 @@ describe('Journey (MongoDB): an unfinished index', {
     const update = (...args: readonly string[]) =>
       runDbUpdate(journey.ctx, ['--no-interactive', ...args]);
 
-    const stopped = await whileIndexFails(
+    const stopped = await runUntilIndexIsGone(
       journey.db,
       () => update('--json'),
       async () => {

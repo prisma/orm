@@ -404,7 +404,7 @@ describe.each([
           {
             path: ['posts', 'index:slug_unique'],
             explanation: {
-              text: 'MongoDB is still creating this index, and removes it again if a document violates it, for example by repeating a value of a unique index. It counts as there once MongoDB has finished it.',
+              text: 'MongoDB is still creating this index, and removes it again if a document violates it, for example by repeating a value of a unique index. Prisma treats it as missing until MongoDB has finished it.',
               cause: 'in-progress',
             },
           },
