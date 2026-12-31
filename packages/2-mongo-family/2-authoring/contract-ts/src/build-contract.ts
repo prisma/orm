@@ -86,7 +86,12 @@ export function buildMongoContractFromDefinition(
   });
   checkModelOwnership({ ...definition, models }, refusals);
   const builtModels = buildModels({ models, variantValues, namespaceId, refusals });
-  const unmappedFields = buildUnmappedFields(models, namespaceId, refusals);
+  const unmappedFields = buildUnmappedFields({
+    models,
+    writesCollectionValidators: definition.writesCollectionValidators,
+    namespaceId,
+    refusals,
+  });
   const builtValueObjects = buildValueObjects(definition.valueObjects, namespaceId, refusals);
   checkFields({
     models,

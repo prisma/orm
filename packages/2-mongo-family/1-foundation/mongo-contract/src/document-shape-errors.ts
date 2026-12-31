@@ -31,28 +31,31 @@ function discriminatorErrors({
   ];
 }
 
-/** Each value object and value set that a field names and storage does not have. A value set of another contract space is not looked up. */
-function referenceErrors(storage: Storage, placed: PlacedDocumentShape): readonly string[] {
-  return fieldsOfDocumentShape(placed).flatMap(({ path, field: { type, valueSet } }) => {
-    const errors: string[] = [];
-    if (type.kind === 'valueObject' && valueObjectAt(storage, type) === undefined) {
-      errors.push(
-        `${path} refers to value object "${type.entityName}" in storage namespace "${type.namespaceId}", which storage does not have`,
-      );
-    }
-    if (valueSet !== undefined && valueSet.spaceId === undefined) {
-      const { namespaceId, entityName } = valueSet;
-      const valueSets = Object.hasOwn(storage.namespaces, namespaceId)
-        ? storage.namespaces[namespaceId]?.entries['valueSet']
-        : undefined;
-      if (valueSets === undefined || !Object.hasOwn(valueSets, entityName)) {
+/** Each field that is both a list and a dictionary, and each value object and value set that a field names and storage does not have. A value set of another contract space is not looked up. */
+function fieldErrors(storage: Storage, placed: PlacedDocumentShape): readonly string[] {
+  return fieldsOfDocumentShape(placed).flatMap(
+    ({ path, field: { type, many, dict, valueSet } }) => {
+      const errors: string[] = [];
+      if (many && dict) errors.push(`${path} cannot have both "many" and "dict"`);
+      if (type.kind === 'valueObject' && valueObjectAt(storage, type) === undefined) {
         errors.push(
-          `${path} refers to value set "${entityName}" in storage namespace "${namespaceId}", which storage does not have`,
+          `${path} refers to value object "${type.entityName}" in storage namespace "${type.namespaceId}", which storage does not have`,
         );
       }
-    }
-    return errors;
-  });
+      if (valueSet !== undefined && valueSet.spaceId === undefined) {
+        const { namespaceId, entityName } = valueSet;
+        const valueSets = Object.hasOwn(storage.namespaces, namespaceId)
+          ? storage.namespaces[namespaceId]?.entries['valueSet']
+          : undefined;
+        if (valueSets === undefined || !Object.hasOwn(valueSets, entityName)) {
+          errors.push(
+            `${path} refers to value set "${entityName}" in storage namespace "${namespaceId}", which storage does not have`,
+          );
+        }
+      }
+      return errors;
+    },
+  );
 }
 
 /**
@@ -68,10 +71,7 @@ export function documentShapeErrors(storage: Storage): readonly string[] {
       documentShapes === undefined
         ? [`Collection "${name}" has no documentShapes, but other collections of the contract do`]
         : documentShapesWithin(documentShapes)
-            .flatMap((placed) => [
-              ...discriminatorErrors(placed),
-              ...referenceErrors(storage, placed),
-            ])
+            .flatMap((placed) => [...discriminatorErrors(placed), ...fieldErrors(storage, placed)])
             .map((error) => `Collection "${name}" ${error}`),
     ),
     ...storedScalarsOf(storage).flatMap(({ path, dataType }) =>

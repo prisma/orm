@@ -11,10 +11,14 @@ interface StoredCollection {
 
 const root = fileURLToPath(new URL('../../../../../', import.meta.url));
 
-const collections = globSync('{examples,packages,apps,test}/**/*contract*.json', {
-  cwd: root,
-  exclude: (path) => /(^|\/)(node_modules|dist)$/.test(path),
-}).flatMap((path) => {
+/** The same places are inputs of this package's test in its `turbo.json`, so that a changed contract runs it again. */
+const places = [
+  'examples/*/src/**/contract.json',
+  'examples/*/migrations/snapshots/*/contract.json',
+  'test/integration/test/**/*contract.json',
+];
+
+const collections = globSync(places, { cwd: root }).flatMap((path) => {
   const contract = JSON.parse(readFileSync(`${root}${path}`, 'utf8'));
   if (contract?.targetFamily !== 'mongo') return [];
   return Object.values<{ entries?: { collection?: Record<string, StoredCollection> } }>(

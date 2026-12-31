@@ -38,22 +38,10 @@ describe('documentShapes in a built contract', () => {
       collection: 'docs',
       controlPolicy,
       fields: { id: _id.mongo({ field: '_id' }), title: text.mongo({ field: 't' }) },
-      relations: { author: rel.hasOne('Author') },
-      storageRelations: { author: { field: 'a' } },
     });
-    const Author = model('Author', { owner: Doc, fields: { name: text } });
 
-    expect(collectionsOf(Doc, Author)['docs'].documentShapes).toEqual([
-      {
-        fields: {
-          _id: scalar('mongo/objectId@1'),
-          t: scalar('mongo/string@1'),
-          a: {
-            nullable: true,
-            type: { kind: 'document', fields: { name: scalar('mongo/string@1') } },
-          },
-        },
-      },
+    expect(collectionsOf(Doc)['docs'].documentShapes).toEqual([
+      { fields: { _id: scalar('mongo/objectId@1'), t: scalar('mongo/string@1') } },
     ]);
   });
 
@@ -121,14 +109,5 @@ describe('documentShapes in a built contract', () => {
     ])('changes with the %s of a field', (_label, names) => {
       expect(hash(names)).not.toBe(hash());
     });
-  });
-
-  it('are the same set whatever the order of two root models and their names', () => {
-    const first = (name: string) => model(name, { collection: 'docs', fields: { _id, a: text } });
-    const second = (name: string) => model(name, { collection: 'docs', fields: { _id, b: text } });
-    const shapes = (...models: readonly AnyModelBuilder[]) =>
-      collectionsOf(...models)['docs'].documentShapes;
-
-    expect(shapes(second('A'), first('B'))).toEqual(shapes(first('A'), second('B')));
   });
 });

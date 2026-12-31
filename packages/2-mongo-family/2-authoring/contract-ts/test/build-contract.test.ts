@@ -853,6 +853,7 @@ describe('buildMongoContractFromDefinition refusals with their whole data', () =
 
 describe('stored fields that no model maps', () => {
   const legacy = { storedName: 'legacy', type: int32Type, nullable: true, many: false } as const;
+  const withoutValidators = { writesCollectionValidators: false };
   const shapesOf = (overrides: Partial<ContractDefinition>) =>
     contractOf(overrides).storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries.collection?.['tasks']
       ?.documentShapes;
@@ -860,7 +861,7 @@ describe('stored fields that no model maps', () => {
   it('are listed with the documents of the one root model of a collection, and not in the model', () => {
     const models = [{ ...task, unmappedFields: [legacy] }, bug];
 
-    expect(shapesOf({ models })).toMatchObject([
+    expect(shapesOf({ models, ...withoutValidators })).toMatchObject([
       {
         fields: {
           t: { type: { codecId: 'mongo/string@1' } },
@@ -871,25 +872,36 @@ describe('stored fields that no model maps', () => {
         },
       },
     ]);
-    expect(contractOf({ models }).domain).toEqual(contractOf({}).domain);
+    expect(contractOf({ models, ...withoutValidators }).domain).toEqual(contractOf({}).domain);
   });
 
   it('are left out when the model maps the stored name', () => {
     const models = [{ ...task, unmappedFields: [{ ...legacy, storedName: 't' }] }, bug];
-    expect(contractOf({ models })).toEqual(contractOf({}));
+    expect(contractOf({ models, ...withoutValidators })).toEqual(contractOf(withoutValidators));
   });
 
-  const refusal = (modelName: string) => [
-    { kind: 'unmappedFieldWithoutOwner', key: modelField(modelName, 'legacy') },
-  ];
+  const note = { modelName: 'Note', collection: 'tasks', fields: [id] };
 
-  it('are refused where another root model shares the collection, and on a variant', () => {
-    const note = { modelName: 'Note', collection: 'tasks', fields: [id] };
-    expect(refusalsOf({ models: [{ ...task, unmappedFields: [legacy] }, bug, note] })).toEqual(
-      refusal('Task'),
-    );
-    expect(refusalsOf({ models: [task, { ...bug, unmappedFields: [legacy] }] })).toEqual(
-      refusal('Bug'),
-    );
+  it.each([
+    [
+      'where another root model shares the collection',
+      { models: [{ ...task, unmappedFields: [legacy] }, bug, note], ...withoutValidators },
+      { key: modelField('Task', 'legacy'), problem: 'notOnlyRootModel' },
+    ],
+    [
+      'on a variant',
+      { models: [task, { ...bug, unmappedFields: [legacy] }], ...withoutValidators },
+      { key: modelField('Bug', 'legacy'), problem: 'notOnlyRootModel' },
+    ],
+    [
+      'where collections get validators, which would refuse the documents',
+      { models: [{ ...task, unmappedFields: [legacy] }, bug] },
+      { key: modelField('Task', 'legacy'), problem: 'writesValidators' },
+    ],
+  ])('are refused %s', (_label, overrides, refusal) => {
+    const built = build(overrides);
+    expect(built.ok ? [] : built.failure.refusals).toEqual([
+      { kind: 'unmappedFieldUnsupported', ...refusal },
+    ]);
   });
 });

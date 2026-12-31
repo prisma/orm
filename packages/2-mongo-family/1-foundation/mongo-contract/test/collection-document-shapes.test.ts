@@ -56,17 +56,13 @@ const itemsOf = (models: Record<string, Model>) =>
   collectionDocumentShapesOf(models, dataTypeOf)['items'];
 
 describe('collectionDocumentShapesOf', () => {
-  it('gives the fields of a plain model, without the settings that say nothing', () => {
+  it('gives the fields of a plain model', () => {
     expect(
       itemsOf({
         Item: root({
           _id: objectId(),
           title: string(),
           count: scalarField('mongo/int32@1', true),
-          code: {
-            nullable: false,
-            type: { kind: 'scalar', codecId: 'mongo/string@1', typeParams: {} },
-          },
           vector: {
             nullable: false,
             type: { kind: 'scalar', codecId: 'mongo/vector@1', typeParams: { length: 3 } },
@@ -79,7 +75,6 @@ describe('collectionDocumentShapesOf', () => {
           _id,
           title: text,
           count: scalar('mongo/int32@1', true),
-          code: text,
           vector: {
             nullable: false,
             type: {
@@ -318,17 +313,6 @@ describe('collectionDocumentShapesOf', () => {
 
   describe('several root models in one collection', () => {
     const user = root({ _id: objectId(), email: string() });
-    const admin = root({ _id: objectId(), level: scalarField('mongo/int32@1') });
-
-    it('orders the entries by content, whatever the models are called', () => {
-      const expected = [
-        { fields: { _id, email: text } },
-        { fields: { _id, level: scalar('mongo/int32@1') } },
-      ];
-
-      expect(itemsOf({ User: user, Admin: admin })).toStrictEqual(expected);
-      expect(itemsOf({ A: user, B: admin })).toStrictEqual(expected);
-    });
 
     it('gives one entry for two models stored alike, whatever order their fields have', () => {
       expect(

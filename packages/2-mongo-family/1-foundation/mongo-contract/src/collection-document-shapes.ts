@@ -10,6 +10,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { collectionRootModelsOf, type StoredModel } from './collection-root-models';
 import type { MongoModelStorage } from './contract-types';
+import { MONGO_OBJECTID_CODEC_ID } from './document-id-refusal';
 import { normalMongoDocumentShapes } from './normal-form';
 import { isEmbedRelation } from './relation-fields';
 import {
@@ -127,7 +128,7 @@ function withDocumentId(
 ): MongoDocumentFields {
   if (Object.values(ownStoredNamesOf(model)).includes(DOCUMENT_ID)) return fields;
   const added: ContractField = {
-    type: { kind: 'scalar', codecId: 'mongo/objectId@1' },
+    type: { kind: 'scalar', codecId: MONGO_OBJECTID_CODEC_ID },
     nullable: false,
   };
   const { [DOCUMENT_ID]: id = storedFieldOf(added, dataTypeOf), ...others } = fields;

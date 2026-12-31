@@ -345,7 +345,7 @@ export function refusalDiagnostic(
         'PSL_MONGO_ID_INVALID',
         `Field "${refusal.key.owner.name}.${refusal.key.field}" is stored as _id, but the base model "${refusal.baseModel}" declares no field stored as _id. All variants share the documents' one _id, so declare it on "${refusal.baseModel}" instead.`,
       );
-    case 'unmappedFieldWithoutOwner':
+    case 'unmappedFieldUnsupported':
       throw new InvariantError(
         `Model "${refusal.key.owner.name}" has unmapped field "${refusal.key.field}", which a Prisma 8 schema cannot declare`,
       );

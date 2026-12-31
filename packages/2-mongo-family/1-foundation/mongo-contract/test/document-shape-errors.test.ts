@@ -117,6 +117,11 @@ describe('documentShapeErrors', () => {
       'variant "a" repeats field "_id" of its entry',
     ],
     [
+      'a field that is both a list and a dictionary',
+      { fields: { _id, tags: { ...text, many: { elementNullable: false }, dict: true } } },
+      '.fields.tags cannot have both "many" and "dict"',
+    ],
+    [
       'an unknown value object',
       { fields: { _id, other: { ...home, type: { ...home.type, entityName: 'Place' } } } },
       '.fields.other refers to value object "Place" in storage namespace "unbound", which storage does not have',

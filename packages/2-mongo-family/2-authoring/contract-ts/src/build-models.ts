@@ -101,12 +101,14 @@ function buildValueObjectMembers(
   );
 }
 
-/** The stored fields that no field of their model maps, refused unless the model is the one root model of its collection. */
-export function buildUnmappedFields(
-  models: readonly ModelNode[],
-  namespaceId: string,
-  refusals: BuildRefusal[],
-): UnmappedStoredFields {
+/** The stored fields that no field of their model maps, refused unless the model is the one root model of its collection and the collections get no validators. */
+export function buildUnmappedFields(input: {
+  readonly models: readonly ModelNode[];
+  readonly writesCollectionValidators: boolean;
+  readonly namespaceId: string;
+  readonly refusals: BuildRefusal[];
+}): UnmappedStoredFields {
+  const { models, writesCollectionValidators, namespaceId, refusals } = input;
   return Object.fromEntries(
     models.map((model) => {
       const { modelName, collection, base, owner, unmappedFields = [] } = model;
@@ -117,11 +119,12 @@ export function buildUnmappedFields(
         !models.some(
           (other) => other !== model && other.base === undefined && other.collection === collection,
         );
-      if (!isOnlyRoot) {
+      if (!isOnlyRoot || writesCollectionValidators) {
         for (const { storedName } of unmappedFields) {
           refusals.push({
-            kind: 'unmappedFieldWithoutOwner',
+            kind: 'unmappedFieldUnsupported',
             key: modelFieldKey(modelName, storedName),
+            problem: isOnlyRoot ? 'writesValidators' : 'notOnlyRootModel',
           });
         }
       }

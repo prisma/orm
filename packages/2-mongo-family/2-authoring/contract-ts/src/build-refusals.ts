@@ -109,8 +109,12 @@ export type BuildRefusal = NonExhaustive<
   /** A variant's own field stored as `_id`, which its base does not declare. */
   | { readonly kind: 'documentIdOnVariant'; readonly key: FieldKey; readonly baseModel: string }
   | { readonly kind: 'valueObjectFieldStoredName'; readonly key: FieldKey }
-  /** A stored field that its model does not map, where the model is not the one root model of its collection, so nothing could tell whose field it is. The key names the field by its stored name. */
-  | { readonly kind: 'unmappedFieldWithoutOwner'; readonly key: FieldKey }
+  /** A stored field that its model does not map, named by its stored name. `notOnlyRootModel`: nothing could tell whose field it is, because its model is not the one root model of its collection. `writesValidators`: the collection's closed validator would refuse the documents that hold it. */
+  | {
+      readonly kind: 'unmappedFieldUnsupported';
+      readonly key: FieldKey;
+      readonly problem: NonExhaustive<'notOnlyRootModel' | 'writesValidators'>;
+    }
   | {
       readonly kind: 'relationLocalFieldUnknown';
       readonly key: RelationKey;

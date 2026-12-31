@@ -238,9 +238,9 @@ export function refusalDiagnostic(
       if (worded === undefined) break;
       return worded();
     }
-    case 'unmappedFieldWithoutOwner': {
+    case 'unmappedFieldUnsupported': {
       const site = fieldSiteOf(sites, refusal.key);
-      if (site === undefined) break;
+      if (site === undefined || refusal.problem !== 'notOnlyRootModel') break;
       return prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_IGNORED_FIELD_UNOWNED',
         `Field "${site.storedName}" of model "${refusal.key.owner.name}" is marked @ignore, but another model is stored in the same collection, so nothing tells whose documents hold the field. ${SHARED_COLLECTION_EDIT}`,
