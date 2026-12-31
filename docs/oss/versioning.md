@@ -106,7 +106,7 @@ A later release may still change five kinds of thing: a bug, an error or warning
 This is for whoever writes or reviews a change. Take each use of something GA that the change breaks, or that it takes trouble to preserve, and ask in this order:
 
 1. **What were users promised?** Read what the documentation and the types of the last release say about this use. If they plainly rule it out, don't preserve it, even if it worked: that would bind us to it for the whole major version. If they are silent, assume that somebody relies on it. That includes wrapping, mocking or extending what we publish. A deprecated form stays promised until the next major version, and a warning that we add later in the major version, also in the documentation, withdraws no promise.
-2. **Does the use depend on the very thing that one of the five exceptions lets us change?** Then it may break:
+2. **Does the use depend on the very thing that one of the five exceptions lets us change?** Then it may break. Three of them have limits:
    - **A bug** is what went against the documentation or what was plainly intended, and fixing it may break only what relied on it: a fix for wrong totals may break code that corrected them by hand, but not a middleware hook that worked beside the bug.
    - **A security fix** may break only what it can't avoid breaking.
    - **Of undocumented detail,** only what the exception names is free: the text of the SQL, the order of rows without `orderBy`, and the like, such as timing or output meant for people.
