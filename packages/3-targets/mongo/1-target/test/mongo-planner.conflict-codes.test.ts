@@ -22,7 +22,7 @@ function contractWith(options?: MongoCollectionOptionsInput): MongoContract {
     extensions: {},
     meta: {},
     roots: {},
-    models: {},
+    domain: { namespaces: {} },
     storage: {
       storageHash: 'test-storage',
       namespaces: {

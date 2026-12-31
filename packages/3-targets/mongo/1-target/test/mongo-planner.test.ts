@@ -73,7 +73,7 @@ function makeContract(
     extensions: {},
     meta: {},
     roots: {},
-    models: {},
+    domain: { namespaces: {} },
     storage: {
       storageHash,
       namespaces: {
