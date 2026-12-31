@@ -49,7 +49,7 @@ function errorBooleanUnreadable(wire: unknown, ctx: SqlCodecCallContext): never 
 
 export class SqliteBooleanCodec extends SyncCodecImpl<
   typeof SQLITE_BOOLEAN_CODEC_ID,
-  readonly ['equality', 'boolean'],
+  readonly ['equality', 'order', 'boolean'],
   number,
   boolean,
   number | bigint | string
@@ -75,7 +75,7 @@ export class SqliteBooleanDescriptor extends SqliteCodecDescriptor<void> {
   override readonly dataType = sqliteBoolean.id;
   override readonly codecId = SQLITE_BOOLEAN_CODEC_ID;
   readonly jsonType = 'boolean' as const;
-  override readonly traits = ['equality', 'boolean'] as const;
+  override readonly traits = ['equality', 'order', 'boolean'] as const;
   override readonly paramsSchema = undefined;
   override renderValueLiteral(value: JsonValue): string | undefined {
     return renderTsLiteral(value);

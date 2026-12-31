@@ -233,7 +233,7 @@ describe('codecs-class', () => {
     it('exposes traits for each codec', () => {
       expect(pgTextDescriptor.traits).toEqual(['equality', 'order', 'textual']);
       expect(pgInt4Descriptor.traits).toEqual(['equality', 'order', 'numeric']);
-      expect(pgBoolDescriptor.traits).toEqual(['equality', 'boolean']);
+      expect(pgBoolDescriptor.traits).toEqual(['equality', 'order', 'boolean']);
       expect(pgJsonDescriptor.traits).toEqual([]);
       expect(pgJsonbDescriptor.traits).toEqual(['equality']);
       expect(pgUuidDescriptor.traits).toEqual(['equality', 'order']);

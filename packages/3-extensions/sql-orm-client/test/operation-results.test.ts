@@ -50,11 +50,17 @@ const FLOAT4_RESULT_KEYS = [
 ];
 
 const BOOLEAN_FIELD_KEYS = [
+  'asc',
   'buildAst',
+  'desc',
   'eq',
+  'gt',
+  'gte',
   'in',
   'isNotNull',
   'isNull',
+  'lt',
+  'lte',
   'neq',
   'notIn',
   'returnType',

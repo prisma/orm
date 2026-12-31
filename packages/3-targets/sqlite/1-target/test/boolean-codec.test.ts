@@ -30,14 +30,14 @@ describe('sqlite/boolean', () => {
 });
 
 describe('sqlite/boolean@1', () => {
-  it('compares by equality, on an integer column read as a boolean', () => {
+  it('compares and orders, on an integer column read as a boolean', () => {
     expect({
       dataType: sqliteBooleanDescriptor.dataType,
       traits: sqliteBooleanDescriptor.traits,
       jsonType: sqliteBooleanDescriptor.jsonType,
     }).toEqual({
       dataType: 'sqlite/boolean',
-      traits: ['equality', 'boolean'],
+      traits: ['equality', 'order', 'boolean'],
       jsonType: 'boolean',
     });
   });
