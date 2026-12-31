@@ -9,6 +9,12 @@ export interface AggregateReducersOptions {
   readonly reduce: (collection: object, operation: string, field: string | undefined) => unknown;
 }
 
+interface ReducerNames {
+  readonly all: readonly string[];
+  /** The same for each registry with the same names. */
+  readonly key: string;
+}
+
 /**
  * Gives collections one include-scalar reducer per operation the composed registry contributes: the runtime mirror of the contract's emitted aggregate map, which types the reducers as `AggregateIncludeReducers` on the public `Collection` surface. Their names are the registry's, so no class declares them.
  *
@@ -16,37 +22,39 @@ export interface AggregateReducersOptions {
  */
 export class AggregateReducers {
   readonly #options: AggregateReducersOptions;
-  readonly #prototypes = new WeakMap<SqlAggregateDescriptorRegistry, WeakMap<object, object>>();
-  readonly #reducerNamesByRegistry = new WeakMap<
-    SqlAggregateDescriptorRegistry,
-    readonly string[]
-  >();
+  /** By the class, and by the names of the reducers. */
+  readonly #prototypes = new WeakMap<object, Map<string, object>>();
+  readonly #reducerNamesByRegistry = new WeakMap<SqlAggregateDescriptorRegistry, ReducerNames>();
 
   constructor(options: AggregateReducersOptions) {
     this.#options = options;
   }
 
   /**
-   * The object that collections of one class get as their prototype when they use this registry. It has the reducers and inherits from the prototype of the class. It is made once, because a query constructs several collections, and giving each one reducers of its own costs more than the rest of its construction. {@link defineOwnReducers} does that where it is needed.
+   * The object that collections of one class get as their prototype. It has the reducers and inherits from the prototype of the class. Every client whose registry has the same operations shares it, so that a mock of one of its methods reaches the collections of all of them.
+   *
+   * It is made once, because a query constructs several collections, and giving each one reducers of its own costs more than the rest of its construction. {@link defineOwnReducers} does that where it is needed.
    */
   prototypeFor(classPrototype: object, registry: SqlAggregateDescriptorRegistry): object {
-    let byClass = this.#prototypes.get(registry);
-    if (byClass === undefined) {
-      byClass = new WeakMap();
-      this.#prototypes.set(registry, byClass);
+    const names = this.#reducerNames(registry);
+    let byNames = this.#prototypes.get(classPrototype);
+    if (byNames === undefined) {
+      byNames = new Map();
+      this.#prototypes.set(classPrototype, byNames);
     }
-    let prototype = byClass.get(classPrototype);
+    const key = names.key;
+    let prototype = byNames.get(key);
     if (prototype === undefined) {
-      prototype = this.#createPrototype(classPrototype, registry);
-      byClass.set(classPrototype, prototype);
+      prototype = this.#createPrototype(classPrototype, names.all);
+      byNames.set(key, prototype);
     }
     return prototype;
   }
 
-  #createPrototype(classPrototype: object, registry: SqlAggregateDescriptorRegistry): object {
+  #createPrototype(classPrototype: object, names: readonly string[]): object {
     const { reduce } = this.#options;
     const prototype: object = Object.create(classPrototype);
-    for (const operation of this.#reducerNames(registry)) {
+    for (const operation of names) {
       if (this.#declaredByCustomClass(classPrototype, operation)) continue;
       Object.defineProperty(prototype, operation, {
         // An ordinary method, because mocking tools such as `mock.method` of `node:test` refuse a getter.
@@ -70,7 +78,7 @@ export class AggregateReducers {
     registry: SqlAggregateDescriptorRegistry,
   ): void {
     const { reduce } = this.#options;
-    for (const operation of this.#reducerNames(registry)) {
+    for (const operation of this.#reducerNames(registry).all) {
       if (
         Object.hasOwn(collection, operation) ||
         this.#declaredByCustomClass(classPrototype, operation)
@@ -87,12 +95,13 @@ export class AggregateReducers {
     }
   }
 
-  #reducerNames(registry: SqlAggregateDescriptorRegistry): readonly string[] {
+  #reducerNames(registry: SqlAggregateDescriptorRegistry): ReducerNames {
     let names = this.#reducerNamesByRegistry.get(registry);
     if (names === undefined) {
-      names = [...aggregateOperationNames(registry)].filter(
+      const all = aggregateOperationNames(registry).filter(
         (operation) => !this.#options.isMember(operation),
       );
+      names = { all, key: JSON.stringify([...all].sort()) };
       this.#reducerNamesByRegistry.set(registry, names);
     }
     return names;

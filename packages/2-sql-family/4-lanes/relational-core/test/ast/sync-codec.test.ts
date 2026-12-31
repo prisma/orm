@@ -112,23 +112,63 @@ describe('SyncCodecImpl', () => {
   });
 });
 
-it.each(['fromWire', 'toWire'] as const)(
-  '%s without its codec rejects and says how to call it',
-  async (method) => {
-    const codec = new UpperCodec(descriptor, text);
-    const { [method]: takenOff } = codec;
-    const { id, dataType } = codec;
-
-    for (const call of [
-      () => takenOff('a', ctx),
-      () => takenOff.call({ id, dataType } as never, 'a', ctx),
-    ]) {
-      await expect(call()).rejects.toThrow(
-        `${method}() was called without the codec that it belongs to. Call it on the codec, as in codec.${method}(value, ctx).`,
-      );
+// All of this worked with the codecs of release 8.0, so it has to go on working: docs/oss/versioning.md, "What stays compatible".
+describe('an asynchronous method away from its codec', () => {
+  class LowerCodec extends UpperCodec {
+    override fromWireSync(wire: string): string {
+      return wire.toLowerCase();
     }
-  },
-);
+  }
+  const upper = () => new UpperCodec(descriptor, text);
+  const lower = () => new LowerCodec(descriptor, text);
+
+  it('converts when it is taken off', async () => {
+    const { fromWire, toWire } = upper();
+
+    expect([await fromWire('a', ctx), await toWire('A', ctx)]).toEqual(['A:email', 'a:email']);
+  });
+
+  it('converts in the way of its own class when it is borrowed', async () => {
+    const { fromWire } = upper();
+
+    expect([
+      await fromWire.call(lower(), 'aB', ctx),
+      await fromWire.bind(lower())('aB', ctx),
+      await UpperCodec.prototype.fromWire.call(lower(), 'aB', ctx),
+      await lower().fromWire('aB', ctx),
+    ]).toEqual(['AB:email', 'AB:email', 'AB:email', 'ab']);
+  });
+
+  it('is used, and not the direct one, by a codec that it was assigned to', async () => {
+    const codec = lower();
+    codec.fromWire = upper().fromWire;
+
+    expect(ways(codec)).toEqual({ reads: false, writes: true });
+    expect(await codec.fromWire('aB', ctx)).toBe('AB:email');
+  });
+
+  it('is there on the prototype of an exported codec class before there is a codec', async () => {
+    expect(await SqlTextCodec.prototype.fromWire.call(undefined as never, 'a', ctx)).toBe('a');
+  });
+
+  it('is the same for each codec of a class, and another one for each class', () => {
+    expect(upper().fromWire).toBe(upper().fromWire);
+    expect(lower().fromWire).not.toBe(upper().fromWire);
+    expect(ways(lower())).toEqual({ reads: true, writes: true });
+  });
+
+  it('that somebody replaced on the class is used', async () => {
+    class Patched extends UpperCodec {
+      override fromWireSync(): string {
+        return 'direct';
+      }
+    }
+    const codec = new Patched(descriptor, text);
+    Patched.prototype.fromWire = async () => 'patched';
+
+    expect(ways(codec)).toEqual({ reads: false, writes: true });
+  });
+});
 
 // Extending one of our codecs and wrapping an instance of one both worked on release 8.0, so they have to go on working. `fromWireSync` and `toWireSync` are new since then.
 describe('a codec that builds on one of ours', () => {

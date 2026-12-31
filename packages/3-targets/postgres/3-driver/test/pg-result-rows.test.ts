@@ -70,7 +70,7 @@ describe('removeRowsFromResult()', () => {
       expect.objectContaining({
         code: 'DRIVER.RESULT_ROWS_TAKEN',
         category: 'DRIVER',
-        why: expect.stringContaining('inside pg'),
+        why: expect.stringContaining('pg itself is unchanged'),
         nextActions: [
           { kind: 'edit-file', label: expect.stringContaining('copy the result') },
           { kind: 'edit-file', label: expect.stringContaining('`Client.prototype`') },

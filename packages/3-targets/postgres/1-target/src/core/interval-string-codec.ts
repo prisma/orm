@@ -56,6 +56,9 @@ export class PgIntervalStringCodec extends SyncCodecImpl<
   string,
   string | Record<string, unknown>
 > {
+  static {
+    PgIntervalStringCodec.prepare(PgIntervalStringCodec);
+  }
   toWireSync(value: string, _ctx: CodecCallContext): string {
     return storedDuration(value);
   }

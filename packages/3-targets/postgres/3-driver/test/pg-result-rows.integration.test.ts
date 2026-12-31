@@ -3,6 +3,7 @@ import { createDevDatabase, type DevDatabase, timeouts } from '@repo/test-utils'
 import pg, { type QueryResult } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import postgresRuntimeDriverDescriptor from '../src/exports/runtime';
+import { clientFromSource, withQueryInside } from './changed-pg';
 import { queryRows } from './sql-queryable-test-utils';
 
 type Query = (statement: unknown) => Promise<QueryResult>;
@@ -26,6 +27,18 @@ const reads: readonly [string, (driver: SqlQueryable) => Promise<unknown>, unkno
 const throughQueryOf = (client: pg.Client): Query => client.query.bind(client);
 
 const waysAround: readonly [string, (around: Around) => new () => pg.Client][] = [
+  [
+    'pg rewritten while it was loaded, as New Relic and Sentry do, and code',
+    (around) => {
+      const Rewritten = clientFromSource(
+        withQueryInside('this.original = original; return this.around(config)'),
+      );
+      return class extends Rewritten {
+        declare original: () => Promise<QueryResult>;
+        readonly around = around(() => this.original());
+      };
+    },
+  ],
   [
     'the method of pg.Client replaced, as tracing tools do,',
     (around) => {

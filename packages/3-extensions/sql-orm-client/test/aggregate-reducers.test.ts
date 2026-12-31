@@ -247,3 +247,17 @@ describe.each(Object.entries(places))('a mock of a reducer %s', (place, collecti
     });
   });
 });
+
+it('a mock on the prototype of a collection reaches every client with the same aggregates, as on release 8.0', () => {
+  const ofClient = (own: Context) =>
+    new Collection({ runtime: createMockRuntime(), context: own }, 'Post', {
+      namespaceId: 'public',
+    });
+  const first = ofClient(contextWith('tally', 'headcount'));
+  const spy = vi
+    .spyOn(Object.getPrototypeOf(first) as Collection<TestContract, 'Post'>, 'all')
+    .mockReturnValue('mocked' as never);
+
+  expect(ofClient(contextWith('headcount', 'tally')).all()).toBe('mocked');
+  spy.mockRestore();
+});

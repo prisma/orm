@@ -131,6 +131,9 @@ export class PgTimestamptzDateCodec extends SyncCodecImpl<
   string,
   Date
 > {
+  static {
+    PgTimestamptzDateCodec.prepare(PgTimestamptzDateCodec);
+  }
   toWireSync(value: Date, _ctx: CodecCallContext): string {
     return utcTimestamptzText(validateDate(TIMESTAMPTZ_DATE, value), this.id);
   }
@@ -176,6 +179,9 @@ export class PgTimestampDateCodec extends SyncCodecImpl<
   string,
   Date
 > {
+  static {
+    PgTimestampDateCodec.prepare(PgTimestampDateCodec);
+  }
   toWireSync(value: Date, _ctx: CodecCallContext): string {
     return utcTimestampText(validateDate(TIMESTAMP_DATE, value), this.id);
   }

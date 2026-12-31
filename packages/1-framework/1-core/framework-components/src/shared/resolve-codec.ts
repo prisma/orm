@@ -41,17 +41,7 @@ function isAbsentOrEmpty(typeParams: CodecRef['typeParams']): boolean {
 }
 
 /**
- * Copies the parameters, because a codec's schema or factory may write to them, for example to fill in a default, while those of `ref` can be frozen and shared by every query. This runs in each query that includes a column with codec parameters, so flat parameters are copied with a spread, which costs much less than `structuredClone`.
- */
-function writableCopy(params: CodecRef['typeParams']): CodecRef['typeParams'] {
-  if (typeof params !== 'object' || params === null) return params;
-  const isFlatRecord =
-    !Array.isArray(params) && Object.values(params).every((value) => typeof value !== 'object');
-  return isFlatRecord ? { ...params } : structuredClone(params);
-}
-
-/**
- * Validates `ref.typeParams` against `descriptor.paramsSchema`. The schema gets a copy, so what it writes to its input doesn't reach `ref`.
+ * Validates `ref.typeParams` against `descriptor.paramsSchema`.
  *
  * A codec without a `paramsSchema` takes no params: it accepts absent or empty
  * `typeParams` (a bare native-type alias carries `{}`) and rejects anything else.
@@ -76,7 +66,7 @@ export function validateCodecTypeParams(descriptor: AnyCodecDescriptor, ref: Cod
   const result = blindCast<
     { value: unknown } | { issues: ReadonlyArray<{ message: string }> } | Promise<unknown>,
     'Standard Schema validate returns unknown; the spec guarantees this union shape'
-  >(schema['~standard'].validate(writableCopy(ref.typeParams) ?? {}));
+  >(schema['~standard'].validate(ref.typeParams ?? {}));
 
   if (result instanceof Promise) {
     throw runtimeError(

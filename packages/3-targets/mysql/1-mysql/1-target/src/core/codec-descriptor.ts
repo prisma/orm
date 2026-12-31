@@ -30,6 +30,13 @@ export interface AnyMysqlCodecDescriptor extends AnyCodecDescriptor {
   wrapParameter(parameter: AnyParamRef, ref: CodecRef): AnyExpression;
 }
 
+/** The reference with parameters that a codec's schema may write to, for example to fill in a default. Every query shares those of a column, and they are frozen. */
+function withOwnParams(ref: CodecRef): CodecRef {
+  return ref.typeParams === undefined
+    ? ref
+    : { ...ref, typeParams: structuredClone(ref.typeParams) };
+}
+
 /**
  * A codec descriptor the MySQL target registers. `jsonProjection` writes a column into the JSON an include reads, in the form the codec's `fromWire` reads from a row, and `wrappedParameter` is the expression a parameter of the codec is written as in a statement.
  */
@@ -69,7 +76,7 @@ export abstract class MysqlCodecDescriptor<P = void>
     return blindCast<
       P,
       'validateCodecTypeParams validates the params against this descriptor schema'
-    >(validateCodecTypeParams(this, ref));
+    >(validateCodecTypeParams(this, withOwnParams(ref)));
   }
 }
 
