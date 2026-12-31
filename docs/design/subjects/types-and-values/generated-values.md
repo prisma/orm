@@ -53,7 +53,7 @@ Which columns a function can fill is declared, and Prisma ORM never infers it by
 
 `Ulid` stands for `Char(26)`, the column type for an id that `ulid()` generates. An id in text form has a fixed length, and nobody should have to know it. There are also `UuidString`, `Nanoid`, `Cuid2` and `Ksuid`:[^POS-91075]
 
-[^POS-91075]: **POS-91075.** Each kind of generated id in text form must have a type alias that stands for a column of the right length, such as `Ulid` for `Char(26)`. *Scope:* SQL databases: `Ulid`, `UuidString`, `Nanoid`, `Cuid2` and `Ksuid`. On SQLite, MySQL and MariaDB, the names begin with `sql.`.
+[^POS-91075]: **POS-91075.** Each kind of generated id in text form must have a type alias that stands for a column of the right length, such as `Ulid` for `Char(26)`. *Scope:* SQL databases: `Ulid`, `UuidString`, `Nanoid`, `Cuid2` and `Ksuid`. On SQLite, MySQL and MariaDB, the names begin with `sql.`. *Explained in:* [Choosing a type](choosing-a-type.md#each-database-has-its-own-column-types-and-arguments)
 
 ```prisma
 model Author {

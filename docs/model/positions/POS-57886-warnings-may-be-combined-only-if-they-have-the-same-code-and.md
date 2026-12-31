@@ -6,7 +6,7 @@ x-follows-from: [POS-48949]
 
 # Scope
 
-Warnings while a contract is built, even if many small groups then make a long list. Not for a warning that comes from reading the source, which is reported for each place, with the file and the line
+Warnings while a contract is built, even if many small groups then make a long list. Not for a warning that comes from reading the source, which is reported for each place, with the file and the line. So the common sentence must not name the object
 
 # Presented in
 

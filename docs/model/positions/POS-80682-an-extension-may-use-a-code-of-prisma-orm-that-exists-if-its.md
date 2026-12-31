@@ -1,6 +1,6 @@
 ---
 type: Position
-description: "An extension may report a failure under a namespace of Prisma ORM if it is of that kind."
+description: "An extension may use a code of Prisma ORM that exists, if its failure is of that kind."
 ---
 
 # Scope

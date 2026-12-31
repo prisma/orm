@@ -10,4 +10,3 @@ Every codec. One that reads integers as a JavaScript `number`, for example, refu
 # Presented in
 
 * [Adding a type](../../../design/subjects/types-and-values/adding-a-type.md)
-* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

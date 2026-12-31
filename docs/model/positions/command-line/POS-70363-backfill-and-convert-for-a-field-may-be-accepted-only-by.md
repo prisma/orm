@@ -11,3 +11,4 @@ Every target that plans them. `db update` refuses both, because the user has to 
 
 * [Glossary](../../../design/glossary.md)
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

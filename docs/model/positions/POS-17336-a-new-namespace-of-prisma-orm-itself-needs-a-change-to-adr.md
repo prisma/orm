@@ -6,7 +6,7 @@ x-follows-from: [POS-18001]
 
 # Scope
 
-The namespaces of the table on this page, and not those of extensions
+The namespaces that POS-18001 names, and not those of extensions
 
 # Presented in
 

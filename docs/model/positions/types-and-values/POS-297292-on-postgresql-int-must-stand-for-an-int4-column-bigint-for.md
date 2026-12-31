@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "On PostgreSQL, `Int` must stand for an `int4` column, `BigInt` for `int8`, `Decimal` for `numeric`, `Float` for `float8`, `String` for `text`, `Boolean` for `bool`, `Bytes` for `bytea`, `DateTime` for `timestamptz(3)`, `Date` for `date`, `Time` for `time`, and `Duration` for `interval`."
-x-follows-from: [POS-97023]
+x-follows-from: [POS-83581, POS-97023]
 ---
 
 # Scope

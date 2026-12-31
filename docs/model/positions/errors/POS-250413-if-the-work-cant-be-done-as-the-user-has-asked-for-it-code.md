@@ -5,7 +5,7 @@ description: "If the work can't be done as the user has asked for it, code must 
 
 # Scope
 
-All code of Prisma ORM that has a problem to report which is neither a finding nor a bug. The cause may be a mistake of the user, a missing file or a server out of reach
+All code of Prisma ORM that has a problem to report which is neither a finding (POS-434993) nor a bug (POS-69425). The cause may be a mistake of the user, a missing file or a server out of reach
 
 # Presented in
 

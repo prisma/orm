@@ -11,3 +11,4 @@ Every state that should be impossible. Nobody is meant to handle this error
 
 * [Glossary](../../../design/glossary.md)
 * [Errors](../../../design/subjects/errors.md)
+* [Writing an error or a warning](../../../design/subjects/errors/writing-errors.md)

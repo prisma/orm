@@ -6,7 +6,7 @@ x-follows-from: [POS-45913]
 
 # Scope
 
-Every command with data lines that is Generally Available, within a major version
+Every command with data lines that is Generally Available, within a major version, apart from the exceptions that the versioning policy names, such as a fix for a bug
 
 # Presented in
 

@@ -6,7 +6,7 @@ x-follows-from: [POS-36023]
 
 # Scope
 
-Every published code of Prisma ORM. If no code replaces it, the record says so. The record doesn't make the change allowed: what is Generally Available may lose or rename a code only in a new major version
+Every published code of Prisma ORM. The record is in `packages/9-public/removed-error-codes.json`. If no code replaces it, the record says so. The record doesn't make the change allowed: what is Generally Available may lose or rename a code only in a new major version
 
 # Presented in
 
