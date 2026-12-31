@@ -11,3 +11,4 @@ SQL databases. A query sent through `db` runs outside of the transaction if the 
 
 * [Creating and closing a client](../../../design/subjects/runtime-and-middleware/client.md)
 * [Transactions](../../../design/subjects/runtime-and-middleware/transactions.md)
+* [Supported platforms](../../../design/subjects/supported-platforms.md)

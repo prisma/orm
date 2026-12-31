@@ -11,3 +11,4 @@ The code of Prisma ORM that runs in an application. This says nothing about tool
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Supported platforms](../../design/subjects/supported-platforms.md)

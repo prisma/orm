@@ -10,3 +10,4 @@ Every such server. If it reports a version older than the oldest supported one, 
 # Presented in
 
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
+* [Supported platforms](../../../design/subjects/supported-platforms.md)

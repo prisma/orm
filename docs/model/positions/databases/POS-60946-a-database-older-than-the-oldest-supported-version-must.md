@@ -10,3 +10,4 @@ description: "A database older than the oldest supported version must always be 
 # Presented in
 
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
+* [Supported platforms](../../../design/subjects/supported-platforms.md)

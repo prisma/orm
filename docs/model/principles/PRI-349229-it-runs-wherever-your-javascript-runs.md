@@ -9,3 +9,4 @@ x-aliases: ["POS-34763", "POS-16599", "POS-73766"]
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Supported platforms](../../design/subjects/supported-platforms.md)
