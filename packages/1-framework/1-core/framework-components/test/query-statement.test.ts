@@ -20,6 +20,18 @@ describe('an awaited result', () => {
     expect(trace.at(-1)).toBe('done');
   });
 
+  it('does not wait between the rows of a statement that are all there', async () => {
+    const { result } = statement({ suppliedByMiddleware: true });
+    const order: unknown[] = [];
+
+    await mapRows(result, ({ id }) => {
+      if (id === 1) queueMicrotask(() => order.push('next turn'));
+      order.push(id);
+    });
+
+    expect(order).toEqual([1, 2, 3, 'next turn']);
+  });
+
   it('reads a generator with a method named `all` row by row', async () => {
     async function* rows() {
       yield 1;

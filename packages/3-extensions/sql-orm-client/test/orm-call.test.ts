@@ -292,7 +292,7 @@ describe('streamOrmCall', () => {
             }
           })(),
         );
-      for (const annotations of [undefined, annotated]) {
+      for (const annotations of [new Map(), annotated]) {
         const { runtime, calls } = createActivityRuntime();
         const ends: unknown[] = [];
         const call = streamOrmCall(runtime, rowsCall(annotations), closingFails);
