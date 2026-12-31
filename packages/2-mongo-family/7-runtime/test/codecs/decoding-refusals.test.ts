@@ -2,6 +2,7 @@ import { type DataTypeValue, dataType, readJsonString } from '@internal/framewor
 import { type MongoCodecRegistry, mongoCodec, newMongoCodecRegistry } from '@internal/mongo-codec';
 import { mongoDataType } from '@internal/mongo-contract/data-type';
 import type { MongoFieldShape } from '@internal/mongo-query-ast/execution';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { NextAction } from '@internal/utils/structured-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { ObjectId } from 'mongodb';
@@ -65,6 +66,7 @@ function registry(): MongoCodecRegistry {
       typeId: 'test/color@1',
       dataType: dataType('test/color', {
         read: (json) => {
+          if (json === 'broken') throw new InvariantError('a bug in the data type');
           if (json !== 'red' && json !== 'blue')
             throw new Error(`no color: ${JSON.stringify(json)}`);
           return json;
@@ -217,7 +219,7 @@ describe('decodeMongoRow checks a field typed by an enum', () => {
     });
   });
 
-  it('refuses a value that the data type does not hold, although the codec returned it', async () => {
+  it('refuses a value that the data type does not hold, and passes on a bug in the data type', async () => {
     const color = {
       kind: 'leaf',
       codecId: 'test/color@1',
@@ -230,6 +232,7 @@ describe('decodeMongoRow checks a field typed by an enum', () => {
       details: { collection: 'users', documentId: '1', path: 'color', codec: 'test/color@1' },
     });
     expect(failure.message).not.toContain('secret');
+    await expect(decode({ color: 'broken' }, { color })).rejects.toBeInstanceOf(InvariantError);
   });
 
   it('accepts a value that the data type holds equal to a member', async () => {
