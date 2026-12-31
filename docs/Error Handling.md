@@ -16,7 +16,7 @@ See [ADR 239 — Errors are structural envelopes with dotted namespace codes](ar
 ## Goals
 
 - **Make error handling composable** across modular packages (domain/layer/plane).
-- **Keep failures actionable** (clear “why / fix / docs”) without turning every API into “Result plumbing”.
+- **Keep failures actionable** (a clear cause and next steps) without turning every API into “Result plumbing”.
 - **Preserve stack traces for bugs** and unexpected faults.
 - **Ensure boundaries are predictable** (stable codes, deterministic output, consistent exit codes).
 
@@ -37,7 +37,7 @@ Properties:
 
 Recommended handling:
 - **Internals may throw** a structured failure error to abort quickly and keep context/stack.
-- **System boundaries convert** structured failures into a returned `Result` / envelope.
+- **System boundaries return** the same error object as the `failure` of a `Result`.
 
 ### Operational error (expected external fault)
 
@@ -55,7 +55,7 @@ Properties:
 
 Recommended handling:
 - **Throw through lower layers** (drivers/adapters typically throw).
-- **Catch at boundaries** when we can translate to a stable, actionable envelope (while still retaining stack/context where available).
+- **A command reports such a fault as an error with a code,** and keeps the original in `cause`. A query on a SQL database normally throws a `SqlQueryError` or a `SqlConnectionError`.
 
 ### Bug (unexpected fault)
 
@@ -72,28 +72,32 @@ Recommended handling:
 
 **Bugs throw `InvariantError`**, never a structured envelope. Use `InvariantError` and `assertNever` from `@internal/utils/invariant-error`; `assertNever` also gives a compile-time exhaustiveness check for switches over discriminated unions. A `throw new Error(...)` is neither a structured failure nor a labeled bug, so it's banned by the `no-bare-throw` lint ratchet — convert bare throws to one of the two paths above.
 
+### Finding
+
+What a command was asked to look for and has found, such as a column that `db verify` misses in a database. It is data in the command's result, in the list `diagnostics`, and is neither thrown nor returned as a failure. `ok` is `true`, and the exit code is from `4` to `99`. See [Errors](design/subjects/errors.md#db-verify-reports-a-difference-as-a-finding-and-not-as-an-error).
+
 ## Representation in this codebase
 
 ### Generic Result type: Ok / NotOk envelopes
 
-We provide a generic `Result<T, F>` type for representing success or failure outcomes at system boundaries. This type is used when a function can return either a success value or a structured failure.
+We provide a generic `Result<T, F>` type for a function that returns either a success value or an expected failure. At a system boundary, the failure is a structured error. Inside a package, it can be simpler data, such as the text in this example.
 
 ```typescript
 import type { Result, Ok, NotOk } from '@internal/utils/result';
 import { ok, notOk, okVoid } from '@internal/utils/result';
 
 // Success with a value - both T and F must be specified
-function divide(a: number, b: number): Result<number, { code: string; message: string }> {
+function divide(a: number, b: number): Result<number, string> {
   if (b === 0) {
-    return notOk({ code: 'DIVISION_BY_ZERO', message: 'Cannot divide by zero' });
+    return notOk('Cannot divide by zero');
   }
   return ok(a / b);
 }
 
 // Validation that returns void on success
-function validateInput(input: string): Result<void, { code: string; message: string }> {
+function validateInput(input: string): Result<void, string> {
   if (input.length === 0) {
-    return notOk({ code: 'EMPTY_INPUT', message: 'Input cannot be empty' });
+    return notOk('Input cannot be empty');
   }
   return okVoid();
 }
@@ -103,7 +107,7 @@ const result = divide(10, 2);
 if (result.ok) {
   console.log('Result:', result.value);
 } else {
-  console.log('Error:', result.failure.code);
+  console.log('Error:', result.failure);
 }
 ```
 
@@ -111,11 +115,11 @@ if (result.ok) {
 - `Ok<T>` / `NotOk<F>` mirror the `ok: true/false` discriminator property
 - `NotOk` avoids collision with domain-specific "Failure" or "Error" types
 - `value` for success, `failure` for unsuccessful—distinct names prevent confusion
-- `failure` (not `error`) distinguishes structured failure data from JS `Error` semantics
+- `failure` (not `error`) names the expected failure. For an operation, it is the structured error itself, the same object that could be thrown
 - **No default for `F`** - Both type parameters are required; the whole point is to strictly type failures, not to propagate JavaScript's untyped error handling
 
 **When to use Result:**
-- At system boundaries (CLI commands, migration runner, SDK entrypoints)
+- At system boundaries (CLI commands, the migration runner, and `migrate`, `dbInit`, `dbUpdate` and `dbSign` of the control client)
 - When a function can fail in expected ways that callers should handle
 - When you want to avoid throwing for expected failures
 
@@ -142,7 +146,7 @@ See:
 
 ### Plan/build-time failures: stable RuntimeError codes
 
-Plan-building failures are represented as a `RuntimeErrorEnvelope` with a dotted `NAMESPACE.SUBCODE` code (e.g. `PLAN.*`, `CONTRACT.*`, `DRIVER.*`, `MIGRATION.*`, `ORM.*`); see `RuntimeErrorEnvelope`/`runtimeError` in `packages/1-framework/1-core/framework-components/src/shared/runtime-error.ts`.
+Failures while a query is written or planned are structured errors like all others, with codes such as `ORM.*` and `PLAN.*`; see `RuntimeErrorEnvelope`/`runtimeError` in `packages/1-framework/1-core/framework-components/src/shared/runtime-error.ts`.
 
 Migration runner failures are structured errors with stable `MIGRATION.*` codes (e.g., `MIGRATION.EXECUTION_FAILED`, `MIGRATION.SCHEMA_VERIFY_FAILED`, `MIGRATION.PRECHECK_FAILED`, `MIGRATION.POSTCHECK_FAILED`), returned as the failure of the runner's `Result`. `MigrationRunnerFailure` declares the typed facts in their `meta`. `db init`, `db update` and `db migrate` report a runner failure with its own code and `meta`, adding only their advice.
 
@@ -169,11 +173,11 @@ See:
 Boundaries include:
 - CLI command actions
 - Migration runner entrypoints
-- Public SDK entrypoints that are the “edge” of the system
+- `migrate`, `dbInit`, `dbUpdate` and `dbSign` of the control client. Queries and the control client's `connect()` throw
 
 ### 2) Only catch what you intend to handle
 
-- Catch structured failures that you can translate to an actionable `Result`/envelope.
+- Catch only errors that you can handle, and pass a structured failure on as the same object. Code that understands an error may put one of its own around it, with the first in `cause`. A command adds the next steps to the failure of a migration run.
 - Do not broadly catch and wrap unknown errors; let them fail fast.
 
 ### 3) Provide stable codes for “expected failures”
@@ -184,12 +188,12 @@ Boundaries include:
 ### 4) Preserve stacks where they matter
 
 - Bug paths must retain stacks.
-- For failures, stacks are still useful for debugging, but user-facing surfaces should emphasize `why/fix/docs` and treat stacks as “trace/verbose”.
+- For failures, stacks are still useful for debugging, but user-facing surfaces should emphasize `why` and `nextActions` and show stacks only with `--trace`.
 
 ## Practical heuristics
 
-- If a caller can **reasonably continue** or present an actionable fix → model as a **failure** and return/convert to `Result` at the boundary.
+- If a caller can **reasonably continue** or present an actionable fix → model as a **failure**, and return the same error object in a `Result` at the boundary.
 - If the system is **not in a valid state** or behavior is undefined → it’s a **bug**; throw and fail fast.
-- If it comes from a **driver/network/DB** → it’s usually an **operational error**; throw through, translate at the boundary when helpful.
+- If it comes from a **driver/network/DB** → it’s usually an **operational error**. Throw it through the lower layers, and wrap it only where we can say more to the user. A command reports it with a code, and a query on a SQL database normally throws a `SqlQueryError` or a `SqlConnectionError`.
 
 

@@ -269,13 +269,12 @@ Traits are **declared by the codec** and are immutable after registration. There
 
 ### Trait-gating extends to value object dot-path access
 
-Trait-gating is not limited to direct column access. The dot-path field accessor ([ADR 180](ADR%20180%20-%20Dot-path%20field%20accessor.md)) navigates into value objects and returns an `Expression` at the leaf. That expression carries the same trait-gated operators as a direct column — a text field reached via `u("homeAddress.city")` has `eq`, `gt`, `like` (the same methods as `u.email`), and a vector field reached via `u("specs.featureVector")` has `cosineDistance`. The trait resolution is the same: the leaf field's `codecId` determines which traits apply.
+Trait-gating is not limited to direct column access. The dot-path field accessor ([ADR 180](ADR%20180%20-%20Dot-path%20field%20accessor.md)) navigates into value objects and returns an `Expression` at the leaf. That expression carries the same trait-gated operators as a direct column — a text field reached via `u("homeAddress.city")` has `eq`, `gt`, `like` (the same methods as `u.email`), and a vector field reached via `u("specs.featureVector")` has `cosineDistance`. The trait resolution is the same: the leaf field's `codecId` determines which traits apply. This holds for the codecs of MongoDB, too.
 
 ### Non-goals
 
 - Custom user-defined traits (trait vocabulary is fixed in framework)
 - Trait-based gating in the migration planner
-- Traits for non-SQL (document) codecs
 - Automatic trait inference from native types (traits are explicit)
 
 ## Alternatives considered

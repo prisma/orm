@@ -50,7 +50,7 @@ A relation, a foreign key or a field that holds a value object refers to its tar
 
 Entries in `domain` can refer to `storage`, but not the reverse.[^POS-85625] So a migration can work with `storage` alone.[^POS-85625]
 
-[^POS-85625]: **POS-85625.** Entries in `domain` may refer to `storage`, but never the reverse. *Applies to:* Every contract, so that a migration can work with `storage` alone.
+[^POS-85625]: **POS-85625.** Entries in `domain` may refer to `storage`, but never the reverse. *Applies to:* Every contract, so that a migration can work with `storage` alone. *Why:* [Enums and structured data](../types-and-values/enums-and-structured-data.md#the-contract-has-an-enums-names-and-values-in-domain-and-only-its-values-in-storage)
 
 To understand an entry, nobody has to look for a setting elsewhere in the file.[^POS-33249] The team can state in TypeScript, for example, that no relation gets a foreign key in the database. In `contract.json`, there is no such setting: the foreign keys simply aren't there. There is one exception.[^POS-33249] The *control policy* of a table, or of another object in the database, says whether Prisma ORM may change it, and how strictly `db verify` checks it ([Migrations](../migrations.md)). What states none has the one in `defaultControlPolicy`.[^POS-33249] If this is `external`, which means that somebody else changes the database, it applies to everything, whatever the single table says.[^POS-33249]
 
@@ -68,7 +68,7 @@ A field has one of three types.[^POS-20053] A *scalar* is a single value, such a
 
 A value object can contain others, and also itself, as an item of a menu contains further items.[^POS-81312] Its fields can't have other names in the database than in the source.[^POS-43611] On SQL, a value object needs a column that can hold JSON.[^POS-31702] If the target has none, emitting fails.[^POS-31702]
 
-[^POS-81312]: **POS-81312.** A value object may contain other value objects, and also itself. *Applies to:* Every value object.
+[^POS-81312]: **POS-81312.** A value object may contain other value objects, and also itself. *Applies to:* Every value object. *Why:* [Enums and structured data](../types-and-values/enums-and-structured-data.md#on-postgresql-a-value-object-is-a-jsonb-column-with-a-check-constraint)
 [^POS-43611]: **POS-43611.** The fields of a value object must have the same names in the database as in the source. *Applies to:* Every value object.
 [^POS-31702]: **POS-31702.** Emitting must fail if the contract has a value object and the target has no column that can hold JSON. *Applies to:* Every contract for a SQL database.
 
@@ -102,7 +102,7 @@ Another name for a single table or column is written with `@@map` or `@map`.[^PO
 
 A column type can get a short name in the source, an *alias*. The alias isn't in `contract.json`: each column has the type itself.[^POS-18404]
 
-[^POS-18404]: **POS-18404.** An alias for a column type must not appear in `contract.json`: each column has the type itself. *Applies to:* Every alias, also one from a `types` block of a Prisma schema. *Why:* [Prisma Schema Language](prisma-schema-language.md#a-column-type-can-have-arguments-and-an-alias)
+[^POS-18404]: **POS-18404.** An alias for a column type must not appear in `contract.json`: each column has the type itself. *Applies to:* Every alias, also one from a `types` block of a Prisma schema. *Why:* [Prisma Schema Language](prisma-schema-language.md#a-column-type-can-have-arguments-and-an-alias), [Generated values](../types-and-values/generated-values.md#each-kind-of-generated-id-has-a-type-alias-such-as-ulid)
 
 If the source is the schema of a Prisma 7 project, fields and models can be marked there with `@ignore` and `@@ignore`. The contract then has columns that belong to no field, and tables without a model. They stand only in `storage`.[^POS-72899] So migrations create and check them, but the ORM client neither returns them nor writes to them ([ADR 267](../../../architecture%20docs/adrs/ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md)).[^POS-72899] The languages of Prisma 8 have no way to write this.
 
@@ -220,7 +220,7 @@ A capability of the database begins with `db.`, and one of the connection with `
 [^POS-26265]: **POS-26265.** The key of a capability must begin with `db.` if the database has to provide it, and with `conn.` if the connection has to. *Applies to:* Every capability that Prisma ORM publishes. A contract may contain a key with another beginning, and nothing checks it. *Why:* [Databases](../databases.md#the-contract-lists-the-capabilities-that-the-application-requires-such-as-returning), [Capabilities](../databases/capabilities.md#the-commands-refuse-a-database-that-lacks-a-capability-and-the-client-warns-about-its-connection)
 [^POS-48846]: **POS-48846.** The list of capabilities in `contract.json` must be sorted and name each capability once. *Applies to:* Every contract.
 [^POS-62686]: **POS-62686.** `contract.json` must contain the single keys of the capabilities, and no version of a database. *Applies to:* Every contract. A supplied list such as `postgres18` is written out as its keys. *Why:* [Capabilities](../databases/capabilities.md#the-contracts-author-lists-the-required-capabilities-usually-with-a-supplied-list-such-as-postgres18)
-[^POS-58086]: **POS-58086.** Neither an adapter nor an extension may declare capabilities. *Applies to:* Every adapter and every extension. What an extension brings is there as soon as the team has added it. *Why:* [Data contract](../data-contract.md#targets-and-extensions-can-add-column-types-and-database-objects-to-the-contract), [Capabilities](../databases/capabilities.md#the-target-descriptor-declares-the-capabilities-of-a-database-and-the-driver-those-of-a-connection)
+[^POS-58086]: **POS-58086.** Neither an adapter nor an extension may declare capabilities. *Applies to:* Every adapter and every extension. What an extension brings is there as soon as the team has added it. *Why:* [Data contract](../data-contract.md#targets-and-extensions-can-add-column-types-and-database-objects-to-the-contract), [Capabilities](../databases/capabilities.md#the-target-descriptor-declares-the-capabilities-of-a-database-and-the-driver-those-of-a-connection), [Extensions](../extensions.md#an-extension-cant-replace-an-existing-type-or-function)
 
 The team can leave out a capability that it doesn't want to use.[^POS-26767] It then writes the others one by one, instead of including `+postgres18`. Without `db.jsonAgg`, for example, the ORM client loads the orders of customers with a query of its own, and no longer in one query together with the customers.[^POS-85905]
 

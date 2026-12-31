@@ -45,33 +45,41 @@ Configured via the `contract:` property in `prisma.config.ts`.
 
 ### Extension
 
-In the wide sense, every part of Prisma 8 that is built on its public interface: the support for each database, the ORM client and the query builders are extensions, too ([Purpose](purpose.md#what-this-project-is)). Usually, and everywhere below, the word has a narrower sense: a component, installed from an npm package, that adds features to Prisma 8 — new data types, database-specific operations, or custom behavior. For example, the pgvector extension adds vector search support. Extensions integrate across the full stack: they can extend the contract language, contribute types and operations, and provide runtime behavior. They declare no [capabilities](#capability).
+In the wide sense, every part of Prisma 8 that is built on its public interface: the support for each database, the ORM client and the query builders are extensions, too ([Purpose](purpose.md#what-this-project-is)). Usually, and everywhere below, the word has a narrower sense: a component that adds features to Prisma 8 — new data types, database-specific operations, or custom behavior. It is usually installed from an npm package, and a team can also keep one in its own repository. For example, the pgvector extension adds vector search support. Extensions integrate across the full stack: they can extend the contract language, contribute types and operations, and provide runtime behavior. They declare no [capabilities](#capability).
 
 Most packages hold one extension; `@prisma/orm-postgres-contrib` holds one for each trusted PostgreSQL contrib module it supports, under its own entrypoints. A Prisma extension does not declare the PostgreSQL extension its types need. The application declares it in its own contract, for example `extension citext {}`, so the planner creates it in the schema the application chooses and `db sign` checks a database has it there.
 
 Configured via the `extensions` array in `prisma.config.ts`; emitted into the contract under the top-level `extensions` key. Concept-level type names (`ExtensionPackRef`, `ControlExtensionDescriptor`) keep the "pack" vocabulary.
 
+### Library integration
+
+A package that lets a library, such as Better Auth, store its data through the application's client. It is no [extension](#extension), because it adds nothing to Prisma ORM. The library's tables are described by models in the application's contract. See [Library integrations](subjects/extensions/connecting-another-library.md).
+
+### Client
+
+The object with which an application runs its queries, usually called `db`. A function of the package for the database, such as `postgres()`, creates it from the contract. Older documents and the code also call a package that runs queries for the user a client, as in "client activity". The *serverless client*, which `postgresServerless()` creates, holds no database connection itself: each request opens a connection with its `connect`, and that connection has everything a client has except `connect`. See [Creating and closing a client](subjects/runtime-and-middleware/client.md).
+
 ### Middleware
 
-An object of hooks that the runtime calls for every activity: lifecycle events, which observe each activity, and interceptors, which can change or stop a statement while the runtime runs it. Middleware can inspect statements, enforce limits, collect metrics, or block unsafe operations — without changing how queries are built. Example: the cache middleware.
+An object of hooks that the runtime calls while it runs queries: lifecycle events, which observe every activity, and interceptors, with which it can change a statement, stop it, or answer it, or a whole call of the ORM client, in place of the database. Middleware can inspect statements, enforce limits, collect metrics, or block unsafe operations — without changing how queries are built. Example: the cache middleware, the only one that Prisma ORM brings.
 
-At the framework level, middleware is defined by the `RuntimeMiddleware` interface in `@internal/framework-components`. A middleware can be family-agnostic (runs in any runtime) or scoped to a specific family (`familyId: 'sql'`) and/or target (`targetId: 'postgres'`). Family-specific interfaces (`SqlMiddleware`, `MongoMiddleware`) narrow the plan and context types.
+At the framework level, middleware is defined by the `RuntimeMiddleware` interface in `@internal/framework-components`. A middleware can be family-agnostic (runs in any runtime), scoped to a family (`familyId: 'sql'`), or scoped to a target, for which it names both (`familyId: 'sql'` and `targetId: 'postgres'`). Family-specific interfaces (`SqlMiddleware`, `MongoMiddleware`) narrow the plan and context types.
 
 ### Activity
 
-One act the runtime's middleware observes: a statement sent to the database (`kind: 'statement'`), a transaction from `transaction()` to its `commit()` or `rollback()` (`kind: 'transaction'`), or an act that a client starts itself, such as a call of the ORM (`kind: 'orm-call'`; the kind of a client always contains a hyphen). An activity has an `id`, a `kind`, the `annotations` the user put on it, and may have a parent: a statement sent on an open transaction is that transaction's child, and what an ORM call does is beneath that call: its statements, or the transaction in which they run. Every hook of one activity receives the same context, with `ctx.state(key)` for per-activity state. See ADR 271.
+One act the runtime's middleware observes: a statement sent to the database (`kind: 'statement'`), a transaction from `transaction()` to its `commit()` or `rollback()` (`kind: 'transaction'`), or an act that a package reports which runs queries for the user, such as a call of the ORM client on a SQL database (`kind: 'orm-call'`; a kind that a package has defined always contains a hyphen). An activity has an `id`, a `kind`, the `annotations` the user put on it, and may have a parent: a statement sent on an open transaction is that transaction's child, and what an ORM call does is beneath that call: its statements, or the transaction in which they run. A savepoint is a transaction beneath another activity, for which `ctx.inTransaction()` is true. Every hook of one activity receives the same context, with `ctx.state(key)` for per-activity state. See ADR 271.
 
 ### Lifecycle event
 
-One of the three hooks every activity has: `activityStarted` when the act begins, `activityEnded` when it ends (`succeeded`, `failed` or `stopped`), and `activityFinalized` when its effects are final. Lifecycle events observe: they cannot replace an activity's result, but an error thrown from `activityStarted` or `activityEnded` fails the activity.
+One of the three hooks every activity has: `activityStarted` when the act begins, `activityEnded` when it ends (`succeeded`, `failed` or `stopped`), and `activityFinalized` when its effects are final. Lifecycle events observe: they cannot replace an activity's result. An error thrown from `activityStarted` fails the activity. One thrown from `activityEnded` reaches the caller if the activity has succeeded, or if the application has stopped reading its rows. It is only logged if the activity has failed, or if it is a transaction that was rolled back because its function has thrown. One thrown from `activityFinalized` is always only logged.
 
 ### Interceptor
 
-A hook that can change or stop a statement while the runtime runs it: `beforeCompile` (SQL only) rewrites the query tree, `beforeEncode` can block the statement or change its parameter values, `intercept.onQuery` and `intercept.onExecute` can supply its result instead of running it, and `onRow` sees each row the driver returns.
+A hook that can change or stop a statement while the runtime runs it: `beforeCompile` (SQL only) rewrites the query tree, `beforeEncode` can block the statement or change its parameter values, `intercept.onQuery` and `intercept.onExecute` can supply its result instead of running it, and `onRow` sees each row the driver returns. `intercept.onActivity` can supply the result of a whole activity of a package, such as a call of the ORM client. A transaction has no interceptor.
 
 ### Finalized
 
-An activity is finalized when its effects are final, and `activityFinalized` reports the outcome: `committed`, `rolled-back`, or `unknown` when the runtime cannot tell whether the writes landed. A statement with no enclosing transaction is finalized right after it ends; one inside a transaction is finalized when the transaction ends, with the transaction's outcome.
+An activity is finalized when its effects are final, and `activityFinalized` reports the outcome: `committed`, `rolled-back`, or `unknown` when the runtime cannot tell whether the writes landed. A statement with no enclosing transaction is finalized right after it ends; one inside a transaction is finalized when the transaction ends, with its outcome, or when a savepoint around it is rolled back, as `rolled-back`. A statement whose rows are still being read at that moment is finalized when the reading ends.
 
 ### Plan
 
@@ -95,7 +103,7 @@ The part of a [target](#target) that describes the database: its types, the kind
 
 ### Target package
 
-The npm package that provides a target, such as `@prisma/orm-target-postgres`. It is one of the platform packages. An application does not import from it; it lists it so that it holds one copy ([ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)).
+The npm package that provides a target, such as `@prisma/orm-target-postgres`. It is one of the platform packages. An application lists it so that it holds one copy, and normally imports from the [facade](#facade) and not from it ([ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)).
 
 ### Facade
 
@@ -107,7 +115,7 @@ An application's `package.json` lists the facade and, beside it, the [platform p
 
 ### Platform package
 
-One of the packages extension authors build against: `@prisma/orm-framework`, `@prisma/orm-toolchain`, `@prisma/orm-family-*` and `@prisma/orm-target-*`. An application lists the ones its facade names as peer dependencies, so it holds one copy of each (a monorepo whose applications are on different Prisma versions can still get two; see [ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md#consequences)), but application code imports from the facade and the extensions, not from a platform package.
+One of the packages extension authors build against: `@prisma/orm-framework`, `@prisma/orm-toolchain`, `@prisma/orm-family-*` and `@prisma/orm-target-*`. An application lists the ones its facade names as peer dependencies, so it holds one copy of each (a monorepo whose applications are on different Prisma versions can still get two; see [ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md#consequences)), but application code normally imports from the facade and the extensions. It imports from a platform package only for a setting in `prisma.config.ts` that the facade doesn't offer, in code that does the work of an extension, or if it replaces a part, such as the adapter ([Packages and layering](subjects/packages-and-layering.md#an-application-imports-prisma-orm-from-one-package-for-its-database-such-as-prismaorm-postgres)).
 
 ### Maturity level
 
@@ -237,15 +245,27 @@ See [Runtime & Middleware Framework](../architecture%20docs/subsystems/4.%20Runt
 
 ### Plane
 
-One of three isolation zones that split the system by lifecycle phase. Each plane has its own packages, types, and import boundaries — code in one plane must not import executable code from another plane.
+One of three isolation zones that split the system by lifecycle phase. Code in the control plane and code in the execution plane never import from each other, and code in the shared plane imports from neither. Some packages belong to both the control and the execution plane, such as an adapter, which has a separate entry point for each of the two. See [Packages and layering](subjects/packages-and-layering.md#the-control-plane-and-the-execution-plane-never-import-from-each-other).
 
 | Plane | Phase | Concern |
 | --- | --- | --- |
 | **Control plane** | Build / migration time | Authoring contracts, emitting artifacts, planning and running migrations, verifying database state |
 | **Execution plane** | Runtime | Validating contracts, building and executing query plans, ORM, middleware |
-| **Shared plane** | Both | Type-only code and validators safe for either plane (contract IR types, codec types, operation types) |
+| **Shared plane** | Both | What both others need, such as the types of a contract and the code that validates one |
 
 The control plane produces artifacts (contract JSON, `.d.ts`, migrations); the execution plane consumes them. Both planes share types from the shared plane but never import across the control/execution boundary.
+
+### Control client
+
+The object with which a TypeScript program does the work of the commands on a database, such as updating, migrating or verifying it. The program creates it with `createControlClient`, and passes the packages for its database and the contract. It isn't the [client](#client), with which an application runs its queries. See [Command line](subjects/command-line.md#a-typescript-program-can-call-the-functions-behind-the-commands).
+
+### Error code
+
+The name by which programs recognize an error, such as `MIGRATION.HASH_MISMATCH`. It consists of a namespace, which says in which kind of work something went wrong, and a name. In what is Generally Available, it stays the same within a major version. See [Errors](subjects/errors.md#programs-compare-an-errors-code-and-never-its-text).
+
+### Finding
+
+A problem that a command was asked to look for and has found, such as a column that `db verify` misses in a database. It is a part of the command's result and no error, and has the same fields as one. In JSON, findings stand in the list `diagnostics`. See [Errors](subjects/errors.md#db-verify-reports-a-difference-as-a-finding-and-not-as-an-error).
 
 ### Descriptor
 
@@ -292,7 +312,35 @@ A [mixin](#mixin) that a contract source provides, not one the schema declares. 
 
 ### Codec
 
-Handles the translation between JavaScript values and database values. When you read a timestamp from the database, a codec converts it to a JavaScript `Date`; when you write it back, the codec converts it the other way. Extensions provide codecs for specialized types like vectors or geometries.
+Handles the translation between JavaScript values and database values. When you read a timestamp from the database, a codec converts it to a JavaScript `Date`; when you write it back, the codec converts it the other way. Extensions provide codecs for specialized types like vectors or geometries. A codec belongs to one [data type](#data-type), which can have several: they differ in the value that the application gets. A codec also declares, by its [traits](#trait), which operators queries offer. It reads what the driver passes on. On SQL databases, it never relies on what the driver's library makes of a value.
+
+### Data type
+
+The type of a value that Prisma ORM stores or passes to the database. Most are types of the database itself, such as `pg/numeric`. A data type owns its name in the database, its parameters, its values with their form in the contract, and its [casts](#cast). It belongs to the target or the extension that brings it. The one exception is `sql/expression`, which belongs to the SQL family. See [Types and values](subjects/types-and-values.md).
+
+### Cast
+
+A conversion that a [data type](#data-type) declares for values of another type which it takes. It is applied to values that are written in a contract source, such as a default, and not to those of queries. A cast that the [adapter](#adapter) writes into SQL is something else.
+
+### Tag
+
+The word before a text in backticks or quotes that names the [data type](#data-type) of the text in a Prisma schema, as in `` date`2027-03-14` ``. The tag `sql` stands before raw SQL, such as an expression that the database computes.
+
+### Trait
+
+Something that can be done with the values of a [codec](#codec), such as comparing or ordering them. Queries offer an operator that needs a trait only for a codec that declares it. There are five: `equality`, `order`, `boolean`, `numeric` and `textual`.
+
+### Enum
+
+A list of the values that a field may have, each with a name for the application. It is no type of its own, but restricts a column of an ordinary type. What enforces it depends on the database, on PostgreSQL a check constraint. The *value set* is the list of its stored values in the section `storage`, to which columns refer. A *native enum* is a type of PostgreSQL's own. See [Enums and structured data](subjects/types-and-values/enums-and-structured-data.md).
+
+### Generator
+
+The part of the client that makes a value which a write leaves out. The model names a function, such as `uuid(7)`, and the contract names the generator that it stands for, here `uuidv7`. See [Generated values](subjects/types-and-values/generated-values.md).
+
+### Raw column
+
+A column of a type that no target and no extension of the application knows, written with `Raw` and the name that the database prints for the type. Prisma ORM creates and verifies it, and passes its values through.
 
 ### Convenience type
 
@@ -441,7 +489,7 @@ The CLI distinguishes contract-grammar input where a migration is expected (or v
 
 ### `db verify`
 
-A read-only live-database operation that verifies the database satisfies the contract. Shape: `db verify [--schema-only|--signature-only|--strict]`. Returns ok / not-ok with a structured envelope. Does not mutate.
+A read-only live-database operation that verifies the database satisfies the contract. Shape: `db verify [--schema-only|--signature-only|--strict]`. It reports what it has found as `outcome`: `match`, `signature-mismatch` or `schema-drift`. A difference is a [finding](#finding), and the command then exits with `4`. In JSON, `ok` is `false` only if it couldn't do its work, for example because it can't reach the database. Does not mutate.
 
 ### `migration check`
 

@@ -98,7 +98,7 @@ AST/IR nodes are a different shape from the services of the previous section: th
 
 ### When to use which pattern
 
-[Structures that recur in the code](../design/subjects/packages-and-layering.md#structures-that-recur-in-the-code) says of each structure when to use it, when not, and what to take care of. The heuristic: ask whether the type *is* a polymorphic data tree (AST/IR) or whether it *holds* one (a service). AST/IR uses the class hierarchy and exports its concrete classes; services hide their classes and export interface + factory.
+[Structures that recur in the code](../design/subjects/packages-and-layering/recurring-structures.md) says of each structure when to use it, when not, and what to take care of. The heuristic: ask whether the type *is* a polymorphic data tree (AST/IR) or whether it *holds* one (a service). AST/IR uses the class hierarchy and exports its concrete classes; services hide their classes and export interface + factory.
 
 ### `kind` discriminator strategy
 
@@ -229,7 +229,7 @@ This is related to the "Type Preservation in Generics" pattern below, which cove
 
 ## Registries That Packages Extend
 
-A package closer to the core declares an interface, and others add entries to it by module augmentation, so that the types they contribute reach a generic computation without the application naming them. When to use this and when not is in [Packages and layering](../design/subjects/packages-and-layering.md#types-that-a-package-contributes-a-registry-that-packages-extend). [ADR 272](../architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md) has a complete example.
+A package closer to the core declares an interface, and others add entries to it by module augmentation, so that the types they contribute reach a generic computation without the application naming them. When to use this and when not is in [Structures that recur in the code](../design/subjects/packages-and-layering/recurring-structures.md#extensions-add-their-types-to-prisma-orm-by-declaration-merging). [ADR 272](../architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md) has a complete example.
 
 - **The registry has a module of its own,** so that the module which a contributor augments is named for it.
 - **It has one optional member of type `never`.** The lint turns an empty interface into a type alias, and a type alias can't be merged. Whoever reads the registry leaves this member out.

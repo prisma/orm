@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "A library integration uses only published entrypoints, and its models live in the application's contract"
-description: "A package that connects an outside library, such as `@prisma/orm-better-auth`, imports only packages that Prisma publishes, as exact peer dependencies. The library's tables are models in the application's own contract, not in a contract space. The package reports missing models, and adds them to the Prisma schema only when the developer asks. It never changes the database's tables."
+description: "A package that connects an outside library, such as `@prisma/orm-better-auth`, imports only packages that Prisma publishes, as peer dependencies. The library's tables are models in the application's own contract, not in a contract space. The package reports missing models, and adds them to the Prisma schema only when the developer asks. It never changes the database's tables."
 x-belongs-to: "/design/subjects/extensions.md"
 x-concerns:
   - "/design/subjects/packages-and-layering.md"
@@ -93,7 +93,7 @@ The integration declares the Prisma packages it uses as peer dependencies; the B
 
 One copy matters, because an integration builds values with functions from the family package, such as query filters from `@prisma/orm-family-sql`, and hands them to the client. Because they are peers, the package manager reports a version mismatch at install time. If they were regular dependencies, it would silently install a second copy of those functions beside the client's.
 
-`@prisma/orm-toolchain` is Prisma's tooling. An integration needs it only to find the contract's source files through the project's `prisma.config.ts`, and loads it only when the developer asks it to add models. An application that serves requests through the integration never loads Prisma's tooling. It is an exact peer like the others, because the config loader must read the project's config as the same version of Prisma's own commands reads it.
+`@prisma/orm-toolchain` is Prisma's tooling. An integration needs it only to find the contract's source files through the project's `prisma.config.ts`, and loads it only when the developer asks it to add models. An application that serves requests through the integration never loads Prisma's tooling. It is a peer like the others, so the config loader that reads the project's config is the application's own copy. [ADR 330](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package%27s%20version%20and%20an%20API%27s%20name.md#which-versions-of-each-other-our-packages-accept) decides which versions the integration accepts.
 
 ### How the rule is kept
 
