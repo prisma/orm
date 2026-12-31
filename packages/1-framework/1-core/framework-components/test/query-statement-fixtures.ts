@@ -1,10 +1,9 @@
-import type { QueueSkippableRowSource } from '../src/execution/row-source';
+import { queryStatement } from '../src/execution/query-statement';
 import type {
   ActivityContext,
   ParamRefMutator,
   RuntimeMiddleware,
 } from '../src/execution/runtime-middleware';
-import { StatementRows } from '../src/execution/statement-rows';
 import { contextFields, exec, type MockExec } from './statement-fixtures';
 
 export type Row = { readonly id: number };
@@ -12,7 +11,7 @@ export type Row = { readonly id: number };
 export const done = { done: true, value: undefined } as const;
 export const consumedError = { code: 'RUNTIME.ITERATOR_CONSUMED' };
 
-export interface StatementRowsOptions {
+export interface StatementOptions {
   readonly ids?: readonly number[];
   readonly closeError?: Error;
   /** What the driver fails with after its rows. */
@@ -21,12 +20,12 @@ export interface StatementRowsOptions {
   readonly suppliedByMiddleware?: boolean;
 }
 
-export function statementRows({
+export function statement({
   ids = [1, 2, 3],
   closeError,
   driverError,
   suppliedByMiddleware,
-}: StatementRowsOptions = {}) {
+}: StatementOptions = {}) {
   const trace: string[] = [];
   const middleware: RuntimeMiddleware<MockExec> = {
     name: 'trace',
@@ -59,7 +58,7 @@ export function statementRows({
       }),
     };
   };
-  const rows = new StatementRows<MockExec, ParamRefMutator, ActivityContext, Row>({
+  const result = queryStatement<MockExec, ParamRefMutator, ActivityContext, Row>({
     begin: () => {
       trace.push('begin');
       return {
@@ -72,6 +71,6 @@ export function statementRows({
     open: (run) => run.openRows(exec, driver, (row) => ({ id: Number(row['id']) })),
     ended: (outcome) => trace.push(`rows ${outcome}`),
     closed: () => trace.push('done'),
-  }) satisfies QueueSkippableRowSource<Row>;
-  return { rows, trace };
+  });
+  return { result, trace };
 }

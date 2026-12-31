@@ -2,23 +2,22 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
-import { RowSource } from '../src/execution/row-source';
-import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
+import { queryStatement } from '../src/execution/query-statement';
 import type {
   ActivityContext,
   ParamRefMutator,
   RuntimeMiddleware,
 } from '../src/execution/runtime-middleware';
-import { StatementRows } from '../src/execution/statement-rows';
-import { consumedError, done, type Row, statementRows } from './row-source-fixtures';
+import { firstRead } from './first-read-rows-fixtures';
+import { consumedError, done, type Row, statement } from './query-statement-fixtures';
 import { collect, contextFields, exec, type MockExec } from './statement-fixtures';
 
 describe('an awaited result', () => {
-  it('takes every row of a row source at once and never calls next()', async () => {
-    const { rows } = statementRows();
-    rows.next = () => Promise.reject(new Error('next() was called'));
+  it('takes every row of a statement in one turn when all are there', async () => {
+    const { result, trace } = statement({ suppliedByMiddleware: true });
 
-    expect(await new AsyncIterableResult(rows)).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
+    expect(await result).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
+    expect(trace.at(-1)).toBe('done');
   });
 
   it('reads a generator with a method named `all` row by row', async () => {
@@ -27,58 +26,36 @@ describe('an awaited result', () => {
     }
     const generator = Object.assign(rows(), { all: () => Promise.reject(new Error('all()')) });
 
-    expect(await new AsyncIterableResult(generator)).toEqual([1]);
+    expect(await AsyncIterableResult.fromGenerator(generator)).toEqual([1]);
   });
 });
 
-describe('StatementRows', () => {
+/** The iterator of a loop, which has every method of a generator. */
+const iteratorOf = <Row>(result: AsyncIterableResult<Row>) =>
+  result[Symbol.asyncIterator]() as AsyncGenerator<Row, void, unknown>;
+
+describe('queryStatement', () => {
   it('begins on the first read and ends once', async () => {
-    const { rows, trace } = statementRows({ ids: [1] });
+    const { result, trace } = statement({ ids: [1] });
     expect(trace).toEqual([]);
 
+    const rows = iteratorOf(result);
     await collect(rows);
     await rows.return();
 
     expect(trace).toEqual(['begin', 'onRow 1', 'rows succeeded', 'ended succeeded 1', 'done']);
   });
 
-  it('refuses to be taken whole twice, or after a loop began, and sends nothing', async () => {
-    const whole = statementRows({ ids: [1] });
-    await whole.rows[RowSource]((row) => row);
-    await expect(whole.rows[RowSource]((row) => row)).rejects.toMatchObject(consumedError);
-    await expect(whole.rows.next()).rejects.toMatchObject(consumedError);
-
-    const looped = statementRows({ ids: [1] });
-    await looped.rows.next();
-    await expect(looped.rows[RowSource]((row) => row)).rejects.toMatchObject(consumedError);
-
-    const begun = [...whole.trace, ...looped.trace].filter((event) => event === 'begin');
-    expect(begun).toHaveLength(2);
-  });
-
   it.each([
     ['ended', undefined],
     ['failed', new Error('driver failed')],
   ])('does not close driver rows that %s by themselves', async (_case, driverError) => {
-    const { rows, trace } = statementRows({ ids: [1], ...(driverError ? { driverError } : {}) });
+    const { result, trace } = statement({ ids: [1], ...(driverError ? { driverError } : {}) });
 
-    await collect(rows).catch(() => undefined);
+    await collect(result).catch(() => undefined);
 
     expect(trace).toContain(driverError ? 'ended failed 1' : 'ended succeeded 1');
     expect(trace).not.toContain('closed');
-  });
-
-  it('sends its statement once when its first row is also asked for by hand', async () => {
-    const { rows, trace } = statementRows();
-
-    const byHand = rows.next();
-    const byResult = mapRows(new AsyncIterableResult(rows), (row) => row)
-      [Symbol.asyncIterator]()
-      .next();
-
-    await expect(byResult).rejects.toMatchObject(consumedError);
-    expect(await byHand).toEqual({ done: false, value: { id: 1 } });
-    expect(trace.filter((event) => event === 'begin')).toHaveLength(1);
   });
 
   it.each([
@@ -87,7 +64,7 @@ describe('StatementRows', () => {
   ])('starts no activity when begin throws, and still calls closed%s', async (_n, closedError) => {
     const refused = new Error('refused');
     const trace: string[] = [];
-    const rows = new StatementRows<MockExec, ParamRefMutator, ActivityContext, Row>({
+    const result = queryStatement<MockExec, ParamRefMutator, ActivityContext, Row>({
       begin: () => {
         throw refused;
       },
@@ -99,6 +76,7 @@ describe('StatementRows', () => {
       },
     });
 
+    const rows = iteratorOf(result);
     await expect(rows.next()).rejects.toBe(refused);
     expect(await rows.next()).toEqual(done);
     expect(trace).toEqual(['closed']);
@@ -107,7 +85,8 @@ describe('StatementRows', () => {
   it.each([false, true])(
     'settles overlapping reads in the order they were made (rows suppliedByMiddleware: %s)',
     async (suppliedByMiddleware) => {
-      const { rows } = statementRows({ ids: [1, 2], suppliedByMiddleware });
+      const { result } = statement({ ids: [1, 2], suppliedByMiddleware });
+      const rows = iteratorOf(result);
       const settled: unknown[] = [];
 
       await Promise.all(
@@ -128,13 +107,10 @@ describe('StatementRows', () => {
   it.each([false, true])(
     'settles a failed read before those made after it (rows suppliedByMiddleware: %s)',
     async (suppliedByMiddleware) => {
-      const mapped = mapRows(
-        new AsyncIterableResult(statementRows({ ids: [1, 2], suppliedByMiddleware }).rows),
-        ({ id }) => {
-          if (id === 2) throw new Error('mapping failed');
-          return id;
-        },
-      );
+      const mapped = mapRows(statement({ ids: [1, 2], suppliedByMiddleware }).result, ({ id }) => {
+        if (id === 2) throw new Error('mapping failed');
+        return id;
+      });
       const iterator = mapped[Symbol.asyncIterator]();
       const settled: unknown[] = [];
 
@@ -154,63 +130,34 @@ describe('StatementRows', () => {
   it('sends the statement once when starting it asks for the next row', async () => {
     const trace: string[] = [];
     let nested: Promise<IteratorResult<Row, void>> | undefined;
-    const rows = new StatementRows<MockExec, ParamRefMutator, ActivityContext, Row>({
-      begin: () => {
-        trace.push('begin');
-        nested ??= rows.next();
-        return { middleware: [], plan: exec, context: contextFields(), parent: undefined };
-      },
-      open: (run) => {
-        trace.push('open');
-        return run.openRows(
-          exec,
-          () => [{ id: 1 }, { id: 2 }],
-          (row) => ({ id: Number(row['id']) }),
-        );
-      },
-    });
+    const rows: AsyncGenerator<Row, void, unknown> = iteratorOf(
+      queryStatement<MockExec, ParamRefMutator, ActivityContext, Row>({
+        begin: () => {
+          trace.push('begin');
+          nested ??= rows.next();
+          return { middleware: [], plan: exec, context: contextFields(), parent: undefined };
+        },
+        open: (run) => {
+          trace.push('open');
+          return run.openRows(
+            exec,
+            () => [{ id: 1 }, { id: 2 }],
+            (row) => ({ id: Number(row['id']) }),
+          );
+        },
+      }),
+    );
 
     expect(await rows.next()).toEqual({ done: false, value: { id: 1 } });
     expect(await nested).toEqual({ done: false, value: { id: 2 } });
     expect(trace).toEqual(['begin', 'open']);
   });
 
-  it.each(['return', 'throw'] as const)(
-    'lets a reading of every row finish before %s()',
-    async (stop) => {
-      const { rows, trace } = statementRows({ ids: [1, 2] });
-      const failure = new Error('caller');
-
-      const reading = rows[RowSource](({ id }) => id);
-      const stopping = rows[stop](failure).then(
-        (result) => {
-          trace.push('stopped');
-          return result;
-        },
-        (error: unknown) => {
-          trace.push('stopped');
-          return error;
-        },
-      );
-
-      expect(await reading).toEqual([1, 2]);
-      expect(await stopping).toEqual(stop === 'return' ? done : failure);
-      expect(trace).toEqual([
-        'begin',
-        'onRow 1',
-        'onRow 2',
-        'rows succeeded',
-        'ended succeeded 2',
-        'done',
-        'stopped',
-      ]);
-    },
-  );
-
   it('answers many overlapping reads of rows that are already there', async () => {
     const ids = Array.from({ length: 20_000 }, (_, index) => index);
-    const { rows } = statementRows({ ids, suppliedByMiddleware: true });
+    const { result } = statement({ ids, suppliedByMiddleware: true });
 
+    const rows = iteratorOf(result);
     const results = await Promise.all(ids.map(() => rows.next()));
 
     expect(results.map((result) => result.value?.id)).toEqual(ids);
@@ -233,13 +180,13 @@ describe('a loop over a result made from others', () => {
   }
 
   it('gets a row in as many turns as over one result', async () => {
-    const one = () => rowsOnFirstRead(() => [1, 2, 3]);
+    const one = () => firstRead(() => [1, 2, 3]);
     let many = one();
     for (let layer = 0; layer < 3; layer++) {
       const inner = many;
-      const checked = rowsOnFirstRead(() => inner, { assertCanRead: () => undefined });
+      const checked = firstRead(() => inner, { assertCanRead: () => undefined });
       const mapped = mapRows(checked, (value) => value + 1);
-      many = rowsOnFirstRead(() => mapped, { open: async () => undefined });
+      many = firstRead(() => mapped, { open: async () => undefined });
     }
 
     expect(await turnsPerRow(many)).toBe(await turnsPerRow(one()));
@@ -272,7 +219,7 @@ describe('the answer of a driver', () => {
         if (result.kind === 'statement' && result.returns === 'rows') rowCount = result.rowCount;
       },
     };
-    const rows = new StatementRows<MockExec, ParamRefMutator, ActivityContext, unknown>({
+    const result = queryStatement<MockExec, ParamRefMutator, ActivityContext, unknown>({
       begin: () => ({
         middleware: [middleware],
         plan: exec,
@@ -290,7 +237,7 @@ describe('the answer of a driver', () => {
           },
         ),
     });
-    return { rows: await new AsyncIterableResult(rows), made, rowCount };
+    return { rows: await result, made, rowCount };
   }
 
   it.each(answers)('may be %s', async (_name, runDriver) => {
@@ -348,7 +295,7 @@ describe('a result that was read and is kept', () => {
     const begin = () => {
       const context = contextFields();
       const held = new WeakRef(context);
-      const rows = new StatementRows<MockExec, ParamRefMutator, ActivityContext, Row>({
+      const result = queryStatement<MockExec, ParamRefMutator, ActivityContext, Row>({
         begin: () => ({ middleware: [], plan: exec, context, parent: undefined }),
         open: (run) =>
           run.openRows(
@@ -358,7 +305,7 @@ describe('a result that was read and is kept', () => {
           ),
         closed: () => context.now(),
       });
-      return { result: new AsyncIterableResult(rows), held };
+      return { result, held };
     };
     const { result, held } = begin();
     await read(result);
@@ -390,7 +337,7 @@ describe('an iterator that leaves done out of its results', () => {
   ])('gives its rows when it answers with %s', async (_name, answer) => {
     const mapped = () =>
       mapRows(
-        rowsOnFirstRead(() => rowsOf(answer(steps()))),
+        firstRead(() => rowsOf(answer(steps()))),
         (value) => value,
       );
 
@@ -416,8 +363,8 @@ describe('mapRows', () => {
 
   describe.each(readers)('%s', (_name, read) => {
     it('passes each row through every map, in order', async () => {
-      const { rows } = statementRows({ ids: [1, 2] });
-      const doubled = mapRows(new AsyncIterableResult(rows), ({ id }) => id * 2);
+      const { result } = statement({ ids: [1, 2] });
+      const doubled = mapRows(result, ({ id }) => id * 2);
 
       expect(await read(mapRows(doubled, (id) => `#${id}`))).toEqual(['#2', '#4']);
     });
@@ -430,8 +377,8 @@ describe('mapRows', () => {
 
     it('stops the statement at the row whose map throws, and reports that error', async () => {
       const failure = new Error('map failed');
-      const { rows, trace } = statementRows({ closeError: new Error('close failed') });
-      const mapped = mapRows(new AsyncIterableResult(rows), ({ id }) => {
+      const { result, trace } = statement({ closeError: new Error('close failed') });
+      const mapped = mapRows(result, ({ id }) => {
         if (id === 2) throw failure;
         return id;
       });
@@ -442,8 +389,8 @@ describe('mapRows', () => {
     });
 
     it('ends that statement as stopped', async () => {
-      const { rows, trace } = statementRows();
-      const mapped = mapRows(new AsyncIterableResult(rows), () => {
+      const { result, trace } = statement();
+      const mapped = mapRows(result, () => {
         throw new Error('map failed');
       });
 
@@ -460,8 +407,7 @@ describe('mapRows', () => {
   });
 
   it('takes the rows, so that the mapped result cannot be read and sends nothing', async () => {
-    const { rows, trace } = statementRows({ ids: [1] });
-    const result = new AsyncIterableResult(rows);
+    const { result, trace } = statement({ ids: [1] });
     const mapped = mapRows(result, ({ id }) => id);
 
     await expect(result.toArray()).rejects.toMatchObject({
@@ -476,8 +422,7 @@ describe('mapRows', () => {
   it.each(readers)(
     'refuses a result that was already %s, on the first read',
     async (_name, read) => {
-      const { rows, trace } = statementRows({ ids: [1] });
-      const result = new AsyncIterableResult(rows);
+      const { result, trace } = statement({ ids: [1] });
       await read(result);
 
       await expect(mapRows(result, ({ id }) => id).toArray()).rejects.toMatchObject(consumedError);
@@ -486,8 +431,8 @@ describe('mapRows', () => {
   );
 
   it('gives a read that waited behind a failed map no row, and reads none for it', async () => {
-    const { rows, trace } = statementRows();
-    const iterator = mapRows(new AsyncIterableResult(rows), () => {
+    const { result, trace } = statement();
+    const iterator = mapRows(result, () => {
       throw new Error('map failed');
     })[Symbol.asyncIterator]();
 
@@ -499,8 +444,8 @@ describe('mapRows', () => {
   });
 
   it('settles overlapping reads in the order they were asked for when one fails', async () => {
-    const { rows } = statementRows({ ids: [1, 2, 3] });
-    const iterator = mapRows(new AsyncIterableResult(rows), ({ id }) => {
+    const { result } = statement({ ids: [1, 2, 3] });
+    const iterator = mapRows(result, ({ id }) => {
       if (id === 2) throw new Error('map failed');
       return id;
     })[Symbol.asyncIterator]();
@@ -520,8 +465,8 @@ describe('mapRows', () => {
 
   it('stops the statement when the caller throws into a loop over it', async () => {
     const failure = new Error('caller failed');
-    const { rows, trace } = statementRows();
-    const iterator = mapRows(new AsyncIterableResult(rows), ({ id }) => id)[Symbol.asyncIterator]();
+    const { result, trace } = statement();
+    const iterator = mapRows(result, ({ id }) => id)[Symbol.asyncIterator]();
     await iterator.next();
 
     await expect(iterator.throw?.(failure)).rejects.toBe(failure);

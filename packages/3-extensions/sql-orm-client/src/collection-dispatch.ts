@@ -2,7 +2,7 @@
  * Collection row dispatch.
  *
  * Top-level per-row decoding is performed upstream in `sql-runtime`, whose
- * `StatementRows` awaits a row only when one of its codecs has to wait. Include aggregate aliases arrive as parsed JSON payloads, so this
+ * `queryStatement` awaits a row only when one of its codecs has to wait. Include aggregate aliases arrive as parsed JSON payloads, so this
  * file reads embedded child row cells with their codecs' `fromWire` after
  * `JSON.parse` and before mapping storage columns to model fields, as the runtime
  * reads an ordinary row (ADR 254, "Rows the database returns as JSON"). Every
@@ -16,10 +16,9 @@
 
 import type { Contract } from '@internal/contract/types';
 import {
-  type AsyncIterableResult,
+  AsyncIterableResult,
   isRuntimeError,
   mapRows,
-  rowsOnFirstRead,
   runtimeError,
 } from '@internal/framework-components/runtime';
 import type { SqlStorage, StorageColumn } from '@internal/sql-contract/types';
@@ -173,13 +172,16 @@ export function consumeRowsWithAttachedIncludes<Row>(
   hidden: HiddenColumns,
 ): AsyncIterableResult<Row> {
   const { context, state, modelName, namespaceId } = options;
-  return rowsOnFirstRead(
-    (shape: RowShaper) =>
-      mapRows(rows, (row) =>
-        blindCast<Row, 'collection row generic matches the selected model shape'>(shape(row)),
-      ),
-    { open: () => attachedIncludeRowShaper(context, namespaceId, modelName, state, hidden) },
-  );
+  return new AsyncIterableResult(async () => {
+    const shape = await attachedIncludeRowShaper(context, namespaceId, modelName, state, hidden);
+    return {
+      rows: () =>
+        mapRows(rows, (row) =>
+          blindCast<Row, 'collection row generic matches the selected model shape'>(shape(row)),
+        ),
+      close: undefined,
+    };
+  });
 }
 
 type RowShaper = (row: Record<string, unknown>) => Record<string, unknown>;
@@ -545,7 +547,7 @@ export function describeCollectionQuery<Row>(
   };
   return {
     hashInput: planHashInput(() => query().plan),
-    rows: (scope) => rowsOnFirstRead(() => runQuery(scope, query())),
+    rows: (scope) => new AsyncIterableResult(() => runQuery(scope, query())),
   };
 }
 

@@ -2,7 +2,6 @@ import {
   AsyncIterableResult,
   defineAnnotation,
   mapRows,
-  rowsOnFirstRead,
 } from '@internal/framework-components/runtime';
 import { describe, expect, it } from 'vitest';
 import {
@@ -297,12 +296,12 @@ describe('streamOrmCall', () => {
         const { runtime, calls } = createActivityRuntime();
         const ends: unknown[] = [];
         const call = streamOrmCall(runtime, rowsCall(annotations), closingFails);
-        const held = rowsOnFirstRead(() => call, {
-          open: async () => undefined,
-          close: async (_nothing, end) => {
+        const held = new AsyncIterableResult(() => ({
+          rows: () => call,
+          close: async (end) => {
             ends.push(end);
           },
-        });
+        }));
 
         await expect(
           read(

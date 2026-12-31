@@ -1,56 +1,138 @@
 import { invariant } from '@internal/utils/assertions';
+import { blindCast } from '@internal/utils/casts';
+import { FirstReadRows, type GetRows } from './first-read-rows';
 import {
-  isRowSource,
+  ArrayRows,
+  CallerRows,
+  IteratorRows,
   iteratorConsumedError,
   MappedRows,
-  NextOnlyRows,
   type RowConsumer,
-  readAll,
+  RowsReader,
   sameRow,
-} from './row-source';
+} from './rows-reader';
 import { runtimeError } from './runtime-error';
-import { claimIfStatementRows } from './statement-rows';
 
 async function* failWith<Row>(error: unknown): AsyncGenerator<Row, void, unknown> {
   yield* await Promise.reject<readonly Row[]>(error);
 }
 
-/** Takes the rows out of `result` and marks it as read. Throws when it was read before. */
-export let takeRows: <Row>(result: AsyncIterableResult<Row>) => AsyncGenerator<Row, void, unknown>;
+/** Makes a result of rows that only this package can read. */
+export let resultOf: <Row>(rows: RowsReader<Row>) => AsyncIterableResult<Row>;
 
+let takeOwnRows: <Row>(result: AsyncIterableResult<Row>) => RowsReader<Row>;
+
+/** Takes the rows out of `result` and marks it as read. Throws when it was read before. When somebody replaced its `[Symbol.asyncIterator]`, or a class that extends `AsyncIterableResult` has its own, the rows are those that this one gives: it may hide or change values. */
+export function takeRows<Row>(result: AsyncIterableResult<Row>): RowsReader<Row> {
+  return result[Symbol.asyncIterator] === AsyncIterableResult.prototype[Symbol.asyncIterator]
+    ? takeOwnRows(result)
+    : new IteratorRows(result[Symbol.asyncIterator]());
+}
+
+function isIterable<Row>(rows: object): rows is Iterable<Row, void> {
+  return Symbol.iterator in rows;
+}
+
+function isAsyncIterable<Row>(
+  rows: object,
+): rows is { [Symbol.asyncIterator](): AsyncIterator<Row, void> } {
+  return Symbol.asyncIterator in rows;
+}
+
+/** A result of another copy of this package is a promise, too. So this looks first whether `rows` can be looped over, and reads such a result by its public iterator. */
+function readerOf<Row>(rows: unknown): RowsReader<Row> | undefined {
+  if (typeof rows !== 'object' || rows === null) return undefined;
+  if (rows instanceof AsyncIterableResult) return takeRows<Row>(rows);
+  if (isAsyncIterable<Row>(rows)) return new IteratorRows(rows[Symbol.asyncIterator]());
+  if (isIterable<Row>(rows)) return new ArrayRows(rows);
+  return undefined;
+}
+
+/**
+ * The rows of a query. `await` gives all of them, and a loop with `for await` one after the other. The rows can be read once.
+ *
+ * To make one, pass a function that gets the rows. It runs when somebody first reads the result, once, and never if nobody does. When it throws, that read rejects. The function returns one of these:
+ *
+ * ```ts
+ * // The rows of another result, or an array.
+ * new AsyncIterableResult(() => runtime.query(plan));
+ *
+ * // Rows that are there only after a wait.
+ * new AsyncIterableResult(async () => ({ rows: await load(), close: undefined }));
+ *
+ * // Rows for which something is opened, and closed when they have been read.
+ * new AsyncIterableResult(async () => {
+ *   const session = await openSession();
+ *   return {
+ *     rows: () => session.query(plan),
+ *     close: (end) => closeSession(session, end),
+ *   };
+ * });
+ * ```
+ *
+ * `close` runs once, when the reading has ended, also when `rows` throws, but not when opening failed. It gets how the reading ended, see {@link RowsEnd}. The caller gets the first error. When nothing failed before, that is the error of `close`.
+ *
+ * These mistakes are type errors, because each would lose something:
+ *
+ * - `close` is missing. The session would never be closed. Write `close: undefined` when there is nothing to close.
+ * - `async () => runtime.query(plan)`. A promise that gives a result awaits it, so all rows would be read first. Leave out `async`.
+ * - `async () => load()`, a promise of an array. TypeScript can't tell it from the line above. Use the second form.
+ * - `rows: session.query(plan)`. If it throws, there is no `close` yet. Pass a function.
+ * - `rows: await session.query(plan)` with a `close`. If the query fails, nobody gets the `close`. Pass a function.
+ * - A generator function. Rows that have to be made one by one are the special case: {@link AsyncIterableResult.fromGenerator}.
+ *
+ * A layer that may refuse rows while they are read returns `{ rows, assertCanRead }`, not in a promise. `assertCanRead` is called before `rows`, when a row arrives, and before a loop asks for the next one. It has to throw when nobody may read on. The reading then ends as when a loop stops there, and rejects with its error.
+ *
+ * A class that extends this one and has a generator calls `super(() => AsyncIterableResult.fromGenerator(generator))`.
+ */
 export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike<Row[]> {
-  private generator: AsyncGenerator<Row, void, unknown> | undefined;
+  private rows: RowsReader<Row> | undefined;
   private consumedBy: RowConsumer | undefined;
   private bufferedArrayPromise: Promise<Row[]> | undefined;
 
   static {
-    takeRows = (result) => result.take('mappedResult');
+    takeOwnRows = (result) => result.take('mappedResult');
+    resultOf = <Row>(rows: RowsReader<Row>) =>
+      new AsyncIterableResult<Row>(
+        blindCast<AsyncGenerator<Row, void, unknown>, 'the constructor also takes our own readers'>(
+          rows,
+        ),
+      );
   }
 
-  /** A `RowSource` is asked for all its rows at once when the result is awaited; any other generator is read row by row. */
-  constructor(generator: AsyncGenerator<Row, void, unknown>) {
-    this.generator = generator;
+  constructor(getRows: GetRows<Row>);
+  /** @deprecated Use {@link AsyncIterableResult.fromGenerator}, or pass a function that gets the rows, which are then handed over at once when somebody awaits the result. */
+  constructor(generator: AsyncGenerator<Row, void, unknown>);
+  constructor(source: GetRows<Row> | AsyncGenerator<Row, void, unknown> | RowsReader<Row>) {
+    if (typeof source === 'function') this.rows = new FirstReadRows<Row>(source, readerOf);
+    else this.rows = source instanceof RowsReader ? source : new IteratorRows(source);
+  }
+
+  /** A result whose rows are made one after the other, for a layer that has to wait for each row and still wants to hand it over at once, for example to decrypt it. Everywhere else, pass a function that gets the rows to the constructor: an awaited result then takes them all at once. */
+  static fromGenerator<Row>(
+    generator: AsyncGenerator<Row, void, unknown>,
+  ): AsyncIterableResult<Row> {
+    return resultOf(new IteratorRows(generator));
   }
 
   /** A result whose first read rejects with `error`, for a member that must report a failure through its result instead of throwing at the call. */
   static rejected<Row>(error: unknown): AsyncIterableResult<Row> {
-    return new AsyncIterableResult(failWith<Row>(error));
+    return AsyncIterableResult.fromGenerator(failWith<Row>(error));
   }
 
-  private take(consumer: RowConsumer): AsyncGenerator<Row, void, unknown> {
-    const { generator } = this;
+  private take(consumer: RowConsumer): RowsReader<Row> {
+    const { rows } = this;
     if (this.consumedBy !== undefined) throw iteratorConsumedError(this.consumedBy);
-    invariant(generator !== undefined, 'A result that was not read has its rows');
-    claimIfStatementRows(generator);
+    invariant(rows !== undefined, 'A result that was not read has its rows');
     this.consumedBy = consumer;
     // A caller may keep the result, which must not keep the call, its transaction or its handle in memory.
-    this.generator = undefined;
-    return generator;
+    this.rows = undefined;
+    return rows;
   }
 
   [Symbol.asyncIterator](): AsyncIterator<Row> {
     const rows = this.take('iterator');
-    return isRowSource(rows) ? new NextOnlyRows(rows) : rows;
+    return rows instanceof IteratorRows ? rows.iterator : new CallerRows(rows);
   }
 
   toArray(): Promise<Row[]> {
@@ -66,13 +148,7 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
     if (this.consumedBy !== undefined) {
       return Promise.reject(iteratorConsumedError(this.consumedBy));
     }
-    let rows: AsyncGenerator<Row, void, unknown>;
-    try {
-      rows = this.take('bufferedArray');
-    } catch (error) {
-      return Promise.reject(error);
-    }
-    this.bufferedArrayPromise = readAll(rows, sameRow);
+    this.bufferedArrayPromise = this.take('bufferedArray').readAll(sameRow);
     return this.bufferedArrayPromise;
   }
 
@@ -109,7 +185,7 @@ export function mapRows<Row, Out>(
   map: (row: Row) => Out,
 ): AsyncIterableResult<Out> {
   try {
-    return new AsyncIterableResult(new MappedRows(takeRows(result), map));
+    return resultOf(new MappedRows(takeRows(result), map));
   } catch (error) {
     return AsyncIterableResult.rejected(error);
   }

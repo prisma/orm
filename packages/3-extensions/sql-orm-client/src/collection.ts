@@ -4,11 +4,7 @@ import type {
   MetaBuilder,
   OperationKind,
 } from '@internal/framework-components/runtime';
-import {
-  type AsyncIterableResult,
-  createMetaBuilder,
-  rowsOnFirstRead,
-} from '@internal/framework-components/runtime';
+import { AsyncIterableResult, createMetaBuilder } from '@internal/framework-components/runtime';
 import type { HasCapabilities } from '@internal/sql-contract/capability-providers';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
 import { objectMemberNames } from '@internal/sql-operations/family-wiring';
@@ -2505,7 +2501,7 @@ export class CollectionBase<
     conflictSkip?: InsertConflictSkip,
   ): (queryable: CollectionQueryable) => AsyncIterableResult<Row> {
     if (data.length === 0) {
-      return () => rowsOnFirstRead<Row>(() => []);
+      return () => new AsyncIterableResult<Row>(() => []);
     }
 
     const rows = blindCast<

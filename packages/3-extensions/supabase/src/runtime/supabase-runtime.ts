@@ -1,6 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import type { AsyncIterableResult } from '@internal/framework-components/runtime';
-import { rowsOnFirstRead } from '@internal/framework-components/runtime';
+import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import { Ea_PostgresRuntimeImpl, type PostgresRuntime } from '@internal/postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type {
@@ -288,7 +287,10 @@ function rowsOnSession<Row>(
   open: () => Promise<BoundSession>,
   rows: (session: BoundSession) => AsyncIterableResult<Row>,
 ): AsyncIterableResult<Row> {
-  return rowsOnFirstRead(rows, { open, close: closeSession });
+  return new AsyncIterableResult(async () => {
+    const session = await open();
+    return { rows: () => rows(session), close: (end) => closeSession(session, end) };
+  });
 }
 
 async function executeOnSession(

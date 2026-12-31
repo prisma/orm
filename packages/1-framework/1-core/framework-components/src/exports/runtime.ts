@@ -20,6 +20,7 @@ export type {
   ClientActivityRun,
 } from '../execution/client-activity';
 export { startClientActivity } from '../execution/client-activity';
+export type { RowsEnd } from '../execution/first-read-rows';
 export type {
   AppliedMutationDefault,
   GeneratorStability,
@@ -35,9 +36,9 @@ export {
   collectMutationDefaultGenerators,
 } from '../execution/mutation-defaults';
 export type { ExecutionPlan, QueryPlan, ResultType } from '../execution/query-plan';
+export type { QueryStatementBody, QueryStatementRun } from '../execution/query-statement';
+export { queryStatement } from '../execution/query-statement';
 export { checkAborted, raceAgainstAbort } from '../execution/race-against-abort';
-export { RowSource } from '../execution/row-source';
-export { rowsOnFirstRead } from '../execution/rows-on-first-read';
 export { executeStatement, streamStatement } from '../execution/run-with-middleware';
 export type { RuntimeCoreOptions } from '../execution/runtime-core';
 export { RuntimeCore } from '../execution/runtime-core';
@@ -80,8 +81,6 @@ export { checkMiddlewareCompatibility } from '../execution/runtime-middleware';
 export type { RelationNamesOf, Scalars, Shape, ShapeSpec } from '../execution/shape';
 export { RelationKeys } from '../execution/shape';
 export type { StatementActivityRun, StatementOptions } from '../execution/statement-activity-run';
-export type { StatementRowsBody, StatementRowsRun } from '../execution/statement-rows';
-export { StatementRows } from '../execution/statement-rows';
 export type { StatementSteps } from '../execution/statement-steps';
 export type {
   TransactionActivityOptions,

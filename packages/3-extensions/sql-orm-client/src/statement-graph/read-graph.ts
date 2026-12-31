@@ -1,5 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import { rowsOnFirstRead } from '@internal/framework-components/runtime';
+import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { ActivitySource } from '@internal/sql-runtime';
 import { isToOneCardinality } from '../collection-contract';
@@ -43,7 +43,7 @@ export function describeGraphRead<Row>(
       includes: includeTree(options.state.includes),
     }),
     rows: (scope) =>
-      rowsOnFirstRead(() =>
+      new AsyncIterableResult(() =>
         queryGraph<Row>(graphOf(), { runtime: scope, context: options.context }, options),
       ),
   };

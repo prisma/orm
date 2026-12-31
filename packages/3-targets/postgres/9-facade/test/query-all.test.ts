@@ -1,4 +1,4 @@
-import { StatementRows } from '@internal/framework-components/runtime';
+import { AsyncIterableResult, queryStatement } from '@internal/framework-components/runtime';
 import type { SqlMiddleware } from '@internal/sql-runtime';
 import pg from 'pg';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
@@ -192,56 +192,56 @@ describe('four reads at once, one of which fails', () => {
 });
 
 describe('rows that are awaited', () => {
-  const [nextSkippingQueue] = Object.getOwnPropertySymbols(StatementRows.prototype).filter(
-    ({ description }) => description === 'nextSkippingQueue',
+  /** What a result reads its rows with. The framework doesn't export these classes. */
+  const readerOf = (result: AsyncIterableResult<unknown>): { next(): unknown } =>
+    Object.getPrototypeOf(Reflect.get(result, 'rows'));
+  const statementRows = vi.spyOn(
+    readerOf(
+      queryStatement({
+        begin: () => Promise.reject(new Error('not read')) as never,
+        open: () => Promise.reject(new Error('not read')),
+      }),
+    ),
+    'next',
   );
-  const nextSpies = [
-    vi.spyOn(StatementRows.prototype, 'next'),
-    vi.spyOn(StatementRows.prototype, nextSkippingQueue as unknown as 'next'),
-  ];
-  const [queued, skippingQueue] = nextSpies;
-  const nextCallCount = () => nextSpies.reduce((sum, { mock }) => sum + mock.calls.length, 0);
+  async function* generated() {}
+  const iteratorRows = vi.spyOn(readerOf(AsyncIterableResult.fromGenerator(generated())), 'next');
   afterEach(() => {
-    for (const spy of nextSpies) spy.mockClear();
+    statementRows.mockClear();
+    iteratorRows.mockClear();
   });
   afterAll(() => {
-    for (const spy of nextSpies) spy.mockRestore();
+    statementRows.mockRestore();
+    iteratorRows.mockRestore();
   });
 
   it.each(Object.entries(ways))('are never asked for one by one through %s', async (_way, way) => {
     await way(setup().db, async (rows) => await rows);
 
-    expect(nextCallCount()).toBe(0);
+    expect(statementRows).not.toHaveBeenCalled();
+    expect(iteratorRows).not.toHaveBeenCalled();
   });
 
-  // Through these ways, a loop reads the `StatementRows` itself, so its reads are queued.
-  const outermost = [
-    'the client',
-    'the runtime',
-    'a connection',
-    'a transaction on a connection',
-    'a prepared statement',
-  ];
   // Through these ways, the ORM reads all rows at once, to put the related rows into them.
   const takenWhole = [
     'an ORM read with a relation',
     'an ORM write that returns its rows with a relation',
   ];
 
-  // This guards speed, which no other test here would notice: if a layer between the loop and `StatementRows` called `next()`, the rows would still be right, but slower.
-  it.each(Object.entries(ways))('reach a loop past the queues through %s', async (name, way) => {
-    await way(setup().db, async (rows) => {
-      for await (const _row of rows);
-    });
+  // This guards speed, which no other test here would notice: a layer that loops over the result beneath it costs a promise for each row.
+  it.each(Object.entries(ways))(
+    'reach a loop without another loop, through %s',
+    async (name, way) => {
+      await way(setup().db, async (rows) => {
+        for await (const _row of rows);
+      });
 
-    expect({
-      queued: queued?.mock.calls.length !== 0,
-      skippingQueue: skippingQueue?.mock.calls.length !== 0,
-    }).toEqual({
-      queued: outermost.includes(name),
-      skippingQueue: !outermost.includes(name) && !takenWhole.includes(name),
-    });
-  });
+      expect({
+        oneByOne: statementRows.mock.calls.length !== 0,
+        throughAnotherLoop: iteratorRows.mock.calls.length !== 0,
+      }).toEqual({ oneByOne: !takenWhole.includes(name), throughAnotherLoop: false });
+    },
+  );
 });
 
 it('the rows of an ORM write are fetched as lists of values', async () => {

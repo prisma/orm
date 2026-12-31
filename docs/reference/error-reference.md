@@ -1794,7 +1794,7 @@ A statistics execution completed without returning statement statistics. This in
 
 ### RUNTIME.ITERATOR_CONSUMED
 
-An `AsyncIterableResult`, which `query()` and ORM calls such as `all()` return, was looped over after it had been read, or awaited after a loop. Its rows can be looped over only once. To go through them more than once, await the result or call `toArray()`, and use that array; awaiting it again gives the same array. When a library made a new result from this one, to change each row, read the new one instead; `consumedBy` is then `'mappedResult'`. An extension that makes two results from one `StatementRows` gets this error when it reads the second; `consumedBy` is then `'otherResultOfStatementRows'`. To make a new result from one that you have, use `mapRows(result, …)`. Payload: `consumedBy` (`'iterator'`, `'bufferedArray'`, `'mappedResult'` or `'otherResultOfStatementRows'`), `suggestion`.
+An `AsyncIterableResult`, which `query()` and ORM calls such as `all()` return, was looped over after it had been read, or awaited after a loop. Its rows can be looped over only once. To go through them more than once, await the result or call `toArray()`, and use that array; awaiting it again gives the same array. When a library made a new result from this one, to change each row, read the new one instead; `consumedBy` is then `'mappedResult'`. An `AsyncIterableResult` that is made from the iterator of another one shares its rows, so it doesn't raise this error. To make a new result from one that you have, use `mapRows(result, …)`. Payload: `consumedBy` (`'iterator'`, `'bufferedArray'` or `'mappedResult'`), `suggestion`.
 
 ### RUNTIME.JSON_SCHEMA_VALIDATION_FAILED
 
@@ -1908,6 +1908,10 @@ A `db.raw.sql` or `fns.raw` template contains `\b`, or `\x` with two hexadecimal
 ### RUNTIME.RAW_SQL_UNSUPPORTED_INTERPOLATION
 
 A raw-SQL tagged template interpolated a JS value whose type cannot be auto-inferred to a codec (anything other than number, bigint, string, boolean, or Uint8Array). Wrap the value in `param(...)` with an explicit codec.
+
+### RUNTIME.ROWS_INVALID
+
+A function that an extension or an application passed to `new AsyncIterableResult()` gave something that isn't rows. The types refuse all of these, so it happens only in JavaScript, or behind a cast. The message names the case and the right form: a promise of an array (let the promise give `{ rows, close: undefined }`), a promise of an object without `close` (what was opened for the rows would never be closed), an object whose `rows` can't be read, or nothing. The first read of the result rejects with it. If the function gave a `close`, it runs.
 
 ### RUNTIME.SAVEPOINT_OPTIONS_UNSUPPORTED
 

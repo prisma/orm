@@ -1,9 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import {
-  AsyncIterableResult,
-  mapRows,
-  rowsOnFirstRead,
-} from '@internal/framework-components/runtime';
+import { AsyncIterableResult, mapRows } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlStatementStats } from '@internal/sql-relational-core/ast';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
@@ -52,7 +48,7 @@ export function queryGraph<Row>(
   if (statementEntry === undefined || statementEntry.id !== graph.result) {
     return allRowsOnFirstRead(async () => (await runAllNodes<Row>(graph, ctx, callerRows)).rows);
   }
-  const storageRows = rowsOnFirstRead(() => {
+  const storageRows = new AsyncIterableResult(() => {
     checkNodes(graph, entries, ctx);
     return rowStream(
       statementEntry.node.execute(outputsOf(statementEntry, []), runOn(ctx, ctx.runtime)),
@@ -253,7 +249,7 @@ function rowsOf(
 function rowStream(executed: Executed): AsyncIterableResult<StorageRow> {
   return executed instanceof AsyncIterableResult
     ? executed
-    : new AsyncIterableResult(rowsWithoutColumns(executed));
+    : AsyncIterableResult.fromGenerator(rowsWithoutColumns(executed));
 }
 
 /** A row without columns for each row a write without `RETURNING` wrote, once the write has finished. */

@@ -1,4 +1,8 @@
-import { mapRows, rowsOnFirstRead, StatementRows } from '@internal/framework-components/runtime';
+import {
+  AsyncIterableResult,
+  mapRows,
+  queryStatement,
+} from '@internal/framework-components/runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   answers,
@@ -16,20 +20,16 @@ const row = (id: number) => ({ done: false, value: { id } });
 const done = { done: true, value: undefined };
 const consumedError = { code: 'RUNTIME.ITERATOR_CONSUMED' };
 
-/** Every way in which the layer above can ask the rows of a statement for a single row. */
-function spyOnReadsOfOneRow(): { readonly calls: () => number; readonly restore: () => void } {
-  const { prototype } = StatementRows;
-  const skippingQueue = Object.getOwnPropertySymbols(prototype).filter(
-    ({ description }) => description === 'nextSkippingQueue',
-  );
-  const spies = ['next', ...skippingQueue].map((key) => vi.spyOn(prototype, key as 'next'));
-  return {
-    calls: () => spies.reduce((sum, { mock }) => sum + mock.calls.length, 0),
-    restore: () => {
-      for (const spy of spies) spy.mockRestore();
-    },
-  };
-}
+/** What a result reads the rows of a statement with. The framework doesn't export its class. */
+const statementRows: { next(): unknown } = Object.getPrototypeOf(
+  Reflect.get(
+    queryStatement({
+      begin: () => Promise.reject(new Error('not read')) as never,
+      open: () => Promise.reject(new Error('not read')),
+    }),
+    'rows',
+  ),
+);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -125,12 +125,12 @@ describe.each(answers.flatMap((answer) => ways.map(([name, way]) => [answer, nam
         const ends: unknown[] = [];
 
         await way(setup, async (query) => {
-          const held = rowsOnFirstRead(() => query(), {
-            open: async () => undefined,
-            close: async (_nothing, end) => {
+          const held = new AsyncIterableResult(() => ({
+            rows: () => query(),
+            close: async (end) => {
               ends.push(end);
             },
-          });
+          }));
           const mapped = mapRows(held, () => {
             throw new Error('mapping failed');
           });
@@ -236,15 +236,15 @@ describe.each(answers.flatMap((answer) => ways.map(([name, way]) => [answer, nam
     });
 
     it('are never asked for one at a time when awaited', async () => {
-      const reads = spyOnReadsOfOneRow();
+      const readOne = vi.spyOn(statementRows, 'next');
       try {
         await way(setupWith({ ids: [1, 2] }), async (query) => query());
-        expect(reads.calls()).toBe(0);
+        expect(readOne).not.toHaveBeenCalled();
 
         await way(setupWith({ ids: [1, 2] }), async (query) => loop(query()));
-        expect(reads.calls()).toBe(3);
+        expect(readOne).toHaveBeenCalledTimes(3);
       } finally {
-        reads.restore();
+        readOne.mockRestore();
       }
     });
 

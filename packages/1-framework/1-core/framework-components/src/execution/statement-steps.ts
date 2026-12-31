@@ -1,5 +1,5 @@
 import { isThenable } from '@internal/utils/promise';
-import { noMoreRows, type RowResult } from './row-source';
+import { noMoreRows, type RowResult } from './rows-reader';
 
 /** The rows of a statement that was sent, one step at a time. A step that needs no waiting returns no promise. */
 export interface StatementSteps<Row> {

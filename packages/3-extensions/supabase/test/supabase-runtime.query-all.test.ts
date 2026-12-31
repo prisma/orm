@@ -1,4 +1,4 @@
-import { StatementRows } from '@internal/framework-components/runtime';
+import { queryStatement } from '@internal/framework-components/runtime';
 import type { SqlQueryResult } from '@internal/sql-relational-core/ast';
 import { activitySource, withTransaction } from '@internal/sql-runtime';
 import { describe, expect, it, vi } from 'vitest';
@@ -58,20 +58,16 @@ const readers: readonly [awaited: readonly [string, Read], loop: readonly [strin
   ],
 ];
 
-/** Every way in which the layer above can ask the rows of a statement for a single row. */
-function spyOnReadsOfOneRow(): { readonly calls: () => number; readonly restore: () => void } {
-  const { prototype } = StatementRows;
-  const skippingQueue = Object.getOwnPropertySymbols(prototype).filter(
-    ({ description }) => description === 'nextSkippingQueue',
-  );
-  const spies = ['next', ...skippingQueue].map((key) => vi.spyOn(prototype, key as 'next'));
-  return {
-    calls: () => spies.reduce((sum, { mock }) => sum + mock.calls.length, 0),
-    restore: () => {
-      for (const spy of spies) spy.mockRestore();
-    },
-  };
-}
+/** What a result reads the rows of a statement with. The framework doesn't export its class. */
+const statementRows: { next(): unknown } = Object.getPrototypeOf(
+  Reflect.get(
+    queryStatement({
+      begin: () => Promise.reject(new Error('not read')) as never,
+      open: () => Promise.reject(new Error('not read')),
+    }),
+    'rows',
+  ),
+);
 
 describe.each(readers)('rows that are %s', (_reader, read) => {
   it.each(ways)('come from queryAll() through %s', async (_way, way) => {
@@ -92,18 +88,18 @@ describe.each(readers)('rows that are %s', (_reader, read) => {
 it.each(ways)(
   'rows that are awaited are never asked for one by one through %s',
   async (_way, way) => {
-    const reads = spyOnReadsOfOneRow();
+    const readOne = vi.spyOn(statementRows, 'next');
     try {
       const { runtime } = createTestSetup();
       const role = runtime.forRole({ role: 'authenticated' });
       await way(role, async (rows) => await rows, runtime);
-      expect(reads.calls()).toBe(0);
+      expect(readOne).not.toHaveBeenCalled();
 
       const [, loop] = readers[1];
       await way(role, loop, runtime);
-      expect(reads.calls()).toBeGreaterThan(0);
+      expect(readOne).toHaveBeenCalled();
     } finally {
-      reads.restore();
+      readOne.mockRestore();
     }
   },
 );

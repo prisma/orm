@@ -121,7 +121,7 @@ export class StatementActivityRunImpl<
     }
   }
 
-  /** See `StatementRowsRun.openRows`. */
+  /** See `QueryStatementRun.openRows`. */
   async openRows<Raw, Row>(
     exec: TExec,
     runDriver: () =>

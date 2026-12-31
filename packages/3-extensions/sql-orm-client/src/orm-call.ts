@@ -1,9 +1,9 @@
 import {
   type AnnotationValue,
-  type AsyncIterableResult,
+  AsyncIterableResult,
   mapRows,
   type OperationKind,
-  rowsOnFirstRead,
+  type RowsEnd,
 } from '@internal/framework-components/runtime';
 import type { Preparable, SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
@@ -145,17 +145,6 @@ export async function runOrmCall<Result>(
   return result;
 }
 
-interface RunningCall<Row> {
-  readonly handle: ActivityHandle<'orm-call'>;
-  /** The rows the caller has read, for an annotated call. */
-  readonly collected: Row[] | undefined;
-}
-
-/** A call that a middleware answered. It has ended already. */
-interface InterceptedCall<Row> {
-  readonly interceptedRows: readonly Row[];
-}
-
 /** The call starts on the first read and ends when the caller reads to the end, stops early or the reading fails. Its result holds the rows only when it carries annotations, so an unannotated stream does not hold its rows. */
 export function streamOrmCall<Row>(
   queryable: RuntimeScope,
@@ -164,37 +153,29 @@ export function streamOrmCall<Row>(
 ): AsyncIterableResult<Row> {
   const source = activitySourceOf(queryable, call.method);
   const annotated = call.annotations !== undefined && call.annotations.size > 0;
-  const rowsOf = ({ handle, collected }: RunningCall<Row>) => {
-    const rows = run(handle);
-    if (collected === undefined) return rows;
-    return mapRows(rows, (row) => {
-      collected.push(row);
-      return row;
-    });
-  };
-  return rowsOnFirstRead(
-    (started: RunningCall<Row> | InterceptedCall<Row>) =>
-      'interceptedRows' in started ? started.interceptedRows : rowsOf(started),
-    {
-      open: async (): Promise<RunningCall<Row> | InterceptedCall<Row>> => {
-        const handle = await startOrmCall(source, call);
-        if (handle.intercepted === undefined) {
-          return { handle, collected: annotated ? [] : undefined };
-        }
-        return { interceptedRows: await interceptedResult(handle, call, handle.intercepted) };
-      },
-      close: async (started, end) => {
-        if ('handle' in started) await endOrmCall(started, end);
-      },
-    },
-  );
+  return new AsyncIterableResult(async () => {
+    const handle = await startOrmCall(source, call);
+    if (handle.intercepted !== undefined) {
+      return { rows: await interceptedResult(handle, call, handle.intercepted), close: undefined };
+    }
+    const collected: Row[] | undefined = annotated ? [] : undefined;
+    return {
+      rows: () => (collected === undefined ? run(handle) : keepRows(run(handle), collected)),
+      close: (end) => endOrmCall(handle, collected, end),
+    };
+  });
 }
 
-/** Taken from the function, so that an outcome which is added there and has no case here doesn't compile. */
-type RowsEnd = Parameters<NonNullable<Parameters<typeof rowsOnFirstRead>[1]['close']>>[1];
+function keepRows<Row>(rows: AsyncIterableResult<Row>, kept: Row[]): AsyncIterableResult<Row> {
+  return mapRows(rows, (row) => {
+    kept.push(row);
+    return row;
+  });
+}
 
 async function endOrmCall<Row>(
-  { handle, collected }: RunningCall<Row>,
+  handle: ActivityHandle<'orm-call'>,
+  collected: readonly Row[] | undefined,
   end: RowsEnd,
 ): Promise<void> {
   switch (end.outcome) {

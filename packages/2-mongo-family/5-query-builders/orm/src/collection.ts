@@ -768,7 +768,7 @@ export class MongoCollectionImpl<
         >(self.#rowOf(document));
       }
     }
-    return new AsyncIterableResult(gen());
+    return AsyncIterableResult.fromGenerator(gen());
   }
 
   async createAndCount(
@@ -854,7 +854,7 @@ export class MongoCollectionImpl<
       );
       yield* self.#clone({ filters: [idFilter] }).#query();
     }
-    return new AsyncIterableResult(gen());
+    return AsyncIterableResult.fromGenerator(gen());
   }
 
   async updateAndCount(
@@ -908,7 +908,7 @@ export class MongoCollectionImpl<
       await self.#drainPlan(command);
       yield* docs;
     }
-    return new AsyncIterableResult(gen());
+    return AsyncIterableResult.fromGenerator(gen());
   }
 
   async deleteAndCount(): Promise<number> {

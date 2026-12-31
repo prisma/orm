@@ -11,15 +11,14 @@ import {
   createContextBeneath,
   executeStatement,
   type QueryPlan,
+  queryStatement,
   RuntimeCore,
   type RuntimeExecuteOptions,
   type RuntimeLog,
   type RuntimeMode,
-  rowsOnFirstRead,
   runtimeError,
   type StartActivity,
   type StatementActivityRun,
-  StatementRows,
   type StatementSteps,
   startClientActivity,
   startTransactionActivity,
@@ -1091,100 +1090,98 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     let sent: { readonly exec: SqlExecutionPlan; readonly at: number } | undefined;
     let thrownIn = false;
 
-    return new AsyncIterableResult(
-      new StatementRows<SqlExecutionPlan, SqlParamRefMutator, SqlMiddlewareContext, Row>({
-        begin: () => {
-          operation = this.beginOperation(queryable, options);
-          transaction = this.#transactionOf(queryable);
-          const parent = this.parentOf(transaction, options);
-          return { middleware: this.middleware, plan, context: contextFields, parent };
-        },
-        open: (run) =>
-          bind(run, codecCtx, async ({ exec, request, decodeContext }) => {
-            const decodeRow = recordDecoder(decodeContext, codecCtx, this.getListDecoder());
-            transaction?.assertOpen();
-            await this.setupDriverExecution(exec);
-            sent = { exec, at: Date.now() };
-            checkAborted(codecCtx, 'stream');
+    return queryStatement<SqlExecutionPlan, SqlParamRefMutator, SqlMiddlewareContext, Row>({
+      begin: () => {
+        operation = this.beginOperation(queryable, options);
+        transaction = this.#transactionOf(queryable);
+        const parent = this.parentOf(transaction, options);
+        return { middleware: this.middleware, plan, context: contextFields, parent };
+      },
+      open: (run) =>
+        bind(run, codecCtx, async ({ exec, request, decodeContext }) => {
+          const decodeRow = recordDecoder(decodeContext, codecCtx, this.getListDecoder());
+          transaction?.assertOpen();
+          await this.setupDriverExecution(exec);
+          sent = { exec, at: Date.now() };
+          checkAborted(codecCtx, 'stream');
 
-            let fromDriver = false;
-            let whole:
-              | {
-                  readonly columns: readonly string[];
-                  readonly decode: RowDecoder<readonly unknown[]>;
-                }
-              | undefined;
-            const steps = await run.openRows(
-              exec,
-              (): DriverAnswer | Promise<DriverAnswer> => {
-                transaction?.assertOpen();
-                fromDriver = true;
-                const answered = operation?.answered;
-                const result = queryable.queryAll?.(request);
-                if (result === undefined) {
-                  const rows = queryable.query<SqlRecord>(request);
-                  return answered === undefined ? rows : onFirstAnswer(rows, answered);
-                }
-                return result.then((all) => {
-                  answered?.();
-                  const { columns, rows } = all;
-                  const decode = valuesDecoder(
-                    columns,
-                    decodeContext,
-                    codecCtx,
-                    this.getListDecoder(),
-                  );
-                  whole = { columns, decode };
-                  return rows;
-                });
-              },
-              (row) => {
-                // The first row is here, so close() no longer waits for the statement.
-                operation?.end();
-                const decoded =
-                  whole !== undefined && isValues(row)
-                    ? whole.decode(row)
-                    : fromDriver
-                      ? decodeRow(asRecord(row))
-                      : awaitRowValues(asRecord(row), decodeContext, codecCtx).then(decodeRow);
-                return blindCast<
-                  Row | Promise<Row>,
-                  'decoded SQL rows match the query plan result type'
-                >(decoded);
-              },
-              (row) =>
-                whole !== undefined && isValues(row) ? recordOf(whole.columns, row) : asRecord(row),
-            );
-
-            let readBefore = false;
-            return {
-              // Checked before the driver is asked for another row, so that none is read after an abort.
-              next: () => {
-                if (readBefore) checkAborted(codecCtx, 'stream');
-                readBefore = true;
-                return steps.next();
-              },
-              close: (thrown) => {
-                thrownIn = thrown !== undefined;
-                return steps.close(thrown);
-              },
-            };
-          }),
-        ended: (outcome) => {
-          // Before the `activityEnded` hooks, which may open a savepoint that waits for this statement.
-          operation?.answered?.();
-          if (sent === undefined) return;
-          operation?.end();
-          if (outcome === 'stopped' && !thrownIn) return;
-          this.recordTelemetry(
-            sent.exec,
-            outcome === 'succeeded' ? 'success' : 'runtime-error',
-            Date.now() - sent.at,
+          let fromDriver = false;
+          let whole:
+            | {
+                readonly columns: readonly string[];
+                readonly decode: RowDecoder<readonly unknown[]>;
+              }
+            | undefined;
+          const steps = await run.openRows(
+            exec,
+            (): DriverAnswer | Promise<DriverAnswer> => {
+              transaction?.assertOpen();
+              fromDriver = true;
+              const answered = operation?.answered;
+              const result = queryable.queryAll?.(request);
+              if (result === undefined) {
+                const rows = queryable.query<SqlRecord>(request);
+                return answered === undefined ? rows : onFirstAnswer(rows, answered);
+              }
+              return result.then((all) => {
+                answered?.();
+                const { columns, rows } = all;
+                const decode = valuesDecoder(
+                  columns,
+                  decodeContext,
+                  codecCtx,
+                  this.getListDecoder(),
+                );
+                whole = { columns, decode };
+                return rows;
+              });
+            },
+            (row) => {
+              // The first row is here, so close() no longer waits for the statement.
+              operation?.end();
+              const decoded =
+                whole !== undefined && isValues(row)
+                  ? whole.decode(row)
+                  : fromDriver
+                    ? decodeRow(asRecord(row))
+                    : awaitRowValues(asRecord(row), decodeContext, codecCtx).then(decodeRow);
+              return blindCast<
+                Row | Promise<Row>,
+                'decoded SQL rows match the query plan result type'
+              >(decoded);
+            },
+            (row) =>
+              whole !== undefined && isValues(row) ? recordOf(whole.columns, row) : asRecord(row),
           );
-        },
-        closed: () => operation?.end(),
-      }),
-    );
+
+          let readBefore = false;
+          return {
+            // Checked before the driver is asked for another row, so that none is read after an abort.
+            next: () => {
+              if (readBefore) checkAborted(codecCtx, 'stream');
+              readBefore = true;
+              return steps.next();
+            },
+            close: (thrown) => {
+              thrownIn = thrown !== undefined;
+              return steps.close(thrown);
+            },
+          };
+        }),
+      ended: (outcome) => {
+        // Before the `activityEnded` hooks, which may open a savepoint that waits for this statement.
+        operation?.answered?.();
+        if (sent === undefined) return;
+        operation?.end();
+        if (outcome === 'stopped' && !thrownIn) return;
+        this.recordTelemetry(
+          sent.exec,
+          outcome === 'succeeded' ? 'success' : 'runtime-error',
+          Date.now() - sent.at,
+        );
+      },
+      closed: () => operation?.end(),
+    });
   }
 
   private createQueryContexts(options: RuntimeExecuteOptions | undefined): {
@@ -1922,7 +1919,7 @@ function rowsBeneath<Row>(
   run: ClientActivityRun<ClientActivityKind, SqlMiddlewareContext>,
   rows: () => AsyncIterableResult<Row>,
 ): AsyncIterableResult<Row> {
-  return rowsOnFirstRead(() => {
+  return new AsyncIterableResult(() => {
     run.assertAcceptsChildren();
     return rows();
   });
@@ -2052,18 +2049,16 @@ function guardedTransactionContext(
     getRows: () => AsyncIterableResult<Row>,
   ): AsyncIterableResult<Row> {
     let mayHaveBeenSent = false;
-    return rowsOnFirstRead(
-      () => {
+    return new AsyncIterableResult(() => ({
+      rows: () => {
         mayHaveBeenSent = true;
         return getRows();
       },
-      {
-        assertCanRead: () => {
-          if (isClosed())
-            throw mayHaveBeenSent ? resultAfterTransactionClosedError() : transactionClosedError();
-        },
+      assertCanRead: () => {
+        if (isClosed())
+          throw mayHaveBeenSent ? resultAfterTransactionClosedError() : transactionClosedError();
       },
-    );
+    }));
   }
 
   function guardedQueryable(

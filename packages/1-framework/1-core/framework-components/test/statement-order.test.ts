@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { queryStatement } from '../src/execution/query-statement';
 import { executeStatement } from '../src/execution/run-with-middleware';
 import type {
   ActivityContext,
   ParamRefMutator,
   RuntimeMiddleware,
 } from '../src/execution/runtime-middleware';
-import { StatementRows } from '../src/execution/statement-rows';
 import { contextFields, exec, type MockExec } from './statement-fixtures';
 
 const middlewares: ReadonlyArray<readonly [string, ReadonlyArray<RuntimeMiddleware<MockExec>>]> = [
@@ -28,7 +28,7 @@ describe.each(middlewares)('with %s', (_name, middleware) => {
   function setup() {
     const sent: string[] = [];
     const query = () =>
-      new StatementRows<MockExec, ParamRefMutator, ActivityContext, unknown>({
+      queryStatement<MockExec, ParamRefMutator, ActivityContext, unknown>({
         begin: options,
         open: (run) =>
           run.openRows(
@@ -39,7 +39,9 @@ describe.each(middlewares)('with %s', (_name, middleware) => {
             },
             (row) => row,
           ),
-      }).next();
+      })
+        [Symbol.asyncIterator]()
+        .next();
     const execute = () =>
       executeStatement(options(), (run) =>
         run.runExecute(exec, async () => {

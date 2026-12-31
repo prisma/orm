@@ -1,20 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AsyncIterableResult, mapRows, takeRows } from '../src/execution/async-iterable-result';
-import { RowSource } from '../src/execution/row-source';
-import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
+import { AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
 import {
-  assertRowSource,
   collect,
   consumedError,
   done,
+  firstRead,
   iteratorOf,
   row,
   source,
   withoutResource,
   withResource,
-} from './rows-on-first-read-fixtures';
+} from './first-read-rows-fixtures';
 
-describe('rowsOnFirstRead(rows)', () => {
+describe('a result from a function that gives rows', () => {
   it('calls rows on the first read, in the same turn', async () => {
     const { result, trace } = withoutResource();
     expect(trace).toEqual([]);
@@ -35,17 +33,17 @@ describe('rowsOnFirstRead(rows)', () => {
   it('gives the rows of an array, awaited as a new array', async () => {
     const rows = [1, 2];
 
-    const awaited = await rowsOnFirstRead(() => rows);
+    const awaited = await firstRead(() => rows);
 
     expect(awaited).toEqual(rows);
     expect(awaited).not.toBe(rows);
-    expect(await collect(rowsOnFirstRead(() => rows))).toEqual(rows);
+    expect(await collect(firstRead(() => rows))).toEqual(rows);
   });
 
   it.each(['return', 'throw'] as const)('ends the rows of an array after %s()', async (stop) => {
     for (const result of [
-      rowsOnFirstRead(() => [1, 2, 3]),
-      rowsOnFirstRead((rows: number[]) => rows, { open: async () => [1, 2, 3] }),
+      firstRead(() => [1, 2, 3]),
+      firstRead((rows: number[]) => rows, { open: async () => [1, 2, 3] }),
     ]) {
       const iterator = iteratorOf(result);
       expect(await iterator.next()).toEqual(row(1));
@@ -63,7 +61,7 @@ describe('rowsOnFirstRead(rows)', () => {
     ['looped over', collect],
   ])('rejects when rows throws, %s', async (_name, read) => {
     const failure = new Error('refused');
-    const result = rowsOnFirstRead<number>(() => {
+    const result = firstRead<number>(() => {
       throw failure;
     });
 
@@ -74,7 +72,7 @@ describe('rowsOnFirstRead(rows)', () => {
     const open = vi.fn((): number[] => {
       throw new Error('refused');
     });
-    const iterator = iteratorOf(rowsOnFirstRead(open));
+    const iterator = iteratorOf(firstRead(open));
 
     await expect(iterator.next()).rejects.toThrow('refused');
 
@@ -118,9 +116,7 @@ describe('rowsOnFirstRead(rows)', () => {
         cleaned();
       }
     }
-    const loop = rowsOnFirstRead(() => new AsyncIterableResult(recovering()))[
-      Symbol.asyncIterator
-    ]();
+    const loop = firstRead(() => new AsyncIterableResult(recovering()))[Symbol.asyncIterator]();
     await loop.next();
 
     expect(await loop.throw?.(new Error('caller failed'))).toEqual(row(2));
@@ -162,7 +158,7 @@ describe('rowsOnFirstRead(rows)', () => {
 
     const read = withoutResource().result;
     await read;
-    await expect(rowsOnFirstRead(() => read).toArray()).rejects.toMatchObject(consumedError);
+    await expect(firstRead(() => read).toArray()).rejects.toMatchObject(consumedError);
   });
 });
 
@@ -182,7 +178,7 @@ describe('mapRows over rows that go on after return()', () => {
   });
 });
 
-describe('rowsOnFirstRead(rows, { open, close })', () => {
+describe('a result from a function that opens something', () => {
   it.each([
     ['awaited', (rows: AsyncIterableResult<number>) => rows.toArray(), ['read whole']],
     ['looped over', collect, ['next', 'next', 'next']],
@@ -242,32 +238,37 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
       }
     });
 
-    it('tells close when ending the rows fails after a mapping threw in another loaded copy of the framework', async () => {
+    it('reads and closes the rows of a result of another loaded copy of the framework', async () => {
       vi.resetModules();
-      const copy = await import('../src/execution/rows-on-first-read');
-      expect(copy.rowsOnFirstRead).not.toBe(rowsOnFirstRead);
-      const { result, trace } = withResource({ returnFailure: new Error('ending') });
-      const ends: string[] = [];
-      const outer = copy.rowsOnFirstRead(() => result, {
-        open: async () => undefined,
-        close: async (_nothing, end) => {
-          ends.push(end.outcome);
+      const copy = await import('../src/execution/async-iterable-result');
+      expect(copy.AsyncIterableResult).not.toBe(AsyncIterableResult);
+      const { result, trace } = withResource();
+      const mapped = copy.mapRows(
+        new copy.AsyncIterableResult<number>(() => result as never),
+        (value) => {
+          if (value === 2) throw new Error('mapping');
+          return value;
         },
-      });
-      const mapped = mapRows(outer, () => {
-        throw new Error('mapping');
-      });
+      );
 
-      await expect(read(mapped)).rejects.toThrow('mapping');
-      expect(trace.at(-1)).toBe('close session failed: ending');
-      expect(ends).toEqual(['failed']);
+      await expect((read as (rows: unknown) => PromiseLike<number[]>)(mapped)).rejects.toThrow(
+        'mapping',
+      );
+      expect(trace).toEqual([
+        'open',
+        'rows of session',
+        'next',
+        'next',
+        'returned',
+        'close session stopped',
+      ]);
     });
 
     it('tells close when a mapping throws and ending the rows fails too, through every layer', async () => {
       const { result, trace } = withResource({ returnFailure: new Error('ending') });
       const ends: string[] = [];
-      const checked = rowsOnFirstRead(() => result, { assertCanRead() {} });
-      const outer = rowsOnFirstRead(() => rowsOnFirstRead(() => checked), {
+      const checked = firstRead(() => result, { assertCanRead() {} });
+      const outer = firstRead(() => firstRead(() => checked), {
         open: async () => undefined,
         close: async (_nothing, end) => {
           ends.push(end.outcome === 'failed' ? (end.error as Error).message : end.outcome);
@@ -310,21 +311,6 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
       'close session succeeded',
     ]);
   });
-
-  it.each(['return', 'throw'] as const)(
-    'closes after a reading of every row and not before, when %s() comes during it',
-    async (stop) => {
-      const { result, trace } = withResource();
-      const rows = takeRows(result);
-      assertRowSource(rows);
-
-      const reading = rows[RowSource]((value) => value);
-      const stopping = rows[stop](new Error('caller')).catch(() => done);
-
-      expect([await reading, await stopping]).toEqual([[1, 2], done]);
-      expect(trace).toEqual(['open', 'rows of session', 'read whole', 'close session succeeded']);
-    },
-  );
 
   it('ends the rows before it closes when the caller stops, once', async () => {
     const { result, trace } = withResource();
@@ -375,7 +361,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
       };
       return {
         close,
-        result: rowsOnFirstRead(() => new AsyncIterableResult(rows), {
+        result: firstRead(() => new AsyncIterableResult(rows), {
           open: async () => 'session',
           close,
         }),
@@ -394,7 +380,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
           cleaned();
         }
       }
-      const loop = rowsOnFirstRead(() => new AsyncIterableResult(recovering()), {
+      const loop = firstRead(() => new AsyncIterableResult(recovering()), {
         open: async () => 'session',
         close,
       })[Symbol.asyncIterator]();
@@ -444,7 +430,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
   });
 
   it('needs no close', async () => {
-    const result = rowsOnFirstRead((rows: number[]) => rows, { open: async () => [1, 2] });
+    const result = firstRead((rows: number[]) => rows, { open: async () => [1, 2] });
 
     expect(await result).toEqual([1, 2]);
   });

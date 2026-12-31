@@ -1,5 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import { type AsyncIterableResult, rowsOnFirstRead } from '@internal/framework-components/runtime';
+import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import { callerField } from './collection-column-mapping';
@@ -225,7 +225,7 @@ export function mapModelDataToStorageRow(
 export function allRowsOnFirstRead<Row>(
   loadAll: () => Promise<readonly Row[]>,
 ): AsyncIterableResult<Row> {
-  return rowsOnFirstRead((rows: readonly Row[]) => rows, { open: loadAll });
+  return new AsyncIterableResult(async () => ({ rows: await loadAll(), close: undefined }));
 }
 
 export async function acquireRuntimeScope(

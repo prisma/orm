@@ -1,22 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AsyncIterableResult } from '../src/execution/async-iterable-result';
-import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
 import {
   collect,
   done,
+  firstRead,
   iteratorOf,
   row,
   type SourceOptions,
   source,
   withResource,
-} from './rows-on-first-read-fixtures';
+} from './first-read-rows-fixtures';
 
-describe('rowsOnFirstRead(rows, { assertCanRead })', () => {
+describe('a result whose rows may be refused', () => {
   /** Refuses at the given call of `assertCanRead`. */
   function checked(refusedAt: number, options: SourceOptions = {}) {
     const trace: string[] = [];
     let calls = 0;
-    const result = rowsOnFirstRead(
+    const result = firstRead(
       () => {
         trace.push('rows');
         return source(trace, options);
@@ -78,7 +78,7 @@ describe('rowsOnFirstRead(rows, { assertCanRead })', () => {
     for (const refusedAt of [2, 3]) {
       const beneath = withResource();
       let calls = 0;
-      const checked = rowsOnFirstRead(() => beneath.result, {
+      const checked = firstRead(() => beneath.result, {
         assertCanRead: () => {
           calls += 1;
           if (calls === refusedAt) throw new Error('refused');
@@ -93,10 +93,10 @@ describe('rowsOnFirstRead(rows, { assertCanRead })', () => {
 
   it('is done after the rows beneath refused the first read, and checks no more', async () => {
     const assertCanRead = vi.fn();
-    const refusing = rowsOnFirstRead<number>(() => {
+    const refusing = firstRead<number>(() => {
       throw new Error('refused beneath');
     });
-    const iterator = iteratorOf(rowsOnFirstRead(() => refusing, { assertCanRead }));
+    const iterator = iteratorOf(firstRead(() => refusing, { assertCanRead }));
     await expect(iterator.next()).rejects.toThrow('refused beneath');
     assertCanRead.mockClear();
 
@@ -131,7 +131,7 @@ it('gives the error of assertCanRead when closing the rows throws at once', asyn
       throw new Error('not closed');
     },
   };
-  const result = rowsOnFirstRead(
+  const result = firstRead(
     () => new AsyncIterableResult(rows as unknown as AsyncGenerator<number, void, unknown>),
     {
       assertCanRead: vi

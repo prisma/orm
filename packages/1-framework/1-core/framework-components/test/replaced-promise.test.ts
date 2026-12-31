@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
-import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
+import { type AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
+import { queryStatement } from '../src/execution/query-statement';
 import type { ActivityContext, ParamRefMutator } from '../src/execution/runtime-middleware';
-import { StatementRows } from '../src/execution/statement-rows';
-import { done } from './row-source-fixtures';
+import { firstRead } from './first-read-rows-fixtures';
+import { done } from './query-statement-fixtures';
 import { collect, contextFields, exec, type MockExec } from './statement-fixtures';
 
 describe('when a library has replaced the global Promise', () => {
@@ -13,27 +13,25 @@ describe('when a library has replaced the global Promise', () => {
 
   type Rows = AsyncIterableResult<{ readonly id: number }>;
   const waiting = (): Rows =>
-    new AsyncIterableResult(
-      new StatementRows<MockExec, ParamRefMutator, ActivityContext, { readonly id: number }>({
-        begin: () => ({ middleware: [], plan: exec, context: contextFields(), parent: undefined }),
-        open: (run) =>
-          run.openRows(
-            exec,
-            () => [{ id: 1 }, { id: 2 }],
-            async (row) => ({ id: Number(row['id']) }),
-          ),
-      }),
-    );
+    queryStatement<MockExec, ParamRefMutator, ActivityContext, { readonly id: number }>({
+      begin: () => ({ middleware: [], plan: exec, context: contextFields(), parent: undefined }),
+      open: (run) =>
+        run.openRows(
+          exec,
+          () => [{ id: 1 }, { id: 2 }],
+          async (row) => ({ id: Number(row['id']) }),
+        ),
+    });
   const mapped = (rows: Rows) => mapRows(rows, ({ id }) => ({ id }));
   const layers: ReadonlyArray<readonly [string, () => Rows]> = [
     ['a statement', waiting],
     ['mapped rows', () => mapped(mapped(waiting()))],
-    ['rows opened on the first read', () => mapped(rowsOnFirstRead(waiting))],
+    ['rows opened on the first read', () => mapped(firstRead(waiting))],
     [
       'rows with assertCanRead',
-      () => mapped(rowsOnFirstRead(waiting, { assertCanRead: () => undefined })),
+      () => mapped(firstRead(waiting, { assertCanRead: () => undefined })),
     ],
-    ['rows with open', () => mapped(rowsOnFirstRead(waiting, { open: async () => undefined }))],
+    ['rows with open', () => mapped(firstRead(waiting, { open: async () => undefined }))],
   ];
 
   describe.each(layers)('%s whose reading waits', (_name, make) => {

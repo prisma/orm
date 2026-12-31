@@ -16,6 +16,6 @@ Work does not add a concept to it, change what one means, or move family or targ
 
 - Does the concept already exist in the framework's types or an ADR? If not, it is new — stop.
 - Would every family, and a database we do not support yet, mean the same thing by it? If it describes how one family stores data (rows, documents, stored names, columns), it does not belong.
-- Is it moving into the framework only so code is shared? Then each family keeps its own; they share the framework's types, not helpers built on their storage. Only exception: `rowsOnFirstRead` (ADR 366).
+- Is it moving into the framework only so code is shared? Then each family keeps its own; they share the framework's types, not helpers built on their storage. Only exception: the constructor of `AsyncIterableResult`, which opens and closes what a layer needs for its rows (ADR 366).
 
 Reviewers: any new or changed export in `packages/1-framework` is a finding until it passes this test. See also `no-family-vocabulary-in-framework.mdc`.
