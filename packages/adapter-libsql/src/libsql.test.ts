@@ -93,7 +93,12 @@ describe.each([
       }),
     ).rejects.toMatchObject({
       name: 'DriverAdapterError',
-      cause: { kind: 'sqlite', extendedCode: 1, message: 'SQLITE_ERROR: no such table: non_existent_table' },
+      cause: {
+        kind: 'TableDoesNotExist',
+        table: 'non_existent_table',
+        originalCode: '1',
+        originalMessage: 'SQLITE_ERROR: no such table: non_existent_table',
+      },
     })
   })
 
@@ -109,7 +114,12 @@ describe.each([
       }),
     ).rejects.toMatchObject({
       name: 'DriverAdapterError',
-      cause: { kind: 'sqlite', extendedCode: 1, message: 'SQLITE_ERROR: no such table: non_existent_table' },
+      cause: {
+        kind: 'TableDoesNotExist',
+        table: 'non_existent_table',
+        originalCode: '1',
+        originalMessage: 'SQLITE_ERROR: no such table: non_existent_table',
+      },
     })
   })
 
@@ -121,7 +131,12 @@ describe.each([
       conn.executeScript("INSERT INTO non_existent_table (id, name) VALUES (10, 'John')"),
     ).rejects.toMatchObject({
       name: 'DriverAdapterError',
-      cause: { kind: 'sqlite', extendedCode: 1, message: 'SQLITE_ERROR: no such table: non_existent_table' },
+      cause: {
+        kind: 'TableDoesNotExist',
+        table: 'non_existent_table',
+        originalCode: '1',
+        originalMessage: 'SQLITE_ERROR: no such table: non_existent_table',
+      },
     })
   })
 

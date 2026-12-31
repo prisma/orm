@@ -52,25 +52,27 @@ export function mapDriverError(error: LibsqlError): MappedError {
         kind: 'ForeignKeyConstraintViolation',
         constraint: { foreignKey: {} },
       }
-    default:
+    default: {
+      const message = stripDriverDecorations(error.message)
+
       if (rawCode && (rawCode & PRIMARY_ERROR_CODE_MASK) === SQLITE_BUSY) {
         return {
           kind: 'SocketTimeout',
         }
-      } else if (error.message.startsWith('no such table')) {
+      } else if (message.startsWith('no such table')) {
         return {
           kind: 'TableDoesNotExist',
-          table: error.message.split(': ').at(1),
+          table: message.split('no such table: ').at(1),
         }
-      } else if (error.message.startsWith('no such column')) {
+      } else if (message.startsWith('no such column')) {
         return {
           kind: 'ColumnNotFound',
-          column: error.message.split(': ').at(1),
+          column: message.split('no such column: ').at(1),
         }
-      } else if (error.message.includes('has no column named ')) {
+      } else if (message.includes('has no column named ')) {
         return {
           kind: 'ColumnNotFound',
-          column: error.message.split('has no column named ').at(1),
+          column: message.split('has no column named ').at(1),
         }
       }
 
@@ -79,6 +81,7 @@ export function mapDriverError(error: LibsqlError): MappedError {
         extendedCode: rawCode,
         message: error.message,
       }
+    }
   }
 }
 
@@ -120,4 +123,18 @@ function constraintCodeFromMessage(error: LibsqlError): number | undefined {
   }
   const message = error.message.replace(REMOTE_ERROR_PREFIX, '')
   return CONSTRAINT_CODES_BY_MESSAGE.find(([header]) => message.startsWith(header))?.[1]
+}
+
+// A libSQL server words an error in the statement text in a second way, with the offset at the end:
+// "SQL_INPUT_ERROR: SQL input error: no such column: nope (at offset 7)"
+// The offset is only removed together with that description, since a name can end the same way.
+const SERVER_INPUT_ERROR = /^SQL input error: (.*) \(at offset \d+\)$/s
+
+/**
+ * Returns SQLite's own message. `LibsqlError` puts the error code in front of
+ * it ("SQLITE_ERROR: no such table: main.Nope"), and a libSQL server adds a
+ * description after the code ("SQLITE_UNKNOWN: SQLite error: no such table: main.Nope").
+ */
+function stripDriverDecorations(message: string): string {
+  return message.replace(REMOTE_ERROR_PREFIX, '').replace(SERVER_INPUT_ERROR, '$1')
 }
