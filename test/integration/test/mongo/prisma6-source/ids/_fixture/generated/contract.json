@@ -1,0 +1,634 @@
+{
+  "formatVersion": 1,
+  "targetFamily": "mongo",
+  "target": "mongo",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "roots": {
+    "BigIntId": {
+      "model": "BigIntId",
+      "namespace": "unbound"
+    },
+    "BooleanId": {
+      "model": "BooleanId",
+      "namespace": "unbound"
+    },
+    "BytesId": {
+      "model": "BytesId",
+      "namespace": "unbound"
+    },
+    "DateId": {
+      "model": "DateId",
+      "namespace": "unbound"
+    },
+    "EnumId": {
+      "model": "EnumId",
+      "namespace": "unbound"
+    },
+    "Event": {
+      "model": "Event",
+      "namespace": "unbound"
+    },
+    "FloatId": {
+      "model": "FloatId",
+      "namespace": "unbound"
+    },
+    "IntId": {
+      "model": "IntId",
+      "namespace": "unbound"
+    },
+    "NowId": {
+      "model": "NowId",
+      "namespace": "unbound"
+    },
+    "Session": {
+      "model": "Session",
+      "namespace": "unbound"
+    },
+    "SmallId": {
+      "model": "SmallId",
+      "namespace": "unbound"
+    },
+    "StringId": {
+      "model": "StringId",
+      "namespace": "unbound"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "enum": {
+          "Region": {
+            "codecId": "mongo/string@1",
+            "members": [
+              {
+                "name": "EU",
+                "value": "eu"
+              },
+              {
+                "name": "US",
+                "value": "US"
+              }
+            ]
+          }
+        },
+        "models": {
+          "BigIntId": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/int64@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "BigIntId",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "label": {
+                  "field": "label"
+                }
+              }
+            }
+          },
+          "BooleanId": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "BooleanId",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "label": {
+                  "field": "label"
+                }
+              }
+            }
+          },
+          "BytesId": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/binary@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "BytesId",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "label": {
+                  "field": "label"
+                }
+              }
+            }
+          },
+          "DateId": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/date@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "DateId",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "label": {
+                  "field": "label"
+                }
+              }
+            }
+          },
+          "EnumId": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "Region",
+                  "namespaceId": "unbound",
+                  "plane": "domain"
+                }
+              },
+              "label": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "EnumId",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "label": {
+                  "field": "label"
+                }
+              }
+            }
+          },
+          "Event": {
+            "fields": {
+              "changedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/date@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "legacy": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/bson@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "parts": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/bson@1",
+                  "kind": "scalar"
+                }
+              },
+              "reading": {
+                "nullable": true,
+                "type": {
+                  "entityKind": "valueObject",
+                  "entityName": "Reading",
+                  "kind": "valueObject",
+                  "namespaceId": "unbound",
+                  "plane": "storage"
+                }
+              },
+              "seenAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/date@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Event",
+              "fields": {
+                "changedAt": {
+                  "field": "changedAt"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "legacy": {
+                  "field": "legacy"
+                },
+                "name": {
+                  "field": "name"
+                },
+                "parts": {
+                  "field": "parts"
+                },
+                "reading": {
+                  "field": "reading"
+                },
+                "seenAt": {
+                  "field": "seenAt"
+                }
+              }
+            }
+          },
+          "FloatId": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/double@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "FloatId",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "label": {
+                  "field": "label"
+                }
+              }
+            }
+          },
+          "IntId": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/int64Number@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "IntId",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "label": {
+                  "field": "label"
+                }
+              }
+            }
+          },
+          "NowId": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/date@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "NowId",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "label": {
+                  "field": "label"
+                }
+              }
+            }
+          },
+          "Session": {
+            "fields": {
+              "token": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Session",
+              "fields": {
+                "token": {
+                  "field": "token"
+                }
+              }
+            }
+          },
+          "SmallId": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/int32@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "SmallId",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "label": {
+                  "field": "label"
+                }
+              }
+            }
+          },
+          "StringId": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "StringId",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "label": {
+                  "field": "label"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "namespaces": {
+      "unbound": {
+        "entries": {
+          "collection": {
+            "BigIntId": {
+              "kind": "mongo-collection"
+            },
+            "BooleanId": {
+              "kind": "mongo-collection"
+            },
+            "BytesId": {
+              "kind": "mongo-collection"
+            },
+            "DateId": {
+              "kind": "mongo-collection"
+            },
+            "EnumId": {
+              "kind": "mongo-collection"
+            },
+            "Event": {
+              "kind": "mongo-collection"
+            },
+            "FloatId": {
+              "kind": "mongo-collection"
+            },
+            "IntId": {
+              "kind": "mongo-collection"
+            },
+            "NowId": {
+              "kind": "mongo-collection"
+            },
+            "Session": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "token"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "Session_token_key",
+                  "unique": true
+                }
+              ],
+              "kind": "mongo-collection"
+            },
+            "SmallId": {
+              "kind": "mongo-collection"
+            },
+            "StringId": {
+              "kind": "mongo-collection"
+            }
+          },
+          "valueObject": {
+            "Reading": {
+              "fields": {
+                "label": {
+                  "nullable": false,
+                  "type": {
+                    "codecId": "mongo/string@1",
+                    "kind": "scalar"
+                  }
+                },
+                "raw": {
+                  "nullable": true,
+                  "type": {
+                    "codecId": "mongo/bson@1",
+                    "kind": "scalar"
+                  }
+                }
+              }
+            }
+          },
+          "valueSet": {
+            "Region": {
+              "kind": "valueSet",
+              "values": [
+                "eu",
+                "US"
+              ]
+            }
+          }
+        },
+        "id": "unbound",
+        "kind": "mongo-database"
+      }
+    },
+    "storageHash": "eeed381b0d0055ba17640ab03436afbe09f47090231b1cf7401975ae51858e51"
+  },
+  "execution": {
+    "executionHash": "6f4ec0f321425e261bba7e58a3b06d5fa50de1c6eb444c3bbdf9a5ab829ca424",
+    "mutations": {
+      "defaults": [
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Event",
+            "field": "changedAt",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Event",
+            "field": "seenAt",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "NowId",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        }
+      ]
+    }
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "meta": {},
+  "_generated": {
+    "warning": "⚠️  GENERATED FILE - DO NOT EDIT",
+    "message": "This file is automatically generated by \"prisma contract emit\".",
+    "regenerate": "To regenerate, run: prisma contract emit"
+  }
+}

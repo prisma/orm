@@ -10,17 +10,17 @@ Welcome. This is a contract‑first, agent‑friendly data layer.
 - [Rules Index](.agents/rules/README.md) — All agent rules organized by topic
 - Onboarding: [Getting Started](docs/onboarding/Getting-Started.md), [Repo Map & Layering](docs/onboarding/Repo-Map-and-Layering.md), [Conventions](docs/onboarding/Conventions.md), [Testing](docs/onboarding/Testing.md), [Common Tasks Playbook](docs/onboarding/Common-Tasks-Playbook.md), [Cursor Cloud Agents](docs/onboarding/Cursor-Cloud-Agents.md)
 
-## What has been decided about Prisma ORM
+## The design of Prisma ORM
 
-**Before you design, build or review something, search for what has been decided about it.**
+**Before you design, build, review or debug something, read the page of its [subject](docs/README.md#contents).** Its principles also decide what no rule mentions. **Then search for decisions:**
 
-1. `recall search 'transaction'`, then again in other words: it finds only the text that you type. Each line is one decision, an *Entry*, with the cases for which it holds. Read them all: one for "every database" also applies to MongoDB.
-2. If the first line says `not in the model:`, also read the pages named at the end that concern your task.
-3. If nothing applies, follow the lists in [docs/README.md](docs/README.md) to the page of the subject.
+1. `recall search 'transaction'`, then in other words: it finds only what you type. Each line is a decision, an *Entry*, and its cases. Read them all: one for "every database" also applies to MongoDB.
+2. If the first line says `not in the model:`, also read the pages named last that concern your task.
+3. If nothing applies, decide from the principles, and say so.
 
 **If your task conflicts with a decision, stop and tell your user.** To review a pull request, search on `main`.
 
-If `recall` is missing: `uv tool install prisma-recall==0.9.0`. If that fails, search `docs/` as text, and say so.
+If `recall` is missing: `uv tool install prisma-recall==0.10.0`. If that fails, search `docs/` as text, and say so.
 
 **Before you change a page in `docs/` or record a decision,** read [how to do it](docs/onboarding/Knowledge-Base.md). A new binding page, such as an ADR, needs an Entry for each decision.
 
@@ -40,7 +40,7 @@ The repo keeps a single canonical home for each kind of agent surface, with pres
 - **Skills — canonical home:** `skills-contrib/<skill-name>/SKILL.md`. These are the tracked, deliverable source-of-truth files.
 - **Skills — presentation symlinks:** `.claude/skills/<skill-name>` and `.agents/skills/<skill-name>` are symlink directories pointing into `skills-contrib/`. They exist so the various agent harnesses (Cursor, Claude Code, …) can find the skills at the paths they expect. Both symlink trees are gitignored.
 - **Skills — wired post-install:** the symlink trees (and any tooling-specific copies) are materialized by the `prepare` script in [`package.json`](./package.json), which runs `skills add ./skills-contrib --skill '*' --agent universal claude-code -y`. After `pnpm install`, `.claude/skills/` and `.agents/skills/` are populated. If you add a new skill under `skills-contrib/`, re-run `pnpm install` (or just the prepare hook) to wire it into the tooling locations. `pnpm lint:skills` validates skill frontmatter in CI.
-- **Drive upstream in ignite:** `drive-*` skills and the [Drive process](https://github.com/prisma/ignite/blob/main/docs/engineering/drive-process.md) live in prisma/ignite (`skills/.pilot/`); install with `npx skills add prisma/ignite/skills/.pilot --skill '*'`. This repo keeps only `drive/` project-context overlays.
+- **Drive upstream in ignite:** `drive-*` skills and the [Drive process](https://github.com/prisma/ignite/blob/main/docs/engineering/drive-process.md) live in prisma/ignite (`skills/.pilot/`); install with `npx skills add prisma/ignite/skills/.pilot --skill '*'`. This repo keeps only `drive/` project-context overlays; reviewers read `drive/code/README.md`, `drive/calibration/`.
 - **Rules — canonical home:** `.agents/rules/<rule-name>.mdc` — the only tracked copy (rule files must end in `.mdc`). The `.cursor/rules/` and `.claude/rules/` trees are gitignored presentation mirrors containing only relative symlinks back into `.agents/rules/`.
 - **Rules — wired post-install:** like skills, the symlink trees are materialized by `prepare` (which runs `node scripts/sync-agent-rules.mjs` after `skills add`). After `pnpm install` the trees are regenerated. A rule added only to `.cursor/rules` is gitignored and silently lost, so **always add it under `.agents/rules/`** and run `pnpm rules:sync`. `pnpm lint:rules:symlinks` enforces tree/canonical consistency in CI.
 - **Practical implication for editors and sub-agents:** when amending or authoring a skill or rule, **edit at the canonical path** (`skills-contrib/` for skills, `.agents/rules/` for rules) — not at the symlinked path. `git status` reports the canonical path, so edit there.

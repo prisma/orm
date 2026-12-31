@@ -54,13 +54,14 @@ describe('a Prisma 6 schema that uses a mixin', () => {
     ).toEqual([
       {
         code: 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK',
-        message: 'Unsupported top-level block "model mixin"',
+        message: 'Unsupported top-level block "model mixin". Prisma 6 refuses it too. Remove it.',
         line: 5,
         column: 1,
       },
       {
         code: 'PSL_INVALID_MODEL_MEMBER',
-        message: 'Unsupported mixin inclusion "+Timestamps"',
+        message:
+          'Unsupported mixin inclusion "+Timestamps". Prisma 6 has no mixins. Write its members here, and remove the inclusion.',
         line: 11,
         column: 3,
       },
