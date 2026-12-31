@@ -13,17 +13,20 @@ This applies only to an extension that does one of these two. Neither was suppor
 
 ```ts
 const ref = codecDescriptors.codecRefForColumn('public', 'Doc', 'embedding');
+if (ref === undefined) throw new Error('The contract has no such column.');
+const params = ref.typeParams as { length: number; metric?: string };
 // Before
-ref.typeParams.metric = 'l2';
+params.metric = 'l2';
 // After
-const changed = { ...ref, typeParams: { ...ref.typeParams, metric: 'l2' } };
+const changed = { ...ref, typeParams: { ...params, metric: 'l2' } };
 ```
 
 - **A factory that fills in a default,** as in `params.metric ??= 'l2'`, still works, and the codec has the default. But the contract and the codec references keep the parameters as they were written. Where your code reads the parameters from there, fill in the default, too:
 
 ```ts
+const params = ref.typeParams as { length: number; metric?: string };
 // Before: relied on the factory having written `metric`
-const metric = ref.typeParams.metric;
+const before = params.metric;
 // After
-const metric = ref.typeParams.metric ?? 'l2';
+const metric = params.metric ?? 'l2';
 ```

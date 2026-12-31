@@ -150,7 +150,12 @@ const samples = new WeakMap<QueryClass, Sample>();
 function sampleOf(Query: QueryClass): Sample | undefined {
   let sample = samples.get(Query);
   if (sample === undefined) {
-    const query = new Query({ text: '' });
+    let query: object;
+    try {
+      query = new Query({ text: '' });
+    } catch {
+      return undefined;
+    }
     const result: unknown = Reflect.get(query, '_result');
     if (typeof result !== 'object' || result === null) return undefined;
     sample = { query, result };

@@ -6,10 +6,32 @@ type Direction = 'fromWire' | 'toWire';
 /** For each `fromWire` and `toWire` that `deriveMethods` made, the prototype whose `fromWireSync` or `toWireSync` it calls. */
 const prototypeByDerivedMethod = new WeakMap<object, SyncCodecImpl>();
 
-/** Whether the `fromWire` or `toWire` of `codec` is a derived one, and not one that somebody wrote in a subclass. */
-function hasDerivedMethod(codec: SyncCodecImpl, direction: Direction): boolean {
-  const method = codec[direction];
-  return method === SyncCodecImpl.prototype[direction] || prototypeByDerivedMethod.has(method);
+/** The classes for which `deriveMethods` made a method, by their prototypes. It counts what we made and not what stands there now, which may be a wrapper or a mock. */
+const derivedFor: Readonly<Record<Direction, WeakSet<object>>> = {
+  fromWire: new WeakSet(),
+  toWire: new WeakSet(),
+};
+
+/** Whether a class has a method of its own. The inherited method, or one that we made for a class above, counts as none: a mocking tool can leave it there when it takes back the mock of an inherited method. */
+function hasOwnMethod(prototype: SyncCodecImpl, direction: Direction): boolean {
+  if (!Object.hasOwn(prototype, direction)) return false;
+  const method = prototype[direction];
+  if (method === SyncCodecImpl.prototype[direction]) return false;
+  if (method === Object.getPrototypeOf(prototype)[direction]) return false;
+  const madeFor = prototypeByDerivedMethod.get(method);
+  return madeFor === undefined || !Object.prototype.isPrototypeOf.call(madeFor, prototype);
+}
+
+/** Whether a class with a direct method of its own lacks the asynchronous one. A method that a class above wrote itself is an override, and stays in force. */
+function needsMethod(prototype: SyncCodecImpl, direction: Direction): boolean {
+  if (!Object.hasOwn(prototype, `${direction}Sync`) || hasOwnMethod(prototype, direction)) {
+    return false;
+  }
+  let above: SyncCodecImpl = Object.getPrototypeOf(prototype);
+  while (above !== SyncCodecImpl.prototype && !hasOwnMethod(above, direction)) {
+    above = Object.getPrototypeOf(above);
+  }
+  return above === SyncCodecImpl.prototype || derivedFor[direction].has(above);
 }
 
 /** The direct method that a derived one runs for `codec`: that of the class, or what somebody put in its place on this one codec, such as a spy. */
@@ -30,9 +52,8 @@ function directMethod<K extends `${Direction}Sync`>(
  */
 function deriveMethods(prototype: SyncCodecImpl): void {
   const define = (direction: Direction, derived: (...args: never[]) => Promise<unknown>) => {
-    if (!Object.hasOwn(prototype, `${direction}Sync`) || !hasDerivedMethod(prototype, direction))
-      return;
     prototypeByDerivedMethod.set(derived, prototype);
+    derivedFor[direction].add(prototype);
     Object.defineProperty(prototype, direction, {
       value: derived,
       writable: true,
@@ -40,26 +61,27 @@ function deriveMethods(prototype: SyncCodecImpl): void {
       configurable: true,
     });
   };
-  define(
-    'fromWire',
-    async function fromWire(this: SyncCodecImpl, wire: unknown, ctx: SqlCodecCallContext) {
-      return directMethod(prototype, this, 'fromWireSync').call(this, wire, ctx);
-    },
-  );
-  define(
-    'toWire',
-    async function toWire(this: SyncCodecImpl, input: unknown, ctx: SqlCodecCallContext) {
-      return directMethod(prototype, this, 'toWireSync').call(this, input, ctx);
-    },
-  );
+  if (needsMethod(prototype, 'fromWire')) {
+    define(
+      'fromWire',
+      async function fromWire(this: SyncCodecImpl, wire: unknown, ctx: SqlCodecCallContext) {
+        return directMethod(prototype, this, 'fromWireSync').call(this, wire, ctx);
+      },
+    );
+  }
+  if (needsMethod(prototype, 'toWire')) {
+    define(
+      'toWire',
+      async function toWire(this: SyncCodecImpl, input: unknown, ctx: SqlCodecCallContext) {
+        return directMethod(prototype, this, 'toWireSync').call(this, input, ctx);
+      },
+    );
+  }
 }
 
-const prototypesWithDerivedMethods = new WeakSet<object>();
-
-/** Derives the methods of a class and of those that it extends, parents first: `deriveMethods` has to see whether the class inherits a derived method, which it replaces, or one that somebody wrote, which it keeps. */
+/** Derives the methods of a class and of those that it extends, parents first, because what a class needs depends on them. Every new codec asks again, because a mock may have hidden or removed a method. */
 function deriveMethodsOfClassAndParents(prototype: SyncCodecImpl): void {
-  if (prototypesWithDerivedMethods.has(prototype) || prototype === SyncCodecImpl.prototype) return;
-  prototypesWithDerivedMethods.add(prototype);
+  if (prototype === SyncCodecImpl.prototype) return;
   deriveMethodsOfClassAndParents(Object.getPrototypeOf(prototype));
   deriveMethods(prototype);
 }
@@ -72,6 +94,8 @@ function deriveMethodsOfClassAndParents(prototype: SyncCodecImpl): void {
  * `TWire` is what the codec writes. `TRead` is what it reads, when that is more than what it writes.
  *
  * Overriding `fromWire` or `toWire` in a subclass keeps working: the runtime then calls the override for that direction.
+ *
+ * A class gets its `fromWire` and `toWire` when its first codec is made. If code wraps one of them on the class before that, the wrapper calls the conversion of the class above. To rule that out, make one codec when your module loads.
  */
 export abstract class SyncCodecImpl<
   Id extends string = string,

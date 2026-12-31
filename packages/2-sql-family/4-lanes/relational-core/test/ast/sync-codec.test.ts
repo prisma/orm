@@ -1,3 +1,4 @@
+import { mock } from 'node:test';
 import {
   CodecDescriptorImpl,
   type CodecInstanceContext,
@@ -147,10 +148,6 @@ describe('an asynchronous method away from its codec', () => {
     expect(await codec.fromWire('aB', ctx)).toBe('AB:email');
   });
 
-  it('is there on the prototype of an exported codec class before there is a codec', async () => {
-    expect(await SqlTextCodec.prototype.fromWire.call(undefined as never, 'a', ctx)).toBe('a');
-  });
-
   it('is the same for each codec of a class, and another one for each class', () => {
     expect(upper().fromWire).toBe(upper().fromWire);
     expect(lower().fromWire).not.toBe(upper().fromWire);
@@ -197,6 +194,153 @@ describe('an asynchronous method away from its codec', () => {
 
     expect(ways(codec)).toEqual({ reads: false, writes: true });
   });
+});
+
+/** What the runtime does with a codec: the direct method where it may, and otherwise the asynchronous one. */
+async function runtimeUses(codec: SyncCodecImpl<string, readonly [], string, string>) {
+  const { reads, writes } = ways(codec);
+  return [
+    reads ? codec.fromWireSync('aB', ctx) : await codec.fromWire('aB', ctx),
+    writes ? codec.toWireSync('aB', ctx) : await codec.toWire('aB', ctx),
+  ];
+}
+
+describe('a class whose methods somebody replaced before it had a codec', () => {
+  /** Two classes of its own for each test, because each one changes them. The child has other direct methods than its parent. */
+  function classes() {
+    class Parent extends UpperCodec {
+      override fromWireSync(wire: string): string {
+        return `parent ${wire}`;
+      }
+      override toWireSync(value: string): string {
+        return `parent ${value}`;
+      }
+    }
+    class Child extends Parent {
+      override fromWireSync(wire: string): string {
+        return `child ${wire}`;
+      }
+      override toWireSync(value: string): string {
+        return `child ${value}`;
+      }
+    }
+    return { Parent, Child };
+  }
+  type Prototype = Pick<UpperCodec, 'fromWire' | 'toWire'>;
+  const directions = ['fromWire', 'toWire'] as const;
+  /** Wraps both methods, and gives what takes the wrappers back by assignment, as `node:test` does. */
+  function wrap(prototype: Prototype) {
+    const undo = directions.map((name) => {
+      const own = prototype[name];
+      prototype[name] = async function (this: UpperCodec, ...args) {
+        return `wrapped ${await own.apply(this, args)}`;
+      };
+      return () => {
+        prototype[name] = own;
+      };
+    });
+    return () => {
+      for (const one of undo) one();
+    };
+  }
+  const own = ['child aB', 'child aB'];
+
+  it('converts in its own way when its parent is wrapped, and after that', async () => {
+    const { Parent, Child } = classes();
+    new Parent(descriptor, text);
+    const unwrap = wrap(Parent.prototype);
+    const codec = new Child(descriptor, text);
+    const { fromWire, toWire } = codec;
+
+    expect(ways(codec)).toEqual({ reads: true, writes: true });
+    expect(await runtimeUses(codec)).toEqual(own);
+    expect([await fromWire('aB', ctx), await toWire('aB', ctx)]).toEqual(own);
+    unwrap();
+    expect([
+      await runtimeUses(codec),
+      await runtimeUses(new Child(descriptor, text)),
+      [await codec.fromWire('aB', ctx), await codec.toWire('aB', ctx)],
+    ]).toEqual([own, own, own]);
+  });
+
+  it.each([
+    [
+      'by assignment',
+      (prototype: Prototype) => {
+        const mocks = directions.map((name) => mock.method(prototype, name, async () => 'mocked'));
+        return () => {
+          for (const one of mocks) one.mock.restore();
+        };
+      },
+    ],
+    [
+      'by deletion',
+      (prototype: Prototype) => {
+        for (const name of directions) prototype[name] = async () => 'mocked';
+        return () => {
+          for (const name of directions) Reflect.deleteProperty(prototype, name);
+        };
+      },
+    ],
+  ])(
+    'converts in its own way with the next codec when its own mock was taken back %s',
+    async (_how, mockBoth) => {
+      const { Child } = classes();
+      const restore = mockBoth(Child.prototype);
+      expect(await runtimeUses(new Child(descriptor, text))).toEqual(['mocked', 'mocked']);
+      restore();
+
+      const next = new Child(descriptor, text);
+      expect(ways(next)).toEqual({ reads: true, writes: true });
+      expect(await runtimeUses(next)).toEqual(own);
+    },
+  );
+
+  it('keeps a written method of a class above, also when that one is wrapped', async () => {
+    const { Parent } = classes();
+    class Written extends Parent {
+      override async fromWire(wire: string): Promise<string> {
+        return `written ${wire}`;
+      }
+      override async toWire(value: string): Promise<string> {
+        return `written ${value}`;
+      }
+    }
+    class Below extends Written {
+      override fromWireSync(wire: string): string {
+        return `below ${wire}`;
+      }
+      override toWireSync(value: string): string {
+        return `below ${value}`;
+      }
+    }
+    const unwrap = wrap(Written.prototype);
+    const codec = new Below(descriptor, text);
+
+    expect(await runtimeUses(codec)).toEqual(['wrapped written aB', 'wrapped written aB']);
+    unwrap();
+    expect(await runtimeUses(codec)).toEqual(['written aB', 'written aB']);
+    expect(await runtimeUses(new Below(descriptor, text))).toEqual(['written aB', 'written aB']);
+  });
+});
+
+it('a class that writes both methods, each calling super, converts once', async () => {
+  class Marked extends UpperCodec {
+    override fromWireSync(wire: string, ctx: SqlCodecCallContext): string {
+      return `<${super.fromWireSync(wire, ctx)}>`;
+    }
+    override toWireSync(value: string, ctx: SqlCodecCallContext): string {
+      return `<${super.toWireSync(value, ctx)}>`;
+    }
+    override async fromWire(wire: string, ctx: SqlCodecCallContext): Promise<string> {
+      return `<${await super.fromWire(wire, ctx)}>`;
+    }
+    override async toWire(value: string, ctx: SqlCodecCallContext): Promise<string> {
+      return `<${await super.toWire(value, ctx)}>`;
+    }
+  }
+
+  expect(await runtimeUses(new Marked(descriptor, text))).toEqual(['<AB:email>', '<ab:email>']);
 });
 
 // Extending one of our codecs and wrapping an instance of one both worked on release 8.0, so they have to go on working. `fromWireSync` and `toWireSync` are new since then.

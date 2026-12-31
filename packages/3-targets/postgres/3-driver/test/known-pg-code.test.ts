@@ -222,6 +222,13 @@ describe('something in the place of a class inside pg', () => {
       }
       return Object.assign(made, { prototype: own.prototype });
     },
+    'a class that refuses an empty text': (own) =>
+      class Strict extends own {
+        constructor(config: { text?: string }) {
+          if (config.text === '') throw new Error('empty');
+          super(config);
+        }
+      },
     'a Proxy': (own) =>
       new Proxy(own, {
         construct: (target, args) =>
