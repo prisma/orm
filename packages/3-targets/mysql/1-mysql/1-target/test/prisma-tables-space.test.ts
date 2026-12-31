@@ -145,10 +145,10 @@ describe("the MySQL target's contract space for Prisma's own tables, which Maria
     expect(migrationsThatDoMoreThanAdd(prismaTablesSpace().migrations)).toEqual([]);
   });
 
-  it('changes neither prisma_config nor prisma_ledger in any migration after the first, which the runner cannot yet resume', () => {
+  it('changes neither prisma_config nor prisma_ledger in any migration after the first, as ADR 339 says', () => {
     expect(
       migrationsThatChangeConfigOrLedger(prismaTablesSpace().migrations),
-      "A migration after the first changes prisma_config or prisma_ledger. A run that stops after it, before the runner writes the _prisma row, makes the next command run the first migration again, which refuses the changed table. Make the MySQL runner write the _prisma space's row after each migration of that space first: see ADR 339, section 'MySQL and MariaDB', 'No table vouches for another'.",
+      "A migration after the first changes prisma_config or prisma_ledger. ADR 339, section 'MySQL and MariaDB', 'No table vouches for another', ruled that out until the runner recorded each migration of the _prisma space, which it does now. Whoever adds the first such migration takes this test out and corrects the ADR.",
     ).toEqual([]);
   });
 

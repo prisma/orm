@@ -79,7 +79,7 @@ interface MigrateJson {
 export function definePolicyMigrateJourneys(
   withProject: WithPolicyProject,
   timeout: number,
-  /** Whether a run that stops keeps the migrations it finished recorded, as on MongoDB. */
+  /** Whether a run that stops keeps the migrations it finished recorded, as on every database that runs no migration in a transaction. */
   recordsEachMigration = false,
 ): void {
   it(

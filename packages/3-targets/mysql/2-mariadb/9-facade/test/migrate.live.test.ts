@@ -2,6 +2,7 @@ import mariadbAdapter from '@internal/adapter-mariadb/control';
 import type { Contract } from '@internal/contract/types';
 import mariadbDriver from '@internal/driver-mariadb/control';
 import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';
+import { createMigrationPlan } from '@internal/family-sql/test';
 import {
   createControlStack,
   isPrismaContractSpace,
@@ -383,6 +384,116 @@ describe('migrating a MariaDB database', { timeout: timeouts.databaseOperation }
                   "Changing a column's default is not yet supported by the migration planner (Price)",
               },
             ],
+          });
+        }),
+      SERVER,
+    );
+  });
+
+  it('starts at the migration that was interrupted, and refuses a run that was planned before the database was signed', async () => {
+    const contract = defineContract(
+      { requiredCapabilities: [...mariadb10_11, ...mariadbDriverCapabilities] },
+      ({ field, model, type }) => ({
+        models: {
+          A: model('A', {
+            fields: { id: field.column(type.Int()).id(), slug: field.column(type.Int()) },
+          }).sql({ table: 'a' }),
+        },
+      }),
+    );
+    const end = contract.storage.storageHash;
+    const table = (name: string, holds: '> 0' | '= 0') => ({
+      description: `the number of tables ${name} is ${holds}`,
+      sql: `SELECT COUNT(*) ${holds} FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '${name}'`,
+    });
+    const operation = (id: string, sql: string, postcheck: ReturnType<typeof table>[]) => ({
+      id,
+      label: id,
+      operationClass: 'destructive' as const,
+      target: { id: 'mariadb', details: { objectType: 'table' as const, name: 'a' } },
+      precheck: [],
+      execute: [{ description: id, sql }],
+      postcheck,
+    });
+    const migrations = [
+      ['drop_a', operation('dropTable.a', 'DROP TABLE a', [table('a', '= 0')])],
+      [
+        'rename_b',
+        operation('renameTable.b', 'RENAME TABLE b TO a', [table('a', '> 0'), table('b', '= 0')]),
+      ],
+      ['unique_slug', operation('unique.a', 'ALTER TABLE a ADD UNIQUE a_slug_key (slug)', [])],
+    ] as const;
+    const hashes = ['', 'after-1', 'after-2', end];
+    await withMysqlDatabase(
+      ({ url }) =>
+        withDriver(url, async (driver, family) => {
+          for (const statement of [
+            'CREATE TABLE a (id INT PRIMARY KEY)',
+            'CREATE TABLE b (id INT PRIMARY KEY, slug INT NOT NULL)',
+            'INSERT INTO b VALUES (1, 10), (2, 20), (3, 20)',
+          ]) {
+            await driver.query(statement);
+          }
+          const runFrom = (start: number) =>
+            mariadb.migrations.createRunner(family).execute({
+              driver,
+              perSpaceOptions: [
+                {
+                  space: 'app',
+                  plan: createMigrationPlan({
+                    targetId: 'mariadb',
+                    spaceId: 'app',
+                    origin: start === 0 ? null : { storageHash: hashes[start] ?? '' },
+                    destination: { storageHash: end },
+                    operations: migrations.slice(start).map(([, planned]) => planned),
+                    providedInvariants: [],
+                  }),
+                  driver,
+                  destinationContract: contract,
+                  policy: EVERY_CLASS,
+                  frameworkComponents,
+                  strictVerification: false,
+                  migrationEdges: migrations.slice(start).map(([dirName], index) => ({
+                    dirName,
+                    migrationHash: dirName,
+                    from: hashes[start + index] ?? '',
+                    to: hashes[start + index + 1] ?? '',
+                    operationCount: 1,
+                  })),
+                },
+              ],
+            });
+
+          const recorded = async () => {
+            const ledger = await driver.query<{ name: string }>(
+              "SELECT migration_name AS name FROM prisma_ledger WHERE space = 'app' ORDER BY id",
+            );
+            return {
+              signatures: await signatureHashes(family, driver),
+              ledger: ledger.rows.map(({ name }) => name),
+              rows: (await driver.query('SELECT id FROM a')).rows.length,
+            };
+          };
+          const codeOf = (result: MigrationRunnerResult) =>
+            result.ok ? undefined : result.failure.code;
+          const interrupted = {
+            signatures: { app: 'after-2' },
+            ledger: ['drop_a', 'rename_b'],
+            rows: 3,
+          };
+
+          expect(codeOf(await runFrom(0))).toBe('MIGRATION.EXECUTION_FAILED');
+          expect(await recorded()).toEqual(interrupted);
+
+          expect(codeOf(await runFrom(0))).toBe('MIGRATION.CONCURRENT_CHANGE');
+          expect(await recorded()).toEqual(interrupted);
+
+          await driver.query('UPDATE a SET slug = 30 WHERE id = 3');
+          expect(codeOf(await runFrom(2))).toBeUndefined();
+          expect(await recorded()).toEqual({
+            signatures: { app: end },
+            ledger: ['drop_a', 'rename_b', 'unique_slug'],
+            rows: 3,
           });
         }),
       SERVER,
