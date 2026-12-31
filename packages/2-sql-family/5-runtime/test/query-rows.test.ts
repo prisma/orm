@@ -27,7 +27,7 @@ const statementRows: { next(): unknown } = Object.getPrototypeOf(
       begin: () => Promise.reject(new Error('not read')) as never,
       open: () => Promise.reject(new Error('not read')),
     }),
-    'rows',
+    'generator',
   ),
 );
 

@@ -20,12 +20,12 @@ async function* failWith<Row>(error: unknown): AsyncGenerator<Row, void, unknown
 /** Makes a result from a `RowsReader`. Internal, because that class isn't exported. */
 export let resultOf: <Row>(rows: RowsReader<Row>) => AsyncIterableResult<Row>;
 
-let takeOwnRows: <Row>(result: AsyncIterableResult<Row>) => RowsReader<Row>;
+let takeOwnRows: <Row>(result: AsyncIterableResult<Row>, consumer: RowConsumer) => RowsReader<Row>;
 
 /** Takes the rows out of `result` and marks it as read. Throws when it was read before. When the result has its own `[Symbol.asyncIterator]`, assigned or from a class that extends `AsyncIterableResult`, the rows are read through that iterator, because it may hide or change values. */
 export function takeRows<Row>(result: AsyncIterableResult<Row>): RowsReader<Row> {
   return result[Symbol.asyncIterator] === AsyncIterableResult.prototype[Symbol.asyncIterator]
-    ? takeOwnRows(result)
+    ? takeOwnRows(result, 'anotherResult')
     : new IteratorRows(result[Symbol.asyncIterator]());
 }
 
@@ -86,12 +86,21 @@ function readerOf<Row>(rows: unknown): RowsReader<Row> | undefined {
  * A class that extends this one and has a generator calls `super(() => AsyncIterableResult.fromGenerator(generator))`.
  */
 export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike<Row[]> {
-  private rows: RowsReader<Row> | undefined;
+  // Release 8.0 had these three names. A class that extends this one may have a member of any other name, which `private` would not keep apart at run time, and a Proxy around a result can't read a `#` field. So a new member here breaks somebody's class.
+  private generator: RowsReader<Row> | undefined;
   private consumedBy: RowConsumer | undefined;
   private bufferedArrayPromise: Promise<Row[]> | undefined;
 
   static {
-    takeOwnRows = (result) => result.take('anotherResult');
+    takeOwnRows = (result, consumer) => {
+      const rows = result.generator;
+      if (result.consumedBy !== undefined) throw iteratorConsumedError(result.consumedBy);
+      invariant(rows !== undefined, 'A result that was not read has its rows');
+      result.consumedBy = consumer;
+      // A caller may keep the result, which must not keep the call, its transaction or its handle in memory.
+      result.generator = undefined;
+      return rows;
+    };
     resultOf = <Row>(rows: RowsReader<Row>) =>
       new AsyncIterableResult<Row>(
         blindCast<AsyncGenerator<Row, void, unknown>, 'the constructor also takes our own readers'>(
@@ -104,8 +113,8 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
   /** @deprecated Use {@link AsyncIterableResult.fromGenerator}, or pass a function that gets the rows, so that `await` takes all of them in one call and not one by one. */
   constructor(generator: AsyncGenerator<Row, void, unknown>);
   constructor(source: GetRows<Row> | AsyncGenerator<Row, void, unknown> | RowsReader<Row>) {
-    if (typeof source === 'function') this.rows = new FirstReadRows<Row>(source, readerOf);
-    else this.rows = source instanceof RowsReader ? source : new IteratorRows(source);
+    if (typeof source === 'function') this.generator = new FirstReadRows<Row>(source, readerOf);
+    else this.generator = source instanceof RowsReader ? source : new IteratorRows(source);
   }
 
   /** A result whose rows are made one after the other, for a layer that has to wait for each row and wants to hand it over as soon as it is ready, for example after decrypting it. Everywhere else, pass a function that gets the rows to the constructor: `await` then takes all of them in one call. */
@@ -120,18 +129,8 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
     return AsyncIterableResult.fromGenerator(failWith<Row>(error));
   }
 
-  private take(consumer: RowConsumer): RowsReader<Row> {
-    const { rows } = this;
-    if (this.consumedBy !== undefined) throw iteratorConsumedError(this.consumedBy);
-    invariant(rows !== undefined, 'A result that was not read has its rows');
-    this.consumedBy = consumer;
-    // A caller may keep the result, which must not keep the call, its transaction or its handle in memory.
-    this.rows = undefined;
-    return rows;
-  }
-
   [Symbol.asyncIterator](): AsyncIterator<Row> {
-    const rows = this.take('iterator');
+    const rows = takeOwnRows(this, 'iterator');
     return rows instanceof IteratorRows ? rows.iterator : new CallerIterator(rows);
   }
 
@@ -148,7 +147,7 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
     if (this.consumedBy !== undefined) {
       return Promise.reject(iteratorConsumedError(this.consumedBy));
     }
-    this.bufferedArrayPromise = this.take('bufferedArray').readAll(sameRow);
+    this.bufferedArrayPromise = takeOwnRows(this, 'bufferedArray').readAll(sameRow);
     return this.bufferedArrayPromise;
   }
 

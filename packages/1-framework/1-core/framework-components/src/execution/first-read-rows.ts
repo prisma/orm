@@ -257,20 +257,27 @@ export class FirstReadRows<Row> extends RowsReader<Row> {
   }
 
   #nextOf(rows: RowsReader<Row>): RowResult<Row> | Promise<RowResult<Row>> {
-    let row: RowResult<Row> | Promise<RowResult<Row>>;
+    let row: RowResult<Row>;
     try {
-      row = rows.next();
+      const next = rows.next();
+      if (isRowPromise(next)) return Promise.resolve(next).then(this.#checkOrEnd, this.#fail);
+      row = next;
     } catch (error) {
       return this.#fail(error);
     }
-    return isRowPromise(row)
-      ? Promise.resolve(row).then(this.#checkOrEnd, this.#fail)
-      : this.#checkOrEnd(row);
+    return this.#checkOrEnd(row);
   }
 
   // Checks again, because reading may have become forbidden while the row was on its way.
   readonly #checkOrEnd = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> => {
-    if (result.done === true) {
+    let done: boolean;
+    try {
+      done = result.done === true;
+    } catch (error) {
+      // An iterator that somebody wrote may give something that isn't a result.
+      return this.#fail(error);
+    }
+    if (done) {
       if (this.#close !== undefined) {
         return this.#end({ outcome: 'succeeded' }).then(() => noMoreRows);
       }
