@@ -9,6 +9,7 @@ Ticket: TML-4483. Pull request: [#31648](https://github.com/prisma/orm/pull/3164
 ## What belongs to this slice
 
 - `db migrate`, `db init` and `db update` wait before they skip an operation that creates an index, and stop if MongoDB can't finish it.
+- At the end of a run, before the schema is compared with the contract, they also wait for an unfinished index of the contract that no operation of the run creates. Otherwise the run would stop after its operations, and the next one would repeat them.
 - `db verify`, `db sign` and `db schema` tell a finished index from an unfinished one, also on each server of a sharded cluster.
 - The permission `collStats`, which reading this needs, is asked for before the first operation. An error of its own says what is missing.
 - The errors in which the waiting itself can end.
