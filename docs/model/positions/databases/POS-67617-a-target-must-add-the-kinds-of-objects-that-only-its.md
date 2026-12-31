@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A target must add the kinds of objects that only its database has through interfaces that every target and extension can use, and the framework and the family must have no word for them."
+x-follows-from: [POS-19607]
 ---
 
 # Scope

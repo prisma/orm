@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "An application that needs a condition for every query, such as one that keeps the data of customers apart, needs a safeguard in the database as well as middleware."
-x-follows-from: [POS-900513]
+x-follows-from: [ASM-336997, POS-900513]
 ---
 
 # Scope

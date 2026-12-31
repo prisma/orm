@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Prisma ORM must check that a role that the contract names exists, and never create or change a role."
+x-follows-from: [POS-34378]
 ---
 
 # Scope
