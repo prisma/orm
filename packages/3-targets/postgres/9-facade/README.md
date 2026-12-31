@@ -321,7 +321,7 @@ The first batch has 100 rows. Each later one has as many as the loop has receive
 - **You stop early, and each row costs the database much,** or is locked, as with `SELECT … FOR UPDATE`. When the loop stops, the database may have read and locked more rows than the loop received: up to 100 rows or twice as many as the loop received, whichever is more.
 - **You need rows at a steady pace** from a query that is slow for each row. A batch is handed over only when it is complete.
 
-When the database fails on a row, the loop gets every row that arrived before it, and then the error, with any `batchSize`. A loop that stops at one of these rows gets the error when it stops, because the database has undone everything that the statement did, for example in a function that it called for each row.
+When the database fails on a row, the loop gets every row that arrived before it, and then the error, with any `batchSize`. A loop that stops at one of these rows gets the error when it stops, because the database has rolled back what the statement had written, for example in a function that it called for each row.
 
 Read the rows of a query inside its transaction. When `db.transaction()` ends first, reading on fails with `RUNTIME.TRANSACTION_CLOSED`. A transaction from `connection.transaction()` lets you read the rows that had arrived before it ended. Without `cursor` those are all rows of a query that has been answered; with `cursor`, reading on fails with the same error when rows were still at the server. A query that you start to read only after the end is refused in both cases:
 

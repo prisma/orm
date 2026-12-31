@@ -781,10 +781,11 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
           break;
         }
 
+        // Whoever gets the rows may change them, for example an `onRow` hook of a middleware.
+        size = batchSizer.next(rows);
         for (const row of rows) {
           yield row;
         }
-        size = batchSizer.next(rows);
       }
     } finally {
       if (inTransaction?.closedByEnd) await inTransaction.closed();

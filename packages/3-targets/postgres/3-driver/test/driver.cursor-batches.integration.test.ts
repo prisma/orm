@@ -106,6 +106,21 @@ describe('a loop over a cursor', () => {
     timeouts.databaseOperation,
   );
 
+  it(
+    'sizes a batch by the rows as they arrived, also when the loop empties them',
+    async () => {
+      open({ batchSize: 'auto' });
+
+      const rows = driver.query<{ text: string }>({
+        sql: "SELECT repeat('x', 100000) AS text FROM generate_series(1, 200)",
+      });
+      for await (const row of rows) row.text = '';
+
+      expect(requestedSizes).toEqual([100, 41, 41, 41, 41]);
+    },
+    timeouts.databaseOperation,
+  );
+
   describe.each([[{ batchSize: 'auto' }], [{}], [{ batchSize: 1000 }]] as const)(
     'that meets a failing row, with %o',
     (cursor) => {
