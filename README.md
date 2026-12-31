@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 10:30 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655) and [#31620](https://github.com/prisma/orm/pull/31620) are the first.
+Updated 2026-12-31 10:31 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655) and [#31620](https://github.com/prisma/orm/pull/31620) are the first.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 5 other things.
 
@@ -97,7 +97,7 @@ Nothing to approve.
 | [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build before it signs | Complete. Somebody new reads the whole now, and a local review and CodeRabbit run beside it. Then Steward and you. Merges before [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31696](https://github.com/prisma/orm/pull/31696) | A MongoDB migration that stopped in the middle can be finished by running `db migrate` again, without losing documents | Has to be built anew, much smaller. It contradicts three design rules, so you get one page on the choice first, after [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31640](https://github.com/prisma/orm/pull/31640) | A Prisma 7 schema with `relationMode = "prisma"` can be read, on PostgreSQL. Our #31631 waits for it | Not ours: the session fionn-56 has it and asks you itself |
-| [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Goes on since 31 December. Its author first lists what does not belong to its purpose |
+| [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Is reduced to the names: `db.orm.User`, `db.mql`, `db.query(plan)`. Four other parts leave it |
 | [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | Rebuilt on `main` with one purpose. Somebody new reads the whole now, and a local review and CodeRabbit run beside it. Then Steward and you |
 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | Is reduced to one point: `db init` leaves alone what no contract declares. Merges before [#31700](https://github.com/prisma/orm/pull/31700) |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | Goes into [#31695](https://github.com/prisma/orm/pull/31695) |
