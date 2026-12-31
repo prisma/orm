@@ -236,7 +236,7 @@ The producer-side helpers (`planAllSpaces`, `concatenateSpaceApplyInputs`, `veri
 The runner's `execute({ driver, perSpaceOptions })` takes every space's plan in one call.
 
 - **Targets whose DDL is transactional** (Postgres, SQLite). `execute` opens **one** outer transaction and calls `executeOnConnection`, the runner body without `BEGIN`/`COMMIT`, for each space inside it. A failure on any space rolls back every space's writes and reports `databaseUnchanged: true`.
-- **Targets whose DDL is not** (MySQL, MongoDB). The runner applies one space at a time, verifies its schema, and only then writes its contract signature. A failure reports whether the database changed. The operations that already ran stay applied, including those of the failing space, and the spaces before it keep their advanced signatures. Running the apply again skips what already holds and finishes the rest.
+- **Targets whose DDL is not** (MySQL, MongoDB). The runner applies one space at a time, verifies its schema, and only then writes its contract signature. On MongoDB it also writes the signature after each migration before the last. A failure reports whether the database changed. The operations that already ran stay applied, including those of the failing space, and the spaces before it keep their advanced signatures. Running the apply again skips what already holds and finishes the rest.
 
 Either way the failure's payload names the space that failed (`failingSpace`) and says whether the database changed (`databaseUnchanged`). The CLI's `why` names the space when it is not the application's own.
 

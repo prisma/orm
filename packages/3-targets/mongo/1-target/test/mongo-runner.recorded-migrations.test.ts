@@ -69,17 +69,23 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     expect(why).toContain(RECORDED);
   });
 
+  const gone = renameCollection('gone', 'kept');
+
   it.each([
-    ['keeps the failed check', true, true],
-    ['leaves out the failed check of a run that began without a signature', false, false],
+    ['keeps the failed check', true, { failedCheck: { operationId: gone.id, phase: 'precheck' } }],
+    [
+      'names only the operation in a run that began without a signature',
+      false,
+      { operationId: gone.id, failedCheck: undefined },
+    ],
   ])(
-    '%s, from which the command line concludes where the database is',
-    async (_name, signed, kept) => {
-      const failure = (await run([renameCollection('gone', 'kept')], { signed })).assertNotOk();
+    '%s, since the command line concludes from the failed check where the database is',
+    async (_name, signed, meta) => {
+      const failure = (await run([gone], { signed })).assertNotOk();
 
       expect(failure.code).toBe('MIGRATION.PRECHECK_FAILED');
       expect(failure.why).toContain(RECORDED);
-      expect(failure.meta.failedCheck !== undefined).toBe(kept);
+      expect({ failedCheck: undefined, ...failure.meta }).toMatchObject(meta);
     },
   );
 

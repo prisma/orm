@@ -281,7 +281,7 @@ function isSignatureMove({ code, meta }: MongoMigrationRunnerFailure): boolean {
   return code === 'MIGRATION.CONCURRENT_CHANGE' && meta['reason'] !== 'databasePolicies';
 }
 
-/** `failure` without its `failedCheck` when the run began without a signature and has written one since. From a failed check of a plan without an origin, the command line says that the database has no signature, and offers `db sign`, which would skip the rest. */
+/** `failure` with the `operationId` in place of its `failedCheck` when the run began without a signature and has written one since. From a failed check of a plan without an origin, the command line says that the database has no signature, and offers `db sign`, which would skip the rest. */
 function withoutUnsignedStart(
   failure: MongoMigrationRunnerFailure,
   plan: MigrationPlan,
@@ -289,10 +289,10 @@ function withoutUnsignedStart(
 ): MongoMigrationRunnerFailure {
   if (recorded === 0 || plan.origin != null) return failure;
   if (failure.meta.failedCheck?.phase !== 'precheck') return failure;
-  const { failedCheck: _failedCheck, ...meta } = failure.meta;
+  const { failedCheck, ...meta } = failure.meta;
   return migrationRunnerFailure(failure.code, failure.message, {
     ...ifDefined('why', failure.why),
-    meta,
+    meta: { ...meta, operationId: failedCheck.operationId },
   });
 }
 
