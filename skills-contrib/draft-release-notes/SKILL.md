@@ -102,7 +102,7 @@ Each pull request ticks, in its `## Kind of change` section, every kind of chang
 Check the kinds against the diff. Judge the kind yourself from the diff, title and Linear context when:
 
 - the description has no `## Kind of change` section, as for pull requests merged before the section existed, bot pull requests, which the check skips, and fixes merged from a private security advisory, which have no public pull request;
-- the ticked kinds look wrong, for example "No change to behaviour" on a diff that changes the SQL Prisma sends, or "Bug fix" on a change to behaviour the reference documentation describes (for an improved error or warning, **Bug fix** is right only when the old message, advice or handling was a mistake, as [Kinds of change](../../docs/releases/README.md#kinds-of-change) says);
+- the ticked kinds look wrong, for example "No change to behaviour" on a diff that changes the SQL Prisma sends, "Change to undocumented detail" on one that breaks a use that [has to keep working](../../docs/oss/versioning.md#what-has-to-keep-working), or "Bug fix" on a change to behaviour the reference documentation describes (for an improved error or warning, **Bug fix** is right only when the old message, advice or handling was a mistake, as [Kinds of change](../../docs/releases/README.md#kinds-of-change) says);
 - the diff rejects input an earlier release accepted (new validation, a removed option, a stricter parser) and **Rejects input that an earlier release accepted** is not ticked.
 
 Keep a list of every judgment you make in this step: each pull request or commit whose kind you chose yourself, whose ticked kinds you changed, or whose **Rejects input that an earlier release accepted** box you added, with what you decided and why. It goes in the release pull request's description (see [`publish-npm-version`](../publish-npm-version/SKILL.md), step 10), so the reviewer checks those choices first.
@@ -113,7 +113,7 @@ The [compatibility policy](../../docs/oss/versioning.md#what-stays-compatible) p
 
 - A pull request whose only kind is **No change to behaviour** gets no entry. It is dropped silently: there is no "internal changes" catch-all section.
 - Every other pull request gets an entry. Related small changes may share one entry that links each pull request.
-- A **Security fix** always has an entry under Security fixes. When it changes behaviour the reference documentation describes, it has a second entry under Breaking changes that says what to do; that second entry names the package or API and its maturity level, says it is a security fix, and links the Security fixes entry. If the fix rejects input, the Security fixes entry is the one that starts with **Now rejected:**. Link the advisory; if it is not yet published, say that it will be linked once published.
+- A **Security fix** always has an entry under Security fixes. When it changes behaviour the reference documentation describes, or breaks another use that has to keep working, it has a second entry under Breaking changes that says what to do; that second entry names the package or API and its maturity level, says it is a security fix, and links the Security fixes entry. If the fix rejects input, the Security fixes entry is the one that starts with **Now rejected:**. Link the advisory; if it is not yet published, say that it will be linked once published.
 - A change that rejects input an earlier release accepted is never left out. Its entry starts with **Now rejected:** and says what to write instead. [Rejected input](../../docs/releases/README.md#rejected-input) says which kind it is.
 
 Apart from security fixes, a pull request with several kinds goes in the section of its kind that comes first in the order below. Give it a second entry only when its parts are separate changes a reader would look for in different sections.
@@ -122,7 +122,7 @@ Apart from security fixes, a pull request with several kinds goes in the section
 
 Write the entries under the fixed section order from [`docs/releases/README.md`](../../docs/releases/README.md), **omitting any section with no entries**:
 
-1. **Breaking changes** — kind "Breaking change", and the second entry of a security fix that changes described behaviour. Say what the reader must *do*, not just what changed. Name the package or API and its maturity level: within a major only something below GA may break, apart from a security fix, whose entry says so and links its Security fixes entry.
+1. **Breaking changes** — kind "Breaking change", and the second entry of a security fix. Say what the reader must *do*, not just what changed. Name the package or API and its maturity level: within a major only something below GA may break, apart from a security fix, whose entry says so and links its Security fixes entry.
 2. **Security fixes** — kind "Security fix".
 3. **Features** — kind "New feature".
 4. **Bug fixes** — kind "Bug fix".

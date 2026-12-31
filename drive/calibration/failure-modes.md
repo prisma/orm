@@ -1168,3 +1168,15 @@ Per-repo stop conditions beyond the canonical ones:
 **Mitigation.** From the first slice, a test prints the diagnostics (`ts.flattenDiagnosticMessageText`, without `noErrorTruncation`) on both supported TypeScript versions for every call shape that carries the hint, in each family that has it, and asserts the hint is in the text. Include a contract passed as a `defineContract` value as well as an emitted one, because the long inferred contract type can push the hint past TypeScript's truncation ([dispatch checklist](./dod.md#dispatch-dod-overlay-beyond-validation-gates)).
 
 **Reference incident.** Undefined filters, 2026-12: slice 1 (prisma/orm#31494) took several review rounds over the compile errors, among them hints missing on TypeScript 5.9 but not 7. Manual QA after slice 5 found more: a MongoDB `where` with two possibly-undefined values printed only the filter-expression error on 5.9, and SQL comparisons and callbacks printed no hint; prisma/orm#31527 fixed them. At close-out, with `@prisma/orm-postgres@8.0.1-dev.135` and a `defineContract` contract, TypeScript 5.9 still cut the callback hint off a `where((a) => status && a.status.eq(status))` error, while 7.0.2 printed it (TML-4242).
+
+### F73. A break is reviewed for its description, and not for whether it is permitted
+
+**Symptom.** A minor version makes users of something Generally Available change code that they could rely on. Or an agent sets out to preserve everything that ever worked, also what the documentation rules out.
+
+**Root cause.** Author and reviewers ask whether the break is described well, or only whether something worked in the last release. Nobody asks what users were promised.
+
+**Detection signal.** An upgrade instruction for something Generally Available that names no exception. "Rare", "not documented" or "comes with the fix" as a reason for a break.
+
+**Mitigation.** [What has to keep working](../../docs/oss/versioning.md#what-has-to-keep-working), for each use that the change breaks or takes trouble to preserve.
+
+**Reference incident.** 2026-12: prisma/orm#31682, #31691, #31701, #31720 and #31725 were merged with instructions to change code that works on 8.0.1. It was noticed before a stable release. During the repair, work began to keep `commit()` waiting for loops that nobody awaits, and was stopped.

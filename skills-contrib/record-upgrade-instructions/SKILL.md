@@ -17,6 +17,8 @@ description: >-
 
 Contribute an independent fragment on the PR that changes Prisma 8. Release preparation combines fragments into the published app and extension guides; **feature PRs do not edit shared transition guides or choose a release number**. Read the canonical [upgrade instruction lifecycle](../../upgrade-instructions/README.md) for storage, release assembly, and checker modes.
 
+**First find out whether the change is permitted.** When something Generally Available breaks in a minor version, the red test may show that the change is wrong, and an instruction doesn't make it right. [Contribute](../../upgrade-instructions/README.md#contribute) in the lifecycle document has the rule.
+
 ## Detection signals and routing
 
 Use this skill when a framework change makes tests red in `examples/`, `packages/3-extensions/` or a target facade (`packages/3-targets/*/9-facade/` or `packages/3-targets/*/*/9-facade/`) and you fix them by updating the example or extension code rather than reverting the framework change. Those edits are the same translation downstream consumers need.

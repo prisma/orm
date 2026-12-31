@@ -24,7 +24,7 @@ CI checks every pull request for changes that would break code written against t
 | [The last release's example apps fail](#the-last-releases-example-apps-fail) | `API compatibility` (`pnpm api:compat:examples`) | The example apps, as they were at the last release, compile against the build |
 | [An error code is no longer in the published code](#an-error-code-is-no-longer-in-the-published-code) | `API compatibility` (`pnpm api:compat:error-codes`) | Every error code that appears in the last release's published code still appears in the build's |
 
-Each of them fails the job. The last release is the newest release tag at or below the version in the root `package.json` of the branch your pull request merges into, not whatever the registry tags as `latest`. Each package is compared with its version at that release's tag, read from its `package.json` there. A package's version can differ from the root version: at tag `v8.0.1` an Early Access package is `8.0.1-ea.0`. The report names the package's version beside it where it differs. A break is allowed only when you [record it](#recording-a-break-you-mean) as deliberate. A check that could not compare at all, for example because the registry was unreachable, also fails.
+Each of them fails the job. The last release is the newest release tag at or below the version in the root `package.json` of the branch your pull request merges into, not whatever the registry tags as `latest`. Each package is compared with its version at that release's tag, read from its `package.json` there. A package's version can differ from the root version: at tag `v8.0.1` an Early Access package is `8.0.1-ea.0`. The report names the package's version beside it where it differs. If a break fails the job although it is permitted, [record it](#recording-a-break-you-mean). A check that could not compare at all, for example because the registry was unreachable, also fails.
 
 ## `api.txt` is out of date
 
@@ -70,7 +70,7 @@ The `API changes named` job fails until the description has that section, with a
 ```markdown
 ## API changes
 
-- `@prisma/orm-extension-middleware-cache: createCacheMiddleware`: options are required, because a cache always needs a store.
+- `@prisma/orm-extension-middleware-cache: createCacheMiddleware`: its options may also be a function, so that an application can read them when the cache is created.
 - `@prisma/orm-family-sql`: regenerated after the TypeScript upgrade; no API change.
 ```
 
@@ -89,7 +89,7 @@ The `API compatibility` job installs the last release of each package beside you
     the fingerprint is taken from the package’s api.txt as it is on disk: run pnpm build and pnpm api:update first, or it will not match
 ```
 
-The break line names the package and import path, the export, the test that failed in brackets, and TypeScript's message.
+The break line names the package and import path, the export, the test that failed in brackets, and TypeScript's message. This package is Generally Available, and nothing [permits this break](#recording-a-break-you-mean), so its author makes the options optional again.
 
 Each export gets one or more of these tests:
 
@@ -111,7 +111,7 @@ What is a break:
 - Adding an optional parameter or an optional property is not.
 - A new member on an interface that users implement is a break unless it is optional. A new member on a type users only receive is not.
 
-If you did not mean the break, change the code. If you did, [record it](#recording-a-break-you-mean).
+If the break is permitted, and you mean it, [record it](#recording-a-break-you-mean). Otherwise, change the code.
 
 ### Running it yourself
 
@@ -234,16 +234,20 @@ Give the export a name that says what it is, such as `InvariantError` for the er
 
 ## Recording a break you mean
 
-A deliberate break needs a reason a user would accept, and the release notes must name it.
+A record lets a break pass CI. It doesn't permit it. Record a break of kind `break` only for something below Generally Available, for a new major version, or where [What has to keep working](oss/versioning.md#what-has-to-keep-working) lets the use break. The reason says which of these it is, and the release notes must name the break. Otherwise, keep the old form working.
 
 1. Run `pnpm build` and `pnpm api:update`, so that the fingerprint in the printed record is taken from the lists you will commit.
 2. Copy the record the job prints under the break (`to record it: …`) into the package's `api-breaks.json`, which is a JSON array beside its `api.txt`.
-3. Replace the `…` in `reason` with one line that says why. If the policy permits the change, change `kind` to `allowed`. When two changes break the same export in the same way (the record's `test`), as after merging a branch that changed it too, write one record whose reason names both: the release notes list each record as one break, and the check refuses a second record of the same break. Breaks of one export under different tests each keep their own record.
+3. Replace the `…` in `reason` with one line that says why. In the two cases below, change `kind` to `allowed`. When two changes break the same export in the same way (the record's `test`), as after merging a branch that changed it too, write one record whose reason names both: the release notes list each record as one break, and the check refuses a second record of the same break. Breaks of one export under different tests each keep their own record.
 4. Name the package in your description's `## API changes` section. The `API changes named` job treats a changed record as an API change.
 
+For example, for another break, in a package at Early Access:
+
 ```json
-[{"path":".","export":"createCacheMiddleware","test":"value","kind":"break","lastRelease":"8.1.0","fingerprint":"b0e322358c4a297e","reason":"A cache always needs a store; see the release notes."}]
+[{"path":".","export":"createExampleMiddleware","test":"value","kind":"break","lastRelease":"8.1.0","fingerprint":"b0e322358c4a297e","reason":"It always needs a store. The package is at Early Access; see the release notes."}]
 ```
+
+In a Generally Available package, a reason that holds is "Bug fix: `limit` accepted a string, which always failed when the query ran; see the release notes."
 
 `kind` is `break` for a deliberate break. It is `allowed` for a change the policy permits and the check reports anyway. There are two such cases:
 
@@ -271,7 +275,7 @@ prisma-8-demo: 1 error in 1 file (recorded: 0 allowed, 0 breaks); 3.3 s — FAIL
 
 To check one app yourself, run `pnpm api:compat:examples --only prisma-8-demo`.
 
-The apps' type tests assert exact types, so they also fail on a change that is safe for users, such as a new optional property on a result row. To accept an error, copy the printed record into `examples/last-release-errors.json`, write the reason, and set `kind` to `allowed` for a change that is safe for users or `break` for a real break. Name it in the description as `examples/<app>`.
+The apps' type tests assert exact types, so they also fail on a change that is safe for users, such as a new optional property on a result row. To accept an error, copy the printed record into `examples/last-release-errors.json`, write the reason, and set `kind` to `allowed` for a change that is safe for users or `break` for a real break that is [permitted](#recording-a-break-you-mean). Name it in the description as `examples/<app>`.
 
 A record matches errors by app, file, line, code and message, and covers exactly `count` of them, or one when it has no `count`. When several errors share all five, the job prints one record for them with their `count`. Unlike a break record it has no fingerprint, so it keeps matching while the error's place and text stay the same. If the message changes, the record matches nothing, which fails the job, and the job prints a new record to replace it.
 

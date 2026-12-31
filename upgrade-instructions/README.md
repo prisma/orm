@@ -10,6 +10,8 @@ upgrade-instructions/pending/<descriptive-name>/<app|extension>/
   scripts/...       (optional scripts/assets)
 ```
 
+**An instruction doesn't make a break acceptable.** If users of something Generally Available would have to act in a minor version, first go through [What has to keep working](../docs/oss/versioning.md#what-has-to-keep-working). Either the change has to be fixed or wait for the next major version, or the instruction names what permits it, such as the bug that it fixes.
+
 Choose a descriptive name that avoids collisions with other pending contributions; no random suffix, shared index, counter, or global registry is required. A name can recur in a different release. Never overwrite another contribution at a pending, archive, or output destination; resolve actual collisions when encountered.
 
 Relevant changes to `examples/` require an `app` declaration; changes to `packages/3-extensions/` or to any target facade, matched by the patterns `packages/3-targets/*/9-facade/` and `packages/3-targets/*/*/9-facade/`, require an `extension` declaration, subject to the existing coverage-check exclusions. Each PR must **add its own declaration relative to its actual target branch**, including stacked PRs. Inherited fragments do not count. Both audiences need separate declarations when both are affected. Facades count as extension code because they consume the framework's extension interfaces the way a third-party target would; a new database's facade is covered as soon as its folder exists.
