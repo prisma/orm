@@ -202,7 +202,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "76b158338401450a4eed4af31ad05fcaf5b5c7011bc8146ad012ddc85f06290d",
+    "storageHash": "ce77991a1d5a27f7780cd629cdf0b285dd84d4d5c81cc59466866d8fd76e9e7c",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -211,6 +211,28 @@
           "collection": {
             "User": {
               "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      },
+                      "nullable": false
+                    },
+                    "email": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ],
               "indexes": [
                 {
                   "kind": "mongo-index",
@@ -226,10 +248,62 @@
               ]
             },
             "Post": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      },
+                      "nullable": false
+                    },
+                    "authorId": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      },
+                      "nullable": false
+                    },
+                    "coauthor_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      },
+                      "nullable": true
+                    }
+                  }
+                }
+              ]
             },
             "Profile": {
               "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      },
+                      "nullable": false
+                    },
+                    "userId": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ],
               "indexes": [
                 {
                   "kind": "mongo-index",

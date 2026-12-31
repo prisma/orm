@@ -103,6 +103,68 @@
         "entries": {
           "collection": {
             "posts": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid",
+                        "kind": "scalar"
+                      }
+                    },
+                    "createdAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "dataType": "mongo/date",
+                        "kind": "scalar"
+                      }
+                    },
+                    "seenAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "dataType": "mongo/date",
+                        "kind": "scalar"
+                      }
+                    },
+                    "stamp": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "dataType": "mongo/date",
+                        "kind": "scalar"
+                      }
+                    },
+                    "t": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string",
+                        "kind": "scalar"
+                      }
+                    },
+                    "touchedAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "dataType": "mongo/date",
+                        "kind": "scalar"
+                      }
+                    },
+                    "updated_at": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "dataType": "mongo/date",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -152,7 +214,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "6e2ee4e7fde9809b2a7b5481acf75be59f5d5e872a38656ada558d3c7853a2f7"
+    "storageHash": "bcfc5a761b869659792dde16f6646866663860dc25d1a57e0962d7e411d74ef4"
   },
   "execution": {
     "executionHash": "845a192e37aac0f76f7fe8ad0041b3b8eb48f2ddcc996bf5da57290b64ef9660",

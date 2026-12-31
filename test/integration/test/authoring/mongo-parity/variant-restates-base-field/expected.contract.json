@@ -116,6 +116,51 @@
         "entries": {
           "collection": {
             "tasks": {
+              "documentShapes": [
+                {
+                  "discriminator": "type",
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid",
+                        "kind": "scalar"
+                      }
+                    },
+                    "t": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string",
+                        "kind": "scalar"
+                      }
+                    },
+                    "type": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string",
+                        "kind": "scalar"
+                      }
+                    }
+                  },
+                  "variants": {
+                    "bug": {
+                      "fields": {
+                        "sev": {
+                          "nullable": false,
+                          "type": {
+                            "codecId": "mongo/string@1",
+                            "dataType": "mongo/string",
+                            "kind": "scalar"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -164,7 +209,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "cfc71c7e09f26e055d563afe35ecd6b51549d7df50846ccacc153183ce098264"
+    "storageHash": "b0a2b217b2c6896a119942f1fe14f01337038a3b20bf6deaeda135a1d75a9f5a"
   },
   "requiredCapabilities": [],
   "extensions": {},

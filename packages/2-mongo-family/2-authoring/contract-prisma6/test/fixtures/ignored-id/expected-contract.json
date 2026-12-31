@@ -41,7 +41,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "3db00086a0b27367edb4df4e5b9ece06495fcc668c40cc5c65747078ba5f52d7",
+    "storageHash": "10abf9c18a06e0432d250a66646345c3824f13c753c05d42e9f637d4cf8dc680",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -50,6 +50,28 @@
           "collection": {
             "Session": {
               "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      },
+                      "nullable": false
+                    },
+                    "token": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ],
               "indexes": [
                 {
                   "kind": "mongo-index",

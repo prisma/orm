@@ -91,7 +91,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "73d510173d6feb1afaed6c70f2c4742cb6c7fc1d62b30d5d54771b7da2aa0330",
+    "storageHash": "0373f52c2882f4d99ed4168aeba0179f416c624c6c2404dfa9beee6771b7e02c",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -100,6 +100,60 @@
           "collection": {
             "Post": {
               "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      },
+                      "nullable": false
+                    },
+                    "slug": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string"
+                      },
+                      "nullable": false
+                    },
+                    "rank": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/int64Number@1",
+                        "dataType": "mongo/int64"
+                      },
+                      "nullable": false
+                    },
+                    "post_title": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string"
+                      },
+                      "nullable": false
+                    },
+                    "authorId": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      },
+                      "nullable": false
+                    },
+                    "createdAt": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/date@1",
+                        "dataType": "mongo/date"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ],
               "indexes": [
                 {
                   "kind": "mongo-index",
