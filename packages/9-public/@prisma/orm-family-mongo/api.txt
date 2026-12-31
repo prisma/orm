@@ -51,11 +51,10 @@
 (not exported) interface GeneratorCallsNode
 (not exported) interface GeneratorCallsNode, readonly optional property onCreate?: GeneratorFunctionCall
 (not exported) interface GeneratorCallsNode, readonly optional property onUpdate?: GeneratorFunctionCall
-(not exported) interface ModelValidatorSources
-(not exported) interface ModelValidatorSources, readonly required property lookups: TypeLookups
-(not exported) interface ModelValidatorSources, readonly required property models: Record<string, ValidatorModel>
-(not exported) interface ModelValidatorSources, readonly required property storage: Pick<StorageBase, 'namespaces'>
-(not exported) interface ModelValidatorSources, readonly required property valueSets: FieldValueSets
+(not exported) interface JsonSchemaSources
+(not exported) interface JsonSchemaSources, readonly required property lookups: TypeLookups
+(not exported) interface JsonSchemaSources, readonly required property storage: Pick<StorageBase, 'namespaces'>
+(not exported) interface JsonSchemaSources, readonly required property valueSets: FieldValueSets
 (not exported) interface MongoCodecConfig, optional property params?: DataTypeParams
 (not exported) interface MongoCodecConfig, required property dataType: DataType
 (not exported) interface MongoCodecConfig, required property fromWire: (wire: TWire, ctx: CodecCallContext) => Promise<TOutput> | TOutput
@@ -135,7 +134,7 @@
 (not exported) type ChosenFieldType<Chosen, Written extends object, Row extends AuthoringTypeChoiceRow, ValueTypes extends DataTypeArgumentTypes> = Chosen extends AuthoringTypeConstructorDescriptor ? Chosen extends { readonly args: infer Parameters extends readonly AuthoringArgumentDescriptor[]; } ? FieldTypeFromDescriptor<Chosen, CanonicalArguments<Parameters, PassedOnArguments<Parameters, Written, Row>, ValueTypes>> : FieldTypeFromDescriptor<Chosen, readonly []> : never
 (not exported) type ClosedWhenEmpty<T> = [keyof T] extends [never] ? Record<string, never> : T
 (not exported) type CodecTypesFromDefinition<Definition> = MongoCodecTypes & MergeExtensionCodecTypesSafe<DefinitionExtensions<Definition>>
-(not exported) type CollectionModel = ValidatorModel & StoredModel
+(not exported) type CollectionModel = DocumentModel & StoredModel
 (not exported) type CollectionName<T> = ExtractModelCollection<T> extends string ? ExtractModelCollection<T> : never
 (not exported) type CollectionSetting = NonExhaustive<'collectionOptions' | 'controlPolicy' | 'indexes'>
 (not exported) type CollectionSettingsKey = Extract<RefusalKey, { readonly kind: 'collectionSettings'; }>
@@ -167,6 +166,7 @@
 (not exported) type DocumentIdField<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = OwnFieldStoredAs<TContract, ModelName, '_id'>
 (not exported) type DocumentIdFieldMongoFills<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = { [K in DocumentIdField<TContract, ModelName>]: MongoModelsMap<TContract>[ModelName]['fields'][K] extends { readonly type: { readonly kind: 'scalar'; readonly codecId: typeof MONGO_OBJECTID_CODEC_ID; }; } ? K : never; }[DocumentIdField<TContract, ModelName>]
 (not exported) type DocumentIdInput<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>> = Pick<CreateInput<TContract, ModelName>, DocumentIdField<TContract, ModelName> & keyof CreateInput<TContract, ModelName>>
+(not exported) type DocumentModel = Pick<ContractModel<MongoModelStorage>, 'discriminator' | 'fields' | 'relations' | 'storage' | 'variants'>
 (not exported) type Document_2 = Readonly<Record<string, unknown>>
 (not exported) type EmbedRelationKeys<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = { [K in keyof ModelRelations<TContract, ModelName>]: ModelRelations<TContract, ModelName>[K] extends ContractReferenceRelation ? never : K; }[keyof ModelRelations<TContract, ModelName>]
 (not exported) type EmbedRelationRowType<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>, RelKey extends keyof ModelRelations<TContract, ModelName>> = ModelRelations<TContract, ModelName>[RelKey] extends (infer R) ? R extends { readonly cardinality: infer C; } ? ModelRelations<TContract, ModelName>[RelKey] extends ContractReferenceRelation ? never : RelationTargetModel<TContract, R> extends (infer To extends string & keyof MongoModelsMap<TContract>) ? C extends '1:N' ? ResolvedOutputRow<TContract, To>[] : ResolvedOutputRow<TContract, To> : never : never : never
@@ -318,7 +318,6 @@
 (not exported) type VONestedShape<TContract extends MongoContract, Reference extends ValueObjectReference, Entered extends string> = [ContractValueObjectAt<TContract['storage'], Reference>] extends [infer VO extends { readonly fields: Record<string, unknown>; }] ? { readonly [K in keyof VO['fields'] & string]: TranslateField<TContract, VO['fields'][K], Entered>; } : never
 (not exported) type VOScalarFieldKeys<Fields extends Record<string, ContractField>> = { [K in keyof Fields & string]: Fields[K] extends { readonly type: { readonly kind: 'scalar'; }; } ? K : never; }[keyof Fields & string]
 (not exported) type VOValueObjectFieldKeys<Fields extends Record<string, ContractField>> = { [K in keyof Fields & string]: Fields[K] extends { readonly type: ValueObjectReference; } ? K : never; }[keyof Fields & string]
-(not exported) type ValidatorModel = Pick<ContractModel<MongoModelStorage>, 'discriminator' | 'fields' | 'relations' | 'storage' | 'variants'>
 (not exported) type ValueObjectFieldKeys<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = { [K in keyof MongoModelsMap<TContract>[ModelName]['fields'] & string]: MongoModelsMap<TContract>[ModelName]['fields'][K] extends { readonly type: ValueObjectReference; } ? K : never; }[keyof MongoModelsMap<TContract>[ModelName]['fields'] & string]
 (not exported) type ValueObjectInput<Fields extends Record<string, AnyFieldBuilder>> = { readonly fields: Fields; }
 (not exported) type ValueObjectKey = Extract<RefusalKey, { readonly kind: 'valueObject'; }>
@@ -842,9 +841,11 @@
 ./contract: function hasOwnFieldStoredAs(model: StoredNamesModel, storedName: string): boolean
 ./contract: function indexLookupKey(index: MongoIndexLookupInput): string
 ./contract: function isEmbedRelation(relation: ContractRelation): relation is ContractEmbedRelation
+./contract: function isSameValidatorSchema(a: unknown, b: unknown): boolean
 ./contract: function modelAndBasesOf<Model extends Pick<ContractModel<MongoModelStorage>, 'base'>>(models: Readonly<Record<string, Model>>, modelName: string): readonly Model[]
 ./contract: function modelFieldStoredAs(domain: ApplicationDomain, collection: string, storedName: string): (MongoModelReference & { readonly field: string; }) | undefined
 ./contract: function modelKey(name: string): string
+./contract: function modelsOfShapes(validator: ParsedValidator, models: Readonly<Record<string, ContractModel<MongoModelStorage>>>, collection: string): ReadonlyMap<ValidatorRootShape, string>
 ./contract: function mongoContractRefusalsOf(input: MongoContractRefusalsInput): readonly MongoContractRefusal[]
 ./contract: function mongoFillsDocumentId(idField: Pick<ContractField, 'type'> | undefined): boolean
 ./contract: function mongoModelsOf(domain: ApplicationDomain, namespaceId: string): Readonly<Record<string, ContractModel<MongoModelStorage>>>
@@ -855,26 +856,24 @@
 ./contract: function ownFieldStoredAs(model: StoredNamesModel, storedName: string): string | undefined
 ./contract: function ownStoredNameOf(model: StoredNamesModel, fieldName: string): string
 ./contract: function ownStoredNamesOf(model: StoredNamesModel): Readonly<Record<string, string>>
+./contract: function pairValidators(before: ParsedValidator, after: ParsedValidator): ValidatorPairing
+./contract: function parseValidator(jsonSchema: unknown): ParsedValidator
 ./contract: function propertyBsonTypesOf(schema: unknown): readonly string[]
-./contract: function recursiveGroupsOf(storage: Pick<StorageBase, 'namespaces'>, models: Record<string, Pick<ValidatorModel, 'fields' | 'relations'>>): ReadonlyMap<string, number>
+./contract: function recursiveGroupsOf(storage: Pick<StorageBase, 'namespaces'>, models: Record<string, Pick<DocumentModel, 'fields' | 'relations'>>): ReadonlyMap<string, number>
 ./contract: function resolveMongoToOneRelationFields(model: ContractModel<MongoModelStorage>, relation: ContractToOneRelation): MongoToOneRelationFields
-./contract: function sameKindOfDocumentIn(shapes: readonly ValidatorDocumentShape[], shape: ValidatorDocumentShape): SameKindOfDocument | undefined
 ./contract: function selectedVariantOf(domain: ApplicationDomain, reference: MongoModelReference): SelectedVariant | undefined
 ./contract: function storedNamesOf(models: Readonly<Record<string, StoredNamesModel & Pick<ContractModel<MongoModelStorage>, 'base'>>>, modelName: string): Readonly<Record<string, string>>
 ./contract: function unsupportedStoredNameReason(storedName: string): string | undefined
 ./contract: function validateMongoStorage(contract: MongoContract): void
-./contract: function validatorDocumentShapesOf(jsonSchema: unknown): readonly ValidatorDocumentShape[]
 ./contract: function validatorEnumMemberRefusalOf(bsonTypes: readonly string[], stored: unknown): string | undefined
 ./contract: function validatorEnumRefusalOf(bsonTypes: readonly string[]): string | undefined
-./contract: function validatorFieldNamesOf(jsonSchema: unknown): ReadonlySet<string>
-./contract: function validatorRootShapesOf(jsonSchema: unknown): readonly ValidatorRootShape[]
 ./contract: function valueObjectKey(reference: EntityCoordinate<'storage', 'valueObject'>): string
 ./contract: function valueObjectStoredNamesOf(valueObject: Pick<ContractValueObject, 'fields'>): Readonly<Record<string, string>>
 ./contract: function variantFilter(variant: SelectedVariant): Document_2
 ./contract: interface CollectionControlPolicies
 ./contract: interface CollectionControlPolicies, readonly required property collections: Readonly<Record<string, ControlPolicy | undefined>>
 ./contract: interface CollectionControlPolicies, readonly required property defaultControlPolicy: ControlPolicy | undefined
-./contract: interface CollectionValidatorsInput extends ModelValidatorSources
+./contract: interface CollectionValidatorsInput extends JsonSchemaSources
 ./contract: interface CollectionValidatorsInput, readonly required property controlPolicies: CollectionControlPolicies
 ./contract: interface CollectionValidatorsInput, readonly required property models: Record<string, CollectionModel>
 ./contract: interface MongoChangeStreamPreAndPostImagesOptionsInput
@@ -985,23 +984,28 @@
 ./contract: interface MongoValueSetInput
 ./contract: interface MongoValueSetInput, readonly required property kind: 'valueSet'
 ./contract: interface MongoValueSetInput, readonly required property values: readonly JsonValue[]
-./contract: interface SameKindOfDocument
-./contract: interface SameKindOfDocument, readonly required property matchedBy: NonExhaustive<'discriminatorValue' | 'key' | 'root'>
-./contract: interface SameKindOfDocument, readonly required property shape: ValidatorDocumentShape
+./contract: interface PairedDocumentShape extends PairedShapes<ValidatorDocumentShape>
+./contract: interface PairedDocumentShape, readonly required property matchedBy: NonExhaustive<'discriminatorValue' | 'kind' | 'root'>
+./contract: interface PairedShapes, readonly required property after: Shape
+./contract: interface PairedShapes, readonly required property before: Shape
+./contract: interface PairedShapes<Shape>
+./contract: interface ParsedValidator
+./contract: interface ParsedValidator, readonly required property documentShapes: readonly ValidatorDocumentShape[]
+./contract: interface ParsedValidator, readonly required property rootShapes: readonly ValidatorRootShape[]
 ./contract: interface SelectedVariant
 ./contract: interface SelectedVariant, readonly required property field: string
 ./contract: interface SelectedVariant, readonly required property value: unknown
 ./contract: interface ValidatorDiscriminator
 ./contract: interface ValidatorDiscriminator, readonly required property field: string
 ./contract: interface ValidatorDiscriminator, readonly required property value: unknown
-./contract: interface ValidatorDocumentShape
-./contract: interface ValidatorDocumentShape, readonly required property closed: boolean
+./contract: interface ValidatorDocumentShape extends ValidatorShape
 ./contract: interface ValidatorDocumentShape, readonly required property discriminator: ValidatorDiscriminator | undefined
-./contract: interface ValidatorDocumentShape, readonly required property key: string
-./contract: interface ValidatorDocumentShape, readonly required property properties: Readonly<Record<string, unknown>>
-./contract: interface ValidatorDocumentShape, readonly required property required: readonly string[]
-./contract: interface ValidatorDocumentShape, readonly required property root: string
-./contract: interface ValidatorDocumentShape, readonly required property rootIndex: number
+./contract: interface ValidatorDocumentShape, readonly required property root: ValidatorRootShape
+./contract: interface ValidatorPairing
+./contract: interface ValidatorPairing, readonly required property documentShapes: readonly PairedDocumentShape[]
+./contract: interface ValidatorPairing, readonly required property rootShapes: readonly PairedShapes<ValidatorRootShape>[]
+./contract: interface ValidatorPairing, readonly required property unpairedAfter: readonly ValidatorDocumentShape[]
+./contract: interface ValidatorPairing, readonly required property unpairedBefore: readonly ValidatorDocumentShape[]
 ./contract: interface ValidatorRootShape extends ValidatorShape
 ./contract: interface ValidatorRootShape, readonly required property variants: readonly ValidatorShape[]
 ./contract: interface ValidatorShape

@@ -173,6 +173,53 @@ describe('validateMongoStorage() and the rules every MongoDB contract source fol
     },
   );
 
+  describe('in a collection two models share', () => {
+    const model = (idCodec: string, field: string): ContractModel<MongoModelStorage> => ({
+      ...item,
+      fields: {
+        _id: { type: { kind: 'scalar', codecId: idCodec }, nullable: false, many: false },
+        [field]: {
+          type: { kind: 'scalar', codecId: 'mongo/string@1' },
+          nullable: false,
+          many: false,
+        },
+      },
+      storage: { collection: 'items', fields: { _id: { field: '_id' }, [field]: { field } } },
+    });
+    const branch = (id: object, field: string) => ({
+      ...objectIdSchema,
+      properties: { _id: id, [field]: { bsonType: 'string' } },
+    });
+
+    it('names the model whose fields the branch has, whatever the order of the branches', () => {
+      expect(() =>
+        validateMongoStorage(
+          contractWith(
+            { Item: model('mongo/objectId@1', 'title'), Note: model('mongo/bson@1', 'text') },
+            {
+              bsonType: 'object',
+              anyOf: [branch({}, 'text'), branch({ bsonType: 'objectId' }, 'title')],
+            },
+          ),
+        ),
+      ).toThrow(`Model "Note" field "_id" ${documentIdRefusalReason('mongo/bson@1', [])}`);
+    });
+
+    it('names the collection when two models have the fields of the branch', () => {
+      expect(() =>
+        validateMongoStorage(
+          contractWith(
+            { Item: model('mongo/objectId@1', 'title'), Note: model('mongo/bson@1', 'title') },
+            {
+              bsonType: 'object',
+              anyOf: [branch({ bsonType: 'objectId' }, 'title'), branch({}, 'title')],
+            },
+          ),
+        ),
+      ).toThrow('Collection "items": its validator\'s _id ');
+    });
+  });
+
   it('refuses an embed relation to a model with variants', () => {
     expect(() =>
       validateMongoStorage(

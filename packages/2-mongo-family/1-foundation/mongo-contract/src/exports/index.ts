@@ -155,16 +155,23 @@ export {
   validatorEnumRefusalOf,
 } from '../validator-enum-refusal';
 export type {
-  SameKindOfDocument,
+  PairedDocumentShape,
+  PairedShapes,
+  ValidatorPairing,
+} from '../validator-pairing';
+export {
+  isSameValidatorSchema,
+  modelsOfShapes,
+  pairValidators,
+} from '../validator-pairing';
+export type {
+  ParsedValidator,
   ValidatorDiscriminator,
   ValidatorDocumentShape,
   ValidatorRootShape,
   ValidatorShape,
 } from '../validator-shapes';
 export {
+  parseValidator,
   propertyBsonTypesOf,
-  sameKindOfDocumentIn,
-  validatorDocumentShapesOf,
-  validatorFieldNamesOf,
-  validatorRootShapesOf,
 } from '../validator-shapes';

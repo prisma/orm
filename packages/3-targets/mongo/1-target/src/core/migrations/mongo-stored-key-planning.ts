@@ -22,8 +22,9 @@ import {
   ownEmbedStoredNamesOf,
   ownStoredNameOf,
   ownStoredNamesOf,
+  parseValidator,
   type SelectedVariant,
-  validatorDocumentShapesOf,
+  type ValidatorDocumentShape,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
@@ -42,6 +43,7 @@ import {
 } from './mongo-rewrite-refusals';
 import { modelAt } from './mongo-statement-planning';
 import { renameRefused } from './mongo-storage-renames';
+import { storedKindsOf } from './mongo-stored-kinds';
 import {
   type StoredPlace,
   type StoredType,
@@ -380,7 +382,6 @@ export function rewriteCollectionOf(schema: MongoSchemaIR, name: string): Rewrit
   const collection = schema.collection(name);
   return {
     timeSeries: collection?.options?.timeseries !== undefined,
-    validator: collection?.validator?.jsonSchema,
   };
 }
 
@@ -586,13 +587,13 @@ function declaredKeys(
   }
 }
 
-/** The keys each root field's objects are declared with, over every kind of document a validator describes. */
-function declaredKeysOf(jsonSchema: unknown) {
+/** The keys each root field's objects are declared with, over `shapes`. */
+function declaredKeysOf(shapes: readonly ValidatorDocumentShape[]) {
   const byField = new Map<
     string,
     Map<string, { readonly steps: readonly JsonPathStep[]; readonly keys: Set<string> }>
   >();
-  for (const shape of validatorDocumentShapesOf(jsonSchema)) {
+  for (const shape of shapes) {
     for (const [field, schema] of Object.entries(shape.properties)) {
       const found = byField.get(field) ?? new Map();
       byField.set(field, found);
@@ -603,7 +604,7 @@ function declaredKeysOf(jsonSchema: unknown) {
 }
 
 /**
- * Without an origin contract, a key inside a root field is known removed when the origin validator declares it on the objects at a path and the destination validator declares those objects without it. It is named by its storage name, the collection, field and keys joined by dots.
+ * Without an origin contract, a key inside a root field is known removed when the origin validator declares it on the objects at a path and the destination validator declares those objects without it. It is named by its storage name, the collection, field and keys joined by dots. Only keys of a field that `StoredKinds` lets go are offered.
  */
 function validatorKeyRemovals(
   input: StoredKeyInput,
@@ -613,8 +614,11 @@ function validatorKeyRemovals(
     if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
     const after = input.destination.collection(collection)?.validator?.jsonSchema;
     if (after === undefined || origin.validator === undefined) return [];
-    const kept = declaredKeysOf(after);
-    return [...declaredKeysOf(origin.validator.jsonSchema)].flatMap(([field, objects]) => {
+    const kept = declaredKeysOf(parseValidator(after).documentShapes);
+    const stored = storedKindsOf(input, collection);
+    const declared = declaredKeysOf(parseValidator(origin.validator.jsonSchema).documentShapes);
+    return [...declared].flatMap(([field, objects]) => {
+      if (stored?.mayRemoveFrom(field) !== true) return [];
       const keptObjects = kept.get(field);
       if (keptObjects === undefined || unrewritableKeyReason(field) !== undefined) return [];
       return [...objects].flatMap(([text, { steps, keys }]) => {

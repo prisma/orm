@@ -760,4 +760,32 @@ describe('Journeys (MongoDB): variant statements', {
       documents: DOCUMENTS,
     });
   });
+
+  it('V13: without an origin contract, the stop for a first discriminator names no --backfill, which could not be planned, and the update it gives works', async () => {
+    const dbName = 'mongo_v13_update';
+    const ctx = setup(dbName);
+    await emit(ctx, PLAIN, 'V13.01');
+    expect((await runDbUpdate(ctx, ['--no-interactive'])).exitCode, 'V13.02').toBe(0);
+    const tasks = client.db(dbName).collection('tasks');
+    const { insertedId } = await tasks.insertOne({ title: 'a' });
+    rmSync(join(ctx.testDir, 'migrations'), { recursive: true, force: true });
+    await emit(ctx, BEFORE, 'V13.03');
+
+    const failure = engineError(await runDbUpdate(ctx, ['--no-interactive', '--json']));
+    const text = JSON.stringify(failure ?? {});
+    expect({
+      code: failure?.code,
+      backfill: text.includes('--backfill') || text.includes('rowsWithoutValue'),
+      byHand: failure?.why?.includes('bypassDocumentValidation: true'),
+    }).toEqual({ code: 'MIGRATION.PRECHECK_FAILED', backfill: false, byHand: true });
+
+    await client.db(dbName).command({
+      update: 'tasks',
+      updates: [{ q: { _id: insertedId }, u: { $set: { type: 'bug' } } }],
+      bypassDocumentValidation: true,
+    });
+    const applied = await runDbUpdate(ctx, ['--no-interactive']);
+    expect(applied.exitCode, `V13.04: ${applied.stdout}\n${applied.stderr}`).toBe(0);
+    expect(await documents(dbName)).toEqual([{ title: 'a', type: 'bug' }]);
+  });
 });

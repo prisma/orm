@@ -1,11 +1,10 @@
 import type { ContractModel, ContractRelation } from '@internal/contract/types';
 import { validateStorageValueObjects } from '@internal/contract/validate-storage';
 import { structuredError } from '@internal/utils/structured-error';
-import { collectionRootModelsOf } from './collection-root-models';
 import { lookupFreeRefusalsOf } from './contract-refusals';
 import type { MongoContract, MongoModelStorage } from './contract-types';
 import { documentIdRefusalOf } from './document-id-refusal';
-import { modelAndBasesOf, mongoModelsOf } from './mongo-models';
+import { allMongoModelsOf, modelAndBasesOf, mongoModelsOf } from './mongo-models';
 import { resolveMongoToOneRelationFields } from './relation-fields';
 import {
   ownDocumentIdFieldOf,
@@ -13,7 +12,8 @@ import {
   ownStoredNamesOf,
   unsupportedStoredNameReason,
 } from './stored-names';
-import { type ValidatorShape, validatorRootShapesOf } from './validator-shapes';
+import { modelsOfShapes } from './validator-pairing';
+import { parseValidator, type ValidatorShape } from './validator-shapes';
 
 function bsonTypesOf(schema: object): readonly string[] {
   if (!('bsonType' in schema)) return [];
@@ -31,30 +31,22 @@ function idSchemaOf(shape: ValidatorShape): object | undefined {
  * What a collection validator gets wrong about `_id`: a root model's branch that does not require it, or an `_id` that can hold a BSON type an `_id` cannot have, refused with the reason the build gives.
  */
 function documentIdErrors(contract: MongoContract): string[] {
-  const models: Record<string, ContractModel<MongoModelStorage>> = Object.assign(
-    {},
-    ...Object.keys(contract.domain.namespaces).map((namespaceId) =>
-      mongoModelsOf(contract.domain, namespaceId),
-    ),
-  );
-  const rootModels = collectionRootModelsOf(models);
+  const models = allMongoModelsOf(contract.domain);
   return Object.values(contract.storage.namespaces).flatMap((namespace) =>
     Object.entries(namespace.entries['collection'] ?? {}).flatMap(([name, collection]) => {
       if (collection.validator === undefined) return [];
-      const shapes = validatorRootShapesOf(collection.validator.jsonSchema);
-      const idSchemas = shapes.map(idSchemaOf);
-      if (shapes.length === 0 || idSchemas.includes(undefined)) {
+      const validator = parseValidator(collection.validator.jsonSchema);
+      const idSchemas = validator.rootShapes.map(idSchemaOf);
+      if (idSchemas.length === 0 || idSchemas.includes(undefined)) {
         return [
           `Collection "${name}": its validator must require _id, for every model the collection stores, since every document has an _id`,
         ];
       }
-      const names = Object.hasOwn(rootModels, name) ? (rootModels[name] ?? []) : [];
-      return idSchemas.flatMap((idSchema, index): string[] => {
-        const modelName = names.length === shapes.length ? names[index] : undefined;
-        const model =
-          modelName === undefined || !Object.hasOwn(models, modelName)
-            ? undefined
-            : models[modelName];
+      const modelNames = modelsOfShapes(validator, models, name);
+      return validator.rootShapes.flatMap((shape, index): string[] => {
+        const idSchema = idSchemas[index];
+        const modelName = modelNames.get(shape);
+        const model = modelName === undefined ? undefined : models[modelName];
         const id = model === undefined ? undefined : ownDocumentIdFieldOf(model);
         const codecId = id?.field.type.kind === 'scalar' ? id.field.type.codecId : 'unknown';
         const refusal =

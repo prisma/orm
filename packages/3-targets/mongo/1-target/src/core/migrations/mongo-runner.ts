@@ -48,15 +48,18 @@ import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggreg
 import {
   canonicalize,
   defaultMongoIndexName,
+  isSameValidatorSchema,
   type MongoContract,
   modelFieldStoredAs,
+  type PairedDocumentShape,
+  type ParsedValidator,
+  pairValidators,
+  parseValidator,
   propertyBsonTypesOf,
-  sameKindOfDocumentIn,
   selectedVariantOf,
   type ValidatorDiscriminator,
   type ValidatorDocumentShape,
-  validatorDocumentShapesOf,
-  validatorRootShapesOf,
+  type ValidatorPairing,
 } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
@@ -131,6 +134,7 @@ import { byHandRenamePlacement, thenEmit } from './mongo-plan-text';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
+import { PlanWithoutOriginContract } from './planner-produced-migration';
 import {
   documentsWithObject,
   type JsonPathStep,
@@ -927,6 +931,8 @@ function nestedShapeOf(schema: unknown): FieldsShape | undefined {
 interface DocumentProblem {
   readonly text: string;
   readonly uncheckable: boolean;
+  /** The field that the validator does not name, by its dotted path, when that is the problem. */
+  readonly undeclared?: string;
 }
 
 function problemsAgainst(
@@ -969,14 +975,16 @@ function problemsAgainst(
         .filter(
           (field) => !Object.hasOwn(shape.properties, field) && unreadable(field) === undefined,
         )
-        .map((field) => `has ${named(field)}, a field the new validator does not name`)
+        .map((field) => ({
+          text: `has ${named(field)}, a field the new validator does not name`,
+          uncheckable: false,
+          undeclared: `${path}${field}`,
+        }))
     : [];
   return [
     ...unchecked.map((text) => ({ text, uncheckable: true })),
-    ...[...missing, ...retyped, ...outsideEnum, ...undeclared].map((text) => ({
-      text,
-      uncheckable: false,
-    })),
+    ...[...missing, ...retyped, ...outsideEnum].map((text) => ({ text, uncheckable: false })),
+    ...undeclared,
   ];
 }
 
@@ -1001,6 +1009,36 @@ function shapeOfDocument(
         : best,
     undefined,
   );
+}
+
+/** Whether a document can be of the kind that `shape` describes: it has the kind's discriminator value, and no field that the kind does not have. */
+function canBeOfKind(
+  fields: ReadonlyMap<string, DocumentField>,
+  { discriminator, properties, closed }: ValidatorDocumentShape,
+): boolean {
+  return (
+    (discriminator === undefined ||
+      canonicalize(fields.get(discriminator.field)?.value) === canonicalize(discriminator.value)) &&
+    (!closed || [...fields.keys()].every((field) => Object.hasOwn(properties, field)))
+  );
+}
+
+/** What to do with a document whose fields the new validator does not name: keep the values of a renamed field, and move a document of a removed model. */
+function leftBehindAdvice(
+  undeclared: readonly string[],
+  mayBeOfRemovedModel: boolean,
+  policies: DatabasePolicies | undefined,
+): readonly string[] {
+  if (undeclared.length === 0) return [];
+  const mayLoseData = policies?.dataProtection.dataLoss !== 'forbidden';
+  return [
+    `If ${undeclared.length === 1 ? quotedList(undeclared) : `one of ${quotedList(undeclared)}`} is the old name of a field, rename it in these documents too, or its values are not kept: only in documents of that field's model, and only in those without a field of the new name, because a rename overwrites it.`,
+    ...(mayBeOfRemovedModel
+      ? [
+          `If that document is of a model that was removed from the contract, and not only renamed, do not change it: move it to another collection${mayLoseData ? ', or delete it if nobody needs it' : ''}.`,
+        ]
+      : []),
+  ];
 }
 
 function joinedList(items: readonly string[]): string {
@@ -1225,6 +1263,12 @@ interface RequiredKey {
   readonly steps: readonly JsonPathStep[];
 }
 
+interface ComparedShapes {
+  readonly before: ValidatorDocumentShape | undefined;
+  readonly after: ValidatorDocumentShape;
+  readonly matchedBy: PairedDocumentShape['matchedBy'] | undefined;
+}
+
 /** What a validator change touches: the fields and nested keys it makes required, each by its dotted stored path such as `home.seen`, and the fields whose accepted values it changes. */
 interface TouchedFields {
   readonly requires: readonly string[];
@@ -1312,38 +1356,40 @@ function nestedRequiredKeys(
 
 /**
  * The fields a validator change makes required, and those whose accepted values it changes, each
- * kind of document compared with the same kind under the validator the collection has. Inside a field both validators describe, a
- * key of its objects or list elements that the change makes required is named by its dotted path. A kind the collection's validator does not describe is not
- * compared; with no validator, every field it requires is new.
+ * kind of document compared with the same kind under the validator the collection has, as
+ * `pairValidators` finds it. Inside a field both validators describe, a key of its objects or list
+ * elements that the change makes required is named by its dotted path. A kind the collection's
+ * validator is not known to describe is not compared; with no validator, every field it requires is
+ * new.
  */
-function fieldsTouched(before: unknown, after: unknown): TouchedFields {
-  const shapesBefore = validatorDocumentShapesOf(before);
+function fieldsTouched(
+  before: ParsedValidator,
+  after: ParsedValidator,
+  pairing: ValidatorPairing,
+): TouchedFields {
   const requires = new Set<string>();
   const retypes = new Set<string>();
   const keys = new Map<string, RequiredKey>();
   const ofOldKinds = new Set<string>();
   const ofNewVariants = new Map<string, ValidatorDiscriminator>();
   const objectLists = new Set<string>();
-  const rootsAfter = validatorRootShapesOf(after);
-  for (const shape of validatorDocumentShapesOf(after)) {
-    const same = shapesBefore.length === 0 ? undefined : sameKindOfDocumentIn(shapesBefore, shape);
-    if (shapesBefore.length > 0 && same === undefined) continue;
-    const previous: Pick<ValidatorDocumentShape, 'required' | 'properties'> = same?.shape ?? {
-      required: [],
-      properties: {},
-    };
+  const compared: readonly ComparedShapes[] =
+    before.documentShapes.length === 0
+      ? after.documentShapes.map((shape) => ({
+          before: undefined,
+          after: shape,
+          matchedBy: undefined,
+        }))
+      : pairing.documentShapes;
+  for (const { before: previous, after: shape, matchedBy } of compared) {
     const ownedByRoot = new Set([
-      ...(rootsAfter[shape.rootIndex]?.required ?? []),
+      ...shape.root.required,
       ...(shape.discriminator === undefined ? [] : [shape.discriminator.field]),
     ]);
     for (const field of shape.required) {
-      if (field === '_id' || previous.required.includes(field)) continue;
+      if (field === '_id' || previous?.required.includes(field)) continue;
       requires.add(field);
-      if (
-        same?.matchedBy === 'root' &&
-        shape.discriminator !== undefined &&
-        !ownedByRoot.has(field)
-      ) {
+      if (matchedBy === 'root' && shape.discriminator !== undefined && !ownedByRoot.has(field)) {
         if (!ofNewVariants.has(field)) ofNewVariants.set(field, shape.discriminator);
       } else {
         ofOldKinds.add(field);
@@ -1352,10 +1398,11 @@ function fieldsTouched(before: unknown, after: unknown): TouchedFields {
     for (const [field, schema] of Object.entries(shape.properties)) {
       const items = itemsOf(schema);
       if (isRecord(items) && isRecord(items['properties'])) objectLists.add(field);
-      if (!Object.hasOwn(previous.properties, field)) continue;
+      if (previous === undefined || !Object.hasOwn(previous.properties, field)) continue;
       const schemaBefore = previous.properties[field];
-      const canonical = canonicalize(schema);
-      if (canonicalize(schemaBefore) !== canonical && canonical !== ANY_VALUE) retypes.add(field);
+      if (!isSameValidatorSchema(schemaBefore, schema) && canonicalize(schema) !== ANY_VALUE) {
+        retypes.add(field);
+      }
       for (const steps of nestedRequiredKeys(schemaBefore, schema, [])) {
         const names = steps.flatMap((step) => (step.kind === 'member' ? [step.name] : []));
         const dotted = [field, ...names].join('.');
@@ -2415,7 +2462,14 @@ export class MongoMigrationRunner {
                 operation,
                 failing,
                 options.destinationContract,
-                { operationIndex, plan: operations, skips, migration },
+                {
+                  operationIndex,
+                  plan: operations,
+                  skips,
+                  migration,
+                  startsFromContract: !(options.plan instanceof PlanWithoutOriginContract),
+                  policies: options.policiesInForce,
+                },
               )) ??
               runnerFailure(
                 'MIGRATION.PRECHECK_FAILED',
@@ -2925,6 +2979,9 @@ export class MongoMigrationRunner {
       readonly plan: readonly AnyMongoMigrationOperation[];
       readonly skips: boolean;
       readonly migration: MigrationOfOperation;
+      /** Whether a plan could start from the contract the database is at. */
+      readonly startsFromContract: boolean;
+      readonly policies: DatabasePolicies | undefined;
     },
   ): Promise<MongoMigrationRunnerResult | undefined> {
     const { operationIndex, plan } = position;
@@ -2947,10 +3004,10 @@ export class MongoMigrationRunner {
     const query = `db.getCollection(${JSON.stringify(collection)}).find(${mongoshText(failing)})`;
     const inPlace = await this.collectionInPlace(collection);
     const validatorBefore = inPlace.validator;
-    const touched = fieldsTouched(
-      Reflect.get(validatorBefore ?? {}, '$jsonSchema'),
-      Reflect.get(validator, '$jsonSchema'),
-    );
+    const before = parseValidator(Reflect.get(validatorBefore ?? {}, '$jsonSchema'));
+    const after = parseValidator(Reflect.get(validator, '$jsonSchema'));
+    const pairing = pairValidators(before, after);
+    const touched = fieldsTouched(before, after, pairing);
     const one = documents === 1;
     const documentObjectId = counted?.['documentId'];
     const fields = await this.fieldsOfDocument(
@@ -2959,10 +3016,7 @@ export class MongoMigrationRunner {
       documentObjectId,
       '$$ROOT',
     );
-    const shape =
-      fields.size === 0
-        ? undefined
-        : shapeOfDocument(fields, validatorDocumentShapesOf(Reflect.get(validator, '$jsonSchema')));
+    const shape = fields.size === 0 ? undefined : shapeOfDocument(fields, after.documentShapes);
     const problems =
       shape === undefined
         ? []
@@ -2973,6 +3027,14 @@ export class MongoMigrationRunner {
             '',
           );
     const nested = nestedFindings(touched, fields);
+    /** The change of the root model whose document it is, since another one may newly require a field that this document does without. */
+    const touchedInDocument =
+      shape === undefined
+        ? touched
+        : fieldsTouched(before, after, {
+            ...pairing,
+            documentShapes: pairing.documentShapes.filter((pair) => pair.after.root === shape.root),
+          });
     const shownProblems = [
       ...problems,
       ...[
@@ -2986,7 +3048,7 @@ export class MongoMigrationRunner {
     ];
     const hadValidator = typeof validatorBefore === 'object' && validatorBefore !== null;
     const found = [
-      `${touchedSentence(touched, fields)}${one ? 'It has' : 'One of them has'} _id ${documentId}.`,
+      `${touchedSentence(touchedInDocument, fields)}${one ? 'It has' : 'One of them has'} _id ${documentId}.`,
       ...(shownProblems.length === 0
         ? []
         : [`That document ${joinedList(shownProblems.map(({ text }) => text))}.`]),
@@ -2994,7 +3056,10 @@ export class MongoMigrationRunner {
     ];
     const uncheckable = problems.length > 0 && problems.every((problem) => problem.uncheckable);
     const backfills =
-      uncheckable || !hadValidator || source === 'extensionMigration'
+      uncheckable ||
+      !hadValidator ||
+      source === 'extensionMigration' ||
+      (source === 'contract' && !position.startsFromContract)
         ? { sentences: [], rowsWithoutValue: [] }
         : backfillAdvice(
             contract,
@@ -3020,6 +3085,11 @@ export class MongoMigrationRunner {
     const why = [
       ...found,
       ...advice,
+      ...leftBehindAdvice(
+        problems.flatMap(({ undeclared }) => undeclared ?? []),
+        pairing.unpairedBefore.some((kind) => canBeOfKind(fields, kind)),
+        position.policies,
+      ),
       ...{
         appMigration: [
           "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run that migration.ts with node; then run the command again.",
@@ -3143,7 +3213,7 @@ export class MongoMigrationRunner {
 
   /**
    * The collection as the database has it now: its validator, and what a rewrite's refusals read of
-   * it, whether it is a time-series collection and its validator's `$jsonSchema`.
+   * it, whether it is a time-series collection.
    */
   private async collectionInPlace(
     collection: string,
@@ -3156,10 +3226,7 @@ export class MongoMigrationRunner {
     const validator: unknown = readable ? Reflect.get(options, 'validator') : undefined;
     return {
       validator,
-      rewrite: {
-        timeSeries: readable && Reflect.get(options, 'timeseries') !== undefined,
-        validator: Reflect.get(validator ?? {}, '$jsonSchema'),
-      },
+      rewrite: { timeSeries: readable && Reflect.get(options, 'timeseries') !== undefined },
     };
   }
 

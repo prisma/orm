@@ -30,10 +30,9 @@ import {
   ownEmbedStoredNamesOf,
   ownStoredNameOf,
   ownStoredNamesOf,
+  parseValidator,
   type SelectedVariant,
   selectedVariantOf,
-  validatorFieldNamesOf,
-  validatorRootShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
@@ -101,6 +100,7 @@ import {
   renameRefused,
   type SharedCollection,
 } from './mongo-storage-renames';
+import { storedKindsOf } from './mongo-stored-kinds';
 import {
   type OpFactoryCall,
   RenameCollectionCall,
@@ -1918,6 +1918,7 @@ export function planFieldRemovals(input: FieldRemovalInput): readonly FieldRemov
 /**
  * Without an origin contract, a field is known removed when the origin validator declares it for a
  * root model and the destination validator declares it nowhere. It is named by its storage name.
+ * Only a field that `StoredKinds` lets go is offered.
  */
 export function planValidatorFieldRemovals(input: {
   readonly origin: MongoSchemaIR;
@@ -1928,14 +1929,21 @@ export function planValidatorFieldRemovals(input: {
     if (collectionControlPolicy(input.contract, originCollection.name) !== 'managed') return [];
     const destination = input.destination.collection(originCollection.name);
     if (destination?.validator === undefined || originCollection.validator === undefined) return [];
-    const kept = validatorFieldNamesOf(destination.validator.jsonSchema);
-    const declared = new Set(
-      validatorRootShapesOf(originCollection.validator.jsonSchema).flatMap((root) =>
-        Object.keys(root.properties),
-      ),
+    const before = parseValidator(originCollection.validator.jsonSchema);
+    const after = parseValidator(destination.validator.jsonSchema);
+    const stored = storedKindsOf(
+      { contract: input.contract, schema: input.origin, destination: input.destination },
+      originCollection.name,
     );
+    const kept = new Set(after.documentShapes.flatMap((shape) => Object.keys(shape.properties)));
+    const declared = new Set(before.rootShapes.flatMap((root) => Object.keys(root.properties)));
     return [...declared]
-      .filter((field) => unrewritableFieldNameReason(field) === undefined && !kept.has(field))
+      .filter(
+        (field) =>
+          unrewritableFieldNameReason(field) === undefined &&
+          !kept.has(field) &&
+          stored?.mayRemoveFrom(field) === true,
+      )
       .sort()
       .map((field) => ({
         call: new UnsetFieldCall(originCollection.name, field),

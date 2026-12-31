@@ -153,13 +153,42 @@ MongoDB takes the same rule: a collection rename for a model, a `$rename` of the
 
 ## Where the rule does not apply
 
-- **No origin contract.** With no snapshot of the contract the database is at, there is no coordinate to compare, and nothing is paired. A dropped table is named by its storage name. `MIGRATION.TABLE_NAME_CASE_CHANGED` still refuses a plan that drops one table and creates another whose name differs only in the case of the first letter. With an origin contract, a model that keeps its name is renamed instead, so that check is in practice reached only without one.
+- **No origin contract.** With no snapshot of the contract the database is at, there is no coordinate to compare, and no model, field or enum member is paired. On MongoDB the planner compares the two validators of a collection by what they say, which never makes a rename: see [Two validators without an origin contract](#two-validators-without-an-origin-contract). A dropped table is named by its storage name. `MIGRATION.TABLE_NAME_CASE_CHANGED` still refuses a plan that drops one table and creates another whose name differs only in the case of the first letter. With an origin contract, a model that keeps its name is renamed instead, so that check is in practice reached only without one.
 - **Storage the contract does not manage.** When the control policy is not `managed` on both sides, no pair is made, and the plan is what the storage diff makes of the change under that policy. Where it drops the old table, the question carries `keepDataAdvice`, which says how to rename the table by hand. On MongoDB, a key of an embedded model stored in a collection the contract does not manage is not renamed, and a swap of such keys plans nothing.
 - **Targets with no rename planning.** The MySQL target has no rename operation and refuses every statement. A stored-name change there is planned as a drop and a create, with the same by-hand advice. This is an exception to the rule, not a consequence of it, and it lasts until MySQL plans renames.
 - **A native PostgreSQL enum type whose `@@map` changes.** No operation renames an enum type, and a native enum is not fully managed ([ADR 286](ADR%20286%20-%20Prisma%208%20does%20not%20fully%20manage%20native%20Postgres%20enums.md)).
 - **A discriminator value.** It is not the stored name of a coordinate. A changed value stays a question answered by `--convert`.
 - **A model that moves to another namespace, or any object whose coordinate changes.** The namespace is part of the coordinate, so this takes a rename statement, as before.
 - **Indexes and constraints with an explicit `map:` name.** They were already renamed or recreated with no question.
+
+### Two validators without an origin contract
+
+On MongoDB, the validator in the database says which fields the documents of a collection have, but names no model. The planner compares it with the new contract's validator when the origin contract is missing, and so does the error for a document that does not fit a new validator, when it says what the change touches. A collection's validator has one shape for each root model, and one for each variant of it. Two shapes are taken to describe the same documents only when what they say settles it, and never because of their order, which follows the models' names and changes when a model is renamed:
+
+1. Equal shapes pair.
+2. When each validator has one shape, those two pair.
+3. Of the shapes left over, two pair when they are the only ones with the same stored field names and the same discriminator field.
+
+The variants of two paired root models pair by discriminator value. When the root model had no variants before, each new variant pairs with its old shape.
+
+**The plan makes no claim about a shape that does not pair, and rewrites none of its documents.** It may be a new model beside a removed one, so a removal, cast or fill could reach the removed model's data. Suppose `items` stores `Member` and `Ticket`, and the new contract has `Audit` in place of `Ticket`. The plan then only changes the validator, which checks the documents first and stops while a ticket is stored.
+
+In documents of a shape that pairs, a fill, a cast or a removal may already have run when that check stops, as in any migration that stops.
+
+**A plan changes a field only when every stored document the change reaches is known to be of the model or variant it is meant for.** How many root models the validators describe decides that, because nothing in a document says which root model it belongs to:
+
+- **The old validator describes one root model.** Its documents are every document of the collection.
+  - A changed type is cast, also when the change adds a second model.
+  - A new required field is filled when the new validator has one root model, too, and one of a variant also beside an added model.
+  - When the change removes a variant, a cast reaches only the documents of the variants that stay, and a new required field that the removed variant's documents would get too is left out.
+  - A root model that has no variants any more keeps the documents of those it had.
+- **It describes several.** No changed type is cast, also not in a variant, and none is refused: the document check decides, and stops at a document that does not fit. The only field filled is a new required one of a variant that both validators have, in the documents with its discriminator value.
+
+When the new contract has no validator for the collection, there is no second validator to describe the models, so the number of models that the new contract stores there decides instead. Nothing checks the documents afterwards, and they stay without a field that is left out.
+
+A required field that is left out, and that some stored document may lack, gets the warning `MIGRATION.REQUIRED_FIELD_NOT_FILLED`. That includes a field of a model whose shape and an old one both found no counterpart, because the two may be one model with other fields. A model that is plainly new has no documents, so it gets none. A field inside a value object or an embedded model is never filled without an origin contract, and gets no warning.
+
+A field that a model loses, or that a value object in it loses, is not offered for removal in a collection whose old or new validator describes several root models, or when the change removes a variant that had it. The document check stops while a document with the field fits no model.
 
 ## Why
 
@@ -183,3 +212,7 @@ MongoDB takes the same rule: a collection rename for a model, a `$rename` of the
 - **A statement that names storage**, such as `--rename storage/users:app_users`. It would make the user type the old and new stored names, which the two contracts already hold. It is still the answer for a plan with no origin contract and for storage the contract does not model, so it may be built later. The `storage/` prefix would keep a table name apart from a model of the same name, and the question would print the subject with the prefix so the user copies it whole.
 - **A declaration in the schema**, such as Atlas's `renamed_from` or Terraform's `moved` block. It records a fact the contracts already show when the coordinate is kept, and it has to stay in the schema until every environment has applied it.
 - **Keep the question.** The plan dropped and created the table and asked the user to allow it, and the only way to keep the data was by hand. Every user who changed `@@map` either lost rows or wrote the rename themselves.
+- **Pair the root models of two validators by position, without an origin contract.** This record said that nothing is paired then, but the MongoDB planner, and the advice for a document that does not fit, went by the position of each model's branch. The branches follow the models' names, so renaming a model made them compare two different models: the planner refused a change of type that nobody had made, and offered to delete a removed model's fields.
+- **Pair the last shape left on each side of two validators, whatever it says.** That would compare a removed model with a new one, and offer to delete the removed model's data.
+- **Refuse a changed type in a collection of several root models, without an origin contract,** as the planner did before. The refusal also hit a change that every stored document fits already, for example in an empty collection. The document check finds the documents that don't fit, and leaves the validator as it was.
+- **Write each model's name into its branch of the validator.** Renaming a model would then change the validator in the database, although no document changes.

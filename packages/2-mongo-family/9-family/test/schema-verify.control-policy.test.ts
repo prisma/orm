@@ -8,8 +8,14 @@ import {
   defaultMongoIndexName,
   MongoCollection,
   type MongoContract,
+  type MongoValidatorInput,
 } from '@internal/mongo-contract';
-import { MongoSchemaCollection, MongoSchemaIndex, MongoSchemaIR } from '@internal/mongo-schema-ir';
+import {
+  MongoSchemaCollection,
+  MongoSchemaIndex,
+  MongoSchemaIR,
+  MongoSchemaValidator,
+} from '@internal/mongo-schema-ir';
 import { describe, expect, it } from 'vitest';
 import { contractToMongoSchemaIR } from '../src/core/contract-to-schema';
 import { diffMongoSchemas } from '../src/core/schema-diff';
@@ -17,7 +23,13 @@ import { canonicalizeSchemasForVerification } from '../src/core/schema-verify/ca
 import { verifyMongoSchema } from '../src/core/schema-verify/verify-mongo-schema';
 
 function buildContract(
-  collections: Record<string, { control?: 'managed' | 'tolerated' | 'external' | 'observed' }>,
+  collections: Record<
+    string,
+    {
+      control?: 'managed' | 'tolerated' | 'external' | 'observed';
+      validator?: MongoValidatorInput;
+    }
+  >,
   defaultControlPolicy?: 'managed' | 'tolerated' | 'external' | 'observed',
 ): MongoContract {
   const built: Record<string, MongoCollection> = {};
@@ -25,6 +37,7 @@ function buildContract(
     built[name] = new MongoCollection({
       indexes: [],
       ...(data.control !== undefined ? { control: data.control } : {}),
+      ...(data.validator !== undefined ? { validator: data.validator } : {}),
     });
   }
   return {
@@ -237,5 +250,59 @@ describe('verifyMongoSchema control policy', () => {
     const diff = diffFromContractAndLive(contract, liveSchema, true);
     expect(diff.failures.length).toBe(0);
     expect(diff.warnings.length).toBeGreaterThan(0);
+  });
+});
+
+describe('db verify and a validator, by control policy', () => {
+  const root = (field: string) => ({
+    bsonType: 'object',
+    required: ['_id', field],
+    properties: { _id: { bsonType: 'objectId' }, [field]: { bsonType: 'string' } },
+    additionalProperties: false,
+  });
+  const validator = (...fields: readonly string[]): MongoValidatorInput => ({
+    jsonSchema: { bsonType: 'object', anyOf: fields.map(root) },
+    validationLevel: 'strict',
+    validationAction: 'error',
+  });
+  const live = new MongoSchemaIR(
+    [
+      new MongoSchemaCollection({
+        name: 'items',
+        indexes: [],
+        validator: new MongoSchemaValidator(validator('email', 'title')),
+      }),
+    ],
+    { fromDatabase: true },
+  );
+  const outcomes = (contract: MongoContract) =>
+    [false, true].map((strict) => {
+      const { failures, warnings } = diffFromContractAndLive(contract, live, strict);
+      return { failures: failures.length, warnings: warnings.length };
+    });
+
+  it('compares the validator of a managed collection, whatever the order of its branches', () => {
+    expect([
+      outcomes(buildContract({ items: { validator: validator('title', 'email') } })),
+      outcomes(buildContract({ items: { validator: validator('title', 'name') } })),
+    ]).toEqual([
+      [
+        { failures: 0, warnings: 0 },
+        { failures: 0, warnings: 0 },
+      ],
+      [
+        { failures: 1, warnings: 0 },
+        { failures: 1, warnings: 0 },
+      ],
+    ]);
+  });
+
+  it.each([
+    ['managed', { failures: 0, warnings: 1 }, { failures: 1, warnings: 0 }],
+    ['tolerated', { failures: 0, warnings: 1 }, { failures: 1, warnings: 0 }],
+    ['external', { failures: 0, warnings: 0 }, { failures: 0, warnings: 0 }],
+    ['observed', { failures: 0, warnings: 1 }, { failures: 0, warnings: 1 }],
+  ] as const)('grades a validator only the database has under %s', (control, plain, strict) => {
+    expect(outcomes(buildContract({ items: { control } }))).toEqual([plain, strict]);
   });
 });

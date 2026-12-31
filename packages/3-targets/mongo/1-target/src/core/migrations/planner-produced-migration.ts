@@ -56,3 +56,6 @@ export class PlannerProducedMongoMigration
     });
   }
 }
+
+/** A plan made without the contract the database is at, so that no `--backfill` can be planned in its place. */
+export class PlanWithoutOriginContract extends PlannerProducedMongoMigration {}

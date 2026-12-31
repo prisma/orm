@@ -14,7 +14,6 @@ import {
   ownStoredNameOf,
   type SelectedVariant,
   selectedVariantOf,
-  validatorFieldNamesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import {
@@ -36,6 +35,7 @@ import {
   originModelOf,
   storedFieldsKeptOf,
 } from './mongo-statement-planning';
+import { fieldInKind, type RequiredFieldPlan, storedKindsOf } from './mongo-stored-kinds';
 import { FillFieldCall } from './op-factory-call';
 
 const EMPTY_LIST: MongoTemporaryValue = { expression: [], text: '[]' };
@@ -52,6 +52,9 @@ export interface FieldFill {
 
 /** Why the plan writes no temporary value into a new required field. */
 export type NotFilledReason = 'noTemporaryValue' | 'underUniqueIndex';
+
+/** Why a field is not filled when no origin contract says which documents are its model's. */
+type NotFilledWithoutOriginReason = NotFilledReason | 'reachesRemovedKind' | 'mayBeNew';
 
 const NOT_FILLED_REASONS: Record<NotFilledReason, string> = {
   noTemporaryValue:
@@ -106,28 +109,58 @@ function backfilled(statements: readonly ResolvedMigrationStatement[], field: Fi
   );
 }
 
-/** Whether the origin stored the field: in the origin model, unless a rename moves the origin's field of that name away, or, without an origin contract, in the origin validator. */
-function inOrigin(
+const NOT_FILLED_CAUSES: Record<NotFilledWithoutOriginReason, string> = {
+  noTemporaryValue: 'The plan has no temporary value for its type',
+  underUniqueIndex:
+    'A unique index covers it, and one temporary value in every document would break the index',
+  mayBeNew:
+    'Prisma has no saved copy of the contract the database is at, and the old validator does not say for certain which documents the field is new to',
+  reachesRemovedKind:
+    'The database may still have documents of a model or variant that is no longer in the contract, and a temporary value would be written into them too',
+};
+
+/** The same warning without an origin contract: no `--backfill` can be planned then, and nothing checks the documents when the new contract has no validator for the collection. */
+function notFilledWithoutOriginWarning(
+  field: string,
+  reason: NotFilledWithoutOriginReason,
+  hasValidator: boolean,
+): MongoPlannerConflict {
+  const stop =
+    reason === 'underUniqueIndex'
+      ? 'So the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it.'
+      : hasValidator
+        ? 'So the plan writes nothing into the documents already in the collection, and applying it stops while one that lacks the field fails the new validator.'
+        : 'The new contract has no validator for the collection, so nothing checks the documents: the change applies, and they stay without the field.';
+  return {
+    kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
+    summary: `New required field "${field}" gets no value in the existing documents`,
+    why: `${NOT_FILLED_CAUSES[reason]}. ${stop} Set the value yourself before you apply the change, only in the documents of this model that lack the field: with an update in mongosh that sets bypassDocumentValidation: true, because the old validator may refuse the field.`,
+  };
+}
+
+/** What to do with a required field: nothing when the origin model stored it, unless a rename moves the origin's field of that name away; without an origin contract, the stored kinds of document decide. */
+function requiredFieldPlan(
   input: FillInput,
   field: FieldCoordinate,
   collection: string,
   storedName: string,
-) {
-  if (input.match === undefined) {
-    const validator = input.schema.collection(collection)?.validator;
-    return validator === undefined || validatorFieldNamesOf(validator.jsonSchema).has(storedName);
+): RequiredFieldPlan {
+  const { match } = input;
+  if (match === undefined) {
+    return (
+      storedKindsOf(input, collection)?.requiredField(field, fieldInKind(storedName)) ?? 'nothing'
+    );
   }
-  const origin = originModelOf(field, input.match);
-  const model = origin === undefined ? undefined : modelAt(input.match.fromContract, origin);
-  if (origin === undefined || model === undefined) return true;
-  const originField = originFieldOf(field, input.match.fieldRenames);
+  const origin = originModelOf(field, match);
+  const model = origin === undefined ? undefined : modelAt(match.fromContract, origin);
+  if (origin === undefined || model === undefined) return 'nothing';
+  const originField = originFieldOf(field, match.fieldRenames);
   const movedAway =
-    destinationFieldOf({ ...origin, field: originField }, input.match.fieldRenames) !== field.field;
-  return (
-    !movedAway &&
-    (Object.hasOwn(model.fields, originField) ||
-      storedFieldsKeptOf(input.match, origin).has(storedName))
-  );
+    destinationFieldOf({ ...origin, field: originField }, match.fieldRenames) !== field.field;
+  return !movedAway &&
+    (Object.hasOwn(model.fields, originField) || storedFieldsKeptOf(match, origin).has(storedName))
+    ? 'nothing'
+    : 'fill';
 }
 
 /** Whether a unique index covers the field, so that one value in every document would break it. */
@@ -178,7 +211,9 @@ function newDiscriminatorRefusal(
  * declares none, or that a unique index covers, gets a warning and is left to the validator
  * change's document check, and so is a new discriminator, without one, since a temporary value
  * would leave every document matched by no variant; when the documents hold their variants in an
- * old discriminator the plan removes, the plan is refused instead, offering its rename.
+ * old discriminator the plan removes, the plan is refused instead, offering its rename. Without an
+ * origin contract, a fill that would also reach documents of a removed kind gets the warning too, and
+ * so does a field that may be new, because nothing says which documents are its model's.
  */
 export function planFieldFills(
   input: FillInput,
@@ -188,9 +223,21 @@ export function planFieldFills(
 > {
   const refusals: MongoPlannerConflict[] = [];
   const warnings: MongoPlannerConflict[] = [];
-  const notFilled = (coordinate: FieldCoordinate, reason: NotFilledReason): FieldFill[] => {
+  const notFilled = (
+    coordinate: FieldCoordinate,
+    collection: string,
+    reason: NotFilledWithoutOriginReason,
+  ): FieldFill[] => {
+    const field = fieldStatementText(input.contract, coordinate);
+    const hasOrigin = input.match !== undefined;
     warnings.push(
-      requiredFieldNotFilledWarning(fieldStatementText(input.contract, coordinate), reason),
+      hasOrigin && (reason === 'noTemporaryValue' || reason === 'underUniqueIndex')
+        ? requiredFieldNotFilledWarning(field, reason)
+        : notFilledWithoutOriginWarning(
+            field,
+            reason,
+            input.destination.collection(collection)?.validator !== undefined,
+          ),
     );
     return [];
   };
@@ -215,17 +262,22 @@ export function planFieldFills(
           return [];
         }
         if (backfilled(input.statements, coordinate)) return [];
-        if (inOrigin(input, coordinate, collection, storedName)) return [];
+        const planned = requiredFieldPlan(input, coordinate, collection, storedName);
+        if (planned === 'nothing') return [];
         if (definition.discriminator?.field === field) {
           const refusal = newDiscriminatorRefusal(input, model, field, collection);
           if (refusal !== undefined) refusals.push(refusal);
           return [];
         }
         if (underUniqueIndex(input.destination, collection, storedName)) {
-          return notFilled(coordinate, 'underUniqueIndex');
+          return notFilled(coordinate, collection, 'underUniqueIndex');
         }
+        if (planned === 'leaveUncertain') return notFilled(coordinate, collection, 'mayBeNew');
         const value = temporaryValueOf(contractField, input.lookups);
-        if (value === undefined) return notFilled(coordinate, 'noTemporaryValue');
+        if (value === undefined) return notFilled(coordinate, collection, 'noTemporaryValue');
+        if (planned === 'leaveRemovedKind') {
+          return notFilled(coordinate, collection, 'reachesRemovedKind');
+        }
         const variant = selectedVariantOf(input.contract.domain, model);
         return [
           {

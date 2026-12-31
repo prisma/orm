@@ -1,6 +1,7 @@
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
 import type {
+  DatabasePolicies,
   MigrationOperationPolicy,
   MigrationPlan,
 } from '@internal/framework-components/control';
@@ -141,11 +142,12 @@ export function useUsersDatabase(dbName: string) {
     });
   });
 
-  /** Runs `operations` as `db update` does, or, given a `directory`, as the migration in it. */
+  /** Runs `operations` as `db update` does, or, given a `directory`, as the migration in it; with `policies`, on a database that records them. */
   async function run(
     operations: readonly AnyMongoMigrationOperation[],
     contract: MongoContract,
     directory?: { readonly dirName: string; readonly spaceId?: string },
+    policies?: DatabasePolicies,
   ) {
     const plan: MigrationPlan = {
       targetId: 'mongo',
@@ -170,6 +172,7 @@ export function useUsersDatabase(dbName: string) {
       destinationContract: contract,
       policy,
       frameworkComponents: [],
+      ...(policies === undefined ? {} : { policiesInForce: policies }),
     });
   }
 

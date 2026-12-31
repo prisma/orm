@@ -14,9 +14,9 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | # | Slice | Ticket | Builds on | State |
 | --- | --- | --- | --- | --- |
 | 0 | [Reproductions](spikes/2026-12-24-reproductions.md) and the riskiest assumptions | | | Done |
-| A1 | An embedded model belongs to the model that embeds it | TML-4391 | | In review, #31628 |
-| A2 | A collection's documents are derived in one place | TML-2961 | A1 | In review, #31626 |
-| A3 | Two validators are compared by shape, not by position | TML-4155 | A2 | In review, #31652 |
+| A1 | An embedded model belongs to the model that embeds it | TML-4391 | | Merged, #31628 |
+| A2 | A collection's documents are derived in one place | TML-2961 | A1 | Merged, #31626 |
+| A3 | Two validators are compared by shape, not by position | TML-4155 | A2 | Merged, #31626 |
 | A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
 | A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | Not started |
@@ -39,17 +39,17 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 ### A2. A collection's documents are derived in one place
 
 - **Outcome:** a function in `mongo-contract` works out the entries of a collection from its models, and today's validator is derived from them, byte for byte as now. Nothing new is written to a contract.
-- **Also:** a function that takes a contract and gives the validator each managed collection gets when it has one, for a contract read from a Prisma 6 schema too. Project 1.6's script calls it.
+- **Also:** a function that takes a contract and gives the validator each managed collection gets when it has one, for a contract read from a Prisma 6 schema too, isn't part of this slice. Only project 1.6's script would call it, so it comes back with the script (B6).
 - **Proof:** no fixture and no hash changes.
 - **Notes:** if keeping today's bytes needs more than a few special cases, merge the derivation with its tests and leave the validator to B3. The reader does not learn the `documentShapes` key here: a release in between would accept a new file and ignore its fields.
 
 ### A3. Two validators are compared by shape, not by position
 
-- **Outcome:** the spec's rules for comparing two validators without contracts hold in the planner, the runner's advice and `db verify`, and the order of branches never counts as a difference. `validateMongoStorage` names a model only when its shape says which it is.
+- **Outcome:** the spec's rules for comparing two validators without contracts hold in the planner and `db verify`, and the order of branches never counts as a difference. In the runner, only which fields a change makes required or retypes uses the new comparison, and without a saved contract the error suggests no `--backfill`. `validateMongoStorage` names a model only when its shape says which it is.
 - **Criteria:** 10, the parts about comparing without contracts. One test per row of the spec's `db verify` table.
 - **Where:** `validator-shapes.ts`, `validate-storage.ts`, `mongo-type-changes.ts`, `mongo-collection-plan.ts`, `mongo-runner.ts`, `schema-diff.ts`.
-- **Also:** the code that says why a document does not fit a validator (`problemsAgainst` and `shapeOfDocument` in `mongo-runner.ts`) becomes a function in `mongo-contract`, which the runner and project 1.6's script both call, so that they cannot disagree.
-- **Notes:** starts with a failing test for the wrong cast.
+- **Also:** the code that says why a document does not fit a validator (`problemsAgainst` and `shapeOfDocument` in `mongo-runner.ts`) is to become a function in `mongo-contract`, `documentFitOf`, which the runner and project 1.6's script both call, so that they cannot disagree. It comes with the later pull request on what an error says after a stop, and is on the branch `wmadden-electric/mongo-document-check-steps`. The script waits for it, so that nobody writes a second one. If project 1.6 gets to the script before that pull request, the function becomes a small slice of its own.
+- **Notes:** starts with a failing test for the wrong comparison. The old planner did not carry out a wrong cast: it refused the plan over a change of type that did not happen.
 
 ### A4. Moving from Prisma 6 fills missing lists and announces the first validator
 
