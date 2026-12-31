@@ -80,7 +80,7 @@ Participation is governed by the [Code of Conduct](../../../CODE_OF_CONDUCT.md).
 
 **Pages of other subjects that concern this one**
 
-- [ADR 336: CI finds breaking and accidental API changes against the last release](../../architecture%20docs/adrs/ADR%20336%20-%20CI%20finds%20breaking%20and%20accidental%20API%20changes%20against%20the%20last%20release.md) (Versions and support): CI compares each pull request with the last release: it compiles type tests and that release's example apps against the build. A break fails unless it is recorded with a reason. Only an export whose own name begins with `ea_`, `preview_` or `rc_` may break, with two exceptions. Each package commits a list of its API, `api.txt`. A pull request has to name and justify each change to it.
+- [ADR 336: CI finds breaking and accidental API changes against the last release](../../architecture%20docs/adrs/ADR%20336%20-%20CI%20finds%20breaking%20and%20accidental%20API%20changes%20against%20the%20last%20release.md) (Versions and support): CI compares each pull request with the last release: it compiles type tests and that release's example apps against the build. A break fails unless it is recorded with a reason, which names what permits it: the record itself permits nothing. Only an export whose own name begins with `ea_`, `preview_` or `rc_` may break, with two exceptions. Each package commits a list of its API, `api.txt`. A pull request has to name and justify each change to it.
 
 **Pages that aren't binding**
 

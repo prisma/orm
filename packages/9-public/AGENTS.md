@@ -9,7 +9,7 @@ A pull request can harm users in two ways without anyone meaning to. The promise
 - **An accidental addition.** Once a release exports something, users can depend on it, and removing it later is a break. Every new line in an `api.txt` adds to what we must keep.
 - **A break.** A removed export, a narrower parameter, a wider return type, or a new required member on an interface that users implement stops existing code compiling.
 
-CI already checks that the lists match the code, that the description names each changed export, and that code written against the last release still compiles. It fails on every break that is not recorded as deliberate. What CI cannot judge is whether a change is one we want. That is your review.
+CI already checks that the lists match the code, that the description names each changed export, and that code written against the last release still compiles. It fails on every break that is not recorded. What CI cannot judge is whether a recorded break is permitted, and whether a change is one we want. That is your review.
 
 An API that may still change has its maturity level at the start of its name: `ea_`, `preview_` or `rc_`, capitalised on a type or class, as in `Ea_Search`. CI lets such an API break, unless [`kept-level-names.json`](kept-level-names.json) lists it: those names are kept until the next major version ([ADR 330](../../docs/architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md#which-versions-of-each-other-our-packages-accept)).
 

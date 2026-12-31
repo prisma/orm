@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "CI finds breaking and accidental API changes against the last release"
-description: "CI compares each pull request with the last release: it compiles type tests and that release's example apps against the build. A break fails unless it is recorded with a reason. Only an export whose own name begins with `ea_`, `preview_` or `rc_` may break, with two exceptions. Each package commits a list of its API, `api.txt`. A pull request has to name and justify each change to it."
+description: "CI compares each pull request with the last release: it compiles type tests and that release's example apps against the build. A break fails unless it is recorded with a reason, which names what permits it: the record itself permits nothing. Only an export whose own name begins with `ea_`, `preview_` or `rc_` may break, with two exceptions. Each package commits a list of its API, `api.txt`. A pull request has to name and justify each change to it."
 x-belongs-to: "/oss/versioning.md"
 x-concerns:
   - "/design/policies/governance.md"
@@ -68,8 +68,8 @@ CI checks every pull request for changes that would break code written against t
 Four rules complete the decision:
 
 - **The last release** is the newest release tag at or below the version in the root `package.json` of the branch the pull request merges into. Development builds do not count, and the registry's `latest` tag is not consulted. Each package is compared with its version at the release's tag, read from its `package.json` there. From release 8.0 that version can differ from the root version: it shows the package's maturity level, as in `8.0.1-ea.0`. Before it publishes a release, and on every dry run of one, the publish workflow refuses if the committed versions differ from the ones it is about to publish, so the version at a release's tag is the version on the registry. A manual publish under any other registry tag, such as `beta`, skips that check. When no tag for its version exists yet, it creates one, which the job reads like any other. The release procedures never publish that way, and they say never to publish under `beta` while a release has no tag.
-- **A break fails unless it is recorded as deliberate,** with a reason, in a file beside the package. The record stops applying when the export changes again.
-- **An API whose name carries a maturity level may break.** A break in an export named `ea_…`, `preview_…` or `rc_…` is listed and never fails, with one exception described under [Names that carry a level](#names-that-carry-a-level).
+- **A break fails unless it is recorded,** in a file beside the package, with a reason that names what permits it. The record lets the break pass CI and doesn't permit it. For what is Generally Available, [What has to keep working](../../oss/versioning.md#what-has-to-keep-working) says which breaks are permitted. The record stops applying when the export changes again.
+- **An API whose name carries a maturity level may break.** A break in an export named `ea_…`, `preview_…` or `rc_…` is listed and never fails, with two exceptions described under [Names that carry a level](#names-that-carry-a-level).
 - **A check that could not compare fails.** A registry that cannot be reached, or a package that cannot be read, must not look like a pass.
 
 Whether a failing check blocks a merge is set in the repository's branch rules, outside the code.
@@ -85,7 +85,7 @@ A comparison in the type tests ends in one of four ways. The rest of this record
 
 ## Why
 
-The [versioning policy](../../oss/versioning.md#what-stays-compatible) promises that, from release 8.0, an application built on what is generally available upgrades to any later `8.x` release without changing its code. A record of kind `break` is then an exception to that promise, which the release notes must name. A release candidate makes users no such promise. But a break in one should still be a decision someone made, so the checks apply to every release, release candidates included, and a record is how the decision is written down. That also proves the checks on real changes.
+The [versioning policy](../../oss/versioning.md#what-stays-compatible) promises that, from release 8.0, an application built on what is generally available upgrades to any later `8.x` release without changing its code. So a record of kind `break` is only for a break that the promise permits: in something below Generally Available, in a new major version, or under one of the policy's exceptions. The release notes must name it. A release candidate makes users no such promise. But a break in one should still be a decision someone made, so the checks apply to every release, release candidates included, and a record is how the decision is written down. That also proves the checks on real changes.
 
 Three kinds of change go unnoticed without a check, and each needs a different one.
 
@@ -217,10 +217,10 @@ For the first exception, a similar name does not count. An `ea_createClient` wit
 
 ### Recording a break that is meant
 
-Under each break, the job prints a record. The author pastes it into the package's `api-breaks.json` and writes the reason:
+Under each break, the job prints a record. If the break is permitted, the author pastes the record into the package's `api-breaks.json` and writes the reason, here for a package at Early Access. The break shown [at a glance](#at-a-glance) is in a Generally Available package, so its author makes the options optional again and records nothing.
 
 ```json
-{"path":".","export":"createCacheMiddleware","test":"value","kind":"break","lastRelease":"8.1.0","fingerprint":"b0e322358c4a297e","reason":"A cache always needs a store; see the release notes."}
+{"path":".","export":"createExampleMiddleware","test":"value","kind":"break","lastRelease":"8.1.0","fingerprint":"b0e322358c4a297e","reason":"It always needs a store. The package is at Early Access; see the release notes."}
 ```
 
 `kind` is `break` for a deliberate break, which the release notes must name. It is `allowed` for a change the policy permits and the check reports anyway: either the change is safe for users, or it breaks only an API with a level that the check cannot recognise as one. The fingerprint covers the export's lines in `api.txt` and the lines of every type of the same package that they use. When any of them changes, the record stops applying and the break is reported again, so a record cannot hide a later, different break. A record whose export no longer breaks fails the job, so it cannot outlive its break either. Changing a record file is itself an API change, which the description must name.
@@ -247,11 +247,11 @@ The TypeScript compiler decides what each import path exports, and Microsoft's A
 
 The description check makes the author say why each change is meant. A package name, with a reason, covers every change in that package. That is for a change that touches many lines without changing the API, such as a tool upgrade.
 
-Reviewers, people and agents, then judge what CI cannot: whether each addition is one we want to keep until the next major version. Their criteria are in `packages/9-public/AGENTS.md`.
+Reviewers, people and agents, then judge what CI cannot: whether a recorded break is permitted, and whether each addition is one we want to keep until the next major version. Their criteria are in `packages/9-public/AGENTS.md`.
 
 ## Consequences
 
-- Where the checks are required, a break cannot merge unless someone records why, and a new export cannot merge unless the description names it.
+- Where the checks are required, a break cannot merge unless someone records what permits it, and a new export cannot merge unless the description names it.
 - The release notes must name each record of kind `break`. No check enforces that.
 - Some reported breaks are permitted by the policy, and someone has to record them as `allowed`.
 - Some changed lines in an `api.txt` are not API changes, and the description must still name their package.
@@ -275,6 +275,7 @@ Reviewers, people and agents, then judge what CI cannot: whether each addition i
 
 ## Alternatives considered
 
+- **A record as an exception to the promise,** for any reason that a user would accept. A reason can sound good and still break code that the promise protects. Reviewers would then judge how well the break is explained, and not whether it is permitted.
 - **Comparing the text of the lists**, as Go compares its `api/go1.*.txt` files. A text diff shows that a line changed, not whether the change is compatible: an added optional parameter and a removed one both change a line. Every changed line would need a person to judge it and an entry in an exceptions file.
 - **Fluid Framework's method unchanged.** Its helper replaces functions with empty objects, so it checks only that each function exists. In a test with planted signature changes on our packages, it missed every one. It also needs every interface tagged by hand.
 - **The structural comparison as the main one.** TypeScript gives up on deep and recursive types when they go through a mapped type: on our packages it left more than four in five comparisons undecided. It stays as step 3.
