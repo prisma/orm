@@ -213,10 +213,10 @@ function errorStorageHashMismatch(
   invocation: CliInvocation,
 ): ActionableCliError {
   const choices = [
-    `If only Prisma 8 changes the schema of this database, and it does so by migrations, apply them with \`${cliCommand(invocation, 'db migrate')}\`. If none leads to this contract yet, plan one first with \`${cliCommand(invocation, 'migration plan')}\`. \`${cliCommand(invocation, 'migration status')}\` shows which.`,
+    `If only Prisma 8 changes the schema of this database, and it does so by migrations (\`migrations/app\` holds them, or you are handing the database over to Prisma 8 now), apply them with \`${cliCommand(invocation, 'db migrate')}\`. If none leads to this contract yet, plan one first with \`${cliCommand(invocation, 'migration plan')}\`. \`${cliCommand(invocation, 'migration status')}\` shows which.`,
     'If this contract is older than the one the database is signed with, deploy the application with the newer contract instead of changing the database.',
     `If only Prisma 8 changes the schema of this database, and it does so without migrations, run \`${cliCommand(invocation, 'db update')}\`. It can drop what this contract doesn't name.`,
-    `If an earlier Prisma version (as usually with \`prisma6Schema\` or \`prisma7Schema\`) or another program changes it, never change it with Prisma 8, also when another error advises that. Let that program make its change first, and check that the stored data fits ${contractPath}. Only then record this contract with \`${cliCommand(invocation, 'db sign')}\`: it doesn't look at the stored data, and signing hides a difference. The error reference has the steps.`,
+    `If an earlier Prisma version (as with \`prisma6Schema\` or \`prisma7Schema\` while \`migrations/app\` holds no migrations) or another program changes it, never change it with Prisma 8, also when another error advises that. Let that program make its change first, and check that the stored data fits ${contractPath}. Only then record this contract with \`${cliCommand(invocation, 'db sign')}\`: it doesn't look at the stored data, and signing hides a difference. The error reference has the steps.`,
   ];
   return new ActionableCliError(
     'CONTRACT.SIGNATURE_MISMATCH',

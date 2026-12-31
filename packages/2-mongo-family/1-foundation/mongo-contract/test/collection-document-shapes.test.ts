@@ -344,7 +344,7 @@ describe('collectionDocumentShapesOf', () => {
     ]);
   });
 
-  it('refuses a field of a union type, which no reader accepts', () => {
+  it('refuses a field of a union type, which the list cannot record', () => {
     const either = {
       nullable: false,
       type: { kind: 'union', members: [{ kind: 'scalar', codecId: 'mongo/string@1' }] },
