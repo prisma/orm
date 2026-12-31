@@ -1,8 +1,8 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 16:55 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 16:56 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
-**[Needs you](#what-needs-you):** 1 pull request to approve, and 4 other things.
+**[Needs you](#what-needs-you):** 1 pull request to approve, and 5 other things.
 
 ## How far from GA
 
@@ -86,6 +86,7 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | What | When |
 | --- | --- |
+| **May one new pull request correct the CI check for API compatibility before [#31648](https://github.com/prisma/orm/pull/31648) merges?** The check reports the reason `in-progress`, which you allowed, as 361 breaking changes, although it breaks nobody. The other way is to record all 361 as allowed, and others would then have to renew them until the next release. I would correct the check | Now: [#31648](https://github.com/prisma/orm/pull/31648) waits, and [#31646](https://github.com/prisma/orm/pull/31646) after it |
 | **May a runner tell the command line that running a migration again can store data twice or overwrite it?** Then the command line points to the right steps first, where today it says to fix the cause and run it again. One optional field and the step for it in `packages/1-framework`, tied to no database. I would allow it | Now: [#31641](https://github.com/prisma/orm/pull/31641) waits |
 | **Should `db init` warn about a contract that has changed until Prisma 9, or refuse it now?** It is for the first contract only, and ignores on every database that another one is signed. Refusing breaks what the 8.0.1 docs say, so on PostgreSQL the compatibility policy allows only the warning. I would warn | Now: [#31695](https://github.com/prisma/orm/pull/31695) and [#31700](https://github.com/prisma/orm/pull/31700) wait |
 | **Nested transactions on MongoDB.** [#31627](https://github.com/prisma/orm/pull/31627) said that there are none, and you rejected that. The session vader-75 discusses it with you in its own chat (workspace `mongo-transactions`) | Soon: [#31627](https://github.com/prisma/orm/pull/31627) and [#31643](https://github.com/prisma/orm/pull/31643) wait |
@@ -97,7 +98,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | --- | --- | --- |
 | [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations. PostgreSQL and SQLite record each migration when it has finished, too | Corrected after its reviews, and the reader looks at the corrections. Takes in [#31648](https://github.com/prisma/orm/pull/31648) when that has merged, then CodeRabbit, Steward and you |
 | [#31769](https://github.com/prisma/orm/pull/31769) | On MySQL and MariaDB, `db migrate` signs the database after each migration, so an interrupted run doesn't repeat finished ones | Reduced and approved by its engineer. Goes on when [#31646](https://github.com/prisma/orm/pull/31646) has merged |
-| [#31648](https://github.com/prisma/orm/pull/31648) | On MongoDB, Prisma waits until an index is finished before it signs the database. Until now it could sign one whose unique index MongoDB then removed | The steps of `db verify` and `db sign` are right now. `db init` has the same fault for a failed wait, and Steward has two objections. All of it is corrected in one push, then Steward, then you |
+| [#31648](https://github.com/prisma/orm/pull/31648) | On MongoDB, Prisma waits until an index is finished before it signs the database. Until now it could sign one whose unique index MongoDB then removed | Steward has nothing left to correct, in a local run. One last text is corrected. It can't merge before you have answered the question on the API check below |
 | [#31696](https://github.com/prisma/orm/pull/31696) | An interrupted migration that replaces an index under its name can go on, where today every further run stops at its first operation | Reduced to this one fault, which ordinary users can meet. Follows [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31640](https://github.com/prisma/orm/pull/31640) | A Prisma 7 schema with `relationMode = "prisma"` can be read, on PostgreSQL. Our #31631 waits for it | Not ours: the session fionn-56 has it and asks you itself |
 | [#31784](https://github.com/prisma/orm/pull/31784) | The query builder gets its agreed names: `db.mql` builds, `db.query(plan)` runs | What its reviews found, mostly in the texts, is being corrected in one push. Then Steward, then you |
