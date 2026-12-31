@@ -161,8 +161,8 @@ export function pendingRemovals(
   });
 }
 
-/** A move into a time-series collection whose copy finished, and whose source is not emptied yet. */
-export interface MoveWithSourceNotEmptied {
+/** A move into a time-series collection whose copy finished, and whose source may still hold copied documents. */
+export interface MoveWithCopiedDocumentsLeft {
   readonly operationId: string;
   readonly copy: UnionCopy;
   readonly counts: CopyCounts | undefined;
@@ -174,10 +174,10 @@ export interface MoveWithSourceNotEmptied {
 }
 
 /** `stoppedAtOperation` says whether the apply stopped at the operation after the finished ones, and not between two operations or after the last. */
-export function movesWithSourceNotEmptied(
+export function movesWithCopiedDocumentsLeft(
   progress: Readonly<ApplyProgress>,
   stoppedAtOperation: boolean,
-): readonly MoveWithSourceNotEmptied[] {
+): readonly MoveWithCopiedDocumentsLeft[] {
   const { operations, finished, copyCounts } = progress;
   return operations.slice(0, finished).flatMap((operation, index) => {
     const copy = unionCopyOf(operation);

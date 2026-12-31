@@ -1,6 +1,6 @@
 import { ifDefined } from '@internal/utils/defined';
 import type { CopyCounts, SentCopy } from './mongo-apply-progress';
-import type { MoveWithSourceNotEmptied, UnionCopy } from './mongo-out-copy-reruns';
+import type { MoveWithCopiedDocumentsLeft, UnionCopy } from './mongo-out-copy-reruns';
 import { joinedList } from './mongo-plan-text';
 
 /** What the runner knows about how a copy ended. */
@@ -21,12 +21,12 @@ export interface CopyUnsafeToRepeat {
   readonly operationId: string;
   readonly sentCopy: SentCopy;
   readonly outcome: CopyOutcome;
-  /** Set only for a move into a time-series collection, which is a copy followed by operations that empty its source. */
+  /** Set only for a move into a time-series collection, which is a copy followed by operations that remove the copied documents from its source. */
   readonly move:
     | {
         readonly copy: UnionCopy;
         readonly counts: CopyCounts | undefined;
-        /** The operations that empty the source, none of which has run. */
+        /** The operations that remove the copied documents from the source, none of which has run. */
         readonly removals: readonly string[];
       }
     | undefined;
@@ -43,10 +43,10 @@ interface OtherFinishedCopy {
 /** What the next run repeats of the operations that finished before the apply stopped. */
 export interface NextRunRepeats {
   /** The moves whose source may still hold copied documents. */
-  readonly movesWithSourceNotEmptied: readonly MoveWithSourceNotEmptied[];
+  readonly movesWithCopiedDocumentsLeft: readonly MoveWithCopiedDocumentsLeft[];
   /** The other copies that the next run repeats and that can then write the same documents again. */
   readonly otherCopies: readonly OtherFinishedCopy[];
-  /** The ids of the operations without a check that are neither in `movesWithSourceNotEmptied` nor in `otherCopies`. Ids are not unique, so an id here can equal that of another operation there. */
+  /** The ids of the operations without a check that are neither in `movesWithCopiedDocumentsLeft` nor in `otherCopies`. Ids are not unique, so an id here can equal that of another operation there. */
   readonly othersWithoutCheck: readonly string[];
   /** The ids of every operation without a check, in the order of the plan. */
   readonly withoutCheck: readonly string[];
@@ -165,7 +165,7 @@ function copyOfStoppedText(copy: CopyUnsafeToRepeat): readonly string[] {
   ];
 }
 
-function moveText({ operationId, copy, counts, removals }: MoveWithSourceNotEmptied) {
+function moveText({ operationId, copy, counts, removals }: MoveWithCopiedDocumentsLeft) {
   const ids = (started: boolean) =>
     removals.filter((removal) => removal.started === started).map(({ id }) => id);
   return [
@@ -185,9 +185,9 @@ function moveText({ operationId, copy, counts, removals }: MoveWithSourceNotEmpt
 export function operationIdsUnsafeToRepeat(
   copyOfStopped: CopyUnsafeToRepeat | undefined,
   {
-    movesWithSourceNotEmptied: moves,
+    movesWithCopiedDocumentsLeft: moves,
     otherCopies,
-  }: Pick<NextRunRepeats, 'movesWithSourceNotEmptied' | 'otherCopies'>,
+  }: Pick<NextRunRepeats, 'movesWithCopiedDocumentsLeft' | 'otherCopies'>,
 ): readonly string[] {
   return [...moves, ...otherCopies, ...(copyOfStopped === undefined ? [] : [copyOfStopped])].map(
     ({ operationId }) => operationId,
@@ -197,7 +197,7 @@ export function operationIdsUnsafeToRepeat(
 /** The sentence that warns what another run can do at worst. In the message it stands directly before {@link STEPS_REFERENCE}. */
 function worstEffectText(
   copyOfStopped: CopyUnsafeToRepeat | undefined,
-  { movesWithSourceNotEmptied: moves, otherCopies }: NextRunRepeats,
+  { movesWithCopiedDocumentsLeft: moves, otherCopies }: NextRunRepeats,
 ): string {
   const repeated = [
     ...(copyOfStopped === undefined ? [] : [copyOfStopped.sentCopy]),
@@ -213,7 +213,7 @@ function worstEffectText(
 
 /** The copies that finished before the operation at which the apply stopped, in one sentence. */
 function earlierCopiesText({
-  movesWithSourceNotEmptied: moves,
+  movesWithCopiedDocumentsLeft: moves,
   otherCopies,
 }: NextRunRepeats): readonly string[] {
   const clauses = [
@@ -258,7 +258,7 @@ function copyOfStoppedMeta({ operationId, sentCopy, move }: CopyUnsafeToRepeat) 
     ...(source === sentCopy.into ? {} : { sourceCollection: source }),
     targetCollection: sentCopy.into,
     ...countsMeta(move?.counts),
-    ...(move === undefined ? {} : { operationsLeftToEmptySource: move.removals }),
+    ...(move === undefined ? {} : { operationsLeftToRemoveCopiedDocuments: move.removals }),
   };
 }
 
@@ -272,7 +272,7 @@ export function copyReport(
   copyOfStopped: CopyUnsafeToRepeat | undefined,
   repeats: NextRunRepeats,
 ): CopyReport | undefined {
-  const { movesWithSourceNotEmptied: moves, otherCopies, withoutCheck } = repeats;
+  const { movesWithCopiedDocumentsLeft: moves, otherCopies, withoutCheck } = repeats;
   if (operationIdsUnsafeToRepeat(copyOfStopped, repeats).length === 0) return undefined;
   return {
     messageText: [
@@ -297,12 +297,12 @@ export function copyReport(
       ...(moves.length === 0
         ? {}
         : {
-            movesWithSourceNotEmptied: moves.map(({ operationId, copy, counts, removals }) => ({
+            movesWithCopiedDocumentsLeft: moves.map(({ operationId, copy, counts, removals }) => ({
               operationId,
               sourceCollection: copy.source,
               targetCollection: copy.into,
               ...countsMeta(counts),
-              operationsLeftToEmptySource: removals.map(({ id }) => id),
+              operationsLeftToRemoveCopiedDocuments: removals.map(({ id }) => id),
             })),
           }),
       ...(withoutCheck.length === 0 ? {} : { earlierOperationsWithoutCheck: withoutCheck }),

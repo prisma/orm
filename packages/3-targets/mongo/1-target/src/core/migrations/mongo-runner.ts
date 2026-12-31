@@ -127,7 +127,7 @@ import {
 } from './mongo-copy-reports';
 import { deserializeMongoOps } from './mongo-ops-serializer';
 import {
-  movesWithSourceNotEmptied,
+  movesWithCopiedDocumentsLeft,
   pendingRemovals,
   removalIndexesOf,
   type UnionCopy,
@@ -1936,7 +1936,7 @@ function copyUnsafeToRepeatOf(
   };
 }
 
-/** What the next run repeats of the finished operations. A move whose source is already empty copies nothing when it is repeated, so it goes into `others`. */
+/** What the next run repeats of the finished operations. A move whose copied documents are already removed from the source copies nothing when it is repeated, so it goes into `others`. */
 function nextRunRepeatsOf(
   progress: Readonly<ApplyProgress>,
   stoppedAtOperation: boolean,
@@ -1962,7 +1962,7 @@ function nextRunRepeatsOf(
     else if (!hasCheck(operation)) others.push(operation.id);
   }
   return {
-    movesWithSourceNotEmptied: movesWithSourceNotEmptied(progress, stoppedAtOperation),
+    movesWithCopiedDocumentsLeft: movesWithCopiedDocumentsLeft(progress, stoppedAtOperation),
     otherCopies: copies,
     othersWithoutCheck: others,
     withoutCheck,

@@ -85,13 +85,13 @@ describe('MongoMigrationRunner, a stop after a move into a time-series collectio
       meta: {
         operationId: failingUpdate.id,
         databaseUnchanged: false,
-        movesWithSourceNotEmptied: [
+        movesWithCopiedDocumentsLeft: [
           {
             operationId: unionCopy.id,
             sourceCollection: 'events',
             targetCollection: 'measurements',
             countsBeforeCopy: { inTarget: 0, selected: 0 },
-            operationsLeftToEmptySource: [deletion.id],
+            operationsLeftToRemoveCopiedDocuments: [deletion.id],
           },
         ],
       },
@@ -180,7 +180,7 @@ describe('MongoMigrationRunner, a stop after a move into a time-series collectio
       why: `A migration check must only read, so that running it cannot change the database; the $out stage of its pipeline writes its results to a collection. The apply stopped at operation ${writingCheck.id}. ${COPIED(unionCopy.id, 'events')} Another run now can write documents twice. ${REPEATED(unionCopy.id, 'events')} ${DELETION} has not run. ${STEPS} ${STAY}`,
       meta: expect.objectContaining({
         databaseUnchanged: false,
-        movesWithSourceNotEmptied: [expect.objectContaining({ operationId: unionCopy.id })],
+        movesWithCopiedDocumentsLeft: [expect.objectContaining({ operationId: unionCopy.id })],
       }),
     });
   });
@@ -469,7 +469,7 @@ describe('MongoMigrationRunner, a stop after a move into a time-series collectio
       const result = await execute(harness, operations);
 
       expect(failureFields(result.assertNotOk()).meta).not.toHaveProperty(
-        'movesWithSourceNotEmptied',
+        'movesWithCopiedDocumentsLeft',
       );
     },
   );

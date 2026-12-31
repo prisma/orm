@@ -120,7 +120,7 @@ export function timeSeriesCopyLimits(collection: string): string {
   return `Collection "${collection}" is a time-series collection, which a $merge stage cannot write into, and an $out stage replaces everything it holds.`;
 }
 
-/** What not to do when the apply stops between the start of a copy into a time-series collection and the end of the operations that empty its source. */
+/** What not to do when the apply stops between the start of a copy into a time-series collection and the end of the operations that remove the copied documents from its source. */
 function ifApplyStopsText(beforeText: string): string {
   return `If the apply stops after the copy has started and ${beforeText}, do not run db migrate again and do not delete documents from either collection yet. A new run could copy the documents twice, and a delete could remove documents that were never copied. First follow the steps under MIGRATION.COPY_OUTCOME_UNKNOWN in the error reference.`;
 }

@@ -88,7 +88,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
       meta: {
         sourceCollection: 'events',
         countsBeforeCopy: { inTarget: 3, selected: 2 },
-        operationsLeftToEmptySource: [deletion.id],
+        operationsLeftToRemoveCopiedDocuments: [deletion.id],
       },
     },
     {
@@ -99,7 +99,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
       meta: {
         sourceCollection: 'events',
         countsBeforeCopy: { inTarget: 1, selected: 6 },
-        operationsLeftToEmptySource: [deletion.id, sampleDeletion.id],
+        operationsLeftToRemoveCopiedDocuments: [deletion.id, sampleDeletion.id],
       },
     },
     {
@@ -110,7 +110,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
       meta: {
         sourceCollection: 'readings',
         countsBeforeCopy: { inTarget: 0, selected: 4 },
-        operationsLeftToEmptySource: [drop.id],
+        operationsLeftToRemoveCopiedDocuments: [drop.id],
       },
     },
     {
@@ -121,7 +121,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
       meta: {
         sourceCollection: 'events',
         countsBeforeCopy: { inTarget: 3, selected: 0 },
-        operationsLeftToEmptySource: [deletion.id],
+        operationsLeftToRemoveCopiedDocuments: [deletion.id],
       },
     },
   ])('reports what it knows of a move $move', async ({ operations, counted, why, meta }) => {
@@ -270,7 +270,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
     });
   });
 
-  it('does not take a copy for a move when no operation after it empties its source', async () => {
+  it('does not take a copy for a move when no operation after it removes the copied documents from its source', async () => {
     const harness = makeHarness();
     failAfterCounts(harness, LOST, [3, 2]);
 
@@ -288,7 +288,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
     });
   });
 
-  it('names every earlier operation without a check, also a move whose source is empty', async () => {
+  it('names every earlier operation without a check, also a move whose copied documents are removed from the source', async () => {
     const fill = dataTransform('fill status', { run: () => makeRunPlan() });
     const harness = makeHarness();
     const responses = [[], [], [], [{ _id: 1 }], [], [], []];
@@ -315,7 +315,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
 
     expect(fill.id).toBe(unionCopy.id);
     expect(failureFields(result.assertNotOk()).meta).toMatchObject({
-      movesWithSourceNotEmptied: [{ operationId: unionCopy.id }],
+      movesWithCopiedDocumentsLeft: [{ operationId: unionCopy.id }],
       earlierOperationsWithoutCheck: [unionCopy.id, fill.id],
     });
   });

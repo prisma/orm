@@ -395,7 +395,7 @@ describe('MongoMigrationRunner, every way to stop when a new run would repeat a 
       arrange: (harness: Harness) => harness.driver.failAggregateWith(LOST),
     },
     {
-      way: 'a finished move whose source is empty',
+      way: 'a finished move whose copied documents are removed from the source',
       operations: [move, moved, update],
       arrange: updateThrows(refused(2, 'BadValue')),
     },
