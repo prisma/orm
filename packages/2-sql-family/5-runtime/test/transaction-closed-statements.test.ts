@@ -1,9 +1,11 @@
+import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import { RawQueryAst, type SqlDriver } from '@internal/sql-relational-core/ast';
 import type { AffectedCount } from '@internal/sql-relational-core/expression';
 import { planFromAst, type SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startActivityOn } from '../src/activity-handle';
 import type { SqlMiddleware } from '../src/middleware/sql-middleware';
+import { TransactionRows } from '../src/rows-on-first-read';
 import { type TransactionContext, withTransaction } from '../src/sql-runtime';
 import { testCall } from './client-activity-kinds';
 import { deferred } from './closed-runtime-stub';
@@ -172,6 +174,28 @@ describe('withTransaction when the callback throws', () => {
   });
 });
 
+describe('two overlapping reads of rows in a transaction', () => {
+  it('ask for no second row when the transaction closes once the first was handed over', async () => {
+    let asked = 0;
+    let checks = 0;
+    const numbers = async function* () {
+      while (true) yield ++asked;
+    };
+    // Checked before the rows and when row 1 arrives, and closed from then on.
+    const rows = new TransactionRows(
+      () => ++checks > 2,
+      () => new AsyncIterableResult(numbers()),
+    );
+
+    const [first, second] = await Promise.all([rows.next(), settled(rows.next())]);
+
+    expect(first).toEqual({ done: false, value: 1 });
+    expect(second).toMatchObject(transactionClosed);
+    expect(asked).toBe(1);
+    expect(await rows.next()).toEqual({ done: true, value: undefined });
+  });
+});
+
 describe('withTransaction when the callback returns', () => {
   it('refuses a statement still in middleware when the COMMIT is sent', async () => {
     const held = holdInMiddleware('insert held');
@@ -186,8 +210,36 @@ describe('withTransaction when the callback returns', () => {
     await expect(run).resolves.toBe(42);
     held.resume.resolve();
 
-    expect(await pending).toMatchObject(transactionClosed);
+    expect(await pending).toMatchObject({
+      ...transactionClosed,
+      message: expect.stringContaining('This operation was not sent to the database.'),
+    });
     expect(sentSql(setup.driver)).not.toContain('insert held');
+  });
+
+  it('says that a statement may have been sent when its row arrives after the COMMIT', async () => {
+    const setup = createSetup();
+    const asked = deferred();
+    const row = deferred();
+    vi.mocked(setup.driver.query).mockImplementation(async function* () {
+      asked.resolve();
+      await row.promise;
+      yield { id: 1 } as never;
+    });
+    let pending: Promise<unknown> = Promise.resolve();
+
+    await withTransaction(setup.runtime, async (tx) => {
+      pending = settled(tx.query(rawPlan('insert returning id')).toArray());
+      await asked.promise;
+    });
+    row.resolve();
+
+    expect(await pending).toMatchObject({
+      ...transactionClosed,
+      message: expect.stringContaining(
+        'The statement may have been sent, so check whether its changes are stored.',
+      ),
+    });
   });
 });
 
@@ -359,13 +411,36 @@ describe('a statement on a savepoint, still in middleware when the savepoint or 
     },
   );
 
-  it('refuses it when a failed ROLLBACK TO above it closes the transaction', async () => {
+  it.each(['commit', 'rollback'] as const)(
+    'refuses it while the database has not answered the savepoint %s(), and commits the transaction without it',
+    async (end) => {
+      const answered = deferred();
+      const { held, setup, connection, transaction, savepoint, pending } = await beginHeld({
+        failures: { savepointEndHeldUntil: answered.promise },
+      });
+
+      const ending = savepoint[end]();
+      held.resume.resolve();
+      expect(await pending).toMatchObject(transactionClosed);
+      await expect(savepoint.execute(rawPlan('update late'))).rejects.toMatchObject(
+        transactionClosed,
+      );
+      await expect(savepoint.transaction()).rejects.toMatchObject(transactionClosed);
+      answered.resolve();
+      await ending;
+      await transaction.commit();
+
+      expect(sentSql(setup.driver)).toEqual([]);
+      await connection.release();
+    },
+  );
+
+  it('refuses it when the savepoint rollback fails and closes the transaction', async () => {
     const { held, setup, connection, savepoint, pending } = await beginHeld({
       failures: { rollbackToSavepoint: new Error('rollback to failed') },
     });
-    const inner = await savepoint.transaction();
 
-    await expect(inner.rollback()).rejects.toThrow('rollback to failed');
+    await expect(savepoint.rollback()).rejects.toThrow('rollback to failed');
     held.resume.resolve();
 
     expect(await pending).toMatchObject(transactionClosed);

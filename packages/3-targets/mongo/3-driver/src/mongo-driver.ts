@@ -44,6 +44,15 @@ function unreachableKind(value: never): string {
 }
 /* v8 ignore stop */
 
+/**
+ * Database `dbName` of `client`, or the one its URL names, with two of the client's options overridden:
+ * - `forceServerObjectId`: the driver makes the `_id` of an inserted document, because an insert result carries it and the server does not return one it made.
+ * - `promoteBuffers`: the driver reads binary data as a `Binary`, because a `Buffer` has lost the subtype, which tells a UUID from plain bytes.
+ */
+export function openDatabase(client: MongoClient, dbName?: string): Db {
+  return client.db(dbName, { forceServerObjectId: false, promoteBuffers: false });
+}
+
 export class MongoDriverImpl implements MongoQueryable {
   protected readonly db: Db;
   protected readonly client: MongoClient | undefined;
@@ -61,7 +70,7 @@ export class MongoDriverImpl implements MongoQueryable {
       await client.close();
       throw error;
     }
-    return new MongoDriverImpl(client.db(dbName), client);
+    return new MongoDriverImpl(openDatabase(client, dbName), client);
   }
 
   static fromDb(db: Db): MongoDriverImpl {

@@ -1,9 +1,8 @@
 /**
  * Collection row dispatch.
  *
- * Top-level per-row decoding is performed upstream in `sql-runtime`'s
- * row-yielding async generator (it `await`s `decodeRow` once per row before
- * yielding). Include aggregate aliases arrive as parsed JSON payloads, so this
+ * Top-level per-row decoding is performed upstream in `sql-runtime`, whose
+ * `StatementRows` awaits a row only when one of its codecs has to wait. Include aggregate aliases arrive as parsed JSON payloads, so this
  * file reads embedded child row cells with their codecs' `fromWire` after
  * `JSON.parse` and before mapping storage columns to model fields, as the runtime
  * reads an ordinary row (ADR 254, "Rows the database returns as JSON"). Every
@@ -23,11 +22,13 @@ import {
 } from '@internal/framework-components/runtime';
 import type { SqlStorage, StorageColumn } from '@internal/sql-contract/types';
 import type { Codec, SqlCodecCallContext } from '@internal/sql-relational-core/ast';
+import { readsDirectly } from '@internal/sql-relational-core/family-wiring';
 import type { Preparable } from '@internal/sql-relational-core/plan';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import { blindCast } from '@internal/utils/casts';
 import { isRecord } from '@internal/utils/guards';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
+import { isThenable } from '@internal/utils/promise';
 import { resolveAggregate } from './aggregate-codecs';
 import { emptyAggregateResult } from './aggregate-empty-result';
 import {
@@ -45,6 +46,7 @@ import {
   mapResultRows,
   mapStorageRowToModelFields,
   type RowEnvelope,
+  rowsOnFirstRead,
   stripHiddenMappedFields,
 } from './collection-runtime';
 import {
@@ -167,14 +169,18 @@ export function consumeRowsWithAttachedIncludes<Row>(
   rows: AsyncIterableResult<Record<string, unknown>>,
   hidden: HiddenColumns,
 ): AsyncIterableResult<Row> {
-  const { context, state, modelName, namespaceId } = options;
-  const generator = async function* (): AsyncGenerator<Row, void, unknown> {
-    const shape = await attachedIncludeRowShaper(context, namespaceId, modelName, state, hidden);
-    for await (const row of rows) {
-      yield blindCast<Row, 'collection row generic matches the selected model shape'>(shape(row));
-    }
-  };
-  return new AsyncIterableResult(generator());
+  return new AsyncIterableResult(rowsWithAttachedIncludes<Row>(options, rows, hidden));
+}
+
+async function* rowsWithAttachedIncludes<Row>(
+  { context, state, modelName, namespaceId }: DescribeCollectionRowsOptions,
+  rows: AsyncIterableResult<Record<string, unknown>>,
+  hidden: HiddenColumns,
+): AsyncGenerator<Row, void, unknown> {
+  const shape = await attachedIncludeRowShaper(context, namespaceId, modelName, state, hidden);
+  for await (const row of rows) {
+    yield blindCast<Row, 'collection row generic matches the selected model shape'>(shape(row));
+  }
 }
 
 type RowShaper = (row: Record<string, unknown>) => Record<string, unknown>;
@@ -318,17 +324,22 @@ function createPreparedRowsConsumer<Row>(
     return (rows) => mapResultRows(rows, (row) => castRow(mapRow(row)));
   }
   return (rows) =>
-    new AsyncIterableResult(
-      (async function* () {
-        const parents = (await rows.toArray()).map((raw) => ({ raw, mapped: mapRow(raw) }));
-        for (const parent of parents) {
-          for (const include of includes) {
-            parent.mapped[include.name] = await include.consume(parent.raw[include.alias]);
-          }
-        }
-        for (const parent of parents) yield castRow(parent.mapped);
-      })(),
-    );
+    new AsyncIterableResult(preparedRowsWithIncludes(rows, mapRow, includes, castRow));
+}
+
+async function* preparedRowsWithIncludes<Row>(
+  rows: AsyncIterableResult<Record<string, unknown>>,
+  mapRow: RowShaper,
+  includes: readonly IncludeConsumer[],
+  castRow: (row: Record<string, unknown>) => Row,
+): AsyncGenerator<Row, void, unknown> {
+  const parents = (await rows.toArray()).map((raw) => ({ raw, mapped: mapRow(raw) }));
+  for (const parent of parents) {
+    for (const include of includes) {
+      parent.mapped[include.name] = await include.consume(parent.raw[include.alias]);
+    }
+  }
+  for (const parent of parents) yield castRow(parent.mapped);
 }
 
 function createPreparedIncludeConsumer(
@@ -460,7 +471,7 @@ function createPreparedIncludedRowDecoder(
     return {
       key,
       field: fieldOfColumn(columnToField, model, key),
-      async decode(value: unknown): Promise<unknown> {
+      decode(value: unknown): unknown {
         if (value === null || value === undefined) return value;
         const resolved = binding();
         return resolved ? decodeIncludedColumnValue(resolved, value) : value;
@@ -475,7 +486,8 @@ function createPreparedIncludedRowDecoder(
     async decode(row) {
       const result: Record<string, unknown> = {};
       for (const operation of operations) {
-        result[operation.field] = await operation.decode(row[operation.key]);
+        const read = operation.decode(row[operation.key]);
+        result[operation.field] = isThenable(read) ? await read : read;
       }
       return result;
     },
@@ -544,12 +556,7 @@ export function describeCollectionQuery<Row>(
   };
   return {
     hashInput: planHashInput(() => query().plan),
-    rows: (scope) => {
-      const generator = async function* (): AsyncGenerator<Row, void, unknown> {
-        yield* runQuery(scope, query());
-      };
-      return new AsyncIterableResult(generator());
-    },
+    rows: (scope) => new AsyncIterableResult(rowsOnFirstRead(() => runQuery(scope, query()))),
   };
 }
 
@@ -576,51 +583,59 @@ function consumeIncludeRows<Row>(
   modelName: string,
   rows: AsyncIterableResult<Record<string, unknown>>,
 ): AsyncIterableResult<Row> {
+  return new AsyncIterableResult(
+    rowsWithIncludes<Row>(context, state, namespaceId, modelName, rows),
+  );
+}
+
+async function* rowsWithIncludes<Row>(
+  context: CodecExecutionContext,
+  state: CollectionState,
+  namespaceId: string,
+  modelName: string,
+  rows: AsyncIterableResult<Record<string, unknown>>,
+): AsyncGenerator<Row, void, unknown> {
   const { contract } = context;
-  const generator = async function* (): AsyncGenerator<Row, void, unknown> {
-    const parentRowsRaw = await rows.toArray();
-    if (parentRowsRaw.length === 0) {
-      return;
-    }
+  const parentRowsRaw = await rows.toArray();
+  if (parentRowsRaw.length === 0) {
+    return;
+  }
 
-    const polyInfo = resolvePolymorphismInfo(contract, namespaceId, modelName);
-    const parentRows: RowEnvelope[] = parentRowsRaw.map((row) => {
-      const mapped = polyInfo
-        ? mapPolymorphicRow(
-            contract,
-            namespaceId,
-            modelName,
-            polyInfo,
-            state.tables,
-            row,
-            state.variantValue,
-          )
-        : mapStorageRowToModelFields(contract, namespaceId, modelName, row);
-      return { raw: row, mapped };
-    });
-
-    const bindings: IncludedColumnBindings = new WeakMap();
-    for (const parent of parentRows) {
-      for (const include of state.includes) {
-        parent.mapped[include.relationName] = await decodeIncludePayload(
+  const polyInfo = resolvePolymorphismInfo(contract, namespaceId, modelName);
+  const parentRows: RowEnvelope[] = parentRowsRaw.map((row) => {
+    const mapped = polyInfo
+      ? mapPolymorphicRow(
           contract,
-          context,
-          include,
-          parent.raw[include.alias],
-          bindings,
-        );
-      }
-    }
+          namespaceId,
+          modelName,
+          polyInfo,
+          state.tables,
+          row,
+          state.variantValue,
+        )
+      : mapStorageRowToModelFields(contract, namespaceId, modelName, row);
+    return { raw: row, mapped };
+  });
 
-    for (const row of parentRows) {
-      yield blindCast<
-        Row,
-        'collection row generic is supplied by the caller and matched to the selected model shape'
-      >(row.mapped);
+  const bindings: IncludedColumnBindings = new WeakMap();
+  for (const parent of parentRows) {
+    for (const include of state.includes) {
+      parent.mapped[include.relationName] = await decodeIncludePayload(
+        contract,
+        context,
+        include,
+        parent.raw[include.alias],
+        bindings,
+      );
     }
-  };
+  }
 
-  return new AsyncIterableResult(generator());
+  for (const row of parentRows) {
+    yield blindCast<
+      Row,
+      'collection row generic is supplied by the caller and matched to the selected model shape'
+    >(row.mapped);
+  }
 }
 
 /**
@@ -783,7 +798,8 @@ async function decodeIncludedStorageRow(
     }
 
     const binding = bindingFor(key);
-    decoded[key] = binding ? await decodeIncludedColumnValue(binding, value) : value;
+    const read = binding ? decodeIncludedColumnValue(binding, value) : value;
+    decoded[key] = binding && isThenable(read) ? await read : read;
   }
   return decoded;
 }
@@ -858,55 +874,70 @@ function resolveIncludedColumnRef(
   return undefined;
 }
 
-async function decodeIncludedColumnValue(
+/** The value, or a promise of it when the column is a list or its codec has to wait. */
+function decodeIncludedColumnValue(binding: IncludedColumnBinding, value: unknown): unknown {
+  return binding.ref.storageColumn.many === false
+    ? decodeIncludedJsonValue(binding, value)
+    : decodeIncludedList(binding, value);
+}
+
+async function decodeIncludedList(
   binding: IncludedColumnBinding,
   value: unknown,
-): Promise<unknown> {
-  const { ref, codecId } = binding;
-  if (ref.storageColumn.many !== false) {
-    if (!Array.isArray(value)) {
-      wrapIncludedDecodeFailure(
-        new TypeError(
-          `expected an array from the driver for many-typed column, got ${typeof value}`,
-        ),
-        ref,
-        codecId,
-      );
-    }
-
-    const decoded: unknown[] = [];
-    for (const element of value) {
-      if (element === null || element === undefined) {
-        decoded.push(null);
-        continue;
-      }
-      decoded.push(await decodeIncludedJsonValue(binding, element));
-    }
-    return decoded;
+): Promise<readonly unknown[]> {
+  if (!Array.isArray(value)) {
+    wrapIncludedDecodeFailure(
+      new TypeError(`expected an array from the driver for many-typed column, got ${typeof value}`),
+      binding.ref,
+      binding.codecId,
+    );
   }
 
-  return decodeIncludedJsonValue(binding, value);
+  const decoded: unknown[] = [];
+  for (const element of value) {
+    if (element === null || element === undefined) {
+      decoded.push(null);
+      continue;
+    }
+    decoded.push(await decodeIncludedJsonValue(binding, element));
+  }
+  return decoded;
+}
+
+interface IncludedValueBinding {
+  readonly ref: DecodedValueRef;
+  readonly codecId: string;
+  readonly codec: Codec;
+  readonly ctx: SqlCodecCallContext;
 }
 
 /**
- * Reads a value the database put into JSON with its codec's `fromWire`, with the call context an ordinary row's cell gets. `ref` names the value for a decode failure; an aggregate names its relation where a column would name itself.
+ * Reads a value the database put into JSON as its codec reads a row's value, with the call context an ordinary row's cell gets; the result is a promise only when the codec has to wait or the value is itself a promise. `ref` names the value for a decode failure; an aggregate names its relation where a column would name itself.
  */
-async function decodeIncludedJsonValue(
-  binding: {
-    readonly ref: DecodedValueRef;
-    readonly codecId: string;
-    readonly codec: Codec;
-    readonly ctx: SqlCodecCallContext;
-  },
+function decodeIncludedJsonValue(binding: IncludedValueBinding, value: unknown): unknown {
+  const { codec, ctx } = binding;
+  if (!readsDirectly(codec) || isThenable(value)) return decodeWaitingJsonValue(binding, value);
+  try {
+    return codec.fromWireSync(value, ctx);
+  } catch (error) {
+    includedDecodeFailure(error, binding);
+  }
+}
+
+async function decodeWaitingJsonValue(
+  binding: IncludedValueBinding,
   value: unknown,
 ): Promise<unknown> {
-  const { ref, codecId, codec, ctx } = binding;
   try {
-    return await codec.fromWire(value, ctx);
+    return await binding.codec.fromWire(value, binding.ctx);
   } catch (error) {
-    if (isRuntimeError(error)) throw error;
-    wrapIncludedDecodeFailure(error, ref, codecId);
+    includedDecodeFailure(error, binding);
   }
+}
+
+function includedDecodeFailure(error: unknown, { ref, codecId }: IncludedValueBinding): never {
+  if (isRuntimeError(error)) throw error;
+  wrapIncludedDecodeFailure(error, ref, codecId);
 }
 
 function wrapIncludedDecodeFailure(error: unknown, ref: DecodedValueRef, codecId: string): never {

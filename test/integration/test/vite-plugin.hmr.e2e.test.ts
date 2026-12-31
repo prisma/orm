@@ -12,6 +12,7 @@ import {
 import { replaceInFileOrThrow } from './utils/contract-fixture-editing';
 
 const tsFixtureSubdir = 'vite-plugin';
+const tsPathFixtureSubdir = 'vite-plugin-contract-path';
 const pslFixtureSubdir = 'vite-plugin-psl';
 
 const POSTGRES_DEFAULT_NAMESPACE = 'public';
@@ -228,6 +229,60 @@ function runVitePluginHmrSuite(viteVersionLabel: string, createViteServer: Creat
               },
             },
           });
+        },
+        timeouts.spinUpPpgDev,
+      );
+
+      it(
+        're-emits a contract the config names by its path when it or a file it imports is modified',
+        async () => {
+          const { testDir, outputDir, contractPath } = setupTestDirectoryFromFixtures(
+            createTempDir,
+            tsPathFixtureSubdir,
+          );
+          copyFixtureFiles(testDir, tsPathFixtureSubdir, ['vite.config.ts', 'columns.ts']);
+          const columnsPath = join(testDir, 'columns.ts');
+          const contractJsonPath = join(outputDir, 'contract.json');
+
+          const vite = await createViteServer({
+            root: testDir,
+            logLevel: 'silent',
+            server: { middlewareMode: true },
+          });
+          server = vite;
+
+          const expectEmittedColumns = (columns: readonly string[]) =>
+            expect
+              .poll(
+                async () =>
+                  Object.keys(
+                    unboundUserColumns(
+                      JSON.parse(
+                        await readJsonFileWhenReady(
+                          contractJsonPath,
+                          timeouts.typeScriptCompilation,
+                        ),
+                      ).storage,
+                    ),
+                  ).sort(),
+                { timeout: timeouts.typeScriptCompilation },
+              )
+              .toEqual(columns);
+          const edit = (path: string, from: string, to: string) => {
+            replaceInFileOrThrow(path, from, to);
+            vite.watcher.emit('change', path);
+          };
+
+          await expectEmittedColumns(['email', 'id']);
+
+          edit(contractPath, 'email: field', 'login: field');
+          await expectEmittedColumns(['id', 'login']);
+
+          edit(columnsPath, 'column(int4Column).id()', "column(int4Column).column('key').id()");
+          await expectEmittedColumns(['key', 'login']);
+
+          edit(contractPath, 'login: field', 'handle: field');
+          await expectEmittedColumns(['handle', 'key']);
         },
         timeouts.spinUpPpgDev,
       );

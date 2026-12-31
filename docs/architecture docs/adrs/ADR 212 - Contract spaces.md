@@ -1,8 +1,20 @@
+---
+type: ADR
+title: "Contract spaces"
+description: "An extension that installs tables or other objects ships its own contract and migrations, a *contract space*. Prisma plans, applies and verifies it like the application's, but before it. The project's repository holds a copy of its files, so applying and verifying don't need the package. Each space has its own signature in the database. Removing an extension drops nothing that it created."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/migrations.md"
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 212 — Contract spaces
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 ## Status
 
-Accepted (TML-2397). Supersedes the schema-contribution half of [ADR 154 — Component-owned database dependencies](./ADR%20154%20-%20Component-owned%20database%20dependencies.md). The `databaseDependencies` mechanism described there is removed from the framework as part of this work.
+Accepted.
 
 ## The CipherStash example is historical
 
@@ -242,7 +254,7 @@ Both layers enforce the same invariant — disjoint per-space ownership — at d
 
 ### `db init` and `db update`: planning each space
 
-Both commands plan every loaded space with the aggregate planner and apply the plans in the cross-space ordering convention. The application space is planned from the diff between the emitted contract and the introspected live schema. The plan asserts no origin, so the runner does not compare it with the space's signature, which is rewritten to the new contract whatever it named before. `db update` also gives the planner the contract the signature names, read from the snapshot store when it can be, to name what an operation would lose and to resolve renames; `db init` gives it none. Each extension space walks its migration graph under `migrations/<space-id>/` from its signature to its pinned head ref, because a plan synthesised from the contract cannot express what an extension's migrations create, such as functions and operators. The [Migration System subsystem doc](../subsystems/7.%20Migration%20System.md#db-init) has the details.
+Both commands plan every loaded space with the aggregate planner and apply the plans in the cross-space ordering convention. The application space is planned from the diff between the emitted contract and the introspected live schema. `db init` refuses if the application's signature names another contract ([Changing a database](../../design/subjects/migrations/changing-a-database.md#the-two-strategies)). The plan of `db update` asserts no origin, so the runner does not compare it with the space's signature, which is rewritten to the new contract whatever it named before. `db update` also gives the planner the contract the signature names, read from the snapshot store when it can be, to name what an operation would lose and to resolve renames; `db init` gives it none. Each extension space walks its migration graph under `migrations/<space-id>/` from its signature to its pinned head ref, because a plan synthesised from the contract cannot express what an extension's migrations create, such as functions and operators. The [Migration System subsystem doc](../subsystems/7.%20Migration%20System.md#db-init) has the details.
 
 ### Descriptor self-consistency
 
@@ -368,10 +380,14 @@ The asymmetry between `migrate` (authoring) and the apply/verify path is what ma
 - **Cross-space codec hooks.** Codec-emitted ops are app-space-bound by API shape — the hook signature has no parameter for cross-space context. See [ADR 213](./ADR%20213%20-%20Codec%20lifecycle%20hooks.md).
 - **`migrations/refs/head.json` ergonomics.** Today the extension author hand-pins `migrations/refs/head.json` after running `migration plan` (copy `to` from the latest migration's metadata; copy `providedInvariants` from the same). Adding a `prisma-next refs update` (or equivalent) command that emits/refreshes head pins from the latest migration is a small follow-up.
 
+## Alternatives considered
+
+- **Each component declares its database dependencies,** `databaseDependencies.init`, with an id such as `postgres.extension.vector`, a label and the operations that install it. The planner emits the operations whose id is missing from the introspected database. It needs no list of extensions in the target, but the framework only learns whether an id is there. It can't say what an extension installed, verify its structure, or move it to a new version, and an offline plan has to guess the state from the components that are configured now.
+- **Infer what a database needs from the extensions a contract lists,** or map a component's name to a database object in the target. Rejected: it ties the target to extensions it can't know, and matching by name is fragile.
+
 ## Related
 
 - [ADR 021 — Contract Signature Storage](./ADR%20021%20-%20Contract%20Signature%20Storage.md) — signature schema gain of `space` column; PK change to `(space)`.
-- [ADR 154 — Component-owned database dependencies](./ADR%20154%20-%20Component-owned%20database%20dependencies.md) — superseded by this ADR.
 - [ADR 197 — Migration packages snapshot their own contract](./ADR%20197%20-%20Migration%20packages%20snapshot%20their%20own%20contract.md) — per-package metadata shape used by `MigrationPackage`.
 - [ADR 208 — Invariant-aware migration routing](./ADR%20208%20-%20Invariant-aware%20migration%20routing.md) — `findPathWithDecision`, which `db init` and `db update` use to walk an extension space's migration graph.
 - [ADR 169 — On-disk migration persistence](./ADR%20169%20-%20On-disk%20migration%20persistence.md) — the migration directory shape extended per-space.

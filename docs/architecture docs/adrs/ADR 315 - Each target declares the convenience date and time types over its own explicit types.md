@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Each target declares the convenience date and time types over its own explicit types"
+description: "`DateTime`, `Date`, `Time` and `Duration` mean the same on every database, and each target chooses how it stores them. By default, `DateTime` reads a JavaScript `Date` and the others read ISO 8601 strings, so none needs `Temporal`. A database without an interval type stores `Duration` as text, which compares as text. The record has the tables of SQLite, MySQL and MongoDB."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 315 — Each target declares the convenience date and time types over its own explicit types
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 **Status:** Accepted
 **Builds on:** [ADR 279 — Convenience types choose an explicit type from their arguments](ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md), [ADR 257 — Scalar types are named after the target on every surface](ADR%20257%20-%20Scalar%20types%20are%20named%20after%20the%20target%20on%20every%20surface.md), [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md)

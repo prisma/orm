@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "In-process emit for class-flow targets"
+description: "Running `migration.ts` with Node writes `ops.json` and `migration.json`, complete with their hash, and never a draft. If another module imports the file, nothing is written. `migration plan` writes the files in its own process and starts no second one, so errors keep their code and details. The command `migration emit`, which the record calls transitional, is gone."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 196 — In-process emit for class-flow targets
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## At a glance
 

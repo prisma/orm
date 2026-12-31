@@ -1,4 +1,17 @@
+---
+type: ADR
+title: "Data types and casts"
+description: "Each value has a data type, such as `pg/int8`. It alone defines the type's name in the database, its parameters, and the one form of a value in the contract. A codec only converts this value for the application and the database. A written value needs the column's type, or a cast that this type declares, and is never rounded. Dates, JSON and bytes have a tag, but MongoDB's calendar date is text."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+  - "/design/subjects/extensions.md"
+  - "/design/subjects/migrations.md"
+---
+
 # ADR 254 — Data types and casts
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 Status: **Accepted.** Implemented for the Postgres, SQLite and MongoDB targets and their extensions. Amended 2026-10-20: a type-constructor argument that is a value names a data type and is admitted by the cast rule (see "Columns and type constructors"). Amended 2026-10-22: MongoDB values are written and cast as SQL values are, and enum members and discriminator values are read by one framework function in both families (see "Enum members and discriminator values"). Amended by [ADR 279](ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md) on 2026-10-22: a type constructor still names one codec, and a second kind of type declaration, a type choice, resolves to a type constructor from its arguments, so a column always stores the codec and parameters of a type constructor. Amended 2026-10-27: the Postgres target sets `lc_monetary=C` so `money` reads exactly (see "Money"). Amended 2026-11-20: that is reversed. The Postgres target no longer sets `lc_monetary` on runtime connections, because a per-transaction connection pooler refuses a connection that asks for it; the database must print `money` in the `C` form, and the codec refuses any other form (see "Money"). Amended 2026-12-01: a data type's parameter schema is any Standard Schema, from any copy of arktype or any other library, and the type declares its parameter keys beside it as `paramKeys`; the framework reads parameters only through those two, and a type constructor maps its arguments only onto keys the data type declares (see "How a data type names its database type" and "Assembly").
 
@@ -60,7 +73,7 @@ One entity, the data type, owning its values and declaring what it takes, answer
 
 ## Values
 
-A value of a data type is a `DataTypeValue`, `{ type, params, value }`. `value` is the JSON form `contract.json` stores:
+A value of a data type is a `DataTypeValue`, `{ type, params, value }`. `value` is the JSON form `contract.json` stores. It carries no type tag there, because its data type is always known where it is read, from the column or from the codec of an enum:
 
 | Data type | Stored form |
 | --- | --- |
@@ -73,7 +86,7 @@ A value of a data type is a `DataTypeValue`, `{ type, params, value }`. `value` 
 
 A type declares two functions for its values. `read(json, params)` accepts every spelling of a value the type holds and refuses anything else: a value of another kind, and a value the parameters exclude (`numeric(10,2)` refuses `"1.234"`, `vector(3)` refuses four numbers, `pg/int4` refuses an integer outside its range, and `pg/char` with no length refuses a second character, because a bare `character` is `character(1)`). `spell(json, params)` gives an accepted value its one spelling. A type whose values have only one spelling declares no `spell`, and its `read` refuses any other spelling.
 
-A value has one spelling. Where the database normalises how a value is written, the stored spelling is the database's: `pg/uuid` stores lower case, `pg/int8` and `pg/numeric` store digit text without leading zeros or a minus sign on zero, `pg/inet` stores an address as PostgreSQL prints it, `pg/char` stores its text without the padding PostgreSQL adds, and a `numeric(10,2)` value stores two fraction digits, `"1.50"`. Every date and time type stores ISO 8601 text as "Date and time types" describes; `pg/bytea` and `sqlite/blob` store base64 with zero padding bits, PostGIS geometry stores upper-case little-endian hex, and a Mongo ObjectId stores lower-case hex.
+A value has one spelling. Where the database normalises how a value is written, the stored spelling is the database's: `pg/uuid` stores lower case, `pg/int8` and `pg/numeric` store digit text without leading zeros or a minus sign on zero, `pg/inet` stores an address as PostgreSQL prints it, `pg/char` stores its text without the padding PostgreSQL adds, and a `numeric(10,2)` value stores two fraction digits, `"1.50"`. Every date and time type stores ISO 8601 text as "Date and time types" describes; `pg/bytea` and `sqlite/blob` store base64 with zero padding bits, PostGIS geometry stores upper-case little-endian hex, a Mongo ObjectId stores lower-case hex, and `mongo/uuid` stores lower case with hyphens.
 
 Only the type constructs a value, in two ways. `fromContract(json, params)` reads a stored value: it reads and spells `json`, and refuses it unless it is already in the stored spelling, naming that spelling. `valueFrom(json, params)` builds every other value, from a codec, a written default or a cast: it reads and spells `json` under the parameters, so a type with a `spell` rewrites any spelling it accepts, and `1.5` on a `numeric(10,2)` column becomes `"1.50"` and `1.234` is refused rather than rounded. `toContract(value)` gives the JSON to store. Two values are equal when their types are equal, their parameters are equal, and their JSON is equal as canonical JSON. A codec, including one from outside the repository, therefore cannot store a value differently from the other codecs of its type: whatever spelling it hands over, the type writes the one it stores.
 
@@ -122,8 +135,8 @@ For each other type whose values a type takes, it declares a cast: a pure functi
 - A cast may convert. `pg/int2` to `pg/int8` turns a number into digit text; `pg/numeric` to `pg/float8` turns decimal text into a number, and keeps the words `NaN`, `Infinity` and `-Infinity` as the text the floating-point types store.
 - A cast may return the value unchanged. `pg/json` to `pg/jsonb` does, because `jsonb` takes what `json` takes. The declaration is the point: this type takes those values.
 - A cast may refuse. The cast into the floating-point types refuses a magnitude no double holds rather than rounding it to `Infinity`, because the database refuses it too and a stored `Infinity` would make a written number look like a written `Infinity`.
-- On MongoDB, `mongo/int64` takes `mongo/int32`; `mongo/decimal128` takes `mongo/int32` and `mongo/int64`; `mongo/double` takes all three, keeping `NaN` and the infinities as text and refusing a magnitude no double holds; `mongo/objectid` takes `mongo/string` when the text is 24 hexadecimal digits; and `mongo/vector` takes a list of `mongo/int32`, `mongo/int64`, `mongo/decimal128` and `mongo/double` values, refusing an element that is not finite.
-- A cast never parses text into a value of another kind. A date, a time, an interval, bytes and a JSON document each have their own grammar, so each is written with its type's tag, and a quoted string on such a column is refused with a message that shows the tag. Types whose values are text, such as `pg/varchar`, `pg/char`, `pg/inet`, `pg/uuid` and `mongo/objectid` (24 hexadecimal digits), cast from the text type.
+- On MongoDB, `mongo/int64` takes `mongo/int32`; `mongo/decimal128` takes `mongo/int32` and `mongo/int64`; `mongo/double` takes all three, keeping `NaN` and the infinities as text and refusing a magnitude no double holds; `mongo/objectid` takes `mongo/string` when the text is 24 hexadecimal digits; `mongo/uuid` takes `mongo/string` when the text is a UUID; and `mongo/vector` takes a list of `mongo/int32`, `mongo/int64`, `mongo/decimal128` and `mongo/double` values, refusing an element that is not finite.
+- A cast never parses text into a value of another kind. A date, a time, an interval, bytes and a JSON document each have their own grammar, so each is written with its type's tag, and a quoted string on such a column is refused with a message that shows the tag. Types whose values are text, such as `pg/varchar`, `pg/char`, `pg/inet`, `pg/uuid`, `mongo/uuid` and `mongo/objectid` (24 hexadecimal digits), cast from the text type.
 
 Casts are declared by the type that receives, never by the source, so there is at most one cast for any pair, and the owner of a type is the only one who decides what it takes. That ownership rule is PostgreSQL's for its own cast table, and the rule is all that is borrowed: these casts are between data types, applied in the framework before a value is stored or sent, and they say nothing about what the database can convert. Nothing central computes convertibility, because only a type's owner knows what its database or extension takes.
 
@@ -325,7 +338,7 @@ The MySQL target declares `mysql/datetime`, `mysql/timestamp`, `mysql/date` and 
 
 A type is stored as its own database type only when the database can record it. Declaring a SQLite column `DATETIME` or `JSON` would let introspection tell the types apart, but `JSON` gives the column numeric affinity, and SQLite would then store the document `"42"` as the integer 42.
 
-**Comparing column types.** Two columns have the same type when they are stored as the same data type, with equal parameters in its normal form, and are both lists or both not. The rule is the same whether one column comes from the database or both come from contracts, as when the migration planner compares two contracts or the contract validator checks a many-to-many join table; without the stack's data types, the validator compares parameters as written.
+**Comparing column types.** Two columns have the same type when they are stored as the same data type, with equal parameters in its normal form, and are both lists or both not. The rule is the same whether one column comes from the database or both come from contracts, as when the migration planner compares two contracts or the contract validator checks a many-to-many join table; without the stack's data types, the validator compares parameters as written. A raw column is the exception: the planner and `db verify` compare it by its text ([ADR 273](ADR%20273%20-%20A%20column%20of%20a%20type%20no%20data%20type%20claims%20is%20a%20raw%20column.md)), so on Postgres the planner treats a raw `integer` and an `Int` as one type, while the validator compares their data types, which differ.
 
 The database side's type is the one that claims what the database reports: by its texts, or for an enum by the kind of the type, read from the catalog with its schema and name. A text may name a schema, as `pdb.vector({length})` does beside pgvector's `vector({length})`: it claims only the type in that schema, and before any text that names none. A text that names no schema claims a type in any schema. For an enum and for a text that names a schema, the result does not depend on the search path. For a text that names none it does in one case: a type off the search path whose name another type has is reported with its schema, so no bare text claims it ([ADR 273](ADR%20273%20-%20A%20column%20of%20a%20type%20no%20data%20type%20claims%20is%20a%20raw%20column.md)).
 
@@ -468,8 +481,12 @@ model Place {
 - **Keeping `nativeType` in `contract.json` as a copy derived from the data type.** Two fields would state one fact for as long as the format lasts. Prisma 8 had not shipped, so this was the last change to the format that needed no major version.
 - **Databases signed with old hashes keep working through a map from old hashes to new ones, or a one-time command that rewrites them.** A map is code that every hash comparison must consult forever, and a rewrite command is a migration of Prisma's own tables that only exists for this change. Re-signing with `db sign` uses a command that already exists. Its cost is that the migration ledger keeps the old hashes, so `migration status` no longer marks earlier migrations as applied.
 - **The codec defines the stored form.** Several codecs represent one type, so the form would depend on the codec an application chose, and moving from `Date` to `Temporal` would change the contract.
+- **A type tag on every stored value JSON can't represent,** such as `{ "$type": "bigint", "value": "42" }`, with namespaced tags for extensions. The tag repeats what the column, or the codec of an enum, already says. A user's document that has a `$type` key would be read as a tagged value, so such documents need a wrapper of their own. And each new type needs a branch at every stage: writing, loading, verifying and rendering.
+- **An interface for default values beside the codec,** with its own `encode`, `decode`, `render` and `normalize`. A default is a value like any other, so what owns the type's values handles it too.
+- **The parameters inside the type's name,** such as `"vector(1536)"` in the contract. Planning and verification would compare and quote text that looks like SQL. The contract keeps `dataType` and structured `typeParams` apart.
+- **A hook on each codec that writes the type's name with its parameters** (`expandNativeType`). Several codecs represent one database type, so each would state the same fact about it.
 - **A canonical-form function per type that codecs and verification call, separate from the type's reader.** It is a second definition of a value beside the tag's `parse`. The type's `spell` does this job inside the type, after its `read`, so the value keeps one owner. Where two kinds of value share one type, as a date and a document would share `sqlite/text`, it has to live on the codec, which gives the value two owners and a helper that chooses between them.
-- **Codec methods that receive PSL text** (`encodePsl` and `decodePsl`, sketched in [ADR 184](ADR%20184%20-%20Codec-owned%20value%20serialization.md)). Every codec becomes coupled to PSL's tokenizer and escaping, and nothing checks a value before a codec fails on it.
+- **Codec methods that receive PSL text** (`encodePsl` and `decodePsl`). Every codec becomes coupled to PSL's tokenizer and escaping, and nothing checks a value before a codec fails on it.
 - **Conversion inside the codec**, each codec listing the types it takes and converting them itself. Two codecs of one type repeat the same fact and the same conversion, and each ends up accepting shapes it never writes.
 - **Dates as quoted strings, read through a cast from the text type.** A cast from text that parses is a parser in a cast's clothing: it exists for no other reason, and it makes every date column take any string until the cast refuses it. A tag says what the value is.
 - **A data type that reads the database's text for defaults.** A data type would then parse SQL value literals. The database's text is wire text, and the codec already reads it for every row.
@@ -507,13 +524,12 @@ model Place {
 
 ## Not decided here
 
-- Whether a codec writes the `sql` representation of a value (the DDL half of ADR 184).
+- Whether a codec writes the `sql` representation of a value.
 - Mongo validator enums, which use a stored value as a database value without a codec. Every Mongo member can be written, but a collection validator still cannot list the members of an enum whose codec stores `long`, `date`, `decimal`, `binData` or `objectId`, or a `double` member that is `NaN` or infinite, so those enums are refused on a collection the contract manages. An enum CHECK lists stored forms the same way; "Codecs" says which members it can list and how it compares them.
 - Whether the families' default readers are built on `readWrittenValueIntoCodec`.
 
 ## Related
 
-- [ADR 184 — Codec-owned value serialization](ADR%20184%20-%20Codec-owned%20value%20serialization.md): superseded. A value and its stored form belong to the data type, and a codec converts the value to and from the application and the wire.
 - [ADR 129 — Tagged literals](ADR%20129%20-%20Template-Tagged%20Literals%20for%20Extensions.md): the tag syntax and its canonical text; a tag is how PSL writes a value of a data type.
 - [ADR 268 — Raw SQL is a value of the data type `sql/expression`](ADR%20268%20-%20Raw%20SQL%20is%20a%20value%20of%20the%20data%20type%20sql-expression.md): every place that holds raw SQL receives `sql/expression` through `dataTypeValue`.
 - [ADR 208 — Higher-order codecs for parameterized types](ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md): a data type declares and checks its parameters; a codec instance checks only the parameters it keeps for itself.

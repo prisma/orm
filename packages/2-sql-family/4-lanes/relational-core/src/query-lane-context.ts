@@ -23,7 +23,7 @@ export interface CodecDescriptorRegistry {
    * Resolution rules over `storage.namespaces[namespaceId].tables[table].columns[column]`:
    *
    * - `typeParams` column → emit `{codecId, typeParams}` from the column itself.
-   * - non-parameterized column → emit `{codecId}` with `typeParams` undefined (keys as `${codecId}:undefined` → one shared codec).
+   * - non-parameterized column → emit `{codecId}` with `typeParams` undefined (found by `codecId` alone → one shared codec).
    *
    * The `namespaceId` coordinate leads and is always supplied — the table is resolved strictly within that namespace, so two same-bare-named tables in different namespaces resolve to their own per-namespace columns/codecs without colliding.
    *
@@ -72,7 +72,7 @@ export interface ExecutionContext<TContract extends Contract<SqlStorage> = Contr
   extends MutationDefaults {
   readonly contract: TContract;
   /**
-   * Contract-bound codec registry built once at context-construction time by walking the contract's columns and resolving each through its descriptor's factory. Runtime dispatch (`encodeParam` / `decodeRow`) resolves codecs via `forCodecRef(ref)` — the single dispatch shape for AST-bound codec resolution.
+   * Contract-bound codec registry built once at context-construction time by walking the contract's columns and resolving each through its descriptor's factory. Runtime dispatch, for parameters and for rows, resolves codecs via `forCodecRef(ref)` — the single dispatch shape for AST-bound codec resolution.
    */
   readonly contractCodecs: ContractCodecRegistry;
   /**
