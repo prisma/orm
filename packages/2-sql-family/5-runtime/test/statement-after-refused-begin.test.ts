@@ -328,6 +328,50 @@ describe('a statement that started in an open transaction', () => {
   );
 });
 
+describe('a statement that is sent after a transaction on its connection ran out of time', () => {
+  async function timedOut() {
+    const held = await heldConnection();
+    const { answered } = await held.startLate(held.connection);
+    const transaction = await held.connection.transaction({ timeout: 10 });
+    const untilTimeout = () =>
+      vi.waitFor(() => expect(transaction.signal.aborted).toBe(true), { interval: 5 });
+    return { held, answered, transaction, untilTimeout };
+  }
+
+  it.each([
+    ['nobody has rolled that back', false],
+    ['a further BEGIN is refused', true],
+  ])('is finalized unknown when %s', async (_when, beginsAgain) => {
+    const { held, answered, untilTimeout } = await timedOut();
+    await untilTimeout();
+    const refused = beginsAgain ? beginRefused(held) : undefined;
+    await nextTurns();
+    held.sendLate();
+    await nextTurns();
+    await held.answerAll();
+    await Promise.all([refused, answered]);
+
+    expect(held.outcomes()).toEqual(['unknown']);
+  });
+
+  it('is finalized unknown when it is sent behind a SAVEPOINT that is refused and a ROLLBACK that fails', async () => {
+    const { held, answered, transaction, untilTimeout } = await timedOut();
+    held.hold();
+    held.refuseNext('open 1');
+    const savepoint = expect(transaction.transaction()).rejects.toThrow('open 1 refused');
+    await untilTimeout();
+    held.refuseNext('rollback 0');
+    const rollback = expect(transaction.rollback()).rejects.toThrow('rollback 0 refused');
+    await nextTurns();
+    held.sendLate();
+    await nextTurns();
+    await held.answerAll();
+    await Promise.all([savepoint, rollback, answered]);
+
+    expect(held.outcomes()).toEqual(['unknown']);
+  });
+});
+
 describe('a statement that starts after a transaction whose COMMIT failed', () => {
   it.each(['commit', 'rollback'] as const)(
     'is finalized committed when a further transaction has begun and ended by %s',

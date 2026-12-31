@@ -46,7 +46,8 @@ export class TransactionStack {
     return {
       running: running.at(-1),
       around: running.at(-2),
-      ending: this.#entries.at(-1)?.ending,
+      // Usually the innermost ends. But after a timeout, a transaction may be rolled back while a `SAVEPOINT` in it is under way.
+      ending: this.#entries.find((entry) => entry.ending !== undefined)?.ending,
     };
   }
 
