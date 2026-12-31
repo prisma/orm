@@ -508,6 +508,8 @@ function sameMigrationSteps(
     )
     .join(', then ');
   const mayUndo = `Only if ${condition}, no db migrate of Prisma 8.0.1 has stopped on this database, and no data transform of this migration still needs a check or a filter`;
+  /** Where the run puts the documents of `madeByWrite`: no model reads a collection of the old name after it. */
+  const takesFreedName = (renames.at(-1) ?? renames[0]).to;
   const undone = renames.length === 1 ? 'the rename is undone' : 'the renames are undone';
   const moved = [
     ...new Set([
@@ -536,7 +538,9 @@ function sameMigrationSteps(
             `${repeats}. ${EXTENSION_MIGRATION_TEXT}: stop here until you have a version that adds these`,
           ),
         ]),
-    choice(`${mayUndo}: ${stopWrites(joinedList(moved), 'the run has finished')}`),
+    choice(
+      `${mayUndo}: ${stopWrites(joinedList(moved), madeByWrite === undefined ? 'the run has finished' : 'the run has finished and the documents are copied back')}`,
+    ),
     ...(madeByWrite === undefined
       ? []
       : [
@@ -554,7 +558,7 @@ function sameMigrationSteps(
       ? []
       : [
           choice(
-            `${mayUndo}, and only once that run has finished: copy the documents that you need back from the collection that was ${madeByWrite}, before the application writes again`,
+            `${mayUndo}, and only once that run has finished: copy the documents that you need from the collection that was ${madeByWrite} into ${takesFreedName}, before the application writes again`,
           ),
         ]),
   ];

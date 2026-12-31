@@ -384,12 +384,24 @@ describe('dropOfRenamedCollection', () => {
       const may =
         'Only if an earlier run renamed the real b, no db migrate of Prisma 8.0.1 has stopped on this database, and no data transform of this migration still needs a check or a filter';
       expect(stepsOf(stop).slice(-5)).toEqual([
-        `${may}: stop the application's writes to a and b, and keep them stopped until the run has finished`,
+        `${may}: stop the application's writes to a and b, and keep them stopped until the run has finished and the documents are copied back`,
         `${may}, and only once the writes are stopped: rename b to an unused name. Don't run db update while somebody still needs the renamed collection, because it drops that one`,
         `${may}, and only once the writes are stopped and b has an unused name: undo the rename in mongosh with db.getCollection("a").renameCollection("b")`,
         `${may}, and only once the rename is undone and the writes are still stopped: run the command again`,
-        `${may}, and only once that run has finished: copy the documents that you need back from the collection that was b, before the application writes again`,
+        `${may}, and only once that run has finished: copy the documents that you need from the collection that was b into a, before the application writes again`,
       ]);
+    });
+
+    it('copies the documents set aside into the name that the last rename of a chain gives', async () => {
+      const stop = await stopOn([[DROP, RENAME, renameCollection('c', 'b')]], {
+        a: MANAGED,
+        b: MANAGED,
+        c: BARE,
+      });
+
+      expect(stepsOf(stop).at(-1)).toMatch(
+        /copy the documents that you need from the collection that was c into b, before the application writes again$/,
+      );
     });
   });
 
