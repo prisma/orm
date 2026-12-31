@@ -4,6 +4,7 @@ import {
   createCollection,
   dataTransform,
   dropCollection,
+  rawAggregate,
   rawUpdateMany,
   renameCollection,
 } from '../src/core/migrations/migration-factories';
@@ -48,7 +49,7 @@ function run(
     migrationEdges: migrations.map((operations, index) => ({
       dirName: `00${index + 1}`,
       migrationHash: `h${index + 1}`,
-      from: `c${index}`,
+      from: index === 0 && !signed ? '' : `c${index}`,
       to: index === 1 ? 'dest' : `c${index + 1}`,
       operationCount: operations.length,
     })),
@@ -89,6 +90,37 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
 
     expect(failure).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED', cause: lost });
     expect(failure.why).toContain(RECORDED);
+  });
+
+  it('passes on an error of an operation that neither MongoDB nor its driver raised', async () => {
+    const bug = new TypeError('undefined is not a function');
+
+    await expect(run([fill], { updateError: bug })).rejects.toBe(bug);
+  });
+
+  it('says nothing of a copy that has not begun when the record before it fails', async () => {
+    const lost = new MongoNetworkError('connection closed');
+    const harness = makeHarness({
+      prismaCollectionOps: {
+        ...NOOP_SIGNATURE_OPS,
+        writeLedgerEntries: () => Promise.reject(lost),
+      },
+    });
+    const copy = dataTransform('copy', { run: () => rawAggregate('items', [{ $out: 'archive' }]) });
+
+    const stopped = harness.runner.execute({
+      plan: makePlan([copy]),
+      migrationEdges: [
+        { dirName: '001', migrationHash: 'h1', from: '', to: 'c1', operationCount: 0 },
+        { dirName: '002', migrationHash: 'h2', from: 'c1', to: 'dest', operationCount: 1 },
+      ],
+      destinationContract: makeContract('dest'),
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+    });
+
+    await expect(stopped).rejects.toBe(lost);
+    expect(harness.driver.executeCalls).toEqual([]);
   });
 
   it('passes on an error of a callback as it is', async () => {

@@ -387,6 +387,22 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
   });
 
   describe('beside another run', () => {
+    it('refuses, before its first operation, a run planned for a database without a signature that has one by now', async () => {
+      await sign(SECOND);
+
+      const late = await run([first, second], { unsigned: true });
+
+      expect({ outcome: outcome(late), completed: late.completed, ...(await state()) }).toEqual({
+        outcome: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        completed: [],
+        signature: SECOND,
+        invariants: [],
+        ledger: [],
+        counts: {},
+      });
+      expect(whyOf(late)).toContain('Run the command again');
+    });
+
     it('never moves the signature back when it is moved just before the write', async () => {
       await sign(START);
       await fixNames();

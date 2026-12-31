@@ -46,6 +46,7 @@ import {
 } from '@internal/framework-components/control';
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
 import { deriveProvidedInvariants } from '@internal/migration-tools/invariants';
+import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import {
   canonicalize,
   defaultMongoIndexName,
@@ -132,7 +133,7 @@ import {
   unrecognisedCopyText,
 } from './mongo-out-copy-reruns';
 import { byHandRenamePlacement, thenEmit } from './mongo-plan-text';
-import { plannedMigrationsOf } from './mongo-planned-migrations';
+import { type PlannedMigration, plannedMigrationsOf } from './mongo-planned-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -260,6 +261,13 @@ function withAdvice(
   });
   if (failure.stack !== undefined) advised.stack = failure.stack;
   return advised;
+}
+
+/** Whether MongoDB, its driver or its BSON library raised `error`. */
+function isMongoError(error: unknown): error is Error {
+  return (
+    error instanceof Error && /^((Mongo|BSON)[A-Z]|PoolClearedOnNetworkError$)/.test(error.name)
+  );
 }
 
 /** The texts that there are, as one. */
@@ -2264,6 +2272,10 @@ function collectionCollationIn(
   return isCollation(collation) ? collation : undefined;
 }
 
+function contractText(storageHash: string | null): string {
+  return storageHash === null ? 'the empty contract' : `contract ${storageHash}`;
+}
+
 /** A run of one contract space, and the space's signature as the run last read or wrote it. */
 interface SignedRun {
   readonly options: MongoMigrationRunnerExecuteOptions;
@@ -2319,7 +2331,10 @@ export class MongoMigrationRunner {
         const text = joinedTexts(copyText, recorded);
         if (text === undefined) throw error;
         throw rewritten(error, { why: withSentence(error.why, text) });
-      } else if (copyText === undefined && (recorded === undefined || !inFlight)) {
+      } else if (
+        copyText === undefined &&
+        (recorded === undefined || !inFlight || !isMongoError(error))
+      ) {
         throw error;
       } else {
         result = notOk(
@@ -2379,7 +2394,11 @@ export class MongoMigrationRunner {
       }
     }
 
-    const signatureCheck = this.ensureSignatureCompatibility(existingSignature, options.plan);
+    const signatureCheck = this.ensureSignatureCompatibility(
+      existingSignature,
+      options.plan,
+      migrations[0],
+    );
     if (signatureCheck) return signatureCheck;
 
     const checks = options.executionChecks;
@@ -2411,9 +2430,13 @@ export class MongoMigrationRunner {
       }
       return undefined;
     };
+    /** Whether the record that comes before an operation is being written, so that the operation itself has not begun. */
+    let recordingBefore = false;
     const recordBeforeChange = async () => {
       if (progress.recorded === progress.current) return undefined;
+      recordingBefore = true;
       const failure = await this.recordMigrations(run, progress.current);
+      recordingBefore = false;
       return failure === undefined ? undefined : notOk(failure);
     };
 
@@ -2565,7 +2588,7 @@ export class MongoMigrationRunner {
         operationsExecuted += 1;
         progress.finished = operationIndex + 1;
       } catch (error) {
-        progress.inFlight = true;
+        progress.inFlight = !recordingBefore;
         throw error;
       } finally {
         reportCompleted(options, operation, progress.finished > operationIndex);
@@ -3564,13 +3587,26 @@ export class MongoMigrationRunner {
   private ensureSignatureCompatibility(
     signature: ContractSignatureRecord | null,
     plan: MigrationPlan,
+    first: PlannedMigration | undefined,
   ): MongoMigrationRunnerResult | undefined {
     const origin = plan.origin ?? null;
     if (!origin) {
-      // No origin assertion on the plan — the caller has done its own
-      // correctness check (typically `db update` via live-schema
-      // introspection) and does not rely on signature continuity.
-      return undefined;
+      // The application's own plan under `db update` and `db init` has no migration on disk: it starts from the live schema.
+      if (first === undefined || first.edge.dirName === '') return undefined;
+      const found = ledgerOriginFromStored(signature?.storageHash ?? null);
+      const from = ledgerOriginFromStored(first.edge.from);
+      if (found === from) return undefined;
+      return runnerFailure(
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        `Migration ${JSON.stringify(first.edge.dirName)} starts at ${contractText(from)}, but the database is at ${contractText(found)}.`,
+        {
+          why: 'Another command has run migrations on this database since this run was planned. Run the command again: it plans from where the database is now.',
+          meta: {
+            ...(found === null ? {} : { signature: { storageHash: found } }),
+            expectedOriginStorageHash: from,
+          },
+        },
+      );
     }
 
     if (!signature) {
