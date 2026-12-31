@@ -74,7 +74,7 @@ export async function emit(
     stack.codecLookup,
   );
   const contractDts = await format(contractDtsRaw, {
-    parser: 'typescript',
+    parser: 'babel-ts',
     singleQuote: true,
     semi: true,
     printWidth: 100,
