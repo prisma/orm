@@ -73,4 +73,4 @@ return new AsyncIterableResult(async () => {
 - When you have to wait for each row, for example to decrypt it, keep the generator: `AsyncIterableResult.fromGenerator(rows())`.
 - A class that extends `AsyncIterableResult` calls `super(() => AsyncIterableResult.fromGenerator(generator))`, or goes on passing the generator.
 
-`close` gets how the reading ended, which a `finally` can't tell: `(end) => end.outcome === 'failed' ? session.destroy(end.error) : session.release()`. Releases before this one take only a generator.
+`close` gets how the reading ended, which a `finally` can't tell: `(end) => end.outcome === 'succeeded' || end.outcome === 'stopped' ? session.release() : session.destroy()`. Write it this way round, because a later release may add an outcome, and after one that you don't know, a connection must not be reused. Releases before this one take only a generator.
