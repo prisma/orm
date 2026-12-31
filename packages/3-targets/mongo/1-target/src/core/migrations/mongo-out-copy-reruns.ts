@@ -177,16 +177,31 @@ function settleByHandText(copy: UnionCopy): string {
 }
 
 /**
- * The `mongosh` command that lists the aggregates of the current database whose last stage, `$out` or
- * `$merge`, writes into `into`: the copy, and not the application's reads or another database's copy.
+ * The `mongosh` command that lists a copy while it runs. The server can show a running copy as the
+ * single write it is making, or without a namespace. So the query lists every operation on the
+ * copy's databases that is not recognisably a read, and every one that has a session but no
+ * namespace. `otherDatabase` is the one the copy writes into, if that is not the current one.
  */
-function runningCopyQuery(into: string): string {
-  return `db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: [${JSON.stringify(into)}, ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }])`;
+function runningCopyQuery(otherDatabase: string | undefined): string {
+  const databases = `db.getName()${otherDatabase === undefined ? '' : `, ${JSON.stringify(otherDatabase)}`}`;
+  return `db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { active: true, $or: [{ ns: { $in: ["", null] }, lsid: { $exists: true } }, { $expr: { $in: [{ $first: { $split: ["$ns", "."] } }, [${databases}]] }, op: { $ne: "query" }, "command.count": { $exists: false }, "command.distinct": { $exists: false }, $nor: [{ "command.pipeline": { $exists: true }, "command.pipeline.$out": { $exists: false }, "command.pipeline.$merge": { $exists: false } }, { "cursor.originatingCommand": { $exists: true }, "cursor.originatingCommand.pipeline.$out": { $exists: false }, "cursor.originatingCommand.pipeline.$merge": { $exists: false } }] }] } }], { readPreference: "primary" })`;
 }
 
-/** How to tell that a copy whose connection dropped has ended: MongoDB can keep running an aggregate that writes with `$out` or `$merge` after its client goes, and `killOp` only marks it to end. */
-function copyEndedText(into: string, stage: '$out' | '$merge' = '$out'): string {
-  return `first check that it is no longer running: MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. In mongosh, connected to this database, ${runningCopyQuery(into)} lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment.`;
+/**
+ * How to tell that a copy whose connection dropped has ended. An ended copy may have failed, and
+ * emptying its source then loses documents, so the text also says when that is safe:
+ * `emptySourceOnlyWhen` is that condition, a clause that follows "only when".
+ */
+function copyEndedText(
+  emptySourceOnlyWhen: string,
+  stage: '$out' | '$merge' = '$out',
+  otherDatabase?: string,
+): string {
+  return `first check that it is no longer running: MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. Stop the application's writes until you have run the migration command again and it has succeeded: the query below lists them, too. In mongosh, connected to this database, ${runningCopyQuery(otherDatabase)} lists the copy while it runs, at times only as a plain write. Wait until it lists nothing, then run it again after a few seconds: if it still lists nothing, the copy has most likely ended. Never empty a collection that the copy reads from just because the query lists nothing, since the copy may have failed. Empty one only when ${emptySourceOnlyWhen}. "Checking that a MongoDB copy has ended" in the error reference says how to end the copy, and what to do if the server refuses the query.`;
+}
+
+function targetCompleteText(into: string): string {
+  return `a comparison of the documents, not of their number, shows that collection ${into} holds every document it should`;
 }
 
 const UNCHANGED = 'nothing wrote to or deleted from either collection since the apply started';
@@ -236,14 +251,18 @@ function undroppedText(copy: UnionCopy, dropId: string, running: boolean): strin
  */
 export function unrecognisedCopyText(
   id: string,
-  target: { readonly stage: '$out' | '$merge'; readonly collection: string; readonly name: string },
+  target: {
+    readonly stage: '$out' | '$merge';
+    readonly database: string | undefined;
+    readonly name: string;
+  },
   checked: boolean,
 ): string {
-  const { stage, collection, name: into } = target;
+  const { stage, database, name: into } = target;
   const rerun = checked
     ? "unless the operation's check shows it already ran, the run copies the documents again"
     : 'the run would copy the documents again';
-  return `Operation ${id} writes into collection ${into} with an aggregate that ends in ${stage}, and the error does not show whether it finished: it may have. Before you do anything else, ${copyEndedText(collection, stage)} Then compare collection ${into} with the collections the operation reads by hand, and settle which documents each should keep. Do not run the command again until you have: ${rerun}, and could write them into collection ${into} a second time.`;
+  return `Operation ${id} writes into collection ${into} with an aggregate that ends in ${stage}, and the error does not show whether it finished: it may have. Before you do anything else, ${copyEndedText(targetCompleteText(into), stage, database)} Then compare collection ${into} with the collections the operation reads by hand, and settle which documents each should keep. Do not run the command again until you have: ${rerun}, and could write them into collection ${into} a second time.`;
 }
 
 /**
@@ -252,7 +271,7 @@ export function unrecognisedCopyText(
  */
 function uncountedCopyText(copy: UnionCopy): string {
   const { id, into, source } = copy;
-  return `Operation ${id} was copying ${copy.filters.length === 0 ? 'the documents' : 'documents'} of collection ${source} into collection ${into} with an $out stage when the apply stopped. The error does not show whether the copy finished, and the runner has no count of the documents from before it that could show it. Before you do anything else, ${copyEndedText(into)} Then ${settleByHandText(copy)}`;
+  return `Operation ${id} was copying ${copy.filters.length === 0 ? 'the documents' : 'documents'} of collection ${source} into collection ${into} with an $out stage when the apply stopped. The error does not show whether the copy finished, and the runner has no count of the documents from before it that could show it. Before you do anything else, ${copyEndedText(targetCompleteText(into))} Then ${settleByHandText(copy)}`;
 }
 
 /**
@@ -268,7 +287,7 @@ function interruptedCopyText(
   const whole = copy.filters.length === 0;
   const stopped = `Operation ${id} was copying ${whole ? 'the documents' : 'documents'} of collection ${source} into collection ${into} with an $out stage when the apply stopped.`;
   if (counts.selected === 0) {
-    return `${stopped} Collection ${source} held no document for it to copy when it started. Before you run the command again, ${copyEndedText(into)} Then, if ${UNCHANGED}, run the command again as it is. If you cannot be sure of that, ${settleByHandText(copy)}`;
+    return `${stopped} Collection ${source} held no document for it to copy when it started. Before you run the command again, ${copyEndedText(targetCompleteText(into))} Then, if ${UNCHANGED}, run the command again as it is. If you cannot be sure of that, ${settleByHandText(copy)}`;
   }
   const one = removalIds.length === 1;
   const removals = whole
@@ -281,7 +300,7 @@ function interruptedCopyText(
     : one
       ? `run that delete yourself, on collection ${source} with the filter and collation of its deleteDocuments call in the migration's migration.ts`
       : `run those deletes yourself, on collection ${source}, each with the filter and collation of its deleteDocuments call in the migration's migration.ts`;
-  return `${stopped} The error does not show whether the copy finished. ${removals}. Before the copy, collection ${into} held ${documentsText(counts.target)}, and the copy was to add ${documentsText(counts.selected)} of collection ${source}. To tell whether it finished, ${copyEndedText(into)} Then count the documents of collection ${into} that a majority of the replica set has written, which a failover cannot roll back, for example with db.getCollection(${JSON.stringify(into)}).countDocuments({}, { readConcern: { level: "majority" } }) in mongosh. The count shows this only if ${UNCHANGED}. If you cannot be sure of that, ${settleByHandText(copy)} If it holds ${counts.target + counts.selected}, and ${UNCHANGED}, the copy finished. ${writesStoppedText(copy, one)} Before you run the command again, ${finish}. The copy has no check, so it runs again, and it would add ${whole ? 'the documents of' : 'the documents still in'} collection ${source} to collection ${into} a second time. Do not delete documents from collection ${into} instead. If it holds ${counts.target}, and ${UNCHANGED}, the copy most likely did not finish, but a majority count can lag behind the copy's last writes: wait a moment and count again. If it still holds ${counts.target}, delete nothing, and run the command again as it is. Even then the copy may have finished, and the run then adds ${whole ? 'the documents of' : 'the documents it selects in'} collection ${source} to collection ${into} a second time: the query below finds them. If it holds any other number, something else wrote to or deleted from collection ${into}, or the command was already run again: ${settleByHandText(copy)} If the command was already run again after the copy finished, collection ${into} holds some of the moved documents two or more times, under the same _id. ${duplicatesText(into)}`;
+  return `${stopped} The error does not show whether the copy finished. ${removals}. Before the copy, collection ${into} held ${documentsText(counts.target)}, and the copy was to add ${documentsText(counts.selected)} of collection ${source}. To tell whether it finished, ${copyEndedText('the count described next shows that the copy finished')} Then count the documents of collection ${into} that a majority of the replica set has written, which a failover cannot roll back, for example with db.getCollection(${JSON.stringify(into)}).countDocuments({}, { readConcern: { level: "majority" } }) in mongosh. The count shows this only if ${UNCHANGED}. If you cannot be sure of that, ${settleByHandText(copy)} If it holds ${counts.target + counts.selected}, and ${UNCHANGED}, the copy finished. ${writesStoppedText(copy, one)} Before you run the command again, ${finish}. The copy has no check, so it runs again, and it would add ${whole ? 'the documents of' : 'the documents still in'} collection ${source} to collection ${into} a second time. Do not delete documents from collection ${into} instead. If it holds ${counts.target}, and ${UNCHANGED}, the copy most likely did not finish, but a majority count can lag behind the copy's last writes: wait a moment and count again. If it still holds ${counts.target}, delete nothing, and run the command again as it is. Even then the copy may have finished, and the run then adds ${whole ? 'the documents of' : 'the documents it selects in'} collection ${source} to collection ${into} a second time: the query below finds them. If it holds any other number, something else wrote to or deleted from collection ${into}, or the command was already run again: ${settleByHandText(copy)} If the command was already run again after the copy finished, collection ${into} holds some of the moved documents two or more times, under the same _id. ${duplicatesText(into)}`;
 }
 
 /**

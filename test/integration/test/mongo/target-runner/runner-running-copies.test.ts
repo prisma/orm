@@ -1,0 +1,73 @@
+import type { MigrationOperationPolicy } from '@internal/framework-components/control';
+import { MongoCollection } from '@internal/mongo-contract';
+import { dataTransform, rawAggregate } from '@internal/target-mongo/migration';
+import { timeouts } from '@repo/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { outInterruptingClient } from './out-interruption-proxy';
+import { runPrintedQuery } from './printed-query';
+import { contract, useStatementsDatabase } from './runner-statements-fixtures';
+
+const DATABASE = 'runner_running_copies_test';
+const OTHER_DATABASE = 'runner_running_copies_other_test';
+const POLLS = 25;
+
+const live = useStatementsDatabase(DATABASE);
+const policy: MigrationOperationPolicy = { allowedOperationClasses: ['data'] };
+const models = { Item: { collection: 'items', fields: ['name'] } };
+const from = contract('from', models, { items: new MongoCollection({}) });
+const to = contract('to', models, { items: new MongoCollection({}) });
+
+describe('MongoMigrationRunner - a $merge whose connection drops while it runs', () => {
+  it.each([
+    { copy: 'a copy into the same database', into: 'items_copy', database: DATABASE },
+    {
+      copy: 'a copy into another database',
+      into: { db: OTHER_DATABASE, coll: 'items_copy' },
+      database: OTHER_DATABASE,
+    },
+  ])(
+    'prints a query that lists $copy while the server shows only the write it is making',
+    async ({ into, database }) => {
+      const admin = live.db().admin();
+      const target = live.db().client.db(database).collection('items_copy');
+      const documents = Array.from({ length: 2000 }, (_, name) => ({ name }));
+      await live.initSignature(from);
+      await live.db().collection('items').insertMany(documents);
+      await target.deleteMany({});
+      await target.insertMany(documents);
+      const operation = dataTransform('copy the items', {
+        run: () =>
+          rawAggregate('items', [{ $merge: { into, whenMatched: [{ $set: { copied: true } }] } }]),
+      });
+
+      let writesHeld = false;
+      const proxy = await outInterruptingClient(live.uri(), 'whileRunning', async () => {
+        await admin.command({ fsync: 1, lock: true });
+        writesHeld = true;
+      });
+      let advice: string | undefined;
+      const polls: unknown[] = [];
+      try {
+        const result = await live
+          .runOperations([operation], from, to, { policy, client: proxy.client })
+          .finally(() => proxy.close());
+        advice = result.ok ? undefined : result.failure.why;
+        while (polls.length < POLLS) {
+          const listed = await runPrintedQuery(advice, live.db());
+          polls.push(listed.map(({ op, ns }) => ({ op, ns })));
+        }
+      } finally {
+        if (writesHeld) await admin.command({ fsyncUnlock: 1 });
+      }
+
+      expect(polls).toEqual(Array(POLLS).fill([{ op: 'update', ns: `${database}.items_copy` }]));
+      await vi.waitFor(async () => {
+        expect({
+          copied: await target.countDocuments({ copied: true }),
+          listed: await runPrintedQuery(advice, live.db()),
+        }).toEqual({ copied: documents.length, listed: [] });
+      }, timeouts.databaseOperation);
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+});
