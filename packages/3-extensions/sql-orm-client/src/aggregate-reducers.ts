@@ -11,7 +11,7 @@ export interface AggregateReducersOptions {
 
 interface ReducerNames {
   readonly all: readonly string[];
-  /** The same for each registry with the same names. */
+  /** Identifies this set of names: registries with the same names, in any order, have equal keys. */
   readonly key: string;
 }
 

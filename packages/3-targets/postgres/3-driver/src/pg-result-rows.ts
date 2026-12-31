@@ -10,7 +10,7 @@ function rowsTakenError(): DriverRuntimeError {
       'Prisma has read this result of pg and taken its rows out, so that they do not stay in memory.',
     ),
     {
-      why: 'Code in your application or in a package read the rows after Prisma had taken them out. Prisma does that only when it finds that nobody wrapped the `query` method of pg and that pg itself is unchanged, so that code reaches the result in another way.',
+      why: 'Code in your application or in a package read the rows after Prisma had taken them out. Prisma takes them out only if it finds no wrapper around the `query` method of pg and no change to the code of pg. So the code that read these rows got the result in a way that Prisma does not detect.',
       fix,
       nextActions: [
         { kind: 'edit-file' as const, label: fix },

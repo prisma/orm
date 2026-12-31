@@ -1,7 +1,7 @@
 import pg from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isAnsweredByKnownPgCode, knownSources, sourceHash } from '../src/known-pg-code';
-import { clientFromSource, withQueryInside } from './changed-pg';
+import { isKnownUnchangedPg, knownSourceHashes, sourceHash } from '../src/known-pg-code';
+import { clientClassFromSource, replaceQueryBody } from './changed-pg';
 
 type Query = (this: unknown, ...args: unknown[]) => unknown;
 const prototype = pg.Client.prototype as unknown as { query: Query };
@@ -19,7 +19,7 @@ describe('the pg that is installed', () => {
       query: Query.prototype,
       result: Object.getPrototypeOf(Reflect.get(new Query({ text: '' }), '_result')),
     };
-    const unknownMethods = Object.entries(knownSources).flatMap(([owner, methods]) =>
+    const unknownMethods = Object.entries(knownSourceHashes).flatMap(([owner, methods]) =>
       Object.entries(methods).flatMap(([name, hashes]) => {
         const hash = sourceHash(Reflect.get(owners[owner as keyof typeof owners], name)) ?? '';
         return (hashes as readonly string[]).includes(hash) ? [] : [`${owner}.${name}: ${hash}`];
@@ -29,20 +29,32 @@ describe('the pg that is installed', () => {
     expect(unknownMethods).toEqual([]);
   });
 
+  it('has no method on Query and Result that the list lacks', () => {
+    const { Query } = pg as unknown as { Query: new (config: object) => object };
+    const result: object = Reflect.get(new Query({ text: '' }), '_result');
+
+    expect(Object.getOwnPropertyNames(Query.prototype).sort()).toEqual(
+      Object.keys(knownSourceHashes.query).sort(),
+    );
+    expect(Object.getOwnPropertyNames(Object.getPrototypeOf(result)).sort()).toEqual(
+      Object.keys(knownSourceHashes.result).sort(),
+    );
+  });
+
   it('answers alone when nobody wrapped it, also for a class that extends pg.Client', () => {
     class Named extends pg.Client {
       readonly label = 'mine';
     }
 
-    expect([new pg.Client(), new Named()].map(isAnsweredByKnownPgCode)).toEqual([true, true]);
+    expect([new pg.Client(), new Named()].map(isKnownUnchangedPg)).toEqual([true, true]);
   });
 
   it('answers alone again when a wrapper is gone', () => {
     prototype.query = vi.fn();
-    expect(isAnsweredByKnownPgCode(new pg.Client())).toBe(false);
+    expect(isKnownUnchangedPg(new pg.Client())).toBe(false);
 
     prototype.query = ofPg;
-    expect(isAnsweredByKnownPgCode(new pg.Client())).toBe(true);
+    expect(isKnownUnchangedPg(new pg.Client())).toBe(true);
   });
 });
 
@@ -78,7 +90,7 @@ describe.each(Object.entries(replacements))('%s in the place of query', (_what, 
     class Named extends pg.Client {}
     prototype.query = replacement();
 
-    expect([new pg.Client(), new Named()].map(isAnsweredByKnownPgCode)).toEqual([false, false]);
+    expect([new pg.Client(), new Named()].map(isKnownUnchangedPg)).toEqual([false, false]);
   });
 
   it('on one client or on a class that extends pg.Client is not that of pg', () => {
@@ -86,7 +98,7 @@ describe.each(Object.entries(replacements))('%s in the place of query', (_what, 
     Object.assign(Replaced.prototype, { query: replacement() });
     const client = Object.assign(new pg.Client(), { query: replacement() });
 
-    expect([new Replaced(), client].map(isAnsweredByKnownPgCode)).toEqual([false, false]);
+    expect([new Replaced(), client].map(isKnownUnchangedPg)).toEqual([false, false]);
   });
 });
 
@@ -104,7 +116,7 @@ it('the query of a class that passes calls on to a client of pg is not that of p
     }
   }
 
-  expect(isAnsweredByKnownPgCode(new Masking() as unknown as pg.Client)).toBe(false);
+  expect(isKnownUnchangedPg(new Masking() as unknown as pg.Client)).toBe(false);
 });
 
 describe('a method inside pg that somebody replaced', () => {
@@ -115,7 +127,7 @@ describe('a method inside pg that somebody replaced', () => {
     query: Query.prototype,
     result,
   }).flatMap(([owner, object]) =>
-    Object.keys(knownSources[owner as keyof typeof knownSources]).map(
+    Object.keys(knownSourceHashes[owner as keyof typeof knownSourceHashes]).map(
       (name) => [`${owner}.${name}`, object as Record<string, Query>, name] as const,
     ),
   );
@@ -125,11 +137,11 @@ describe('a method inside pg that somebody replaced', () => {
     owner[name] = function (...args) {
       return own.apply(this, args);
     };
-    const answersAlone = isAnsweredByKnownPgCode(new pg.Client());
+    const answersAlone = isKnownUnchangedPg(new pg.Client());
     owner[name] = own;
 
     expect(answersAlone).toBe(false);
-    expect(isAnsweredByKnownPgCode(new pg.Client())).toBe(true);
+    expect(isKnownUnchangedPg(new pg.Client())).toBe(true);
   });
 
   it('on one client, or with a promise class of its own', () => {
@@ -139,14 +151,14 @@ describe('a method inside pg that somebody replaced', () => {
       [
         Object.assign(new pg.Client(), { _handleDataRow() {} }),
         new pg.Client({ Promise: Masking } as pg.ClientConfig),
-      ].map(isAnsweredByKnownPgCode),
+      ].map(isKnownUnchangedPg),
     ).toEqual([false, false]);
   });
 });
 
 describe('a pg whose source was changed', () => {
   it('is known when only its format changed, as in a bundle', () => {
-    const bundled = clientFromSource((source) =>
+    const bundled = clientClassFromSource((source) =>
       source
         .replace(/^ +\/\/.*$/gm, '')
         .replaceAll("'", '"')
@@ -155,26 +167,26 @@ describe('a pg whose source was changed', () => {
         .replaceAll('Client.Query2', 'Client.Query'),
     );
 
-    expect(isAnsweredByKnownPgCode(new bundled())).toBe(true);
+    expect(isKnownUnchangedPg(new bundled())).toBe(true);
   });
 
   it.each([
     [
       'by a tool that publishes each result',
-      withQueryInside(
+      replaceQueryBody(
         "return require('node:diagnostics_channel').tracingChannel('x').tracePromise(original)",
       ),
     ],
     [
       'by an application, to mask a value',
-      withQueryInside(
+      replaceQueryBody(
         'return original().then((r) => { for (const x of r.rows) x.name = 0; return r })',
       ),
     ],
   ])('is not known when it was changed %s', (_how, change) => {
-    const Changed = clientFromSource(change);
+    const Changed = clientClassFromSource(change);
 
-    expect(isAnsweredByKnownPgCode(new Changed())).toBe(false);
+    expect(isKnownUnchangedPg(new Changed())).toBe(false);
   });
 });
 
@@ -190,7 +202,7 @@ describe('when the source text of functions', () => {
     vi.resetModules();
     Function.prototype.toString = textOfIt;
     prototype.query = query;
-    const { isAnsweredByKnownPgCode: ask } = await import('../src/known-pg-code');
+    const { isKnownUnchangedPg: ask } = await import('../src/known-pg-code');
     return ask(new pg.Client());
   }
 

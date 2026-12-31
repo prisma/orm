@@ -98,7 +98,7 @@ The policies are scoped to each driver query; caller-owned clients and the globa
 
 Code around `query` may read a row by column name, or change it, for example to mask a value. So the driver may ask for rows as arrays, and take rows out of a result, only when it is certain that no such code is there. If it were wrong about that, a mask would have no effect, and nobody would get an error. Otherwise it does what everybody does with `pg`, which costs more time.
 
-It is certain when each method of `pg` through which a result and its rows go has a source that we have read. [`known-pg-code.ts`](./src/known-pg-code.ts) lists them, with a hash of each source. It isn't certain, and the rows stay as `pg` gives them, when
+It is certain when we have read the source of every method of `pg` that handles a statement and its result: those of `Client` that send a statement and get its answer, and all of `Query` and `Result`. [`known-pg-code.ts`](./src/known-pg-code.ts) lists them, with a hash of each source. It isn't certain, and the rows stay as `pg` gives them, when
 
 - code wraps `query`, wherever it does so, as tracing tools do;
 - a tool rewrote `pg` while it was loaded, as New Relic and Sentry do, or an application patched it;

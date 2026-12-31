@@ -40,7 +40,7 @@ import {
   TAKE_ANOTHER_CONNECTION,
 } from './driver-error';
 import { closeHalfReadQueries, HalfReadQuery, isTransactionClosedError } from './half-read-queries';
-import { isAnsweredByKnownPgCode } from './known-pg-code';
+import { isKnownUnchangedPg } from './known-pg-code';
 import { livenessCheckLimits, type PoolLastUse, poolLastUse } from './liveness-check';
 import { NamedCursor } from './named-cursor';
 import {
@@ -483,7 +483,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       const releaseLock = await acquireClientQueryLock(client);
       try {
         assertClientUsable(client);
-        const onlyDriverSeesResult = isAnsweredByKnownPgCode(client);
+        const onlyDriverSeesResult = isKnownUnchangedPg(client);
         const result = await client.query({
           name,
           text: request.sql,
@@ -619,7 +619,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       const releaseLock = await acquireClientQueryLock(client);
       try {
         assertClientUsable(client);
-        const onlyDriverSeesResult = isAnsweredByKnownPgCode(client);
+        const onlyDriverSeesResult = isKnownUnchangedPg(client);
         const result = await client
           .query(text, request.params === undefined ? undefined : [...request.params])
           .catch(rethrowStatementError(client));
@@ -786,7 +786,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     const releaseLock = await acquireClientQueryLock(client);
     try {
       assertClientUsable(client);
-      const onlyDriverSeesResult = isAnsweredByKnownPgCode(client);
+      const onlyDriverSeesResult = isKnownUnchangedPg(client);
       // Ask for arrays only if nobody but the driver sees the result: a client that isn't pg's may not support `rowMode`, and other code may read rows by column name. Don't ask for them in binary mode either, because pg then converts binary values to strings, while in rows as objects it leaves them as Buffers, as `query()` gives them.
       if (preferredRowMode === 'array' && onlyDriverSeesResult && !readsBinary(client)) {
         config.rowMode = 'array';

@@ -9,32 +9,53 @@ const contract = contractFromJson<Contract>(fixtureContractJson);
 
 /** What pg makes of a statement that it is asked to send. */
 interface Sent {
-  readonly text: string;
   /** Set on every statement whose rows are read, and not on one that only reports a count. */
   readonly types?: unknown;
   readonly _rowMode?: string;
-  readonly callback: (error: null, result: unknown) => void;
+}
+
+/** The parts of pg's client that aren't in its types. */
+interface ClientInside {
+  connection: object;
+  readyForQuery: boolean;
+  _getActiveQuery(): Sent;
+  _handleRowDescription(message: object): void;
+  _handleDataRow(message: object): void;
+  _handleCommandComplete(message: object): void;
+  _handleReadyForQuery(message: object): void;
 }
 
 function setup() {
   const sent: Sent[] = [];
   const row = { id: '1', title: 'Hello', user_id: '1', views: '0', comments: '[]' };
-  const answer = ({ text, types, _rowMode }: Sent) => {
-    if (types === undefined) return { command: text, rows: [], fields: [] };
-    const fields = Object.keys(row).map((name) => ({ name }));
-    const rows = [_rowMode === 'array' ? Object.values(row) : row];
-    return { command: 'SELECT', rowCount: 1, fields, rows };
-  };
-  // The client keeps the `query` of pg, because the driver asks for rows as arrays only then. Instead of sending the queued statements to a server, `_pulseQueryQueue` answers them here.
-  const client = Object.assign(new pg.Client(), {
-    release() {},
-    _pulseQueryQueue(this: { _queryQueue: Sent[] }) {
-      for (const statement of this._queryQueue.splice(0)) {
-        sent.push(statement);
-        queueMicrotask(() => statement.callback(null, answer(statement)));
+  const client = Object.assign(new pg.Client(), { release() {} });
+  const inside = client as unknown as ClientInside;
+  const answer = () => {
+    const statement = inside._getActiveQuery();
+    sent.push(statement);
+    queueMicrotask(() => {
+      if (statement.types !== undefined) {
+        const fields = Object.keys(row).map((name) => ({ name, dataTypeID: 25, format: 'text' }));
+        inside._handleRowDescription({ fields });
+        inside._handleDataRow({ fields: Object.values(row) });
       }
-    },
-  });
+      inside._handleCommandComplete({ text: 'SELECT 1' });
+      inside._handleReadyForQuery({ status: 'I' });
+    });
+  };
+  // All of the client is pg's own, because the driver asks for rows as arrays only then. What is replaced is the connection under it, which answers here instead of a server.
+  inside.connection = {
+    stream: {},
+    parsedStatements: {},
+    submittedNamedStatements: {},
+    parse() {},
+    bind() {},
+    describe() {},
+    execute() {},
+    sync: answer,
+    query: answer,
+  };
+  inside.readyForQuery = true;
   const pool = Object.assign(new pg.Pool(), { connect: async () => client });
   return { sent, db: postgres({ contract, pg: pool, verifyContractSignature: false }) };
 }

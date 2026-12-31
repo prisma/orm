@@ -3,13 +3,13 @@ import type { Codec, CodecTrait, SqlCodecCallContext } from './codec-types';
 
 type Direction = 'fromWire' | 'toWire';
 
-/** The prototype of the class whose direct method each derived `fromWire` and `toWire` runs. */
-const classOfDerived = new WeakMap<object, SyncCodecImpl>();
+/** For each `fromWire` and `toWire` that `deriveMethods` made, the prototype whose `fromWireSync` or `toWireSync` it calls. */
+const prototypeByDerivedMethod = new WeakMap<object, SyncCodecImpl>();
 
-/** Whether nobody wrote the asynchronous method that `codec` has in this direction. */
-function isDerived(codec: SyncCodecImpl, direction: Direction): boolean {
+/** Whether the `fromWire` or `toWire` of `codec` is a derived one, and not one that somebody wrote in a subclass. */
+function hasDerivedMethod(codec: SyncCodecImpl, direction: Direction): boolean {
   const method = codec[direction];
-  return method === SyncCodecImpl.prototype[direction] || classOfDerived.has(method);
+  return method === SyncCodecImpl.prototype[direction] || prototypeByDerivedMethod.has(method);
 }
 
 /**
@@ -17,8 +17,9 @@ function isDerived(codec: SyncCodecImpl, direction: Direction): boolean {
  */
 function deriveMethods(prototype: SyncCodecImpl): void {
   const define = (direction: Direction, derived: (...args: never[]) => Promise<unknown>) => {
-    if (!Object.hasOwn(prototype, `${direction}Sync`) || !isDerived(prototype, direction)) return;
-    classOfDerived.set(derived, prototype);
+    if (!Object.hasOwn(prototype, `${direction}Sync`) || !hasDerivedMethod(prototype, direction))
+      return;
+    prototypeByDerivedMethod.set(derived, prototype);
     Object.defineProperty(prototype, direction, {
       value: derived,
       writable: true,
@@ -40,13 +41,13 @@ function deriveMethods(prototype: SyncCodecImpl): void {
   );
 }
 
-const preparedClasses = new WeakSet<object>();
+const prototypesWithDerivedMethods = new WeakSet<object>();
 
-/** Derives the methods of a class and of those that it extends, from the top down, because a class inherits a method that somebody wrote above it. */
-function prepareClass(prototype: SyncCodecImpl): void {
-  if (preparedClasses.has(prototype) || prototype === SyncCodecImpl.prototype) return;
-  preparedClasses.add(prototype);
-  prepareClass(Object.getPrototypeOf(prototype));
+/** Derives the methods of a class and of those that it extends, parents first: `deriveMethods` has to see whether the class inherits a derived method, which it replaces, or one that somebody wrote, which it keeps. */
+function deriveMethodsOfClassAndParents(prototype: SyncCodecImpl): void {
+  if (prototypesWithDerivedMethods.has(prototype) || prototype === SyncCodecImpl.prototype) return;
+  prototypesWithDerivedMethods.add(prototype);
+  deriveMethodsOfClassAndParents(Object.getPrototypeOf(prototype));
   deriveMethods(prototype);
 }
 
@@ -68,12 +69,12 @@ export abstract class SyncCodecImpl<
 > extends CodecImpl<Id, TTraits, TWire, TInput> {
   constructor(...args: ConstructorParameters<typeof CodecImpl>) {
     super(...args);
-    prepareClass(new.target.prototype);
+    deriveMethodsOfClassAndParents(new.target.prototype);
   }
 
   /** Derives the methods of a class now, and not when its first codec is made. For a class that a package exports, whose methods somebody may take from the prototype before there is a codec. */
-  protected static prepare(codecClass: { readonly prototype: SyncCodecImpl }): void {
-    prepareClass(codecClass.prototype);
+  protected static deriveAsyncMethods(codecClass: { readonly prototype: SyncCodecImpl }): void {
+    deriveMethodsOfClassAndParents(codecClass.prototype);
   }
 
   /** Reads a value the database driver returns into the application value. */
@@ -96,7 +97,7 @@ export function readsDirectly(codec: Codec): codec is SyncCodecImpl {
   const { fromWire } = codec;
   return (
     fromWire === SyncCodecImpl.prototype.fromWire ||
-    classOfDerived.get(fromWire)?.fromWireSync === codec.fromWireSync
+    prototypeByDerivedMethod.get(fromWire)?.fromWireSync === codec.fromWireSync
   );
 }
 
@@ -106,6 +107,6 @@ export function writesDirectly(codec: Codec): codec is SyncCodecImpl {
   const { toWire } = codec;
   return (
     toWire === SyncCodecImpl.prototype.toWire ||
-    classOfDerived.get(toWire)?.toWireSync === codec.toWireSync
+    prototypeByDerivedMethod.get(toWire)?.toWireSync === codec.toWireSync
   );
 }

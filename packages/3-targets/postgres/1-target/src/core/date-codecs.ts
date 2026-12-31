@@ -132,7 +132,7 @@ export class PgTimestamptzDateCodec extends SyncCodecImpl<
   Date
 > {
   static {
-    PgTimestamptzDateCodec.prepare(PgTimestamptzDateCodec);
+    PgTimestamptzDateCodec.deriveAsyncMethods(PgTimestamptzDateCodec);
   }
   toWireSync(value: Date, _ctx: CodecCallContext): string {
     return utcTimestamptzText(validateDate(TIMESTAMPTZ_DATE, value), this.id);
@@ -180,7 +180,7 @@ export class PgTimestampDateCodec extends SyncCodecImpl<
   Date
 > {
   static {
-    PgTimestampDateCodec.prepare(PgTimestampDateCodec);
+    PgTimestampDateCodec.deriveAsyncMethods(PgTimestampDateCodec);
   }
   toWireSync(value: Date, _ctx: CodecCallContext): string {
     return utcTimestampText(validateDate(TIMESTAMP_DATE, value), this.id);
