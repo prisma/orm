@@ -1794,7 +1794,7 @@ A statistics execution completed without returning statement statistics. This in
 
 ### RUNTIME.ITERATOR_CONSUMED
 
-An `AsyncIterableResult`, which `query()` and ORM calls such as `all()` return, was looped over after it had been read, or awaited after a loop. Its rows can be looped over only once. To go through them more than once, await the result or call `toArray()`, and use that array; awaiting it again gives the same array. When a library made a new result from this one, to change each row, read the new one instead; `consumedBy` is then `'mappedResult'`. An `AsyncIterableResult` that is made from the iterator of another one shares its rows, so it doesn't raise this error. To make a new result from one that you have, use `mapRows(result, …)`. Payload: `consumedBy` (`'iterator'`, `'bufferedArray'` or `'mappedResult'`), `suggestion`.
+An `AsyncIterableResult`, which `query()` and ORM calls such as `all()` return, was looped over after it had been read, or awaited after a loop. Its rows can be looped over only once. To go through them more than once, await the result or call `toArray()`, and use that array; awaiting it again gives the same array. When a library made a new result from this one, to change each row, read the new one instead; `consumedBy` is then `'anotherResult'`. To make a new result from one that you have, use `mapRows(result, …)`. Payload: `consumedBy` (`'iterator'`, `'bufferedArray'` or `'anotherResult'`), `suggestion`.
 
 ### RUNTIME.JSON_SCHEMA_VALIDATION_FAILED
 
@@ -1911,7 +1911,7 @@ A raw-SQL tagged template interpolated a JS value whose type cannot be auto-infe
 
 ### RUNTIME.ROWS_INVALID
 
-A function that an extension or an application passed to `new AsyncIterableResult()` gave something that isn't rows. The types refuse all of these, so it happens only in JavaScript, or behind a cast. The message names the case and the right form: a promise of an array (let the promise give `{ rows, close: undefined }`), a promise of an object without `close` (what was opened for the rows would never be closed), an object whose `rows` can't be read, or nothing. The first read of the result rejects with it. If the function gave a `close`, it runs.
+A function that an extension or an application passed to `new AsyncIterableResult()` gave something that isn't rows. The types refuse all of these, so it happens only in JavaScript, or behind a cast. The message says what it gave and names the right form. The cases are a promise of an array (leave out `async` when the function returns the result of a query, and otherwise let the promise give `{ rows: array, close: undefined }`), a promise of an object without `close` (what was opened for the rows would never be closed), an object whose `rows` are or return something else, such as a promise, and any other value, such as `undefined`. The first read of the result rejects with it. If the function gave a `close`, it runs.
 
 ### RUNTIME.SAVEPOINT_OPTIONS_UNSUPPORTED
 

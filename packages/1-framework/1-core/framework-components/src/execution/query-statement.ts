@@ -55,7 +55,7 @@ export interface QueryStatementBody<
   closed?(): void;
 }
 
-/** What {@link queryStatement} reads. */
+/** The rows of one statement, which starts on the first read. {@link queryStatement} makes a result of them. */
 class StatementRows<
   TExec extends ExecutionPlan,
   TMutator extends ParamRefMutator,

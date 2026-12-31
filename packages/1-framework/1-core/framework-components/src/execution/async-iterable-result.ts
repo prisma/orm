@@ -3,7 +3,7 @@ import { blindCast } from '@internal/utils/casts';
 import { FirstReadRows, type GetRows } from './first-read-rows';
 import {
   ArrayRows,
-  CallerRows,
+  CallerIterator,
   IteratorRows,
   iteratorConsumedError,
   MappedRows,
@@ -17,12 +17,12 @@ async function* failWith<Row>(error: unknown): AsyncGenerator<Row, void, unknown
   yield* await Promise.reject<readonly Row[]>(error);
 }
 
-/** Makes a result of rows that only this package can read. */
+/** Makes a result from a `RowsReader`. Internal, because that class isn't exported. */
 export let resultOf: <Row>(rows: RowsReader<Row>) => AsyncIterableResult<Row>;
 
 let takeOwnRows: <Row>(result: AsyncIterableResult<Row>) => RowsReader<Row>;
 
-/** Takes the rows out of `result` and marks it as read. Throws when it was read before. When somebody replaced its `[Symbol.asyncIterator]`, or a class that extends `AsyncIterableResult` has its own, the rows are those that this one gives: it may hide or change values. */
+/** Takes the rows out of `result` and marks it as read. Throws when it was read before. When the result has its own `[Symbol.asyncIterator]`, assigned or from a class that extends `AsyncIterableResult`, the rows are read through that iterator, because it may hide or change values. */
 export function takeRows<Row>(result: AsyncIterableResult<Row>): RowsReader<Row> {
   return result[Symbol.asyncIterator] === AsyncIterableResult.prototype[Symbol.asyncIterator]
     ? takeOwnRows(result)
@@ -39,7 +39,7 @@ function isAsyncIterable<Row>(
   return Symbol.asyncIterator in rows;
 }
 
-/** A result of another copy of this package is a promise, too. So this looks first whether `rows` can be looped over, and reads such a result by its public iterator. */
+/** Callers have to try this before they test for a promise: a result of another loaded copy of this package has a `then`, and awaiting it would read all rows. Such a result is read by its public iterator. */
 function readerOf<Row>(rows: unknown): RowsReader<Row> | undefined {
   if (typeof rows !== 'object' || rows === null) return undefined;
   if (rows instanceof AsyncIterableResult) return takeRows<Row>(rows);
@@ -81,7 +81,7 @@ function readerOf<Row>(rows: unknown): RowsReader<Row> | undefined {
  * - `rows: await session.query(plan)` with a `close`. If the query fails, nobody gets the `close`. Pass a function.
  * - A generator function. Rows that have to be made one by one are the special case: {@link AsyncIterableResult.fromGenerator}.
  *
- * A layer that may refuse rows while they are read returns `{ rows, assertCanRead }`, not in a promise. `assertCanRead` is called before `rows`, when a row arrives, and before a loop asks for the next one. It has to throw when nobody may read on. The reading then ends as when a loop stops there, and rejects with its error.
+ * A fourth form is for a layer that may refuse rows while they are read, for example because a transaction has closed. It returns `{ rows, assertCanRead }` directly, not from an `async` function. `assertCanRead` is called before `rows`, when a row arrives, and before a loop asks for the next one. It has to throw when nobody may read on. The reading then ends as when a loop stops there, and rejects with its error.
  *
  * A class that extends this one and has a generator calls `super(() => AsyncIterableResult.fromGenerator(generator))`.
  */
@@ -91,7 +91,7 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
   private bufferedArrayPromise: Promise<Row[]> | undefined;
 
   static {
-    takeOwnRows = (result) => result.take('mappedResult');
+    takeOwnRows = (result) => result.take('anotherResult');
     resultOf = <Row>(rows: RowsReader<Row>) =>
       new AsyncIterableResult<Row>(
         blindCast<AsyncGenerator<Row, void, unknown>, 'the constructor also takes our own readers'>(
@@ -101,14 +101,14 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
   }
 
   constructor(getRows: GetRows<Row>);
-  /** @deprecated Use {@link AsyncIterableResult.fromGenerator}, or pass a function that gets the rows, which are then handed over at once when somebody awaits the result. */
+  /** @deprecated Use {@link AsyncIterableResult.fromGenerator}, or pass a function that gets the rows, so that `await` takes all of them in one call and not one by one. */
   constructor(generator: AsyncGenerator<Row, void, unknown>);
   constructor(source: GetRows<Row> | AsyncGenerator<Row, void, unknown> | RowsReader<Row>) {
     if (typeof source === 'function') this.rows = new FirstReadRows<Row>(source, readerOf);
     else this.rows = source instanceof RowsReader ? source : new IteratorRows(source);
   }
 
-  /** A result whose rows are made one after the other, for a layer that has to wait for each row and still wants to hand it over at once, for example to decrypt it. Everywhere else, pass a function that gets the rows to the constructor: an awaited result then takes them all at once. */
+  /** A result whose rows are made one after the other, for a layer that has to wait for each row and wants to hand it over as soon as it is ready, for example after decrypting it. Everywhere else, pass a function that gets the rows to the constructor: `await` then takes all of them in one call. */
   static fromGenerator<Row>(
     generator: AsyncGenerator<Row, void, unknown>,
   ): AsyncIterableResult<Row> {
@@ -132,7 +132,7 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
 
   [Symbol.asyncIterator](): AsyncIterator<Row> {
     const rows = this.take('iterator');
-    return rows instanceof IteratorRows ? rows.iterator : new CallerRows(rows);
+    return rows instanceof IteratorRows ? rows.iterator : new CallerIterator(rows);
   }
 
   toArray(): Promise<Row[]> {
