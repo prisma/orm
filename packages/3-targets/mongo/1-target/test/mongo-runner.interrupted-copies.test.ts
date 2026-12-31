@@ -88,7 +88,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
       meta: {
         sourceCollection: 'events',
         countsBeforeCopy: { inTarget: 3, selected: 2 },
-        sourceRemovalsNotRun: [deletion.id],
+        pendingSourceRemovals: [deletion.id],
       },
     },
     {
@@ -99,7 +99,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
       meta: {
         sourceCollection: 'events',
         countsBeforeCopy: { inTarget: 1, selected: 6 },
-        sourceRemovalsNotRun: [deletion.id, sampleDeletion.id],
+        pendingSourceRemovals: [deletion.id, sampleDeletion.id],
       },
     },
     {
@@ -110,7 +110,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
       meta: {
         sourceCollection: 'readings',
         countsBeforeCopy: { inTarget: 0, selected: 4 },
-        sourceRemovalsNotRun: [drop.id],
+        pendingSourceRemovals: [drop.id],
       },
     },
     {
@@ -121,7 +121,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
       meta: {
         sourceCollection: 'events',
         countsBeforeCopy: { inTarget: 3, selected: 0 },
-        sourceRemovalsNotRun: [deletion.id],
+        pendingSourceRemovals: [deletion.id],
       },
     },
   ])('reports what it knows of a move $move', async ({ operations, counted, why, meta }) => {
@@ -182,7 +182,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
     const { code, why, meta } = failureFields(result.assertNotOk());
     expect({ code, why, counts: meta['countsBeforeCopy'] }).toEqual({
       code: 'MIGRATION.COPY_OUTCOME_UNKNOWN',
-      why: `${ADDS_AGAIN} ${KEEPS_RUNNING} The runner has no exact counts from before the copy. ${DELETE_NOT_RUN} ${REFERENCE}`,
+      why: `${ADDS_AGAIN} ${KEEPS_RUNNING} The runner could not count the documents of the two collections exactly before the copy. ${DELETE_NOT_RUN} ${REFERENCE}`,
       counts: undefined,
     });
   });
@@ -454,7 +454,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
     expect(why).toContain(
       `The next run repeats operations ${unionCopy.id} and ${fill.id}, which ran before and have no check. ${STEPS}.`,
     );
-    expect(meta).toMatchObject({ repeatedOperations: [unionCopy.id, fill.id] });
+    expect(meta).toMatchObject({ earlierOperationsWithoutCheck: [unionCopy.id, fill.id] });
   });
 
   it('says that the next run repeats everything when checks are off', async () => {
@@ -469,7 +469,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
     });
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      'With checks turned off, the next run repeats every operation that ran before.',
+      'With checks turned off, as in this run, the next run repeats every operation that ran before.',
     );
   });
 
@@ -489,7 +489,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
     ).rejects.toMatchObject({
       code: 'DRIVER.CONNECTION_FAILED',
       message: 'The connection was lost',
-      why: `The server closed it. Operation ${checkedCopy.id} was interrupted, and its copy may have finished or may still be running. ${STEPS}. Operation ${checkedCopy.id} writes into collection members with an aggregate that ends in $merge. If the copy finished, or still finishes, the next run can write the documents a second time. ${KEEPS_RUNNING} ${REFERENCE}`,
+      why: `The server closed it. Operation ${checkedCopy.id} was interrupted, and its copy may have finished or may still be running. Operation ${checkedCopy.id} writes into collection members with an aggregate that ends in $merge. If the copy finished, or still finishes, the next run can write the documents a second time. ${KEEPS_RUNNING} ${REFERENCE}`,
       meta: { databaseUnchanged: false },
     });
   });

@@ -162,19 +162,22 @@ export function pendingRemovals(
 }
 
 /** A move into a time-series collection whose copy finished, and whose source is not emptied yet. */
-export interface FinishedMove {
+export interface MovePendingRemoval {
   readonly operationId: string;
   readonly copy: UnionCopy;
   readonly counts: CopyCounts | undefined;
   readonly removals: readonly {
     readonly id: string;
-    /** Whether it was the operation that the apply stopped at, so it may have run in part or in full. */
+    /** Whether the apply stopped while it ran, so it may have run in part or in full. */
     readonly started: boolean;
   }[];
 }
 
-/** The moves whose copy finished before the apply stopped, and whose delete or drop did not. */
-export function finishedMoves(progress: Readonly<ApplyProgress>): readonly FinishedMove[] {
+/** `nextStarted` says whether the operation after the finished ones had started when the apply stopped. */
+export function movesPendingRemoval(
+  progress: Readonly<ApplyProgress>,
+  nextStarted: boolean,
+): readonly MovePendingRemoval[] {
   const { operations, finished, copyCounts } = progress;
   return operations.slice(0, finished).flatMap((operation, index) => {
     const copy = unionCopyOf(operation);
@@ -188,9 +191,20 @@ export function finishedMoves(progress: Readonly<ApplyProgress>): readonly Finis
         counts: copyCounts.get(index),
         removals: pending.map((removal) => ({
           id: removal.id,
-          started: removal.index === finished,
+          started: nextStarted && removal.index === finished,
         })),
       },
     ];
+  });
+}
+
+/** Whether the operation at `index` removes from its source what a move before it copied. */
+export function emptiesSourceOfMove(
+  operations: readonly AnyMongoMigrationOperation[],
+  index: number,
+): boolean {
+  return operations.slice(0, index).some((operation, copyIndex) => {
+    const copy = unionCopyOf(operation);
+    return copy !== undefined && removalsOf(operations, copyIndex, copy)?.includes(index);
   });
 }

@@ -60,7 +60,7 @@ const stopsAtCheckedTransform = [...copyAndDelete, [{ _id: 1 }], []];
 
 const STEPS =
   'The steps that come before the next run are in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN';
-const SUMMARY = `Operation ${unionCopy.id} finished copying, but the source is not emptied yet. ${STEPS}`;
+const SUMMARY = `Operation ${unionCopy.id} finished copying, but what empties the source may not have finished. ${STEPS}`;
 const REPEATED = (id: string, source: string, into = 'measurements') =>
   `Operation ${id} finished its copy and has no check, so the next run copies the documents that are still in collection ${source} into collection ${into} again. Just before the copy started, the runner counted 0 documents in collection ${into}, and 0 in collection ${source} that the copy selects.`;
 const DELETION = `Operation ${deletion.id}, which deletes the copied documents from collection events,`;
@@ -80,13 +80,13 @@ describe('MongoMigrationRunner, a stop after a move into a time-series collectio
       meta: {
         operationId: failingUpdate.id,
         databaseUnchanged: false,
-        finishedMoves: [
+        movesPendingRemoval: [
           {
             operationId: unionCopy.id,
             sourceCollection: 'events',
             targetCollection: 'measurements',
             countsBeforeCopy: { inTarget: 0, selected: 0 },
-            sourceRemovalsNotFinished: [deletion.id],
+            pendingSourceRemovals: [deletion.id],
           },
         ],
       },
@@ -106,7 +106,7 @@ describe('MongoMigrationRunner, a stop after a move into a time-series collectio
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
       message: `${SUMMARY}: Operation ${deletion.id} failed: MongoDB error 2 (BadValue): bad value`,
-      why: `${REPEATED(unionCopy.id, 'events')} ${DELETION} may not have finished. ${STEPS}. Documents the delete removed before the error stay removed. Fix what MongoDB names, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. ${STAY}`,
+      why: `${REPEATED(unionCopy.id, 'events')} ${DELETION} may not have finished. ${STEPS}. Documents the delete removed before the error stay removed. ${STAY}`,
     });
   });
 
@@ -193,7 +193,7 @@ describe('MongoMigrationRunner, a stop after a move into a time-series collectio
 
     const { message, why } = failureFields(result.assertNotOk());
     expect(message).toMatch(
-      `Operations ${unionCopy.id} and ${readingsCopy.id} finished copying, but the source is not emptied yet.`,
+      `Operations ${unionCopy.id} and ${readingsCopy.id} finished copying, but what empties the source may not have finished.`,
     );
     expect(why).toContain(
       `${REPEATED(unionCopy.id, 'events')} ${DELETION} may not have finished. ${REPEATED(readingsCopy.id, 'events', 'readings')} Operation ${otherDeletion.id}, which deletes the copied documents from collection events, has not run. ${STEPS}.`,
@@ -398,7 +398,7 @@ describe('MongoMigrationRunner, a stop after a move into a time-series collectio
     const result = await execute(harness, operations);
 
     const { message, meta } = failureFields(result.assertNotOk());
-    expect({ message, moves: meta['finishedMoves'] }).toEqual({
+    expect({ message, moves: meta['movesPendingRemoval'] }).toEqual({
       message: expect.not.stringContaining('COPY_OUTCOME_UNKNOWN'),
       moves: undefined,
     });
@@ -524,7 +524,7 @@ describe('MongoMigrationRunner, a stop after a move into a time-series collectio
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
       message: `${SUMMARY}: The apply stopped after operation ${unionCopy.id} finished: the progress display broke`,
-      why: `${REPEATED(unionCopy.id, 'events')} ${DELETION} may not have finished. ${STEPS}. ${STAY}`,
+      why: `${REPEATED(unionCopy.id, 'events')} ${DELETION} has not run. ${STEPS}. ${STAY}`,
     });
   });
 

@@ -28,8 +28,8 @@ export interface SentCopy {
  * is false while that operation can have changed nothing: none of its commands has run, or the
  * server refused its first one. `recordWriteUnresolved` is true while a write of the space's
  * signature or of the database's policies has been sent and its outcome is not known. `copyCounts` holds,
- * by the index of the operation, the counts read before each copy they are read for. A copy has none
- * when they cannot show whether it finished: a read failed, a count is not exact, or the two
+ * by the index of the operation, the document counts read just before each move into a time-series
+ * collection. A move has none when they could not show whether its copy finished: a read failed, a count is not exact, or the two
  * collections have different collations. The copy runs either way.
  * `sentCopy` is the last copy that the operation after the `finished` ones sent, and `undefined`
  * until it sends one.
