@@ -694,7 +694,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     action === 'dbInit'
       ? `Applied ${applied.value.totalOpsExecuted} operation(s) across ${applied.value.orderedResolutions.length} space(s), database signed`
       : signedWithoutOperations
-        ? `The storage the contract describes changed, but the database needs no operation for it, so none ran and the database was signed with the new contract. ${whatChangedSentence(fromContract, contract)}`
+        ? `The storage the contract describes changed. Prisma compared the schema, not the stored data, and planned no operation for it, so none ran and the database was signed with the new contract. ${whatChangedSentence(fromContract, contract)}`
         : applied.value.totalOpsExecuted === 0
           ? `Database already matches contract across ${applied.value.orderedResolutions.length} space(s), signature updated`
           : `Applied ${applied.value.totalOpsExecuted} operation(s) across ${applied.value.orderedResolutions.length} space(s), signature updated`;

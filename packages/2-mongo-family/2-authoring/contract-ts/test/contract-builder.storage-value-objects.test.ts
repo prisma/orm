@@ -56,12 +56,12 @@ describe('the Mongo builder writes value objects into storage', () => {
         Address: {
           fields: {
             street: {
-              type: { kind: 'scalar', codecId: 'mongo/string@1' },
+              type: { kind: 'scalar', codecId: 'mongo/string@1', dataType: 'mongo/string' },
               nullable: false,
               many: false,
             },
             role: {
-              type: { kind: 'scalar', codecId: 'mongo/string@1' },
+              type: { kind: 'scalar', codecId: 'mongo/string@1', dataType: 'mongo/string' },
               nullable: false,
               many: false,
               valueSet: {
@@ -77,7 +77,7 @@ describe('the Mongo builder writes value objects into storage', () => {
         Geo: {
           fields: {
             lat: {
-              type: { kind: 'scalar', codecId: 'mongo/double@1' },
+              type: { kind: 'scalar', codecId: 'mongo/double@1', dataType: 'mongo/double' },
               nullable: false,
               many: false,
             },

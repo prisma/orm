@@ -319,7 +319,7 @@ describe('executeDbUpdate, database policies', () => {
     });
 
     expect(result.ok ? result.value.summary : result.failure).toBe(
-      'The storage the contract describes changed, but the database needs no operation for it, so none ran and the database was signed with the new contract. No storage entity changed; what changed is storage.namespaces, storage.tables. Policies updated: change: reconcile.',
+      'The storage the contract describes changed. Prisma compared the schema, not the stored data, and planned no operation for it, so none ran and the database was signed with the new contract. No storage entity changed; what changed is storage.namespaces, storage.tables. Policies updated: change: reconcile.',
     );
   });
 

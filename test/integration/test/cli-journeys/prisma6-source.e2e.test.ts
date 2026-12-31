@@ -32,6 +32,7 @@ import {
   runContractEmit,
   runDbInit,
   runDbSign,
+  runDbUpdate,
   runDbVerify,
 } from '../utils/journey-test-helpers';
 
@@ -159,9 +160,16 @@ withTempDir(({ createTempDir }) => {
       expect(existsSync(join(ctx.testDir, 'contract.d.ts'))).toBe(true);
       const contract = JSON.parse(readFileSync(contractJsonPath, 'utf-8')) as EmittedContract;
       const collections = contract.storage.namespaces['unbound']?.entries.collection;
+      const scalar = (codecId: string, dataType: string) =>
+        expect.objectContaining({ type: { kind: 'scalar', codecId, dataType } });
       expect(collections).toEqual({
         User: {
           kind: 'mongo-collection',
+          documentShapes: [
+            {
+              fields: expect.objectContaining({ email: scalar('mongo/string@1', 'mongo/string') }),
+            },
+          ],
           indexes: [
             {
               kind: 'mongo-index',
@@ -178,6 +186,16 @@ withTempDir(({ createTempDir }) => {
         },
         Post: {
           kind: 'mongo-collection',
+          documentShapes: [
+            {
+              fields: expect.objectContaining({
+                _id: scalar('mongo/objectId@1', 'mongo/objectid'),
+                views: scalar('mongo/int64@1', 'mongo/int64'),
+                likes: scalar('mongo/int64Number@1', 'mongo/int64'),
+                rank: scalar('mongo/int32@1', 'mongo/int32'),
+              }),
+            },
+          ],
           indexes: [
             expect.objectContaining({
               name: 'Post_authorId_idx',
@@ -259,6 +277,54 @@ withTempDir(({ createTempDir }) => {
         outcome: 'schema-drift',
         spaces: [{ spaceId: 'app', issues: [{ path: ['User', 'index:User_email_idx'] }] }],
       });
+    });
+
+    it('db verify fails after a field got another stored name with @map', async () => {
+      const ctx = await emitAndSign();
+      const schemaPath = join(ctx.testDir, 'schema.prisma');
+      const schema = readFileSync(schemaPath, 'utf-8');
+      const renamed = schema.replace(/^(\s*title\s.*)$/m, '$1 @map("t")');
+      expect(renamed).not.toBe(schema);
+      writeFileSync(schemaPath, renamed, 'utf-8');
+      const emit = await runContractEmit(ctx, ['--json']);
+      expect(emit.exitCode, `contract emit\n${output(emit)}`).toBe(0);
+
+      const verify = await runDbVerify(ctx, ['--json']);
+      expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(4);
+      expect(engineDiagnosticCodes(verify)).toEqual(['CONTRACT.SIGNATURE_MISMATCH']);
+      expect(verify.presented?.diagnostics[0]?.nextActions?.map(({ label }) => label)).toEqual([
+        expect.stringMatching(/db migrate.* migration plan/),
+        expect.stringMatching(/only with .*db init.* so far.* db update/),
+        expect.stringContaining('deploy the application with the newer contract'),
+        expect.stringMatching(
+          /only signed this database .*handing it over.* fits contract\.json, .*db sign/,
+        ),
+      ]);
+    });
+
+    it('leaves the values of a field in the documents when the schema marks it @ignore', async () => {
+      const ctx = await emitAndSign();
+      const posts = client.db(dbName).collection('Post');
+      const { insertedId } = await posts.insertOne({ title: 'Hello', views: 7n });
+      const schemaPath = join(ctx.testDir, 'schema.prisma');
+      const schema = readFileSync(schemaPath, 'utf-8');
+      const ignored = schema.replace(/^(\s*views\s.*)$/m, '$1 @ignore');
+      expect(ignored).not.toBe(schema);
+      writeFileSync(
+        schemaPath,
+        ignored.replace(/^(\s*)(title\s.*)$/m, '$1$2\n$1note String?'),
+        'utf-8',
+      );
+      const emit = await runContractEmit(ctx, ['--json']);
+      expect(emit.exitCode, `contract emit\n${output(emit)}`).toBe(0);
+
+      const update = await runDbUpdate(ctx, ['--json']);
+      expect(update.exitCode, `db update\n${output(update)}`).toBe(0);
+      expect(update.presented?.data).toMatchObject({ operations: [] });
+      expect(await posts.findOne({ _id: insertedId })).toMatchObject({ title: 'Hello', views: 7 });
+
+      const verify = await runDbVerify(ctx, ['--json']);
+      expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);
     });
 
     it('db init against an empty database creates each index under its Prisma 6 name', async () => {

@@ -898,10 +898,10 @@ Each space has `spaceId`, `outcome` and `contract`. `outcome` is `created` (the 
 
 **Relationship to Other Commands:**
 - **`db verify`**: checks that the signature exists and matches the contract, then runs schema verification by default. `db sign` writes the signature that `db verify` checks.
-- **`migrate`**: refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` when the signature names a hash the migration history does not contain, for example after an upgrade that changed every contract's storage hash. `db sign` brings the signature back in step when the database already satisfies the contract.
+- **`migrate`**: refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` when the signature names a hash the migration history does not contain, for example after an upgrade that changed every contract's storage hash. `db sign` brings the signature back in step when the database already satisfies the contract. On MongoDB it doesn't look at the documents, so check them before you sign another contract: [`CONTRACT.SIGNATURE_MISMATCH`](../../../../docs/reference/error-reference.md#contractsignature_mismatch) has the steps.
 
 **Idempotency:**
-Running `db sign` again changes nothing: every signature already holds its contract's hashes and each ref already points at it. It is safe to run in CI and deployment pipelines.
+Running `db sign` again changes nothing: every signature already holds its contract's hashes and each ref already points at it. It is safe to run in CI and deployment pipelines, on MongoDB only once the documents have been checked against a new contract.
 
 **Family Requirements:**
 The family instance implements `schemaVerify()` and `signSpaces()`:

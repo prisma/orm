@@ -103,6 +103,64 @@
         "entries": {
           "collection": {
             "people": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid",
+                        "kind": "scalar"
+                      }
+                    },
+                    "email": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string",
+                        "kind": "scalar"
+                      }
+                    },
+                    "name": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                },
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid",
+                        "kind": "scalar"
+                      }
+                    },
+                    "email": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string",
+                        "kind": "scalar"
+                      }
+                    },
+                    "name": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "indexes": [
                 {
                   "keys": [
@@ -176,7 +234,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "c6310c0198a45760d896bc626d3606e8be336fd72b9484698700d621a0c861fd"
+    "storageHash": "db254333e0010f1e10372f9b5d0e971e2d41763879f09a679cb15ee7777d181d"
   },
   "requiredCapabilities": [],
   "extensions": {},

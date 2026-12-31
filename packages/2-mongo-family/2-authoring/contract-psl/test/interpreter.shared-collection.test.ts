@@ -36,6 +36,7 @@ describe('a PSL MongoDB collection that stores two models', () => {
     ).toEqual({
       users: {
         kind: 'mongo-collection',
+        documentShapes: expect.any(Array),
         validator: {
           kind: 'mongo-validator',
           validationLevel: 'strict',

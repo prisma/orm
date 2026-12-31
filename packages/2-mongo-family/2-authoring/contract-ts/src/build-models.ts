@@ -14,7 +14,7 @@ import {
   type MongoModelStorage,
   unsupportedStoredNameReason,
 } from '@internal/mongo-contract';
-import { isUnusableAsKey } from '@internal/mongo-contract/stored-names';
+import { isUnusableAsKey, type UnmappedStoredFields } from '@internal/mongo-contract/stored-names';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { ifDefined } from '@internal/utils/defined';
 import {
@@ -30,6 +30,7 @@ import type {
   ModelNode,
   ReferenceRelationNode,
   RelationNode,
+  UnmappedFieldNode,
   ValueObjectNode,
 } from './contract-definition';
 import { defineOwn } from './own-keys';
@@ -97,6 +98,58 @@ function buildValueObjectMembers(
         ),
       },
     ]),
+  );
+}
+
+/** The unmapped fields of `model`, without those whose stored name the model maps. */
+export function unmappedFieldsOf(model: ModelNode): readonly UnmappedFieldNode[] {
+  const embedStoredNames = embedStoredNamesOf(model);
+  const embedded = (model.relations ?? [])
+    .filter(({ on }) => on === undefined)
+    .map(({ relationName }) => embedStoredNames.get(relationName));
+  const mapped = new Set([...model.fields.map(storedNameOf), ...embedded]);
+  return (model.unmappedFields ?? []).filter(({ storedName }) => !mapped.has(storedName));
+}
+
+/** The stored fields that no field of their model maps, refused unless the model is the one root model of its collection, has no variants, and the collections get no validators. */
+export function buildUnmappedFields(input: {
+  readonly models: readonly ModelNode[];
+  readonly writesCollectionValidators: boolean;
+  readonly namespaceId: string;
+  readonly refusals: BuildRefusal[];
+}): UnmappedStoredFields {
+  const { models, writesCollectionValidators, namespaceId, refusals } = input;
+  return Object.fromEntries(
+    models.map((model) => {
+      const { modelName, collection, base, owner } = model;
+      const unmappedFields = unmappedFieldsOf(model);
+      const hasVariants =
+        model.discriminator !== undefined ||
+        models.some((other) => other.base?.model === modelName);
+      const otherRoot = models.find(
+        (other) => other !== model && other.base === undefined && other.collection === collection,
+      );
+      for (const { storedName } of unmappedFields) {
+        const key = modelFieldKey(modelName, storedName);
+        if (base !== undefined || owner !== undefined || collection === undefined) {
+          refusals.push({ kind: 'unmappedFieldUnsupported', key, problem: 'notRootModel' });
+        } else if (otherRoot !== undefined) {
+          const otherModel = otherRoot.modelName;
+          refusals.push({ kind: 'unmappedFieldInSharedCollection', key, collection, otherModel });
+        } else if (hasVariants) {
+          refusals.push({ kind: 'unmappedFieldUnsupported', key, problem: 'hasVariants' });
+        } else if (writesCollectionValidators) {
+          refusals.push({ kind: 'unmappedFieldUnsupported', key, problem: 'writesValidators' });
+        }
+      }
+      return [
+        modelName,
+        buildFields(
+          unmappedFields.map(({ storedName, ...field }) => ({ ...field, fieldName: storedName })),
+          namespaceId,
+        ),
+      ] as const;
+    }),
   );
 }
 

@@ -87,7 +87,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "8c37047c96568cc6227534c0eac9d818377f9975e9f0d5c42451181fb59d64c7",
+    "storageHash": "5a312b6908f726910d6646442418e7f3856c9201ebb732757ce1382d887ffe88",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -95,7 +95,58 @@
         "entries": {
           "collection": {
             "Place": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      },
+                      "nullable": false
+                    },
+                    "location": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/bson@1",
+                        "dataType": "mongo/bson"
+                      },
+                      "nullable": false
+                    },
+                    "legacy_price": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/bson@1",
+                        "dataType": "mongo/bson"
+                      },
+                      "nullable": true
+                    },
+                    "parts": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/bson@1",
+                        "dataType": "mongo/bson"
+                      },
+                      "nullable": false,
+                      "many": {
+                        "elementNullable": false
+                      }
+                    },
+                    "reading": {
+                      "type": {
+                        "kind": "valueObject",
+                        "plane": "storage",
+                        "namespaceId": "unbound",
+                        "entityKind": "valueObject",
+                        "entityName": "Reading"
+                      },
+                      "nullable": true
+                    }
+                  }
+                }
+              ]
             }
           },
           "valueObject": {
@@ -104,7 +155,8 @@
                 "raw": {
                   "type": {
                     "kind": "scalar",
-                    "codecId": "mongo/bson@1"
+                    "codecId": "mongo/bson@1",
+                    "dataType": "mongo/bson"
                   },
                   "nullable": false,
                   "many": false
@@ -112,7 +164,8 @@
                 "spare": {
                   "type": {
                     "kind": "scalar",
-                    "codecId": "mongo/bson@1"
+                    "codecId": "mongo/bson@1",
+                    "dataType": "mongo/bson"
                   },
                   "nullable": true,
                   "many": false
@@ -120,7 +173,8 @@
                 "history": {
                   "type": {
                     "kind": "scalar",
-                    "codecId": "mongo/bson@1"
+                    "codecId": "mongo/bson@1",
+                    "dataType": "mongo/bson"
                   },
                   "nullable": false,
                   "many": {

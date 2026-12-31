@@ -83,7 +83,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "876126ae1fdc90c35f97b3b5df757d3e020db32d03d431259a01f88cdfa302d9",
+    "storageHash": "35b4b86672415133a3cc4bdfb2ad4a094aff433866ff2e28b72298a7af8651fe",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -91,7 +91,54 @@
         "entries": {
           "collection": {
             "Post": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      },
+                      "nullable": false
+                    },
+                    "address": {
+                      "type": {
+                        "kind": "valueObject",
+                        "plane": "storage",
+                        "namespaceId": "unbound",
+                        "entityKind": "valueObject",
+                        "entityName": "Address"
+                      },
+                      "nullable": false
+                    },
+                    "history": {
+                      "type": {
+                        "kind": "valueObject",
+                        "plane": "storage",
+                        "namespaceId": "unbound",
+                        "entityKind": "valueObject",
+                        "entityName": "Address"
+                      },
+                      "nullable": false,
+                      "many": {
+                        "elementNullable": false
+                      }
+                    },
+                    "backup": {
+                      "type": {
+                        "kind": "valueObject",
+                        "plane": "storage",
+                        "namespaceId": "unbound",
+                        "entityKind": "valueObject",
+                        "entityName": "Address"
+                      },
+                      "nullable": true
+                    }
+                  }
+                }
+              ]
             }
           },
           "valueObject": {
@@ -100,7 +147,8 @@
                 "street": {
                   "type": {
                     "kind": "scalar",
-                    "codecId": "mongo/string@1"
+                    "codecId": "mongo/string@1",
+                    "dataType": "mongo/string"
                   },
                   "nullable": false,
                   "many": false
@@ -108,7 +156,8 @@
                 "zip": {
                   "type": {
                     "kind": "scalar",
-                    "codecId": "mongo/string@1"
+                    "codecId": "mongo/string@1",
+                    "dataType": "mongo/string"
                   },
                   "nullable": true,
                   "many": false
@@ -116,7 +165,8 @@
                 "ownerId": {
                   "type": {
                     "kind": "scalar",
-                    "codecId": "mongo/objectId@1"
+                    "codecId": "mongo/objectId@1",
+                    "dataType": "mongo/objectid"
                   },
                   "nullable": false,
                   "many": false
@@ -139,7 +189,8 @@
                 "lat": {
                   "type": {
                     "kind": "scalar",
-                    "codecId": "mongo/double@1"
+                    "codecId": "mongo/double@1",
+                    "dataType": "mongo/double"
                   },
                   "nullable": false,
                   "many": false
@@ -147,7 +198,8 @@
                 "lng": {
                   "type": {
                     "kind": "scalar",
-                    "codecId": "mongo/double@1"
+                    "codecId": "mongo/double@1",
+                    "dataType": "mongo/double"
                   },
                   "nullable": false,
                   "many": false

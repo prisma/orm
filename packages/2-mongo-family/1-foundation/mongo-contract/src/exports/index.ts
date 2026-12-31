@@ -6,6 +6,14 @@ export {
   collectionControlPoliciesOf,
   collectionControlPolicyOf,
 } from '../collection-control-policies';
+export type {
+  MongoDocumentField,
+  MongoDocumentFields,
+  MongoDocumentShape,
+  MongoDocumentVariant,
+  MongoEmbeddedDocumentType,
+} from '../collection-document-shapes';
+export { collectionDocumentShapesOf } from '../collection-document-shapes';
 export { collectionRootModelsOf } from '../collection-root-models';
 export type {
   FieldOwner,
@@ -149,6 +157,13 @@ export {
   unsupportedStoredNameReason,
   valueObjectStoredNamesOf,
 } from '../stored-names';
+export type {
+  DataTypeOfCodec,
+  MongoStoredFieldType,
+  MongoStoredScalarType,
+  MongoStoredValueObjectField,
+} from '../stored-types';
+export { storedValueObjectsOf } from '../stored-types';
 export { validateMongoStorage } from '../validate-storage';
 export {
   validatorEnumMemberRefusalOf,

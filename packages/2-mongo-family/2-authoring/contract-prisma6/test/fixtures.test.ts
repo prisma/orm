@@ -104,7 +104,7 @@ function compareOrWrite(path: string, actual: unknown): void {
 }
 
 const cases = readdirSync(fixturesDir, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
+  .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
   .map((entry) => entry.name)
   .sort();
 

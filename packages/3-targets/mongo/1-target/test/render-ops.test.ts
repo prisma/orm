@@ -63,7 +63,7 @@ function makeContract(collections: Record<string, MongoCollectionData>): MongoCo
     extensions: {},
     meta: {},
     roots: {},
-    models: {},
+    domain: { namespaces: {} },
     storage: {
       storageHash: 'test-storage',
       namespaces: {

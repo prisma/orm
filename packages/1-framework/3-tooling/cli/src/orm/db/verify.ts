@@ -137,10 +137,11 @@ function commandLine(mode: DbVerifyMode, strict: boolean): string {
 /** The signature verdict as a finding, keeping the code the commander raised. */
 function signatureFindingDiagnostic(
   result: VerifyDatabaseResult,
+  contractPath: string,
   invocation: CliInvocation,
 ): Diagnostic {
   const { ok: _ok, ...diagnostic } = normalizeError(
-    signatureFindingError(result, invocation),
+    signatureFindingError(result, contractPath, invocation),
   ).toEnvelope();
   return diagnostic;
 }
@@ -155,7 +156,11 @@ function signatureDriftDiagnostic(drift: unknown): Diagnostic {
   return diagnostic;
 }
 
-function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvocation) {
+function signatureFindingError(
+  result: VerifyDatabaseResult,
+  contractPath: string,
+  invocation: CliInvocation,
+) {
   if (result.code === VERIFY_CODE_SIGNATURE_MISSING) {
     return errorSignatureMissing();
   }
@@ -167,6 +172,7 @@ function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvo
           expected: result.contract.storageHash,
           ...ifDefined('actual', result.signature?.storageHash),
         },
+        contractPath,
         invocation,
       );
     }
@@ -203,12 +209,14 @@ function errorStorageHashMismatch(
     readonly expected: string;
     readonly actual?: string;
   },
+  contractPath: string,
   invocation: CliInvocation,
 ): ActionableCliError {
   const choices = [
-    `If migrations on disk lead from the database's contract to this one and the database's change policy permits migrate, apply them with \`${cliCommand(invocation, 'db migrate')}\`; \`${cliCommand(invocation, 'migration status')}\` shows whether they do.`,
-    `If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with \`${cliCommand(invocation, 'db update')}\`.`,
+    `If migrations of Prisma 8 lead from the database's contract to this one and the database's change policy permits migrate, apply them with \`${cliCommand(invocation, 'db migrate')}\`. If the project uses migrations, or you are handing this database over to Prisma 8 now, and none leads to this contract yet, plan one first with \`${cliCommand(invocation, 'migration plan')}\`.`,
+    `If this project has changed this database only with \`${cliCommand(invocation, 'db init')}\` or \`${cliCommand(invocation, 'db update')}\` so far, nothing else changes it, this contract is the one the database should be at, and the database's change policy permits reconcile, change the database to it with \`${cliCommand(invocation, 'db update')}\`. It can drop what this contract doesn't name.`,
     'If this contract is older than the one the database is signed with, deploy the application with the newer contract instead of changing the database.',
+    `If Prisma 8 has only signed this database so far, or an earlier Prisma version or another program still changes it, never change it with Prisma 8, also when another error advises that, unless you are handing it over to Prisma 8 now. If another program changes it, let that program make its change first. Check that the stored data fits ${contractPath}, and only then record this contract with \`${cliCommand(invocation, 'db sign')}\`. The error reference has the steps.`,
   ];
   return new ActionableCliError(
     'CONTRACT.SIGNATURE_MISMATCH',
@@ -731,7 +739,9 @@ export function createDbVerifyCommand(
               {
                 data: output,
                 exitCode: FINDINGS_EXIT_CODE,
-                diagnostics: [signatureFindingDiagnostic(verified, invocation)],
+                diagnostics: [
+                  signatureFindingDiagnostic(verified, emitted.value.displayPath, invocation),
+                ],
               },
               verifyPresentations({
                 invocation: cliInvocation(ctx, args.flags.db),

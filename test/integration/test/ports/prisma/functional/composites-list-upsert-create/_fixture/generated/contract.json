@@ -69,6 +69,41 @@
         "entries": {
           "collection": {
             "comment_required_list": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid",
+                        "kind": "scalar"
+                      }
+                    },
+                    "contents": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": false,
+                      "type": {
+                        "entityKind": "valueObject",
+                        "entityName": "CommentContent",
+                        "kind": "valueObject",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "country": {
+                      "nullable": true,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -138,6 +173,7 @@
                   "nullable": false,
                   "type": {
                     "codecId": "mongo/string@1",
+                    "dataType": "mongo/string",
                     "kind": "scalar"
                   }
                 },
@@ -162,6 +198,7 @@
                   "nullable": false,
                   "type": {
                     "codecId": "mongo/string@1",
+                    "dataType": "mongo/string",
                     "kind": "scalar"
                   }
                 },
@@ -169,6 +206,7 @@
                   "nullable": false,
                   "type": {
                     "codecId": "mongo/bool@1",
+                    "dataType": "mongo/bool",
                     "kind": "scalar"
                   }
                 }
@@ -180,7 +218,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "ad867f2130445ce83501773c0fc9c989b435ac798ba63fac58706a9f78ad6e07"
+    "storageHash": "ed81714b5699ea93cfdd701e32c22541d5ac595d26a3dd663870d083769bb27b"
   },
   "requiredCapabilities": [],
   "extensions": {},

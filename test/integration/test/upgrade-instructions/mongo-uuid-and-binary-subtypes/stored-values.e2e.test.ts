@@ -73,7 +73,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
 }, () => {
   const project = projectsOnOneServer();
 
-  it('every value is a UUID: the field becomes Uuid, with nothing to migrate', async () => {
+  it('every value is a UUID: the field becomes Uuid, by a migration without operations', async () => {
     const { migrateTo, verify, connect, run, dbName, mongoDb } = project();
     await migrateTo(contractOf('Bytes'));
     await mongoDb.collection('users').insertOne({ name: 'Ada', deviceId: new UUID(ada) });
@@ -83,7 +83,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
       '  1 × binary data of subtype 4 (UUID)',
     ]);
 
-    expect(await migrateTo(contractOf('Uuid'))).toContain('No changes detected');
+    expect(await migrateTo(contractOf('Uuid'))).toContain('Planned 0 operation(s)');
 
     await verify();
     expect((await connect().orm.users.where({ deviceId: ada }).first())?.['deviceId']).toBe(ada);
@@ -131,7 +131,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
     expect(run('count users deviceId')).toContain('  1 × binary data of subtype 0, 16 bytes');
   });
 
-  it('subtypes 0 and 4 in a field: the rewrite, then Uuid, with nothing to migrate', async () => {
+  it('subtypes 0 and 4 in a field: the rewrite, then Uuid, by a migration without operations', async () => {
     const { migrateTo, verify, connect, run, dbName, mongoDb } = project();
     const users = mongoDb.collection('users');
     await migrateTo(contractOf('Bytes'));
@@ -155,7 +155,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
     expect(await users.countDocuments({ deviceId: NOT_A_UUID })).toBe(0);
     expect(run('count users deviceId').slice(2)).toEqual(['  3 × binary data of subtype 4 (UUID)']);
 
-    expect(await migrateTo(contractOf('Uuid'))).toContain('No changes detected');
+    expect(await migrateTo(contractOf('Uuid'))).toContain('Planned 0 operation(s)');
     await verify();
     const rows = await connect().orm.users.where({ deviceId: ada }).all();
     expect(rows.map(({ name }) => name)).toEqual(['four', 'zero']);
@@ -232,7 +232,7 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
     expect(run('count users _id').at(-1)).toBe('  2 × binary data of subtype 4 (UUID)');
     expect(run('count sessions userId').at(-1)).toBe('  2 × binary data of subtype 4 (UUID)');
 
-    expect(await migrateTo(contractWithIds('Uuid'))).toContain('No changes detected');
+    expect(await migrateTo(contractWithIds('Uuid'))).toContain('Planned 0 operation(s)');
     await verify();
     expect(await connect().orm.users.include('sessions').orderBy({ id: 1 }).all()).toEqual([
       { id: ada, email: 'ada@example.com', sessions: [{ id: expect.any(String), userId: ada }] },

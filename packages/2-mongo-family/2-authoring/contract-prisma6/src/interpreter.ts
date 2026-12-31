@@ -35,6 +35,7 @@ import {
   type IndexNode,
   type ModelNode,
   type RelationNode,
+  type UnmappedFieldNode,
   type ValueObjectNode,
 } from '@internal/mongo-contract-ts/contract-builder';
 import {
@@ -140,6 +141,8 @@ interface ModelBuild {
   /** Prisma 6 field name to stored name, for every field that is not a relation field. */
   readonly storedNames: Map<string, string>;
   readonly ignoredFields: Set<string>;
+  /** Each `@ignore` field that documents store, by its name. The contract's model leaves it out. */
+  readonly unmappedFields: Map<string, UnmappedFieldNode>;
   readonly rejectedFields: Set<string>;
   readonly fields: Map<string, ContractField>;
   readonly relations: Map<string, ContractReferenceRelation>;
@@ -458,6 +461,7 @@ export function interpretPrisma6Documents(
   const collections = new Map<string, Site>();
   const sites: Prisma6Sites = {
     fields: new Map(),
+    ignoredFields: new Map(),
     indexes: new Map(),
     enums: enumSites,
     declarations,
@@ -490,6 +494,11 @@ export function interpretPrisma6Documents(
         storedName: build.storedNames.get(fieldName) ?? fieldName,
       });
     }
+    for (const [fieldName, { storedName }] of build.unmappedFields) {
+      const span = build.located.symbol.fields[fieldName]?.span;
+      if (span === undefined) continue;
+      sites.ignoredFields.set(fieldSiteKey(modelName, storedName), { sourceId, span, fieldName });
+    }
     modelNodes.push({
       modelName,
       collection: build.collection,
@@ -498,6 +507,7 @@ export function interpretPrisma6Documents(
         ...storedNameOf(fieldName, build.storedNames),
         ...ifDefined('generatedValues', build.generatedValues.get(fieldName)),
       })),
+      unmappedFields: [...build.unmappedFields.values()],
       relations: [...build.relations].map(([fieldName, relation]) =>
         relationNodeOf(fieldName, relation),
       ),
@@ -552,6 +562,37 @@ function fieldNodeOf(fieldName: string, field: ContractField): FieldNode {
       field.valueSet?.entityKind === 'enum' ? field.valueSet.entityName : undefined,
     ),
   };
+}
+
+/**
+ * An `@ignore` field as documents store it, or `undefined` after reporting why it cannot be read. Its type is read as for any other field, so removing `@ignore` changes nothing in storage. If Prisma 6 accepts the field's native type but Prisma 8 has no codec for it, the field is recorded with the codec for any BSON value. This must stay so even if a later release adds a codec, because the storage hash covers it (ADR 360). Its default and `@updatedAt` say nothing about storage.
+ */
+function unmappedFieldNodeOf(
+  field: FieldSymbol,
+  modelName: string,
+  sourceId: string,
+  ctx: TypeContext,
+): UnmappedFieldNode | undefined {
+  const { binding, diagnostics } = ctx;
+  const map = field.attributes.find((attribute) => attribute.name === 'map');
+  const nativeType = field.attributes.find((attribute) => attribute.name.startsWith('db.'));
+  const label = `Field "${modelName}.${field.name}"`;
+  const storedName =
+    map === undefined ? field.name : requireString(map, '@', label, sourceId, diagnostics);
+  const isUnreadable =
+    nativeType !== undefined &&
+    acceptedByPrisma6(nativeType.name, field.typeName) &&
+    nativeTypeCodecId(binding, field.typeName, nativeType.name) === undefined;
+  const read: ContractField | undefined = isUnreadable
+    ? {
+        type: { kind: 'scalar', codecId: binding.unsupportedTypeCodecId },
+        nullable: field.optional,
+        many: field.list ? { elementNullable: false } : false,
+      }
+    : resolveFieldType(field, { kind: 'model', name: modelName }, nativeType, false, sourceId, ctx);
+  if (storedName === undefined || read === undefined) return undefined;
+  const { fieldName: _, ...stored } = fieldNodeOf(field.name, read);
+  return { ...stored, storedName };
 }
 
 function storedNameOf(
@@ -1220,6 +1261,7 @@ function readModel(
     collection: symbol.name,
     storedNames: new Map(),
     ignoredFields: new Set(),
+    unmappedFields: new Map(),
     rejectedFields: new Set(),
     fields: new Map(),
     relations: new Map(),
@@ -1345,6 +1387,10 @@ function readModelField(
           unique.span,
         ),
       );
+    }
+    if (idSpan === undefined && !isRelationField && !field.malformedType) {
+      const unmapped = unmappedFieldNodeOf(field, symbol.name, sourceId, ctx);
+      if (unmapped !== undefined) build.unmappedFields.set(field.name, unmapped);
     }
     if (idSpan === undefined || isStoredAsObjectId(field)) return;
     diagnostics.push(

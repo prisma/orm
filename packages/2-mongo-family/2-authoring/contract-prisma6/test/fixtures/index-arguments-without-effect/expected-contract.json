@@ -71,7 +71,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "8c111b3a03e404b817f036d9ffc9140ed35d282c70e79e87639ccd12c88a2a79",
+    "storageHash": "755c002eb8fd7f3ad0b51d7b4cfb168488878c900a1e29a2304acd26b1b20bb9",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -80,6 +80,44 @@
           "collection": {
             "Post": {
               "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      },
+                      "nullable": false
+                    },
+                    "title": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string"
+                      },
+                      "nullable": false
+                    },
+                    "body": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string"
+                      },
+                      "nullable": false
+                    },
+                    "tags": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ],
               "indexes": [
                 {
                   "kind": "mongo-index",

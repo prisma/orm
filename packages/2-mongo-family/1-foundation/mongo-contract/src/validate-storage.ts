@@ -5,6 +5,7 @@ import { collectionRootModelsOf } from './collection-root-models';
 import { lookupFreeRefusalsOf } from './contract-refusals';
 import type { MongoContract, MongoModelStorage } from './contract-types';
 import { documentIdRefusalOf } from './document-id-refusal';
+import { DAMAGED_CONTRACT_ADVICE, documentShapeErrors } from './document-shape-errors';
 import { modelAndBasesOf, mongoModelsOf } from './mongo-models';
 import { resolveMongoToOneRelationFields } from './relation-fields';
 import {
@@ -255,11 +256,13 @@ export function validateMongoStorage(contract: MongoContract): void {
     }
   }
   if (fieldStorageComplete) errors.push(...documentIdErrors(contract));
+  const shapeErrors = documentShapeErrors(contract.storage);
+  errors.push(...shapeErrors);
 
   if (errors.length > 0) {
     throw structuredError(
       'CONTRACT.VALIDATION_FAILED',
-      `Contract storage validation failed:\n- ${errors.join('\n- ')}`,
+      `Contract storage validation failed:\n- ${errors.join('\n- ')}${shapeErrors.length === 0 ? '' : `\n${DAMAGED_CONTRACT_ADVICE}`}`,
     );
   }
 }

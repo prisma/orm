@@ -34,7 +34,7 @@ describe('mongo builder storageHash pin', () => {
     });
 
     expect(String(contract.storage.storageHash)).toBe(
-      '6000df1c233091512ac70b1820e9340cea4328470d65595feee17dc563351cee',
+      'b2d9db682f6ea9cf8589436af4ad81e32683f47e6173e7ee12e4179d6d735627',
     );
   });
 });

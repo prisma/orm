@@ -36,6 +36,18 @@ describe('Mongo contract hashes', () => {
             storageHash: 'ce07c935c73b193ab11760a001e27b135d527d0b8f27b040d1a68205d3a12964',
             profileHash: '67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589',
           },
+          {
+            name: 'mongo, as emitted since collections list their documents',
+            contract: savedContract('mongo-every-collection-listed'),
+            storageHash: 'c18ac65e115eb9f6965504b54b571aae92b371c0d1959e1a716459756943b685',
+            profileHash: '67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589',
+          },
+          ...['mongo-document-shapes-written', 'mongo-document-shapes-absent'].map((name) => ({
+            name: `${name}, with a value object and names that are numbers`,
+            contract: savedContract(name),
+            storageHash: '50caa9466a7b599249f7907b53e9b589e30582ab1434e37dd6c52a99216b43c3',
+            profileHash: '67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589',
+          })),
         ],
         normalizeStorage: normalizeMongoStorage,
       }),
@@ -61,6 +73,12 @@ describe('Mongo contract hashes', () => {
   it('write a contract with every default written out as the contract with them absent', () => {
     expect(normalizeMongoStorage(savedContract('mongo-every-default-written').storage)).toEqual(
       savedContract('mongo-every-default-absent').storage,
+    );
+  });
+
+  it('write documentShapes without the defaults that are written out, and keep the order of entries and equal ones', () => {
+    expect(normalizeMongoStorage(savedContract('mongo-document-shapes-written').storage)).toEqual(
+      savedContract('mongo-document-shapes-absent').storage,
     );
   });
 });

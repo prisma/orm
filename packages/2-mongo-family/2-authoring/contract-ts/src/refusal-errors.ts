@@ -331,6 +331,11 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           },
         },
       );
+    case 'unmappedFieldInSharedCollection':
+    case 'unmappedFieldUnsupported':
+      throw new InvariantError(
+        `Model "${refusal.key.owner.name}" has unmapped field "${refusal.key.field}", which a TypeScript contract cannot declare`,
+      );
     case 'valueObjectFieldStoredName':
       return contractError(
         'CONTRACT.ARGUMENT_INVALID',

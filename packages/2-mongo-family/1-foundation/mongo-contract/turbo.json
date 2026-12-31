@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/examples/*/src/**/contract.json",
+        "$TURBO_ROOT$/examples/*/migrations/snapshots/*/contract.json",
+        "$TURBO_ROOT$/test/integration/test/**/*contract.json"
+      ]
+    }
+  }
+}

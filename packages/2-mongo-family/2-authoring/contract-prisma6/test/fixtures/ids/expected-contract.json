@@ -436,7 +436,7 @@
     }
   },
   "storage": {
-    "storageHash": "d0f44614bdcd69b0ff776714249f061479a44dab3e3184cf2bd7e1f21e4c9ead",
+    "storageHash": "7276ddc8eca2e600ac0b086b04dc3e6f9f9371b8b748b55362f4510a8fa9cbdf",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -444,46 +444,264 @@
         "entries": {
           "collection": {
             "ObjectIdKey": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             },
             "StringKey": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             },
             "IntKey": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/int64Number@1",
+                        "dataType": "mongo/int64"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             },
             "SmallIntKey": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/int32@1",
+                        "dataType": "mongo/int32"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             },
             "BigIntKey": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/int64@1",
+                        "dataType": "mongo/int64"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             },
             "DateTimeKey": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/date@1",
+                        "dataType": "mongo/date"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             },
             "NowKey": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/date@1",
+                        "dataType": "mongo/date"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             },
             "BytesKey": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/binary@1",
+                        "dataType": "mongo/binary"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             },
             "FloatKey": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/double@1",
+                        "dataType": "mongo/double"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             },
             "BooleanKey": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/bool@1",
+                        "dataType": "mongo/bool"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             },
             "EnumKey": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string"
+                      },
+                      "nullable": false,
+                      "valueSet": {
+                        "plane": "storage",
+                        "entityKind": "valueSet",
+                        "namespaceId": "unbound",
+                        "entityName": "Region"
+                      }
+                    }
+                  }
+                }
+              ]
             },
             "OfficeOfKey": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string"
+                      },
+                      "nullable": false
+                    },
+                    "regionId": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string"
+                      },
+                      "nullable": false,
+                      "valueSet": {
+                        "plane": "storage",
+                        "entityKind": "valueSet",
+                        "namespaceId": "unbound",
+                        "entityName": "Region"
+                      }
+                    }
+                  }
+                }
+              ]
             },
             "CompositeKey": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "valueObject",
+                        "plane": "storage",
+                        "namespaceId": "unbound",
+                        "entityKind": "valueObject",
+                        "entityName": "Key"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             },
             "BytesObjectIdKey": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             }
           },
           "valueSet": {
@@ -498,7 +716,8 @@
                 "tenant": {
                   "type": {
                     "kind": "scalar",
-                    "codecId": "mongo/string@1"
+                    "codecId": "mongo/string@1",
+                    "dataType": "mongo/string"
                   },
                   "nullable": false,
                   "many": false
@@ -506,7 +725,8 @@
                 "number": {
                   "type": {
                     "kind": "scalar",
-                    "codecId": "mongo/int64Number@1"
+                    "codecId": "mongo/int64Number@1",
+                    "dataType": "mongo/int64"
                   },
                   "nullable": false,
                   "many": false

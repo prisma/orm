@@ -112,6 +112,17 @@ withTempDir(({ createTempDir }) => {
         const verifyFail = await runDbVerify(ctx);
         expect(verifyFail.exitCode, 'L.01: db verify reports a finding').toBe(4);
         expect(engineDiagnosticCodes(verifyFail)).toEqual(['CONTRACT.SIGNATURE_MISMATCH']);
+        expect(
+          verifyFail.presented?.diagnostics[0]?.nextActions?.map(({ label }) => label),
+          'L.01: the ways forward',
+        ).toEqual([
+          expect.stringMatching(/db migrate.* migration plan/),
+          expect.stringMatching(/only with .*db init.* so far.* db update/),
+          expect.stringContaining('deploy the application with the newer contract'),
+          expect.stringMatching(
+            /only signed this database .*handing it over.* fits \S*contract\.json, .*db sign/,
+          ),
+        ]);
 
         // L.02: db verify --schema-only (fails — missing name column)
         const schemaVerifyFail = await runDbVerify(ctx, ['--schema-only']);

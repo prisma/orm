@@ -802,29 +802,32 @@ describe('buildMongoContractFromDefinition refusals with their whole data', () =
     ]);
   });
 
-  it("refuses type parameters the field's data type does not accept", () => {
-    expect(
-      refusalsWith({
-        models: [
-          user([
-            scalar('code', {
-              type: { kind: 'scalar', codecId: 'test/sized@1', typeParams: { length: 0 } },
-            }),
-          ]),
-        ],
+  it.each([
+    ['', (code: FieldNode) => ({ models: [user([code])] })],
+    [
+      ', also of a stored field that no model maps',
+      ({ fieldName: storedName, ...code }: FieldNode) => ({
+        models: [user([], { unmappedFields: [{ ...code, storedName }] })],
+        writesCollectionValidators: false,
       }),
-    ).toEqual([
-      {
-        kind: 'typeParamsInvalid',
-        key: modelField('User', 'code'),
-        problem: {
-          dataType: 'test/sized',
-          message: expect.stringContaining('test/sized: length must be'),
-          parameters: ['length'],
+    ],
+  ])(
+    "refuses type parameters the field's data type does not accept%s",
+    (_label, definitionWith) => {
+      const type = { kind: 'scalar', codecId: 'test/sized@1', typeParams: { length: 0 } } as const;
+      expect(refusalsWith(definitionWith(scalar('code', { type })))).toEqual([
+        {
+          kind: 'typeParamsInvalid',
+          key: modelField('User', 'code'),
+          problem: {
+            dataType: 'test/sized',
+            message: expect.stringContaining('test/sized: length must be'),
+            parameters: ['length'],
+          },
         },
-      },
-    ]);
-  });
+      ]);
+    },
+  );
 
   it('refuses one enum member its codec refuses', () => {
     const Grade = enumType(
@@ -848,5 +851,152 @@ describe('buildMongoContractFromDefinition refusals with their whole data', () =
         },
       },
     ]);
+  });
+});
+
+describe('stored fields that no model maps', () => {
+  const legacy = { storedName: 'legacy', type: int32Type, nullable: true, many: false } as const;
+  const withoutValidators = { writesCollectionValidators: false };
+  const plain = withoutDiscriminator(task);
+  const shapesOf = (overrides: Partial<ContractDefinition>) =>
+    contractOf(overrides).storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries.collection?.['tasks']
+      ?.documentShapes;
+
+  it('are listed with the documents of the one root model of a collection, and not in the model', () => {
+    const models = [{ ...plain, unmappedFields: [legacy] }];
+
+    expect(shapesOf({ models, ...withoutValidators })).toMatchObject([
+      {
+        fields: {
+          t: { type: { codecId: 'mongo/string@1' } },
+          legacy: {
+            nullable: true,
+            type: { kind: 'scalar', codecId: 'mongo/int32@1', dataType: 'mongo/int32' },
+          },
+        },
+      },
+    ]);
+    expect(contractOf({ models, ...withoutValidators }).domain).toEqual(
+      contractOf({ models: [plain] }).domain,
+    );
+  });
+
+  const note = { modelName: 'Note', collection: 'tasks', fields: [id] };
+
+  it('are listed when only a relation that stores nothing in the documents has the stored name', () => {
+    const relation = {
+      relationName: 'notes',
+      toModel: 'Note',
+      cardinality: '1:N',
+      on: { localFields: ['_id'], targetFields: ['_id'] },
+      nullable: undefined,
+    } as const;
+    const models = [
+      {
+        ...plain,
+        relations: [relation],
+        storageRelations: { notes: { field: 'legacy' } },
+        unmappedFields: [legacy],
+      },
+      { ...note, collection: 'notes' },
+    ];
+    expect(shapesOf({ models, ...withoutValidators })).toMatchObject([
+      { fields: { legacy: { type: { codecId: 'mongo/int32@1' } } } },
+    ]);
+  });
+
+  it('are left out when an embedded model has the stored name', () => {
+    const owned = { modelName: 'Place', owner: 'Task', fields: [scalar('city')] };
+    const embedding = {
+      ...plain,
+      relations: [
+        {
+          relationName: 'place',
+          toModel: 'Place',
+          cardinality: '1:1',
+          nullable: undefined,
+        },
+      ],
+      storageRelations: { place: { field: 'legacy' } },
+    } as const;
+    expect(
+      contractOf({
+        models: [{ ...embedding, unmappedFields: [legacy] }, owned],
+        ...withoutValidators,
+      }),
+    ).toEqual(contractOf({ models: [embedding, owned], ...withoutValidators }));
+  });
+
+  it('are left out when the model maps the stored name, also where another root model shares the collection', () => {
+    const models = [{ ...plain, unmappedFields: [{ ...legacy, storedName: 't' }] }, note];
+    expect(contractOf({ models, ...withoutValidators })).toEqual(
+      contractOf({ models: [plain, note], ...withoutValidators }),
+    );
+  });
+
+  it.each<[string, Partial<ContractDefinition>, unknown]>([
+    [
+      'where another root model shares the collection',
+      { models: [{ ...plain, unmappedFields: [legacy] }, note], ...withoutValidators },
+      {
+        kind: 'unmappedFieldInSharedCollection',
+        key: modelField('Task', 'legacy'),
+        collection: 'tasks',
+        otherModel: 'Note',
+      },
+    ],
+    [
+      'on a variant',
+      { models: [task, { ...bug, unmappedFields: [legacy] }], ...withoutValidators },
+      {
+        kind: 'unmappedFieldUnsupported',
+        key: modelField('Bug', 'legacy'),
+        problem: 'notRootModel',
+      },
+    ],
+    [
+      'on a model with variants, one of which stores a field of that name',
+      {
+        models: [
+          { ...task, unmappedFields: [legacy] },
+          { ...bug, fields: [scalar('severity', { storedName: 'legacy' })] },
+        ],
+        ...withoutValidators,
+      },
+      {
+        kind: 'unmappedFieldUnsupported',
+        key: modelField('Task', 'legacy'),
+        problem: 'hasVariants',
+      },
+    ],
+    [
+      'when no pack provides their codec, as a mapped field is',
+      {
+        models: [
+          {
+            ...plain,
+            unmappedFields: [{ ...legacy, type: { kind: 'scalar', codecId: 'acme/x@1' } }],
+          },
+        ],
+        ...withoutValidators,
+      },
+      {
+        kind: 'validator',
+        key: modelField('Task', 'legacy'),
+        refusal: expect.objectContaining({ kind: 'fieldBsonType', codecId: 'acme/x@1' }),
+      },
+    ],
+    [
+      'where collections get validators, which would refuse the documents',
+      { models: [{ ...plain, unmappedFields: [legacy] }] },
+      {
+        kind: 'unmappedFieldUnsupported',
+        key: modelField('Task', 'legacy'),
+        problem: 'writesValidators',
+      },
+    ],
+  ])('are refused %s', (_label, overrides, refusal) => {
+    const built = build(overrides);
+    expect(built.ok ? [] : built.failure.refusals).toEqual([refusal]);
   });
 });

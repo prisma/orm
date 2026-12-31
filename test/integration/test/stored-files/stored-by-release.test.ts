@@ -29,6 +29,12 @@ interface Target {
     readonly normalizeStorage: NormalizeStorage;
   };
   readonly readsAgainAs: (ops: MigrationOps) => unknown;
+  /** What this release should emit for a contract that `release` saved. */
+  readonly emittedNow: (
+    release: string,
+    saved: EmittedContent | undefined,
+    emitted: EmittedContent | undefined,
+  ) => EmittedContent | undefined;
   readonly emptyDatabase: (sample: Sample) => Promise<TestDatabase>;
   /** Starts a database that holds what the release left in it. */
   readonly restoredDatabase: (databaseJson: string, sample: Sample) => Promise<RestoredDatabase>;
@@ -38,12 +44,15 @@ const targets: Readonly<Record<string, Target>> = {
   postgres: {
     contracts: new PostgresContractSerializer(),
     readsAgainAs: (ops) => postgresTarget.readOperations(ops),
+    emittedNow: (_release, saved) => saved,
     emptyDatabase: emptyPostgres,
     restoredDatabase: restoredPostgres,
   },
   mongo: {
     contracts: new MongoContractSerializer(),
     readsAgainAs: (ops) => JSON.parse(serializeMongoOps(deserializeMongoOps(ops))),
+    emittedNow: (release, saved, emitted) =>
+      release === '8.0.1' && saved !== undefined ? withDocumentShapesOf(saved, emitted) : saved,
     emptyDatabase: emptyMongo,
     restoredDatabase: restoredMongo,
   },
@@ -100,7 +109,7 @@ const samples = releases.flatMap((release) =>
     .map((name) => ({ release, name, dir: join(samplesDir, release, name) })),
 );
 
-describe.each(samples)('what $release stored in the project $name', ({ dir }) => {
+describe.each(samples)('what $release stored in the project $name', ({ release, dir }) => {
   const sample: Sample = json(join(dir, 'sample.json'));
   const target = targets[json(join(dir, 'contract.json')).target];
   if (target === undefined) throw new Error(`No reader for the target of ${dir}`);
@@ -272,9 +281,23 @@ describe.each(samples)('what $release stored in the project $name', ({ dir }) =>
     it('has a project whose migrations pass migration check, and whose contract is emitted as the release emitted it', async () => {
       if (migrations.length > 0) await succeeds(project, 'migration', 'check');
       await succeeds(project, 'contract', 'emit');
-      expect(emittedContent(json(join(project.testDir, 'contract.json')))).toEqual(
-        emittedContent(json(join(dir, 'contract.json'))),
+      const [emitted, saved] = [project.testDir, dir].map((folder) =>
+        emittedContent(json(join(folder, 'contract.json'))),
       );
+      const expected = target.emittedNow(release, saved, emitted);
+      expect(emitted).toEqual(expected);
+
+      if (expected !== saved && migrations.length > 0) {
+        const planned = await succeeds(
+          project,
+          'migration',
+          'plan',
+          '--name',
+          'document-shapes',
+          '--json',
+        );
+        expect(planned).toMatchObject({ noOp: false, operations: [] });
+      }
     });
   });
 
@@ -345,15 +368,27 @@ function containing(items: readonly object[]): unknown {
   return expect.arrayContaining(items.map((item) => expect.objectContaining(item)));
 }
 
-/** What a later release must emit unchanged for an unchanged source, format version included, because the release that wrote it must still read it. What an extension says about itself may grow. */
-function emittedContent({
-  meta: _meta,
-  _generated,
-  extensions,
-  ...content
-}: Record<string, unknown> & {
+interface StoredContract extends Record<string, unknown> {
+  readonly target: string;
   readonly extensions: Record<string, { id: string; familyId: string; targetId: string }>;
-}) {
+  readonly storage: {
+    storageHash: string;
+    readonly namespaces: Record<
+      string,
+      {
+        readonly entries: {
+          readonly collection?: Record<string, Record<string, unknown>>;
+          valueObject?: unknown;
+        };
+      }
+    >;
+  };
+}
+
+type EmittedContent = ReturnType<typeof emittedContent>;
+
+/** What a later release must emit unchanged for an unchanged source, format version included, because the release that wrote it must still read it. What an extension says about itself may grow. */
+function emittedContent({ meta: _meta, _generated, extensions, ...content }: StoredContract) {
   return {
     ...content,
     extensions: Object.fromEntries(
@@ -363,6 +398,32 @@ function emittedContent({
       ]),
     ),
   };
+}
+
+function withoutDataTypes(value: unknown): unknown {
+  return JSON.parse(JSON.stringify(value), (key, each) => (key === 'dataType' ? undefined : each));
+}
+
+/** What this release should emit for a MongoDB contract that 8.0.1 saved: `saved`, with the `documentShapes` and value object data types of `emitted`, and any other storage hash. 8.0.1 stored neither, and MongoDB was Early Access then (ADR 360). Every other difference fails the test. No other release or difference is allowed for. */
+function withDocumentShapesOf(saved: EmittedContent, emitted: EmittedContent | undefined) {
+  const expected = structuredClone(saved);
+  expected.storage.storageHash = expect.not.stringMatching(saved.storage.storageHash);
+  for (const [namespaceId, { entries }] of Object.entries(expected.storage.namespaces)) {
+    for (const [name, collection] of Object.entries(entries.collection ?? {})) {
+      const documentShapes: unknown =
+        emitted?.storage.namespaces[namespaceId]?.entries.collection?.[name]?.['documentShapes'];
+      expect(documentShapes, name).toEqual([
+        expect.objectContaining({ fields: expect.objectContaining({ _id: expect.anything() }) }),
+      ]);
+      collection['documentShapes'] = documentShapes;
+    }
+    if (entries.valueObject !== undefined) {
+      const valueObject = emitted?.storage.namespaces[namespaceId]?.entries.valueObject;
+      expect(withoutDataTypes(valueObject)).toEqual(entries.valueObject);
+      entries.valueObject = valueObject;
+    }
+  }
+  return expected;
 }
 
 it('there are samples of PostgreSQL and MongoDB, and once the root version is a release, only samples of releases', () => {

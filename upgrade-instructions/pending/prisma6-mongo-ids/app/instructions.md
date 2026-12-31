@@ -27,4 +27,4 @@ What else to do:
 - If you made a field required, or removed its `@default(now())` or `@updatedAt`, only because the two were refused together on an optional field, you can undo that.
 - If you moved `@@id([field])` to `@id`, or removed `type: BTree` or `ops` from an `@@index`, nothing has to change; both forms are read.
 
-After any of these edits to the schema, run Prisma 6's `db push` if the edit changes the database, such as an index or a collection. Then run `prisma contract emit` and `prisma db sign`.
+After any of these edits to the schema, run Prisma 6's `db push` if the edit changes the database, such as an index or a collection. Then run `prisma contract emit`, and bring the database to the new contract as step 3 of `mongo-document-shapes` says.

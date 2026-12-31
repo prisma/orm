@@ -1,10 +1,10 @@
-import { ContractValueObjectSchema } from '@internal/contract/types';
 import type {
   AnyEntityKindDescriptor,
   EntityKindDescriptor,
 } from '@internal/framework-components/ir';
 import { structuredError } from '@internal/utils/structured-error';
 import { StorageCollectionSchema, StorageValueSetSchema } from './contract-schema';
+import { MongoStorageValueObjectSchema } from './document-shape-schema';
 import { MongoCollection, type MongoCollectionInput } from './ir/mongo-collection';
 import { MongoValueObject, type MongoValueObjectInput } from './ir/mongo-value-object';
 import { MongoValueSet, type MongoValueSetInput } from './ir/mongo-value-set';
@@ -24,7 +24,7 @@ export const valueSetEntityKind: EntityKindDescriptor<MongoValueSetInput, MongoV
 export const valueObjectEntityKind: EntityKindDescriptor<MongoValueObjectInput, MongoValueObject> =
   {
     kind: 'valueObject',
-    schema: ContractValueObjectSchema,
+    schema: MongoStorageValueObjectSchema,
     construct: (input) => new MongoValueObject(input),
   };
 

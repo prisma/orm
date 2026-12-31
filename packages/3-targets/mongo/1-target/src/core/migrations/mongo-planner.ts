@@ -73,6 +73,7 @@ import {
 } from './mongo-type-changes';
 import { mongoTypeLookupsOf } from './mongo-type-lookups';
 import type { UnansweredChange } from './mongo-unanswered-changes';
+import { assertKeepsUnmappedValues } from './mongo-unmapped-fields';
 import { planVariantDocumentRewrites, VARIANT_TWO_STEPS } from './mongo-variant-planning';
 import type { OpFactoryCall } from './op-factory-call';
 import { DropCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -747,6 +748,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
     });
     if (result.kind === 'failure') return result;
     const { calls, warnings } = result;
+    assertKeepsUnmappedValues(contract, calls);
     const allWarnings = [
       ...warnings,
       ...storedKeys.value.warnings,

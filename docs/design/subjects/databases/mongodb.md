@@ -113,7 +113,7 @@ The contract captures:
 #### What the contract guarantees
 
 - **Type derivation**: every model has TypeScript types, and ORM inputs and results are derived from them.
-- **Server-side validation**: migrations give each managed collection a `$jsonSchema` validator built from the contract, so writes that bypass Prisma 8 are checked too. A collection whose control policy is `tolerated`, `external` or `observed` gets no validator, and neither does any collection of a contract read from a Prisma 6 schema.
+- **Server-side validation**: migrations give each managed collection a `$jsonSchema` validator built from the contract, so writes that bypass Prisma 8 are checked too. A collection whose control policy is `tolerated`, `external` or `observed` gets no validator, and neither does any collection of a contract read from a Prisma 6 schema. For such a collection, `db verify` can't tell whether the documents fit: the contract signature says which contract the database was signed with, and no command reads the documents to check it.
 - **Cross-family consistency**: a SQL contract and a MongoDB contract share one model, so a tool can traverse the models and relations of either.
 
 #### Existing databases
@@ -267,6 +267,7 @@ Legend: ✅ strong / native — 🟡 partial / manual — ❌ missing / none —
 **Pages of other subjects that concern this one**
 
 - [ADR 359: The MongoDB ORM does not retry an upsert after a duplicate key](../../../architecture%20docs/adrs/ADR%20359%20-%20The%20MongoDB%20ORM%20does%20not%20retry%20an%20upsert%20after%20a%20duplicate%20key.md) (Queries): If several calls insert the same new document at once, MongoDB can refuse one with a duplicate-key error (code 11000). The MongoDB ORM does not send the `upsert` again: the error reaches the caller, and the application decides. With a `where` that is nothing but the unique key, MongoDB settles most such races itself.
+- [ADR 360: A MongoDB contract lists the documents each collection holds](../../../architecture%20docs/adrs/ADR%20360%20-%20A%20MongoDB%20contract%20lists%20the%20documents%20each%20collection%20holds.md) (Data contract): Every collection in the storage part of a MongoDB contract lists the fields that its documents hold, by stored name, under `documentShapes`. So a renamed or retyped field changes the storage hash, also in a collection without a validator. In a collection of several models, only a rename or replacement of a model in the same step can hide it. Each scalar records its codec and the data type that the database stores. The list also holds `@ignore` fields of a Prisma 6 schema.
 
 **Pages that aren't binding**
 

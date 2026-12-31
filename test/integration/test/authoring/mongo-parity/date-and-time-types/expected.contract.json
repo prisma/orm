@@ -143,6 +143,100 @@
         "entries": {
           "collection": {
             "events": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid",
+                        "kind": "scalar"
+                      }
+                    },
+                    "at": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "dataType": "mongo/date",
+                        "kind": "scalar"
+                      }
+                    },
+                    "atText": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date-instant-string@1",
+                        "dataType": "mongo/date",
+                        "kind": "scalar"
+                      }
+                    },
+                    "createdOn": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date-string@1",
+                        "dataType": "mongo/calendar-date",
+                        "kind": "scalar"
+                      }
+                    },
+                    "day": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date-string@1",
+                        "dataType": "mongo/calendar-date",
+                        "kind": "scalar"
+                      }
+                    },
+                    "dayValue": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date-temporal@1",
+                        "dataType": "mongo/calendar-date",
+                        "kind": "scalar"
+                      }
+                    },
+                    "exactAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date-instant@1",
+                        "dataType": "mongo/date",
+                        "kind": "scalar"
+                      }
+                    },
+                    "lasts": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/duration-string@1",
+                        "dataType": "mongo/duration",
+                        "kind": "scalar"
+                      }
+                    },
+                    "opensAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/time-string@1",
+                        "dataType": "mongo/time",
+                        "kind": "scalar"
+                      }
+                    },
+                    "opensValue": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/time-temporal@1",
+                        "dataType": "mongo/time",
+                        "kind": "scalar"
+                      }
+                    },
+                    "updatedAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "dataType": "mongo/date",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -208,7 +302,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "27ff85121d43a71cfb6f90c607e3c709e2fed4afde6689f9c24c44564a716f38"
+    "storageHash": "13044bffe9f15af905d7d95523db73afc0f25c88b5955c8794d64a61b50ed2b0"
   },
   "execution": {
     "executionHash": "cd51955ace8b4807cbfdfcb585c98f2a4e87bd56d0c40f25cda90412ca3c4666",

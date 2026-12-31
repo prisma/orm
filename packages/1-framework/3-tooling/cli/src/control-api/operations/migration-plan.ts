@@ -1336,7 +1336,7 @@ async function executeMigrationPlanCommandInner(
 
 /**
  * The summary of a written migration and, when it has no operations, the storage entities that
- * changed, with a sentence added to the summary that says the database needs no operation for them.
+ * changed, with sentences added to the summary that say that Prisma planned no operation for them and did not look at stored data.
  */
 function withNoOperationsReport(
   summary: string,
@@ -1348,7 +1348,7 @@ function withNoOperationsReport(
   if (!hasNoOperations) return { ...reported, summary };
   return {
     ...reported,
-    summary: `${summary}. The storage the contract describes changed, but the database needs no operation for it, so the migration has none. ${whatChangedSentence(fromContract, toContract)}`,
+    summary: `${summary}. The storage the contract describes changed. Prisma compared the contracts, not stored data, and planned no operation for it. So the migration has none. ${whatChangedSentence(fromContract, toContract)}`,
   };
 }
 

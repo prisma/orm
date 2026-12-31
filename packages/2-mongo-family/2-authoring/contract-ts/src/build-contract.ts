@@ -5,11 +5,15 @@ import { assembleGeneratorFunctions } from '@internal/framework-components/compo
 import {
   buildMongoStorage,
   deriveCollectionValidators,
+  fieldBsonTypeRefusalOf,
   type MongoContract,
   type MongoContractRefusal,
   mongoContractRefusalsOf,
   mongoValueSetsOf,
+  storedValueObjectsOf,
 } from '@internal/mongo-contract';
+import { documentShapesWithUnmappedFieldsOf } from '@internal/mongo-contract/stored-names';
+import { assertDefined } from '@internal/utils/assertions';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { buildCollections } from './build-collections';
@@ -20,7 +24,13 @@ import {
 } from './build-execution-defaults';
 import { checkFields } from './build-fields';
 import { checkModelOwnership } from './build-model-ownership';
-import { buildModels, buildRoots, buildValueObjects, refuseUnsupportedNames } from './build-models';
+import {
+  buildModels,
+  buildRoots,
+  buildUnmappedFields,
+  buildValueObjects,
+  refuseUnsupportedNames,
+} from './build-models';
 import { decidePolymorphism, inheritVariantCollections } from './build-polymorphism';
 import { type BuildRefusal, type BuildWarning, validatorRefusalKey } from './build-refusals';
 import type { ContractDefinition } from './contract-definition';
@@ -77,6 +87,12 @@ export function buildMongoContractFromDefinition(
   });
   checkModelOwnership({ ...definition, models }, refusals);
   const builtModels = buildModels({ models, variantValues, namespaceId, refusals });
+  const unmappedFields = buildUnmappedFields({
+    models,
+    writesCollectionValidators: definition.writesCollectionValidators,
+    namespaceId,
+    refusals,
+  });
   const builtValueObjects = buildValueObjects(definition.valueObjects, namespaceId, refusals);
   checkFields({
     models,
@@ -102,13 +118,25 @@ export function buildMongoContractFromDefinition(
     ),
     defaultControlPolicy: definition.defaultControlPolicy,
   };
+  const unmappedFieldRefusals = Object.entries(unmappedFields).flatMap(([name, fields]) =>
+    Object.entries(fields).flatMap(([fieldName, { type }]): MongoContractRefusal[] => {
+      if (type.kind !== 'scalar') return [];
+      const { codecId } = type;
+      const refusal = fieldBsonTypeRefusalOf(codecId, lookups);
+      return refusal === undefined
+        ? []
+        : [{ kind: 'fieldBsonType', owner: { kind: 'model', name }, fieldName, codecId, refusal }];
+    }),
+  );
   const validatorRefusals = mongoContractRefusalsOf({
     models: builtModels,
     valueObjects: builtValueObjects,
     enums: builtEnums,
     lookups,
     controlPolicies,
-  }).filter((refusal) => definition.writesCollectionValidators || !isAboutEnumListing(refusal));
+  })
+    .filter((refusal) => definition.writesCollectionValidators || !isAboutEnumListing(refusal))
+    .concat(unmappedFieldRefusals);
   if (validatorRefusals.length > 0) {
     return notOk({
       refusals: validatorRefusals.map((refusal) => ({
@@ -134,16 +162,33 @@ export function buildMongoContractFromDefinition(
         controlPolicies,
       })
     : {};
+  const dataTypeOf = (codecId: string): string => {
+    const descriptor = codecLookup.descriptorFor(codecId);
+    assertDefined(
+      descriptor,
+      `Codec "${codecId}" is not registered, although a field that the builder accepted uses it`,
+    );
+    return descriptor.dataType;
+  };
+  const documentShapes = documentShapesWithUnmappedFieldsOf(
+    builtModels,
+    dataTypeOf,
+    unmappedFields,
+  );
   const storage = buildMongoStorage({
     namespaceId,
     collections: Object.fromEntries(
       Object.entries(collections).map(([name, collection]) => [
         name,
-        { ...collection, ...ifDefined('validator', ownEntry(validators, name)) },
+        {
+          ...collection,
+          documentShapes: ownEntry(documentShapes, name) ?? [],
+          ...ifDefined('validator', ownEntry(validators, name)),
+        },
       ]),
     ),
     valueSets: storageValueSets,
-    valueObjects: builtValueObjects,
+    valueObjects: storedValueObjectsOf(builtValueObjects, dataTypeOf),
   });
   // Contracts carry no capabilities when built; emit adds the stack's and writes the profile hash of the list it writes.
   const requiredCapabilities: readonly string[] = [];

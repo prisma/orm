@@ -108,7 +108,7 @@ const CHANGED_ELEMENT_COORDINATES = [
 ];
 
 const NO_OPERATIONS_TEXT =
-  'The storage the contract describes changed, but the database needs no operation for it, so the migration has none. What changed: table "public.users", value set "public.Role", value set "public.Status".';
+  'The storage the contract describes changed. Prisma compared the contracts, not stored data, and planned no operation for it. So the migration has none. What changed: table "public.users", value set "public.Role", value set "public.Status".';
 const NO_OPERATIONS_SUMMARY = `Planned 0 operation(s). ${NO_OPERATIONS_TEXT}`;
 
 /** The database sits at HASH_FROM, which a migration reaches; the emitted contract is HASH_TO. */
@@ -220,7 +220,7 @@ describe('migration plan when the planner produces no operations', () => {
           exitCode: 0,
           data: { changedStorageEntities: [] },
           summary:
-            'Planned 0 operation(s). The storage the contract describes changed, but the database needs no operation for it, so the migration has none. No storage entity changed; what changed is storage.types.',
+            'Planned 0 operation(s). The storage the contract describes changed. Prisma compared the contracts, not stored data, and planned no operation for it. So the migration has none. No storage entity changed; what changed is storage.types.',
         });
       },
     );

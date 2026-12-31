@@ -84,6 +84,12 @@ export interface DiscriminatorNode {
   readonly listedVariants?: readonly string[];
 }
 
+/** A field that documents store and no field of their model maps, such as one a Prisma 6 schema marks `@ignore` (ADR 267). "Unmapped" says nothing about `@map`: the field may have one. Only for a model that is the one root model of its collection and has no variants, in a definition that writes no collection validators, because a validator would refuse the documents that hold the field. It is left out if the model maps the same stored name. */
+export interface UnmappedFieldNode
+  extends Pick<FieldNode, 'type' | 'nullable' | 'many' | 'enumName'> {
+  readonly storedName: string;
+}
+
 export interface ModelNode {
   readonly modelName: string;
   /** The collection the model is stored in; absent for a model stored only inside another. */
@@ -95,6 +101,7 @@ export interface ModelNode {
   /** In the order the source wrote them. */
   readonly indexes?: readonly IndexNode[];
   readonly fields: readonly FieldNode[];
+  readonly unmappedFields?: readonly UnmappedFieldNode[];
   readonly relations?: readonly RelationNode[];
   readonly discriminator?: DiscriminatorNode;
   readonly base?: VariantBaseNode;

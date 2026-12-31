@@ -1308,17 +1308,17 @@ model Item {
         Address: {
           fields: {
             street: {
-              type: { kind: 'scalar', codecId: 'mongo/string@1' },
+              type: { kind: 'scalar', codecId: 'mongo/string@1', dataType: 'mongo/string' },
               nullable: false,
               many: false,
             },
             city: {
-              type: { kind: 'scalar', codecId: 'mongo/string@1' },
+              type: { kind: 'scalar', codecId: 'mongo/string@1', dataType: 'mongo/string' },
               nullable: false,
               many: false,
             },
             zip: {
-              type: { kind: 'scalar', codecId: 'mongo/string@1' },
+              type: { kind: 'scalar', codecId: 'mongo/string@1', dataType: 'mongo/string' },
               nullable: false,
               many: false,
             },
@@ -1415,12 +1415,12 @@ model Item {
         GeoPoint: {
           fields: {
             lat: {
-              type: { kind: 'scalar', codecId: 'mongo/double@1' },
+              type: { kind: 'scalar', codecId: 'mongo/double@1', dataType: 'mongo/double' },
               nullable: false,
               many: false,
             },
             lng: {
-              type: { kind: 'scalar', codecId: 'mongo/double@1' },
+              type: { kind: 'scalar', codecId: 'mongo/double@1', dataType: 'mongo/double' },
               nullable: false,
               many: false,
             },
@@ -1429,12 +1429,12 @@ model Item {
         Address: {
           fields: {
             street: {
-              type: { kind: 'scalar', codecId: 'mongo/string@1' },
+              type: { kind: 'scalar', codecId: 'mongo/string@1', dataType: 'mongo/string' },
               nullable: false,
               many: false,
             },
             city: {
-              type: { kind: 'scalar', codecId: 'mongo/string@1' },
+              type: { kind: 'scalar', codecId: 'mongo/string@1', dataType: 'mongo/string' },
               nullable: false,
               many: false,
             },
@@ -1601,6 +1601,7 @@ model Item {
               entries: {
                 collection: {
                   users: new MongoCollection({
+                    documentShapes: expect.any(Array),
                     validator: new MongoValidator({
                       jsonSchema: {
                         bsonType: 'object',
@@ -1618,6 +1619,7 @@ model Item {
                     }),
                   }),
                   posts: new MongoCollection({
+                    documentShapes: expect.any(Array),
                     validator: new MongoValidator({
                       jsonSchema: {
                         bsonType: 'object',

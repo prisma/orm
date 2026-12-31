@@ -190,7 +190,7 @@ withTempDir(({ createTempDir }) => {
         const update = await runDbUpdate(ctx);
         expect(update.exitCode, `U3.04: db update: ${update.stderr}`).toBe(0);
         expect(`${update.stdout}${update.stderr}`, 'U3.04: no operation ran').toContain(
-          'the database needs no operation for it, so none ran and the database was signed with the new contract. What changed: table "invoice".',
+          'Prisma compared the schema, not the stored data, and planned no operation for it, so none ran and the database was signed with the new contract. What changed: table "invoice".',
         );
         const verify = await runDbVerify(ctx);
         expect(verify.exitCode, `U3.05: db verify: ${verify.stderr}`).toBe(0);

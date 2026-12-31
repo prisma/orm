@@ -1,11 +1,11 @@
 import {
   ContractExecutionSectionSchema,
   ContractFieldTypeSchema,
-  ContractValueObjectSchema,
   CrossReferenceSchema,
 } from '@internal/contract/types';
 import { type Type, type } from 'arktype';
 import type { MongoJsonObject, MongoJsonPrimitive, MongoJsonValue } from './contract-types';
+import { DocumentShapeSchema, MongoStorageValueObjectSchema } from './document-shape-schema';
 
 const ControlPolicySchema = type("'managed' | 'tolerated' | 'external' | 'observed'");
 
@@ -341,6 +341,7 @@ const MongoCollectionOptionsSchema = type({
 export const StorageCollectionSchema = type({
   '+': 'reject',
   'kind?': "'mongo-collection'",
+  'documentShapes?': DocumentShapeSchema.array(),
   'indexes?': MongoStorageIndexSchema.array(),
   'validator?': MongoStorageValidatorSchema,
   'options?': MongoCollectionOptionsSchema,
@@ -404,7 +405,7 @@ export function createMongoNamespaceEnvelopeSchema(
       '+': 'reject',
       'collection?': type({ '[string]': collectionEntrySchema(fragments) }),
       'valueSet?': type({ '[string]': StorageValueSetSchema }),
-      'valueObject?': type({ '[string]': ContractValueObjectSchema }),
+      'valueObject?': type({ '[string]': MongoStorageValueObjectSchema }),
     }),
   }).narrow((ns, ctx) => {
     if (typeof ns !== 'object' || ns === null || Array.isArray(ns)) {
