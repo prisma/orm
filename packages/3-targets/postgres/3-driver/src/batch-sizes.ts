@@ -8,28 +8,32 @@ type Rows = readonly Readonly<Record<string, unknown>>[];
 /** Decides how many rows one cursor asks for with each request. */
 export interface BatchSizer {
   readonly first: number;
-  /** Takes note of a batch. Call it before the caller gets the rows, because it may change them. */
-  readonly batchArrived: (batch: Rows) => void;
-  /** The size of the batch that follows, once the caller has used up the last one. `milliseconds` is how long that one took, from its request on. */
-  readonly next: (milliseconds: number) => number;
+  /** Takes note of a batch and of how long it took to arrive. Call it before the caller gets the rows, because it may change them. */
+  readonly batchArrived: (batch: Rows, waitedMilliseconds: number) => void;
+  /** The size of the batch that follows, once the caller has used up the last one. `workedMilliseconds` is how long that took. */
+  readonly next: (workedMilliseconds: number) => number;
 }
 
-/** With a number, every batch has that many rows. With `'auto'`, the first batch has 100 rows, and each later one at most as many as have already arrived. So when a loop stops early, the database has sent at most 100 rows or twice as many as the loop received, whichever is more. A batch of more than 100 rows also aims to take no longer than a second, because nothing goes over the connection while the loop works on it, and a load balancer may close a connection that is silent for minutes. The time alone never asks for fewer than 100 rows: where each request takes long, smaller batches would only make the loop slower. */
+/** With a number, every batch has that many rows. With `'auto'`, the first batch has 100 rows, and each later one at most as many as have already arrived. So when a loop stops early, the database has sent at most 100 rows or twice as many as the loop received, whichever is more. A batch of more than 100 rows also aims to take no longer than a second, because nothing goes over the connection while the loop works on it, and a load balancer may close a connection that is silent for minutes. The shortest wait so far counts as the round trip, and not as time that the rows took, because smaller batches would only repeat it. The time alone never asks for fewer than 100 rows. */
 export function createBatchSizer(batchSize: number | 'auto'): BatchSizer {
   if (batchSize !== 'auto') {
     return { first: batchSize, batchArrived: () => {}, next: () => batchSize };
   }
   let arrived = 0;
-  let last = { rows: 0, bytes: 0 };
+  let shortestWait = Number.POSITIVE_INFINITY;
+  let last = { rows: 0, bytes: 0, waited: 0 };
   return {
     first: FIRST_AUTO_BATCH_SIZE,
-    batchArrived: (batch) => {
+    batchArrived: (batch, waited) => {
       arrived += batch.length;
-      last = { rows: batch.length, bytes: approximateBytes(batch) };
+      shortestWait = Math.min(shortestWait, waited);
+      last = { rows: batch.length, bytes: approximateBytes(batch), waited };
     },
-    next: (milliseconds) => {
+    next: (worked) => {
       const rowsInBytes = Math.floor((TARGET_AUTO_BATCH_BYTES * last.rows) / last.bytes);
-      const rowsInTime = Math.floor((TARGET_AUTO_BATCH_MILLISECONDS * last.rows) / milliseconds);
+      const rowsInTime = Math.floor(
+        (TARGET_AUTO_BATCH_MILLISECONDS * last.rows) / (last.waited - shortestWait + worked),
+      );
       return Math.max(
         1,
         Math.min(

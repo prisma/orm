@@ -760,12 +760,13 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
           break;
         }
 
+        const arrivedAt = performance.now();
         // Whoever gets the rows may change them, for example an `onRow` hook of a middleware.
-        batchSizer.batchArrived(rows);
+        batchSizer.batchArrived(rows, arrivedAt - requestedAt);
         for (const row of rows) {
           yield row;
         }
-        size = batchSizer.next(performance.now() - requestedAt);
+        size = batchSizer.next(performance.now() - arrivedAt);
       }
     } finally {
       if (inTransaction?.closedByEnd) await inTransaction.closed();

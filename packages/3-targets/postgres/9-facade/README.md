@@ -315,7 +315,7 @@ for await (const post of db.orm.public.Post.all()) {
 }
 ```
 
-The first batch has 100 rows. Each later one has as many as the loop has received so far, but at most 5,000. It has fewer when it would be larger than about 4 MB. It also has fewer, but not fewer than 100, when it would take longer than about a second, your loop's own work included. So a slow loop doesn't leave the connection silent for minutes, which some load balancers answer by closing it. The driver estimates size and time from the batch before. A later release may choose other sizes for `'auto'`. Set a number instead in these cases:
+The first batch has 100 rows. Each later one has as many as the loop has received so far, but at most 5,000. It has fewer when it would be larger than about 4 MB. It also has fewer, but not fewer than 100, when it would take longer than about a second: the work of your loop, and what the database needs for the rows, but not the round trip. So a slow loop doesn't leave the connection silent for minutes, which some load balancers answer by closing it. The driver estimates size and time from the batch before. A later release may choose other sizes for `'auto'`. Set a number instead in these cases:
 
 - **5,000 of your widest rows don't fit in memory.** The driver knows how wide rows are only once they have arrived. So when wide rows follow narrow ones, one batch can be far larger than 4 MB: 5,000 rows of 100 KB are 500 MB.
 - **You stop early, and each row costs the database much,** or is locked, as with `SELECT … FOR UPDATE`. When the loop stops, the database may have read and locked more rows than the loop received: up to 100 rows or twice as many as the loop received, whichever is more.
