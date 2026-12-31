@@ -183,7 +183,9 @@ An offline check for pull requests, from the ref on the main branch to the one o
 
 A preview for a new database, with `migration status --from @empty`, was turned down, too: it describes no database that exists, and `migration graph` shows which paths there are.
 
-So a pull request check without access to production has no preview.[^POS-66222] The deploy itself is the check: before it runs a migration, it refuses whatever the dry run would refuse (except on [a release candidate's database](#what-a-dry-run-that-passes-doesnt-promise)), but only after the merge. A check with access holds a credential for production, which the code of the pull request can use. So run it only where this code is trusted, and not for pull requests from forks.
+So a pull request check without access to production has no preview.[^POS-66222] The deploy itself is the check: before it runs a migration, it refuses whatever the dry run would refuse (except on [a release candidate's database](#what-a-dry-run-that-passes-doesnt-promise)), but only after the merge. A check with access holds a credential for production, which the code of the pull request can use. So run it only where this code is trusted, and not for pull requests from forks.[^POS-17302]
+
+[^POS-17302]: **POS-17302.** A check of a pull request that holds a credential for production must run only where the code of the pull request is trusted, and not for pull requests from forks. *Applies to:* What documentation and skills tell users about such a check, for example one with `db migrate --dry-run`, on every target. The code of the pull request could use the credential.
 
 ### What a dry run that passes doesn't promise
 

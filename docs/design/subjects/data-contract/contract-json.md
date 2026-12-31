@@ -23,7 +23,7 @@ x-belongs-to: /design/subjects/data-contract.md
 | `roots` | the models at which a query can begin |
 | `domain` | the models with their fields and relations, and the enums |
 | `storage` | what the database must have, and the storage hash |
-| `execution` | which fields the client fills in before it writes, with which function, and the execution hash |
+| `execution` | which fields the client fills in before it writes, with which generator, and the execution hash |
 | `requiredCapabilities`, `profileHash` | the capabilities that the application requires, and their hash |
 | `extensions` | which extensions the contract uses, and in which version[^POS-68459] |
 | `defaultControlPolicy` | who changes the tables, and how strictly they are checked, if a table says nothing else |
@@ -239,9 +239,9 @@ For an SQL database, a contract without a list is refused, and one with an empty
 
 ## `migration plan` accepts a stored contract that breaks a newer rule
 
-To plan a migration, Prisma ORM reads contracts that an earlier release has written, perhaps years ago. It checks only their structure.[^POS-24030] If a rule has been added since then, such a contract may break it, and the user needs exactly this contract to plan the change that puts it right.[^POS-24030]
+To plan a migration, Prisma ORM reads contracts that an earlier release has written, perhaps years ago. It checks their format version, their storage hash and their structure, but not the rules that were added since.[^POS-24030] Such a contract may break one of these rules, and the user needs exactly this contract to plan the change that puts it right.[^POS-24030]
 
-[^POS-24030]: **POS-24030.** Prisma ORM must be able to plan a migration from a stored contract that breaks a rule which was added later. *Applies to:* Contracts that an earlier release from 8.0.0 on has written. Only their structure is checked. A client for a SQL database refuses such a contract, while one for MongoDB still runs a contract that 8.0.1 wrote. *Why:* [Data contract](../data-contract.md#tools-read-contractjson-and-never-run-the-contract-source)
+[^POS-24030]: **POS-24030.** Prisma ORM must be able to plan a migration from a stored contract that breaks a rule which was added later. *Applies to:* Contracts that an earlier release from 8.0.0 on has written. Only their format version, their storage hash and their structure are checked. A client for a SQL database refuses such a contract, while one for MongoDB still runs a contract that 8.0.1 wrote. *Why:* [Data contract](../data-contract.md#tools-read-contractjson-and-never-run-the-contract-source)
 
 A contract that an application gives to its client must also contain nothing that the client can't work with.[^POS-86210] Each field has to have the type of its column, and a model with variants has to be stored in a way that the client can read and write.[^POS-86210] `contract emit` refuses the same mistakes, so they are usually found there.[^POS-86210]
 
