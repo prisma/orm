@@ -84,7 +84,7 @@ describe('a Supabase client with cursor set, against a real Postgres', () => {
   );
 
   it(
-    'hands over the rows of the batches before the one that fails',
+    'hands over every row before the one that fails',
     async () => {
       const user = await signedInUser();
       const plan = user.raw.sql`SELECT n, 1 / (n - 10) AS d FROM generate_series(1, 25) AS n`
@@ -97,7 +97,7 @@ describe('a Supabase client with cursor set, against a real Postgres', () => {
       })();
 
       await expect(reading).rejects.toThrow(/division by zero/);
-      expect(seen).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+      expect(seen).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     },
     timeouts.spinUpPpgDev,
   );
