@@ -167,6 +167,13 @@ describe('decodeMongoRow refuses a value where its shape allows none such', () =
     expect(await failureOf({ a: 'x' }, { a: filled })).toMatchObject({ details: { path: 'a' } });
   });
 
+  it('never returns the stored value of a field whose codec is not registered', async () => {
+    const mystery = { kind: 'leaf', codecId: 'no/such@1', nullable: false } as const;
+    await expect(decode({ mystery: 1 }, { mystery })).rejects.toThrow(
+      "A result shape names codec 'no/such@1', which is not registered",
+    );
+  });
+
   it('settles when several fields do not fit', async () => {
     const row = { _id: 1, name: 5, home: 'x' };
     expect(await failureOf(row, { name: text, home: address, tags: listOf(text) })).toMatchObject({
