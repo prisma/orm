@@ -15,7 +15,7 @@ changes:
 
 **Ask the user for each MySQL and MariaDB database, before `prisma db migrate` runs there again:** did a run ever end with an error, get killed or lose its connection while two or more migrations were pending? If not, this note doesn't concern the database.
 
-If a run was interrupted like that, let no deploy run `prisma db migrate` on that database. Don't try to go on from the interrupted state with `prisma db migrate`, `prisma db update` or `prisma db sign`: each of them can delete rows there or skip a change.
+If a run was interrupted like that, or nobody can say for sure, let no deploy run `prisma db migrate` on that database. Don't try to go on from the interrupted state with `prisma db migrate`, `prisma db update` or `prisma db sign`: each of them can delete rows there or skip a change.
 
 **Stop and ask for help in a [new issue](https://github.com/prisma/orm/issues/new/choose),** before you restore anything, if one of these is true:
 
