@@ -10,8 +10,19 @@ const WARN_AFTER_MS = 5000;
 const scheduleNextTurn: (run: () => void) => unknown =
   globalThis.setImmediate ?? ((run: () => void) => setTimeout(run, 0));
 
+/** Names a statement in a log without its SQL, which can contain values and isn't logged by default (ADR 024). */
+export interface StatementDescription {
+  /** The ID that middleware sees as `activity.id`. */
+  readonly activityId: string;
+  /** The kind of statement, such as `insert`, or `raw-query`. */
+  readonly statement: string;
+  /** The tables that it names, which are unknown for raw SQL. */
+  readonly tables: readonly string[];
+}
+
 interface SendOptions {
-  readonly sql: string;
+  /** Called only for a warning. */
+  readonly describe: () => StatementDescription;
   readonly log: RuntimeLog;
   readonly ctx: { readonly signal?: AbortSignal };
 }
@@ -42,12 +53,13 @@ export class TrackedStatement {
     void ended.then(() => this.#heldBackBy.delete(ended));
   }
 
-  /** Calls `send`, which hands the statement to the driver, as soon as no transaction holds the statement back. Logs a warning with `sql` if that takes longer than five seconds. If the caller aborts `ctx.signal` meanwhile, it rejects with `RUNTIME.ABORTED` at once and never calls `send`. */
+  /** Calls `send`, which hands the statement to the driver, as soon as no transaction holds the statement back. Logs a warning that names the statement if that takes longer than five seconds. If the caller aborts `ctx.signal` meanwhile, it rejects with `RUNTIME.ABORTED` at once and never calls `send`. */
   sendWhenNotHeldBack<Answer>(
     send: () => Answer,
-    { sql, log, ctx }: SendOptions,
+    { describe, log, ctx }: SendOptions,
   ): Answer | Promise<Awaited<Answer>> {
-    if (this.#heldBackBy.size > 0) return this.#sendLater(send, ctx, () => warnOfWait(sql, log));
+    if (this.#heldBackBy.size > 0)
+      return this.#sendLater(send, ctx, () => warnOfWait(describe, log));
     this.#reachedDriver = true;
     return send();
   }
@@ -70,13 +82,13 @@ export class TrackedStatement {
   }
 }
 
-function warnOfWait(sql: string, log: RuntimeLog): void {
+function warnOfWait(describe: SendOptions['describe'], log: RuntimeLog): void {
   try {
     log.warn({
       event: 'runtime.statement.waiting-for-transaction',
       message:
-        'A statement has waited 5 seconds, because a transaction began before the statement could be sent to the database. Prisma sends it when that transaction has ended. If the callback of that transaction, or a middleware hook for its end, awaits this statement or something that waits for it, both wait for each other for ever: do not wait for it there, and await each earlier statement before you call transaction(). If the transaction only takes long, there is nothing to do.',
-      sql,
+        'A statement has waited 5 seconds, because a transaction began before the statement could be sent to the database. Prisma sends it when that transaction has ended. If the callback of that transaction, or a middleware hook for its end, awaits this statement or something that waits for it, both wait for each other for ever: do not wait for it there, and await each earlier statement before you call transaction(). If the transaction only takes long, there is nothing to do. `statement` and `tables` name the statement that waits. For raw SQL, they cannot: there, a middleware can find it by `activityId`, which it sees as `activity.id`.',
+      ...describe(),
     });
   } catch {
     // This runs in a timer, where the error of a failing logger would end the process.

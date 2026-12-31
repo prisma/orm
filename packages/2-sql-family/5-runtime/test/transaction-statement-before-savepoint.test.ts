@@ -288,6 +288,38 @@ describe('a statement that a slow hook still keeps from the driver when a transa
     expect(trace(events)).toMatch(/SAVEPOINT sp_1, RELEASE SAVEPOINT sp_1, commit, release$/);
   });
 
+  it('is named in a warning after five seconds, without its SQL, which can contain values', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+      const held = holdInMiddleware('insert outer');
+      const { runtime } = createSetup({ middleware: [held.middleware], log });
+      const secret = "insert outer values ('secret')";
+      await withTransaction(runtime, async (tx) => {
+        const written = tx.execute(rawPlan(secret));
+        await held.entered.promise;
+        await tx.transaction(async () => {
+          await nextTurns();
+          held.resume.resolve();
+          await nextTurns();
+          await vi.advanceTimersByTimeAsync(6000);
+        });
+        await written;
+      });
+
+      expect(log.warn).toHaveBeenCalledExactlyOnceWith({
+        event: 'runtime.statement.waiting-for-transaction',
+        message: expect.any(String),
+        activityId: expect.any(String),
+        statement: rawPlan(secret).ast.kind,
+        tables: expect.any(Array),
+      });
+      expect(JSON.stringify(log.warn.mock.calls)).not.toMatch(/secret|insert outer/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('is sent after a transaction that a client, such as the ORM, runs on a held connection', async () => {
     const { held, events, connection } = await hold();
     const written = connection.execute(rawPlan('insert outer'));

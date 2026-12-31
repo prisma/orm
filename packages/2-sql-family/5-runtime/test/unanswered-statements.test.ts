@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UnansweredStatements } from '../src/unanswered-statements';
 import { deferred } from './closed-runtime-stub';
 
+const described = { activityId: 'id', statement: 'insert', tables: ['user'] };
+const describeStatement = () => described;
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
 
@@ -17,7 +19,7 @@ async function isSettled(work: Promise<unknown>): Promise<boolean> {
 
 function beginAndSend(statements: UnansweredStatements) {
   const statement = statements.begin();
-  statement.sendWhenNotHeldBack(() => undefined, { sql: 'select 1', log, ctx: {} });
+  statement.sendWhenNotHeldBack(() => undefined, { describe: describeStatement, log, ctx: {} });
   return statement;
 }
 
@@ -53,7 +55,7 @@ describe('UnansweredStatements', () => {
     const statement = statements.begin();
     const settled = statements.prepareForTransaction(new Promise(() => {}));
     await undefined;
-    statement.sendWhenNotHeldBack(() => undefined, { sql: 'select 1', log, ctx: {} });
+    statement.sendWhenNotHeldBack(() => undefined, { describe: describeStatement, log, ctx: {} });
 
     expect(await isSettled(settled)).toBe(false);
     statement.recordAnswer();
@@ -67,7 +69,7 @@ describe('UnansweredStatements', () => {
     await statements.prepareForTransaction(first.promise);
 
     const answer = Promise.resolve(
-      late.sendWhenNotHeldBack(() => 'sent', { sql: 'select 1', log, ctx: {} }),
+      late.sendWhenNotHeldBack(() => 'sent', { describe: describeStatement, log, ctx: {} }),
     );
     await statements.prepareForTransaction(second.promise);
     first.resolve();
@@ -80,7 +82,9 @@ describe('UnansweredStatements', () => {
     const statements = new UnansweredStatements();
     const late = statements.begin();
     await statements.prepareForTransaction(undefined);
-    expect(late.sendWhenNotHeldBack(() => 'sent', { sql: 'select 1', log, ctx: {} })).toBe('sent');
+    expect(
+      late.sendWhenNotHeldBack(() => 'sent', { describe: describeStatement, log, ctx: {} }),
+    ).toBe('sent');
   });
 
   it('sends it although the logger throws', async () => {
@@ -94,7 +98,7 @@ describe('UnansweredStatements', () => {
     });
 
     const answer = Promise.resolve(
-      late.sendWhenNotHeldBack(() => 'sent', { sql: 'select 1', log, ctx: {} }),
+      late.sendWhenNotHeldBack(() => 'sent', { describe: describeStatement, log, ctx: {} }),
     );
     await vi.advanceTimersByTimeAsync(20_000);
     expect(log.warn).toHaveBeenCalledOnce();
@@ -110,7 +114,7 @@ describe('UnansweredStatements', () => {
     vi.useFakeTimers();
 
     const answer = Promise.resolve(
-      late.sendWhenNotHeldBack(() => 'sent', { sql: 'select 1', log, ctx: {} }),
+      late.sendWhenNotHeldBack(() => 'sent', { describe: describeStatement, log, ctx: {} }),
     );
     await vi.advanceTimersByTimeAsync(4000);
     expect(log.warn).not.toHaveBeenCalled();
@@ -118,7 +122,7 @@ describe('UnansweredStatements', () => {
     expect(log.warn).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         event: 'runtime.statement.waiting-for-transaction',
-        sql: 'select 1',
+        ...described,
       }),
     );
     ended.resolve();

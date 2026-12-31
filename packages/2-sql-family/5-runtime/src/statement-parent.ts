@@ -33,22 +33,6 @@ export interface PlaceOnDatabase {
   readonly ending: EndOnDatabase | undefined;
 }
 
-/** The place while a `BEGIN` is under way. `placeBefore` tells which earlier transaction on the connection may still be open then. */
-export class PlaceDuringBegin implements PlaceOnDatabase {
-  readonly running: RunningTransaction;
-  readonly ending = undefined;
-  readonly #placeBefore: (() => PlaceOnDatabase) | undefined;
-
-  constructor(running: RunningTransaction, placeBefore: (() => PlaceOnDatabase) | undefined) {
-    this.running = running;
-    this.#placeBefore = placeBefore;
-  }
-
-  get around(): RunningTransaction | undefined {
-    return this.#placeBefore?.().running;
-  }
-}
-
 /**
  * The parent of one statement on a held connection or a transaction. It passes everything on to the activity beneath which the statement started, if there is one.
  *

@@ -167,7 +167,7 @@ A late statement that is sent after the nested transaction also runs in another 
 - A hook starts `tx.transaction(fn)` without awaiting it, and `fn` waits for the result of the hook's own statement. That statement is late when this hook, or one of another middleware, goes on with something else, and then it is sent only after `fn` has returned.
 - A middleware lets only one statement, or a limited number, through at a time: it takes a turn in `beforeEncode` and gives it back in `activityEnded`. The application sends a write and `tx.transaction(fn)` together, as in `Promise.all`. When late writes have all the turns, they are sent only after `fn` has returned, and the statement in `fn` waits for a turn.
 
-When a late statement is ready to be sent and has then waited for five seconds, the runtime logs the warning `runtime.statement.waiting-for-transaction` with its SQL.
+When a late statement is ready to be sent and has then waited for five seconds, the runtime logs the warning `runtime.statement.waiting-for-transaction`. It names the kind of the statement, its tables and the ID of its activity, but not its SQL, which can contain values and isn't logged by default ([ADR 024](ADR%20024%20-%20Telemetry%20Schema.md)).
 
 **Rows that are still being read.** A query counts as answered when its first row arrives, so a `for await` loop over rows of the enclosing transaction can run a nested one for each row. Where the driver streams rows, with `cursor` on PostgreSQL or `stream` on MySQL and MariaDB, it accepts no other statement on the connection until the loop ends, so there a loop that awaits a nested transaction, or any other statement, waits for ever, or until the transaction's timeout. Read the rows to their end first.
 

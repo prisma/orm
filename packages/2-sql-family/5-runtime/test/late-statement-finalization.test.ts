@@ -330,6 +330,102 @@ describe('a statement on a connection where a start was refused although a trans
     expect(statements(setup.events)).toEqual(['statement:unknown']);
   });
 
+  it('keeps its own outcome after two transactions were started at once and the second BEGIN was refused', async () => {
+    const [first, second] = [deferred(), deferred()];
+    const { driver, connection, resume, events } = await hold();
+    resume();
+    const driverConnection = await driver.acquireConnection();
+    const begin = vi.mocked(driverConnection.beginTransaction);
+    const succeed = begin.getMockImplementation();
+    begin
+      .mockImplementationOnce(async () => {
+        await first.promise;
+        return succeed!();
+      })
+      .mockImplementationOnce(async () => {
+        await second.promise;
+        throw new Error('within a transaction');
+      });
+    const opening = connection.transaction();
+    await nextTurn();
+    const refused = expect(connection.transaction()).rejects.toThrow('within a transaction');
+    await nextTurn();
+    first.resolve();
+    const transaction = await opening;
+    second.resolve();
+    await refused;
+    await transaction.commit();
+    await connection.execute(plan);
+
+    expect(statements(events)).toEqual(['statement:committed']);
+  });
+
+  it('is not finalized committed when it runs in a transaction that began while a refused one waited to begin', async () => {
+    const answer = deferred();
+    const { driver, connection, entered, resume, events } = await hold();
+    const driverConnection = await driver.acquireConnection();
+    vi.mocked(driverConnection.execute).mockImplementationOnce(async () => {
+      await answer.promise;
+      return { affectedRows: 1 };
+    });
+    const begin = vi.mocked(driverConnection.beginTransaction);
+    const succeed = begin.getMockImplementation();
+    begin
+      .mockImplementationOnce(async () => succeed!())
+      .mockImplementationOnce(async () => {
+        throw new Error('within a transaction');
+      });
+    const late = connection.execute(plan);
+    await entered;
+    const opening = connection.transaction();
+    const other = connection.execute(rawPlan('insert before the transaction'));
+    const refused = expect(connection.transaction()).rejects.toThrow('within a transaction');
+    const transaction = await opening;
+    await nextTurn();
+    answer.resolve();
+    await Promise.all([other, refused]);
+    resume();
+    await late;
+    await transaction.rollback();
+
+    const ofLate = events.filter(
+      ({ name, sql }) => name.startsWith('finalized') && sql === plan.sql,
+    );
+    expect(ofLate.map(({ name }) => name)).toEqual(['finalized:statement:unknown']);
+  });
+
+  it('is finalized unknown when a BEGIN was refused before the COMMIT failed', async () => {
+    const setup = await failedCommit();
+    setup.resume();
+    setup.begin.resolve();
+    await setup.beginAgain();
+    setup.commit.resolve();
+    await setup.committing;
+
+    await setup.connection.execute(plan);
+    await setup.transaction.rollback();
+    await setup.connection.execute(plan);
+
+    expect(statements(setup.events)).toEqual(['statement:unknown', 'statement:committed']);
+  });
+
+  it('is finalized unknown after a failed COMMIT and two further BEGINs that were refused at once', async () => {
+    const setup = await failedCommit();
+    setup.resume();
+    setup.commit.resolve();
+    await setup.committing;
+    const refused = [setup.beginAgain(), setup.beginAgain()];
+    await nextTurn();
+    setup.begin.resolve();
+    await Promise.all(refused);
+
+    await setup.connection.execute(plan);
+    await setup.transaction.rollback();
+    await setup.connection.execute(plan);
+
+    expect(statements(setup.events)).toEqual(['statement:unknown', 'statement:committed']);
+  });
+
   it('is finalized unknown when a SAVEPOINT is refused in a transaction that was opened after it', async () => {
     const opening = deferred();
     const { driver, connection, entered, resume, events } = await hold({
