@@ -249,16 +249,16 @@ function tableOf(select: SelectAst, key: readonly ColumnRef[]): TableSource | un
   return source?.kind === 'table-source' ? source : undefined;
 }
 
+/** Raw SQL and a column named without its table may mean a column of the outer row, or become ambiguous once the outer table is joined. */
 function mayReadOuterRow(select: SelectAst, outer: ReadonlySet<string>): boolean {
   if (select.collectColumnRefs().some(({ table }) => outer.has(table))) return true;
-  let hasRawSql = false;
-  select.rewrite({
-    rawExpr: (expr) => {
-      hasRawSql = true;
-      return expr;
-    },
-  });
-  return hasRawSql;
+  let namesNoTable = false;
+  const found = <Expr>(expr: Expr) => {
+    namesNoTable = true;
+    return expr;
+  };
+  select.rewrite({ rawExpr: found, identifierRef: found });
+  return namesNoTable;
 }
 
 function sourcesOf({ from, joins = [] }: SelectAst): readonly AnyFromSource[] {

@@ -942,13 +942,13 @@ const byInviter = await db.User
   .all();
 ```
 
-Each relation order is a correlated scalar subquery built from the same join the relation filters use, so the rows of the main query never multiply:
+A relation order is a correlated scalar subquery, with one exception below. It is built from the same join the relation filters use, so the rows of the main query never multiply:
 
 ```sql
 SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT COUNT(*) AS "count" FROM "public"."posts" WHERE "posts"."user_id" = "users"."id") DESC
 ```
 
-The database counts for one user after another. That is slow if no index finds a user's posts, so without such an index in the contract, the ORM counts the posts of all users together and joins the counts. It keeps the subquery if the filter holds raw SQL, a function call or an operation such as `ilike`, with `distinct()`, `distinctOn()` or a lock, and if a middleware has one of the hooks that receive the sent plan, as the cache middleware does. [ADR 255](../../../docs/architecture%20docs/adrs/ADR%20255%20-%20Relation%20ordering%20lowers%20to%20correlated%20subqueries.md) has the SQL and the conditions. With an index on the foreign key, each count is cheap in all these cases.
+The database counts for one user after another. That is slow if no index finds a user's posts, so without such an index in the contract, the ORM counts the posts of all users together and joins the counts. It keeps the subquery in some cases, for example if the filter holds raw SQL or an operation such as `ilike`, with `distinct()` or a lock, and if a middleware has one of the hooks that receive the sent plan, as the cache middleware does. [ADR 255](../../../docs/architecture%20docs/adrs/ADR%20255%20-%20Relation%20ordering%20lowers%20to%20correlated%20subqueries.md) has the SQL and the conditions. With an index on the foreign key, each count is cheap in all these cases.
 
 The reach is one hop: the related model's own relations are not exposed. A to-one relation has no `count`, and a to-many relation exposes no fields. If a related field is named `some`, `every`, `none` or `count`, the relation method wins and that field cannot be ordered through the relation.
 

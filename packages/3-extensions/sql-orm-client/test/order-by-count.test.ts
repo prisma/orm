@@ -8,6 +8,7 @@ import {
   BinaryExpr,
   ColumnRef,
   FunctionCallExpr,
+  IdentifierRef,
   LiteralExpr,
   OperationExpr,
   ParamRef,
@@ -197,7 +198,7 @@ describe('an order by a count in a read whose includes are separate statements',
 });
 
 describe('an order by a count of a many-to-many relation', () => {
-  it('counts the rows of the join table by its own key', async () => {
+  it('counts the rows of the join table', async () => {
     const plan = await planOf((query) =>
       query.select('id').orderBy((u) => u.tags.count((tag) => tag.name.eq('a')).desc()),
     );
@@ -302,17 +303,25 @@ describe('an order by a count keeps its subquery', () => {
     },
   );
 
-  it('where the condition of the count holds raw SQL, which may read the outer row', async () => {
+  it.each([
+    [
+      'raw SQL, which may read the outer row',
+      new RawExpr({ parts: ['users.id > 1'], returns: text }),
+    ],
+    [
+      'a column without its table, which the join could make ambiguous',
+      BinaryExpr.eq(IdentifierRef.of('id'), LiteralExpr.of(1)),
+    ],
+  ])('where the condition of the count holds %s', async (_, condition) => {
     const { ast } = await planOf(byPosts);
     const select = ast as SelectAst;
-    const raw = new RawExpr({ parts: ['users.id > 1'], returns: text });
     unchanged(
       select.withOrderBy(
         select.orderBy!.map((item) =>
           item.expr.kind === 'subquery'
             ? item.withExpr(
                 SubqueryExpr.of(
-                  item.expr.query.withWhere(AndExpr.of([item.expr.query.where!, raw])),
+                  item.expr.query.withWhere(AndExpr.of([item.expr.query.where!, condition])),
                 ),
               )
             : item,
