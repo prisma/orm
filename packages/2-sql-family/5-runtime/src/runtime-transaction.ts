@@ -53,7 +53,7 @@ export interface OpenTransaction {
   readonly assertOpen: () => void;
   /** Called when the connection is released or destroyed. */
   readonly connectionGivenUp: () => void;
-  /** Records a statement that a caller has started on this transaction or savepoint. A savepoint that opens in it later waits until the database has answered the statement, unless a middleware hook is still delaying it: see {@link UnansweredStatements.prepareForTransaction}. */
+  /** Records a statement that a caller has started on this transaction or savepoint. A savepoint that opens in it later waits until the database has answered the statement, unless a middleware hook or codec is still delaying it: see {@link UnansweredStatements.prepareForTransaction}. */
   readonly beginStatement: () => TrackedStatement;
   readonly transactionBeneath: (parent: ActivityParent) => Promise<RuntimeTransaction>;
 }

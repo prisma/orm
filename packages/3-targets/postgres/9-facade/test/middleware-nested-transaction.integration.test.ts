@@ -22,6 +22,30 @@ import {
 describe('a nested transaction that a middleware hook opens, on postgres', () => {
   const { clientWith, inTransaction, insert, stored } = useAuditDatabase();
 
+  /** A held transaction with a middleware that puts each statement into a savepoint, which `inHook` opens in `beforeEncode`. */
+  async function savepointAroundEach(inHook: (open: () => Promise<unknown>) => Promise<void>) {
+    const savepoints = new WeakMap<object, Promise<RuntimeTransaction>>();
+    const db: Db = clientWith({
+      name: 'savepoints',
+      familyId: 'sql',
+      beforeEncode: (_plan, ctx) =>
+        inHook(() => {
+          const savepoint = transaction.transaction();
+          savepoint.catch(() => undefined);
+          savepoints.set(ctx, savepoint);
+          return savepoint;
+        }),
+      async activityEnded(_activity, result, ctx) {
+        const savepoint = await savepoints.get(ctx);
+        await (result.outcome === 'failed' ? savepoint?.rollback() : savepoint?.commit());
+      },
+    });
+    const connection = await db.runtime().connection();
+    const transaction = await connection.transaction();
+    const add = (id: number) => transaction.execute(db.sql.public.users.insert([user(id)]).build());
+    return { transaction, add, release: () => connection.release() };
+  }
+
   // What is in this block worked in release 8.0.1. An application that does it must be able to upgrade, so keep it working.
   describe('works as in release 8.0.1', () => {
     const hooks: Record<string, (open: () => Promise<unknown>) => Partial<SqlMiddleware>> = {
@@ -308,41 +332,22 @@ describe('a nested transaction that a middleware hook opens, on postgres', () =>
     });
 
     it.each([
-      ['awaited', 0],
-      ['awaited after something else', 3],
-      ['not awaited', undefined],
-    ] as const)(
-      'as a savepoint around each statement, ended in activityEnded: %s',
-      async (_, wait) => {
-        const savepoints = new WeakMap<object, Promise<RuntimeTransaction>>();
-        const db: Db = clientWith({
-          name: 'savepoints',
-          familyId: 'sql',
-          async beforeEncode(_plan, ctx) {
-            if (wait) await delay(wait);
-            const savepoint = transaction.transaction();
-            savepoints.set(ctx, savepoint);
-            if (wait !== undefined) await savepoint;
-          },
-          async activityEnded(_activity, result, ctx) {
-            const savepoint = await savepoints.get(ctx);
-            await (result.outcome === 'failed' ? savepoint?.rollback() : savepoint?.commit());
-          },
-        });
-        const connection = await db.runtime().connection();
-        const transaction = await connection.transaction();
-        const add = (id: number) =>
-          transaction.execute(db.sql.public.users.insert([user(id)]).build());
+      ['at once', 0],
+      ['after something else', 3],
+    ])('as a savepoint around each statement, opened and awaited %s', async (_, wait) => {
+      const { transaction, add, release } = await savepointAroundEach(async (open) => {
+        if (wait > 0) await delay(wait);
+        await open();
+      });
 
-        await add(1);
-        if (wait !== undefined) await expect(add(1)).rejects.toMatchObject({ sqlState: '23505' });
-        await add(2);
-        await transaction.commit();
-        await connection.release();
+      await add(1);
+      await expect(add(1)).rejects.toMatchObject({ sqlState: '23505' });
+      await add(2);
+      await transaction.commit();
+      await release();
 
-        expect(await stored()).toEqual({ users: [1, 2], audits: 0 });
-      },
-    );
+      expect(await stored()).toEqual({ users: [1, 2], audits: 0 });
+    });
 
     it('of a middleware that is a class with private fields', async () => {
       class Auditing implements SqlMiddleware {
@@ -366,5 +371,20 @@ describe('a nested transaction that a middleware hook opens, on postgres', () =>
       expect(await stored()).toEqual({ users: [1], audits: 1 });
       expect(auditing.hooks).toBeGreaterThan(1);
     });
+  });
+
+  // Release 8.0.1 usually sent the savepoint first, so it could undo the failure.
+  it('does not protect the transaction from a failing statement when the hook does not await the savepoint', async () => {
+    const { transaction, add, release } = await savepointAroundEach(async (open) => {
+      void open();
+    });
+
+    await add(1);
+    await expect(add(1)).rejects.toMatchObject({ sqlState: '23505' });
+    await expect(add(2)).rejects.toMatchObject({ sqlState: '25P02' });
+    await expect(transaction.commit()).rejects.toThrow();
+    await release();
+
+    expect(await stored()).toEqual({ users: [], audits: 0 });
   });
 });

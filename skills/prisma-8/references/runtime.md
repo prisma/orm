@@ -182,31 +182,42 @@ The concept: the runtime runs every statement and every transaction as an **acti
 - Interceptors, for statements: `beforeEncode(plan, ctx, params)` before parameters are encoded (throw to block the statement), `intercept.onQuery` / `intercept.onExecute` to supply a result instead of running it, and `onRow(row, plan, ctx)` for each driver row.
 - Client activities: a client library can start an activity of its own kind, which contains a hyphen, and send its statements beneath it. The SQL ORM runs every terminal method as one `orm-call` activity: `db.orm.public.User.first(...)` is one `orm-call`, with its statements, its own transaction and its read-backs beneath it. A middleware sees it through the same lifecycle events, with `activity.kind` set to that kind, and can supply its result through `intercept.onActivity(activity, ctx)`; the ORM then sends no statement. **The annotations of an ORM call are on the `orm-call` activity**, read with `handle.read(activity)` in `activityStarted`; the statements it sends carry none, so reading them from `plan.meta.annotations` finds nothing. `activity.contentHash()` gives the call's digest, computed only when asked. Outside a transaction it is finalized right after it ends; inside one, when the transaction ends, after its statements. A middleware that handles only some kinds should ignore the others rather than fail on them.
 
-**A hook can write on the transaction of its own statement,** for example an audit row. Open a nested transaction in the hook and await it. Prisma gives a middleware no transaction, so the application passes `tx` on:
+**A hook can write on the transaction of its own statement,** for example an audit row. Open a nested transaction in the hook and await it. Prisma gives a middleware no transaction, so the application passes `tx` on. With a model `Audit` that has a field `sql` and no `@@map`, whose table is therefore `"Audit"`:
 
 ```typescript
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { SqlMiddleware } from '@prisma/orm-postgres/family-runtime';
+import type { PostgresTransactionContext } from '@prisma/orm-postgres/runtime';
+import type { Contract } from './contract';
 
-export const currentTx = new AsyncLocalStorage<Tx>(); // Tx = PostgresTransactionContext<Contract>
+export const currentTx = new AsyncLocalStorage<PostgresTransactionContext<Contract>>();
 
 export const audit: SqlMiddleware = {
   name: 'audit',
   familyId: 'sql',
   async beforeEncode(plan) {
     const tx = currentTx.getStore();
-    if (tx === undefined || plan.sql.includes('"audit"')) return; // not its own statement
+    // Skips the audit's own statement, and every other one on that table.
+    if (tx === undefined || plan.sql.includes('"Audit"')) return;
     await tx.transaction((inner) => inner.orm.public.Audit.createAndCount([{ sql: plan.sql }]));
   },
 };
 
-await db.transaction((tx) => currentTx.run(tx, async () => {
-  await tx.orm.public.User.create({ email });
-}));
+await db.transaction((tx) =>
+  currentTx.run(tx, async () => {
+    await tx.orm.public.User.create({ email });
+  }),
+);
 ```
 
-The hook's statement is sent after the nested transaction has ended. Statements sent at once, as in `Promise.all`, need a lock around the audit, because a second nested transaction is refused while one is open. In the callback of a nested transaction, do not await a statement that was sent before it, nor the outcome of the hook's own statement: when a hook still keeps that statement back, both wait for ever, or until the transaction's `timeout`. The log then gets the warning `runtime.statement.waiting-for-transaction`.
+The audited statement is sent after the nested transaction has ended. A statement outside `currentTx.run(...)` is not audited. Four things to know:
 
-To write the row only after the statement, use `activityEnded`. There, the `activity.plan` of a statement from the query builder or the ORM has no `sql`, unless it was prepared. So keep `plan.sql` in `ctx.state(key)` in `beforeEncode`, as below.
+- **It does not work for an ORM write of several statements,** such as a create with a nested create. That write runs in a savepoint which the hook cannot reach, so `tx.transaction(...)` is refused with `RUNTIME.TRANSACTION_SUSPENDED`, and the write fails. Run such a write outside `currentTx.run(...)`, or in `currentTx.exit(...)`, and write its audit row in the application, on the same `tx`.
+- **In a nested transaction of the application, pass the inner one on:** `tx.transaction((inner) => currentTx.run(inner, async () => { ... }))`. Otherwise the hook is refused in the same way.
+- **Statements sent at once, as in `Promise.all`, need a lock around the audit,** because only one nested transaction can be open. Keep one promise for each transaction, `last`, and queue each audit with `last = last.then(write, write)`, which also goes on after an audit that failed. Await your own audit in the hook.
+- **In the callback of a nested transaction, do not await a statement that was started before it, nor the result of the hook's own statement.** When a hook or a codec still keeps that statement back, both wait for ever, or until the transaction's `timeout`. Once the hook or codec has let the statement go, and five seconds have passed, the log gets the warning `runtime.statement.waiting-for-transaction`.
+
+To write the row only after the statement, use `activityEnded`. There, the `activity.plan` of a statement from the query builder or the ORM has no `sql`, unless it was prepared. So keep `plan.sql` in `ctx.state(key)` in `beforeEncode`, as in the example that follows.
 
 Every hook of one activity receives the same `ctx`. Keep per-statement state in `ctx.state(key)` (use a `Symbol()` key); `activity.id` identifies the activity, and `ctx.parent` is the context of the activity directly above it, if there is one. There is no separate telemetry package — observe statements with `activityEnded`. The `SqlMiddleware` type comes from `@prisma/orm-postgres/family-runtime`. `examples/prisma-8-demo/src/prisma/slow-query-warning.ts` is the canonical example:
 

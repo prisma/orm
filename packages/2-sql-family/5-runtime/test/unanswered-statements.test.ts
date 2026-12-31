@@ -24,7 +24,7 @@ function beginAndSend(statements: UnansweredStatements) {
 describe('UnansweredStatements', () => {
   afterEach(() => {
     vi.useRealTimers();
-    log.warn.mockClear();
+    log.warn.mockReset();
   });
 
   it('waits for the statements that are unanswered at the call, and for no later one', async () => {
@@ -81,6 +81,25 @@ describe('UnansweredStatements', () => {
     const late = statements.begin();
     await statements.prepareForTransaction(undefined);
     expect(late.sendWhenNotHeldBack(() => 'sent', { sql: 'select 1', log })).toBe('sent');
+  });
+
+  it('sends it although the logger throws', async () => {
+    const statements = new UnansweredStatements();
+    const late = statements.begin();
+    const ended = deferred();
+    await statements.prepareForTransaction(ended.promise);
+    vi.useFakeTimers();
+    log.warn.mockImplementation(() => {
+      throw new Error('broken logger');
+    });
+
+    const answer = Promise.resolve(
+      late.sendWhenNotHeldBack(() => 'sent', { sql: 'select 1', log }),
+    );
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(log.warn).toHaveBeenCalledOnce();
+    ended.resolve();
+    expect(await answer).toBe('sent');
   });
 
   it('logs once that a statement has waited for long', async () => {

@@ -55,12 +55,16 @@ export class TrackedStatement {
 }
 
 function warnOfWait(sql: string, log: RuntimeLog): void {
-  log.warn({
-    event: 'runtime.statement.waiting-for-transaction',
-    message:
-      'A statement has waited 5 seconds, because a transaction began before the statement could be sent to the database. Prisma sends it when that transaction has ended. If the callback of that transaction awaits this statement, both wait for each other for ever: await the statement before you call transaction(). If the transaction only takes long, there is nothing to do.',
-    sql,
-  });
+  try {
+    log.warn({
+      event: 'runtime.statement.waiting-for-transaction',
+      message:
+        'A statement has waited 5 seconds, because a transaction began before the statement could be sent to the database. Prisma sends it when that transaction has ended. If the callback of that transaction awaits this statement, both wait for each other for ever: await the statement before you call transaction(). If the transaction only takes long, there is nothing to do.',
+      sql,
+    });
+  } catch {
+    // This runs in a timer, where the error of a failing logger would end the process.
+  }
 }
 
 /** The statements sent on one connection or transaction that the database has not answered. */
@@ -80,7 +84,7 @@ export class UnansweredStatements {
   /**
    * Call this when a transaction is asked for, and tell the driver to begin only when it has resolved. It keeps the statements that were started earlier out of the transaction, where a rollback would undo them although their callers were told that they are done. The exception is a late statement in a transaction that the caller ends by hand.
    *
-   * It waits for the answer to each earlier statement that reaches the driver within one turn of the event loop, as statements normally do. It doesn't wait for one that takes longer, a late one: a middleware hook may be delaying that statement until this transaction ends, and both would wait for ever.
+   * It waits for the answer to each earlier statement that reaches the driver within one turn of the event loop, as statements normally do. It doesn't wait for one that takes longer, a late one: a middleware hook may be delaying that statement until this transaction ends, and both would wait for ever. A slow codec makes a statement late, too.
    *
    * `ended` decides what happens to a late statement:
    *
