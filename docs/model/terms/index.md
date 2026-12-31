@@ -18,9 +18,12 @@
 * [TRM-293719: Contract provider](TRM-293719-contract-provider.md) - A contract provider is the part of the config that says where the source of the contract is and in which format it is written.
 * [TRM-997488: Contract reference](TRM-997488-contract-reference.md) - A contract reference is what a command accepts where it needs a contract, such as a hash, the name of a ref or the folder of a migration.
 * [TRM-839923: Contract signature](TRM-839923-contract-signature.md) - A contract signature is a record in a database that says with which contract one of its contract spaces was last signed.
+* [TRM-795438: Contract source](TRM-795438-contract-source.md) - A contract source is the file or files in which a team writes its models, in the Prisma Schema Language or in TypeScript.
+* [TRM-358749: Contract space](TRM-358749-contract-space.md) - A contract space is a contract with its migrations and its signature.
 * [TRM-161012: Contract store](TRM-161012-contract-store.md) - The contract store is the place in a database that keeps the contracts of the migrations that were run there, one copy for each storage hash.
 * [TRM-985250: Control client](TRM-985250-control-client.md) - The control client is the object with which a TypeScript program does the work of the commands on a database.
 * [TRM-496231: Control plane](TRM-496231-control-plane.md) - The control plane is the code that works when an application is built or its database is changed: it reads and emits contracts, plans and runs migrations, and verifies databases.
+* [TRM-231312: Control policy](TRM-231312-control-policy.md) - A control policy is what a contract says about a table or another object in the database: whether Prisma ORM may change it, and how strictly `db verify` checks it.
 * [TRM-478289: Convenience type](TRM-478289-convenience-type.md) - A convenience type is named for what a field means in the application, such as `DateTime`, and stands for one explicit type of the database.
 * [TRM-170059: Data invariant](TRM-170059-data-invariant.md) - A data invariant is a change of data, such as a backfill, that a migration performs and declares by name.
 * [TRM-797021: Data protection policy](TRM-797021-data-protection-policy.md) - The data protection policy of a database says whether a change to it may lose data or remove row-level security.

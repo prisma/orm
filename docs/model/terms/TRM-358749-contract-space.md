@@ -1,0 +1,9 @@
+---
+type: Term
+title: "Contract space"
+description: "A contract space is a contract with its migrations and its signature."
+---
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

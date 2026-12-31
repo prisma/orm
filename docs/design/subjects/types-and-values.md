@@ -80,7 +80,7 @@ A convenience type with its arguments stands for exactly one *[explicit type](..
 
 The contract contains the data type, its parameters and the id of the codec, and neither of the two names.[^POS-75817] This is `total` in `contract.json`, without its default:
 
-[^POS-75817]: **POS-75817.** The contract must contain for each column the data type, its parameters and the id of the codec, and neither the name of the convenience type nor that of the explicit type. *Scope:* Every column of a SQL contract. A raw column has the name of the database's type.
+[^POS-75817]: **POS-75817.** The contract must contain for each column the data type, its parameters and the id of the codec, and neither the name of the convenience type nor that of the explicit type. *Scope:* Every column of a SQL contract. A raw column has the name of the database's type. *Explained in:* [Glossary](../glossary.md#convenience-type)
 
 ```json
 "total": {

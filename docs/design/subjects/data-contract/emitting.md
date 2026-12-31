@@ -35,7 +35,7 @@ A *[contract provider](../../glossary.md#contract-provider)* is a function that 
 
 [^POS-48943]: **POS-48943.** `contract emit` must read the source through a contract provider that the config names, which returns the contract or a list of what is wrong, with the place of each mistake if it is known. *Scope:* Every source. A package can bring another provider.
 [^POS-36483]: **POS-36483.** Everything after the contract provider must be the same for every source. *Scope:* Every step of emitting. *Explained in:* [Data contract](../data-contract.md#contract-emit-makes-the-contract-from-your-models)
-[^POS-43377]: **POS-43377.** A project must have only one source for its contract, which the config names. *Scope:* Every project. The source can be several files. The other form can be generated from it, but only for reference. *Explained in:* [Data contract](../data-contract.md#contract-emit-makes-the-contract-from-your-models)
+[^POS-43377]: **POS-43377.** A project must have only one source for its contract, which the config names. *Scope:* Every project. The source can be several files. The other form can be generated from it, but only for reference. *Explained in:* [Glossary](../../glossary.md#contract-source), [Data contract](../data-contract.md#contract-emit-makes-the-contract-from-your-models)
 
 A provider reads its files again each time that it is called.[^POS-63719] A development server calls it after each edit, in the same process, and expects what is on the disk now. JavaScript normally runs a file only once and then takes the result from memory. So the provider for TypeScript makes sure that the contract source, and the files of the project that it imports, are run again.[^POS-63719]
 

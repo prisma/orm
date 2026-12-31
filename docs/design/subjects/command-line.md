@@ -151,7 +151,7 @@ You consent in one of two ways:[^POS-10944][^POS-56725]
 - **In the terminal,** the command says that dropping the column would lose the values of the field `User.nickname`. You type `delete`.
 - **In advance,** you pass `--delete User.nickname`.
 
-The policy is a rule that you record in the database, with one of three levels. `with-consent` is the default, under which `db update` asks. Under `permitted`, it loses the data without a question. Under `forbidden`, it refuses, even if you consent ([The change policy and the data protection policy](migrations/changing-a-database.md)).[^POS-30974]
+The policy is a rule that you record in the database, with one of three levels. `with-consent` is the default, under which `db update` asks. Under `permitted`, it loses the data without a question. Under `forbidden`, it refuses, even if you consent ([The change policy and the data protection policy](migrations/policies.md)).[^POS-30974]
 
 You can also keep the data. If you had only wanted another name for the field, the answer would be `rename User.nickname:User.handle`, or the flag `--rename` with the same names, and the values would stay. If several things would be lost, there are several questions. The exception is a whole namespace that the contract no longer has: its models can be answered together. The names are normally those of the contract, because you have written these.[^POS-18522][^POS-35674]
 

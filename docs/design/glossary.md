@@ -46,6 +46,13 @@ In other ORMs, "schema" often refers to the user-authored model definitions. In 
 
 [^POS-16016]: **POS-16016.** The word "schema" must mean what a live database actually has, and never a contract. *Scope:* Commands, messages and documentation. "The schema that a contract describes" is short for what a database gets from it. PostgreSQL's schemas are always called so. A *Prisma schema*, a text in the Prisma Schema Language, is always called so in full, and is a source of a contract.
 
+### Contract source
+
+The file or files in which a team writes its models, in the Prisma Schema Language or in TypeScript.[^POS-11757] [^TRM-795438] A project has a single one, which its config names.[^POS-43377] `contract emit` makes the contract from it.[^POS-37312] See [Data contract](subjects/data-contract.md#contract-emit-makes-the-contract-from-your-models).
+
+[^TRM-795438]: **TRM-795438.** **Contract source** A contract source is the file or files in which a team writes its models, in the Prisma Schema Language or in TypeScript.
+[^POS-43377]: **POS-43377.** A project must have only one source for its contract, which the config names. *Scope:* Every project. The source can be several files. The other form can be generated from it, but only for reference. *Explained in:* [Data contract](subjects/data-contract.md#contract-emit-makes-the-contract-from-your-models), [Emitting the contract](subjects/data-contract/emitting.md#a-contract-provider-reads-your-models-for-contract-emit)
+
 ### Contract Provider
 
 The part of your config that tells Prisma 8 where your contract source lives and what format it's in.[^TRM-293719] Prisma 8 ships these built-in providers:
@@ -639,10 +646,11 @@ A column of a type that no target and no extension of the application knows, wri
 
 ### Convenience type
 
-A type, in PSL or the TypeScript builder (`type.DateTime(...)`), named for what a field means in the application, such as `DateTime`, `Date`, `Time` or `Duration`[^TRM-478289], that becomes exactly one explicit type.[^POS-97023] Optional arguments choose which, with defaults. The contract stores only the explicit type. See ADR 279.
+A type, in PSL or the TypeScript builder (`type.DateTime(...)`), named for what a field means in the application, such as `DateTime`, `Date`, `Time` or `Duration`[^TRM-478289], that becomes exactly one explicit type.[^POS-97023] Optional arguments choose which, with defaults. The contract contains neither its name nor that of the explicit type, but the data type, its parameters and the codec that the explicit type fixes.[^POS-75817] See ADR 279.
 
 [^TRM-478289]: **TRM-478289.** **Convenience type** A convenience type is named for what a field means in the application, such as `DateTime`, and stands for one explicit type of the database.
 [^POS-97023]: **POS-97023.** A convenience type with its arguments must stand for exactly one explicit type, which leaves nothing open. *Scope:* Every use of a convenience type on a given database. *Explained in:* [Types and values](subjects/types-and-values.md#the-contract-stores-a-data-type-and-a-codec-for-each-field)
+[^POS-75817]: **POS-75817.** The contract must contain for each column the data type, its parameters and the id of the codec, and neither the name of the convenience type nor that of the explicit type. *Scope:* Every column of a SQL contract. A raw column has the name of the database's type. *Explained in:* [Types and values](subjects/types-and-values.md#the-contract-stores-a-data-type-and-a-codec-for-each-field)
 
 ### Explicit type
 
@@ -652,6 +660,13 @@ A type, in PSL or the TypeScript builder, that fixes one codec[^POS-88918], so i
 [^TRM-106329]: **TRM-106329.** **Explicit type** An explicit type is a type for a field that fixes both the type of the column and the value that the application reads, such as `TimestamptzJsDate`.
 [^POS-38722]: **POS-38722.** An explicit type must be named after the column type of its database, or, if the database has none for such a value, after what the stored value means. *Scope:* Every database, such as `Int4` on PostgreSQL and `DateString` on SQLite. If this would be the name of a convenience type, another name is used, first of all the second name that the database has for the type, such as `Int4` for `int` on MySQL. MySQL also uses its second name where this is PostgreSQL's name for the same column type, such as `Float8` for `double`, so that one column type has one name on all SQL databases. Exceptions are recorded, such as `PlainJson`, and the types for `decimal` on MySQL, which are called `NumericBigNumber` and `NumericString` as on PostgreSQL. *Explained in:* [Types and values](subjects/types-and-values.md#the-contract-stores-a-data-type-and-a-codec-for-each-field), [Adding a type](subjects/types-and-values/adding-a-type.md#an-explicit-type-is-named-after-its-column-type)
 [^POS-66635]: **POS-66635.** If a data type can be read as several kinds of value, the names of all its explicit types must have a suffix that says which one. *Scope:* Every database, such as `TimestamptzJsDate` and `TimestamptzString`. What counts is the data type and not the column type: SQLite stores texts, dates and JSON documents in `text` columns, but as different data types, so `Text` needs no suffix. The recorded exception is `Decimal128` on MongoDB, which has none. *Explained in:* [Adding a type](subjects/types-and-values/adding-a-type.md#an-explicit-type-is-named-after-its-column-type)
+
+### Contract space
+
+A contract with its migrations and its signature.[^TRM-358749] The application has a contract space, and so have Prisma ORM and each extension that creates tables, types or functions of its own. Every table that a contract lists belongs to exactly one, so an application and its extensions can share a database.[^POS-95021] See [Contract spaces](subjects/migrations/contract-spaces.md).
+
+[^TRM-358749]: **TRM-358749.** **Contract space** A contract space is a contract with its migrations and its signature.
+[^POS-95021]: **POS-95021.** Contract spaces must be disjoint: no storage element belongs to two of them, and work on one space must leave alone what another one owns. *Scope:* The spaces of the application, of extensions and of Prisma itself, in planning, running and verifying, on every target.
 
 ### Prisma contract space
 
@@ -687,6 +702,13 @@ The strategies a database may be changed by, recorded in the database's [databas
 [^POS-86363]: **POS-86363.** A database that records no change policy permits both `migrate` and `reconcile`. *Scope:* Every target. *Explained in:* [ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
 [^POS-86008]: **POS-86008.** A command must refuse to change a database if the change policy doesn't permit the strategy that the command uses. *Scope:* `db migrate` and a Composer deploy need `migrate`. `db init`, `db update`, their dry runs and `db sign` need `reconcile`. The policy of the database counts, or with `--permit-policy-change` the one that the ref declares. The only exception is `db sign --force` (POS-74780). *Explained in:* [ADR 307](../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md), [ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
 [^POS-24573]: **POS-24573.** A ref for an environment must say what its database should have: the contract, the data invariants and the policies. *Scope:* Every ref of the application except `db`. `db init`, `db update`, `db migrate` and `db sign`, for example with `--advance-ref production`, write the contract with which they signed the database into the `hash` of a ref, and leave its invariants and policies, which go on saying what the database should have. *Explained in:* [Migrations](subjects/migrations.md#migration-plan-compares-two-contracts-and-writes-the-migration)
+
+### Control policy
+
+What a contract says about a table or another object in the database: whether Prisma ORM may change it, and how strictly `db verify` checks it.[^TRM-231312] It is `managed`, the default, or `tolerated`, `external` or `observed`.[^POS-416618] It is unrelated to the [change policy](#change-policy) and the [data protection policy](#data-protection-policy), which a database records. See [ADR 224](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md).
+
+[^TRM-231312]: **TRM-231312.** **Control policy** A control policy is what a contract says about a table or another object in the database: whether Prisma ORM may change it, and how strictly `db verify` checks it.
+[^POS-416618]: **POS-416618.** An object in the database that a contract lists must have one of four control policies: `managed`, `tolerated`, `external` or `observed`, and `managed` if neither the object nor the contract states one. *Scope:* Every table, collection and other stored object. A role of PostgreSQL always has `external`. If the default of the contract is `external`, no object can have another one. A later release may add a value, but no target or extension can.
 
 ### Data Protection Policy
 

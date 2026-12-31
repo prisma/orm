@@ -6,3 +6,7 @@ description: "Contract spaces must be disjoint: no storage element belongs to tw
 # Scope
 
 The spaces of the application, of extensions and of Prisma itself, in planning, running and verifying, on every target
+
+# Presented in
+
+* [Glossary](../../design/glossary.md)

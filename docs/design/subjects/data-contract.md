@@ -86,9 +86,9 @@ Prisma ORM offers a feature that not every SQL database or connection has, a *[c
 The command `contract emit` reads your models and writes two files, which you commit[^POS-10124]: the contract, `contract.json`, and its types for TypeScript, `contract.d.ts`.[^POS-37312] A *[model](../glossary.md#model-entity)*, such as `Customer`, describes something of which the application stores records with an identity.[^TRM-359063] You write the models in the Prisma Schema Language, as above, or in TypeScript.[^POS-11757] This is `Customer` in TypeScript, with two fields:
 
 [^POS-10124]: **POS-10124.** `contract.json` and `contract.d.ts` must be committed. *Scope:* Every project. *Explained in:* [Emitting the contract](data-contract/emitting.md#a-build-plugin-emits-during-development-and-ci-runs-contract-emit)
-[^POS-37312]: **POS-37312.** `contract emit` must write the contract to `contract.json` and its types for TypeScript to `contract.d.ts`. *Scope:* Every contract. *Explained in:* [Glossary](../glossary.md#contract)
+[^POS-37312]: **POS-37312.** `contract emit` must write the contract to `contract.json` and its types for TypeScript to `contract.d.ts`. *Scope:* Every contract. *Explained in:* [Glossary: Contract](../glossary.md#contract), [Glossary: Contract source](../glossary.md#contract-source)
 [^TRM-359063]: **TRM-359063.** **Model** A model describes data whose records have an identity of their own and a lifecycle. *Explained in:* [Glossary](../glossary.md#model-entity)
-[^POS-11757]: **POS-11757.** A team must be able to write its models in the Prisma Schema Language or in TypeScript. *Scope:* Every contract. *Explained in:* [Glossary](../glossary.md#contract), [Prisma Schema Language](data-contract/prisma-schema-language.md#prisma-schema-language)
+[^POS-11757]: **POS-11757.** A team must be able to write its models in the Prisma Schema Language or in TypeScript. *Scope:* Every contract. *Explained in:* [Glossary: Contract](../glossary.md#contract), [Glossary: Contract source](../glossary.md#contract-source), [Prisma Schema Language](data-contract/prisma-schema-language.md#prisma-schema-language)
 
 ```ts
 import { defineContract, postgres18, postgresDriver } from '@prisma/orm-postgres/contract-builder';
@@ -116,7 +116,7 @@ export const contract = defineContract(
 
 A project has a single *contract source*, the file or files with your models in one of the two languages, and its config names it.[^POS-43377] Both give the same contract[^POS-33532], and nothing after `contract emit` depends on your choice.[^POS-36483]
 
-[^POS-43377]: **POS-43377.** A project must have only one source for its contract, which the config names. *Scope:* Every project. The source can be several files. The other form can be generated from it, but only for reference. *Explained in:* [Emitting the contract](data-contract/emitting.md#a-contract-provider-reads-your-models-for-contract-emit)
+[^POS-43377]: **POS-43377.** A project must have only one source for its contract, which the config names. *Scope:* Every project. The source can be several files. The other form can be generated from it, but only for reference. *Explained in:* [Glossary](../glossary.md#contract-source), [Emitting the contract](data-contract/emitting.md#a-contract-provider-reads-your-models-for-contract-emit)
 [^POS-33532]: **POS-33532.** The same models and capabilities must give the same `contract.json`, whether they are written in the Prisma Schema Language or in TypeScript. *Scope:* Every contract.
 [^POS-36483]: **POS-36483.** Everything after the contract provider must be the same for every source. *Scope:* Every step of emitting. *Explained in:* [Emitting the contract](data-contract/emitting.md#a-contract-provider-reads-your-models-for-contract-emit)
 
