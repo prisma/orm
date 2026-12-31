@@ -515,7 +515,24 @@ describe('createInMemoryCacheStore', () => {
       expect(await storedResult(store, 'k')).toBe(1);
     });
 
-    it('frees the slot of an expired value', async () => {
+    it('keeps the eviction order after a read removes an expired value', async () => {
+      const time = controlledClock();
+      const store = createInMemoryCacheStore({ maxEntries: 2, ttlMs: 100, clock: time.clock });
+      await putResult(store, 'old', 'old');
+      time.advanceTo(50);
+      await putResult(store, 'live', 'live');
+      time.advanceTo(100);
+      expect(await storedResult(store, 'old')).toBeUndefined();
+
+      await putResult(store, 'new', 'new');
+      await putResult(store, 'last', 'last');
+
+      expect(await storedResult(store, 'live')).toBeUndefined();
+      expect(await storedResult(store, 'new')).toBe('new');
+      expect(await storedResult(store, 'last')).toBe('last');
+    });
+
+    it('reuses an expired slot even when the expired value was read most recently', async () => {
       const time = controlledClock();
       const store = createInMemoryCacheStore({
         maxEntries: 2,
@@ -525,13 +542,32 @@ describe('createInMemoryCacheStore', () => {
       await putResult(store, 'old', 'old');
       time.advanceTo(50);
       await putResult(store, 'live', 'live');
-      time.advanceTo(100);
-      expect(await storedResult(store, 'old')).toBeUndefined();
+      expect(await storedResult(store, 'old')).toBe('old');
 
+      time.advanceTo(100);
       await putResult(store, 'new', 'new');
 
       expect(await storedResult(store, 'live')).toBe('live');
       expect(await storedResult(store, 'new')).toBe('new');
+      expect(await storedResult(store, 'old')).toBeUndefined();
+    });
+
+    it('uses the latest write to determine when a replaced value expires', async () => {
+      const time = controlledClock();
+      const store = createInMemoryCacheStore({ maxEntries: 2, ttlMs: 100, clock: time.clock });
+      await putResult(store, 'a', 1);
+      time.advanceTo(20);
+      await putResult(store, 'b', 2);
+      time.advanceTo(50);
+      await putResult(store, 'a', 3);
+      expect(await storedResult(store, 'b')).toBe(2);
+
+      time.advanceTo(120);
+      await putResult(store, 'c', 4);
+
+      expect(await storedResult(store, 'a')).toBe(3);
+      expect(await storedResult(store, 'b')).toBeUndefined();
+      expect(await storedResult(store, 'c')).toBe(4);
     });
   });
 });
