@@ -2,6 +2,7 @@
 type: Position
 description: "A feature whose capability the contract doesn't list must be refused, by TypeScript wherever the types can show it, and otherwise by an error that names the capability."
 x-serves: [PRI-272052]
+x-follows-from: [POS-89958]
 ---
 
 # Scope

@@ -2,6 +2,7 @@
 type: Position
 description: "If the contract doesn't list a capability, the ORM client must do what was asked in another way, where there is one."
 x-serves: [PRI-318604]
+x-follows-from: [POS-89958]
 ---
 
 # Scope

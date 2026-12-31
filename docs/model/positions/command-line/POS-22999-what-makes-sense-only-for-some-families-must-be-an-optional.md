@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "What makes sense only for some families must be an optional interface, and the commands must ask whether it is there, and never which family they have."
+x-follows-from: [POS-75993]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The contract must not name an adapter or a driver."
+x-follows-from: [POS-97604]
 ---
 
 # Scope

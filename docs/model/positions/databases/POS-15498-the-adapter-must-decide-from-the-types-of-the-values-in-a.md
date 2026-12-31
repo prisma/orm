@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The adapter must decide from the types of the values in a query what to write, and never from the values themselves."
+x-follows-from: [POS-33500]
 ---
 
 # Scope

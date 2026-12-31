@@ -2,6 +2,7 @@
 type: Position
 description: "What builds a query must go by the capabilities that the contract lists, and never by the name of the database."
 x-serves: [PRI-318604]
+x-follows-from: [POS-75993]
 ---
 
 # Scope

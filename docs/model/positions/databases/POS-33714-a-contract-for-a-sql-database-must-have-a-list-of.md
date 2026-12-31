@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A contract for a SQL database must have a list of capabilities, and Prisma ORM must refuse one without it."
+x-follows-from: [POS-60726]
 ---
 
 # Scope

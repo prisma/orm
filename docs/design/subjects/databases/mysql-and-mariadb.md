@@ -25,7 +25,7 @@ A contract names its target, so it says for which of the two databases it was ma
 So the client for each of the two refuses a contract that was made for the other.[^POS-93258] A project that moves from MySQL to MariaDB emits its contract again.[^POS-250569]
 
 [^POS-93258]: **POS-93258.** A client and every command must refuse a contract that names another target than their own. *Scope:* Every client, and every command for the contract of the application and those of its extensions. This says nothing about the snapshots of contracts in migrations. *Explained in:* [The contents of contract.json](../data-contract/contract-json.md#contractjson-has-a-canonical-form-so-equal-contracts-have-equal-hashes), [Databases](../databases.md#you-usually-import-one-package-such-as-prismaorm-mysql)
-[^POS-250569]: **POS-250569.** Whoever moves an application to another database has to emit its contract again. *Scope:* Every move, also between MySQL and MariaDB. *Explained in:* [Databases](../databases.md#postgresqls-target-is-the-reference-that-the-others-follow)
+[^POS-250569]: **POS-250569.** Whoever moves an application to another database has to emit its contract again. *Scope:* Every move, also between MySQL and MariaDB. Its models can stay only if they use what the new database has, the type of a column can change, and the calls leave out `public` where the new database has no schemas. For raw SQL and the migrations, there are POS-170154 and POS-559338. *Explained in:* [Databases](../databases.md#postgresqls-target-is-the-reference-that-the-others-follow)
 
 A copy of MySQL's code, or a common base for both, would have cost more:
 

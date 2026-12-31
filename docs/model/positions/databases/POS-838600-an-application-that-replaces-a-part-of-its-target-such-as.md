@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An application that replaces a part of its target, such as the driver, has to connect the parts itself, without the facade."
+x-follows-from: [POS-46241]
 ---
 
 # Scope

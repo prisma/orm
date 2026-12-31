@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A database older than the oldest supported version must always be refused."
+x-follows-from: [POS-24456]
 ---
 
 # Scope

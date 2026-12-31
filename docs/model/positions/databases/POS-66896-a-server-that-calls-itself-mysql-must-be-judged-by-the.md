@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A server that calls itself MySQL must be judged by the version that it reports."
+x-follows-from: [POS-24456]
 ---
 
 # Scope
