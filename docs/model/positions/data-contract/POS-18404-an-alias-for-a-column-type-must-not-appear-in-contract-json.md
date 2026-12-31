@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An alias for a column type must not appear in `contract.json`: each column has the type itself."
+x-follows-from: [POS-33249]
 ---
 
 # Scope

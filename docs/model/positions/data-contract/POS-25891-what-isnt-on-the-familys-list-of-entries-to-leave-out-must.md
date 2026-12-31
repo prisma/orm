@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "What isn't on the family's list of entries to leave out must stay in the contract as the author has written it."
+x-follows-from: [POS-97509]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A value object must have no identity, no relations and no queries of its own."
+x-follows-from: [POS-28169]
 ---
 
 # Scope

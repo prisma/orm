@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A model must not contain itself, directly or through others."
+x-follows-from: [POS-28169]
 ---
 
 # Scope

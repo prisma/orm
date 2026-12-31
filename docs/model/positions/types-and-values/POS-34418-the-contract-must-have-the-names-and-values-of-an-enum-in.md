@@ -9,4 +9,5 @@ Every enum that is written with `enum`, except in the schema of a Prisma 7 proje
 
 # Presented in
 
+* [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)
 * [Enums, lists and structured data](../../../design/subjects/types-and-values/enums-and-structured-data.md)

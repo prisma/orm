@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the author has written the exact name of an index or a check with `map:`, `db verify` must also compare its SQL text."
+x-follows-from: [POS-12536]
 ---
 
 # Scope

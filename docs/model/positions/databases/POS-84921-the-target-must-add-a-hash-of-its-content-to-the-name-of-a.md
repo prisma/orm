@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The target must add a hash of its content to the name of a policy, and Prisma ORM must look only for this name to find out whether the database has the right policy."
+x-follows-from: [ASM-105543]
 ---
 
 # Scope

@@ -130,7 +130,7 @@ The plugin never leaves two files on the disk that come from different versions 
 
 In CI, you emit over the committed files, and then check whether something has changed.[^POS-31151] For a contract source in TypeScript, this has to run in the [sandbox](#a-contract-source-in-typescript-must-always-give-the-same-contract), which these commands don't set up:
 
-[^POS-31151]: **POS-31151.** CI must run `contract emit` again and fail if a committed file changes. *Scope:* Every project, because somebody may have forgotten to emit or edited the files by hand. Only files that CI has checked in this way can be relied on. *Explained in:* [What a script can rely on](../command-line/what-a-script-can-rely-on.md#in-a-typical-pipeline-only-db-migrate-changes-a-database), [Data contract](../data-contract.md#if-the-storage-hash-stays-the-same-no-table-has-to-change)
+[^POS-31151]: **POS-31151.** CI must run `contract emit` again and fail if a committed file changes. *Scope:* Every project, because somebody may have forgotten to emit or edited the files by hand. Only files that CI has checked in this way can be relied on. *Explained in:* [What a script can rely on](../command-line/what-a-script-can-rely-on.md#in-a-typical-pipeline-only-db-migrate-changes-a-database), [Data contract](../data-contract.md#if-the-storage-hash-stays-the-same-no-table-has-to-change), [The contents of contract.json](contract-json.md#migration-plan-can-still-read-contracts-that-break-a-newer-rule)
 
 ```bash
 prisma contract emit

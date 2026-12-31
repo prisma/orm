@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`db verify` and `migration plan` must recognize an index or a check constraint by its name, which ends in a hash of its content."
+x-follows-from: [ASM-105543]
 ---
 
 # Scope
