@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The oldest supported version of Bun must be 1.2."
+x-follows-from: [POS-78155]
 ---
 
 # Scope

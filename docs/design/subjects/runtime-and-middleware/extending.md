@@ -55,10 +55,9 @@ Two further steps are up to the family:
 
 [^POS-57951]: **POS-57951.** A family may offer middleware a hook to rewrite queries. *Scope:* SQL has it with `beforeCompile`. MongoDB doesn't.
 
-There is one runtime for each family, and no general one inside it to which it passes everything on.[^POS-21349] Otherwise, each method would exist twice, and the calls of middleware would have to be kept the same in two places ([ADR 204](../../../architecture%20docs/adrs/ADR%20204%20-%20Single-tier%20runtime.md)).[^POS-30076]
+There is one runtime for each family, and no general one inside it to which it passes everything on.[^POS-21349] Otherwise, each method would exist twice, and the calls of middleware would have to be kept the same in two places ([ADR 204](../../../architecture%20docs/adrs/ADR%20204%20-%20Single-tier%20runtime.md)).
 
-[^POS-21349]: **POS-21349.** There must be one runtime for each family, and no general one inside it to which it passes everything on. *Scope:* Every family. Each method would otherwise exist twice.
-[^POS-30076]: **POS-30076.** A middleware that uses only what the framework offers must work with every family. *Scope:* Every middleware that names no family and no database, such as the cache.
+[^POS-21349]: **POS-21349.** There must be one runtime for each family, and no general one inside it to which it passes everything on. *Scope:* Every family. Each method would otherwise exist twice, and the calls of middleware would have to be kept the same in two places.
 
 What only one family needs is in its runtime, such as the comparison of the contract signature in that of SQL.[^POS-18279] A target extends the runtime of the SQL family in the same way, and adds only what its database needs. MongoDB has only the runtime of its family.[^POS-39243] What else belongs to a family is on [Adding a family of databases](../databases/adding-a-family.md), and what belongs to a target on [Adding a database](../databases/adding-a-database.md).
 
@@ -108,7 +107,7 @@ Every such extension has to follow three rules:
 - **If several runtimes share a driver, none of them closes it.** Their owner closes the runtimes first, and then the driver, once.[^POS-56585]
 
 [^POS-970658]: **POS-970658.** An extension that sets something on a connection must reset it before giving the connection back to the pool, and destroy the connection if this fails. *Scope:* Extensions that extend the runtime of a SQL database, because the next request would otherwise run with the settings of the last one. On PostgreSQL, `RESET ALL` leaves a role as it is, so an extension that has set one also sends `RESET ROLE`.
-[^POS-64988]: **POS-64988.** An extension that sets up connections must take each one from the runtime, and never from the driver. *Scope:* Extensions that extend the runtime of a SQL database, because the runtime checks the contract signature before it gives out the first connection.
+[^POS-64988]: **POS-64988.** An extension that sets up connections must take each one from the runtime, and never from the driver. *Scope:* Extensions that extend the runtime of a SQL database, because the runtime checks the contract signature before it gives out the first connection. If this happened while the extension already holds one from the driver, it would need a second connection, and a pool with only one would block itself.
 [^POS-56585]: **POS-56585.** If several runtimes share a driver, none of them may close it: their owner closes the runtimes first, and then the driver, once. *Scope:* SQL databases, for example the two runtimes of the client for Supabase. If the application has passed its own pool, the client leaves the pool open.
 
 ## No query may run without the user that your extension sets
@@ -237,7 +236,7 @@ The types that applications see don't show the functions for activities, because
 
 If your code replaces `query` and `execute` of a runtime, for example to record each statement, the statements of the ORM client go past it. They are sent by way of an activity, which is started through the member `activitySource`. So your wrapper has to replace four things more:[^POS-32660]
 
-[^POS-32660]: **POS-32660.** Code that wraps a runtime and replaces its two functions for running plans also has to wrap the member `activitySource`, each activity that it starts, and the `tx` of a transaction that is opened on such an activity. *Scope:* SQL databases, because the statements of the ORM client would otherwise go past the wrapper.
+[^POS-32660]: **POS-32660.** Code that wraps a runtime and replaces its two functions for running plans also has to wrap the member `activitySource`, each activity that it starts, and the `tx` of a transaction that is opened on such an activity. *Scope:* SQL databases, because the statements of the ORM client would otherwise go past the wrapper. Four things have to be replaced: `activitySource` itself; `query` and `execute` of each activity that it starts; the `activitySource` and `startActivity` of each activity, by which it starts further ones; and `query`, `execute` and `activitySource` of the `tx`.
 
 - `activitySource` itself
 - `query` and `execute` of each activity that it starts

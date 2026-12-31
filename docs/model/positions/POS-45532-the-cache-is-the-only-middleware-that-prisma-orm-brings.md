@@ -5,7 +5,7 @@ description: "The cache is the only middleware that Prisma ORM brings."
 
 # Scope
 
-Every other one is written by an application or an extension
+Every other one is written by an application or an extension. The cache is a package of its own, `@prisma/orm-extension-middleware-cache`, which has to be installed separately
 
 # Presented in
 

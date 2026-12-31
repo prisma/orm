@@ -5,7 +5,7 @@ description: "There must be one runtime for each family, and no general one insi
 
 # Scope
 
-Every family. Each method would otherwise exist twice
+Every family. Each method would otherwise exist twice, and the calls of middleware would have to be kept the same in two places
 
 # Presented in
 

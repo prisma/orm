@@ -1,6 +1,6 @@
 ---
 type: Position
-description: "`db verify` must compare a primary key, a foreign key or a unique constraint by what it consists of, above all its columns, and not by its name."
+description: "`db verify` and `migration plan` must recognize a primary key, a foreign key or a unique constraint by what it consists of, above all its columns, and not by its name."
 ---
 
 # Scope

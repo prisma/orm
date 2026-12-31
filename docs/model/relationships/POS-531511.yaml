@@ -1,2 +1,4 @@
+follows_from POS-43741:
+  "c45efbed c97a6be2"
 follows_from POS-97741:
   "c45efbed c6b5b249"

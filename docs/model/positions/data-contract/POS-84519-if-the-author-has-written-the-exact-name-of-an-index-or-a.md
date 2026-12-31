@@ -6,7 +6,7 @@ x-follows-from: [POS-12536]
 
 # Scope
 
-Indexes and check constraints on SQL databases, such as an index that exists already, because the name says nothing about the content
+Indexes and check constraints on SQL databases, such as an index that exists already, because the name says nothing about the content. On PostgreSQL, this works for a text that `contract infer` has taken from the database. One that the author has written by hand is reported as different although nothing has changed, because PostgreSQL has rewritten it: then the author uses `name:` instead of `map:`, and `contract emit` warns of this
 
 # Presented in
 

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The oldest supported version of SQLite must be 3.38."
+x-follows-from: [POS-301670]
 ---
 
 # Scope

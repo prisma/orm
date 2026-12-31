@@ -10,4 +10,4 @@ Every middleware that names no family and no database, such as the cache
 
 # Presented in
 
-* [Extending the runtime](../../design/subjects/runtime-and-middleware/extending.md)
+* [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

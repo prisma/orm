@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The oldest supported version of MySQL must be 8.4, and that of MariaDB 10.11."
+x-follows-from: [POS-78155]
 ---
 
 # Scope

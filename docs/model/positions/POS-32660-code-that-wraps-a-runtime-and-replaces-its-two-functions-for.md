@@ -6,7 +6,7 @@ x-follows-from: [POS-74785]
 
 # Scope
 
-SQL databases, because the statements of the ORM client would otherwise go past the wrapper
+SQL databases, because the statements of the ORM client would otherwise go past the wrapper. Four things have to be replaced: `activitySource` itself; `query` and `execute` of each activity that it starts; the `activitySource` and `startActivity` of each activity, by which it starts further ones; and `query`, `execute` and `activitySource` of the `tx`
 
 # Presented in
 

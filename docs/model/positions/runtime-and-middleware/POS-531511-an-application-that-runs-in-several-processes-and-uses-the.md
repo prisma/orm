@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "An application that runs in several processes and uses the cache needs a store that all of them share."
-x-follows-from: [POS-97741]
+x-follows-from: [POS-43741, POS-97741]
 ---
 
 # Scope

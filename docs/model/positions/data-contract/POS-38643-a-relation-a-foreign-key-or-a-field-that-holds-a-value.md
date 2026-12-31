@@ -5,7 +5,7 @@ description: "A relation, a foreign key, or a field that holds a value object mu
 
 # Scope
 
-Every such reference in `contract.json`. The entries of `roots`, `variants` and `base` refer in the same way. It is never a text such as `public.Order`
+Every such reference in `contract.json`. The entries of `roots`, `variants` and `base` refer in the same way. It is never a text such as `public.Order`. The one exception is the `owner` of a model that is stored inside another one: it is only a name, and always means the model in the same namespace
 
 # Presented in
 

@@ -1,6 +1,6 @@
 ---
 type: Assumption
-description: "PostgreSQL rewrites the SQL text of a condition or a check when it stores it, so this text can't be compared with the one in the contract."
+description: "PostgreSQL rewrites the SQL text of a condition or a check when it stores it, so the text that an author has written can't be compared with the one that the database returns."
 ---
 
 # Presented in
