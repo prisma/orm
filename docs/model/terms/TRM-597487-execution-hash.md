@@ -1,7 +1,7 @@
 ---
 type: Term
 title: "Execution hash"
-description: "The execution hash is the hash of the section `execution` of a contract, which has the values that the client fills in."
+description: "The execution hash is the hash of the section `execution` of a contract, which says for which fields the client generates the value, and with which generator."
 ---
 
 # Presented in

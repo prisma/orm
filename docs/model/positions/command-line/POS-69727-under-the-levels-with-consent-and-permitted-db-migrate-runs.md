@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Under the levels `with-consent` and `permitted`, `db migrate` runs a migration with operations that the setting covers, without a question."
+x-follows-from: [POS-70927]
 ---
 
 # Scope

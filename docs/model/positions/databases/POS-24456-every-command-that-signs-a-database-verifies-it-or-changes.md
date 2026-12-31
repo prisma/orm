@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Every command that signs a database, verifies it or changes its schema for a contract must read the version of the database and check the capabilities that begin with `db.`."
+x-serves: [PRI-272052]
 ---
 
 # Scope

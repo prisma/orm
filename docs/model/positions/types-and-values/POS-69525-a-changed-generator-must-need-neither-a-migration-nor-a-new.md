@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A changed generator must need neither a migration nor a new signature."
+x-follows-from: [POS-23355, POS-62493]
 ---
 
 # Scope

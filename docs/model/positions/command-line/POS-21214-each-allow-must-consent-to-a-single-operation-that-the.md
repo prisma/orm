@@ -1,11 +1,11 @@
 ---
 type: Position
-description: "Each `--allow` must consent to a single change of who can read or write the data of the model that it names."
+description: "Each `--allow` must consent to a single operation that the setting `accessWidening` covers, on the model that it names."
 ---
 
 # Scope
 
-`db update`, the only command that takes this flag. If two changes concern one model, the flag is needed twice
+`db update`, the only command that takes this flag. If two such operations concern one model, the flag is needed twice
 
 # Presented in
 

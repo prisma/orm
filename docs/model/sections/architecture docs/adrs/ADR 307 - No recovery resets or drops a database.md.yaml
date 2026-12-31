@@ -1,6 +1,6 @@
 - heading: ""
-  hash: "06242d26"
-  entries: "POS-37063 40044efa, POS-86008 866e5b6c"
+  hash: "213df6d6"
+  entries: "POS-37063 40044efa, POS-86008 bea30d34"
 - heading: "ADR 307 — No recovery resets or drops a database"
   hash: "e346fd6f"
 - heading: "Decision"

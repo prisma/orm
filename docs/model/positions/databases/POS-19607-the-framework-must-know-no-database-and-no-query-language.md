@@ -6,7 +6,7 @@ x-serves: [PRI-852760]
 
 # Scope
 
-All code of the framework, which serves every database
+All code of the framework, in `packages/1-framework`, which serves every database. Only two lists there name databases or their packages: the one from which `orm init` offers a choice, and the one with the version of each package in a release
 
 # Presented in
 

@@ -1,7 +1,8 @@
 ---
 type: Position
 description: "If a change between two contracts could mean several things, the user must say which on the command line, and never in the contract."
-x-follows-from: [POS-58799]
+x-follows-from: [ASM-901778, POS-58799]
+x-serves: [PRI-318604]
 ---
 
 # Scope
@@ -10,6 +11,7 @@ Every contract source, on every target. In a terminal, the command asks, and the
 
 # Presented in
 
+* [Principles](../../../design/principles.md)
 * [Glossary](../../../design/glossary.md)
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Migrations](../../../design/subjects/migrations.md)

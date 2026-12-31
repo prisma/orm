@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A migration that doesn't do what it promises must not change the signature: the signature may name a contract only if the schema satisfies it."
+x-serves: [PRI-272052]
 ---
 
 # Scope

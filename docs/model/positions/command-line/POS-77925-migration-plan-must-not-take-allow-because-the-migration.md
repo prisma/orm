@@ -1,6 +1,6 @@
 ---
 type: Position
-description: "`migration plan` must not take `--allow`, because the migration that it writes can be reviewed before it changes who can access data."
+description: "`migration plan` must not take `--allow`, because the migration that it writes can be reviewed before it runs."
 ---
 
 # Scope

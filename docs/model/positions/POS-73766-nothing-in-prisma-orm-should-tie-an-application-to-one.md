@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Nothing in Prisma ORM should tie an application to one platform."
+status: deprecated
 ---
 
 # Scope

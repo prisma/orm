@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The client must check the capabilities of its connection against the contract: if one is missing, creating the client is a type error, and at run time it logs a warning."
+x-serves: [PRI-272052]
 ---
 
 # Scope

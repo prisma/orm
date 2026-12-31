@@ -69,7 +69,7 @@ Consent always names exactly what is lost or replaced, in the question or in the
 - **The removal of row-level security goes into a migration.** `migration plan` asks about a loss of data, but not about this removal, because the migration can be reviewed before it runs.[^POS-77925]
 - **The policy of the database has decided.** `db update` asks only under the level `with-consent`, which is the default. Under `permitted` it doesn't ask, and under `forbidden` it refuses ([The change policy and the data protection policy](../migrations/policies.md)).
 
-[^POS-77925]: **POS-77925.** `migration plan` must not take `--allow`, because the migration that it writes can be reviewed before it changes who can access data. *Scope:* `migration plan`. `db update` takes the flag. *Explained in:* [What a script can rely on](what-a-script-can-rely-on.md#if-nobody-can-answer-a-command-stops-and-lists-the-missing-flags), [The change policy and the data protection policy](../migrations/policies.md#by-default-db-migrate-drops-a-table-without-asking)
+[^POS-77925]: **POS-77925.** `migration plan` must not take `--allow`, because the migration that it writes can be reviewed before it runs. *Scope:* `migration plan`. `db update` takes the flag. *Explained in:* [What a script can rely on](what-a-script-can-rely-on.md#if-nobody-can-answer-a-command-stops-and-lists-the-missing-flags), [The change policy and the data protection policy](../migrations/policies.md#by-default-db-migrate-drops-a-table-without-asking)
 
 A command whose plan can lose several things asks about each of them, even if it is only one this time. A command that can replace only one thing asks for its name:
 

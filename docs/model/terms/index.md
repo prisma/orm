@@ -37,7 +37,7 @@
 * [TRM-288510: Emission](TRM-288510-emission.md) - Emission is the generation of `contract.json` and `contract.d.ts` from the contract in memory.
 * [TRM-337281: Enum](TRM-337281-enum.md) - An enum is a list of the values that a field may have, each with a name for the application.
 * [TRM-230992: Error code](TRM-230992-error-code.md) - An error code is the name by which programs recognize an error, such as `MIGRATION.HASH_MISMATCH`.
-* [TRM-597487: Execution hash](TRM-597487-execution-hash.md) - The execution hash is the hash of the section `execution` of a contract, which has the values that the client fills in.
+* [TRM-597487: Execution hash](TRM-597487-execution-hash.md) - The execution hash is the hash of the section `execution` of a contract, which says for which fields the client generates the value, and with which generator.
 * [TRM-919579: Execution plan](TRM-919579-execution-plan.md) - An execution plan is what the runtime makes from a query plan and the driver sends: the statement in the form that the database receives.
 * [TRM-183473: Execution plane](TRM-183473-execution-plane.md) - The execution plane is the code that works while the application runs: it validates the contract, and builds and runs queries.
 * [TRM-106329: Explicit type](TRM-106329-explicit-type.md) - An explicit type is a type for a field that fixes both the type of the column and the value that the application reads, such as `TimestamptzJsDate`.

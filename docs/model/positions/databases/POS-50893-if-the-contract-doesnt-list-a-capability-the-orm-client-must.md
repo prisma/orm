@@ -6,7 +6,7 @@ x-serves: [PRI-318604]
 
 # Scope
 
-Every call of the ORM client that would use the capability, such as a query of its own for each relation. Where there is no other way, the feature is refused
+Every call of the ORM client that would use the capability, such as a query of its own for each relation. The contract settles the way before the call, and it never depends on whether something has failed, so this is no silent fallback. Where there is no other way, the feature is refused
 
 # Presented in
 

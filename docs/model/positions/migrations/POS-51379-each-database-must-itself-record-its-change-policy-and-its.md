@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "Each database must itself record its change policy and its data protection policy, so that a command knows them without the repository."
-x-follows-from: [ASM-354302]
+x-follows-from: [ASM-354302, ASM-727160]
 ---
 
 # Scope

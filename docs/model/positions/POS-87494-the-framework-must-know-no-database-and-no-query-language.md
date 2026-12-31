@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The framework must know no database and no query language, and have only what serves all of them."
+status: deprecated
 ---
 
 # Scope

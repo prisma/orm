@@ -2,7 +2,7 @@
 
 * [PRI-913578: Compose, don't configure](PRI-913578-compose-dont-configure.md) - To change how Prisma ORM behaves, you add a part to your application, and set no global flag that changes what code elsewhere does.
 * [PRI-272052: Contract-first](PRI-272052-contract-first.md) - A contract binds an application and its database, and Prisma ORM enforces it: the database must provide everything that the contract lists, and the application may use nothing else.
-* [PRI-676843: Deterministic behaviour](PRI-676843-deterministic-behaviour.md) - Prisma ORM behaves in the same way every time, because declared files define what it does, and it checks before it touches data.
+* [PRI-676843: Deterministic behaviour](PRI-676843-deterministic-behaviour.md) - Prisma ORM behaves in the same way every time, because declared files define what it does, it checks before it touches data, and it says what it does in a form that programs can read.
 * [PRI-759160: Escape hatches](PRI-759160-escape-hatches.md) - No high-level abstraction in Prisma ORM is the only way to do something.
 * [PRI-732235: Exceptional developer experience](PRI-732235-exceptional-developer-experience.md) - Code written with Prisma ORM says what it means and does what you expect, whether you write it or review it.
 * [PRI-318604: Explicit over implicit](PRI-318604-explicit-over-implicit.md) - Prisma ORM makes no hidden round trips for queries, doesn't silently fall back to another way of getting a result, and doesn't guess.

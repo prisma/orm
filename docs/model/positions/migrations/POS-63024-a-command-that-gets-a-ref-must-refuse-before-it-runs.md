@@ -1,11 +1,12 @@
 ---
 type: Position
 description: "A command that gets a ref must refuse, before it runs anything, if a policy setting that the ref declares differs from the one that the database has."
+x-follows-from: [POS-96283]
 ---
 
 # Scope
 
-`db migrate --to <ref>`, `db update --to <ref>`, their dry runs and a Composer deploy with a ref, unless `--permit-policy-change` is given. `migration status --to <ref>` only reports it. A setting that the ref doesn't declare isn't compared
+`db migrate --to <ref>`, `db update --to <ref>`, their dry runs and a Composer deploy with a ref, unless `--permit-policy-change` is given. The error is `MIGRATION.POLICY_MISMATCH`. `migration status --to <ref>` only reports it. A setting that the ref doesn't declare isn't compared
 
 # Presented in
 

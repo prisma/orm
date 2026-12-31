@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`db init` isn't checked against the data protection policy, because it only adds to the schema."
+x-follows-from: [POS-13400]
 ---
 
 # Scope
