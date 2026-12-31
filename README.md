@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 18:30 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 18:35 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 2 pull requests to approve, and 4 other things.
 
@@ -96,6 +96,7 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | Pull request | What changes | State |
 | --- | --- | --- |
+| [#31620](https://github.com/prisma/orm/pull/31620) | A MongoDB read fails when a stored value doesn't match its type. Until now it returned the wrong value | Back in work. Please skip it for now |
 | [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations. PostgreSQL and SQLite record each migration when it has finished, too | Corrected after its reviews, and the reader looks at the corrections. Takes in [#31648](https://github.com/prisma/orm/pull/31648) when that has merged, then CodeRabbit, Steward and you |
 | [#31769](https://github.com/prisma/orm/pull/31769) | On MySQL and MariaDB, `db migrate` signs the database after each migration, so an interrupted run doesn't repeat finished ones | Reduced and approved by its engineer. Goes on when [#31646](https://github.com/prisma/orm/pull/31646) has merged |
 | [#31696](https://github.com/prisma/orm/pull/31696) | An interrupted migration that replaces an index under its name can go on, where today every further run stops at its first operation | Reduced to this one fault, which ordinary users can meet. Follows [#31646](https://github.com/prisma/orm/pull/31646) |
@@ -107,7 +108,6 @@ Best from the top: those hold up the most other work. You can approve one before
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Everything that its reviews found is corrected, and is being read. Then an owner has to ask Steward, because it has more than 100 files, and then you |
 | [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | Rests until [#31655](https://github.com/prisma/orm/pull/31655), [#31648](https://github.com/prisma/orm/pull/31648), [#31647](https://github.com/prisma/orm/pull/31647), [#31620](https://github.com/prisma/orm/pull/31620) and [#31784](https://github.com/prisma/orm/pull/31784) have merged. Few users can meet its largest part, so it is cut down before it goes on |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | On hold with [#31695](https://github.com/prisma/orm/pull/31695), until you have decided what `db init` is for |
-| [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Everything that its reviews found is corrected. The fixes are being read and evaluated, then Steward on GitHub, then you |
 
 ## Pull requests: halted
 
