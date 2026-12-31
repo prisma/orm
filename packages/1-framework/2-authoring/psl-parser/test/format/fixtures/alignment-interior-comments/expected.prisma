@@ -1,0 +1,9 @@
+model Foo {
+  id Int @id
+  name Varchar(20) // visible
+    @default("abc")
+  ip Varchar(45) @unique // client address
+    @map("ip_address")
+  sku Int @unique // stock
+    @map("stock_code")
+}

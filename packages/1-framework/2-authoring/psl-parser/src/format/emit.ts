@@ -78,7 +78,7 @@ class LineWriter {
   }
 
   write(token: SyntaxToken, space: boolean, padTo?: number): void {
-    if (this.#lineOpen && padTo !== undefined) {
+    if (this.#lineOpen && padTo !== undefined && this.#line.length < padTo) {
       this.#line = this.#line.padEnd(padTo);
     } else if (this.#lineOpen && space) {
       this.#line += ' ';
@@ -632,7 +632,7 @@ function alignmentMap(block: SyntaxNode): AlignmentColumns | undefined {
   for (const element of block.children()) {
     if (!(element instanceof SyntaxNode)) continue;
     if (FieldDeclarationAst.cast(element) === undefined) continue;
-    // Interior comments split rows into continuation lines, so those rows opt out of alignment.
+    // Rows with interior comments can span lines, so they don't set the column widths.
     if (hasInteriorComment(element)) continue;
     fields.push(element);
   }
