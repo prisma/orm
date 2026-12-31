@@ -58,12 +58,13 @@ export const WHAT_MAY_BE_STORED =
 export const TAKE_ANOTHER_CONNECTION: NextAction = {
   kind: 'user-choice',
   label:
-    'Release this connection if you took it yourself. The driver does not use it again. Then take another one. When the client has only one connection, create a new client.',
+    'Release this connection if you took it yourself. The driver does not use it again. Then take another one. When the client has only one connection, create a new client. If you passed it your own pg.Client, call end() on that one and pass a new one.',
 };
 
 export const CREATE_A_NEW_CLIENT: NextAction = {
   kind: 'user-choice',
-  label: 'Create a new client, with a new pg.Client if you pass one.',
+  label:
+    'Create a new client. If you passed it your own pg.Client, call end() on that one and pass a new one.',
 };
 
 /** Gives the error of pg for a `query_timeout` that passed a code, its cause and what prevents the next case. It stays the same object with the same message, because applications may recognize it by these. */

@@ -285,7 +285,7 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       await expect(tx[end]()).rejects.toMatchObject(timedOut);
 
       const refused = refusal(
-        'Release this connection if you took it yourself. The driver does not use it again. Then take another one. When the client has only one connection, create a new client.',
+        'Release this connection if you took it yourself. The driver does not use it again. Then take another one. When the client has only one connection, create a new client. If you passed it your own pg.Client, call end() on that one and pass a new one.',
       );
       await expect(write(connection, 'refused')).rejects.toMatchObject(refused);
       await expect(tx.rollback()).rejects.toMatchObject(refused);
@@ -415,7 +415,9 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       await expect(readWithCursor(driver)).rejects.toMatchObject(timedOut);
 
       expect(driver.state).toBe('closed');
-      const refused = refusal('Create a new client, with a new pg.Client if you pass one.');
+      const refused = refusal(
+        'Create a new client. If you passed it your own pg.Client, call end() on that one and pass a new one.',
+      );
       await expect(write(driver, 'later')).rejects.toMatchObject(refused);
       expect(() =>
         createBoundDriverFromBinding(

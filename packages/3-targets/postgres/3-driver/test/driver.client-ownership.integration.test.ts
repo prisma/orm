@@ -233,7 +233,8 @@ describe('postgres driver client ownership', () => {
       nextActions: [
         {
           kind: 'user-choice',
-          label: 'Create a new client, with a new pg.Client if you pass one.',
+          label:
+            'Create a new client. If you passed it your own pg.Client, call end() on that one and pass a new one.',
         },
       ],
     });
