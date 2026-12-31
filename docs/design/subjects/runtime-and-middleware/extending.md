@@ -78,7 +78,7 @@ Such an extension takes a connection from the runtime, sends its own statements 
 **On PostgreSQL, you name `@prisma/orm-postgres` as a peer dependency,** because you extend a class of this package. Other extensions must not name the package from which an application imports its client, so that they work with each such package for the database.[^POS-953148] Yours works only with this one, as our extension for Supabase does.[^POS-31174]
 
 [^POS-953148]: **POS-953148.** An extension that extends the runtime of PostgreSQL must name `@prisma/orm-postgres` as a peer dependency, and any other extension must not name the package from which an application imports its client. *Scope:* Every extension for PostgreSQL. The first extends a class of this package and so works only with it, as the extension for Supabase does. The others work with each such package for the database.
-[^POS-31174]: **POS-31174.** An extension must list the packages of Prisma ORM that it uses as peer dependencies. *Scope:* Every extension, because Prisma ORM doesn't accept a value that a second copy of its packages has created.
+[^POS-31174]: **POS-31174.** An extension must list the packages of Prisma ORM that it uses as peer dependencies. *Scope:* Every extension, because Prisma ORM doesn't accept a value that a second copy of its packages has created. *Explained in:* [Adding a database](../databases/adding-a-database.md#you-publish-target-and-facade-as-one-npm-package-or-two)
 
 You need five things:
 

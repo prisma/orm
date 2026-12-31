@@ -10,3 +10,4 @@ Every target. It concerns one that takes over the types and the serializer of an
 # Presented in
 
 * [Databases](../../design/subjects/databases.md)
+* [Adding a database](../../design/subjects/databases/adding-a-database.md)

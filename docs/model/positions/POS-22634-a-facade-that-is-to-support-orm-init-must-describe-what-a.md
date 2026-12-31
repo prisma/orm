@@ -10,3 +10,4 @@ Every facade that can create a client, whoever has written it. Supporting `orm i
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Adding a database](../../design/subjects/databases/adding-a-database.md)

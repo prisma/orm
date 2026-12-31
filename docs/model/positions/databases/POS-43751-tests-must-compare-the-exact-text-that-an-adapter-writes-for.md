@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Tests must compare the exact text that an adapter writes for a set of typical queries, with and without a capability where one matters."
+x-follows-from: [POS-33500]
 ---
 
 # Scope

@@ -26,7 +26,7 @@ Emitting takes four steps. Until the last one, the contract exists only in memor
 
 Nothing is lost when a contract is written and read back, so the same hashes have to come out in the last check.[^POS-21192]
 
-[^POS-21192]: **POS-21192.** A contract that is read back must be the same as the one that was written, and give the same hashes. *Scope:* Every contract, so that Prisma ORM can compute a hash again and compare it with the stored one. *Explained in:* [Glossary](../../glossary.md#contract-ir), [The contents of contract.json](contract-json.md#migration-plan-can-still-read-contracts-that-break-a-newer-rule)
+[^POS-21192]: **POS-21192.** A contract that is read back must be the same as the one that was written, and give the same hashes. *Scope:* Every contract, so that Prisma ORM can compute a hash again and compare it with the stored one. *Explained in:* [Glossary](../../glossary.md#contract-ir), [The contents of contract.json](contract-json.md#migration-plan-can-still-read-contracts-that-break-a-newer-rule), [Adding a database](../databases/adding-a-database.md#your-target-extends-a-similar-one-or-brings-every-part-itself)
 
 This page explains the steps, for whoever wants to use one of them alone, or to support another language for the contract source. If you have a database already and ask where a contract source for it comes from, begin with [the last section](#you-can-start-from-an-existing-database-or-an-earlier-prisma-schema).
 

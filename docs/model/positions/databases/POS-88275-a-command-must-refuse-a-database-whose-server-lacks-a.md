@@ -2,6 +2,7 @@
 type: Position
 description: "A command must refuse a database whose server lacks a capability that the contract requires, before it runs the first operation on the user's schema."
 x-serves: [PRI-272052]
+x-follows-from: [POS-74677]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An adapter must add nothing to the contract and change nothing in it."
+x-follows-from: [POS-14665]
 ---
 
 # Scope

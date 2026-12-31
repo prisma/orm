@@ -13,4 +13,5 @@ Every call of the ORM client that would use the capability, such as a query of i
 * [Principles](../../../design/principles.md)
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Databases](../../../design/subjects/databases.md)
+* [Adding a database](../../../design/subjects/databases/adding-a-database.md)
 * [Queries](../../../design/subjects/queries.md)

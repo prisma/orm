@@ -11,3 +11,4 @@ MySQL's and MariaDB's do. The migrations for another SQL database, or for MongoD
 # Presented in
 
 * [Databases](../../design/subjects/databases.md)
+* [Adding a database](../../design/subjects/databases/adding-a-database.md)

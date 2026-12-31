@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A target that somebody else writes must implement the same interfaces as those that Prisma maintains, and stand in packages of its own."
+x-follows-from: [POS-75993]
 ---
 
 # Scope

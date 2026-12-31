@@ -9,5 +9,6 @@ description: "A database older than the oldest supported version must always be 
 
 # Presented in
 
+* [Adding a database](../../../design/subjects/databases/adding-a-database.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
 * [Supported platforms](../../../design/subjects/supported-platforms.md)

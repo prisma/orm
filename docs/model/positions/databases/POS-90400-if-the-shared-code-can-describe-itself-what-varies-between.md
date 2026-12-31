@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the shared code can describe itself what varies between databases, it must do so instead of calling an interface."
+x-follows-from: [POS-70828]
 ---
 
 # Scope

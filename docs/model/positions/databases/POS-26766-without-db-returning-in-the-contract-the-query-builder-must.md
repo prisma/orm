@@ -12,3 +12,4 @@ The query builder on SQL databases. It can't add a second statement by itself, a
 
 * [Principles](../../../design/principles.md)
 * [Databases](../../../design/subjects/databases.md)
+* [Adding a database](../../../design/subjects/databases/adding-a-database.md)
