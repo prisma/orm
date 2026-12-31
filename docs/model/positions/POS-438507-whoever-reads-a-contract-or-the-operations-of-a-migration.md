@@ -11,3 +11,4 @@ Every target and every family, because a migration could otherwise run although 
 # Presented in
 
 * [Adding a database](../../design/subjects/databases/adding-a-database.md)
+* [Adding a family of databases](../../design/subjects/databases/adding-a-family.md)

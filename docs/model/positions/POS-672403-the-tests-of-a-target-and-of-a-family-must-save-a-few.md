@@ -11,3 +11,4 @@ Every target and family, also one by another author, because nothing else would 
 # Presented in
 
 * [Adding a database](../../design/subjects/databases/adding-a-database.md)
+* [Adding a family of databases](../../design/subjects/databases/adding-a-family.md)

@@ -10,4 +10,5 @@ Every extension, because Prisma ORM doesn't accept a value that a second copy of
 # Presented in
 
 * [Adding a database](../../design/subjects/databases/adding-a-database.md)
+* [Adding a family of databases](../../design/subjects/databases/adding-a-family.md)
 * [Extending the runtime](../../design/subjects/runtime-and-middleware/extending.md)

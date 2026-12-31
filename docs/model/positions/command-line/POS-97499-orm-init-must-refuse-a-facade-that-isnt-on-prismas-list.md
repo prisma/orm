@@ -11,3 +11,4 @@ Every facade that isn't on the list, before it is installed. If the package is t
 
 * [Command line](../../../design/subjects/command-line.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
+* [Adding a family of databases](../../../design/subjects/databases/adding-a-family.md)

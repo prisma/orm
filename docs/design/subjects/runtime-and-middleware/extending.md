@@ -31,7 +31,7 @@ If you only want to log, change or answer queries, you need nothing of this page
 
 The runtime of a *[family](../../glossary.md#family)*, the code for what several databases have in common, such as all SQL databases, extends that of the framework and supplies four things:[^POS-75268]
 
-[^POS-75268]: **POS-75268.** The runtime of a family must extend that of the framework, and supply how a plan becomes what the driver takes, how the driver runs it for its rows and for the number of changed rows, and how everything is closed. *Scope:* Every family.
+[^POS-75268]: **POS-75268.** The runtime of a family must extend that of the framework, and supply how a plan becomes what the driver takes, how the driver runs it for its rows and for the number of changed rows, and how everything is closed. *Scope:* Every family. *Explained in:* [Adding a family of databases: You write what depends on your data model or query language](../databases/adding-a-family.md#you-write-what-depends-on-your-data-model-or-query-language), [Adding a family of databases: Your family implements the interfaces that the framework defines](../databases/adding-a-family.md#your-family-implements-the-interfaces-that-the-framework-defines)
 
 - how a plan becomes what the driver takes, for SQL a statement with its parameters, and for MongoDB a command
 - how the driver runs it for its rows
@@ -78,7 +78,7 @@ Such an extension takes a connection from the runtime, sends its own statements 
 **On PostgreSQL, you name `@prisma/orm-postgres` as a peer dependency,** because you extend a class of this package. Other extensions must not name the package from which an application imports its client, so that they work with each such package for the database.[^POS-953148] Yours works only with this one, as our extension for Supabase does.[^POS-31174]
 
 [^POS-953148]: **POS-953148.** An extension that extends the runtime of PostgreSQL must name `@prisma/orm-postgres` as a peer dependency, and any other extension must not name the package from which an application imports its client. *Scope:* Every extension for PostgreSQL. The first extends a class of this package and so works only with it, as the extension for Supabase does. The others work with each such package for the database.
-[^POS-31174]: **POS-31174.** An extension must list the packages of Prisma ORM that it uses as peer dependencies. *Scope:* Every extension, because Prisma ORM doesn't accept a value that a second copy of its packages has created. *Explained in:* [Adding a database](../databases/adding-a-database.md#you-publish-target-and-facade-as-one-npm-package-or-two)
+[^POS-31174]: **POS-31174.** An extension must list the packages of Prisma ORM that it uses as peer dependencies. *Scope:* Every extension, because Prisma ORM doesn't accept a value that a second copy of its packages has created. *Explained in:* [Adding a database](../databases/adding-a-database.md#you-publish-target-and-facade-as-one-npm-package-or-two), [Adding a family of databases](../databases/adding-a-family.md#your-package-needs-the-keyword-prisma-orm-extension-and-peer-dependencies)
 
 You need five things:
 

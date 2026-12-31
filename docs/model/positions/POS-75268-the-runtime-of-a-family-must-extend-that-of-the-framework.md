@@ -9,4 +9,5 @@ Every family
 
 # Presented in
 
+* [Adding a family of databases](../../design/subjects/databases/adding-a-family.md)
 * [Extending the runtime](../../design/subjects/runtime-and-middleware/extending.md)
