@@ -22,7 +22,7 @@ def run(*args, stdin=None, check=True):
 
 
 def live(numbers):
-    fields = """number title url state isDraft mergeable mergedAt baseRefName headRefName
+    fields = """number title url state isDraft mergeable mergedAt baseRefName headRefName headRefOid
       latestReviews(first: 20) { nodes { state author { login } } }
       commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }"""
     query = "query { repository(owner: \"prisma\", name: \"orm\") {" + "".join(
@@ -83,13 +83,13 @@ def pull_requests(project, prs, asked, halted):
         if p["state"] == "CLOSED":
             continue
         name = ("Merged" if p["state"] == "MERGED" else "Halted" if n in halted and not approved(p) else "In work" if p["isDraft"] else "Approved" if approved(p)
-                else "Waits for you" if n in asked else "In work")
+                else "Waits for you" if asked.get(n) == p["headRefOid"][:10] else "In work")
         groups[name].append(link(p))
     return "<br>".join(f"{name}: {', '.join(ls)}" for name, ls in groups.items() if ls)
 
 
 def progress(plan, items, prs):
-    asked = {i["n"] for i in items["pull_requests"] if i.get("asked")}
+    asked = {i["n"]: i.get("read") for i in items["pull_requests"] if i.get("asked")}
     halted = {i["n"] for i in items["pull_requests"] if i.get("halted")}
     rows, sections, sums = [], [], [0] * 6
     for number, stream in enumerate(plan["streams"], 1):
@@ -133,10 +133,10 @@ def page(items, plan, prs):
             halted.append([link(p), what, linked(item["next"], prs)])
         elif approved(p):
             going.append([link(p), what, "Back in work" if p["isDraft"] else linked(item.get("next", ""), prs) or after or "Merging"])
-        elif item.get("asked") and not p["isDraft"]:
+        elif item.get("asked") and not p["isDraft"] and item.get("read") == p["headRefOid"][:10]:
             needs.append([str(len(needs) + 1), link(p), what, linked(item["weigh"], prs), condition(p), after])
         elif item.get("asked"):
-            work.append([link(p), what, "Back in work. Please skip it for now"])
+            work.append([link(p), what, "Back in work. Please skip it for now" if p["isDraft"] else "Changed since it was last checked as a whole. Please skip it for now"])
         else:
             ahead.append([link(p), what, linked(item.get("next", ""), prs)])
     count, others = len(needs), len(items["other"])
