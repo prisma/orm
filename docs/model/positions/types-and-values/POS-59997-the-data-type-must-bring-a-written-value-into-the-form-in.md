@@ -9,4 +9,5 @@ Every value in a contract, so the same default stands there in the same way whic
 
 # Presented in
 
+* [Types and values](../../../design/subjects/types-and-values.md)
 * [How a default is written and stored](../../../design/subjects/types-and-values/values-in-the-contract.md)

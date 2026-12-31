@@ -7,3 +7,4 @@ description: "An explicit type is a type for a field that fixes both the type of
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Types and values](../../design/subjects/types-and-values.md)
