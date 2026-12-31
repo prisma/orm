@@ -940,6 +940,37 @@ describe('db update', () => {
     });
   });
 
+  it.each([
+    { when: 'alone', updated: undefined, after: '' },
+    {
+      when: 'beside updated policies',
+      updated: [{ setting: 'change', declared: ['migrate'], inForce: ['migrate', 'reconcile'] }],
+      after: '; policies updated: change: migrate',
+    },
+  ])(
+    'says that the planned operations had nothing left to do when none of them ran, $when',
+    async ({ updated, after }) => {
+      mocks.dbUpdate.mockResolvedValue(
+        ok({
+          ...applySuccess(),
+          execution: { operationsPlanned: 2, operationsExecuted: 0 },
+          ...(updated === undefined ? {} : { databasePoliciesUpdated: updated }),
+        }),
+      );
+
+      const run = await harness().run(['db', 'update'], {
+        cwd: projectDir,
+        isTty: { stdout: true },
+      });
+
+      expect(run.presented?.presentation.human[1]).toEqual({
+        kind: 'summary',
+        status: 'ok',
+        text: `The 2 planned operation(s) across 1 contract space had nothing left to do${after}`,
+      });
+    },
+  );
+
   it('names the follow-up as a typed action instead of trailing prose', async () => {
     const run = await harness().run(['db', 'update'], {
       cwd: projectDir,

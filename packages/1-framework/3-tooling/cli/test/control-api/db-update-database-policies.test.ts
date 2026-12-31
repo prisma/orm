@@ -319,8 +319,59 @@ describe('executeDbUpdate, database policies', () => {
     });
 
     expect(result.ok ? result.value.summary : result.failure).toBe(
-      'The storage the contract describes changed, but the database needs no operation for it, so none ran and the database was signed with the new contract. No storage entity changed; what changed is storage.namespaces, storage.tables. Policies updated: change: reconcile.',
+      'The storage the contract describes changed. Prisma compared the schema, not the stored data, and planned no operation for it, so none ran and the database was signed with the new contract. No storage entity changed; what changed is storage.namespaces, storage.tables. Policies updated: change: reconcile.',
     );
+  });
+
+  describe('a run in which every planned operation had nothing left to do', () => {
+    const foundDone = () =>
+      vi.fn().mockResolvedValue(
+        ok({
+          perSpaceResults: [
+            { space: 'app', value: { operationsPlanned: 1, operationsExecuted: 0 } },
+          ],
+        }),
+      );
+
+    it('says so when the run signed another contract than the one on record', async () => {
+      const result = await update({
+        mode: 'apply',
+        signatures: new Map(),
+        executeSpy: foundDone(),
+      });
+
+      expect(result.assertOk()).toMatchObject({
+        execution: { operationsPlanned: 1, operationsExecuted: 0 },
+        summary:
+          'The 1 planned operation(s) had nothing left to do, so none ran and the database was signed with the new contract. No storage entity changed; what changed is storage.namespaces, storage.tables.',
+      });
+    });
+
+    it('says so when the contract on record is the one signed again', async () => {
+      const result = await update({
+        mode: 'apply',
+        signatures: new Map([['app', signatureRecord('new-hash')]]),
+        executeSpy: foundDone(),
+      });
+
+      expect(result.assertOk().summary).toBe(
+        'The 1 planned operation(s) across 1 space(s) had nothing left to do, signature updated',
+      );
+    });
+
+    it('adds the policies that it updated', async () => {
+      const result = await update({
+        mode: 'apply',
+        signatures: new Map([['app', signatureRecord('new-hash')]]),
+        ref: { name: 'dev', hash: 'dummy', invariants: [], policies: { change: ['reconcile'] } },
+        permitPolicyChange: true,
+        executeSpy: foundDone(),
+      });
+
+      expect(result.assertOk().summary).toBe(
+        'The 1 planned operation(s) across 1 space(s) had nothing left to do, signature updated; policies updated: change: reconcile',
+      );
+    });
   });
 
   it('records no policies when a run gives none', async () => {
