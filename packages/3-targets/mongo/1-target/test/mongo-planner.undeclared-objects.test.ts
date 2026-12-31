@@ -204,6 +204,44 @@ describe('MongoMigrationPlanner under a policy that only adds, as db init plans'
     });
   });
 
+  it.each([
+    ['db init', ADDITIVE],
+    ['db update', undefined],
+  ])(
+    '%s plans nothing for an index that inherits the declared collation of its collection',
+    (_name, policy) => {
+      const to = contract(
+        'collation',
+        { User: { collection: 'users', fields: FIELDS } },
+        { users: { unique: ['name'], collation: { locale: 'en' } } },
+      );
+      const live = new MongoSchemaCollection({
+        name: 'users',
+        options: new MongoSchemaCollectionOptions({ collation: { locale: 'en' } }),
+        indexes: [
+          new MongoSchemaIndex({
+            name: 'name_1',
+            keys: [by('name')],
+            unique: true,
+            collation: { locale: 'en' },
+          }),
+        ],
+      });
+
+      expect(
+        planned(
+          plan({
+            from: null,
+            to,
+            schema: [live],
+            fromDatabase: true,
+            ...ifDefined('policy', policy),
+          }),
+        ).labels,
+      ).toEqual([]);
+    },
+  );
+
   it('still drops all of them under a policy that allows it, as db update plans', () => {
     const live = liveUsers({ name: 'by_hand', keys: [by('email')] });
 

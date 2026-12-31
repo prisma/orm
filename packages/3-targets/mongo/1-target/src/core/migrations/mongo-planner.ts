@@ -205,8 +205,7 @@ function renamesOf(
   );
 }
 
-/** The calls the planner plans, as this target's own calls. */
-/** The schemas that a plan compares. A plan that only adds leaves alone what only the database has, so every part of it plans from a schema without that: the rewrites of documents, too, which read the validator. */
+/** The schemas that a plan compares. A plan that only adds leaves alone what only the database has, so the rewrites of documents, which read the validator, have to plan from this origin, too. */
 function schemasToCompare(
   schema: MongoSchemaIR,
   contract: MongoContract,
@@ -216,6 +215,7 @@ function schemasToCompare(
   return onlyAdds(policy) ? withoutUndeclaredObjects(schemas) : schemas;
 }
 
+/** The calls the planner plans, as this target's own calls. */
 function planMongoCalls(
   options: Parameters<MongoMigrationPlanner['planCalls']>[0] & {
     /** What the statements and removed fields plan; its `schema` is diffed in place of `schema`. */
@@ -385,7 +385,10 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       collections,
       renamedCollections,
     } = statementPlan;
-    const schema = schemasToCompare(statementPlan.schema, contract, options.policy).origin;
+    const liveSchema = statementPlan.schema;
+    const schema = onlyAdds(options.policy)
+      ? schemasToCompare(liveSchema, contract, options.policy).origin
+      : liveSchema;
     const destinationIR = contractToMongoSchemaIR(contract);
     const renamedTo = renamedCollections;
     const match: ModelMatchInput | undefined =
@@ -758,7 +761,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
     const result = planMongoCalls({
       ...options,
       statementCalls: {
-        schema,
+        schema: liveSchema,
         renamedCollections,
         collectionRenames,
         rewrites: orderedRewrites.map(({ call }) => call),
