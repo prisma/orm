@@ -10,7 +10,7 @@ Ticket: TML-4483. Pull request: [#31648](https://github.com/prisma/orm/pull/3164
 
 - `db migrate`, `db init` and `db update` wait before they skip an operation that creates an index, and stop if MongoDB can't finish it.
 - At the end of a run, before the schema is compared with the contract, they also wait for an unfinished index of the contract that no operation of the run creates. Otherwise the run would stop after its operations, and the next one would repeat them.
-- `db verify`, `db sign` and `db schema` tell a finished index from an unfinished one, also on each server of a sharded cluster.
+- `db verify`, `db sign` and `db schema` tell a finished index from an unfinished one. In a sharded cluster, an index is unfinished as long as any shard is still creating it.
 - The permission `collStats`, which reading this needs, is asked for before the first operation. An error of its own says what is missing.
 - The errors in which the waiting itself can end.
 - The rules, ADRs and reference pages that say when an index counts as there.
@@ -23,6 +23,8 @@ Ticket: TML-4483. Pull request: [#31648](https://github.com/prisma/orm/pull/3164
 | The error for an index that exists under another name, and its payload | TML-4484, TML-4686 |
 | When two index filters count as the same | with TML-4484 |
 | Steps in the errors of failed checks, going around a migration, planning one again, a refused rename | the later pull request on the steps |
+| An index that only some shards of a cluster have: nothing is unfinished there, and waiting doesn't help | TML-4530 |
+| An error of the driver that ends the wait, such as a lost connection: passed on as on `main` | TML-4673 |
 | Signing after each migration, so that a run that stopped repeats nothing | #31646 |
 | Repairing a database that already lacks an index | nobody: `db verify` shows it, the upgrade note has the agent show it to the user, and the user decides |
 
@@ -37,7 +39,7 @@ Ticket: TML-4483. Pull request: [#31648](https://github.com/prisma/orm/pull/3164
 
 1. With a real index that MongoDB is still creating, on a replica set and on a standalone server, the next run signs only after it is finished, and stops if two documents repeat a value.
 2. A plan that creates a new unique index and then drops the old one never drops the old one before the new one is finished.
-3. `db verify` and `db sign` report an unfinished index, and one that a shard lacks.
+3. `db verify` reports an unfinished index, and `db sign` refuses, also through the command line.
 4. A user without `collStats` is refused before the first operation, by an error that names the permission.
 5. The upgrade note has been followed on a real server, with the least lucky choice that the text allows.
 
