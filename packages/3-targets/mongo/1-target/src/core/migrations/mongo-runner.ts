@@ -260,6 +260,14 @@ function withAdvice(
   return advised;
 }
 
+/** `why` with each of `facts` that there is. */
+function withFacts(why: string | undefined, ...facts: readonly (string | undefined)[]) {
+  return facts.reduce<string | undefined>(
+    (text, fact) => (fact === undefined ? text : withSentence(text, fact)),
+    why,
+  );
+}
+
 function withSentence(why: string | undefined, sentence: string): string {
   if (why === undefined) return sentence;
   return `${/[.!?]$/.test(why) ? why : `${why}.`} ${sentence}`;
@@ -292,11 +300,12 @@ function withStateOfDatabase(error: unknown, databaseUnchanged: boolean, before:
     ...(databaseUnchanged
       ? {}
       : {
-          why: withSentence(
-            error.why,
-            rerunText(
-              'What this run has changed stays applied, and the contract space that stopped is not signed with the new contract. Once the user has the permission, run the command again',
-              before,
+          ...ifDefined(
+            'why',
+            withFacts(
+              error.why,
+              'What this run has changed stays applied, and the contract space that stopped is not signed with the new contract.',
+              nextRunText(before),
             ),
           ),
         }),
@@ -907,6 +916,17 @@ function rerunText(runAgain: string, before: Ran): string {
   return before.operations.some((operation) => operation.postcheck.length === 0)
     ? `${runAgain}. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.`
     : `${runAgain}; operations that already ran are skipped.`;
+}
+
+/** What the next run does with the operations that already ran, or `undefined` when none did. It gives no advice: the command line writes that (POS-70648). */
+function nextRunText({ operations, skips }: Ran): string | undefined {
+  if (operations.length === 0) return undefined;
+  if (!skips) {
+    return 'With postchecks or idempotency checks turned off, the next run repeats each op that already ran.';
+  }
+  return operations.some(({ postcheck }) => postcheck.length === 0)
+    ? 'The next run skips an op whose check shows that it already ran, and repeats one without a check, such as a dropCollection.'
+    : 'The next run skips the ops that already ran.';
 }
 
 function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undefined {
@@ -1636,15 +1656,19 @@ function unfinishedIndexFailure(
     'MIGRATION.EXECUTION_FAILED',
     `Index ${index} on collection ${command.collection} is not finished: MongoDB is still creating it, and can still remove it`,
     {
-      why: `MongoDB removes it if a document does not fit, for example if two hold the same value of a unique index. Prisma waits for that by sending createIndexes again, but ${refused}. ${rerunText(
-        `Once ${unauthorized ? 'the user has it, or ' : ''}MongoDB has finished, run the command again`,
-        before,
-      )}`,
+      ...ifDefined(
+        'why',
+        withFacts(
+          `MongoDB removes it if a document does not fit, for example if two hold the same value of a unique index. Prisma waits for that by sending createIndexes again, but ${refused}.`,
+          nextRunText(before),
+        ),
+      ),
       meta: {
         operationId: op.id,
         mongoCode: Reflect.get(refusal, 'code'),
         index,
         collection: command.collection,
+        ...(unauthorized ? { permission: 'createIndex' } : {}),
       },
     },
   );
@@ -2735,12 +2759,7 @@ export class MongoMigrationRunner {
       const why = schemaCheckWhy(issues);
       const warns = waited || issues.some((issue) => unfinishedIndexOf(issue) !== undefined);
       return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', summary, {
-        why: warns
-          ? withSentence(
-              why,
-              rerunText('Once the schema matches the contract, run the command again', ran),
-            )
-          : why,
+        ...ifDefined('why', warns ? withFacts(why, nextRunText(ran)) : why),
         meta: { schemaIssues: issues },
       });
     }

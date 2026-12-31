@@ -45,6 +45,10 @@ function usersIndexedBy(state: Pick<MongoSchemaIndexOptions, 'building'>): Mongo
   });
 }
 
+/** What an error says of the next run after an operation without a check. */
+const repeats =
+  'The next run skips an op whose check shows that it already ran, and repeats one without a check, such as a dropCollection.';
+
 const refusing = (name: string, error: Error) => async (command: AnyMongoDdlCommand) => {
   if (command instanceof CreateIndexCommand && command.name === name) throw error;
 };
@@ -247,7 +251,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       'the database user lacks the permission createIndex on database shop, which the built-in role readWrite includes.';
     const otherOptions =
       'MongoDB refuses that, because the index has other options than Prisma gives it, such as hidden.';
-    const ending = 'operations that already ran are skipped. The failed apply changed nothing.';
+    const ending = 'The failed apply changed nothing.';
 
     it.each([conflict, otherKeys, unauthorized])(
       'skips the operation when the index is finished ($codeName)',
@@ -274,48 +278,61 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
     it.each([
       {
         refused: conflict,
-        why: `${canBeRemoved} Prisma waits for that by sending createIndexes again, but ${otherOptions} Once MongoDB has finished, run the command again; ${ending}`,
+        why: `${canBeRemoved} Prisma waits for that by sending createIndexes again, but ${otherOptions} ${ending}`,
+        permission: {},
       },
       {
         refused: unauthorized,
-        why: `${canBeRemoved} Prisma waits for that by sending createIndexes again, but ${noPermission} Once the user has it, or MongoDB has finished, run the command again; ${ending}`,
+        why: `${canBeRemoved} Prisma waits for that by sending createIndexes again, but ${noPermission} ${ending}`,
+        permission: { permission: 'createIndex' },
       },
-    ])('stops while the index is unfinished ($refused.codeName)', async ({ refused, why }) => {
-      const harness = harnessWithIndex({
-        ddlError: refused,
-        liveSchema: usersIndexedBy({ building: true }),
-      });
+    ])(
+      'stops while the index is unfinished ($refused.codeName)',
+      async ({ refused, why, permission }) => {
+        const harness = harnessWithIndex({
+          ddlError: refused,
+          liveSchema: usersIndexedBy({ building: true }),
+        });
 
-      const result = await execute(harness, [createEmailIndex]);
+        const result = await execute(harness, [createEmailIndex]);
 
-      expect(failureFields(result.assertNotOk())).toEqual({
-        code: 'MIGRATION.EXECUTION_FAILED',
-        message:
-          'Index email_1 on collection users is not finished: MongoDB is still creating it, and can still remove it',
-        why,
-        meta: {
-          operationId: 'index.users.create(email_1)',
-          mongoCode: refused.code,
-          index: 'email_1',
-          collection: 'users',
-          databaseUnchanged: true,
-        },
-      });
-    });
+        expect(failureFields(result.assertNotOk())).toEqual({
+          code: 'MIGRATION.EXECUTION_FAILED',
+          message:
+            'Index email_1 on collection users is not finished: MongoDB is still creating it, and can still remove it',
+          why,
+          meta: {
+            operationId: 'index.users.create(email_1)',
+            mongoCode: refused.code,
+            index: 'email_1',
+            collection: 'users',
+            ...permission,
+            databaseUnchanged: true,
+          },
+        });
+      },
+    );
 
-    it('says that an operation without a check runs again', async () => {
+    it('says what the next run does with the operations before', async () => {
       const harness = harnessWithIndex({
         ddlError: conflict,
         liveSchema: usersIndexedBy({ building: true }),
       });
-      const before = { ...createIndex('posts', [{ field: 'a', direction: 1 }]), postcheck: [] };
+      const checked = dropIndex('posts', [{ field: 'a', direction: 1 }]);
+      const unchecked = {
+        ...createIndex('posts', [{ field: 'a', direction: 1 }]),
+        postcheck: [],
+      };
       Object.assign(harness.deps, { executeDdl: refusing('email_1', conflict) });
+      const whyAfter = async (
+        before: AnyMongoMigrationOperation,
+        checks?: Parameters<typeof execute>[2],
+      ) => (await execute(harness, [before, createEmailIndex], checks)).assertNotOk().why;
 
-      const result = await execute(harness, [before, createEmailIndex]);
-
-      expect(result.assertNotOk().why).toMatch(
-        /Once MongoDB has finished, run the command again\. An operation whose check shows it already ran is skipped; an operation with no check, .* runs again\. The operations that ran before the failure stay applied\.$/,
+      expect(await whyAfter(checked)).toContain(
+        ' such as hidden. The next run skips the ops that already ran. ',
       );
+      expect(await whyAfter(unchecked)).toContain(` such as hidden. ${repeats} `);
     });
   });
 
@@ -463,7 +480,7 @@ describe('MongoMigrationRunner, a database user who may not read whether indexes
   };
   const foundDone = dropIndex('users', [{ field: 'name', direction: 1 }]);
   const changed =
-    'The user lacks the permission. What this run has changed stays applied, and the contract space that stopped is not signed with the new contract. Once the user has the permission, run the command again';
+    'The user lacks the permission. What this run has changed stays applied, and the contract space that stopped is not signed with the new contract.';
 
   it('stops the run before its first operation', async () => {
     const harness = makeHarness({ assertIndexStateReadable: () => Promise.reject(refused) });
@@ -486,13 +503,13 @@ describe('MongoMigrationRunner, a database user who may not read whether indexes
     {
       when: 'an operation of this run changed the database',
       run: () => failing([{ ...createEmailIndex, postcheck: [] }]),
-      why: expect.stringMatching(/^The user lacks .* run the command again\. .* runs again\.$/),
+      why: `${changed} ${repeats}`,
       databaseUnchanged: false,
     },
     {
       when: 'the run of another contract space changed it before',
       run: () => failing([foundDone], { databaseChangedBefore: true }),
-      why: `${changed}; operations that already ran are skipped.`,
+      why: `${changed} The next run skips the ops that already ran.`,
       databaseUnchanged: false,
     },
     {
@@ -519,8 +536,6 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
     vi.useRealTimers();
   });
 
-  const again =
-    'Once the schema matches the contract, run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.';
   const contract = contractWithIndexes({ email_1: 'email' });
 
   /** Runs a drop, which has no check, and lets the schema be each of `schemas` in turn when it is compared. */
@@ -569,7 +584,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
       code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
       signed: 0,
     });
-    expect(failure.why).toContain(again);
+    expect(failure.why).toContain(repeats);
   });
 
   it('is not waited for under another name, which the wait would not correct', async () => {
@@ -612,7 +627,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
 
     const { result, reads } = await run([other]);
 
-    expect(result.assertNotOk().why).toContain(again);
+    expect(result.assertNotOk().why).toContain(repeats);
     expect(reads).toBe(1);
   });
 });
