@@ -149,7 +149,7 @@ const INDEX_SHAPE_MESSAGES: Readonly<Record<IndexShapeRule, string>> = {
   'hashed-several-fields': 'is hashed on several fields; a hashed index has exactly one field.',
   'ttl-with-wildcard': 'sets expireAfterSeconds on a wildcard index, which MongoDB does not allow.',
   'ttl-on-capped-collection':
-    'sets expireAfterSeconds on a capped collection, which not every supported version of MongoDB allows. Use a collection that is not capped.',
+    'sets expireAfterSeconds on a capped collection, which some MongoDB versions that Prisma supports do not allow. Remove expireAfterSeconds, or use a collection that is not capped.',
   'projection-without-wildcard':
     'sets wildcardProjection but has no wildcard key; a wildcard projection needs a wildcard index.',
   'collation-without-locale': 'sets a collation without a locale; a collation needs a locale.',

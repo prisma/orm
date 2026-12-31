@@ -190,7 +190,7 @@ function hasUnsupportedCollation(
   return directions.includes('text') || directions.includes('2d');
 }
 
-/** The first shape rule an index breaks, of those that MongoDB, or a supported version of it, enforces when it creates the index. */
+/** The first shape rule an index breaks. Every rule here is one that at least one supported version of MongoDB enforces when it creates an index. */
 function indexShapeProblem(
   index: IndexNode,
   model: ModelNode,

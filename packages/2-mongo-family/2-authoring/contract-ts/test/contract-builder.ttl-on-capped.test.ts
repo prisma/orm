@@ -31,7 +31,7 @@ describe('an index with expireAfterSeconds and a capped collection', () => {
     expect(() => events({ collectionOptions: capped, expireAfterSeconds: seconds })).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.INDEX_INVALID',
-        message: `Model "Event" index {"fields":{"at":1},"options":{"expireAfterSeconds":${seconds}}} sets expireAfterSeconds on a capped collection, which not every supported version of MongoDB allows. Use a collection that is not capped.`,
+        message: `Model "Event" index {"fields":{"at":1},"options":{"expireAfterSeconds":${seconds}}} sets expireAfterSeconds on a capped collection, which some MongoDB versions that Prisma supports do not allow. Remove expireAfterSeconds, or use a collection that is not capped.`,
         meta: expect.objectContaining({ reason: 'ttl-on-capped-collection' }),
       }),
     );

@@ -503,6 +503,7 @@ export const fn = {
   arrayToObject(a: TypedAggExpr<DocField>): TypedAggExpr<DocField> {
     return { _field: DOC, node: MongoAggOperator.of('$arrayToObject', a.node) };
   },
+  /** `field` is the exact name of one field, not a path: `'a.b'` is a field with a dot in its name. */
   getField({
     field,
     input,

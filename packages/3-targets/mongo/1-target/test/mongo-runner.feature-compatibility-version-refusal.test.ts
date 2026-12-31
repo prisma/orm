@@ -15,7 +15,7 @@ import {
   PLAN_META,
 } from './mongo-runner-harness';
 
-/** An operation of its own kind, and the error MongoDB 7.0.50 gives it while the feature compatibility version is 6.0. */
+/** An operation, and the error that MongoDB 7.0.50 gives for it while the feature compatibility version is 6.0. */
 interface Refusal {
   readonly use: string;
   readonly operation: AnyMongoMigrationOperation;
@@ -25,7 +25,7 @@ interface Refusal {
 }
 
 const WHY =
-  "This server's feature compatibility version is below 7.0, and MongoDB refuses this there. A server that was upgraded from MongoDB 6.0 keeps 6.0 until an administrator completes the upgrade by raising it.";
+  "MongoDB refused this operation because the server's feature compatibility version is below 7.0. A server that was upgraded from MongoDB 6.0 keeps this setting at 6.0 until an administrator completes the upgrade by raising it.";
 
 const copy = dataTransform('copy events', {
   run: () => rawAggregate('events', [{ $match: {} }, { $out: 'measurements' }]),
@@ -95,7 +95,7 @@ const refusals: readonly Refusal[] = [
   },
 ];
 
-/** Runs `operations` where MongoDB refuses the last one, which is the only one of its kind of command. */
+/** Runs `operations` and makes MongoDB refuse the last one. No earlier one may use the same kind of command, because the harness fails all commands of that kind. */
 async function runRefused(operations: readonly AnyMongoMigrationOperation[], error: Error) {
   const last = operations.at(-1);
   const harness = makeHarness(last === copy || last === removal ? {} : { ddlError: error });
@@ -117,7 +117,7 @@ describe('MongoMigrationRunner, a use that MongoDB refuses below feature compati
     expect(failureFields(failure)).toEqual({
       code: 'MIGRATION.EXECUTION_FAILED',
       message: `Operation ${operation.id} failed: MongoDB error ${code}${codeName === undefined ? '' : ` (${codeName})`}: ${text}`,
-      why: `${WHY}${operation === copy ? " MongoDB's text names 7.1, but 7.0 is enough." : ''} Then run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
+      why: `${WHY}${operation === copy ? " MongoDB's text names 7.1, but 7.0 is enough." : ''} Once the setting is raised, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
       meta: {
         operationId: operation.id,
         mongoCode: code,
@@ -137,7 +137,7 @@ describe('MongoMigrationRunner, a use that MongoDB refuses below feature compati
     );
 
     expect(why).toBe(
-      `${WHY} Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.`,
+      `${WHY} Once the setting is raised, run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.`,
     );
   });
 

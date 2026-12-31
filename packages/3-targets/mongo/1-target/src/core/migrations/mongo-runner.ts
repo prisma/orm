@@ -110,7 +110,7 @@ import {
   PRISMA_COLLECTIONS_LOCATIONS,
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
-import { featureCompatibilityVersionWhy } from './feature-compatibility-version';
+import { featureCompatibilityVersionRefusalWhy } from './feature-compatibility-version-refusal';
 import { COMPARE_LISTED, FilterEvaluator } from './filter-evaluator';
 import { IndexFilterEvaluator } from './index-filter-evaluator';
 import {
@@ -1527,8 +1527,8 @@ function mongoErrorText(error: object): string {
   return (message.split(' :: caused by :: ').at(-1) ?? message).replace(/\.+$/, '');
 }
 
-/** The failure when MongoDB refused `command` because of the server's feature compatibility version. A refused command changes nothing. */
-function featureCompatibilityVersionFailure(
+/** The failure when MongoDB refused `command` because of the server's feature compatibility version, or `undefined` for any other error. A refused command changes nothing, so the caller must not record it as a write. */
+function featureCompatibilityVersionRefusal(
   op: AnyMongoMigrationOperation,
   command: AnyMongoDdlCommand | AnyMongoCommand,
   error: unknown,
@@ -1537,14 +1537,14 @@ function featureCompatibilityVersionFailure(
   if (typeof error !== 'object' || error === null) return undefined;
   const mongoCode: unknown = Reflect.get(error, 'code');
   const codeName: unknown = Reflect.get(error, 'codeName');
-  const text = mongoErrorText(error);
-  const why = featureCompatibilityVersionWhy(command.kind, mongoCode, text);
+  const reason = mongoErrorText(error);
+  const why = featureCompatibilityVersionRefusalWhy(command.kind, mongoCode, reason);
   if (typeof mongoCode !== 'number' || why === undefined) return undefined;
   return runnerFailure(
     'MIGRATION.EXECUTION_FAILED',
-    `Operation ${op.id} failed: MongoDB error ${typeof codeName === 'string' ? `${mongoCode} (${codeName})` : mongoCode}: ${text}`,
+    `Operation ${op.id} failed: MongoDB error ${typeof codeName === 'string' ? `${mongoCode} (${codeName})` : mongoCode}: ${reason}`,
     {
-      why: `${why} ${rerunText('Then run the command again', before)}`,
+      why: `${why} ${rerunText('Once the setting is raised, run the command again', before)}`,
       meta: {
         operationId: op.id,
         mongoCode,
@@ -2468,7 +2468,7 @@ export class MongoMigrationRunner {
           } catch (error) {
             if (!refusedByServer(error)) progress.inFlightMayHaveWritten = true;
             const { command } = step;
-            const refused = featureCompatibilityVersionFailure(
+            const refused = featureCompatibilityVersionRefusal(
               operation,
               command,
               error,
@@ -2840,7 +2840,7 @@ export class MongoMigrationRunner {
         if (position.prismaContractSpace) throw error;
         const refusal = bypassValidationRefusal(op, plan, error, before);
         if (refusal !== undefined) return { executed: false, failure: refusal };
-        const refused = featureCompatibilityVersionFailure(
+        const refused = featureCompatibilityVersionRefusal(
           op,
           plan.command,
           error,
