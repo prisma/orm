@@ -15,6 +15,7 @@ Every target
 * [Migrations](../../../design/subjects/migrations.md)
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [The commands for migrations](../../../design/subjects/migrations/commands.md)
+* [Planning a migration](../../../design/subjects/migrations/planning.md)
 * [Checking a migration before the deploy](../../../design/subjects/migrations/previewing.md)
 * [Refs](../../../design/subjects/migrations/refs.md)
 * [ADR 218: A migration starts only at a contract in the migration graph](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)

@@ -13,3 +13,4 @@ Every target. The user must say on the command line what the two contracts alone
 * [Data contract](../../design/subjects/data-contract.md)
 * [Migrations](../../design/subjects/migrations.md)
 * [The files of a migration](../../design/subjects/migrations/migration-files.md)
+* [Planning a migration](../../design/subjects/migrations/planning.md)

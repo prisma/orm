@@ -10,5 +10,6 @@ The application's contract space, if the start comes from a ref, such as `db`. `
 # Presented in
 
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
+* [Planning a migration](../../../design/subjects/migrations/planning.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)
 * [ADR 218: A migration starts only at a contract in the migration graph](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)

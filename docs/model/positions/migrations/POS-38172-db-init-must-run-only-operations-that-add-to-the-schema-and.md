@@ -13,4 +13,5 @@ Every run of `db init`, on every target. The contract space of an extension goes
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [The commands for migrations](../../../design/subjects/migrations/commands.md)
 * [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)
+* [Planning a migration](../../../design/subjects/migrations/planning.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

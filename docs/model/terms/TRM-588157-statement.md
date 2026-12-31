@@ -8,3 +8,4 @@ description: "A statement, where it is about migrations, is a flag of the comman
 
 * [Glossary](../../design/glossary.md)
 * [Migrations](../../design/subjects/migrations.md)
+* [Planning a migration](../../design/subjects/migrations/planning.md)

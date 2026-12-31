@@ -2,6 +2,7 @@
 type: Position
 description: "Under the level `with-consent`, `db update` must have the user's consent to each operation that the setting covers before it runs anything."
 x-serves: [PRI-139094]
+x-follows-from: [POS-872284]
 ---
 
 # Scope
@@ -18,5 +19,6 @@ The settings `dataLoss` and `accessWidening`, in every contract space, on every 
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [The commands for migrations](../../../design/subjects/migrations/commands.md)
 * [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)
+* [Planning a migration](../../../design/subjects/migrations/planning.md)
 * [The change policy and the data protection policy](../../../design/subjects/migrations/policies.md)
 * [ADR 307: No recovery resets or drops a database](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)

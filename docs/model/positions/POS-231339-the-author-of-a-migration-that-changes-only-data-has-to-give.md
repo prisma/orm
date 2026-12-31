@@ -11,4 +11,5 @@ Every target. Such a migration has the same contract before and after, so the co
 # Presented in
 
 * [Migrations](../../design/subjects/migrations.md)
+* [Planning a migration](../../design/subjects/migrations/planning.md)
 * [Refs](../../design/subjects/migrations/refs.md)

@@ -10,3 +10,4 @@ Every migration on every target. It needs at least one operation of the class `d
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [Planning a migration](../../../design/subjects/migrations/planning.md)

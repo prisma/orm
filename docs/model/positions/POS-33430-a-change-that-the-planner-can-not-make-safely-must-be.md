@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A change that the planner can not make safely must be refused, and never guessed."
+x-serves: [PRI-318604]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ Every target, for example if two names are swapped, two enum values would merge,
 
 # Presented in
 
+* [Planning a migration](../../design/subjects/migrations/planning.md)
 * [Running a migration](../../design/subjects/migrations/running.md)

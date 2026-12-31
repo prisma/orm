@@ -10,4 +10,5 @@ x-follows-from: [POS-13214]
 
 # Presented in
 
+* [Planning a migration](../../../design/subjects/migrations/planning.md)
 * [Refs](../../../design/subjects/migrations/refs.md)

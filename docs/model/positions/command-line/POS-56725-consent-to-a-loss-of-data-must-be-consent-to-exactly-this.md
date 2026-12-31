@@ -12,3 +12,4 @@ description: "Consent to a loss of data must be consent to exactly this loss, wh
 * [Principles](../../../design/principles.md)
 * [Command line](../../../design/subjects/command-line.md)
 * [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
+* [Planning a migration](../../../design/subjects/migrations/planning.md)

@@ -15,4 +15,5 @@ Every contract source, on every target. In a terminal, the command asks, and the
 * [Glossary](../../../design/glossary.md)
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Migrations](../../../design/subjects/migrations.md)
+* [Planning a migration](../../../design/subjects/migrations/planning.md)
 * [The change policy and the data protection policy](../../../design/subjects/migrations/policies.md)

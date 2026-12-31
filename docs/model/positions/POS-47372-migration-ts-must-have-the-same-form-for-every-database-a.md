@@ -11,3 +11,4 @@ Every migration that a command writes, on every target
 
 * [Migrations](../../design/subjects/migrations.md)
 * [The files of a migration](../../design/subjects/migrations/migration-files.md)
+* [Planning a migration](../../design/subjects/migrations/planning.md)

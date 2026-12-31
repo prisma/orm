@@ -10,5 +10,6 @@ Every migration that a command writes. The hash covers the operations, the stora
 # Presented in
 
 * [The files of a migration](../../design/subjects/migrations/migration-files.md)
+* [Planning a migration](../../design/subjects/migrations/planning.md)
 * [Checking a migration before the deploy](../../design/subjects/migrations/previewing.md)
 * [Running a migration](../../design/subjects/migrations/running.md)

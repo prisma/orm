@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A model, field or enum value that keeps its name in the contract source must be treated as the same one, also if its name or value in the database is another now."
+x-serves: [PRI-206706]
 ---
 
 # Scope
@@ -10,4 +11,5 @@ Storage that Prisma manages, in `migration plan`, and in `db update` if the repo
 # Presented in
 
 * [Changing a database](../../design/subjects/migrations/changing-a-database.md)
+* [Planning a migration](../../design/subjects/migrations/planning.md)
 * [Running a migration](../../design/subjects/migrations/running.md)

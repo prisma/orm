@@ -10,3 +10,4 @@ Advice to plan a migration to the present contract, on every target
 # Presented in
 
 * [Changing a database](../../design/subjects/migrations/changing-a-database.md)
+* [Planning a migration](../../design/subjects/migrations/planning.md)

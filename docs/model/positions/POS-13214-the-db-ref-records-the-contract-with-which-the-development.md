@@ -11,4 +11,5 @@ Every project that has a `db` ref. On an empty migration graph, `migration new` 
 
 * [Glossary](../../design/glossary.md)
 * [The commands for migrations](../../design/subjects/migrations/commands.md)
+* [Planning a migration](../../design/subjects/migrations/planning.md)
 * [Refs](../../design/subjects/migrations/refs.md)

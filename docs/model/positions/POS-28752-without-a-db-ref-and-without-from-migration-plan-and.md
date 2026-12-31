@@ -10,3 +10,4 @@ The application's contract space. With `--advance-ref`, `migration plan` has a s
 # Presented in
 
 * [Changing a database](../../design/subjects/migrations/changing-a-database.md)
+* [Planning a migration](../../design/subjects/migrations/planning.md)

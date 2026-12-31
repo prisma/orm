@@ -11,3 +11,4 @@ Every target. In the first case, the old operations run. In the second, no opera
 # Presented in
 
 * [The files of a migration](../../../design/subjects/migrations/migration-files.md)
+* [Planning a migration](../../../design/subjects/migrations/planning.md)

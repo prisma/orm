@@ -9,4 +9,5 @@ The query `check` of a data transform, on PostgreSQL and MongoDB. If it finds no
 
 # Presented in
 
+* [Planning a migration](../../design/subjects/migrations/planning.md)
 * [Running a migration](../../design/subjects/migrations/running.md)

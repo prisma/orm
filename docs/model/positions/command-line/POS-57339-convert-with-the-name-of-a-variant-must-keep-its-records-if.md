@@ -10,3 +10,4 @@ description: "`--convert` with the name of a variant must keep its records if th
 # Presented in
 
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
+* [Planning a migration](../../../design/subjects/migrations/planning.md)

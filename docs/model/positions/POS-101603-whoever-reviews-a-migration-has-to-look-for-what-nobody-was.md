@@ -13,4 +13,5 @@ Every migration. `migration plan` and `db migrate` ask about none of it, and the
 * [Principles](../../design/principles.md)
 * [Migrations](../../design/subjects/migrations.md)
 * [The commands for migrations](../../design/subjects/migrations/commands.md)
+* [Planning a migration](../../design/subjects/migrations/planning.md)
 * [The change policy and the data protection policy](../../design/subjects/migrations/policies.md)

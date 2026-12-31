@@ -10,3 +10,4 @@ Every command that finds a path. A graph may have forks, cycles, several ends, n
 # Presented in
 
 * [Changing a database](../../design/subjects/migrations/changing-a-database.md)
+* [Planning a migration](../../design/subjects/migrations/planning.md)
