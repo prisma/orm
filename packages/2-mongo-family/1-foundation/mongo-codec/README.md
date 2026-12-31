@@ -21,7 +21,10 @@ const intCodec = mongoCodec({
   typeId: 'mongo/int32@1',
   dataType: mongoInt32,
   toWire: (v: number) => v,
-  fromWire: (w: number) => w,
+  fromWire: (w: unknown) => {
+    if (typeof w !== 'number') throw new Error(`expected a number, received ${typeof w}`);
+    return w;
+  },
   fromDataTypeValue: (value: DataTypeValue<number>) => value.value,
 });
 
@@ -52,7 +55,7 @@ const kmsSecretCodec = mongoCodec({
 });
 ```
 
-> **Note.** A read calls `fromWire`, with the same `ctx`, for each stored value of a field that the plan's result shape names. `fromWire` throws if its type doesn't hold the value, because MongoDB doesn't enforce the contract ([ADR 356](../../../../docs/architecture%20docs/adrs/ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20of%20the%20field's%20type,%20or%20fails.md)). Encode-side `ctx.signal` is observed at every recursion level of `resolveValue` so a mid-encode abort surfaces as `RUNTIME.ABORTED { phase: 'encode' }`.
+> **Note.** A read calls `fromWire`, with the same `ctx`, for each stored value of a field that the plan's result shape names. `fromWire` throws if its type doesn't hold the value, because MongoDB doesn't enforce the contract. A client can also be configured to return numbers as `Int32`, `Double`, `Long` or `bigint` ([ADR 356](../../../../docs/architecture%20docs/adrs/ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20of%20the%20field's%20type,%20or%20fails.md)). Encode-side `ctx.signal` is observed at every recursion level of `resolveValue` so a mid-encode abort surfaces as `RUNTIME.ABORTED { phase: 'encode' }`.
 
 Codec bodies that ignore `ctx.signal` complete in the background (cooperative cancellation); aborts still surface to the caller as `RUNTIME.ABORTED`.
 

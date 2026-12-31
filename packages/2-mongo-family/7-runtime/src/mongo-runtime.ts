@@ -37,7 +37,7 @@ import type { AnyMongoDmlWireCommand } from '@internal/mongo-wire';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
-import { decodeMongoRow } from './codecs/decoding';
+import { decodeMongoRow, type ReturningCommand } from './codecs/decoding';
 import { runtimeLog } from './console-log';
 import { computeMongoContentHash } from './content-hash';
 import type { MongoExecutionPlan } from './mongo-execution-plan';
@@ -421,12 +421,16 @@ class MongoRuntimeImpl
     if (resultShape !== undefined) {
       assertShapeCodecsRegistered(resultShape, this.#codecs, command.collection);
     }
+    const isWrite = WRITE_COMMANDS.has(command.kind);
     // Stays false when a middleware supplies the rows, because then nothing was written.
     let written = false;
+    const returnedBy = (): ReturningCommand => {
+      if (!isWrite) return 'read';
+      return written && command.kind === 'findOneAndDelete' ? 'delete' : 'write';
+    };
     const decode = (row: unknown, shape: MongoResultShape): Promise<unknown> => {
-      const deleted = written && command.kind === 'findOneAndDelete';
       const { collection } = command;
-      const decoded = decodeMongoRow(row, shape, this.#codecs, collection, codecCtx, deleted);
+      const decoded = decodeMongoRow(row, shape, this.#codecs, collection, codecCtx, returnedBy());
       return written
         ? decoded.catch((error: unknown) => {
             throw addWriteAppliedToDecodeFailure(error);
@@ -436,7 +440,7 @@ class MongoRuntimeImpl
     return run.openRows(
       exec,
       () => {
-        written = WRITE_COMMANDS.has(command.kind);
+        written = isWrite;
         return this.runDriver(exec);
       },
       (row) => {

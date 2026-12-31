@@ -6,6 +6,7 @@ import {
   mongoBooleanCodec,
   mongoBsonCodec,
   mongoDateCodec,
+  mongoDecimal128BigNumberCodec,
   mongoDecimal128Codec,
   mongoDoubleCodec,
   mongoInt32Codec,
@@ -135,6 +136,8 @@ describe('codecs read a value the driver made', () => {
     ['Int', mongoInt32Codec, 'Int32'],
     ['BigInt', mongoInt64Codec, 'Long'],
     ['ObjectId', mongoObjectIdCodec, 'ObjectId'],
+    ['Decimal', mongoDecimal128BigNumberCodec, 'Decimal128'],
+    ['Decimal(as: string)', mongoDecimal128Codec, 'Decimal128'],
   ])('%s refuses a stored document with a _bsontype key', async (_type, codec, _bsontype) => {
     await expect(codec.fromWire({ _bsontype } as never, {})).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',

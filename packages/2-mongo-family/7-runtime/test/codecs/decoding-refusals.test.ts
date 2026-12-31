@@ -6,7 +6,7 @@ import type { NextAction } from '@internal/utils/structured-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
-import { decodeMongoRow } from '../../src/codecs/decoding';
+import { decodeMongoRow, type ReturningCommand } from '../../src/codecs/decoding';
 
 const text = { kind: 'leaf', codecId: 'test/text@1', nullable: false } as const;
 const anything = { kind: 'leaf', codecId: 'test/any@1', nullable: false } as const;
@@ -62,6 +62,21 @@ function registry(): MongoCodecRegistry {
   );
   codecs.register(
     mongoCodec({
+      typeId: 'test/color@1',
+      dataType: dataType('test/color', {
+        read: (json) => {
+          if (json !== 'red' && json !== 'blue')
+            throw new Error(`no color: ${JSON.stringify(json)}`);
+          return json;
+        },
+      }),
+      toWire: (value: string) => value,
+      fromWire: (wire: string) => wire,
+      fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
+    }),
+  );
+  codecs.register(
+    mongoCodec({
       typeId: 'test/picky@1',
       dataType: dataType('test/picky', { read: (json) => json }),
       toWire: (value: string) => value,
@@ -84,16 +99,20 @@ interface Failure {
   readonly nextActions: readonly NextAction[];
 }
 
-function decode(row: unknown, fields: Record<string, MongoFieldShape>, deleted = false) {
-  return decodeMongoRow(row, { kind: 'document', fields }, registry(), 'users', {}, deleted);
+function decode(
+  row: unknown,
+  fields: Record<string, MongoFieldShape>,
+  returnedBy: ReturningCommand = 'read',
+) {
+  return decodeMongoRow(row, { kind: 'document', fields }, registry(), 'users', {}, returnedBy);
 }
 
 async function failureOf(
   row: unknown,
   fields: Record<string, MongoFieldShape>,
-  deleted = false,
+  returnedBy: ReturningCommand = 'read',
 ): Promise<Failure> {
-  return decode(row, fields, deleted).then(
+  return decode(row, fields, returnedBy).then(
     () => expect.unreachable('the read fails'),
     (failure: Failure) => failure,
   );
@@ -198,6 +217,21 @@ describe('decodeMongoRow checks a field typed by an enum', () => {
     });
   });
 
+  it('refuses a value that the data type does not hold, although the codec returned it', async () => {
+    const color = {
+      kind: 'leaf',
+      codecId: 'test/color@1',
+      nullable: false,
+      members: ['red'],
+    } as const;
+    const failure = await failureOf({ _id: 1, color: 'secret' }, { color });
+    expect(failure).toMatchObject({
+      code: 'RUNTIME.DECODE_FAILED',
+      details: { collection: 'users', documentId: '1', path: 'color', codec: 'test/color@1' },
+    });
+    expect(failure.message).not.toContain('secret');
+  });
+
   it('accepts a value that the data type holds equal to a member', async () => {
     const price = { ...amount, members: ['1.50'] };
     expect(await decode({ price: '1.5' }, { price })).toEqual({ price: '1.5' });
@@ -250,9 +284,21 @@ describe('what a decode failure advises', () => {
     expect(failure.message).toContain('If other models share');
   });
 
+  const leaveOutOfWrite =
+    'For later writes, use the ORM client, with select to leave the field out of the returned document';
+
+  it('the ORM client for later writes, because a write of the pipeline builder has no select', async () => {
+    const failure = await failureOf({ _id: 1 }, { f: text }, 'write');
+    expect(labels(failure)).toEqual([
+      'Repair the field in the stored document',
+      change,
+      leaveOutOfWrite,
+    ]);
+  });
+
   it('no repair of a document that is deleted', async () => {
-    const failure = await failureOf({ _id: 1 }, { f: text }, true);
-    expect(labels(failure)).toEqual([change, leaveOut]);
+    const failure = await failureOf({ _id: 1 }, { f: text }, 'delete');
+    expect(labels(failure)).toEqual([change, leaveOutOfWrite]);
     expect(failure.message).not.toContain('If other models share');
   });
 

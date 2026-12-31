@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "A MongoDB read returns a value of the field's type, or fails"
-description: "MongoDB doesn't enforce the contract, so a read checks each value, list, embedded document and enum. A value that the field's type doesn't hold fails with `RUNTIME.DECODE_FAILED`, which names the document and the field. A number is read from another number type if the value is the same, and a list that Prisma 6 left out reads as `[]`. The record names the gaps that remain, such as the fields of a variant read through its base."
+description: "MongoDB doesn't enforce the contract, so a read checks each value, list, embedded document and enum. A value that the field's type doesn't hold fails with `RUNTIME.DECODE_FAILED`, which names the field, and the document if the read fetched its `_id`. A number is read from another number type if the value is the same, and a list that Prisma 6 left out reads as `[]`. The record names the gaps that remain, such as the fields of a variant read through its base."
 x-presents: [POS-89501, POS-30749]
 x-belongs-to: "/design/subjects/types-and-values.md"
 x-concerns:
@@ -77,7 +77,7 @@ Prisma 6 leaves an unset list out of the document. So with a contract read from 
 
 [^POS-30749]: **POS-30749.** A missing or `null` required list must read as `[]`, and not fail. *Applies to:* MongoDB, only for a managed collection of a contract read from a Prisma 6 schema, also inside a composite value.
 
-The query builder's `missingListMeansEmpty` decides where this holds. The collection is `managed`, the contract holds no validator for it, and it isn't a time series. Only the reader of Prisma 6 schemas writes such a contract. For an included document, its own collection decides. **Another contract source that leaves out validators must also decide what a missing list means,** or it turns this on by accident.
+The query builder's `missingListMeansEmpty` decides where this holds. The collection is `managed`, the contract holds no validator for it, and it isn't a time series, which Prisma 6 doesn't have. Only the reader of Prisma 6 schemas writes such a contract. For an included document, its own collection decides. **Another contract source that leaves out validators must also decide what a missing list means,** or it turns this on by accident.
 
 Elsewhere such a list fails the read. A managed collection of a Prisma 8 contract has a validator that requires the key, so a document without it is a defect that should be seen. On another collection nothing says that a missing list means an empty one, and `String[]?` can say that it may be missing.
 
@@ -87,7 +87,7 @@ The list is filled in the row only. Nothing is written, and `where({ tags: [] })
 
 - **It names the document that holds the wrong value.** For a document that `include` loaded, `collection`, `documentId` and `path` are its own, so the three lead straight to the document to repair, and the path is `name` and not `author.name`. If that document has no `_id`, there is no `documentId`. For a pipeline, `path` and `documentId` belong to the document that the pipeline returned.
 - **The message doesn't contain the stored value.** It can be personal data, and messages end up in logs. It names the BSON type as far as it is known: the driver hands over an `int`, a `long` and a `double` as the same JavaScript number, so the message says "a number". The members of an enum come from the contract, so it lists them. Codecs that refused values before this decision, such as those of `BigInt` and `Date`, still print them.[^POS-53984]
-- **What to do stands in `nextActions`:** repair the value, change the field's type, or leave the field out. A codec that knows better brings its own, which replace these. `select` can't leave out a field of an included document, so there the advice is to repair that document, or to leave out the include. After a delete there is nothing to repair.
+- **What to do stands in `nextActions`:** repair the value, change the field's type, or leave the field out. A codec that knows better brings its own, which replace these. `select` can't leave out a field of an included document, so there the advice is to repair that document, or to leave out the include. After a delete there is nothing to repair. After a write, the way to leave the field out is the ORM client's `select`, because the pipeline builder's `findOneAndUpdate` and `findOneAndDelete` can't leave out a field.
 - **It says that a document of another model isn't damaged.** Models can share a collection without a discriminator, and each is then read from every document in it. Somebody could otherwise "repair" a correct document.
 - **After a write, `details.write` is `'applied'`.** `updateFirst` with an `inc` can fail on a field that it didn't touch, and a retry would count twice. The runtime adds it only if it sent the command to the driver, and not if a middleware answered. `updateAll` reads its documents with a second command, and adds it there under the same condition. Other values can follow, for example for transactions.[^POS-22025]
 

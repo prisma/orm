@@ -131,7 +131,7 @@ Mongo `.all()` returns the same `AsyncIterableResult` shape as Postgres — `awa
 
 ## Workflow — A stored document that does not fit the contract
 
-MongoDB does not enforce the contract. A read throws `RUNTIME.DECODE_FAILED` for a document that lacks a required value or holds a value of another type, and one such document fails the whole query. `error.details` has the `collection`, the `path` and the `documentId`, with stored names, and `error.nextActions` says what to do.
+MongoDB does not enforce the contract. A read throws `RUNTIME.DECODE_FAILED` for a document that lacks a required value or holds a value of another type, and one such document fails the whole query. `error.details` has the `collection` and the `path`, with stored names, and the `documentId` if the read fetched the `_id`. `error.nextActions` says what to do. A `select` without the id does not fetch it: add the id to learn which document it is.
 
 - **If `details.write` is `'applied'`, the write is stored.** Do not repeat it.
 - **To read the rest,** leave the field out with `select`. For an included document, whose own collection and `_id` the error names, leave out the include.

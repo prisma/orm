@@ -46,6 +46,9 @@ function describeDocumentId(id: unknown): string | undefined {
   return previewWireValue(id);
 }
 
+/** What the command that returned a document did with it. */
+export type ReturningCommand = 'read' | 'write' | 'delete';
+
 /** What a decode failure says about the stored document that holds the field: its collection and `_id`, and what decides which repair to suggest. */
 interface DocumentLocation {
   readonly collection: string;
@@ -53,8 +56,7 @@ interface DocumentLocation {
   readonly documentId: string | undefined;
   /** Whether `include` joined it into the document that was read. */
   readonly included: boolean;
-  /** Whether the command that returned it has deleted it. */
-  readonly deleted: boolean;
+  readonly returnedBy: ReturningCommand;
 }
 
 const REPAIR_FIELD: NextAction = {
@@ -70,6 +72,12 @@ const LEAVE_OUT_FIELD: NextAction = {
   label:
     'Leave the field out of the result: with select on the ORM client, or with project in a pipeline',
 };
+/** For the ORM client's writes, and the pipeline builder's `findOneAndUpdate` and `findOneAndDelete`, which can't leave out a field themselves. */
+const LEAVE_OUT_OF_WRITE: NextAction = {
+  kind: 'edit-file',
+  label:
+    'For later writes, use the ORM client, with select to leave the field out of the returned document',
+};
 const REPAIR_INCLUDED: NextAction = {
   kind: 'user-choice',
   label: 'Repair the field in the included document, in its own collection',
@@ -79,9 +87,16 @@ const LEAVE_OUT_INCLUDE: NextAction = {
   label: 'Leave the include out of the read',
 };
 
-function nextActionsFor({ included, deleted }: DocumentLocation): readonly NextAction[] {
+function nextActionsFor({ included, returnedBy }: DocumentLocation): readonly NextAction[] {
   if (included) return [REPAIR_INCLUDED, LEAVE_OUT_INCLUDE];
-  return deleted ? [CHANGE_TYPE, LEAVE_OUT_FIELD] : [REPAIR_FIELD, CHANGE_TYPE, LEAVE_OUT_FIELD];
+  switch (returnedBy) {
+    case 'read':
+      return [REPAIR_FIELD, CHANGE_TYPE, LEAVE_OUT_FIELD];
+    case 'write':
+      return [REPAIR_FIELD, CHANGE_TYPE, LEAVE_OUT_OF_WRITE];
+    case 'delete':
+      return [CHANGE_TYPE, LEAVE_OUT_OF_WRITE];
+  }
 }
 
 /** The failure to decode the field at `path` of the document at `location`. `problem` follows directly on the name of the collection, so it begins with a colon or a space. It must not contain the stored value, except where it quotes the message of a codec. */
@@ -92,12 +107,13 @@ function decodeFailure(
   codecDetails: Readonly<Record<string, unknown>> = {},
   nextActions: readonly NextAction[] = nextActionsFor(location),
 ): Error {
-  const { collection, documentId, deleted } = location;
+  const { collection, documentId, returnedBy } = location;
   const ofDocument = documentId === undefined ? '' : ` of the document with _id ${documentId}`;
   const sentence = /[.!?]$/.test(problem) ? problem : `${problem}.`;
-  const otherModel = deleted
-    ? ''
-    : ' If other models share this collection, this may be a document of one of them, which is not damaged.';
+  const otherModel =
+    returnedBy === 'delete'
+      ? ''
+      : ' If other models share this collection, this may be a document of one of them, which is not damaged.';
   return Object.assign(
     runtimeError(
       'RUNTIME.DECODE_FAILED',
@@ -149,7 +165,14 @@ function isMember(
   codec: MongoCodec<string>,
 ): boolean {
   const { dataType } = codec;
-  const stored = dataType.toContract(codec.toDataTypeValue(value));
+  let stored: JsonValue;
+  try {
+    stored = dataType.toContract(codec.toDataTypeValue(value));
+  } catch (error) {
+    if (isInvariantError(error)) throw error;
+    // The data type holds every member, so a value that it refuses is none.
+    return false;
+  }
   if (members.includes(stored)) return true;
   const keyOf = (json: JsonValue) => dataType.equalityKey?.(json) ?? canonicalStringify(json);
   const key = keyOf(stored);
@@ -177,7 +200,7 @@ function defineOwn(target: Record<string, unknown>, key: string, value: unknown)
 }
 
 /**
- * Decodes a row through the codecs its shape names. A value that the field's type does not hold fails with a `RUNTIME.DECODE_FAILED` that names the collection, the field and the `_id` of the stored document that holds it, when that document carries one. `registry` has every codec that the shape names, because `assertShapeCodecsRegistered` refuses the others before the command is sent. `deleted` says that the command that returned the row has deleted the document. ADR 356.
+ * Decodes a row through the codecs its shape names. A value that the field's type does not hold fails with a `RUNTIME.DECODE_FAILED` that names the collection, the field and the `_id` of the stored document that holds it, when that document carries one. `registry` has every codec that the shape names, because `assertShapeCodecsRegistered` refuses the others before the command is sent. `returnedBy` says what the command that returned the row did with the document. ADR 356.
  */
 export async function decodeMongoRow(
   row: unknown,
@@ -185,7 +208,7 @@ export async function decodeMongoRow(
   registry: MongoCodecLookup,
   collection: string,
   ctx: CodecCallContext = {},
-  deleted = false,
+  returnedBy: ReturningCommand = 'read',
 ): Promise<unknown> {
   if (shape.kind === 'unknown') {
     return row;
@@ -306,7 +329,7 @@ export async function decodeMongoRow(
               collection: fieldShape.collection ?? collection,
               documentId: describeDocumentId(ownValue(value, '_id')),
               included,
-              deleted,
+              returnedBy,
             }
           : location;
         for (const [fk, fShape] of Object.entries(fieldShape.fields)) {
@@ -340,7 +363,7 @@ export async function decodeMongoRow(
   }
 
   const documentId = describeDocumentId(rowObj['_id']);
-  const location: DocumentLocation = { collection, documentId, included: false, deleted };
+  const location: DocumentLocation = { collection, documentId, included: false, returnedBy };
   for (const [k, fShape] of Object.entries(shape.fields)) {
     walkField(ownValue(rowObj, k), fShape, k, location, (v) => defineOwn(out, k, v));
   }

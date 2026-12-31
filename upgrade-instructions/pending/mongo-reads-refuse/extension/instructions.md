@@ -21,7 +21,7 @@ changes:
 
 ## `mongo-reads-refuse`
 
-**A codec made with `mongoCodec`.** The runtime returns what `fromWire` returns, so check the type of the stored value, and throw if it is another one. The runtime turns the error into a `RUNTIME.DECODE_FAILED` that names the document and the field. Keep the value out of your message, because it can end up in a log.
+**A codec made with `mongoCodec`.** The runtime returns what `fromWire` returns, so check the type of the stored value, and throw if it is another one. The runtime turns the error into a `RUNTIME.DECODE_FAILED` that names the field, and the document if the read fetched its `_id`. Keep the value out of your message, because it can end up in a log.
 
 ```ts
 // Before

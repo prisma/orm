@@ -2,7 +2,7 @@
 changes:
   - id: mongo-reads-refuse
     summary: |
-      A MongoDB read returns a value of the field's type, or it fails with `RUNTIME.DECODE_FAILED` and names the collection, the field and the document. Before, a document that didn't fit the contract read as `undefined`, `null` or a value of another type. One such document fails the whole query, so find them before you deploy.
+      A MongoDB read returns a value of the field's type, or it fails with `RUNTIME.DECODE_FAILED` and names the collection, the field, and the document if the read fetched its `_id`. Before, a document that didn't fit the contract read as `undefined`, `null` or a value of another type. One such document fails the whole query, so find them before you deploy.
     detection:
       glob: "**/contract.json"
       matches:
