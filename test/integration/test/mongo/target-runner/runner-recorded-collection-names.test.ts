@@ -210,7 +210,7 @@ describe('two pending migrations, the first dropping a collection and the second
       });
       expect(nextActions?.map(({ label }) => label)).toEqual([
         expect.stringMatching(
-          /^Look at what notes holds\. Before you know .* run neither db sign, .* nor db update, which can drop notes$/,
+          /^Look at what notes holds, .*\. Until db migrate has finished, run neither db sign, except as the upgrade instructions say, .* nor db update, which can drop notes$/,
         ),
         expect.stringContaining('follow "mongo-recorded-migrations" in the upgrade instructions'),
         expect.stringMatching(

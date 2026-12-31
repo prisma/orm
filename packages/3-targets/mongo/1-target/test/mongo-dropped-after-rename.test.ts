@@ -277,7 +277,7 @@ describe('dropOfRenamedCollection', () => {
       );
       expect(stop?.nextActions?.map(({ kind }) => kind)).toEqual(kinds);
       expect(steps[0]).toMatch(
-        /^Look at what a holds\. Before you know whether it holds the documents that were in b, run neither db sign, which compares only the schema and can record data changes that never ran, nor db update, which can drop a$/,
+        /^Look at what a holds, and find out whether it holds the documents that were in b\. Until db migrate has finished, run neither db sign, except as the upgrade instructions say, because it compares only the schema and can record data changes that never ran, nor db update, which can drop a$/,
       );
       expect(steps[1]).toMatch(/^If a holds .* follow "mongo-recorded-migrations"/);
       expect(steps.at(-1)).toBe(
@@ -298,7 +298,7 @@ describe('dropOfRenamedCollection', () => {
     const steps = stepsOf(await stopOf([[DROP], [RENAME]], []));
 
     expect(steps[0]).toMatch(
-      /^Look for b in a backup .* run neither db update nor db sign, which compares only the schema, so it can record data changes that never ran$/,
+      /^Look for b in a backup .* that stopped\. Until db migrate has finished, run neither db sign, except as the upgrade instructions say, because it compares only the schema and can record data changes that never ran, nor db update$/,
     );
     expect(steps.at(-1)).toMatch(/^If no db migrate has stopped on this database, restore b, /);
     expect(steps.at(-1)).toMatch(/Only if you know that b held nothing, create it empty instead$/);
@@ -318,7 +318,7 @@ describe('dropOfRenamedCollection', () => {
       );
       const steps = stepsOf(stop);
       expect(steps[0]).toMatch(
-        /^Find out which of the two it is\. Either a migration or a script filled b on purpose, and then it holds about as many documents as the collection it was copied from\. Or an earlier db migrate renamed the real b and then stopped, and MongoDB made b again for a write; then b holds only a few documents, all recent, and a holds the only copy of those that were in b\. Count the documents in mongosh, .*\. If you cannot tell, change nothing, and run neither db sign, .* nor db update, which can drop a$/,
+        /^Find out which of the two it is\. Either a migration or a script filled b on purpose, and then it holds about as many documents as the collection it was copied from\. Or an earlier db migrate renamed the real b and then stopped, and MongoDB made b again for a write; then b holds only a few documents, all recent, and a holds the only copy of those that were in b\. Count the documents in mongosh, .*\. If you cannot tell which it is, change nothing\. Until db migrate has finished, run neither db sign, except as the upgrade instructions say, because it compares only the schema and can record data changes that never ran, nor db update, which can drop a$/,
       );
       expect(steps[1]).toMatch(
         /^Only if b was filled on purpose, and db migrate of Prisma 8\.0\.1 ever stopped .* first follow "mongo-recorded-migrations"/,
@@ -541,7 +541,9 @@ describe('dropOfRenamedCollection', () => {
         expect(again.length).toBeGreaterThan(0);
         expect(stop?.why?.includes('could not read the name of this one')).toBe(!known);
         expect(stop?.why).not.toMatch(/\n|db sign|db update|run the command again/);
-        expect(stepsOf(stop)[0]).toMatch(/run neither db (sign|update)/);
+        expect(stepsOf(stop)[0]).toContain(
+          '. Until db migrate has finished, run neither db sign, except as the upgrade instructions say, because it compares only the schema and can record data changes that never ran, nor db update',
+        );
         for (const step of stepsOf(stop).filter((text) => /renameCollection|: rename/.test(text))) {
           expect(step).toMatch(/Don't run db update (while|before)/);
           expect(step).toContain('only once the writes are stopped');

@@ -331,7 +331,7 @@ export async function dropOfRenamedCollection(
             why: `${sourceMissing(failing.from)}: an earlier db migrate that stopped may have renamed it already, and then ${name} holds the only copy of the documents that were in ${from}.`,
             steps: [
               choice(
-                `Look at what ${name} holds. Before you know whether it holds the documents that were in ${from}, ${neitherSignNorUpdate(name)}`,
+                `Look at what ${name} holds, and find out whether it holds the documents that were in ${from}. ${neitherSignNorUpdate(`, which can drop ${name}`)}`,
               ),
               ...undo(holdsThem),
               followStep('db migrate of Prisma 8.0.1 ever stopped on this database'),
@@ -346,7 +346,7 @@ export async function dropOfRenamedCollection(
             why: `${sourceMissing(from)}: an earlier db migrate that stopped may have renamed it, and a later one may have dropped it under the name ${name}.`,
             steps: [
               choice(
-                `Look for ${from} in a backup made before the first db migrate that stopped, and run neither db update nor db sign, which compares only the schema, so it can record data changes that never ran`,
+                `Look for ${from} in a backup made before the first db migrate that stopped. ${neitherSignNorUpdate()}`,
               ),
               followStep('a db migrate has stopped on this database'),
               choice(
@@ -418,9 +418,9 @@ function followStep(condition: string): NextAction {
   };
 }
 
-/** The warning of a step at which somebody could take either command for the way on. */
-function neitherSignNorUpdate(name: string): string {
-  return `run neither db sign, which compares only the schema and can record data changes that never ran, nor db update, which can drop ${name}`;
+/** The warning of the first step, at which somebody could take either command for the way on. It holds whatever they find out, until the run has finished. */
+function neitherSignNorUpdate(updateCan = ''): string {
+  return `Until db migrate has finished, run neither db sign, except as the upgrade instructions say, because it compares only the schema and can record data changes that never ran, nor db update${updateCan}`;
 }
 
 function holdsText(collection: string, documents: number): string {
@@ -456,7 +456,7 @@ function madeByWriteStop(stop: {
           counted
             ? ''
             : `Count the documents in mongosh, with db.getCollection(${JSON.stringify(name)}).countDocuments() and db.getCollection(${JSON.stringify(made)}).countDocuments(). `
-        }If you cannot tell, change nothing, and ${neitherSignNorUpdate(name)}`,
+        }If you cannot tell which it is, change nothing. ${neitherSignNorUpdate(`, which can drop ${name}`)}`,
       ),
       ...(counts.made === 0
         ? [
