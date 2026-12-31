@@ -24,6 +24,13 @@ const possiblyEquivalent: SchemaDiffIssue = {
     cause: 'possibly-equivalent',
   },
 };
+const inProgress: SchemaDiffIssue = {
+  path: ['public', 'event', 'example'],
+  expected: node,
+  actual: node,
+  explanation: { text: 'The database is still working on this.', cause: 'in-progress' },
+};
+const extra: SchemaDiffIssue = { path: ['public', 'event', 'extra'], actual: node };
 const plain: SchemaDiffIssue = { path: ['public', 'event', 'id'], expected: node };
 const databaseCapabilitiesNotProvided: SchemaDiffIssue = {
   path: ['requiredCapabilities'],
@@ -38,6 +45,10 @@ const databaseCapabilitiesNotProvided: SchemaDiffIssue = {
   },
 };
 
+const waitForDatabase = (verb: string) => ({
+  kind: 'user-choice',
+  label: `Wait until the database has finished what is still in progress, then ${verb} again`,
+});
 const writeAsStored = (retry: string) => ({
   kind: 'user-choice',
   label: `If the database only stored a value in a form of its own, write it in the contract source as the database stores it, re-run contract emit, then ${retry}`,
@@ -265,6 +276,77 @@ describe('schemaDriftNextActions', () => {
       kind: 'run-command',
       label: 'Change the database to match the contract, then verify again',
       command: '{bin} db update --to "production" --db <url>',
+    });
+  });
+
+  describe('something that the database is still working on', () => {
+    const actions = (
+      issues: readonly SchemaDiffIssue[],
+      inputs: Partial<Parameters<typeof schemaDriftNextActions>[0]> = {},
+    ) =>
+      schemaDriftNextActions({
+        invocation: undefined,
+        verb: 'verify',
+        contractRef: undefined,
+        recovery: BY_DB_UPDATE,
+        databaseRefused: false,
+        ...inputs,
+        issues,
+      });
+
+    it.each([
+      { when: 'for db verify', inputs: {}, verb: 'verify' },
+      { when: 'for db sign', inputs: { verb: 'sign' as const }, verb: 'sign' },
+      {
+        when: 'for db sign with a ref',
+        inputs: { verb: 'sign' as const, contractRef: 'staging' },
+        verb: 'sign',
+      },
+      {
+        when: 'for a change policy that permits only migrations',
+        inputs: { verb: 'sign' as const, recovery: BY_MIGRATIONS },
+        verb: 'sign',
+      },
+    ])('offers only to wait when nothing else differs, $when', ({ inputs, verb }) => {
+      expect(actions([inProgress], inputs)).toEqual([waitForDatabase(verb)]);
+      expect(actions([inProgress, inProgress], inputs)).toEqual([waitForDatabase(verb)]);
+    });
+
+    it('offers to wait, and the actions for a difference beside it', () => {
+      expect(actions([inProgress, differs])).toEqual([
+        waitForDatabase('verify'),
+        dbUpdate('verify'),
+        describeOtherIssues('verify again'),
+      ]);
+    });
+
+    it('offers to wait, and the actions for a value in the form of the database beside it', () => {
+      expect(actions([possiblyEquivalent, inProgress])).toEqual([
+        waitForDatabase('verify'),
+        writeAsStored('verify again'),
+        dbUpdate('verify'),
+      ]);
+    });
+
+    it('offers to wait, and the actions for something that the contract does not have beside it', () => {
+      expect(actions([inProgress, extra])).toEqual([
+        waitForDatabase('verify'),
+        dbUpdate('verify'),
+        describeOtherIssues('verify again'),
+      ]);
+    });
+
+    it('offers to wait, and the migrations for a difference beside it when the policy permits only those', () => {
+      expect(actions([inProgress, differs], { verb: 'sign', recovery: BY_MIGRATIONS })).toEqual([
+        waitForDatabase('sign'),
+        signEarlier,
+        authorMigrations,
+        describeOtherIssues('sign again'),
+      ]);
+    });
+
+    it('offers nothing in a run whose database is refused', () => {
+      expect(actions([inProgress], { databaseRefused: true })).toEqual([]);
     });
   });
 });

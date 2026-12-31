@@ -1242,7 +1242,7 @@
 ./components/control: interface MutationDefaultGeneratorDescriptor
 ./components/control: interface MutationDefaultGeneratorDescriptor, readonly required property id: string
 ./components/control: interface NodeMismatchExplanation
-./components/control: interface NodeMismatchExplanation, readonly required property cause: 'differs' | 'possibly-equivalent'
+./components/control: interface NodeMismatchExplanation, readonly required property cause: 'differs' | 'possibly-equivalent' | 'in-progress'
 ./components/control: interface NodeMismatchExplanation, readonly required property text: string
 ./components/control: interface OpFactoryCall
 ./components/control: interface OpFactoryCall, readonly required property factoryName: string
@@ -2972,7 +2972,7 @@
 ./components: interface Namespace, readonly required property entries: Readonly<Record<string, Readonly<Record<string, unknown>>>>
 ./components: interface Namespace, readonly required property kind: string
 ./components: interface NodeMismatchExplanation
-./components: interface NodeMismatchExplanation, readonly required property cause: 'differs' | 'possibly-equivalent'
+./components: interface NodeMismatchExplanation, readonly required property cause: 'differs' | 'possibly-equivalent' | 'in-progress'
 ./components: interface NodeMismatchExplanation, readonly required property text: string
 ./components: interface NumberClassification
 ./components: interface NumberClassification, readonly required property form: 'number' | 'text'
