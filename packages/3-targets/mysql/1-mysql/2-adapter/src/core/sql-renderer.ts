@@ -233,8 +233,9 @@ export class MysqlSqlRenderer {
 
   /** Puts `GROUP_CONCAT_HINT` on the outermost `SELECT`; a statement without one would leave `GROUP_CONCAT` at the session's limit, which can cut an array after an element and still read as JSON, so it is refused. */
   private withGroupConcatHint(ast: AnyQueryAst, rendered: string, ctx: RenderContext): string {
-    const namedQueries = ast.kind === 'select' ? this.renderNamedQueries(ast, ctx) : '';
-    const beforeSelect = namedQueries === '' ? '' : `${namedQueries} `;
+    const commonTableExpressions =
+      ast.kind === 'select' ? this.renderCommonTableExpressions(ast, ctx) : '';
+    const beforeSelect = commonTableExpressions === '' ? '' : `${commonTableExpressions} `;
     if (ast.kind !== 'select' || !rendered.startsWith(`${beforeSelect}SELECT `)) {
       throw this.unsupported(
         'ordered-array-outside-select',
@@ -244,7 +245,10 @@ export class MysqlSqlRenderer {
     return `${beforeSelect}SELECT ${GROUP_CONCAT_HINT} ${rendered.slice(`${beforeSelect}SELECT `.length)}`;
   }
 
-  private renderNamedQueries({ with: queries }: SelectAst, ctx: RenderContext): string {
+  private renderCommonTableExpressions(
+    { commonTableExpressions: queries }: SelectAst,
+    ctx: RenderContext,
+  ): string {
     if (queries === undefined) return '';
     const rendered = queries.map(
       ({ name, query }) => `${quoteIdentifier(name)} AS (${this.renderSelect(query, ctx)})`,
@@ -399,7 +403,7 @@ export class MysqlSqlRenderer {
       throw this.unsupported('distinct-on', `${this.target.displayName} has no DISTINCT ON`);
     }
     return [
-      this.renderNamedQueries(ast, ctx),
+      this.renderCommonTableExpressions(ast, ctx),
       `SELECT ${ast.distinct ? 'DISTINCT ' : ''}${this.renderProjection(ast.projection, ctx)}`,
       ast.from === undefined ? '' : `FROM ${this.renderSource(ast.from, ctx)}`,
       ast.joins?.length ? ast.joins.map((join) => this.renderJoin(join, ctx)).join(' ') : '',

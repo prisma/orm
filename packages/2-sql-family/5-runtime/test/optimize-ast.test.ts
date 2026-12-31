@@ -24,7 +24,7 @@ const tableOf = (ast: AnyQueryAst) =>
 
 type Hooks = Omit<SqlMiddleware, 'name' | 'familyId'>;
 
-/** Which tree a query makes the faster one from, and the table that the statement then reads. */
+/** Runs a query on `users` with these hooks. `madeFrom` lists the table of each tree passed to `optimizeAst`, and `lowered` the table of each tree that was rendered to SQL. */
 async function sentBy(...hooks: readonly Hooks[]) {
   const madeFrom: unknown[] = [];
   const lowered: unknown[] = [];
@@ -63,7 +63,7 @@ async function sentBy(...hooks: readonly Hooks[]) {
       storageHash: contract.storage.storageHash,
       lane: 'sql',
     },
-    fasterAst: (ast) => {
+    optimizeAst: (ast) => {
       madeFrom.push(tableOf(ast));
       return read('faster');
     },
@@ -75,7 +75,7 @@ const rewriteTo = (table: string): Hooks => ({
   beforeCompile: async (draft) => ({ ...draft, ast: read(table) }),
 });
 
-describe('the faster tree of a plan', () => {
+describe('the optimized tree of a plan', () => {
   it('is made from the tree that the last beforeCompile returns, and is what a query sends', async () => {
     expect(await sentBy()).toEqual({ madeFrom: ['users'], lowered: ['faster'] });
     expect(await sentBy(rewriteTo('first'), rewriteTo('last'))).toEqual({
@@ -87,6 +87,7 @@ describe('the faster tree of a plan', () => {
   it.each<[string, Hooks]>([
     ['beforeEncode', { beforeEncode: async () => undefined }],
     ['intercept.onQuery', { intercept: { onQuery: async () => undefined } }],
+    ['intercept.onExecute', { intercept: { onExecute: async () => undefined } }],
     ['onRow', { onRow: async () => undefined }],
   ])(
     'is not made where a middleware has %s, which gets the tree that is sent',

@@ -272,8 +272,8 @@ function renderSelect(ast: SelectAst, ctx: SqliteRenderContext): string {
       : renderLimitOffset('LIMIT', ast.limit, ctx);
   const offsetClause = renderLimitOffset('OFFSET', ast.offset, ctx);
 
-  const withClause = ast.with
-    ? `WITH ${ast.with.map(({ name, query }) => `${quoteIdentifier(name)} AS MATERIALIZED (${renderSelect(query, ctx)})`).join(', ')}`
+  const withClause = ast.commonTableExpressions
+    ? `WITH ${ast.commonTableExpressions.map(({ name, query }) => `${quoteIdentifier(name)} AS MATERIALIZED (${renderSelect(query, ctx)})`).join(', ')}`
     : '';
 
   return [

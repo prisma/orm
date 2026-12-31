@@ -128,12 +128,12 @@ The statement interceptors receive the plan at their stage: `beforeEncode(draft,
 
 #### The tree that is sent
 
-A lane may give a SQL plan a second form of its query tree, one that asks for the same result and that the database runs faster. The ORM does so for some orders by a relation's count ([ADR 255](ADR%20255%20-%20Relation%20ordering%20lowers%20to%20correlated%20subqueries.md)). Middleware never has to know the second form:
+The database can run some queries much faster if they are written in another way. For example, the ORM can join the counts for `orderBy((user) => user.posts.count().desc())` instead of counting in a subquery for each user ([ADR 255](ADR%20255%20-%20Relation%20ordering%20lowers%20to%20correlated%20subqueries.md)). Middleware doesn't have to know the other form:
 
-- `beforeCompile` always gets the lane's own tree. The runtime makes the second form after the last `beforeCompile`, from the tree that this returned. So a condition that a middleware adds for a tenant or for deleted rows also holds in the second form.
-- `beforeEncode`, `intercept.onQuery` and `onRow` get the plan that is sent, and could look for a table or a condition in it. If any middleware of the runtime has one of these hooks, the runtime sends the tree that `beforeCompile` returned, and makes no second form. The cache middleware has such a hook, so the faster form isn't sent in an application that uses it.
+- **`beforeCompile` gets the query as the ORM builds it, with the subquery.** The ORM hands the runtime a function with the plan. After the last `beforeCompile`, the runtime calls it with the tree that this hook returned, and sends the tree that comes back. So if a middleware adds a condition to every select from `posts`, such as one for a tenant or for deleted rows, the joined counts have it, too. If it adds something that the ORM can't rewrite, such as raw SQL, the subquery is sent.
+- **`beforeEncode`, `intercept.onQuery`, `intercept.onExecute` and `onRow` get the plan that is sent.** They could look for a table or a condition in its tree, for example to block a statement. So if any middleware of the runtime has one of these hooks, the runtime sends the tree that the last `beforeCompile` returned. This holds for the cache middleware, and also for a middleware that only logs `plan.sql` in `beforeEncode`.
 
-A middleware without these hooks can therefore find in the database's log a statement that differs from the tree it returned. The result is the same, except for what the query itself leaves open, such as the order of two rows with the same count.
+`contentHash()` and `planContentHash` hash the statement that is sent. A middleware with none of these four hooks can find in the database's log a statement that differs from the tree it returned. It asks for the same result, except for what the query leaves open, such as the order of two users with the same number of posts.
 
 ### Starting activities
 

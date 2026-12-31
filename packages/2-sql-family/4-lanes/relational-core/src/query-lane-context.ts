@@ -98,5 +98,5 @@ export interface ExecutionContext<TContract extends Contract<SqlStorage> = Contr
   /**
    * Whether the database itself makes an index for each foreign key that has none, as InnoDB does. The contract doesn't list such an index.
    */
-  readonly foreignKeysAreIndexed?: boolean;
+  readonly databaseIndexesForeignKeys?: boolean;
 }

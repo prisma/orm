@@ -1677,15 +1677,15 @@ export class LockingClause extends AstNode {
 }
 
 /**
- * A query that a select names in its `WITH` clause, and reads as an unqualified table: `TableSource.named(name)`. It runs once, however often the database would otherwise repeat it.
+ * A query in the `WITH` clause of a select, which reads it as an unqualified table: `TableSource.named(name)`. An adapter writes `AS MATERIALIZED` where the database has it, so that the query runs once.
  */
-export interface NamedQuery {
+export interface CommonTableExpression {
   readonly name: string;
   readonly query: SelectAst;
 }
 
 export interface SelectAstOptions {
-  readonly with?: ReadonlyArray<NamedQuery> | undefined;
+  readonly commonTableExpressions?: ReadonlyArray<CommonTableExpression> | undefined;
   readonly from?: AnyFromSource;
   readonly joins: ReadonlyArray<JoinAst> | undefined;
   readonly projection: ReadonlyArray<ProjectionItem>;
@@ -1702,7 +1702,7 @@ export interface SelectAstOptions {
 
 export class SelectAst extends QueryAst {
   readonly kind = 'select' as const;
-  readonly with: ReadonlyArray<NamedQuery> | undefined;
+  declare readonly commonTableExpressions?: ReadonlyArray<CommonTableExpression>;
   readonly from: AnyFromSource | undefined;
   readonly joins: ReadonlyArray<JoinAst> | undefined;
   readonly projection: ReadonlyArray<ProjectionItem>;
@@ -1720,10 +1720,11 @@ export class SelectAst extends QueryAst {
     super();
     checkLimitOffset('limit', options.limit);
     checkLimitOffset('offset', options.offset);
-    this.with =
-      options.with && options.with.length > 0
-        ? frozenArrayCopy(options.with.map(({ name, query }) => Object.freeze({ name, query })))
-        : undefined;
+    if (options.commonTableExpressions && options.commonTableExpressions.length > 0) {
+      this.commonTableExpressions = frozenArrayCopy(
+        options.commonTableExpressions.map(({ name, query }) => Object.freeze({ name, query })),
+      );
+    }
     this.from = options.from;
     this.joins =
       options.joins && options.joins.length > 0 ? frozenArrayCopy(options.joins) : undefined;
@@ -1781,7 +1782,7 @@ export class SelectAst extends QueryAst {
 
   private toOptions(): SelectAstOptions {
     return {
-      with: this.with,
+      commonTableExpressions: this.commonTableExpressions,
       ...(this.from !== undefined ? { from: this.from } : {}),
       joins: this.joins,
       projection: this.projection,
@@ -1795,10 +1796,6 @@ export class SelectAst extends QueryAst {
       offset: this.offset,
       locking: this.locking,
     };
-  }
-
-  withNamedQueries(queries: ReadonlyArray<NamedQuery>): SelectAst {
-    return new SelectAst({ ...this.toOptions(), with: queries });
   }
 
   withFrom(from: AnyFromSource): SelectAst {
@@ -1875,13 +1872,13 @@ export class SelectAst extends QueryAst {
   }
 
   rewrite(rewriter: AstRewriter): SelectAst {
-    const rewrittenWith = this.with?.map(({ name, query }) => ({
+    const commonTableExpressions = this.commonTableExpressions?.map(({ name, query }) => ({
       name,
       query: query.rewrite(rewriter),
     }));
     const rewrittenFrom = this.from?.rewrite(rewriter);
     const rewritten = new SelectAst({
-      with: rewrittenWith,
+      commonTableExpressions,
       ...(rewrittenFrom !== undefined ? { from: rewrittenFrom } : {}),
       joins: this.joins?.map((join) => join.rewrite(rewriter)),
       projection: this.projection.map(
@@ -1916,7 +1913,7 @@ export class SelectAst extends QueryAst {
       refs.push(...columns);
     };
 
-    for (const { query } of this.with ?? []) {
+    for (const { query } of this.commonTableExpressions ?? []) {
       pushRefs(query.collectColumnRefs());
     }
     if (this.from?.kind === 'derived-table-source') {
@@ -1978,7 +1975,7 @@ export class SelectAst extends QueryAst {
       refs.push(...params);
     };
 
-    for (const { query } of this.with ?? []) {
+    for (const { query } of this.commonTableExpressions ?? []) {
       pushRefs(query.collectParamRefs());
     }
     if (this.from?.kind === 'derived-table-source') {

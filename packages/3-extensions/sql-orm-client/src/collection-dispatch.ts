@@ -57,7 +57,7 @@ import {
 } from './collection-tables';
 import { resolveColumn } from './column-codec';
 import { combineBranchEntries } from './combine-branches';
-import { withCountsReadOnce } from './order-by-count';
+import { withJoinedOrderByCounts } from './order-by-count';
 import { type CallHashInput, planHashInput } from './orm-call';
 import { compileSelect, compileSelectWithIncludes } from './query-plan';
 import { queryPlanRows } from './query-plan-rows';
@@ -91,7 +91,7 @@ function describeExecutionRows<Row>(
 ): Preparable<Record<string, unknown>, AsyncIterableResult<Row>> {
   const { context, state, modelName } = options;
   const { contract } = context;
-  const plan = withCountsReadOnce(
+  const plan = withJoinedOrderByCounts(
     context,
     state.includes.length === 0
       ? compileSelect(contract, modelName, state)

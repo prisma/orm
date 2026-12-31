@@ -2,10 +2,10 @@ import type { AnyExpression, ExprVisitor, SelectAst } from '@internal/sql-relati
 
 /** Whether a select that a statement holds twice returns the same rows both times. Raw SQL, operations and function calls may give another value each time, as `random()` does, and a limit may keep other rows. */
 export function isRepeatable(select: SelectAst): boolean {
-  const { from, joins = [], projection, where } = select;
+  const { from, joins = [], projection, where, groupBy = [] } = select;
   const sources = [...(from === undefined ? [] : [from]), ...joins.map(({ source }) => source)];
   return (
-    select.with === undefined &&
+    select.commonTableExpressions === undefined &&
     select.distinctOn === undefined &&
     select.having === undefined &&
     select.limit === undefined &&
@@ -13,6 +13,7 @@ export function isRepeatable(select: SelectAst): boolean {
     sources.every(({ kind }) => kind === 'table-source') &&
     joins.every(({ on }) => on.kind === 'eq-col-join-on' || on.accept(repeatable)) &&
     projection.every(({ expr }) => expr.accept(repeatable)) &&
+    all(groupBy) &&
     (where === undefined || where.accept(repeatable))
   );
 }

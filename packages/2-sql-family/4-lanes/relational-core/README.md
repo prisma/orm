@@ -157,7 +157,7 @@ See [ADR 204 — Single-Path Async Codec Runtime](../../../../docs/architecture%
 
 ### AST Surface (`ast/*` via `exports/ast.ts`)
 - Query roots: `SelectAst`, `InsertAst`, `UpdateAst`, `DeleteAst`
-- Named queries: `SelectAst.with` holds the queries of a `WITH` clause (`withNamedQueries`). The select reads one as `TableSource.named(name)`, and the database runs it once
+- Common table expressions: `SelectAst.commonTableExpressions` holds the queries of the `WITH` clause. The select reads one as `TableSource.named(name)`. Postgres and SQLite write `AS MATERIALIZED`, so the query runs once
 - Expressions: `ColumnRef`, `ParamRef`, `LiteralExpr`, `OperationExpr`, `ListExpression`
 - Predicates: `BinaryExpr` (ops: `eq`, `neq`, `gt`, `lt`, `gte`, `lte`, `like`, `ilike`, `in`, `notIn`), `AndExpr`, `OrExpr`, `ExistsExpr`, `NullCheckExpr`
 - Lane-agnostic filter interop: `WhereArg` and `ToWhereExpr` for passing filter payloads without lane-specific types

@@ -1,6 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
+  AggregateExpr,
   AndExpr,
   type AnyExpression,
   type AnyFromSource,
@@ -8,6 +9,7 @@ import {
   BinaryExpr,
   CaseExpr,
   ColumnRef,
+  DerivedTableSource,
   JoinAst,
   ListExpression,
   LiteralExpr,
@@ -19,17 +21,24 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
-import { hasIndexFor } from './key-index';
+import { resolveUniqueKeyColumnSets } from './collection-contract';
 import { isRepeatable } from './repeatable';
 import { conjunctsOf, pinsUniqueKey } from './statement-graph/unique-condition';
+import { hasIndexStartingWithAny } from './table-indexes';
+import { combineWhereExprs } from './where-utils';
 
-/** The joined columns need names of their own: raw SQL in the select may name a column of its tables without the table. */
-const COUNT_NAME = '__prisma_count';
+/** Names that no column of the user has: raw SQL in the select may write `user_id` without its table, which a joined column of that name would make ambiguous. */
+const COUNT = '__prisma_count';
+const GROUPS = '__prisma_groups';
 const keyName = (index: number) => `__prisma_key_${index}`;
 
-type Context = Pick<ExecutionContext<Contract<SqlStorage>>, 'contract' | 'foreignKeysAreIndexed'>;
+type Context = Pick<
+  ExecutionContext<Contract<SqlStorage>>,
+  'contract' | 'databaseIndexesForeignKeys'
+>;
 
-export function withCountsReadOnce<Row>(
+/** Gives the plan of a select that orders by a subquery an `optimizeAst` that joins the counts. */
+export function withJoinedOrderByCounts<Row>(
   context: Context,
   plan: SqlQueryPlan<Row>,
 ): SqlQueryPlan<Row> {
@@ -37,48 +46,56 @@ export function withCountsReadOnce<Row>(
   const ordersBySubquery =
     ast.kind === 'select' && ast.orderBy?.some(({ expr }) => expr.kind === 'subquery');
   return ordersBySubquery
-    ? Object.freeze({ ...plan, fasterAst: (sent: AnyQueryAst) => readCountsOnce(context, sent) })
+    ? Object.freeze({
+        ...plan,
+        optimizeAst: (sent: AnyQueryAst) => joinOrderByCounts(context, sent),
+      })
     : plan;
 }
 
 /**
- * Orders by a count of related rows without counting them for one row after another, where no index finds them: the rows of all keys are counted together, and the select joins the counts.
+ * Rewrites a select that orders by a count of related rows. The database would run the correlated subquery, and without an index read the whole related table, for each row. Instead the rows of all keys are counted in one grouped query, which the select joins. The subquery stays where an index of the contract makes it cheap.
  */
-export function readCountsOnce(context: Context, ast: AnyQueryAst): AnyQueryAst {
-  if (ast.kind !== 'select' || !isPlainRead(ast) || readsOneRow(context, ast)) return ast;
+export function joinOrderByCounts(context: Context, ast: AnyQueryAst): AnyQueryAst {
+  if (ast.kind !== 'select' || !hasNoLockOrGrouping(ast)) return ast;
+  if (ast.from?.kind !== 'table-source' || pinsOneRow(context, ast.from, ast.where)) return ast;
   if (ast.where !== undefined && !isRepeatable(rowsOf(ast, []))) return ast;
-  const outerAliases = aliasesOf(ast);
-  const counts: Array<CountByKey & { readonly name: string }> = [];
+  const joined: Array<{ readonly name: string; readonly count: CorrelatedCount }> = [];
   const orderBy = ast.orderBy?.map((item) => {
     const count =
-      item.expr.kind === 'subquery' ? countByKey(item.expr.query, outerAliases) : undefined;
-    if (count === undefined || hasIndexFor(context, count.table, count.columns)) return item;
-    const name = `__prisma_counts_${counts.length}`;
-    counts.push({ ...count, name });
-    const value = ColumnRef.of(name, COUNT_NAME);
+      item.expr.kind === 'subquery'
+        ? splitCorrelatedCount(context, item.expr.query, ast)
+        : undefined;
+    if (count === undefined) return item;
+    const name = `__prisma_counts_${joined.length}`;
+    joined.push({ name, count });
+    const value = ColumnRef.of(name, COUNT);
     return item.withExpr(
       CaseExpr.of([{ condition: NullCheckExpr.isNull(value), value: LiteralExpr.of(0) }], value),
     );
   });
-  if (orderBy === undefined || counts.length === 0) return ast;
-  return ast
-    .withNamedQueries(counts.map((count) => ({ name: count.name, query: countsOf(count, ast) })))
-    .withJoins([
+  if (orderBy === undefined || joined.length === 0) return ast;
+  return new SelectAst({
+    ...ast,
+    from: ast.from,
+    commonTableExpressions: joined.map(({ name, count }) => ({
+      name,
+      query: selectCountsByOuterKey(count, ast),
+    })),
+    joins: [
       ...(ast.joins ?? []),
-      ...counts.map(({ name, outerKey }) =>
-        JoinAst.left(
-          TableSource.named(name),
-          allOf(outerKey.map((column, i) => BinaryExpr.eq(ColumnRef.of(name, keyName(i)), column))),
-        ),
+      ...joined.map(({ name, count }) =>
+        JoinAst.left(TableSource.named(name), keyEquals(name, count.outerKey)),
       ),
-    ])
-    .withOrderBy(orderBy);
+    ],
+    orderBy,
+  });
 }
 
-/** A lock can't cover the nullable side of an outer join, and `distinct` and `groupBy` don't see a joined column. */
-function isPlainRead(ast: SelectAst): boolean {
+/** Neither a `WITH` clause, a lock, `DISTINCT` nor `GROUP BY`: a lock without tables can't cover the side of an outer join that may be empty, and the others limit what an order may name. */
+function hasNoLockOrGrouping(ast: SelectAst): boolean {
   return (
-    ast.with === undefined &&
+    ast.commonTableExpressions === undefined &&
     ast.locking === undefined &&
     ast.distinct === undefined &&
     ast.distinctOn === undefined &&
@@ -86,34 +103,42 @@ function isPlainRead(ast: SelectAst): boolean {
   );
 }
 
-function readsOneRow({ contract }: Context, { from, where }: SelectAst): boolean {
-  if (from?.kind !== 'table-source' || from.namespaceId === undefined) return true;
-  return pinsUniqueKey(
-    contract,
-    {
-      alias: from.alias ?? from.name,
-      storage: { namespaceId: from.namespaceId, tableName: from.name },
-    },
-    where,
+function pinsOneRow(
+  { contract }: Context,
+  { alias, name, namespaceId }: TableSource,
+  where: AnyExpression | undefined,
+): boolean {
+  return (
+    namespaceId !== undefined &&
+    pinsUniqueKey(
+      contract,
+      { alias: alias ?? name, storage: { namespaceId, tableName: name } },
+      where,
+    )
   );
 }
 
-interface CountByKey {
-  readonly related: SelectAst;
-  readonly table: { readonly namespaceId: string; readonly tableName: string };
-  readonly columns: readonly string[];
+interface CorrelatedCount {
+  /** The select that counts, without the condition that relates its rows to the outer row. */
+  readonly countSelect: SelectAst;
   readonly key: readonly ColumnRef[];
   readonly outerKey: readonly ColumnRef[];
+  readonly outerTable: TableSource;
 }
 
-/** Splits a subquery that counts the rows related to one outer row into the counted rows and the key that relates them. `undefined` if it reads the outer row in any other way. */
-function countByKey(query: SelectAst, outerAliases: ReadonlySet<string>): CountByKey | undefined {
+/** Splits a subquery that counts the rows related to one outer row. `undefined` if it reads the outer row in any other way, if an index finds the related rows, or if several outer rows can have the same key. */
+function splitCorrelatedCount(
+  context: Context,
+  query: SelectAst,
+  outer: SelectAst,
+): CorrelatedCount | undefined {
   const [count, ...others] = query.projection;
   const counts = count?.expr.kind === 'aggregate' && count.expr.fn === 'count';
   const pages = query.limit !== undefined || query.offset !== undefined;
-  if (!counts || others.length > 0 || pages || !isPlainRead(query) || query.having)
+  if (!counts || others.length > 0 || pages || !hasNoLockOrGrouping(query) || query.having)
     return undefined;
   const ownAliases = aliasesOf(query);
+  const outerAliases = aliasesOf(outer);
   if ([...ownAliases].some((alias) => outerAliases.has(alias))) return undefined;
 
   const key: ColumnRef[] = [];
@@ -128,50 +153,70 @@ function countByKey(query: SelectAst, outerAliases: ReadonlySet<string>): CountB
       outerKey.push(pair.outer);
     }
   }
-  const [first] = key;
-  if (first === undefined || key.some(({ table }) => table !== first.table)) return undefined;
-  const table = sourcesOf(query).find((source) => aliasOf(source) === first.table);
-  if (table?.kind !== 'table-source' || table.namespaceId === undefined) return undefined;
+  const table = tableOf(query, key);
+  const outerTable = tableOf(outer, outerKey);
+  if (table?.namespaceId === undefined || outerTable?.namespaceId === undefined) return undefined;
+  const { contract } = context;
+  const columns = outerKey.map(({ column }) => column);
+  const oneOuterRowPerKey = resolveUniqueKeyColumnSets(
+    contract,
+    outerTable.namespaceId,
+    outerTable.name,
+  ).some((unique) => unique.every((column) => columns.includes(column)));
+  const indexed = hasIndexStartingWithAny(
+    context,
+    { namespaceId: table.namespaceId, tableName: table.name },
+    key.map(({ column }) => column),
+  );
+  if (indexed || !oneOuterRowPerKey) return undefined;
 
-  const related = query.withWhere(conditions.length === 0 ? undefined : allOf(conditions));
-  if (mayReadOuterRow(related, outerAliases)) return undefined;
-  return {
-    related,
-    table: { namespaceId: table.namespaceId, tableName: table.name },
-    columns: key.map(({ column }) => column),
-    key,
-    outerKey,
-  };
+  const countSelect = query.withWhere(combineWhereExprs(conditions));
+  return mayReadOuterRow(countSelect, outerAliases)
+    ? undefined
+    : { countSelect, key, outerKey, outerTable };
 }
 
-function countsOf({ related, key, outerKey }: CountByKey, outer: SelectAst): SelectAst {
-  const [count] = related.projection;
-  const keys = key.map((column, i) => ProjectionItem.of(keyName(i), column));
-  const conditions = [
-    ...(related.where === undefined ? [] : [related.where]),
-    ...(outer.where === undefined ? [] : [isKeyOf(outer, key, outerKey)]),
-  ];
-  return related
+/**
+ * Counts the related rows by their own key, and then adds up these counts by the key of the outer row. Without the second step an outer row could come back twice: where its key has a case-insensitive collation and theirs has not, `a` and `A` are two groups that both match it.
+ */
+function selectCountsByOuterKey(count: CorrelatedCount, outer: SelectAst): SelectAst {
+  const { countSelect, key, outerKey, outerTable } = count;
+  const [counted] = countSelect.projection;
+  const groups = countSelect
     .withProjection([
-      ...keys,
-      ...(count === undefined ? [] : [ProjectionItem.of(COUNT_NAME, count.expr)]),
+      ...keysAs(key),
+      ...(counted === undefined ? [] : [ProjectionItem.of(COUNT, counted.expr)]),
     ])
-    .withWhere(conditions.length === 0 ? undefined : allOf(conditions))
+    .withWhere(
+      combineWhereExprs([
+        ...(countSelect.where === undefined ? [] : [countSelect.where]),
+        ...(outer.where === undefined ? [] : [keyInOuterRows(key, outerKey, outer)]),
+      ]),
+    )
     .withGroupBy(key);
+  return SelectAst.from(DerivedTableSource.as(GROUPS, groups))
+    .withJoins([JoinAst.inner(outerTable, keyEquals(GROUPS, outerKey))])
+    .withProjection([
+      ...keysAs(outerKey),
+      ProjectionItem.of(COUNT, AggregateExpr.sum(ColumnRef.of(GROUPS, COUNT))),
+    ])
+    .withGroupBy(outerKey);
 }
 
-function isKeyOf(
-  outer: SelectAst,
+const keysAs = (key: readonly ColumnRef[]) =>
+  key.map((column, i) => ProjectionItem.of(keyName(i), column));
+
+const keyEquals = (table: string, outerKey: readonly ColumnRef[]) =>
+  AndExpr.of(outerKey.map((column, i) => BinaryExpr.eq(ColumnRef.of(table, keyName(i)), column)));
+
+function keyInOuterRows(
   key: readonly ColumnRef[],
   outerKey: readonly ColumnRef[],
+  outer: SelectAst,
 ): AnyExpression {
-  const rows = rowsOf(
-    outer,
-    outerKey.map((column, i) => ProjectionItem.of(keyName(i), column)),
-  );
   const [first] = key;
   const left = key.length === 1 && first !== undefined ? first : ListExpression.of(key);
-  return BinaryExpr.in(left, SubqueryExpr.of(rows));
+  return BinaryExpr.in(left, SubqueryExpr.of(rowsOf(outer, keysAs(outerKey))));
 }
 
 /** The rows of `select` before it orders and pages them. */
@@ -195,6 +240,7 @@ function rowsOf(
   });
 }
 
+/** The columns of a condition that relates rows, which the ORM writes with the related column on the left. The order matters to SQLite, which compares by the collation of the left one. */
 function keyPair(
   condition: AnyExpression,
   own: ReadonlySet<string>,
@@ -203,9 +249,15 @@ function keyPair(
   if (condition.kind !== 'binary' || condition.op !== 'eq') return undefined;
   const { left, right } = condition;
   if (left.kind !== 'column-ref' || right.kind !== 'column-ref') return undefined;
-  if (own.has(left.table) && outer.has(right.table)) return { own: left, outer: right };
-  if (own.has(right.table) && outer.has(left.table)) return { own: right, outer: left };
-  return undefined;
+  return own.has(left.table) && outer.has(right.table) ? { own: left, outer: right } : undefined;
+}
+
+/** The one table that has all columns of `key`. */
+function tableOf(select: SelectAst, key: readonly ColumnRef[]): TableSource | undefined {
+  const [first] = key;
+  if (first === undefined || key.some(({ table }) => table !== first.table)) return undefined;
+  const source = sourcesOf(select).find((candidate) => aliasOf(candidate) === first.table);
+  return source?.kind === 'table-source' ? source : undefined;
 }
 
 function mayReadOuterRow(select: SelectAst, outer: ReadonlySet<string>): boolean {
@@ -230,9 +282,4 @@ function aliasOf(source: AnyFromSource): string | undefined {
 
 function aliasesOf(select: SelectAst): ReadonlySet<string> {
   return new Set(sourcesOf(select).flatMap((source) => aliasOf(source) ?? []));
-}
-
-function allOf(conditions: readonly AnyExpression[]): AnyExpression {
-  const [first] = conditions;
-  return conditions.length === 1 && first !== undefined ? first : AndExpr.of(conditions);
 }

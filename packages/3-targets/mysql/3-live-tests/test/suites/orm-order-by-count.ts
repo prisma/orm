@@ -66,7 +66,9 @@ export function describeOrmOrderByCount(server: LiveServer, read: ReadWriters): 
             const spy = recordQueries(server, sent);
             try {
               const rows = await read(url, middleware);
-              const joined = sent.map((sql) => sql.startsWith('WITH `__prisma_counts_0` AS ('));
+              const joined = sent.filter((sql) =>
+                sql.startsWith('WITH `__prisma_counts_0` AS ('),
+              ).length;
               return { rows, joined };
             } finally {
               spy.mockRestore();
@@ -76,9 +78,8 @@ export function describeOrmOrderByCount(server: LiveServer, read: ReadWriters): 
           const joined = await readWith([]);
           const correlated = await readWith([keepsSubquery]);
 
-          expect(joined.joined).toContain(true);
-          expect(correlated.joined).toContain(false);
-          expect(correlated.joined).not.toContain(true);
+          expect(joined.joined).toBe(joined.rows.length);
+          expect(correlated.joined).toBe(0);
           expect(joined.rows).toEqual(correlated.rows);
           expect(joined.rows.every((rows) => Array.isArray(rows) && rows.length > 0)).toBe(true);
         });

@@ -275,7 +275,7 @@ function bindSelectAst(
     ...(ast.joins ?? []).map((join) => join.source),
   ]);
   return new SelectAst({
-    with: ast.with?.map(({ name, query }) => ({
+    commonTableExpressions: ast.commonTableExpressions?.map(({ name, query }) => ({
       name,
       query: bindSelectAst(contract, query, outer),
     })),

@@ -61,7 +61,7 @@ describe('createToSql', () => {
     const plan = planWhere(ParamRef.of(7, { codec: { codecId: 'pg/int4@1' } }));
     const faster = planWhere(ParamRef.of(8, { codec: { codecId: 'pg/int4@1' } }));
 
-    expect(toSql({ ...plan, fasterAst: () => faster.ast })).toEqual(toSql(faster));
+    expect(toSql({ ...plan, optimizeAst: () => faster.ast })).toEqual(toSql(faster));
   });
 
   it('creates the adapter on the first call, once', () => {

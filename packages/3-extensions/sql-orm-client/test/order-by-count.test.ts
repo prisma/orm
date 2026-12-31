@@ -1,6 +1,7 @@
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import {
+  AggregateExpr,
   AndExpr,
   type AnyExpression,
   type AnyQueryAst,
@@ -10,20 +11,25 @@ import {
   LiteralExpr,
   OperationExpr,
   ParamRef,
+  ProjectionItem,
   RawExpr,
-  type SelectAst,
+  SelectAst,
   SubqueryExpr,
+  TableSource,
 } from '@internal/sql-relational-core/ast';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
+import type { ActivitySource } from '@internal/sql-runtime';
 import { describe, expect, it } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';
 import { Collection } from '../src/collection';
-import { readCountsOnce } from '../src/order-by-count';
+import { joinOrderByCounts } from '../src/order-by-count';
+import { describeCollectionRead } from '../src/statement-graph/read-graph';
 import { defineContract, field, model, rel } from './contract-builder';
 import {
   buildTestContextFromContract,
   createMockRuntime,
   type MockRuntime,
+  perRelation,
   statedCapabilities,
 } from './helpers';
 
@@ -109,8 +115,8 @@ async function planOf(query: (users: Users) => { all(): PromiseLike<unknown> }) 
   return runtime.executions[0]!.plan as SqlQueryPlan;
 }
 
-function faster({ ast, fasterAst }: SqlQueryPlan): AnyQueryAst {
-  return fasterAst === undefined ? ast : fasterAst(ast);
+function optimized({ ast, optimizeAst }: SqlQueryPlan): AnyQueryAst {
+  return optimizeAst === undefined ? ast : optimizeAst(ast);
 }
 
 const byPosts = (query: Users) =>
@@ -123,16 +129,16 @@ describe('an order by a count of rows that no index finds', () => {
     expect(sqlOf(plan.ast)).toMatchInlineSnapshot(
       `"SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT COUNT(*) AS "count" FROM "public"."posts" WHERE "posts"."user_id" = "users"."id") DESC, "users"."id" ASC LIMIT 10"`,
     );
-    expect(sqlOf(faster(plan))).toMatchInlineSnapshot(
-      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "posts"."user_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."posts" GROUP BY "posts"."user_id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON "__prisma_counts_0"."__prisma_key_0" = "users"."id" ORDER BY CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC, "users"."id" ASC LIMIT 10"`,
+    expect(sqlOf(optimized(plan))).toMatchInlineSnapshot(
+      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", SUM("__prisma_groups"."__prisma_count") AS "__prisma_count" FROM (SELECT "posts"."user_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."posts" GROUP BY "posts"."user_id") AS "__prisma_groups" INNER JOIN "public"."users" ON ("__prisma_groups"."__prisma_key_0" = "users"."id") GROUP BY "users"."id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON ("__prisma_counts_0"."__prisma_key_0" = "users"."id") ORDER BY CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC, "users"."id" ASC LIMIT 10"`,
     );
   });
 
   it('counts only for the rows that the filter keeps', async () => {
     const plan = await planOf((query) => byPosts(query.where((u) => u.name.like('A%'))));
 
-    expect(sqlOf(faster(plan))).toMatchInlineSnapshot(
-      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "posts"."user_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."posts" WHERE "posts"."user_id" IN (SELECT "users"."id" AS "__prisma_key_0" FROM "public"."users" WHERE "users"."name" LIKE $1) GROUP BY "posts"."user_id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON "__prisma_counts_0"."__prisma_key_0" = "users"."id" WHERE "users"."name" LIKE $1 ORDER BY CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC, "users"."id" ASC"`,
+    expect(sqlOf(optimized(plan))).toMatchInlineSnapshot(
+      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", SUM("__prisma_groups"."__prisma_count") AS "__prisma_count" FROM (SELECT "posts"."user_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."posts" WHERE "posts"."user_id" IN (SELECT "users"."id" AS "__prisma_key_0" FROM "public"."users" WHERE "users"."name" LIKE $1) GROUP BY "posts"."user_id") AS "__prisma_groups" INNER JOIN "public"."users" ON ("__prisma_groups"."__prisma_key_0" = "users"."id") GROUP BY "users"."id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON ("__prisma_counts_0"."__prisma_key_0" = "users"."id") WHERE "users"."name" LIKE $1 ORDER BY CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC, "users"."id" ASC"`,
     );
   });
 
@@ -147,9 +153,46 @@ describe('an order by a count of rows that no index finds', () => {
         ]),
     );
 
-    expect(sqlOf(faster(plan))).toMatchInlineSnapshot(
-      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "posts"."user_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."posts" WHERE "posts"."views" > $1 GROUP BY "posts"."user_id"), "__prisma_counts_1" AS MATERIALIZED (SELECT "users_2"."invited_by_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."users" AS "users_2" GROUP BY "users_2"."invited_by_id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON "__prisma_counts_0"."__prisma_key_0" = "users"."id" LEFT JOIN "__prisma_counts_1" ON "__prisma_counts_1"."__prisma_key_0" = "users"."id" ORDER BY "users"."name" ASC, CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC NULLS LAST, CASE WHEN "__prisma_counts_1"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_1"."__prisma_count" END ASC"`,
+    expect(sqlOf(optimized(plan))).toMatchInlineSnapshot(
+      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", SUM("__prisma_groups"."__prisma_count") AS "__prisma_count" FROM (SELECT "posts"."user_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."posts" WHERE "posts"."views" > $1 GROUP BY "posts"."user_id") AS "__prisma_groups" INNER JOIN "public"."users" ON ("__prisma_groups"."__prisma_key_0" = "users"."id") GROUP BY "users"."id"), "__prisma_counts_1" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", SUM("__prisma_groups"."__prisma_count") AS "__prisma_count" FROM (SELECT "users_2"."invited_by_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."users" AS "users_2" GROUP BY "users_2"."invited_by_id") AS "__prisma_groups" INNER JOIN "public"."users" ON ("__prisma_groups"."__prisma_key_0" = "users"."id") GROUP BY "users"."id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON ("__prisma_counts_0"."__prisma_key_0" = "users"."id") LEFT JOIN "__prisma_counts_1" ON ("__prisma_counts_1"."__prisma_key_0" = "users"."id") ORDER BY "users"."name" ASC, CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC NULLS LAST, CASE WHEN "__prisma_counts_1"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_1"."__prisma_count" END ASC"`,
     );
+  });
+});
+
+describe('an order by a count in a read whose includes are separate statements', () => {
+  const separate = buildTestContextFromContract(perRelation(contract));
+  const usersWithNotes = (runtime: MockRuntime) =>
+    byPosts(
+      new Collection({ runtime, context: separate }, 'User', { namespaceId: 'public' }),
+    ).include('notes');
+
+  it('counts the rows of all keys together', async () => {
+    const runtime = createMockRuntime();
+    runtime.setNextResults([[{ id: 1 }], []]);
+
+    await usersWithNotes(runtime).all();
+
+    const plans = runtime.executions.map(({ plan }) => plan as SqlQueryPlan);
+    const parentsAlone = await planOf(byPosts);
+    expect(plans.map((plan) => plan.optimizeAst !== undefined)).toEqual([true, false]);
+    expect(optimized(plans[0]!)).toEqual(optimized(parentsAlone));
+  });
+
+  it('hashes the statement that is sent', async () => {
+    const hashed: SqlQueryPlan[] = [];
+    const source = {
+      planContentHash: async (plan: SqlQueryPlan) => String(hashed.push(plan)),
+    } as unknown as ActivitySource;
+    const { state } = usersWithNotes(createMockRuntime());
+
+    await describeCollectionRead({
+      context: separate,
+      state,
+      modelName: 'User',
+      namespaceId: 'public',
+    }).hashInput(source);
+
+    expect(hashed.map((plan) => plan.optimizeAst !== undefined)).toEqual([true, false]);
   });
 });
 
@@ -159,14 +202,14 @@ describe('an order by a count of a many-to-many relation', () => {
       query.select('id').orderBy((u) => u.tags.count((tag) => tag.name.eq('a')).desc()),
     );
 
-    expect(sqlOf(faster(plan))).toMatchInlineSnapshot(
-      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "user_tags"."user_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."tags" INNER JOIN "public"."user_tags" ON "user_tags"."tag_id" = "tags"."id" WHERE "tags"."name" = $1 GROUP BY "user_tags"."user_id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON "__prisma_counts_0"."__prisma_key_0" = "users"."id" ORDER BY CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC"`,
+    expect(sqlOf(optimized(plan))).toMatchInlineSnapshot(
+      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", SUM("__prisma_groups"."__prisma_count") AS "__prisma_count" FROM (SELECT "user_tags"."user_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."tags" INNER JOIN "public"."user_tags" ON "user_tags"."tag_id" = "tags"."id" WHERE "tags"."name" = $1 GROUP BY "user_tags"."user_id") AS "__prisma_groups" INNER JOIN "public"."users" ON ("__prisma_groups"."__prisma_key_0" = "users"."id") GROUP BY "users"."id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON ("__prisma_counts_0"."__prisma_key_0" = "users"."id") ORDER BY CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC"`,
     );
   });
 });
 
 describe('an order by a count keeps its subquery', () => {
-  const unchanged = (ast: AnyQueryAst) => expect(readCountsOnce(context, ast)).toBe(ast);
+  const unchanged = (ast: AnyQueryAst) => expect(joinOrderByCounts(context, ast)).toBe(ast);
 
   it('where an index, primary key or unique constraint of the contract begins with the key', async () => {
     const plans = [
@@ -176,7 +219,7 @@ describe('an order by a count keeps its subquery', () => {
     ];
 
     for (const plan of plans) {
-      expect(plan.fasterAst).toBeDefined();
+      expect(plan.optimizeAst).toBeDefined();
       unchanged(plan.ast);
     }
   });
@@ -184,8 +227,8 @@ describe('an order by a count keeps its subquery', () => {
   it('where the database indexes every foreign key', async () => {
     const { ast } = await planOf(byPosts);
 
-    expect(readCountsOnce(context, ast)).not.toBe(ast);
-    expect(readCountsOnce({ ...context, foreignKeysAreIndexed: true }, ast)).toBe(ast);
+    expect(joinOrderByCounts(context, ast)).not.toBe(ast);
+    expect(joinOrderByCounts({ ...context, databaseIndexesForeignKeys: true }, ast)).toBe(ast);
   });
 
   it('where the filter names one row by a unique key', async () => {
@@ -195,12 +238,22 @@ describe('an order by a count keeps its subquery', () => {
 
   it('under a lock, distinct and distinctOn', async () => {
     unchanged((await planOf((query) => byPosts(query).forUpdate())).ast);
+    unchanged((await planOf((query) => byPosts(query).distinct('id'))).ast);
     unchanged(
       (
         await planOf((query) =>
           query.orderBy([(u) => u.name.asc(), (u) => u.posts.count().asc()]).distinctOn('name'),
         )
       ).ast,
+    );
+  });
+
+  it('where several outer rows can have the same key', async () => {
+    const { ast } = await planOf(byPosts);
+    unchanged(
+      ast.rewrite({
+        columnRef: (ref) => (ref.table === 'users' ? ColumnRef.of('users', 'name') : ref),
+      }),
     );
   });
 
@@ -216,6 +269,22 @@ describe('an order by a count keeps its subquery', () => {
       lowering: { targetFamily: 'sql', template: '{{self}} ILIKE {{arg0}}' },
     }),
     'a function call': BinaryExpr.eq(name, FunctionCallExpr.of('random', [])),
+    'a subquery with a limit': BinaryExpr.in(
+      ColumnRef.of('users', 'id'),
+      SubqueryExpr.of(
+        SelectAst.from(TableSource.named('tags'))
+          .withProjection([ProjectionItem.of('id', ColumnRef.of('tags', 'id'))])
+          .withLimit(1),
+      ),
+    ),
+    'a subquery grouped by a function call': BinaryExpr.in(
+      ColumnRef.of('users', 'id'),
+      SubqueryExpr.of(
+        SelectAst.from(TableSource.named('tags'))
+          .withProjection([ProjectionItem.of('n', AggregateExpr.count())])
+          .withGroupBy([FunctionCallExpr.of('random', [])]),
+      ),
+    ),
   };
 
   it.each(Object.keys(filters))(
@@ -226,7 +295,7 @@ describe('an order by a count keeps its subquery', () => {
       const select = ast as SelectAst;
 
       expect(
-        readCountsOnce(context, select.withWhere(BinaryExpr.eq(name, LiteralExpr.of('a')))),
+        joinOrderByCounts(context, select.withWhere(BinaryExpr.eq(name, LiteralExpr.of('a')))),
       ).not.toBe(select);
       unchanged(select.withWhere(filter));
       unchanged(select.withWhere(AndExpr.of([BinaryExpr.eq(name, LiteralExpr.of('a')), filter])));
@@ -257,6 +326,6 @@ describe('a plan that orders by no subquery', () => {
   it('carries no other tree', async () => {
     const plan = await planOf((query) => query.orderBy((u) => u.id.asc()));
 
-    expect(plan.fasterAst).toBeUndefined();
+    expect(plan.optimizeAst).toBeUndefined();
   });
 });

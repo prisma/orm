@@ -629,9 +629,12 @@ describe('MySQL lowering of JSON for includes', () => {
     const ordered = JsonArrayAggExpr.of(new NativeJsonValueProjection(rows('title')), 'null', [
       OrderByItem.asc(rows('title')),
     ]);
-    const named = SelectAst.from(TableSource.named('rows'))
-      .withProjection([ProjectionItem.of('v', ordered)])
-      .withNamedQueries([{ name: 'counts', query: counts }]);
+    const from = TableSource.named('rows');
+    const named = new SelectAst({
+      ...SelectAst.from(from).withProjection([ProjectionItem.of('v', ordered)]),
+      from,
+      commonTableExpressions: [{ name: 'counts', query: counts }],
+    });
 
     expect(sqlOf(named)).toMatch(
       /^WITH `counts` AS \(SELECT .* FROM `posts`\) SELECT \/\*\+ SET_VAR\(group_concat_max_len/,

@@ -20,9 +20,9 @@ export interface SqlQueryPlan<Row = unknown> extends QueryPlan<Row> {
   readonly ast: AnyQueryAst;
   readonly params: readonly unknown[];
   /**
-   * Turns the query tree, as it is after every `beforeCompile`, into one that asks for the same result and that the database runs faster. It returns the tree it was given where it knows of none.
+   * Returns a query tree that asks for the same result and that the database runs faster, or the same tree if there is none. The runtime calls it once, on the tree that is left after all `beforeCompile` hooks.
    */
-  readonly fasterAst?: (ast: AnyQueryAst) => AnyQueryAst;
+  readonly optimizeAst?: (ast: AnyQueryAst) => AnyQueryAst;
 }
 
 export interface Preparable<DbRow, Result> {

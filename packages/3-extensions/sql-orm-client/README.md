@@ -942,13 +942,13 @@ const byInviter = await db.User
   .all();
 ```
 
-Each relation order is a correlated scalar subquery built from the same join the relation filters use, so the main query gains no join and its rows never multiply:
+Each relation order is a correlated scalar subquery built from the same join the relation filters use, so the rows of the main query never multiply:
 
 ```sql
 SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT COUNT(*) AS "count" FROM "public"."posts" WHERE "posts"."user_id" = "users"."id") DESC
 ```
 
-The database counts for one user after another, which is slow if no index finds a user's posts. So where the contract has no index or key that begins with a column of the relation, the counts are made once for all users in a `WITH` query, and joined. That needs a filter without raw SQL, operations or function calls, no `distinct()`, `distinctOn()` or lock, and a runtime whose middleware has none of the hooks `beforeEncode`, `intercept.onQuery` and `onRow`; the cache middleware has one. [ADR 255](../../../docs/architecture%20docs/adrs/ADR%20255%20-%20Relation%20ordering%20lowers%20to%20correlated%20subqueries.md) has the SQL and all conditions. An index on the foreign key makes the count for each user cheap, whatever the filter and the middleware.
+The database counts for one user after another. That is slow if no index finds a user's posts, so without such an index in the contract, the ORM counts the posts of all users together and joins the counts. It keeps the subquery if the filter holds raw SQL, a function call or an operation such as `ilike`, with `distinct()`, `distinctOn()` or a lock, and if a middleware has one of the hooks that receive the sent plan, as the cache middleware does. [ADR 255](../../../docs/architecture%20docs/adrs/ADR%20255%20-%20Relation%20ordering%20lowers%20to%20correlated%20subqueries.md) has the SQL and all conditions. With an index on the foreign key, the subquery is fast in all these cases.
 
 The reach is one hop: the related model's own relations are not exposed. A to-one relation has no `count`, and a to-many relation exposes no fields. If a related field is named `some`, `every`, `none` or `count`, the relation method wins and that field cannot be ordered through the relation.
 

@@ -26,7 +26,7 @@ collection.orderBy((user) => user.tags.count().asc());
 collection.orderBy((user) => user.invitedBy.name.desc({ nulls: 'last' }));
 ```
 
-Each relation order is a correlated scalar subquery in the `ORDER BY`. On Postgres the four calls render as:
+Each relation order is a correlated scalar subquery in the `ORDER BY`, with one exception below. On Postgres the four calls render as:
 
 ```sql
 SELECT "posts"."id" AS "id" FROM "public"."posts" ORDER BY (SELECT "users"."name" AS "name" FROM "public"."users" WHERE "users"."id" = "posts"."user_id") ASC, "posts"."id" ASC
@@ -38,11 +38,16 @@ SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT COUNT(*) AS "
 SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT "users_2"."name" AS "name" FROM "public"."users" AS "users_2" WHERE "users_2"."id" = "users"."invited_by_id") DESC NULLS LAST
 ```
 
-If the contract has no index that finds a user's posts, the database would read the whole table of posts for each user. The second call then counts them once for all users:
+If the contract has no index that finds a user's posts, this would read the whole table of posts once for each user. The second call then sends one that counts the posts of all users together, and joins the counts:
 
 ```sql
 WITH "__prisma_counts_0" AS MATERIALIZED (
-  SELECT "posts"."user_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."posts" WHERE "posts"."views" > $1 GROUP BY "posts"."user_id"
+  SELECT "users"."id" AS "__prisma_key_0", SUM("__prisma_groups"."__prisma_count") AS "__prisma_count"
+  FROM (
+    SELECT "posts"."user_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."posts" WHERE "posts"."views" > $1 GROUP BY "posts"."user_id"
+  ) AS "__prisma_groups"
+  INNER JOIN "public"."users" ON "__prisma_groups"."__prisma_key_0" = "users"."id"
+  GROUP BY "users"."id"
 )
 SELECT "users"."id" AS "id" FROM "public"."users"
 LEFT JOIN "__prisma_counts_0" ON "__prisma_counts_0"."__prisma_key_0" = "users"."id"
@@ -51,20 +56,25 @@ ORDER BY CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__p
 
 ## Decision
 
-**Relation orders are subqueries built from the relation's join metadata.** A to-one field order projects the related column; a count order projects `count(*)`. Both correlate to the outer row with the same join predicate `some` / `every` / `none` build for their `EXISTS` subqueries, including the junction join for an `N:M` relation and the inner-table alias for a self-relation. A count predicate is bound exactly as a `some` predicate is. The ORM chooses between the two shapes from the relation's contract cardinality (`1:1` / `N:1` versus `1:N` / `N:M`), never from the target. A to-many relation offers no fields because a field of many rows needs a reducer to become one value; a to-one relation offers no `count` because its count is 0 or 1, which `some()` already expresses.
+**Relation orders are built from the relation's join metadata, as subqueries.** A to-one field order projects the related column; a count order projects `count(*)`. Both correlate to the outer row with the same join predicate `some` / `every` / `none` build for their `EXISTS` subqueries, including the junction join for an `N:M` relation and the inner-table alias for a self-relation. A count predicate is bound exactly as a `some` predicate is. The ORM chooses between the two shapes from the relation's contract cardinality (`1:1` / `N:1` versus `1:N` / `N:M`), never from the target. A to-many relation offers no fields because a field of many rows needs a reducer to become one value; a to-one relation offers no `count` because its count is 0 or 1, which `some()` already expresses.
 
 **The count is the plain aggregate.** The subquery projects `count(*)` even where the target's aggregate registry declares a lowering for projected counts (SQLite renders projected counts as text). `ORDER BY` compares the value inside the database, where a text rendering would sort `'10'` before `'9'`. A plain `COUNT(*)` always orders numerically, so every to-many relation offers `count`.
 
-**A count that no index finds is made once for all rows.** This applies to an order of the main query. The counts are grouped by the key of the relation in a query that the statement names in `WITH`. There is at most one count for each key, so the join adds no rows, and a row without a count orders as 0. If the main query has a filter, only the related rows of the rows it keeps are counted. The ORM decides by the contract alone, so that the same contract always gives the same SQL ([ADR 164](ADR%20164%20-%20Repository%20Layer.md)): it joins the counts if no index, primary key or unique constraint of the related table begins with a column of the relation's key. On MySQL and MariaDB a foreign key counts as an index, because InnoDB makes one for each.
+**A count that no index of the contract serves is joined.** If the counted table has no index, primary key or unique constraint that begins with one of the columns that lead to the outer row, the ORM sends the second statement above instead of the subquery. For an `N:M` relation the counted table is the junction table.
 
-The count stays a subquery in these cases:
+- An outer row comes back once. The related rows are grouped by their own key first, and these counts are then added up for the key of the outer row, which is unique. The second step is needed where the database finds two different keys equal to the same outer row, as `a` and `A` are if only the outer column has a case-insensitive collation. An outer row without a count orders as 0.
+- If the query has a filter, the inner query repeats it, so that only the related rows of the rows it keeps are counted: `WHERE "posts"."user_id" IN (SELECT "users"."id" FROM "public"."users" WHERE …)`.
+- The choice follows from the contract, the query and the middleware, and never from what the database has ([ADR 164](ADR%20164%20-%20Repository%20Layer.md)). A partial index counts as an index, although it may not serve the count. On MySQL and MariaDB a foreign key counts as one, because InnoDB makes an index for it.
 
-- The filter pins a primary key or unique constraint, so there is only one row to count for.
-- The query has `distinct()`, `distinctOn()` or a row lock. A joined column would have to be among the distinct ones, and PostgreSQL can't lock the side of an outer join that may be empty.
-- The filter contains raw SQL, an operation such as `ilike`, or a function call. The filter then stands in the statement twice, and one like `random() < 0.5` keeps other rows each time.
-- The predicate of the count contains raw SQL, which may refer to the outer row.
-- The order belongs to an included relation, or to the derived table under an aggregate.
-- A middleware receives the plan that is sent ([ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md#the-tree-that-is-sent)).
+The subquery stays in these cases:
+
+- The filter names one row by a primary key or unique constraint. A parameter of a prepared statement isn't recognized as such a value, which changes little for one row.
+- The filter holds something that may keep other rows when it stands in the statement twice, as `random() < 0.5` does. The ORM can't tell this of raw SQL, function calls and operations such as `ilike`, so it leaves them all.
+- The predicate of the count holds raw SQL, which may refer to the outer row.
+- The query has `distinct()`, `distinctOn()` or a row lock, or the order belongs to an included relation or to the table under an aggregate. The ORM doesn't build the joined form for these.
+- A middleware has a hook that receives the plan that is sent, as the cache middleware does ([ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md#the-tree-that-is-sent)).
+
+An index on the key makes the subquery fast in every one of them.
 
 **Null placement is AST data.** `OrderByItem` carries `nulls: 'first' | 'last' | undefined`. Each SQL adapter renders `NULLS FIRST` / `NULLS LAST` after the direction in query, window and aggregate `ORDER BY`. `reverse()` flips `nulls` along with the direction. An item without `nulls` renders no null-placement suffix, so the database default applies. `OrderByItem` refuses any other direction or placement at construction, and adapters render both from fixed tables, so no caller-supplied string reaches the SQL. An adapter for a dialect without native `NULLS FIRST` / `NULLS LAST` must emulate the placement, for example with a leading `expr IS NULL` key, and must not drop it. `withExpr(expr)` rebuilds an item around a new expression with the same direction and placement.
 
@@ -72,7 +82,7 @@ The count stays a subquery in these cases:
 
 ## Why
 
-The database evaluates the subquery for every row that the filter keeps, because it has to know all counts before it can sort. With an index on the key that is cheap. Without one, each count reads the whole related table: in a trial on PostgreSQL with 100,000 orders, listing the 50 customers with the most orders took 12 seconds, and 17 milliseconds with the counts joined. An index on a foreign key is optional ([ADR 161](ADR%20161%20-%20Explicit%20foreign%20key%20constraint%20and%20index%20configuration.md)), and applications that come from Prisma 7 often have none, because it never made one.
+The database evaluates a count for every row that the filter keeps, because it has to know all counts before it can sort. With an index on the key that is cheap. Without one, each count reads the whole related table: in a trial on PostgreSQL with 5,000 customers and 100,000 orders, listing the 50 customers with the most orders took 11.8 s, and 18 ms with the counts joined. An index on a foreign key is optional ([ADR 161](ADR%20161%20-%20Explicit%20foreign%20key%20constraint%20and%20index%20configuration.md)), and applications that come from Prisma 7 often have none, because its migrations did not add one.
 
 The relation filters build correlated subqueries from the contract's relation metadata. Ordering by a relation needs the same correlation, projected as a value instead of tested for existence, so it reuses that construction (`correlateRelatedRows`) rather than adding another way to reach related rows.
 
@@ -82,16 +92,15 @@ An included relation's `count()` (`include('posts', (p) => p.count())`) is the n
 
 - The rows of the main query never multiply, so `limit`, `offset` and includes behave exactly as for a column order.
 - Where a plan wraps the base table in a derived table that exposes only a projection (the `distinct()` wrap under `aggregate()` and `groupBy().aggregate()`, and the include dedup wraps), each expression order is projected inside the wrap as a hidden `__order_N` column and the outer order reads that column.
-- The client issues one statement in both forms.
-- If two rows have the same count and no further order decides between them, the two forms can place them differently. The order of such rows was never promised, and with a `limit` it also decides which of them are returned.
-- An index that exists in the database but not in the contract doesn't bring the subquery back, although it would serve it. In the same trial, sorting all customers then took about 5 milliseconds longer than with the subquery. Adding the index to the contract restores the subquery.
-- In the joined form the database compares the key with itself to group it. Where the two columns of a relation have different collations, which no foreign key on PostgreSQL prevents but which is rare, rows that the relation treats as equal can fall into different groups, or the other way round.
+- The client issues one statement, whether it holds a subquery or joins the counts.
+- If two rows have the same count and no further order decides between them, the subquery and the join can place them differently. With a `limit` that also decides which of them are returned. A query that needs a fixed order names a further column.
+- An index that is in the database but not in the contract doesn't bring the subquery back, although the subquery would be faster with it. In the trial above, sorting all customers took 21 ms instead of 11. Adding the index to the contract restores the subquery.
 - Inside an include, a relation order is built against the child's own table alias, as a child filter is, and the related table inside the subquery gets its own alias from the same scope.
 - Keyset pagination over a relation order, a count, an extension-operation result such as a vector distance, or a `nulls` order is not supported; `cursor()` throws for each. Supporting it needs cursor values for computed expressions and null-aware comparisons.
 
 ## Alternatives considered
 
-**LEFT JOIN the related table into the main query.** For a to-many relation the join multiplies rows, so a count needs `GROUP BY` over every selected column, and `limit`, `offset` and `DISTINCT` then apply to the grouped rows. A to-one join cannot multiply rows; there the case for the subquery is one lowering for both cardinalities and no alias management in the main query, at the cost of evaluating the subquery once per outer row. The counts that the ORM joins where no index finds the related rows are grouped before the join, so they have neither problem.
+**LEFT JOIN the related table into the main query.** For a to-many relation the join multiplies rows, so a count needs `GROUP BY` over every selected column, and `limit`, `offset` and `DISTINCT` then apply to the grouped rows. A to-one join cannot multiply rows; there the case for the subquery is one lowering for both cardinalities and no alias management in the main query, at the cost of evaluating the subquery once per outer row. The joined counts have one row for each outer row, so they don't multiply rows and need no grouping of the main query.
 
 **Always join the counts.** This would be one form for every contract. But with an index and a filter that keeps few rows, the subquery does less work, and `distinct()`, locks and raw SQL need it anyway.
 

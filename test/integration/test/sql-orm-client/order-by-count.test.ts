@@ -1,4 +1,4 @@
-// An order by the number of related rows is sent in another form where the contract has no index for them. Each call here runs twice on the same rows, once in that form and once in today's, which a middleware with `beforeEncode` keeps, and has to give the same result.
+// Where the contract has no index for the related rows, an order by their count joins grouped counts instead of running a correlated subquery for each row. Each call here runs both ways on the same rows, and has to give the same result. A middleware with `beforeEncode` keeps the subquery.
 
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import {
@@ -62,15 +62,29 @@ const Team = TeamBase.relations({
   members: rel.hasMany(() => Member, { by: ['tenant', 'teamId'] }),
 }).sql({ table: 'teams' });
 
+// The database compares the key of `Label` without regard to case, and that of `Use` with it.
+const LabelBase = model('Label', { fields: { code: field.column(textColumn).id() } });
+const Use = model('Use', {
+  fields: { id: field.column(int4Column).id(), code: field.column(textColumn) },
+}).sql({ table: 'uses' });
+const Label = LabelBase.relations({ uses: rel.hasMany(() => Use, { by: 'code' }) }).sql({
+  table: 'labels',
+});
+
 const contract = defineContract({
   requiredCapabilities: [...postgres15, ...postgresDriver],
-  models: { Team, Member, Skill, MemberSkill },
+  models: { Team, Member, Skill, MemberSkill, Label, Use },
 });
 
 const seed = `
   create table teams (tenant int4, id int4, name text not null, region text, primary key (tenant, id));
   create table members (id int4 primary key, tenant int4, team_id int4, manager_id int4, weight int4 not null);
   create table skills (id int4 primary key, name text not null);
+  create collation ignoring_case (provider = icu, locale = 'und-u-ks-level2', deterministic = false);
+  create table labels (code text collate ignoring_case primary key);
+  create table uses (id int4 primary key, code text not null);
+  insert into labels values ('a'), ('b'), ('c');
+  insert into uses values (1, 'a'), (2, 'A'), (3, 'b'), (4, 'A');
   create table member_skills (id int4 primary key, member_id int4 not null, skill_id int4 not null);
   insert into teams select t, i, 'team ' || i % 3, case when i % 4 = 0 then null else 'region ' || i % 2 end
     from generate_series(1, 2) t, generate_series(1, 8) i;
@@ -131,6 +145,8 @@ const calls: Record<string, (db: Client_, orm: Orm) => PromiseLike<unknown>> = {
       .include('members', (m) => m.select('id').orderBy((x) => x.id.asc()))
       .limit(5)
       .all(),
+  'keys that differ in case but are equal to the outer row': (_, orm) =>
+    orm.Label.orderBy([(l) => l.uses.count().desc(), (l) => l.code.asc()]).all(),
   'the first row': (_, orm) => byMembers(orm.Team).first(),
   'rows read one after another': async (_, orm) => {
     const ids: unknown[] = [];

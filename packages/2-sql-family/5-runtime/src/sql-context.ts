@@ -78,7 +78,7 @@ export interface SqlRuntimeTargetDescriptor<
 > extends RuntimeTargetDescriptor<'sql', TTargetId, TTargetInstance>,
     SqlStaticContributions {
   /** Whether the database itself makes an index for each foreign key that has none. The contract doesn't list such an index. */
-  readonly foreignKeysAreIndexed?: boolean;
+  readonly databaseIndexesForeignKeys?: boolean;
 }
 
 export interface SqlRuntimeAdapterDescriptor<
@@ -556,7 +556,7 @@ export function createExecutionContext<
     aggregateDescriptors,
     queryOperations,
     rawCodecInferer: stack.adapter.rawCodecInferer,
-    foreignKeysAreIndexed: stack.target.foreignKeysAreIndexed ?? false,
+    databaseIndexesForeignKeys: stack.target.databaseIndexesForeignKeys ?? false,
     collectionMethods: contributors.flatMap(
       (contributor) => contributor.collectionMethods?.() ?? [],
     ),
