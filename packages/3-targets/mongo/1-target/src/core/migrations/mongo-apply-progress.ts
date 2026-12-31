@@ -1,4 +1,6 @@
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import { quotedList } from './mongo-plan-text';
+import type { PlannedMigration } from './mongo-planned-migrations';
 
 /**
  * The document counts the runner reads just before an `$out` copy that the planner prints: the
@@ -28,11 +30,52 @@ export interface ApplyProgress {
   inFlightMayHaveWritten: boolean;
   recordWriteUnresolved: boolean;
   copyCounts: CopyCounts | undefined;
+  migrations: readonly PlannedMigration[];
+  /** The position in `migrations` of the one that is running. */
+  current: number;
+  /** How many of `migrations`, from the first, the ledger and the signature record. No later run repeats them. */
+  recorded: number;
 }
 
-/** The operations that finished, and the one that was running when the apply stopped. */
+export function newApplyProgress(): ApplyProgress {
+  return {
+    operations: [],
+    finished: 0,
+    inFlight: false,
+    inFlightMayHaveWritten: false,
+    recordWriteUnresolved: false,
+    copyCounts: undefined,
+    migrations: [],
+    current: 0,
+    recorded: 0,
+  };
+}
+
+/** The index of the running migration's first operation. The next run repeats none before it. */
+export function currentMigrationStart({ migrations, current }: Readonly<ApplyProgress>): number {
+  return migrations[current]?.start ?? 0;
+}
+
+/** What a run that stopped says of the migrations it recorded, if there are any. Where the next run starts is left out while it isn't known: when another command moved the signature, or the write of a record got no answer. */
+export function recordedText(
+  { migrations, recorded, recordWriteUnresolved }: Readonly<ApplyProgress>,
+  signatureMoved: boolean,
+): string | undefined {
+  const names = migrations.slice(0, recorded).map(({ edge }) => edge.dirName);
+  if (names.length === 0 || names.includes('')) return undefined;
+  const next = migrations[recorded]?.edge.dirName;
+  const text = `${names.length === 1 ? 'Migration' : 'Migrations'} ${quotedList(names)} finished and ${names.length === 1 ? 'is' : 'are'} recorded`;
+  return next === undefined || recordWriteUnresolved || signatureMoved
+    ? `${text}.`
+    : `${text}, so the next run starts at migration ${JSON.stringify(next)}.`;
+}
+
+/** The operations of the running migration that finished, and the one that was running when the apply stopped. */
 export function operationsThatMayHaveRun(
   progress: Readonly<ApplyProgress>,
 ): readonly AnyMongoMigrationOperation[] {
-  return progress.operations.slice(0, progress.finished + (progress.inFlight ? 1 : 0));
+  return progress.operations.slice(
+    currentMigrationStart(progress),
+    progress.finished + (progress.inFlight ? 1 : 0),
+  );
 }

@@ -45,6 +45,7 @@ import {
   withDatabaseUnchanged,
 } from '@internal/framework-components/control';
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { deriveProvidedInvariants } from '@internal/migration-tools/invariants';
 import {
   canonicalize,
   defaultMongoIndexName,
@@ -118,7 +119,10 @@ import {
 import {
   type ApplyProgress,
   type CopyCounts,
+  currentMigrationStart,
+  newApplyProgress,
   operationsThatMayHaveRun,
+  recordedText,
 } from './mongo-apply-progress';
 import { deserializeMongoOps } from './mongo-ops-serializer';
 import {
@@ -128,6 +132,7 @@ import {
   unrecognisedCopyText,
 } from './mongo-out-copy-reruns';
 import { byHandRenamePlacement, thenEmit } from './mongo-plan-text';
+import { plannedMigrationsOf } from './mongo-planned-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -255,6 +260,32 @@ function withAdvice(
   });
   if (failure.stack !== undefined) advised.stack = failure.stack;
   return advised;
+}
+
+/** The texts that there are, as one. */
+function joinedTexts(...texts: readonly (string | undefined)[]): string | undefined {
+  const present = texts.filter((text) => text !== undefined);
+  return present.length === 0 ? undefined : present.join(' ');
+}
+
+/** Whether another command moved the signature, so that the next run starts where that one left it. */
+function isSignatureMove({ code, meta }: MongoMigrationRunnerFailure): boolean {
+  return code === 'MIGRATION.CONCURRENT_CHANGE' && meta['reason'] !== 'databasePolicies';
+}
+
+/** `failure` without its `failedCheck` when the run began without a signature and has written one since. From a failed check of a plan without an origin, the command line says that the database has no signature, and offers `db sign`, which would skip the rest. */
+function withoutUnsignedStart(
+  failure: MongoMigrationRunnerFailure,
+  plan: MigrationPlan,
+  { recorded }: Readonly<ApplyProgress>,
+): MongoMigrationRunnerFailure {
+  if (recorded === 0 || plan.origin != null) return failure;
+  if (failure.meta.failedCheck?.phase !== 'precheck') return failure;
+  const { failedCheck: _failedCheck, ...meta } = failure.meta;
+  return migrationRunnerFailure(failure.code, failure.message, {
+    ...ifDefined('why', failure.why),
+    meta,
+  });
 }
 
 function withSentence(why: string | undefined, sentence: string): string {
@@ -1625,6 +1656,8 @@ const MONGO_DOCUMENT_VALIDATION = 121;
 /** Where a data operation runs: its index in the migration's operations, the destination contract, and those operations. */
 interface DmlPosition {
   readonly operationIndex: number;
+  /** The index of the first operation of the migration that the operation belongs to. */
+  readonly migrationStart: number;
   /** Where the operation comes from, which decides whether the advice can name a migration.ts. */
   readonly source: OperationSource;
   readonly contract: MongoContract;
@@ -1637,10 +1670,10 @@ interface DmlPosition {
 
 /** The operations of `position`'s migration before index `end`. */
 function ranBefore(
-  position: Pick<DmlPosition, 'operationIndex' | 'plan' | 'skips'>,
+  position: Pick<DmlPosition, 'operationIndex' | 'migrationStart' | 'plan' | 'skips'>,
   end = position.operationIndex,
 ): Ran {
-  return { operations: position.plan.slice(0, end), skips: position.skips };
+  return { operations: position.plan.slice(position.migrationStart, end), skips: position.skips };
 }
 
 /** The collection a raw aggregate's `$merge` or `$out` stage writes into, with its database when the stage names one. */
@@ -2231,21 +2264,25 @@ function collectionCollationIn(
   return isCollation(collation) ? collation : undefined;
 }
 
+/** A run of one contract space, and the space's signature as the run last read or wrote it. */
+interface SignedRun {
+  readonly options: MongoMigrationRunnerExecuteOptions;
+  readonly space: string;
+  readonly progress: ApplyProgress;
+  /** Called after each command that changes the database. */
+  readonly wrote: () => void;
+  signature: Pick<ContractSignatureRecord, 'storageHash' | 'profileHash' | 'invariants'> | null;
+}
+
 export class MongoMigrationRunner {
   constructor(private readonly deps: MongoRunnerDependencies) {}
 
   async execute(options: MongoMigrationRunnerExecuteOptions): Promise<MongoMigrationRunnerResult> {
     let changedDatabase = false;
-    const progress: ApplyProgress = {
-      operations: [],
-      finished: 0,
-      inFlight: false,
-      inFlightMayHaveWritten: false,
-      recordWriteUnresolved: false,
-      copyCounts: undefined,
-    };
-    const advice = () => outCopyRerunText(progress);
+    const progress = newApplyProgress();
     const prismaContractSpace = isPrismaContractSpace(options.plan.spaceId ?? APP_SPACE_ID);
+    const recordedTextOf = (signatureMoved: boolean) =>
+      prismaContractSpace ? undefined : recordedText(progress, signatureMoved);
     const releaseCandidateAtStart = prismaContractSpace
       ? await this.releaseCandidateCollectionExists()
       : undefined;
@@ -2260,24 +2297,30 @@ export class MongoMigrationRunner {
       );
     } catch (thrown) {
       if (isInvariantError(thrown)) throw thrown;
-      const text = advice();
+      const copyText = outCopyRerunText(progress);
+      const recorded = recordedTextOf(false);
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
       if (stopped === undefined) throw thrown;
       const ofExtension = !prismaContractSpace && spaceOfPlan(options.plan) !== APP_SPACE_ID;
       const error = namingOperation(thrown, stopped, ofExtension);
+      const copy =
+        copyText === undefined && inFlight && !isStructuredError(error)
+          ? copyTargetOfTransform(stopped)
+          : undefined;
       if (prismaContractSpace && !isStructuredError(error)) {
         const removedDuringRun =
           releaseCandidateAtStart === true &&
           (await this.releaseCandidateCollectionExists()) === false;
         result = notOk(prismaContractSpaceThrownFailure(stopped, error, removedDuringRun));
-      } else if (text === undefined) {
-        const copy =
-          inFlight && !isStructuredError(error) ? copyTargetOfTransform(stopped) : undefined;
-        if (copy === undefined) throw error;
+      } else if (copy !== undefined) {
         result = notOk(thrownCopyFailure(stopped, error, copy, runSkips(options.executionChecks)));
       } else if (isStructuredError(error)) {
+        const text = joinedTexts(copyText, recorded);
+        if (text === undefined) throw error;
         throw rewritten(error, { why: withSentence(error.why, text) });
+      } else if (copyText === undefined && (recorded === undefined || !inFlight)) {
+        throw error;
       } else {
         result = notOk(
           thrownFailure(stopped, error, !inFlight, {
@@ -2291,7 +2334,13 @@ export class MongoMigrationRunner {
       ? ok({ ...result.value, changedDatabase })
       : notOk(
           withDatabaseUnchanged(
-            withAdvice(result.failure, advice()),
+            withAdvice(
+              withoutUnsignedStart(result.failure, options.plan, progress),
+              joinedTexts(
+                outCopyRerunText(progress),
+                recordedTextOf(isSignatureMove(result.failure)),
+              ),
+            ),
             options.databaseChangedBefore !== true &&
               !changedDatabase &&
               !progress.recordWriteUnresolved &&
@@ -2309,7 +2358,9 @@ export class MongoMigrationRunner {
     const { inspectionExecutor, adapter, driver, executeDdl, prismaCollectionOps } = this.deps;
     const space = spaceOfPlan(options.plan);
     const operations = readPlanOperations(options);
+    const migrations = plannedMigrationsOf(operations.length, options.migrationEdges);
     progress.operations = operations;
+    progress.migrations = migrations;
 
     const policyCheck = this.enforcePolicyCompatibility(options.policy, operations);
     if (policyCheck) return policyCheck;
@@ -2336,13 +2387,39 @@ export class MongoMigrationRunner {
     const runPostchecks = checks?.postchecks !== false;
     const runIdempotency = checks?.idempotencyChecks !== false;
     const skips = runSkips(checks);
-    const ran = (end: number): Ran => ({ operations: operations.slice(0, end), skips });
+    const ran = (end: number): Ran => ({
+      operations: operations.slice(currentMigrationStart(progress), end),
+      skips,
+    });
 
     const filterEvaluator = new FilterEvaluator();
 
     let operationsExecuted = 0;
 
+    const run: SignedRun = { options, space, progress, wrote, signature: existingSignature };
+    /** Records the migrations that end before operation `next`. Those whose every operation was found done on a database without a signature wait for {@link recordBeforeChange}: until then its schema may already be ahead of them, and `db sign` can adopt it. */
+    const recordFinished = async (next: number) => {
+      while (
+        progress.current < migrations.length - 1 &&
+        (migrations[progress.current]?.end ?? next) <= next
+      ) {
+        progress.current += 1;
+        const waits =
+          run.signature === null && operationsExecuted === 0 && !isPrismaContractSpace(space);
+        const failure = waits ? undefined : await this.recordMigrations(run, progress.current);
+        if (failure !== undefined) return notOk(failure);
+      }
+      return undefined;
+    };
+    const recordBeforeChange = async () => {
+      if (progress.recorded === progress.current) return undefined;
+      const failure = await this.recordMigrations(run, progress.current);
+      return failure === undefined ? undefined : notOk(failure);
+    };
+
     for (const [operationIndex, operation] of operations.entries()) {
+      const notRecorded = await recordFinished(operationIndex);
+      if (notRecorded !== undefined) return notRecorded;
       progress.copyCounts = undefined;
       progress.copyCounts = await this.copyCountsBefore(operation);
       progress.inFlightMayHaveWritten = false;
@@ -2359,8 +2436,10 @@ export class MongoMigrationRunner {
             runPrechecks,
             runPostchecks,
             wrote,
+            recordBeforeChange,
             {
               operationIndex,
+              migrationStart: currentMigrationStart(progress),
               contract: options.destinationContract,
               plan: operations,
               skips,
@@ -2415,7 +2494,13 @@ export class MongoMigrationRunner {
                 operation,
                 failing,
                 options.destinationContract,
-                { operationIndex, plan: operations, skips, migration },
+                {
+                  operationIndex,
+                  migrationStart: currentMigrationStart(progress),
+                  plan: operations,
+                  skips,
+                  migration,
+                },
               )) ??
               runnerFailure(
                 'MIGRATION.PRECHECK_FAILED',
@@ -2425,6 +2510,9 @@ export class MongoMigrationRunner {
             );
           }
         }
+
+        const notRecordedBefore = await recordBeforeChange();
+        if (notRecordedBefore !== undefined) return notRecordedBefore;
 
         for (const [stepIndex, step] of operation.execute.entries()) {
           progress.inFlightMayHaveWritten = stepIndex > 0;
@@ -2484,18 +2572,22 @@ export class MongoMigrationRunner {
       }
     }
 
+    const notRecorded = await recordFinished(operations.length);
+    if (notRecorded !== undefined) return notRecorded;
+
     const destination = options.plan.destination;
+    const { signature } = run;
     const profileHash = options.destinationContract.profileHash ?? destination.storageHash;
 
     const incomingInvariants = options.plan.providedInvariants ?? [];
-    const existingInvariantSet = new Set(existingSignature?.invariants ?? []);
+    const existingInvariantSet = new Set(signature?.invariants ?? []);
     const incomingIsSubsetOfExisting = incomingInvariants.every((id) =>
       existingInvariantSet.has(id),
     );
     const signatureAlreadyAtDestination =
-      existingSignature !== null &&
-      existingSignature.storageHash === destination.storageHash &&
-      existingSignature.profileHash === profileHash;
+      signature !== null &&
+      signature.storageHash === destination.storageHash &&
+      signature.profileHash === profileHash;
 
     // Skip signature/ledger writes (and schema verification) only when the apply
     // is a true no-op: no operations executed, signature already at destination,
@@ -2520,28 +2612,8 @@ export class MongoMigrationRunner {
       }
 
       if (!isNoOp) {
-        const destinationSignature: ContractSignatureInsert = {
-          storageHash: destination.storageHash,
-          profileHash,
-          invariants: incomingInvariants,
-        };
-        progress.recordWriteUnresolved = true;
-        if (
-          await this.recordLedgerEntries(prismaCollectionOps, space, options, existingSignature)
-        ) {
-          wrote();
-        }
-        const swapFailure = existingSignature
-          ? await this.updateSignature(
-              prismaCollectionOps,
-              space,
-              existingSignature.storageHash,
-              destinationSignature,
-            )
-          : await this.initSignature(prismaCollectionOps, space, destinationSignature);
-        progress.recordWriteUnresolved = false;
+        const swapFailure = await this.recordMigrations(run, migrations.length);
         if (swapFailure !== undefined) return notOk(swapFailure);
-        wrote();
       }
 
       if (options.databasePolicies !== undefined) {
@@ -2710,41 +2782,64 @@ export class MongoMigrationRunner {
   }
 
   /**
-   * Writes a ledger entry for each migration of the plan, before the signature, so a signature at the head always has its entries: the Prisma contract space's commands skip the runner once its signature is at the head. The entries go with the storage hash the run started from, which the adapter uses to write each migration once per starting point; see `MongoControlAdapter.writeLedgerEntries`. Returns whether it wrote any.
+   * Records the migrations before index `end` that are not recorded yet, so that no later run repeats them: writes their ledger entries, then moves the signature to the contract the last of them ends at. The entries come first, so a signature never records a migration whose entry is missing: the Prisma contract space's commands skip the runner once its signature is at the head. They go with the storage hash the signature holds until then, which the adapter uses to write each migration once per starting point; see `MongoControlAdapter.writeLedgerEntries`.
+   *
+   * A signature before the last one carries the profile hash of the plan's contract too, since the runner is given no other. The schema is compared with the contract only before the last one, for the same reason.
    */
-  private async recordLedgerEntries(
-    prismaCollectionOps: PrismaCollectionOperations,
-    space: string,
-    options: MongoMigrationRunnerExecuteOptions,
-    existingSignature: ContractSignatureRecord | null,
-  ): Promise<boolean> {
-    const plan = options.plan;
-    const edges = options.migrationEdges;
-    const totalEdgeOps = edges.reduce((sum, edge) => sum + edge.operationCount, 0);
-    if (totalEdgeOps !== plan.operations.length) {
-      throw new InvariantError(
-        `Ledger write: plan.operations length (${plan.operations.length}) does not match sum of migrationEdges operationCount (${totalEdgeOps})`,
+  private async recordMigrations(
+    run: SignedRun,
+    end: number,
+  ): Promise<MongoMigrationRunnerFailure | undefined> {
+    const { prismaCollectionOps } = this.deps;
+    const { options, space, progress, wrote, signature } = run;
+    const { plan, destinationContract, policiesInForce } = options;
+    const migrations = progress.migrations.slice(progress.recorded, end);
+    const last = migrations.at(-1);
+    const endsPlan = end === progress.migrations.length;
+    const destination = {
+      storageHash: endsPlan || last === undefined ? plan.destination.storageHash : last.edge.to,
+      profileHash: destinationContract.profileHash ?? plan.destination.storageHash,
+      invariants: endsPlan
+        ? (plan.providedInvariants ?? [])
+        : migrations.flatMap(({ start, end }) =>
+            deriveProvidedInvariants(progress.operations.slice(start, end)),
+          ),
+    };
+    progress.recordWriteUnresolved = true;
+    if (migrations.length > 0) {
+      await prismaCollectionOps.writeLedgerEntries(
+        space,
+        signature?.storageHash ?? null,
+        migrations.map(({ edge, start, end }) => ({
+          from: edge.from,
+          to: edge.to,
+          migrationName: edge.dirName,
+          migrationHash: edge.migrationHash,
+          operations: plan.operations.slice(start, end),
+        })),
       );
+      wrote();
     }
-    let offset = 0;
-    const entries = edges.map((edge) => {
-      const edgeOps = plan.operations.slice(offset, offset + edge.operationCount);
-      offset += edge.operationCount;
-      return {
-        from: edge.from,
-        to: edge.to,
-        migrationName: edge.dirName,
-        migrationHash: edge.migrationHash,
-        operations: edgeOps,
-      };
-    });
-    if (entries.length === 0) return false;
-    await prismaCollectionOps.writeLedgerEntries(
-      space,
-      existingSignature?.storageHash ?? null,
-      entries,
-    );
-    return true;
+    const swapFailure =
+      signature === null
+        ? await this.initSignature(prismaCollectionOps, space, destination)
+        : await this.updateSignature(
+            prismaCollectionOps,
+            space,
+            signature.storageHash,
+            destination,
+          );
+    progress.recordWriteUnresolved = false;
+    if (swapFailure !== undefined) return swapFailure;
+    wrote();
+    progress.recorded = end;
+    run.signature = {
+      ...destination,
+      invariants: [...(signature?.invariants ?? []), ...destination.invariants],
+    };
+    return endsPlan || policiesInForce === undefined
+      ? undefined
+      : this.policiesMovedAfterSignature(prismaCollectionOps, policiesInForce);
   }
 
   private async executeDmlOperation(
@@ -2756,6 +2851,7 @@ export class MongoMigrationRunner {
     runPrechecks: boolean,
     runPostchecks: boolean,
     wrote: () => void,
+    recordBeforeChange: () => Promise<MongoMigrationRunnerResult | undefined>,
     position: DmlPosition,
   ): Promise<{ executed: boolean; failure?: MongoMigrationRunnerResult }> {
     if (runPostchecks && runIdempotency && op.postcheck.length > 0) {
@@ -2783,6 +2879,9 @@ export class MongoMigrationRunner {
         };
       }
     }
+
+    const notRecorded = await recordBeforeChange();
+    if (notRecorded !== undefined) return { executed: false, failure: notRecorded };
 
     for (const plan of op.run) {
       const wireCommand = await adapter.lower(plan, {});
@@ -2922,6 +3021,7 @@ export class MongoMigrationRunner {
     contract: MongoContract,
     position: {
       readonly operationIndex: number;
+      readonly migrationStart: number;
       readonly plan: readonly AnyMongoMigrationOperation[];
       readonly skips: boolean;
       readonly migration: MigrationOfOperation;

@@ -1,4 +1,7 @@
-import { DEFAULT_DATABASE_POLICIES } from '@internal/framework-components/control';
+import {
+  type DatabasePolicies,
+  DEFAULT_DATABASE_POLICIES,
+} from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
@@ -11,6 +14,7 @@ import {
   makeContract,
   makeHarness,
   makePlan,
+  NOOP_SIGNATURE_OPS,
   synthEdges,
 } from './mongo-runner-harness';
 
@@ -191,7 +195,13 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     existing: readonly string[],
     spaceId?: string,
   ) {
-    const harness = makeHarness();
+    const policies: DatabasePolicies = { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] };
+    const harness = makeHarness({
+      prismaCollectionOps: {
+        ...NOOP_SIGNATURE_OPS,
+        readDatabaseConfig: async () => ({ policies }),
+      },
+    });
     harness.inspectionExecutor.collections = existing.map((name) => ({ name }));
     const plan = { ...makePlan(migrations.flat()), ...ifDefined('spaceId', spaceId) };
     const [edge] = synthEdges(plan);
@@ -206,7 +216,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
       destinationContract: makeContract('dest'),
       policy: ALL_POLICY,
       frameworkComponents: [],
-      policiesInForce: { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] },
+      policiesInForce: policies,
     });
   }
 
@@ -222,7 +232,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
 
     const { why } = failureFields(result.assertNotOk());
     expect(why).toContain(
-      `Drop orders only if it holds nothing you need, even when an earlier run of this command created it: an operation of that run may have moved documents into it from a collection it then deleted them from, and those documents are only in orders. After you drop it, run the command that stopped again, as you ran it. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. ${MOVED_ASIDE('20261127T0001_m1')} ${NEXT_STOP} The operations that ran before the failure stay applied.`,
+      `Drop orders only if it holds nothing you need, even when an earlier run of this command created it: an operation of that run may have moved documents into it from a collection it then deleted them from, and those documents are only in orders. After you drop it, run the command that stopped again, as you ran it. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. ${MOVED_ASIDE('20261127T0001_m1')} ${NEXT_STOP} Migration "20261127T0000_m0" finished and is recorded, so the next run starts at migration "20261127T0001_m1". The operations that ran before the failure stay applied.`,
     );
     expect(why).not.toMatch(/users|tags|notes|items|logs|archive/);
   });

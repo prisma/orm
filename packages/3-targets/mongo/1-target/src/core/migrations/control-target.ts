@@ -217,12 +217,12 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
         // Mongo cannot wrap DDL ops in a session transaction (createCollection,
         // createIndex, collMod, setValidation all bypass transactions even on
         // replica sets), so the cross-space envelope is *resumable* rather than
-        // transactional. Per-space-internal verify-gated signature atomicity
-        // already lives in `MongoMigrationRunner.execute`: ops apply, schema is
-        // introspected and verified, and the signature advances only on verify-pass.
-        // This loop composes that guarantee across spaces — earlier-advanced
-        // signatures are not rolled back when a later space fails. Re-running reads
-        // each signature, finds spaces 1..N−1 at-head (no-op skip), retries N onward.
+        // transactional. `MongoMigrationRunner.execute` records each migration of a
+        // space when its operations have run, and verifies the schema before it
+        // records the last one. This loop composes that across spaces: signatures
+        // already written are not rolled back when a later space fails. Re-running
+        // reads each signature, finds spaces 1..N−1 at-head (no-op skip), and goes on
+        // at the migration of space N that stopped.
         //
         // Per-space verify is scoped by `scopeVerifyResultToSpace`: the live DB
         // holds collections owned by sibling contract spaces, so each space
