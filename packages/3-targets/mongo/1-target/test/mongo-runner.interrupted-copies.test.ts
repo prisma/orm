@@ -14,7 +14,7 @@ import {
   makeHarness,
 } from './mongo-runner-harness';
 
-/** Runs `ops` as an application migration on disk, as every dataTransform comes from a migration.ts. */
+/** Runs `ops` with the name of a migration directory, because a dataTransform always comes from a migration.ts. */
 const execute = (
   harness: Harness,
   ops: Parameters<typeof executeInSpace>[1],
@@ -67,13 +67,13 @@ const ADDS_AGAIN =
   'If the copy finished, or still finishes, the next run adds the same documents to collection measurements a second time.';
 const DELETE_NOT_RUN = `Operation ${deletion.id}, which deletes the copied documents from collection events, has not run.`;
 const REFERENCE =
-  'What comes before the next run is in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN. The operations that ran before the failure stay applied.';
+  'The steps that come before the next run are in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN. The operations that ran before the failure stay applied.';
 
-/** Fails the copy with `error`, after the counts before it found `documents`. */
-const failAfterCounts = (harness: Harness, error: unknown, documents: readonly number[]) => {
-  for (const count of documents)
+/** Makes the counts that precede the copy return `counts`, and then the copy fail with `error`. */
+const failAfterCounts = (harness: Harness, error: unknown, counts: readonly number[]) => {
+  for (const count of counts)
     harness.driver.queueResponse(count === 0 ? [] : [{ documents: count }]);
-  harness.driver.failAggregateWith(error, documents.length);
+  harness.driver.failAggregateWith(error, counts.length);
 };
 
 describe('MongoMigrationRunner, a copy whose outcome the runner does not learn', () => {
@@ -85,8 +85,8 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
       why: `${ADDS_AGAIN} ${KEEPS_RUNNING} Just before the copy started, the runner counted 3 documents in collection measurements, and 2 in collection events that the copy selects. ${DELETE_NOT_RUN}`,
       meta: {
         sourceCollection: 'events',
-        countsBeforeCopy: { target: 3, selected: 2 },
-        operationsNotRun: [deletion.id],
+        countsBeforeCopy: { inTarget: 3, selected: 2 },
+        sourceRemovalsNotRun: [deletion.id],
       },
     },
     {
@@ -96,8 +96,8 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
       why: `${ADDS_AGAIN} ${KEEPS_RUNNING} Just before the copy started, the runner counted 1 document in collection measurements, and 6 in collection events that the copy selects. Operations ${deletion.id} and ${sampleDeletion.id}, which delete the copied documents from collection events, have not run.`,
       meta: {
         sourceCollection: 'events',
-        countsBeforeCopy: { target: 1, selected: 6 },
-        operationsNotRun: [deletion.id, sampleDeletion.id],
+        countsBeforeCopy: { inTarget: 1, selected: 6 },
+        sourceRemovalsNotRun: [deletion.id, sampleDeletion.id],
       },
     },
     {
@@ -107,19 +107,19 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
       why: `${ADDS_AGAIN} ${KEEPS_RUNNING} Just before the copy started, the runner counted 0 documents in collection measurements, and 4 in collection readings that the copy selects. Operation ${drop.id}, which drops collection readings, has not run.`,
       meta: {
         sourceCollection: 'readings',
-        countsBeforeCopy: { target: 0, selected: 4 },
-        operationsNotRun: [drop.id],
+        countsBeforeCopy: { inTarget: 0, selected: 4 },
+        sourceRemovalsNotRun: [drop.id],
       },
     },
     {
       move: 'whose source held nothing to copy',
       operations: [unionCopy, deletion],
       counted: [3, 0],
-      why: `If the copy finished, or still finishes, the next run adds each document that the copy took from collection events to collection measurements a second time. ${KEEPS_RUNNING} Just before the copy started, the runner counted 3 documents in collection measurements, and 0 in collection events that the copy selects. ${DELETE_NOT_RUN}`,
+      why: `If documents were written to collection events after the runner counted, the copy can have taken them, and the next run then adds them to collection measurements a second time. ${KEEPS_RUNNING} Just before the copy started, the runner counted 3 documents in collection measurements, and 0 in collection events that the copy selects. ${DELETE_NOT_RUN}`,
       meta: {
         sourceCollection: 'events',
-        countsBeforeCopy: { target: 3, selected: 0 },
-        operationsNotRun: [deletion.id],
+        countsBeforeCopy: { inTarget: 3, selected: 0 },
+        sourceRemovalsNotRun: [deletion.id],
       },
     },
   ])('reports what it knows of a move $move', async ({ operations, counted, why, meta }) => {
@@ -137,7 +137,6 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
         operationId: copy?.id,
         stage: '$out',
         targetCollection: 'measurements',
-        finishedOnPrimary: false,
         databaseUnchanged: false,
         ...meta,
       },
@@ -181,7 +180,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
     const { code, why, meta } = failureFields(result.assertNotOk());
     expect({ code, why, counts: meta['countsBeforeCopy'] }).toEqual({
       code: 'MIGRATION.COPY_OUTCOME_UNKNOWN',
-      why: `${ADDS_AGAIN} ${KEEPS_RUNNING} The runner has no count from before the copy that shows whether it finished. ${DELETE_NOT_RUN} ${REFERENCE}`,
+      why: `${ADDS_AGAIN} ${KEEPS_RUNNING} The runner has no exact counts from before the copy, so counting now cannot show whether it finished. ${DELETE_NOT_RUN} ${REFERENCE}`,
       counts: undefined,
     });
   });
@@ -216,7 +215,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
       const result = await execute(harness, [unionCopy, deletion]);
 
       expect(failureFields(result.assertNotOk()).meta).toMatchObject({
-        countsBeforeCopy: { target: 3, selected: 2 },
+        countsBeforeCopy: { inTarget: 3, selected: 2 },
       });
     },
   );
@@ -322,7 +321,6 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
         stage,
         ...(source === undefined ? {} : { sourceCollection: source }),
         targetCollection: into,
-        finishedOnPrimary: false,
         databaseUnchanged: false,
       },
     });
@@ -365,8 +363,9 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
     {
       when: 'after the copy',
       passes: 3,
-      message: 'failed after its copy finished',
-      why: "The copy has written into collection members, and the next run can write the documents a second time, unless the operation's check shows that it ran. The operations that ran before the failure stay applied.",
+      message:
+        'failed after its copy finished, and another run can write the documents a second time',
+      why: "The copy into collection members finished. The next run can write the documents a second time, unless the operation's check shows that it ran. The operations that ran before the failure stay applied.",
       databaseUnchanged: false,
     },
   ])(
@@ -395,8 +394,8 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.COPY_OUTCOME_UNKNOWN',
-      message: `Operation ${unionCopy.id} finished its copy, which the next run can repeat, but MongoDB could not confirm that it was replicated: ${NOT_REPLICATED.message}`,
-      why: `The copy finished on the primary, and a failover can still undo it. If it stays, the next run adds the same documents to collection measurements a second time. Just before the copy started, the runner counted 3 documents in collection measurements, and 2 in collection events that the copy selects. ${DELETE_NOT_RUN} ${REFERENCE}`,
+      message: `Operation ${unionCopy.id} finished its copy, but MongoDB could not confirm that it was replicated, and another run can write the documents a second time: ${NOT_REPLICATED.message}`,
+      why: `The copy finished on the primary. Unless a failover undoes it, the next run adds the same documents to collection measurements a second time. Just before the copy started, the runner counted 3 documents in collection measurements, and 2 in collection events that the copy selects. ${DELETE_NOT_RUN} ${REFERENCE}`,
       meta: { finishedOnPrimary: true, databaseUnchanged: false },
     });
   });
@@ -417,7 +416,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
     ).rejects.toMatchObject({
       code: 'DRIVER.CONNECTION_FAILED',
       message: 'The connection was lost',
-      why: `The server closed it. Operation ${checkedCopy.id} writes into collection members with an aggregate that ends in $merge. If the copy finished, or still finishes, the next run can write the documents a second time. ${KEEPS_RUNNING} What comes before the next run is in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN.`,
+      why: `The server closed it. Operation ${checkedCopy.id} was interrupted, and its copy may have finished or may still be running. Operation ${checkedCopy.id} writes into collection members with an aggregate that ends in $merge. If the copy finished, or still finishes, the next run can write the documents a second time. ${KEEPS_RUNNING} The steps that come before the next run are in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN.`,
     });
   });
 
@@ -436,7 +435,9 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
     const sentences = String(why).split(/(?<=[.:]) /);
     expect(sentences.length).toBeGreaterThan(3);
     expect(
-      sentences.filter((sentence) => !/^(If|MongoDB|Just|Operations?|The|What) /.test(sentence)),
+      sentences.filter(
+        (sentence) => !/^(If|MongoDB|Just|Unless|Operations?|The|What) /.test(sentence),
+      ),
     ).toEqual([]);
     expect(why).not.toMatch(/\b(you|your|must|should|first|wait|again|mongosh)\b/i);
   });

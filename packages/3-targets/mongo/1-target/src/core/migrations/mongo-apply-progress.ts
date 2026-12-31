@@ -14,12 +14,12 @@ export interface CopyCounts {
 /** An aggregate ending in `$out` or `$merge` that the runner sent. */
 export interface SentCopy {
   readonly stage: '$out' | '$merge';
-  /** The collection it runs on: for a move into a time-series collection the target, whose documents it keeps. */
-  readonly source: string;
+  /** The collection the aggregate runs on. For a move into a time-series collection this is its target, not where the moved documents come from. */
+  readonly runsOn: string;
   /** The collection it writes into, with its database when the stage names one. */
   readonly into: string;
-  /** Whether the server answered that it finished. */
-  readonly finished: boolean;
+  /** Whether the server answered that it finished; `false` while no answer has come. */
+  readonly confirmedFinished: boolean;
 }
 
 /**
@@ -31,7 +31,8 @@ export interface SentCopy {
  * the counts read before the next operation, when it is a copy they are read for. It is
  * `undefined` for that copy when they cannot show whether it finished: a read failed, a count is
  * not exact, or the two collections have different collations. The copy runs either way.
- * `sentCopy` is the last copy that the next operation sent, and `undefined` until it sends one.
+ * `sentCopy` is the last copy that the operation after the `finished` ones sent, and `undefined`
+ * until it sends one.
  */
 export interface ApplyProgress {
   operations: readonly AnyMongoMigrationOperation[];

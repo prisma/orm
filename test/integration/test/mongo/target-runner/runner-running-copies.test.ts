@@ -3,8 +3,8 @@ import { MongoCollection } from '@internal/mongo-contract';
 import { dataTransform, rawAggregate } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';
+import { runErrorReferenceQuery } from './error-reference-query';
 import { outInterruptingClient } from './out-interruption-proxy';
-import { runReferenceQuery } from './reference-query';
 import { contract, useStatementsDatabase } from './runner-statements-fixtures';
 
 const DATABASE = 'runner_running_copies_test';
@@ -62,7 +62,7 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
           .finally(() => proxy.close());
         failure = result.ok ? undefined : result.failure;
         const listed = async () =>
-          (await runReferenceQuery(live.db(), other)).map(({ op, ns }) => ({ op, ns }));
+          (await runErrorReferenceQuery(live.db(), other)).map(({ op, ns }) => ({ op, ns }));
         await vi.waitFor(async () => {
           expect(await listed(), `The query did not list the update of ${heldWrite.ns}`).toEqual([
             heldWrite,
@@ -81,7 +81,7 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
       await vi.waitFor(async () => {
         expect({
           copied: await target.countDocuments({ copied: true }),
-          listed: await runReferenceQuery(live.db(), other),
+          listed: await runErrorReferenceQuery(live.db(), other),
         }).toEqual({ copied: documents.length, listed: [] });
       }, timeouts.databaseOperation);
     },

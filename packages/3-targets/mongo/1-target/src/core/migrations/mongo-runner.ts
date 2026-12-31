@@ -123,8 +123,8 @@ import {
 } from './mongo-apply-progress';
 import {
   type InterruptedCopy,
-  type InterruptedCopyFacts,
-  interruptedCopyFacts,
+  type InterruptedCopyReport,
+  interruptedCopyReport,
 } from './mongo-interrupted-copies';
 import { deserializeMongoOps } from './mongo-ops-serializer';
 import {
@@ -378,48 +378,46 @@ function prismaContractSpaceThrownFailure(
 }
 
 /**
- * The copy of `operation` that the runner sent, for an error thrown while the operation ran.
- * `undefined` when it sent none, and for the move the planner prints into a collection that is not
- * time-series, which a re-run can repeat safely: its `$merge` matches each document by `_id`.
+ * The copy that `operation` had sent when it threw. `undefined` when it had sent none, and when
+ * repeating the copy is safe: see {@link copyTargetOfTransform}.
  */
-function copySentBy(
+function unrepeatableCopySentBy(
   operation: AnyMongoMigrationOperation,
   { inFlight, sentCopy }: Readonly<ApplyProgress>,
 ): SentCopy | undefined {
   return inFlight && copyTargetOfTransform(operation) !== undefined ? sentCopy : undefined;
 }
 
-/** The failure for a copy whose outcome the runner did not learn, with what `facts` say about it. */
 function copyOutcomeUnknownFailure(
   error: unknown,
-  { state, why, meta }: InterruptedCopyFacts,
+  { summary, why, meta }: InterruptedCopyReport,
 ): MongoMigrationRunnerFailure {
   return migrationRunnerFailure(
     'MIGRATION.COPY_OUTCOME_UNKNOWN',
-    `${state}: ${error instanceof Error ? error.message : String(error)}`,
+    `${summary}: ${error instanceof Error ? error.message : String(error)}`,
     { why, meta, cause: error },
   );
 }
 
 /**
- * The failure for an error thrown while a data transform that copies with `$out` or `$merge` ran,
- * but not while its copy did: a check before or after it threw, or a later command.
+ * The failure when a data transform with an `$out` or `$merge` copy threw before it sent the copy,
+ * or after the copy finished, as in one of its checks.
  */
-function failureBesideCopy(
+function failureBeforeOrAfterCopy(
   operation: AnyMongoMigrationOperation,
   error: unknown,
-  sent: SentCopy | undefined,
-  skippedByCheck: boolean,
+  sentCopy: SentCopy | undefined,
+  nextRunChecks: boolean,
 ): MongoMigrationRunnerFailure {
-  const unless = skippedByCheck ? ", unless the operation's check shows that it ran" : '';
+  const unless = nextRunChecks ? ", unless the operation's check shows that it ran" : '';
   return migrationRunnerFailure(
     'MIGRATION.EXECUTION_FAILED',
-    `Operation ${operation.id} failed ${sent === undefined ? 'before its copy started' : 'after its copy finished'}: ${error instanceof Error ? error.message : String(error)}`,
+    `Operation ${operation.id} failed ${sentCopy === undefined ? 'before its copy started' : 'after its copy finished, and another run can write the documents a second time'}: ${error instanceof Error ? error.message : String(error)}`,
     {
       why:
-        sent === undefined
+        sentCopy === undefined
           ? 'The copy has written nothing.'
-          : `The copy has written into collection ${sent.into}, and the next run can write the documents a second time${unless}.`,
+          : `The copy into collection ${sentCopy.into} finished. The next run can write the documents a second time${unless}.`,
       meta: { operationId: operation.id },
       cause: error,
     },
@@ -1708,34 +1706,34 @@ function copyTargetOf(plan: MongoQueryPlan): CopyTarget | undefined {
   return undefined;
 }
 
-/** The copy that sending `plan` starts, if it is one. */
-function sentCopyOf(plan: MongoQueryPlan): SentCopy | undefined {
+/** What to record when `plan` is sent; `undefined` when it has no `$out` or `$merge`. */
+function copyStartedBy(plan: MongoQueryPlan): SentCopy | undefined {
   const target = copyTargetOf(plan);
   return target === undefined
     ? undefined
     : {
         stage: target.stage,
-        source: plan.collection,
+        runsOn: plan.collection,
         into:
           target.database === undefined
             ? target.collection
             : `${target.database}.${target.collection}`,
-        finished: false,
+        confirmedFinished: false,
       };
 }
 
-/** What the runner knows about the copy `sent`, whose outcome `error` left open. */
+/** The interrupted copy of `operation`. A write-concern error on `$out` means that the primary ran the copy to its end; a `$merge` that gets one is reported with the server's answer. */
 function interruptedCopyOf(
   operation: AnyMongoMigrationOperation,
-  sent: SentCopy,
+  sentCopy: SentCopy,
   error: unknown,
   progress: Readonly<ApplyProgress>,
-  skippedByCheck: boolean,
+  nextRunChecks: boolean,
 ): InterruptedCopy {
   const copy = unionCopyOf(operation);
   return {
     operationId: operation.id,
-    sent,
+    sentCopy,
     move:
       copy === undefined
         ? undefined
@@ -1745,11 +1743,11 @@ function interruptedCopyOf(
             removals: pendingRemovals(progress, progress.finished, copy).map(({ id }) => id),
           },
     finishedOnPrimary:
-      sent.stage === '$out' &&
+      sentCopy.stage === '$out' &&
       typeof error === 'object' &&
       error !== null &&
       isWriteConcernError(error),
-    skippedByCheck,
+    nextRunChecks,
   };
 }
 
@@ -2342,26 +2340,26 @@ export class MongoMigrationRunner {
       if (stopped === undefined) throw thrown;
       const ofExtension = !prismaContractSpace && spaceOfPlan(options.plan) !== APP_SPACE_ID;
       const error = namingOperation(thrown, stopped, ofExtension);
-      const sent = copySentBy(stopped, progress);
-      const skippedByCheck = runSkips(options.executionChecks) && hasCheck(stopped);
+      const sentCopy = unrepeatableCopySentBy(stopped, progress);
+      const nextRunChecks = runSkips(options.executionChecks) && hasCheck(stopped);
       if (prismaContractSpace && !isStructuredError(error)) {
         const removedDuringRun =
           releaseCandidateAtStart === true &&
           (await this.releaseCandidateCollectionExists()) === false;
         result = notOk(prismaContractSpaceThrownFailure(stopped, error, removedDuringRun));
-      } else if (sent?.finished === false) {
-        const facts = interruptedCopyFacts(
-          interruptedCopyOf(stopped, sent, error, progress, skippedByCheck),
+      } else if (sentCopy?.confirmedFinished === false) {
+        const report = interruptedCopyReport(
+          interruptedCopyOf(stopped, sentCopy, error, progress, nextRunChecks),
         );
         if (isStructuredError(error)) {
-          const why = withSentence(error.why, facts.why);
+          const why = withSentence(error.why, `${report.summary}. ${report.why}`);
           throw rewritten(error, { why: text === undefined ? why : withSentence(why, text) });
         }
-        result = notOk(copyOutcomeUnknownFailure(error, facts));
+        result = notOk(copyOutcomeUnknownFailure(error, report));
       } else if (text === undefined) {
         if (!inFlight || isStructuredError(error) || copyTargetOfTransform(stopped) === undefined)
           throw error;
-        result = notOk(failureBesideCopy(stopped, error, sent, skippedByCheck));
+        result = notOk(failureBeforeOrAfterCopy(stopped, error, sentCopy, nextRunChecks));
       } else if (isStructuredError(error)) {
         throw rewritten(error, { why: withSentence(error.why, text) });
       } else {
@@ -2874,7 +2872,7 @@ export class MongoMigrationRunner {
 
     for (const plan of op.run) {
       const wireCommand = await adapter.lower(plan, {});
-      const copy = sentCopyOf(plan);
+      const copy = copyStartedBy(plan);
       progress.inFlightMayHaveWritten = true;
       if (copy !== undefined) progress.sentCopy = copy;
       try {
@@ -2885,7 +2883,7 @@ export class MongoMigrationRunner {
           else reportedChange = true;
         }
         if (reportedChange || !reportedNoChange) wrote();
-        if (copy !== undefined) progress.sentCopy = { ...copy, finished: true };
+        if (copy !== undefined) progress.sentCopy = { ...copy, confirmedFinished: true };
       } catch (error) {
         if (position.prismaContractSpace) throw error;
         const refusal = bypassValidationRefusal(op, plan, error, before);

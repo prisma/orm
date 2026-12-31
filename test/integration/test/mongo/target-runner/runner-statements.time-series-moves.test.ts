@@ -6,8 +6,8 @@ import { MongoMigrationPlanner } from '@internal/target-mongo/control';
 import { dataTransform, deleteDocuments, rawAggregate } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
+import { runErrorReferenceQuery } from './error-reference-query';
 import { outInterruptingClient } from './out-interruption-proxy';
-import { runReferenceQuery } from './reference-query';
 import { contract, NS, useStatementsDatabase } from './runner-statements-fixtures';
 
 const live = useStatementsDatabase('runner_statements_time_series_moves_test');
@@ -53,9 +53,9 @@ const UNSURE = (source: string) =>
 const WRITES_STOPPED =
   'Writes to collections measurements and events must still be stopped: that delete also removes any document written to collection events since the copy, which the copy did not take.';
 const STOPPED = `${WRITES_STOPPED} ${UNSURE('events')}`;
-/** What the failure says of a copy that lost its connection, after the counts before it. */
+/** The why of a copy whose connection dropped; `target` and `selected` are what the runner counted before it. */
 const UNKNOWN = (target: string, selected: number) =>
-  `If the copy finished, or still finishes, the next run adds the same documents to collection measurements a second time. MongoDB can keep running a copy after the connection that sent it drops. Just before the copy started, the runner counted ${target} in collection measurements, and ${selected} in collection events that the copy selects. Operation ${deletion.id}, which deletes the copied documents from collection events, has not run. What comes before the next run is in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN.`;
+  `If the copy finished, or still finishes, the next run adds the same documents to collection measurements a second time. MongoDB can keep running a copy after the connection that sent it drops. Just before the copy started, the runner counted ${target} in collection measurements, and ${selected} in collection events that the copy selects. Operation ${deletion.id}, which deletes the copied documents from collection events, has not run. The steps that come before the next run are in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN.`;
 const failing = dataTransform('an operation that fails', {
   run: () => rawAggregate('events', [{ $nonsenseStage: 1 }]),
 });
@@ -368,7 +368,7 @@ describe('MongoMigrationPlanner and runner - a move into a time-series collectio
         .command({ killOp: 1, op: Reflect.get(Object(op), 'opid') });
     }
   };
-  const runningCopies = () => runReferenceQuery(live.db());
+  const runningCopies = () => runErrorReferenceQuery(live.db());
 
   it(
     'says that the copy can still finish, which it does after the connection dropped, and the reference query lists it until then',

@@ -9,10 +9,10 @@ const REFERENCE = fileURLToPath(
 
 /**
  * Runs the `mongosh` command that lists a running copy, as the error reference gives it under
- * MIGRATION.COPY_OUTCOME_UNKNOWN, against `db`. With `otherDatabase`, as the entry says for a copy
- * that writes into another database.
+ * MIGRATION.COPY_OUTCOME_UNKNOWN, against `db`. With `otherDatabase`, the query also
+ * searches that database, as the entry says for a copy that writes into another one.
  */
-export async function runReferenceQuery(db: Db, otherDatabase?: string): Promise<Document[]> {
+export async function runErrorReferenceQuery(db: Db, otherDatabase?: string): Promise<Document[]> {
   const [, entry] =
     readFileSync(REFERENCE, 'utf8').split('### MIGRATION.COPY_OUTCOME_UNKNOWN\n') ?? [];
   const command = entry?.match(/```js\n(db\..*)\n```/)?.[1];
