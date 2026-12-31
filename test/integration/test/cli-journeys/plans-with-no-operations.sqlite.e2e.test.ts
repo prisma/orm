@@ -137,7 +137,7 @@ withTempDir(({ createTempDir }) => {
         const update = await runDbUpdate(ctx);
         expect(update.exitCode, `N2.04: db update: ${update.stderr}`).toBe(0);
         expect(`${update.stdout}${update.stderr}`, 'N2.04: names the changed value set').toContain(
-          'The storage the contract describes changed. Prisma compared the schema, not the stored data, and planned no operation for it, so none ran and the database was signed with the new contract. What changed: value set "Role".',
+          'The storage the contract describes changed, but the database needs no operation for it, so none ran and the database was signed with the new contract. What changed: value set "Role".',
         );
         expect(signatureHash(ctx.dbPath), 'N2.04: the signature').toBe(
           readEmittedContractStorageHash(ctx),

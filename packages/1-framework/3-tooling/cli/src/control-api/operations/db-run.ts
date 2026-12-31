@@ -694,7 +694,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   const nothingLeftToDo = operationsPlanned > 0 && applied.value.totalOpsExecuted === 0;
   const whyNoneRan = nothingLeftToDo
     ? `The ${operationsPlanned} planned operation(s) had nothing left to do`
-    : 'The storage the contract describes changed. Prisma compared the schema, not the stored data, and planned no operation for it';
+    : 'The storage the contract describes changed, but the database needs no operation for it';
   const runSummary = signedWithoutOperations
     ? `${whyNoneRan}, so none ran and the database was signed with the new contract. ${whatChangedSentence(fromContract, contract)}`
     : nothingLeftToDo
