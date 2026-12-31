@@ -83,6 +83,67 @@ describe('LibSQL error handling', () => {
     })
   })
 
+  test.each([
+    ['a missing table', 'SQLITE_ERROR: no such table: main.Nope', { kind: 'TableDoesNotExist', table: 'main.Nope' }],
+    [
+      'a missing column',
+      'SQLITE_ERROR: no such column: main.User.nope',
+      { kind: 'ColumnNotFound', column: 'main.User.nope' },
+    ],
+    [
+      'a missing table whose name looks like an offset',
+      'SQLITE_ERROR: no such table: main.t (at offset 3)',
+      { kind: 'TableDoesNotExist', table: 'main.t (at offset 3)' },
+    ],
+    [
+      'a missing table whose name contains a colon',
+      'SQLITE_ERROR: no such table: main.a: b',
+      { kind: 'TableDoesNotExist', table: 'main.a: b' },
+    ],
+    [
+      'a missing column whose name contains a colon',
+      'SQLITE_ERROR: no such column: a: b',
+      { kind: 'ColumnNotFound', column: 'a: b' },
+    ],
+    [
+      'a missing table whose name repeats the message',
+      'SQLITE_ERROR: no such table: main.a no such table: b',
+      { kind: 'TableDoesNotExist', table: 'main.a no such table: b' },
+    ],
+    [
+      'a missing column whose name repeats the message',
+      'SQLITE_ERROR: no such column: a no such column: b',
+      { kind: 'ColumnNotFound', column: 'a no such column: b' },
+    ],
+  ])('local error for %s is mapped', (_name, message, expected) => {
+    expect(convertDriverError({ code: 'SQLITE_ERROR', message, rawCode: 1 })).toEqual({
+      ...expected,
+      originalCode: '1',
+      originalMessage: message,
+    })
+  })
+
+  test.each([
+    [
+      'a missing table',
+      'SQLITE_UNKNOWN',
+      'SQLITE_UNKNOWN: SQLite error: no such table: main.Nope',
+      { kind: 'TableDoesNotExist', table: 'main.Nope' },
+    ],
+    [
+      'a missing column',
+      'SQL_INPUT_ERROR',
+      'SQL_INPUT_ERROR: SQL input error: no such column: main.User.nope (at offset 7)',
+      { kind: 'ColumnNotFound', column: 'main.User.nope' },
+    ],
+  ])('remote error for %s is mapped', (_name, code, message, expected) => {
+    expect(convertDriverError({ code, message })).toEqual({
+      ...expected,
+      originalCode: undefined,
+      originalMessage: message,
+    })
+  })
+
   test('unique constraint violation reports the fields and the table', () => {
     const dbError = convertDriverError({
       code: 'SQLITE_CONSTRAINT_UNIQUE',
