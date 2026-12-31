@@ -19,6 +19,7 @@ The settings `dataLoss` and `accessWidening`, in every contract space, on every 
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [The commands for migrations](../../../design/subjects/migrations/commands.md)
 * [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)
+* [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)
 * [Planning a migration](../../../design/subjects/migrations/planning.md)
 * [The change policy and the data protection policy](../../../design/subjects/migrations/policies.md)
 * [ADR 307: No recovery resets or drops a database](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)

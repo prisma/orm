@@ -99,7 +99,7 @@ Each part of Prisma ORM uses the level that it knows.[^POS-83720] The contract i
 - The framework's interface gets a field that only one target needs, so that code can be shared. The framework has then learned about a target. The interface is kept small for this reason.[^POS-61820]
 - A family's level adds nothing. It is then left out.[^POS-44180]
 
-[^POS-61820]: **POS-61820.** The framework's interface for data to which targets add kinds must have no field that only one target needs. *Scope:* Migration operations and the contract in memory, because the framework would otherwise have learned about a target. *Explained in:* [Principles](../../principles.md#the-framework-defines-interfaces-and-each-databases-code-implements-them)
+[^POS-61820]: **POS-61820.** The framework's interface for data to which targets add kinds must have no field that only one target needs. *Scope:* Migration operations and the contract in memory, because the framework would otherwise have learned about a target. *Explained in:* [Principles](../../principles.md#the-framework-defines-interfaces-and-each-databases-code-implements-them), [The planner and the runner](../migrations/planner-and-runner.md#you-can-add-support-for-another-database-without-changing-the-framework)
 [^POS-44180]: **POS-44180.** If a family has nothing to add to data that framework, family and target define together, its level must be left out. *Scope:* Migration operations and the contract in memory.
 
 A kind may exist on one target only. It still satisfies the framework's interface, so nothing has to treat it as a special case.[^POS-86193]

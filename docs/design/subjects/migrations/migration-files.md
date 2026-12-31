@@ -57,7 +57,7 @@ If `db migrate` ran `migration.ts`, `ops.json` would be a mere copy of the last 
 
 `migration plan` writes `migration.ts` and `ops.json` together, from one plan, so they agree from the start.[^POS-83248] `migration.ts` has the same form for every database, a class with a list of operations.[^POS-47372]
 
-[^POS-83248]: **POS-83248.** The operations and the `migration.ts` that `migration plan` writes must come from one and the same plan. *Scope:* Every target.
+[^POS-83248]: **POS-83248.** The operations and the `migration.ts` that `migration plan` writes must come from one and the same plan. *Scope:* Every target. *Explained in:* [The planner and the runner](planner-and-runner.md#the-planner-never-guesses-what-the-author-meant)
 [^POS-47372]: **POS-47372.** `migration.ts` must have the same form for every database: a class whose operations are written in TypeScript. *Scope:* Every migration that a command writes, on every target. *Explained in:* [Migrations](../migrations.md#migration-plan-compares-two-contracts-and-writes-the-migration), [Planning a migration](planning.md#--convert-and---backfill-leave-a-place-for-your-own-code)
 
 `ops.json` can be an empty list. If two contracts differ, but nothing has to be done in the database, `migration plan` writes a migration without operations. It says so, because you would expect that something happens. (If there is no earlier contract either, it refuses, because there is nothing to create.[^POS-20981]) A migration that still has a [placeholder](planning.md#--convert-and---backfill-leave-a-place-for-your-own-code) has an empty list, too, but that one isn't finished.[^POS-48458]

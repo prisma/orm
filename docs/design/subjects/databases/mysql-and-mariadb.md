@@ -12,7 +12,7 @@ x-belongs-to: /design/subjects/databases.md
 
 MySQL and MariaDB each have a *target* of their own, which is the support for one database, and both belong to the SQL family. MariaDB descends from MySQL, and its target reuses MySQL's, and replaces only what differs.[^POS-64716] This page says why MariaDB has a target of its own all the same, and then what it replaces ([ADR 325](../../../architecture%20docs/adrs/ADR%20325%20-%20MariaDB%20is%20its%20own%20target%20that%20extends%20the%20MySQL%20target.md)). If you use one of the two, [the last section](#neither-rolls-back-a-schema-change-and-an-upsert-matches-any-unique-key) has what to know about both.
 
-[^POS-64716]: **POS-64716.** A target may use another target of its family, and then must not copy its code, but replace only what differs. *Scope:* Every target, such as that of MariaDB, which uses MySQL's. A correction of the one then reaches the other. *Explained in:* [Databases: The SQL databases share one family, and MongoDB has its own](../databases.md#the-sql-databases-share-one-family-and-mongodb-has-its-own), [Databases: Another database needs a new target, and sometimes a new family](../databases.md#another-database-needs-a-new-target-and-sometimes-a-new-family), [Adding a database](adding-a-database.md#your-target-extends-a-similar-one-or-brings-every-part-itself)
+[^POS-64716]: **POS-64716.** A target may use another target of its family, and then must not copy its code, but replace only what differs. *Scope:* Every target, such as that of MariaDB, which uses MySQL's. A correction of the one then reaches the other. *Explained in:* [Databases: The SQL databases share one family, and MongoDB has its own](../databases.md#the-sql-databases-share-one-family-and-mongodb-has-its-own), [Databases: Another database needs a new target, and sometimes a new family](../databases.md#another-database-needs-a-new-target-and-sometimes-a-new-family), [Adding a database](adding-a-database.md#your-target-extends-a-similar-one-or-brings-every-part-itself), [The planner and the runner](../migrations/planner-and-runner.md#you-can-add-support-for-another-database-without-changing-the-framework)
 
 ## MariaDB is a separate target, and not an option of MySQL
 
@@ -31,7 +31,7 @@ A copy of MySQL's code, or a common base for both, would have cost more:
 - **Copies would drift apart,** and each correction would have to be made twice.
 - **A common base** would be MySQL with a few methods missing. For each later change to MySQL, somebody would first have to decide whether it belongs there. As it is, MariaDB shares whatever it doesn't replace.[^POS-51856]
 
-[^POS-51856]: **POS-51856.** The MariaDB target must build on MySQL's, and not both on a common base. *Scope:* MySQL and MariaDB, because MariaDB then shares whatever it doesn't replace. *Explained in:* [Principles](../../principles.md#familiar-with-one-target-fluent-in-another-all-are-built-alike)
+[^POS-51856]: **POS-51856.** The MariaDB target must build on MySQL's, and not both on a common base. *Scope:* MySQL and MariaDB, because MariaDB then shares whatever it doesn't replace. *Explained in:* [Principles](../../principles.md#familiar-with-one-target-fluent-in-another-all-are-built-alike), [The planner and the runner](../migrations/planner-and-runner.md#you-can-add-support-for-another-database-without-changing-the-framework)
 
 ## MariaDB's target differs in statements, capabilities and how it reads schemas
 

@@ -15,6 +15,7 @@ Every target
 * [Migrations](../../../design/subjects/migrations.md)
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [The commands for migrations](../../../design/subjects/migrations/commands.md)
+* [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)
 * [Planning a migration](../../../design/subjects/migrations/planning.md)
 * [Checking a migration before the deploy](../../../design/subjects/migrations/previewing.md)
 * [Refs](../../../design/subjects/migrations/refs.md)

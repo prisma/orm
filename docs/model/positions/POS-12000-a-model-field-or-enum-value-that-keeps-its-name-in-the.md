@@ -11,5 +11,6 @@ Storage that Prisma manages, in `migration plan`, and in `db update` if the repo
 # Presented in
 
 * [Changing a database](../../design/subjects/migrations/changing-a-database.md)
+* [The planner and the runner](../../design/subjects/migrations/planner-and-runner.md)
 * [Planning a migration](../../design/subjects/migrations/planning.md)
 * [Running a migration](../../design/subjects/migrations/running.md)

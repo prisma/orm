@@ -15,6 +15,7 @@ Every migration on every target. An operation whose postchecks all pass beforeha
 * [Migrations](../../../design/subjects/migrations.md)
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)
+* [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)
 * [ADR 364: Prisma ORM does not use a shadow database](../../../architecture%20docs/adrs/ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)

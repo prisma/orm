@@ -10,3 +10,4 @@ Every target
 # Presented in
 
 * [The files of a migration](../../design/subjects/migrations/migration-files.md)
+* [The planner and the runner](../../design/subjects/migrations/planner-and-runner.md)

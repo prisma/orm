@@ -9,4 +9,5 @@ Every target, for example a new model, an optional field, an index, another defa
 
 # Presented in
 
+* [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)
 * [Planning a migration](../../../design/subjects/migrations/planning.md)

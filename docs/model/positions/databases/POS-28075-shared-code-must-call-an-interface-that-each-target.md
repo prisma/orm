@@ -12,3 +12,4 @@ The framework and the families. Asking the adapter for the name of its database,
 
 * [Principles](../../../design/principles.md)
 * [Databases](../../../design/subjects/databases.md)
+* [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)

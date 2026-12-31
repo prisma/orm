@@ -71,6 +71,7 @@
 * [TRM-622491: Owner](TRM-622491-owner.md) - The owner of a model is the model inside whose records it is stored; `owner` in the contract names it.
 * [TRM-834483: Plan](TRM-834483-plan.md) - A plan is what Prisma ORM writes down before it runs a query or changes the schema: the one statement of a query, or the operations that change a database.
 * [TRM-634160: Plane](TRM-634160-plane.md) - A plane is one of the three parts into which code is divided by when it runs: the control plane, the execution plane and the shared plane.
+* [TRM-160485: Planner](TRM-160485-planner.md) - The planner is the part of a target that works out which operations are necessary to change a database.
 * [TRM-633409: Platform package](TRM-633409-platform-package.md) - A platform package is one of the packages on which authors of extensions build: the framework, the toolchain, the families and the targets.
 * [TRM-394053: Prisma contract space](TRM-394053-prisma-contract-space.md) - The Prisma contract space is the contract space, named `_prisma`, for the tables that Prisma ORM keeps for itself in a database.
 * [TRM-766675: Profile hash](TRM-766675-profile-hash.md) - The profile hash is the hash of the sorted list of the capabilities that a contract requires.
@@ -82,6 +83,7 @@
 * [TRM-580219: Relation](TRM-580219-relation.md) - A relation is a connection between two models in the contract.
 * [TRM-209532: Release number](TRM-209532-release-number.md) - The release number is the first two parts of a version, such as `8.3`, which every package of one release shares.
 * [TRM-934089: Root version](TRM-934089-root-version.md) - The root version is the `version` in the `package.json` at the root of the repository: it names the release to which a commit belongs, and decides what the publish workflow publishes.
+* [TRM-923996: Runner](TRM-923996-runner.md) - The runner is the part of a target that carries out the operations of a migration or an update in the database.
 * [TRM-775336: Runtime types](TRM-775336-runtime-types.md) - The runtime types are the four types of the SQL family for something that runs statements: `Runtime`, `ClientRuntime`, and two that are called `RuntimeQueryable`.
 * [TRM-425421: Schema](TRM-425421-schema.md) - The schema is the structure that a database actually has: its tables, columns, indexes and constraints, or its collections and indexes.
 * [TRM-676094: Serverless client](TRM-676094-serverless-client.md) - The serverless client is the client that `postgresServerless()` creates, for platforms on which each request opens a database connection of its own.

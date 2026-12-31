@@ -12,4 +12,5 @@ description: "The contract space of an extension must be changed only by the mig
 * [Migrations](../../../design/subjects/migrations.md)
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)
+* [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

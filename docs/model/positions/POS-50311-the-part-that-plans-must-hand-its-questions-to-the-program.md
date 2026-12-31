@@ -6,3 +6,7 @@ description: "The part that plans must hand its questions to the program that ca
 # Scope
 
 `migration plan` and `db update`, also through the control API
+
+# Presented in
+
+* [The planner and the runner](../../design/subjects/migrations/planner-and-runner.md)

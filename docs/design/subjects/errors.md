@@ -14,7 +14,7 @@ An error of Prisma ORM says what went wrong and, if it can, why and what you can
 
 The first exception is an error that reports a bug in Prisma ORM. The other two come from a query of your application that fails in the database. On a SQL database, most of these errors have a form of their own, which is the same for all SQL databases. On MongoDB, your application can get the error of MongoDB's own library.[^POS-97775][^POS-63001]
 
-[^POS-97775]: **POS-97775.** Every error is meant to tell its reader why something went wrong, and what to do next. *Scope:* Every error with a code of Prisma ORM. If the reader can do nothing, it suggests no next step.
+[^POS-97775]: **POS-97775.** Every error is meant to tell its reader why something went wrong, and what to do next. *Scope:* Every error with a code of Prisma ORM. If the reader can do nothing, it suggests no next step. *Explained in:* [The planner and the runner](migrations/planner-and-runner.md#after-a-failed-run-the-command-line-says-what-to-do-next)
 [^POS-63001]: **POS-63001.** An error must have a text for people, and its facts as data for programs. *Scope:* Every error with a code of Prisma ORM.
 
 The examples come from a small application with a PostgreSQL database. A web page shows the users of one country, which is a part of the URL, as in `/users?country=DE`. The application has this model:

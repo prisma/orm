@@ -10,5 +10,6 @@ Every target, for example if two names are swapped, two enum values would merge,
 
 # Presented in
 
+* [The planner and the runner](../../design/subjects/migrations/planner-and-runner.md)
 * [Planning a migration](../../design/subjects/migrations/planning.md)
 * [Running a migration](../../design/subjects/migrations/running.md)

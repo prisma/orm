@@ -11,3 +11,4 @@ Programs in TypeScript, such as a build tool or a script in a pipeline
 
 * [Glossary](../../../design/glossary.md)
 * [Command line](../../../design/subjects/command-line.md)
+* [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)

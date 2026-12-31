@@ -9,4 +9,5 @@ Successful runs outside CI, without `--db`, `--advance-ref` and `--no-advance-re
 
 # Presented in
 
+* [The planner and the runner](../../design/subjects/migrations/planner-and-runner.md)
 * [Refs](../../design/subjects/migrations/refs.md)
