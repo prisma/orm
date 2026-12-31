@@ -176,6 +176,29 @@ describe('queryStatement', () => {
   });
 });
 
+describe('steps that give something else than a result, in a loop', () => {
+  it.each([
+    ['nothing', () => undefined],
+    ['a promise of nothing', async () => undefined],
+  ])('end the statement as failed, once: %s', async (_what, next) => {
+    const ended: string[] = [];
+    const result = queryStatement<MockExec, ParamRefMutator, ActivityContext, Row>({
+      begin: () => ({
+        middleware: [],
+        plan: exec,
+        context: contextFields(),
+        parent: undefined,
+      }),
+      open: async () => ({ next, close: async () => {} }) as never,
+      ended: (outcome) => ended.push(outcome),
+      closed: () => ended.push('closed'),
+    });
+
+    await expect(collect(result)).rejects.toThrow(TypeError);
+    expect(ended).toEqual(['failed', 'closed']);
+  });
+});
+
 describe('a loop over a result made from others', () => {
   /** Counts the turns of the microtask queue until `next()` settles, for a row that is already there. */
   async function turnsPerRow(rows: AsyncIterableResult<number>): Promise<number> {
