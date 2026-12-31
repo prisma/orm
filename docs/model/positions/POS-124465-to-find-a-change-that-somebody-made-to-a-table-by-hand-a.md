@@ -11,3 +11,4 @@ Every target. The client compares only the contract signature, which such a chan
 
 * [Principles](../../design/principles.md)
 * [Migrations](../../design/subjects/migrations.md)
+* [Verifying and signing a database](../../design/subjects/migrations/verifying.md)

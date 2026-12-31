@@ -13,3 +13,4 @@ Projects on PostgreSQL, for the transition only. On MongoDB, the same applies to
 * [Purpose](../../../design/purpose.md)
 * [Glossary](../../../design/glossary.md)
 * [Emitting the contract](../../../design/subjects/data-contract/emitting.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

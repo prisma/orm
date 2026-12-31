@@ -12,3 +12,4 @@ The application's contract space, on every target, also in a dry run. This happe
 
 * [Migrations](../../../design/subjects/migrations.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

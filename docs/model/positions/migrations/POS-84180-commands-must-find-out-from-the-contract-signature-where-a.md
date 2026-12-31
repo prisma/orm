@@ -14,3 +14,4 @@ Finding a path and running migrations, on every target. The ledger may explain a
 * [Migrations](../../../design/subjects/migrations.md)
 * [The files of a migration](../../../design/subjects/migrations/migration-files.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

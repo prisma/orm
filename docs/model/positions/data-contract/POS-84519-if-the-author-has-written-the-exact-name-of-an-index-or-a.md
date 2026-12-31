@@ -11,3 +11,4 @@ Indexes and check constraints on SQL databases, such as an index that exists alr
 
 * [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

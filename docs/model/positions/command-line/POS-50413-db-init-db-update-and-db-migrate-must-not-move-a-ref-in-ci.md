@@ -10,3 +10,4 @@ Runs whose connection comes from `prisma.config.ts`, without `--advance-ref` and
 # Presented in
 
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

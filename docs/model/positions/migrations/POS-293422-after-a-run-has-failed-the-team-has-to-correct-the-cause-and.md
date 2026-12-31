@@ -12,3 +12,4 @@ x-follows-from: [POS-48552, POS-49675, POS-72669, POS-313866, POS-535302]
 
 * [Migrations](../../../design/subjects/migrations.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

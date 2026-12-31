@@ -13,3 +13,4 @@ x-serves: [PRI-272052]
 * [Glossary](../../../design/glossary.md)
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

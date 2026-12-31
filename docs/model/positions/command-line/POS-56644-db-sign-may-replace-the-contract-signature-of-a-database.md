@@ -10,3 +10,4 @@ description: "`db sign` may replace the contract signature of a database without
 # Presented in
 
 * [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

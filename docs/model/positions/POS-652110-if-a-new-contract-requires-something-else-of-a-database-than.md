@@ -11,3 +11,4 @@ Every change of the section `storage` or of the list of required capabilities. A
 # Presented in
 
 * [Data contract](../../design/subjects/data-contract.md)
+* [Verifying and signing a database](../../design/subjects/migrations/verifying.md)

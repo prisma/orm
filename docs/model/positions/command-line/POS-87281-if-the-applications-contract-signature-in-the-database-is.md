@@ -11,3 +11,4 @@ description: "If the application's contract signature in the database is missing
 
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
 * [Migrations](../../../design/subjects/migrations.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

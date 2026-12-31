@@ -15,3 +15,4 @@ x-serves: [PRI-272052]
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

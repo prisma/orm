@@ -15,4 +15,5 @@ Queries in the ORM client and the query builder on SQL databases. In raw SQL, a 
 * [Errors](../../../design/subjects/errors.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)
 * [Queries](../../../design/subjects/queries.md)

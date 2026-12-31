@@ -113,7 +113,7 @@ A question about consent has to meet three conditions:
 
 **`db sign` replaces the signature of a database without asking.** This exception is on purpose.[^POS-56644] It has checked before that the schema satisfies the contract, so the new signature can only say what is true of the database, and the report names the old one.
 
-[^POS-56644]: **POS-56644.** `db sign` may replace the contract signature of a database without asking, and its report must name the old one. *Scope:* `db sign`, because it has checked before that the schema satisfies the contract. If the change policy of the database permits only migrations, it refuses unless `--force` is passed. This is an exception to the rule that something is replaced only with the user's consent.
+[^POS-56644]: **POS-56644.** `db sign` may replace the contract signature of a database without asking, and its report must name the old one. *Scope:* `db sign`, because it has checked before that the schema satisfies the contract. If the change policy of the database permits only migrations, it refuses unless `--force` is passed. This is an exception to the rule that something is replaced only with the user's consent. *Explained in:* [Verifying and signing a database](../migrations/verifying.md#db-sign-signs-a-database-only-if-it-satisfies-the-contract)
 
 ## A command contains no code for a particular database
 

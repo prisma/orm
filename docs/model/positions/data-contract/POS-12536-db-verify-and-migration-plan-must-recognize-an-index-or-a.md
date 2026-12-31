@@ -11,3 +11,4 @@ Indexes and check constraints on SQL databases. For an index, the columns, the t
 
 * [Glossary](../../../design/glossary.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

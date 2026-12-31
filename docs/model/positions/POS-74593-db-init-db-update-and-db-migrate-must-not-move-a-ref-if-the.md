@@ -6,3 +6,7 @@ description: "`db init`, `db update` and `db migrate` must not move a ref if the
 # Scope
 
 Runs without `--advance-ref`. `db sign` moves its ref also with `--db`
+
+# Presented in
+
+* [Verifying and signing a database](../../design/subjects/migrations/verifying.md)

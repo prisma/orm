@@ -10,3 +10,4 @@ Every run of `db init`, on every target. The contract space of an extension goes
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

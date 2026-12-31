@@ -10,3 +10,4 @@ description: "The comparison of the schema at the end of a run must be the one t
 # Presented in
 
 * [Running a migration](../../design/subjects/migrations/running.md)
+* [Verifying and signing a database](../../design/subjects/migrations/verifying.md)

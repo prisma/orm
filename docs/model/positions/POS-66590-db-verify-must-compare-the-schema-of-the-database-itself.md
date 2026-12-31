@@ -11,3 +11,4 @@ Every database, except with `--signature-only`, because the hashes still agree i
 
 * [Data contract](../../design/subjects/data-contract.md)
 * [Migrations](../../design/subjects/migrations.md)
+* [Verifying and signing a database](../../design/subjects/migrations/verifying.md)

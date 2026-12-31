@@ -11,3 +11,4 @@ The application's contract space, on every target, although such a table is no d
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)
