@@ -164,7 +164,7 @@ function sampleOf(Query: QueryClass): Sample | undefined {
  *
  * It isn't certain when code wraps `query`, wherever it does so, when a tool rewrote pg while it was loaded, as New Relic and Sentry do, when an application patched pg, or when this version of pg or the minified form of it isn't known. Such code may read rows by column name, change them, for example to mask a value, or keep the result. The caller must then ask for rows as objects and leave them in the result.
  *
- * It doesn't see code that goes past the methods of pg: a listener on `client.connection`, code that replaces a member that pg marks as its own with `_` and that isn't listed above, and code that replaced `emit` for all of Node before this module was loaded.
+ * It doesn't see code that goes past the methods of pg: a listener on `client.connection`, code that replaces a member that pg marks as its own with `_` and that isn't listed above, an accessor on a prototype of pg, such as `callback` on that of `Query`, and code that replaced `emit` for all of Node before this module was loaded.
  *
  * Ask at the moment the statement is sent, because a method can be replaced at any time.
  */

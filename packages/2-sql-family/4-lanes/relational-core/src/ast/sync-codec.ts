@@ -85,11 +85,6 @@ export abstract class SyncCodecImpl<
     deriveMethodsOfClassAndParents(new.target.prototype);
   }
 
-  /** Derives the methods of a class now, and not when its first codec is made. For a class that a package exports, whose methods somebody may take from the prototype before there is a codec. */
-  protected static deriveAsyncMethods(codecClass: { readonly prototype: SyncCodecImpl }): void {
-    deriveMethodsOfClassAndParents(codecClass.prototype);
-  }
-
   /** Reads a value the database driver returns into the application value. */
   abstract fromWireSync(wire: TWire | TRead, ctx: SqlCodecCallContext): TInput;
   /** Writes an application value as the value the database driver takes. */
@@ -102,6 +97,11 @@ export abstract class SyncCodecImpl<
   async toWire(input: TInput, ctx: SqlCodecCallContext): Promise<TWire> {
     return this.toWireSync(input, ctx);
   }
+}
+
+/** Derives the methods of a class now, and not when its first codec is made. For the classes of release 8.0, whose prototypes always had `fromWire` and `toWire`. */
+export function deriveAsyncMethods(codecClass: { readonly prototype: SyncCodecImpl }): void {
+  deriveMethodsOfClassAndParents(codecClass.prototype);
 }
 
 /** Whether `fromWireSync` reads what `fromWire` would: not when a subclass or the instance has its own `fromWire`. */

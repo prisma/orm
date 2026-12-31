@@ -131,9 +131,6 @@ export class PgTimestamptzDateCodec extends SyncCodecImpl<
   string,
   Date
 > {
-  static {
-    PgTimestamptzDateCodec.deriveAsyncMethods(PgTimestamptzDateCodec);
-  }
   toWireSync(value: Date, _ctx: CodecCallContext): string {
     return utcTimestamptzText(validateDate(TIMESTAMPTZ_DATE, value), this.id);
   }
@@ -163,6 +160,8 @@ export class PgTimestamptzDateDescriptor extends PostgresCodecDescriptor<Precisi
 }
 
 export const pgTimestamptzDateDescriptor = new PgTimestamptzDateDescriptor();
+// The first codec gives the class its `fromWire` and `toWire`, which its prototype always had in release 8.0.
+pgTimestamptzDateDescriptor.factory({})({ name: '' });
 
 export const pgTimestamptzDateColumn = (params: PrecisionParams = {}) =>
   column(pgTimestamptzDateDescriptor.factory(params), pgTimestamptzDateDescriptor.codecId, params);
@@ -179,9 +178,6 @@ export class PgTimestampDateCodec extends SyncCodecImpl<
   string,
   Date
 > {
-  static {
-    PgTimestampDateCodec.deriveAsyncMethods(PgTimestampDateCodec);
-  }
   toWireSync(value: Date, _ctx: CodecCallContext): string {
     return utcTimestampText(validateDate(TIMESTAMP_DATE, value), this.id);
   }
@@ -211,6 +207,8 @@ export class PgTimestampDateDescriptor extends PostgresCodecDescriptor<Precision
 }
 
 export const pgTimestampDateDescriptor = new PgTimestampDateDescriptor();
+// The first codec gives the class its `fromWire` and `toWire`, which its prototype always had in release 8.0.
+pgTimestampDateDescriptor.factory({})({ name: '' });
 
 export const pgTimestampDateColumn = (params: PrecisionParams = {}) =>
   column(pgTimestampDateDescriptor.factory(params), pgTimestampDateDescriptor.codecId, params);

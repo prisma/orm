@@ -3709,7 +3709,6 @@
 ./relational-core/ast: class SyncCodecImpl, constructor(...args: ConstructorParameters<typeof CodecImpl>)
 ./relational-core/ast: class SyncCodecImpl, required method fromWire(wire: TRead | TWire, ctx: SqlCodecCallContext): Promise<TInput>
 ./relational-core/ast: class SyncCodecImpl, required method toWire(input: TInput, ctx: SqlCodecCallContext): Promise<TWire>
-./relational-core/ast: class SyncCodecImpl, static protected required method deriveAsyncMethods(codecClass: { readonly prototype: SyncCodecImpl; }): void
 ./relational-core/ast: class TableSource extends FromSource
 ./relational-core/ast: class TableSource, protected constructor(name: string, alias?: string, namespaceId?: string)
 ./relational-core/ast: class TableSource, readonly required property alias: string | undefined
@@ -4663,7 +4662,6 @@
 ./relational-core: class SyncCodecImpl, constructor(...args: ConstructorParameters<typeof CodecImpl>)
 ./relational-core: class SyncCodecImpl, required method fromWire(wire: TRead | TWire, ctx: SqlCodecCallContext): Promise<TInput>
 ./relational-core: class SyncCodecImpl, required method toWire(input: TInput, ctx: SqlCodecCallContext): Promise<TWire>
-./relational-core: class SyncCodecImpl, static protected required method deriveAsyncMethods(codecClass: { readonly prototype: SyncCodecImpl; }): void
 ./relational-core: class TableSource extends FromSource
 ./relational-core: class TableSource, protected constructor(name: string, alias?: string, namespaceId?: string)
 ./relational-core: class TableSource, readonly required property alias: string | undefined
