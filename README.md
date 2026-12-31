@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 13:04 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 13:05 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 2 pull requests to approve, and 3 other things.
 
@@ -80,7 +80,7 @@ Best from the top: those hold up the most other work. You can approve one before
 
 |  | Pull request | What changes | What to weigh | State | Order |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [#31648](https://github.com/prisma/orm/pull/31648) | On MongoDB, Prisma waits until an index is finished before it signs the database. Until now it could sign one whose unique index MongoDB then removed | A database user with a custom role needs one more permission, `collStats`. A command can wait for hours on a very large collection, without showing progress. Steward objects that `db verify` prints steps that don't fit an index that is still being created; that needs the framework folder and has a ticket before GA (TML-4510) | 🔄 Checks running. You can approve |  |
+| 1 | [#31648](https://github.com/prisma/orm/pull/31648) | On MongoDB, Prisma waits until an index is finished before it signs the database. Until now it could sign one whose unique index MongoDB then removed | A database user with a custom role needs one more permission, `collStats`. A command can wait for hours on a very large collection, without showing progress. Steward objects that `db verify` prints steps that don't fit an index that is still being created; that needs the framework folder and has a ticket before GA (TML-4510) | ✅ Ready |  |
 | 2 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server that Prisma supports, and the commands refuse an older one | Teams on MongoDB 6.0 or older can no longer change their database with Prisma 8. We have to support 7.0 until August 2027. Steward objects to one thing: three rare features work on 8.0 and not on every 7.0 server, and only MongoDB's own error says so, where our design asks for a capability. That is decided before GA (TML-4719) | ✅ Ready |  |
 
 ### Other things
