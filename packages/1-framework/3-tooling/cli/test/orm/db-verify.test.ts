@@ -377,7 +377,12 @@ describe('db verify', () => {
           {
             kind: 'user-choice',
             label:
-              'If only Prisma 8 changes the schema of this database, and it does so by migrations (`migrations/app` holds them, or you are handing the database over to Prisma 8 now), apply them with `prisma-test db migrate`. If none leads to this contract yet, plan one first with `prisma-test migration plan`. `prisma-test migration status` shows which.',
+              "If migrations of Prisma 8 lead from the database's contract to this one and the database's change policy permits migrate, apply them with `prisma-test db migrate`; `prisma-test migration status` shows whether they do.",
+          },
+          {
+            kind: 'user-choice',
+            label:
+              "If only Prisma 8 changes this database, this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with `prisma-test db update`.",
           },
           {
             kind: 'user-choice',
@@ -387,12 +392,7 @@ describe('db verify', () => {
           {
             kind: 'user-choice',
             label:
-              "If only Prisma 8 changes the schema of this database, and it does so without migrations, run `prisma-test db update`. It can drop what this contract doesn't name.",
-          },
-          {
-            kind: 'user-choice',
-            label:
-              "If an earlier Prisma version (as with `prisma6Schema` or `prisma7Schema` while `migrations/app` holds no migrations) or another program changes it, never change it with Prisma 8, also when another error advises that. Let that program make its change first, and check that the stored data fits output/contract.json. Only then record this contract with `prisma-test db sign`: it doesn't look at the stored data, and signing hides a difference. The error reference has the steps.",
+              'If an earlier Prisma version or another program still changes this database, never change it with Prisma 8, also when another error advises that. Let that program make its change first, check that the stored data fits output/contract.json, and only then record this contract with `prisma-test db sign`. The error reference has the steps.',
           },
         ],
         meta: { actual: HASH_B },

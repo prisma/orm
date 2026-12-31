@@ -294,9 +294,9 @@ withTempDir(({ createTempDir }) => {
       expect(engineDiagnosticCodes(verify)).toEqual(['CONTRACT.SIGNATURE_MISMATCH']);
       expect(verify.presented?.diagnostics[0]?.nextActions?.map(({ label }) => label)).toEqual([
         expect.stringContaining('db migrate'),
-        expect.stringContaining('deploy the application with the newer contract'),
         expect.stringContaining('db update'),
-        expect.stringMatching(/`prisma6Schema`.* fits contract\.json\. .*db sign/),
+        expect.stringContaining('deploy the application with the newer contract'),
+        expect.stringMatching(/an earlier Prisma version .* fits contract\.json, .*db sign/),
       ]);
     });
 
