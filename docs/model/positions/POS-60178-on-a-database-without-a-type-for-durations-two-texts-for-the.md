@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "On a database without a type for durations, two texts for the same duration, such as `PT60M` and `PT1H`, aren't equal."
-x-follows-from: [POS-40743]
+x-follows-from: [POS-54770]
 ---
 
 # Scope
