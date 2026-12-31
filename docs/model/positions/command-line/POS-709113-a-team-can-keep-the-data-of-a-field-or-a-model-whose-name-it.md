@@ -11,3 +11,4 @@ x-follows-from: [ASM-901778]
 # Presented in
 
 * [Command line](../../../design/subjects/command-line.md)
+* [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
