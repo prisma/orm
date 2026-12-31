@@ -51,14 +51,14 @@ import {
   destroySocket,
   hasEndedOrBroken,
   hasLostConnection,
-  hasQueryOfPg,
+  hasOriginalQueryMethod,
   hasStartedConnecting,
   markClientAbandoned,
   onConnectionLoss,
   readsBinary,
   watchClientLoss,
 } from './pg-client-state';
-import { takeRows } from './pg-result-rows';
+import { releaseRows } from './pg-result-rows';
 import { serverTextTypes } from './server-text-types';
 import { createPgPool, SessionSettingsGuard } from './session-settings';
 import { timedStatement } from './timed-statement';
@@ -378,7 +378,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     const client = this.heldClient() ?? (await this.acquireClient());
     let answer: PgAnswer;
     try {
-      answer = await this.fetchBuffered(client, request.sql, request.params, name, 'lists');
+      answer = await this.fetchBuffered(client, request.sql, request.params, name, 'array');
     } catch (error) {
       throw normalizeStatementError(client, error);
     } finally {
@@ -483,7 +483,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       const releaseLock = await acquireClientQueryLock(client);
       try {
         assertClientUsable(client);
-        const sentByPg = hasQueryOfPg(client);
+        const onlyDriverSeesResult = hasOriginalQueryMethod(client);
         const result = await client.query({
           name,
           text: request.sql,
@@ -493,7 +493,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
           >(request.params ?? []),
         });
         clearFailureUnlessEmptyStatement(client, result);
-        takeRows(result, sentByPg);
+        if (onlyDriverSeesResult) releaseRows(result);
         return { affectedRows: result.rowCount ?? 0 };
       } finally {
         releaseLock();
@@ -619,16 +619,17 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       const releaseLock = await acquireClientQueryLock(client);
       try {
         assertClientUsable(client);
-        const sentByPg = hasQueryOfPg(client);
+        const onlyDriverSeesResult = hasOriginalQueryMethod(client);
         const result = await client
           .query(text, request.params === undefined ? undefined : [...request.params])
           .catch(rethrowStatementError(client));
         firstFailureSinceLastSuccess.delete(client);
-        return {
-          rows: blindCast<ReadonlyArray<Record<string, unknown>>, 'pg does not type query rows'>(
-            takeRows(result, sentByPg),
-          ),
-        };
+        const rows = blindCast<
+          ReadonlyArray<Record<string, unknown>>,
+          'pg does not type query rows'
+        >(result.rows);
+        if (onlyDriverSeesResult) releaseRows(result);
+        return { rows };
       } finally {
         releaseLock();
       }
@@ -771,7 +772,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     sql: string,
     params: readonly unknown[] | undefined,
     name?: string,
-    wanted: 'lists' | 'objects' = 'objects',
+    preferredRowMode: 'array' | 'object' = 'object',
   ): Promise<PgAnswer> {
     const config: QueryConfig & { rowMode?: 'array' } = {
       name,
@@ -785,13 +786,17 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     const releaseLock = await acquireClientQueryLock(client);
     try {
       assertClientUsable(client);
-      const sentByPg = hasQueryOfPg(client);
-      // Another client may not know lists, and code around `query` may read the rows by column name. In lists, pg gives a value that came as binary as a text, and in objects as a Buffer.
-      if (wanted === 'lists' && sentByPg && !readsBinary(client)) config.rowMode = 'array';
+      const onlyDriverSeesResult = hasOriginalQueryMethod(client);
+      // Another client may not support `rowMode`, and code around `query` may read rows by column name. On a client in binary mode, pg turns binary values into strings in rows as arrays, and gives them as Buffers in rows as objects.
+      if (preferredRowMode === 'array' && onlyDriverSeesResult && !readsBinary(client)) {
+        config.rowMode = 'array';
+      }
       const result = await client.query(config);
       clearFailureUnlessEmptyStatement(client, result);
       if (Array.isArray(result)) throw multipleStatementsError(result.length);
-      return { fields: result.fields, rows: takeRows(result, sentByPg) };
+      const { fields, rows } = result;
+      if (onlyDriverSeesResult) releaseRows(result);
+      return { fields, rows };
     } finally {
       releaseLock();
     }

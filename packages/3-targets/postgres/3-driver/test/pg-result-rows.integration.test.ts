@@ -25,7 +25,6 @@ const reads: readonly [string, (driver: SqlQueryable) => Promise<unknown>, unkno
 
 const throughQueryOf = (client: pg.Client): Query => client.query.bind(client);
 
-/** Each way to put code around the `query` of a client. */
 const waysAround: readonly [string, (around: Around) => new () => pg.Client][] = [
   [
     'the method of pg.Client replaced, as tracing tools do,',

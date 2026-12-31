@@ -25,7 +25,7 @@ function setup() {
     const rows = [_rowMode === 'array' ? Object.values(row) : row];
     return { command: 'SELECT', rowCount: 1, fields, rows };
   };
-  // The client keeps the `query` of pg, because the driver asks no other for lists. What it would send is answered here.
+  // The client keeps the `query` of pg, because the driver asks for rows as arrays only then. Instead of sending the queued statements to a server, `_pulseQueryQueue` answers them here.
   const client = Object.assign(new pg.Client(), {
     release() {},
     _pulseQueryQueue(this: { _queryQueue: Sent[] }) {

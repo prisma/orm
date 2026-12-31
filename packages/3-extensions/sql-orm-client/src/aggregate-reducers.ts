@@ -17,14 +17,17 @@ export interface AggregateReducersOptions {
 export class AggregateReducers {
   readonly #options: AggregateReducersOptions;
   readonly #prototypes = new WeakMap<SqlAggregateDescriptorRegistry, WeakMap<object, object>>();
-  readonly #operationsOf = new WeakMap<SqlAggregateDescriptorRegistry, readonly string[]>();
+  readonly #reducerNamesByRegistry = new WeakMap<
+    SqlAggregateDescriptorRegistry,
+    readonly string[]
+  >();
 
   constructor(options: AggregateReducersOptions) {
     this.#options = options;
   }
 
   /**
-   * The prototype of the collections of one class and client: it inherits from the prototype of their class and has the reducers. It is made once, because a query constructs several collections, and giving each one reducers of its own costs more than the rest of its construction. {@link giveOwn} does that where it is needed.
+   * The prototype of the collections of one class and client: it inherits from the prototype of their class and has the reducers. It is made once, because a query constructs several collections, and giving each one reducers of its own costs more than the rest of its construction. {@link defineOwnReducers} does that where it is needed.
    */
   prototypeFor(classPrototype: object, registry: SqlAggregateDescriptorRegistry): object {
     let byClass = this.#prototypes.get(registry);
@@ -43,7 +46,7 @@ export class AggregateReducers {
   #createPrototype(classPrototype: object, registry: SqlAggregateDescriptorRegistry): object {
     const { reduce } = this.#options;
     const prototype: object = Object.create(classPrototype);
-    for (const operation of this.#operations(registry)) {
+    for (const operation of this.#reducerNames(registry)) {
       if (this.#declaredByCustomClass(classPrototype, operation)) continue;
       Object.defineProperty(prototype, operation, {
         // An ordinary method, because mocking tools such as `mock.method` of `node:test` refuse a getter.
@@ -61,13 +64,13 @@ export class AggregateReducers {
   /**
    * Gives a collection reducers of its own, which work when they are taken off it, as in `include('posts', ({ count }) => count())`. Only a collection in an `include` callback needs them, because a reducer throws anywhere else.
    */
-  giveOwn(
+  defineOwnReducers(
     collection: object,
     classPrototype: object,
     registry: SqlAggregateDescriptorRegistry,
   ): void {
     const { reduce } = this.#options;
-    for (const operation of this.#operations(registry)) {
+    for (const operation of this.#reducerNames(registry)) {
       if (
         Object.hasOwn(collection, operation) ||
         this.#declaredByCustomClass(classPrototype, operation)
@@ -84,15 +87,15 @@ export class AggregateReducers {
     }
   }
 
-  #operations(registry: SqlAggregateDescriptorRegistry): readonly string[] {
-    let operations = this.#operationsOf.get(registry);
-    if (operations === undefined) {
-      operations = [...aggregateOperationNames(registry)].filter(
+  #reducerNames(registry: SqlAggregateDescriptorRegistry): readonly string[] {
+    let names = this.#reducerNamesByRegistry.get(registry);
+    if (names === undefined) {
+      names = [...aggregateOperationNames(registry)].filter(
         (operation) => !this.#options.isMember(operation),
       );
-      this.#operationsOf.set(registry, operations);
+      this.#reducerNamesByRegistry.set(registry, names);
     }
-    return operations;
+    return names;
   }
 
   #declaredByCustomClass(classPrototype: object, name: string): boolean {

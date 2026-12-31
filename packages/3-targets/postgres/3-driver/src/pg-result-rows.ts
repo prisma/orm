@@ -3,21 +3,21 @@ import { type DriverRuntimeError, driverError } from './driver-error';
 
 function rowsTakenError(): DriverRuntimeError {
   const fix =
-    'Read the rows, keep the `rows` array or copy the result before Prisma gets the result.';
+    'Find the code that changes how pg works, in your application or in a package such as a tracing tool. Before it passes a result on to Prisma, it has to read the rows, keep a reference to the `rows` array, or copy the result.';
   return Object.assign(
     driverError(
       'DRIVER.RESULT_ROWS_TAKEN',
       'Prisma has read this result of pg and taken its rows out, so that they do not stay in memory.',
     ),
     {
-      why: 'Prisma takes the rows out only when nobody has replaced `query` of the client or of its class. So something inside pg was changed, such as a method of its `Query` class, and that code read the rows later.',
+      why: 'Code in your application or in a package has changed something inside pg, such as a method of its `Query` class, and read the rows after Prisma had taken them out. Prisma leaves the rows in the result only when the `query` method of the client or of its class was replaced.',
       fix,
       nextActions: [
         { kind: 'edit-file' as const, label: fix },
         {
           kind: 'edit-file' as const,
           label:
-            'Or replace `Client.prototype.query` instead, or `query` on each client. Prisma then leaves the rows in the results.',
+            'Or move the change out of the inside of pg: wrap the `query` method, on `Client.prototype` or on each client. Prisma notices that and leaves the rows in the results.',
         },
       ],
     },
@@ -45,14 +45,10 @@ const takenRows: QueryResult['rows'] = new Proxy(
 );
 
 /**
- * Takes the rows out of a result that pg made. A client of pg that is asked for a promise can keep the result of a finished statement alive until a full garbage collection: see docs/reference/freeing-query-memory.md. This file can go once the lowest supported pg no longer assigns a function straight to `query.callback` in `Client.query()`.
+ * Removes the rows from a result that only this driver sees. A client of pg that is asked for a promise can keep the result of a finished statement alive until a full garbage collection: see docs/reference/freeing-query-memory.md. This file can go once the lowest supported pg no longer assigns a function straight to `query.callback` in `Client.query()`.
  *
- * The rows stay where somebody may still want them. `sentByPg` says that nobody could see the result, because `hasQueryOfPg` held for the client when the statement was sent. And a result that is not of pg's `Result` class, which `addRow` tells, may be the object that a stand-in for pg gives for every statement.
+ * A result without `addRow` keeps its rows, because pg's `Result` class didn't make it: it may come from a mock that returns the same object for every statement.
  */
-export function takeRows(result: QueryResult, sentByPg: boolean): QueryResult['rows'] {
-  const { rows } = result;
-  if (sentByPg && rows?.length > 0 && 'addRow' in result) {
-    Reflect.set(result, 'rows', takenRows);
-  }
-  return rows;
+export function releaseRows(result: QueryResult): void {
+  if (result.rows?.length > 0 && 'addRow' in result) Reflect.set(result, 'rows', takenRows);
 }

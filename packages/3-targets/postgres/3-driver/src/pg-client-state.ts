@@ -90,41 +90,43 @@ export function hasEndedOrBroken(client: object): boolean {
   );
 }
 
-const toText = Function.prototype.toString;
-/** A tool can replace `Function.prototype.toString` before this module is loaded. Sentry does, and then a function that wraps another shows the text of the one it wraps. The function of the JavaScript engine shows itself as native code. */
-const textsAreTrue = toText.call(toText).includes('[native code]');
+const functionToString = Function.prototype.toString;
+/** Whether that is still the engine's own function, which gives its own source as `[native code]`. A tool can replace it before this module loads. Sentry does, and then a wrapper shows the source of the function that it wraps. */
+const isFunctionToStringNative = functionToString.call(functionToString).includes('[native code]');
 
-/** The source text of a function or class, or an empty text when it can't be known. */
+/** The source of a function or class, or an empty text when it can't be known. */
 function sourceOf(value: unknown): string {
-  return textsAreTrue && typeof value === 'function' ? toText.call(value) : '';
+  return isFunctionToStringNative && typeof value === 'function'
+    ? functionToString.call(value)
+    : '';
 }
 
-const writtenInItsClass = new WeakMap<object, boolean>();
+const queryInClassSource = new WeakMap<object, boolean>();
 
-/** Whether `query` stands in the source text of the class with this prototype, as its method. A function that somebody put in its place doesn't stand there, whatever its own text says. A bundler changes both texts alike. */
-function isWrittenInItsClass(query: object, prototype: object): boolean {
-  let written = writtenInItsClass.get(query);
-  if (written === undefined) {
-    const text = sourceOf(query);
-    written = text.startsWith('query(') && sourceOf(prototype.constructor).includes(text);
-    writtenInItsClass.set(query, written);
+/** Whether the source of the class with this prototype contains the source of `query`, as its method `query`. That of a function that somebody put in its place isn't in there. This also works in bundled code, because a bundler changes the method together with its class. */
+function isQueryInClassSource(query: object, prototype: object): boolean {
+  let found = queryInClassSource.get(query);
+  if (found === undefined) {
+    const source = sourceOf(query);
+    found = source.startsWith('query(') && sourceOf(prototype.constructor).includes(source);
+    queryInClassSource.set(query, found);
   }
-  return written;
+  return found;
 }
 
-/** Whether this is the prototype of pg's own client class, which receives the rows. A class that only passes calls on to a client of pg has no such method. */
-function isClientOfPg(prototype: object): boolean {
+/** Whether this is the prototype of pg's own client class. `_handleDataRow` receives the rows from the server, so a class that only passes calls on to a client of pg doesn't have it, even if it has `getTypeParser`. */
+function isPgClientPrototype(prototype: object): boolean {
   return ['getTypeParser', '_handleDataRow'].every((name) => Object.hasOwn(prototype, name));
 }
 
 /**
- * Whether `client.query` is the method that pg wrote, so that nobody but this driver sees the results. It is not when somebody put a function on this client, on a subclass, in a Proxy or, for all clients, on `Client.prototype`, as tracing tools do. Such code may read or change rows by column name, keep a result, or give it again, so the driver then asks for objects and leaves the rows in the result.
+ * Whether `client.query` is still the method that pg wrote, so that only this driver sees the results. If it is, the driver may ask for each row as an array of values, and removes the rows from the result after it has read them. If somebody replaced it, that code may read or change rows by column name, keep the result, or give it again. The driver then asks for rows as objects and leaves them in the result.
  *
- * When in doubt the answer is no, which only costs time. A wrong yes would make a wrapper that masks a value miss it, without an error. Ask at the moment the statement is sent: the method can be replaced at any time.
+ * It can be replaced on one client, on a subclass, by a Proxy or, for all clients, on `Client.prototype`, as tracing tools do. When in doubt the answer is no, which only costs time. A wrong yes would make a wrapper that masks a value miss it, without an error. Ask at the moment the statement is sent, because the method can be replaced at any time.
  *
  * The client can come from another copy of pg, so `instanceof` would not tell.
  */
-export function hasQueryOfPg(client: ClientBase): boolean {
+export function hasOriginalQueryMethod(client: ClientBase): boolean {
   let pgPrototype: object | undefined;
   for (
     let prototype: object | null = Object.getPrototypeOf(client);
@@ -135,7 +137,7 @@ export function hasQueryOfPg(client: ClientBase): boolean {
   }
   return (
     pgPrototype !== undefined &&
-    isClientOfPg(pgPrototype) &&
-    isWrittenInItsClass(client.query, pgPrototype)
+    isPgClientPrototype(pgPrototype) &&
+    isQueryInClassSource(client.query, pgPrototype)
   );
 }

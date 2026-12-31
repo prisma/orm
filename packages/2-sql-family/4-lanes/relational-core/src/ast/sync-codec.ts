@@ -1,8 +1,8 @@
 import { CodecImpl } from '@internal/framework-components/codec';
 import type { Codec, CodecTrait, SqlCodecCallContext } from './codec-types';
 
-function assertHasCodec(codec: unknown, method: 'fromWire' | 'toWire'): void {
-  if (codec instanceof SyncCodecImpl) return;
+function assertCalledOnCodec(receiver: unknown, method: 'fromWire' | 'toWire'): void {
+  if (receiver instanceof SyncCodecImpl) return;
   throw new TypeError(
     `${method}() was called without the codec that it belongs to. Call it on the codec, as in codec.${method}(value, ctx). A function that was taken off its codec, as in \`const { ${method} } = codec\`, or that another object borrowed, can't find it.`,
   );
@@ -30,12 +30,12 @@ export abstract class SyncCodecImpl<
   abstract toWireSync(input: TInput, ctx: SqlCodecCallContext): TWire;
 
   async fromWire(wire: TWire | TRead, ctx: SqlCodecCallContext): Promise<TInput> {
-    assertHasCodec(this, 'fromWire');
+    assertCalledOnCodec(this, 'fromWire');
     return this.fromWireSync(wire, ctx);
   }
 
   async toWire(input: TInput, ctx: SqlCodecCallContext): Promise<TWire> {
-    assertHasCodec(this, 'toWire');
+    assertCalledOnCodec(this, 'toWire');
     return this.toWireSync(input, ctx);
   }
 }

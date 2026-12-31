@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { hasQueryOfPg } from '../src/pg-client-state';
+import { hasOriginalQueryMethod } from '../src/pg-client-state';
 
 type Query = (this: unknown, ...args: unknown[]) => unknown;
 const prototype = pg.Client.prototype as unknown as { query: Query };
@@ -16,15 +16,15 @@ describe('the query of a client is that of pg', () => {
       readonly label = 'mine';
     }
 
-    expect([new pg.Client(), new Named()].map(hasQueryOfPg)).toEqual([true, true]);
+    expect([new pg.Client(), new Named()].map(hasOriginalQueryMethod)).toEqual([true, true]);
   });
 
   it('again when the replacement is gone', () => {
     prototype.query = vi.fn();
-    expect(hasQueryOfPg(new pg.Client())).toBe(false);
+    expect(hasOriginalQueryMethod(new pg.Client())).toBe(false);
 
     prototype.query = ofPg;
-    expect(hasQueryOfPg(new pg.Client())).toBe(true);
+    expect(hasOriginalQueryMethod(new pg.Client())).toBe(true);
   });
 });
 
@@ -60,7 +60,7 @@ describe.each(Object.entries(replacements))('%s in the place of query', (_what, 
     class Named extends pg.Client {}
     prototype.query = replacement();
 
-    expect([new pg.Client(), new Named()].map(hasQueryOfPg)).toEqual([false, false]);
+    expect([new pg.Client(), new Named()].map(hasOriginalQueryMethod)).toEqual([false, false]);
   });
 
   it('on one client or on a class that extends pg.Client is not that of pg', () => {
@@ -68,7 +68,7 @@ describe.each(Object.entries(replacements))('%s in the place of query', (_what, 
     Object.assign(Replaced.prototype, { query: replacement() });
     const client = Object.assign(new pg.Client(), { query: replacement() });
 
-    expect([new Replaced(), client].map(hasQueryOfPg)).toEqual([false, false]);
+    expect([new Replaced(), client].map(hasOriginalQueryMethod)).toEqual([false, false]);
   });
 });
 
@@ -86,7 +86,7 @@ it('the query of a class that passes calls on to a client of pg is not that of p
     }
   }
 
-  expect(hasQueryOfPg(new Masking() as unknown as pg.Client)).toBe(false);
+  expect(hasOriginalQueryMethod(new Masking() as unknown as pg.Client)).toBe(false);
 });
 
 describe('when the source text of functions', () => {
@@ -101,7 +101,7 @@ describe('when the source text of functions', () => {
     vi.resetModules();
     Function.prototype.toString = textOfIt;
     prototype.query = query;
-    const { hasQueryOfPg: ask } = await import('../src/pg-client-state');
+    const { hasOriginalQueryMethod: ask } = await import('../src/pg-client-state');
     return ask(new pg.Client());
   }
 

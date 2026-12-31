@@ -130,7 +130,7 @@ it.each(['fromWire', 'toWire'] as const)(
   },
 );
 
-// Both worked with the codecs of release 8.0, so they have to go on working.
+// Extending one of our codecs and wrapping an instance of one both worked on release 8.0, so they have to go on working. The direct methods are new since then.
 describe('a codec that builds on one of ours', () => {
   class Trimmed extends SqlTextCodec {
     override async fromWire(wire: string, ctx: SqlCodecCallContext): Promise<string> {

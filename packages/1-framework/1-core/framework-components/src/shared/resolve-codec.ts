@@ -40,11 +40,14 @@ function isAbsentOrEmpty(typeParams: CodecRef['typeParams']): boolean {
   );
 }
 
-/** Parameters that a schema and a factory may write to, for example to fill in a default. Those of `ref` can be frozen and shared by every query. This runs for each query that includes such a column, and a spread costs much less than `structuredClone`. */
+/**
+ * Copies the parameters, because a codec's schema or factory may write to them, for example to fill in a default, while those of `ref` can be frozen and shared by every query. This runs in each query that includes a column with codec parameters, so flat parameters are copied with a spread, which costs much less than `structuredClone`.
+ */
 function writableCopy(params: CodecRef['typeParams']): CodecRef['typeParams'] {
-  if (typeof params !== 'object' || params === null || Array.isArray(params)) return params;
-  const isFlat = Object.values(params).every((value) => typeof value !== 'object');
-  return isFlat ? { ...params } : structuredClone(params);
+  if (typeof params !== 'object' || params === null) return params;
+  const isFlatRecord =
+    !Array.isArray(params) && Object.values(params).every((value) => typeof value !== 'object');
+  return isFlatRecord ? { ...params } : structuredClone(params);
 }
 
 /**
