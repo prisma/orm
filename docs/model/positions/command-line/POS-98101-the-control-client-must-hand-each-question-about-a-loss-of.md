@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The control client must hand each question about a loss of data or a change of access to a function of the program, which answers it or stops the update."
+x-follows-from: [POS-10944]
 ---
 
 # Scope

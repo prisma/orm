@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A program that has to tell two errors or two findings apart must compare their codes, and not the text or the exit code."
+x-follows-from: [POS-43292]
 ---
 
 # Scope

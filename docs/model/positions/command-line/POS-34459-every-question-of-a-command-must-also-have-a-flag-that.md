@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Every question of a command must also have a flag that answers it, added in the same change."
+x-follows-from: [POS-70429]
 ---
 
 # Scope

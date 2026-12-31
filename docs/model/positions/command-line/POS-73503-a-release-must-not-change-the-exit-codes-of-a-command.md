@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A release must not change the exit codes of a command."
+x-follows-from: [POS-45913]
 ---
 
 # Scope

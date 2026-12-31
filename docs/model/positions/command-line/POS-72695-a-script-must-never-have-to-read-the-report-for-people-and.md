@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A script must never have to read the report for people, and should not do so."
+x-follows-from: [POS-90431]
 ---
 
 # Scope

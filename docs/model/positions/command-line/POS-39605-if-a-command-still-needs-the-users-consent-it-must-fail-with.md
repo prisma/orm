@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a command still needs the user's consent, it must fail with `--yes`, even in a terminal."
+x-follows-from: [POS-23148]
 ---
 
 # Scope

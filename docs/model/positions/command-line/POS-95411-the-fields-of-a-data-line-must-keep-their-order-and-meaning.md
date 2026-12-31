@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The fields of a data line must keep their order and meaning, and a new one must be added at the end."
+x-follows-from: [POS-45913]
 ---
 
 # Scope
