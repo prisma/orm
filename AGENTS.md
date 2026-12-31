@@ -55,7 +55,7 @@ The repo keeps a single canonical home for each kind of agent surface, with pres
 - Use arktype, not zod.
 - Never add file extensions to imports in TypeScript.
 - Don't add comments if avoidable, prefer code that expresses its intent; prefer links to canonical docs over long comments.
-- Before changing what something GA does: `.agents/rules/no-backward-compatibility.mdc`.
+- Keep what GA users rely on; no shims else: `.agents/rules/no-backward-compatibility.mdc`.
 - Always write tests before creating or modifying implementation.
 - Don't reexport from one file in another, except in `exports/` folders.
 - Don't branch on target; use adapters: `.agents/rules/no-target-branches.mdc`.

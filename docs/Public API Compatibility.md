@@ -241,9 +241,13 @@ A record lets a break pass CI. It doesn't permit it. Record a break of kind `bre
 3. Replace the `…` in `reason` with one line that says why. In the two cases below, change `kind` to `allowed`. When two changes break the same export in the same way (the record's `test`), as after merging a branch that changed it too, write one record whose reason names both: the release notes list each record as one break, and the check refuses a second record of the same break. Breaks of one export under different tests each keep their own record.
 4. Name the package in your description's `## API changes` section. The `API changes named` job treats a changed record as an API change.
 
+For example, for another break, in a package at Early Access:
+
 ```json
 [{"path":".","export":"createExampleMiddleware","test":"value","kind":"break","lastRelease":"8.1.0","fingerprint":"b0e322358c4a297e","reason":"It always needs a store. The package is at Early Access; see the release notes."}]
 ```
+
+In a Generally Available package, a reason that holds is "Bug fix: `limit` accepted a string, which always failed when the query ran; see the release notes."
 
 `kind` is `break` for a deliberate break. It is `allowed` for a change the policy permits and the check reports anyway. There are two such cases:
 

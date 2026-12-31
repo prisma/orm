@@ -17,7 +17,7 @@ description: >-
 
 Contribute an independent fragment on the PR that changes Prisma 8. Release preparation combines fragments into the published app and extension guides; **feature PRs do not edit shared transition guides or choose a release number**. Read the canonical [upgrade instruction lifecycle](../../upgrade-instructions/README.md) for storage, release assembly, and checker modes.
 
-**First find out whether the change is permitted.** When something Generally Available breaks, the red test may show that the change is wrong, and an instruction doesn't make it right. [Contribute](../../upgrade-instructions/README.md#contribute) in the lifecycle document has the rule.
+**First find out whether the change is permitted.** When something Generally Available breaks in a minor version, the red test may show that the change is wrong, and an instruction doesn't make it right. [Contribute](../../upgrade-instructions/README.md#contribute) in the lifecycle document has the rule.
 
 ## Detection signals and routing
 

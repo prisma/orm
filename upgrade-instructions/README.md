@@ -10,7 +10,7 @@ upgrade-instructions/pending/<descriptive-name>/<app|extension>/
   scripts/...       (optional scripts/assets)
 ```
 
-**An instruction doesn't make a break acceptable.** If users of something Generally Available would have to act, first go through [What has to keep working](../docs/oss/versioning.md#what-has-to-keep-working). Either the change has to be fixed or wait for the next major version, or the instruction names the exception that permits it, and for a bug fix the bug.
+**An instruction doesn't make a break acceptable.** If users of something Generally Available would have to act in a minor version, first go through [What has to keep working](../docs/oss/versioning.md#what-has-to-keep-working). Either the change has to be fixed or wait for the next major version, or the instruction names what permits it, such as the bug that it fixes.
 
 Choose a descriptive name that avoids collisions with other pending contributions; no random suffix, shared index, counter, or global registry is required. A name can recur in a different release. Never overwrite another contribution at a pending, archive, or output destination; resolve actual collisions when encountered.
 
