@@ -18,7 +18,7 @@ The package depends on no SQL or Mongo package: its runtime dependencies are `@i
 - Resolve the cache key: the annotation's `key`; otherwise, for a statement, the `deriveKey` option, which defaults to `ActivityContext.contentHash(exec)`, and for an ORM call, `activity.contentHash()`.
 - Store a statement's rows only when the driver completed it (`outcome: 'succeeded'`, `source: 'driver'`), and an ORM call's result only when the call succeeded and returned a value (`null` counts).
 - Tag stored values, so a statement's rows and an ORM call's result never stand in for each other under the same key.
-- Bypass the cache inside a transaction and on a held connection.
+- Bypass the cache inside a transaction and on a dedicated connection.
 - Remove entries on request through `invalidate({ keys, meta })`, and stop a read that overlapped it from storing its rows.
 - Define the write-only `invalidateAnnotation` handle, and make the same `invalidate` call from `activityFinalized` once an annotated write's effects are final, unless they were rolled back.
 - Define the `CacheStore` interface, and ship a default in-memory store with a size bound and one lifetime for every entry.
@@ -107,7 +107,7 @@ Two consequences worth pinning (both properties of the **default** key path — 
 - **Storage-hash discrimination.** A schema migration changes `meta.storageHash`, which changes `contentHash`, so entries cached under the old schema are no longer found. Stale-schema reads cannot leak across migrations.
 - **AST rewrites are part of the key.** Middleware that rewrite the plan via `beforeCompile` (e.g. soft-delete) run **upstream** of the cache. The cache sees the post-lowering plan, so the rewritten SQL is part of the content hash. Adding or removing a `beforeCompile` middleware changes which entries hit. An ORM call's content hash also runs `beforeCompile`, with the scope of the queryable the call starts on and fresh state, so a `beforeCompile` that reads `ctx.parent` or state can give the call a different digest than the statement it sends. It never runs `beforeEncode`, so a value set there is not in the digest either.
 
-**Write a `key` that names the tenant if middleware takes the tenant from `ctx.parent` or state, or sets it in `beforeEncode`.** The default key of an ORM call does not contain it then, and one tenant's cached rows can be served to another. The default key also does not say which database was read. So if clients for several databases share one store, for example one database per tenant, every key has to name the database, too.
+**Write a `key` that names the tenant if middleware takes the tenant from `ctx.parent` or `ctx.state(…)`, or sets it in `beforeEncode`.** The default key of an ORM call does not contain it then, and one tenant's cached rows can be served to another. The default key also does not say which database was read. So if clients for several databases share one store, for example one database per tenant, write a `key` that names the database for every cached ORM call. For statements, `deriveKey` can add the name, but each `key` that you write has to contain it as well.
 
 ### Deriving keys
 
@@ -355,7 +355,7 @@ await db.execute(
 The middleware neither serves nor stores a read when `ActivityContext.scope` is not `'runtime'` or `ctx.inTransaction()` is true. This holds for ORM calls and statements alike.
 
 - **Inside a transaction,** such as an ORM call on `tx` in `db.transaction(async (tx) => ...)`, the caller expects to read their own writes. Serving would hand the transaction rows from before its own writes, and storing would cache rows that a rollback then erases.
-- **On a held connection,** such as `runtime.connection()` or a Supabase role session, the session can change what a read returns. Supabase sets the user's database role on the connection, and the key does not include the role, so serving would leak one user's rows to another.
+- **On a dedicated connection,** such as one from `runtime.connection()` or a Supabase role session, the session can change what a read returns. Supabase sets the user's database role on the connection, and the key does not include the role, so serving would leak one user's rows to another.
 
 ## Caveats
 

@@ -61,7 +61,7 @@ The object with which an application runs its queries, usually called `db`. A fu
 
 ### Dedicated connection
 
-A connection that is kept out of the pool for certain queries, such as those of one user. Your code can take one from the runtime with `connection()`, and an extension can keep one, as the one for Supabase does for each user. Settings on such a connection, for example a role, can decide which rows a query returns. So Prisma ORM's cache neither answers a query there nor keeps its result. See [Writing a middleware](subjects/runtime-and-middleware/writing-middleware.md).
+A connection that your code or an extension keeps for certain queries, such as those of one user, until their work is done. Your code can take one from the runtime with `connection()`. The extension for Supabase takes one from the pool for each statement or transaction of a user, sets the role and the user on it, and resets it before it gives it back. Settings on such a connection, for example a role, can decide which rows a query returns. So Prisma ORM's cache neither answers a query there nor keeps its result. See [Writing a middleware](subjects/runtime-and-middleware/writing-middleware.md).
 
 ### Middleware
 
@@ -87,13 +87,12 @@ An activity is finalized when its effects are final, and `activityFinalized` rep
 
 ### Plan
 
-What Prisma ORM writes down before it does something in the database, and then carries out exactly so. You, an agent or a tool can read it beforehand. A finished plan never changes.
+What Prisma ORM writes down before it runs a query or changes the schema, and then carries out exactly so. You, an agent or a tool can read it beforehand. A finished plan never changes.
 
-- **For a query,** it describes exactly one statement.
-- **For a change to the schema,** it is a [migration](#migration-noun): files with the operations that change the database.
-- **`db update`** plans a change and runs the plan at once, or only shows it with `--dry-run`.
+- **For a query,** it describes exactly one statement. A call of the ORM client that needs several statements has a plan for each.
+- **For a change to the schema,** it is usually a [migration](#migration-noun): files in your repository with the operations that change the database. `db update` makes a plan without writing a migration, and runs it at once. It asks before a loss of data and before it removes row-level security, unless the [policies](subjects/migrations/policies.md) of the database permit or forbid this. With `--dry-run`, it only shows the plan.
 
-In the code, and in most documents, *plan* means the first of these, the compiled form of a query: the query payload, its parameters, and metadata. Middleware operates on such plans, not raw queries. It has two levels. The *query plan* is what a query surface builds. The runtime lowers it into the *execution plan*, which is what the driver sends. Each family has its own types for both: on SQL, `SqlQueryPlan` carries the query as a tree and `SqlExecutionPlan` the SQL text and its parameters. On MongoDB, `MongoQueryPlan` carries a typed command and `MongoExecutionPlan` the command in the form that is sent.
+Where code or a document about queries says *plan*, it means the first of these, the compiled form of a query: the query payload, its parameters, and metadata. The code calls the plan of a change to the schema a `MigrationPlan`. Middleware operates on the plans of queries, not raw queries. Such a plan has two levels. The *query plan* is what a query surface builds. The runtime lowers it into the *execution plan*, which is what the driver sends. Each family has its own types for both: on SQL, `SqlQueryPlan` carries the query as a tree and `SqlExecutionPlan` the SQL text and its parameters. On MongoDB, `MongoQueryPlan` carries a typed command and `MongoExecutionPlan` the command in the form that is sent.
 
 ### Adapter
 
