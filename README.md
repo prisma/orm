@@ -1,8 +1,8 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 14:25 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 14:29 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
-**[Needs you](#what-needs-you):** 0 pull requests to approve, and 3 other things.
+**[Needs you](#what-needs-you):** 0 pull requests to approve, and 4 other things.
 
 ## How far from GA
 
@@ -82,6 +82,7 @@ Nothing to approve.
 
 | What | When |
 | --- | --- |
+| **May a runner tell the command line that the outcome of an operation is unknown?** After an interrupted MongoDB copy, `db migrate` tells the user to run it again, which can write documents twice. With this one optional fact it points to the right steps. About 30 lines in `packages/1-framework`, tied to no database. I would allow it | Now: [#31641](https://github.com/prisma/orm/pull/31641) waits |
 | **Should `db init` warn about a contract that has changed until Prisma 9, or refuse it now?** It is for the first contract only, and ignores on every database that another one is signed. Refusing breaks what the 8.0.1 docs say, so on PostgreSQL the compatibility policy allows only the warning. I would warn | Now: [#31695](https://github.com/prisma/orm/pull/31695) and [#31700](https://github.com/prisma/orm/pull/31700) wait |
 | **Nested transactions on MongoDB.** [#31627](https://github.com/prisma/orm/pull/31627) said that there are none, and you rejected that. The session vader-75 discusses it with you in its own chat (workspace `mongo-transactions`) | Soon: [#31627](https://github.com/prisma/orm/pull/31627) and [#31643](https://github.com/prisma/orm/pull/31643) wait |
 | **A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it | Soon: it holds up each review |
