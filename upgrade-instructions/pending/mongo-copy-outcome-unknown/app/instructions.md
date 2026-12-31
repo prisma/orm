@@ -25,4 +25,4 @@ if (error.code === 'MIGRATION.EXECUTION_FAILED') report(error);
 if (error.code === 'MIGRATION.EXECUTION_FAILED' || error.code === 'MIGRATION.COPY_OUTCOME_UNKNOWN') report(error);
 ```
 
-The steps that come before the next run are in the [error reference](https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.COPY_OUTCOME_UNKNOWN).
+The steps that come before the next run are in the [error reference](https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.COPY_OUTCOME_UNKNOWN).
