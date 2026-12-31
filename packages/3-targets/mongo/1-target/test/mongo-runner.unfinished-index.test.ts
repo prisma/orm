@@ -45,8 +45,7 @@ function usersWithEmailIndex(state: Pick<MongoSchemaIndexOptions, 'building'>): 
   });
 }
 
-const noCheckSentence =
-  'At least one operation that ran has no check, so running it again repeats it.';
+const noCheckSentence = 'At least one op that ran has no check, so running it again repeats it.';
 
 const refusing = (name: string, error: Error) => async (command: AnyMongoDdlCommand) => {
   if (command instanceof CreateIndexCommand && command.name === name) throw error;
@@ -584,7 +583,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
   const staysApplied = 'The operations that ran before the failure stay applied.';
   const goneFact = 'MongoDB was still creating it when this run waited for it, and it is gone now';
   const removesIndexes =
-    'MongoDB removes an index if a document violates it, for example by repeating a value of a unique index. No operation of this run creates it, so running the same operations again does not bring it back.';
+    'MongoDB removes an index if a document violates it, for example by repeating a value of a unique index. No op of this run creates it, so running the same ops again does not bring it back.';
 
   it('stops the run as a failed wait when it is gone and nothing else differs', async () => {
     const { result, signed } = await run([building, building, without]);

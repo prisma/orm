@@ -925,7 +925,7 @@ function rerunText(runAgain: string, before: Ran): string {
 /** Says that an operation which ran has no check, or `undefined` when each has one. The text must not say what the next run does or which command to run: the runner does not know that, and the command line adds it (POS-70648). */
 function operationWithoutCheckText({ operations }: Ran): string | undefined {
   return operations.some(({ postcheck }) => postcheck.length === 0)
-    ? 'At least one operation that ran has no check, so running it again repeats it.'
+    ? 'At least one op that ran has no check, so running it again repeats it.'
     : undefined;
 }
 
@@ -1686,7 +1686,7 @@ function goneIndexFailure(
     ...ifDefined(
       'why',
       withFacts(
-        'MongoDB removes an index if a document violates it, for example by repeating a value of a unique index. No operation of this run creates it, so running the same operations again does not bring it back.',
+        'MongoDB removes an index if a document violates it, for example by repeating a value of a unique index. No op of this run creates it, so running the same ops again does not bring it back.',
         ...others.map((other) => `${goneIndexText(other, { alsoMissing: true })}.`),
         operationWithoutCheckText(ran),
       ),
