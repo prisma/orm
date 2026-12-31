@@ -42,10 +42,12 @@ import {
   type NullCheckExpr,
   type OperationExpr,
   type OrderByItem,
+  opaqueSql,
   type ProjectionExpr,
   type ProjectionItem,
   type RawExpr,
   type RawQueryAst,
+  renderOpaqueSql,
   type SelectAst,
   type SubqueryExpr,
   type TableSource,
@@ -1166,11 +1168,15 @@ function renderInsert(ast: InsertAst, contract: PostgresContract, pim: ParamInde
     ? (() => {
         const conflictColumns = ast.onConflict.columns.map((col) => quoteIdentifier(col.column));
         const target = conflictColumns.length === 0 ? '' : ` (${conflictColumns.join(', ')})`;
+        const predicate =
+          conflictColumns.length > 0 && ast.onConflict.where !== undefined
+            ? ` WHERE ${renderOpaqueSql(opaqueSql(ast.onConflict.where))}`
+            : '';
 
         const action = ast.onConflict.action;
         switch (action.kind) {
           case 'do-nothing':
-            return ` ON CONFLICT${target} DO NOTHING`;
+            return ` ON CONFLICT${target}${predicate} DO NOTHING`;
           case 'do-update-set': {
             if (conflictColumns.length === 0) {
               throw adapterError(
@@ -1190,7 +1196,7 @@ function renderInsert(ast: InsertAst, contract: PostgresContract, pim: ParamInde
             const updates = updateEntries.map(([colName, value]) => {
               return `${quoteIdentifier(colName)} = ${renderExpr(value, contract, pim)}`;
             });
-            return ` ON CONFLICT${target} DO UPDATE SET ${updates.join(', ')}`;
+            return ` ON CONFLICT${target}${predicate} DO UPDATE SET ${updates.join(', ')}`;
           }
           // v8 ignore next 4
           default:

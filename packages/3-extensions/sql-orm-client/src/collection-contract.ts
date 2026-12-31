@@ -1075,7 +1075,7 @@ export type UniqueStructure =
   | {
       readonly kind: 'index';
       readonly columns: readonly string[];
-      readonly partial: boolean;
+      readonly where: string | undefined;
     }
   | { readonly kind: 'expression-index'; readonly expression: string };
 
@@ -1104,7 +1104,7 @@ export function uniqueStructuresOf(
         {
           kind: 'index',
           columns: index.columns.map(indexColumnName),
-          partial: index.where !== undefined,
+          where: index.where,
         },
       ];
     });
@@ -1215,7 +1215,7 @@ function requireCapability(
 }
 
 /**
- * The column sets a conflict clause can name: the primary key, each unique constraint, and each unique index over plain columns with no `where` condition. A partial or expression unique index needs its condition or expression in the clause, so it is left out.
+ * The column sets a conflict clause can name: the primary key, each unique constraint, and each unique index over plain columns, partial ones included. An expression unique index needs its expression in the clause, so it is left out.
  */
 export function resolveConflictTargetColumnSets(
   contract: Contract<SqlStorage>,
@@ -1223,10 +1223,57 @@ export function resolveConflictTargetColumnSets(
   tableName: string,
 ): readonly (readonly string[])[] {
   return uniqueStructuresOf(contract, namespaceId, tableName).flatMap((structure) =>
-    structure.kind === 'key' || (structure.kind === 'index' && !structure.partial)
-      ? [structure.columns]
-      : [],
+    structure.kind === 'expression-index' ? [] : [structure.columns],
   );
+}
+
+/**
+ * The predicate of the partial unique index that `columns` name, if that is the only unique structure they match. A key or non-partial unique index with the same columns needs no predicate, and an ambiguous match is refused.
+ */
+export function resolveConflictTargetWhere(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  tableName: string,
+  columns: readonly string[],
+): string | undefined {
+  if (columns.length === 0) return undefined;
+  const named = new Set(columns);
+  const matching = uniqueStructuresOf(contract, namespaceId, tableName).filter(
+    (structure) =>
+      structure.kind !== 'expression-index' &&
+      structure.columns.length === columns.length &&
+      structure.columns.every((column) => named.has(column)),
+  );
+  if (
+    matching.some(
+      (structure) =>
+        structure.kind === 'key' || (structure.kind === 'index' && structure.where === undefined),
+    )
+  ) {
+    return undefined;
+  }
+  const predicates = [
+    ...new Set(
+      matching.flatMap((structure) =>
+        structure.kind === 'index' && structure.where !== undefined ? [structure.where] : [],
+      ),
+    ),
+  ];
+  if (predicates.length === 0) return undefined;
+  if (predicates.length > 1) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `conflictOn for table "${tableName}" names columns (${columns.join(', ')}) shared by more than one partial unique index, so the conflict target is ambiguous`,
+      {
+        meta: {
+          table: tableName,
+          columns: [...columns],
+          problem: 'conflict-on-ambiguous-partial-index',
+        },
+      },
+    );
+  }
+  return predicates[0];
 }
 
 /**

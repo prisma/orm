@@ -374,12 +374,13 @@ function rewriteOnConflict(onConflict: InsertOnConflict, rewriter: AstRewriter):
   });
 
   if (onConflict.action.kind === 'do-nothing') {
-    return new InsertOnConflict(columns, new DoNothingConflictAction());
+    return new InsertOnConflict(columns, new DoNothingConflictAction(), onConflict.where);
   }
 
   return new InsertOnConflict(
     columns,
     new DoUpdateSetConflictAction(rewriteUpdateSet(onConflict.action.set, rewriter)),
+    onConflict.where,
   );
 }
 
@@ -2043,16 +2044,30 @@ export class InsertOnConflict extends AstNode {
   readonly kind = 'insert-on-conflict' as const;
   readonly columns: ReadonlyArray<ColumnRef>;
   readonly action: AnyInsertOnConflictAction;
+  /** Opaque SQL predicate of a partial unique index, without the `WHERE` keyword. */
+  readonly where: string | undefined;
 
-  constructor(columns: ReadonlyArray<ColumnRef>, action: AnyInsertOnConflictAction) {
+  constructor(
+    columns: ReadonlyArray<ColumnRef>,
+    action: AnyInsertOnConflictAction,
+    where?: string,
+  ) {
+    if (columns.length === 0 && where !== undefined) {
+      throw structuredError(
+        'RUNTIME.AST_INVALID',
+        'INSERT onConflict requires conflict columns when a predicate is given',
+        { meta: { node: 'insert-on-conflict' } },
+      );
+    }
     super();
     this.columns = frozenArrayCopy(columns);
     this.action = action;
+    this.where = where;
     this.freeze();
   }
 
-  static on(columns: ReadonlyArray<ColumnRef>): InsertOnConflict {
-    return new InsertOnConflict(columns, new DoNothingConflictAction());
+  static on(columns: ReadonlyArray<ColumnRef>, where?: string): InsertOnConflict {
+    return new InsertOnConflict(columns, new DoNothingConflictAction(), where);
   }
 
   /**
@@ -2065,11 +2080,11 @@ export class InsertOnConflict extends AstNode {
   }
 
   doNothing(): InsertOnConflict {
-    return new InsertOnConflict(this.columns, new DoNothingConflictAction());
+    return new InsertOnConflict(this.columns, new DoNothingConflictAction(), this.where);
   }
 
   doUpdateSet(set: Readonly<Record<string, AnyExpression>>): InsertOnConflict {
-    return new InsertOnConflict(this.columns, new DoUpdateSetConflictAction(set));
+    return new InsertOnConflict(this.columns, new DoUpdateSetConflictAction(set), this.where);
   }
 }
 

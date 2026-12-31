@@ -513,6 +513,25 @@ describe('Postgres adapter', () => {
     );
   });
 
+  it('renders a partial unique index predicate after the conflict target', () => {
+    const ast = InsertAst.into(TableSource.named('user'))
+      .withRows([
+        {
+          id: ParamRef.of(1, { name: 'id', codec: { codecId: 'pg/int4@1' } }),
+          email: ParamRef.of('a@example.com', { name: 'email', codec: { codecId: 'pg/text@1' } }),
+        },
+      ])
+      .withOnConflict(
+        InsertOnConflict.on([ColumnRef.of('user', 'email')], 'email IS NOT NULL').doUpdateSet({
+          email: ParamRef.of('b@example.com', { name: 'email', codec: { codecId: 'pg/text@1' } }),
+        }),
+      );
+
+    expect(adapter.lower(ast, { contract, params: [] }).sql).toBe(
+      'INSERT INTO "user" ("id", "email") VALUES ($1, $2) ON CONFLICT ("email") WHERE email IS NOT NULL DO UPDATE SET "email" = $3',
+    );
+  });
+
   it('renders a targetless DO NOTHING conflict clause without a column list', () => {
     const ast = InsertAst.into(TableSource.named('user'))
       .withRows([

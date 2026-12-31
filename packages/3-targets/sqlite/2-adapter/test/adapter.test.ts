@@ -437,6 +437,21 @@ describe('SQLite adapter', () => {
       expect(sql).toContain('ON CONFLICT ("email") DO NOTHING');
     });
 
+    it('renders a partial unique index predicate after the conflict target', () => {
+      const ast = InsertAst.into(TableSource.named('user'))
+        .withRows([{ id: ParamRef.of(1), email: ParamRef.of('a@example.com') }])
+        .withOnConflict(
+          InsertOnConflict.on([ColumnRef.of('user', 'email')], 'email IS NOT NULL').doUpdateSet({
+            email: ColumnRef.of('excluded', 'email'),
+          }),
+        );
+
+      const { sql } = adapter.lower(ast, { contract });
+      expect(sql).toContain(
+        'ON CONFLICT ("email") WHERE email IS NOT NULL DO UPDATE SET "email" = excluded."email"',
+      );
+    });
+
     it('renders a targetless ON CONFLICT DO NOTHING without a column list', () => {
       const ast = InsertAst.into(TableSource.named('user'))
         .withRows([{ id: ParamRef.of(1), email: ParamRef.of('a@example.com') }])

@@ -1,9 +1,15 @@
 import { ColumnRef, InsertAst } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
-import { resolveInsertConflictColumns } from '../src/collection-contract';
+import {
+  resolveConflictTargetWhere,
+  resolveInsertConflictColumns,
+} from '../src/collection-contract';
+import { createCollectionTables } from '../src/collection-tables';
+import { insertAst, upsertAst } from '../src/mutation-statements';
 import { createCollectionFor, createReturningCollectionFor } from './collection-fixtures';
 import softDeleteJson from './fixtures/soft-delete/generated/contract.json' with { type: 'json' };
 import { deserializeTestContract, type MockRuntime } from './helpers';
+import { generatedContext } from './statement-graph/generated-keys-contract';
 
 function lastInsertAst(runtime: MockRuntime): InsertAst {
   const ast = (runtime.executions.at(-1)?.plan as { ast: unknown } | undefined)?.ast;
@@ -73,7 +79,7 @@ describe('conflictOn', () => {
     const refusal = (element: string) =>
       expect.objectContaining({
         code: 'ORM.ARGUMENT_INVALID',
-        message: `upsert() on model "Seat" takes conflictOn as a list of the field names of one unique key, such as ['email'], but element 0 is ${element}. The keys of the model: ['id'], ['row', 'number'].`,
+        message: `upsert() on model "Seat" takes conflictOn as a list of the field names of one unique key, such as ['email'], but element 0 is ${element}. The keys of the model: ['id'], ['row', 'number'], ['venue'].`,
         meta: { action: 'upsert()', model: 'Seat', problem: 'conflict-on-not-a-list', index: 0 },
       });
 
@@ -117,16 +123,30 @@ describe('conflictOn', () => {
     expect(runtime.executions).toEqual([]);
   });
 
-  it('accepts a declared unique index over plain columns, and refuses a partial one, an expression one and a plain index', () => {
+  it('accepts a declared unique index over plain columns and a partial one, and refuses an expression one and a plain index', () => {
     const contract = deserializeTestContract(softDeleteJson);
     const resolve = (conflictOn: readonly string[]) =>
       resolveInsertConflictColumns(contract, 'public', 'Seat', 'createAll()', conflictOn, 'skip');
-    const keys = "['id'], ['row', 'number']";
+    const keys = "['id'], ['row', 'number'], ['venue']";
 
     expect(resolve(['number', 'row'])).toEqual(['number', 'row']);
-    expect(() => resolve(['venue'])).toThrow(notAKey('createAll()', 'Seat', ['venue'], keys));
+    expect(resolve(['venue'])).toEqual(['venue']);
+    expect(resolveConflictTargetWhere(contract, 'public', 'seats', ['venue'])).toBe('venue > 0');
+    expect(
+      resolveConflictTargetWhere(contract, 'public', 'seats', ['row', 'number']),
+    ).toBeUndefined();
     expect(() => resolve(['code'])).toThrow(notAKey('createAll()', 'Seat', ['code'], keys));
     expect(() => resolve(['label'])).toThrow(notAKey('createAll()', 'Seat', ['label'], keys));
+  });
+
+  it('writes a partial unique index predicate into insert and upsert conflict targets', () => {
+    const { contract } = generatedContext;
+    const { root } = createCollectionTables(contract, 'public', 'PartlyCodedCounter');
+    const skip = insertAst(contract, root, [{ slug: 'a', code: 'x' }], { columns: ['code'] });
+    const upsert = upsertAst(contract, root, { slug: 'a', code: 'x' }, ['code'], undefined);
+
+    expect(skip.onConflict?.where).toBe("(code <> '')");
+    expect(upsert.onConflict?.where).toBe("(code <> '')");
   });
 
   it('refuses a key field named twice, which the type lets through', () => {
@@ -141,6 +161,6 @@ describe('conflictOn', () => {
         ['row', 'row'],
         'update',
       ),
-    ).toThrow(notAKey('upsert()', 'Seat', ['row', 'row'], "['id'], ['row', 'number']"));
+    ).toThrow(notAKey('upsert()', 'Seat', ['row', 'row'], "['id'], ['row', 'number'], ['venue']"));
   });
 });

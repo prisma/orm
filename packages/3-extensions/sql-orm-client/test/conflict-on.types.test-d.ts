@@ -81,15 +81,18 @@ describe('conflictOn names the fields of one unique key or of the primary key', 
     >();
   });
 
-  test('a declared unique index over plain columns is a key; a partial one, an expression one and a plain index are not', () => {
+  test('a declared unique index over plain columns, including a partial one, is a key; an expression one and a plain index are not', () => {
     expectTypeOf<UniqueKeyFieldList<SoftDeleteContract, 'Seat'>>().toEqualTypeOf<
-      readonly ['id'] | readonly ['row' | 'number', 'row' | 'number']
+      readonly ['id'] | readonly ['row' | 'number', 'row' | 'number'] | readonly ['venue']
     >();
   });
 
-  test('a defineContract unique index over plain columns is a key; a partial one, an expression one and a plain index are not', () => {
+  test('a defineContract unique index over plain columns, including a partial one, is a key; an expression one and a plain index are not', () => {
     expectTypeOf<UniqueKeyFieldList<Indexed, 'Ticket'>>().toEqualTypeOf<
-      readonly ['id'] | readonly ['seat' | 'row', 'seat' | 'row'] | readonly ['code']
+      | readonly ['id']
+      | readonly ['seat' | 'row', 'seat' | 'row']
+      | readonly ['code']
+      | readonly ['venue']
     >();
   });
 

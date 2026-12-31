@@ -1,22 +1,34 @@
 import type { Contract } from '@internal/contract/types';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
-import type { SqlStorage } from '@internal/sql-contract/types';
+import type { SqlStorage, StorageColumn } from '@internal/sql-contract/types';
 import {
   AndExpr,
   type AnyExpression,
+  BinaryExpr,
+  CastExpr,
   ColumnRef,
+  DerivedTableSource,
+  ExistsExpr,
+  LiteralExpr,
   LockingClause,
-  type ProjectionItem,
+  opaqueSql,
+  ParamRef,
+  ProjectionItem,
+  RawExpr,
+  renderOpaqueSql,
   SelectAst,
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { checkLimitOffset } from '@internal/sql-relational-core/family-wiring';
+import { booleanCodecIdOf } from '@internal/sql-relational-core/functions';
 import { interactiveTransactionsAvailable } from '@internal/sql-runtime';
+import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
   addressedName,
   hasContractCapability,
   isAutoIncrementColumn,
+  resolveConflictTargetWhere,
   resolvePolymorphismInfo,
   resolvePrimaryKeyColumns,
   resolveRowIdentityColumns,
@@ -42,6 +54,7 @@ import {
   type ParsedRelationMutation,
   partitionByOwnership,
 } from '../relation-mutations';
+import { storageTableForContract, tableSourceForContract } from '../storage-resolution';
 import type { AliasedTable } from '../table-scope';
 import { type CollectionState, emptyState } from '../types';
 import { hasCallerCondition } from '../write-guards';
@@ -1188,20 +1201,48 @@ function addExistingRowCheck(
   const model = modelOf(collection);
   const { root } = model.tables;
   const columns = projectTableColumns(contract, root, conflictColumns);
-  const condition = keyCondition(
+  const partialIndexWhere = resolveConflictTargetWhere(
+    contract,
+    root.storage.namespaceId,
+    root.storage.tableName,
+    conflictColumns,
+  );
+  const keyMatch = keyCondition(
     columns.map((column): ColumnMapping => [column, column]),
     create,
   );
+  const partialCondition =
+    partialIndexWhere === undefined
+      ? undefined
+      : rawPartialIndexPredicate(context, partialIndexWhere);
+  const condition =
+    partialCondition === undefined ? keyMatch : AndExpr.of([keyMatch, partialCondition]);
+  const matchingCondition =
+    partialIndexWhere === undefined
+      ? keyMatch
+      : AndExpr.of([
+          keyMatch,
+          scopedPartialIndexPredicate(context, contract, root, conflictColumns, partialIndexWhere),
+        ]);
   const locked = (ast: SelectAst) =>
     hasContractCapability(contract, 'db.forUpdate')
       ? ast.withLocking([LockingClause.of('forUpdate', { of: [root.alias] })])
       : ast;
+  const existingCondition =
+    partialIndexWhere === undefined
+      ? condition
+      : AndExpr.of([
+          condition,
+          proposedRowSatisfiesPartialIndex(context, contract, root, create, partialIndexWhere),
+        ]);
   const existing = locked(
-    SelectAst.from(root.tableSource(contract)).withProjection(columns).withWhere(condition),
+    SelectAst.from(root.tableSource(contract)).withProjection(columns).withWhere(existingCondition),
   );
   const matching = (rows: SelectAst): SelectAst =>
     locked(
-      rows.withWhere(rows.where === undefined ? condition : AndExpr.of([rows.where, condition])),
+      rows.withWhere(
+        rows.where === undefined ? matchingCondition : AndExpr.of([rows.where, matchingCondition]),
+      ),
     );
   const inside = matching(
     selectAstOf(
@@ -1226,6 +1267,148 @@ function addExistingRowCheck(
         };
   const check = new ExistingRowCheck(existing, inside, owner, ofVariant);
   b.graph.add(check, { state: b.graph.stateEdgesFor(check), requires: [] });
+}
+
+/** The partial unique index predicate as SQL over the statement's exposed table columns. */
+function rawPartialIndexPredicate(
+  context: ExecutionContext,
+  partialIndexWhere: string,
+): AnyExpression {
+  return new RawExpr({
+    parts: ['(', renderOpaqueSql(opaqueSql(partialIndexWhere)), ')'],
+    returns: { codecId: booleanCodecIdOf(context), nullable: false },
+  });
+}
+
+/**
+ * The partial index predicate applied to a row joined from a variant table: a bare predicate column can be ambiguous in a join, so it is evaluated against a root-table-only row with the same conflict values.
+ */
+function scopedPartialIndexPredicate(
+  context: ExecutionContext,
+  contract: Contract<SqlStorage>,
+  root: AliasedTable,
+  conflictColumns: readonly string[],
+  partialIndexWhere: string,
+): AnyExpression {
+  const innerAlias = '__partial_index_row';
+  const sameRow = conflictColumns.map((column) =>
+    BinaryExpr.eq(ColumnRef.of(innerAlias, column), ColumnRef.of(root.alias, column)),
+  );
+  return ExistsExpr.exists(
+    SelectAst.from(
+      tableSourceForContract(
+        contract,
+        root.storage.namespaceId,
+        root.storage.tableName,
+        innerAlias,
+      ),
+    )
+      .withProjection([ProjectionItem.of('matches', LiteralExpr.of(1))])
+      .withWhere(AndExpr.of([...sameRow, rawPartialIndexPredicate(context, partialIndexWhere)])),
+  );
+}
+
+/**
+ * The partial index predicate applied to the row `create` proposes: a row outside the index conflicts with no indexed row, so the existing-row check must not reject it. The row is evaluated by the database as a one-row derived table, using the create values, literal column defaults, and SQL function defaults.
+ */
+function proposedRowSatisfiesPartialIndex(
+  context: ExecutionContext,
+  contract: Contract<SqlStorage>,
+  root: AliasedTable,
+  create: Readonly<Record<string, unknown>>,
+  partialIndexWhere: string,
+): AnyExpression {
+  const storageTable = storageTableForContract(
+    contract,
+    root.storage.namespaceId,
+    root.storage.tableName,
+  );
+  const projected = projectTableColumns(contract, root, Object.keys(storageTable.columns));
+  const row = projected.map((item) => {
+    const column = storageTable.columns[item.alias];
+    if (column === undefined) {
+      throw new InvariantError(
+        `table "${root.storage.tableName}" has no column "${item.alias}" for its partial index row`,
+      );
+    }
+    const castType = partialIndexRowType(column, item.codec?.many === true);
+    const value =
+      Object.hasOwn(create, item.alias) && create[item.alias] !== undefined
+        ? create[item.alias]
+        : column.default?.kind === 'literal'
+          ? column.default.value
+          : undefined;
+    let expr: AnyExpression;
+    if (value !== undefined) {
+      expr = CastExpr.as(
+        ParamRef.of(value, { name: item.alias, ...ifDefined('codec', item.codec) }),
+        castType,
+      );
+    } else if (column.default?.kind === 'function') {
+      expr =
+        column.default.expression === 'autoincrement()'
+          ? CastExpr.as(LiteralExpr.of(1), castType)
+          : CastExpr.as(
+              new RawExpr({
+                parts: ['(', renderOpaqueSql(opaqueSql(column.default.expression)), ')'],
+                returns: { codecId: column.codecId, nullable: column.nullable },
+              }),
+              castType,
+            );
+    } else {
+      expr = CastExpr.as(LiteralExpr.of(null), castType);
+    }
+    return ProjectionItem.of(item.alias, expr, item.codec);
+  });
+  const proposed = DerivedTableSource.as('__proposed_row', SelectAst.noFrom().withProjection(row));
+  return ExistsExpr.exists(
+    SelectAst.from(proposed)
+      .withProjection([ProjectionItem.of('matches', LiteralExpr.of(1))])
+      .withWhere(rawPartialIndexPredicate(context, partialIndexWhere)),
+  );
+}
+
+/** The SQL type to cast a proposed-row value to, using the column's full target type: parameters such as length or precision and a native enum name are part of the cast. */
+function partialIndexRowType(column: StorageColumn, many: boolean): string {
+  const { dataType, typeParams } = column;
+  const separator = dataType.lastIndexOf('/');
+  const base = separator === -1 ? dataType : dataType.slice(separator + 1);
+  const suffix = many ? '[]' : '';
+  if (base === 'enum' && typeof typeParams?.['typeName'] === 'string') {
+    return `${qualifiedTypeName(typeParams['typeName'])}${suffix}`;
+  }
+  if (base === 'raw' && typeof typeParams?.['sql'] === 'string') {
+    return `${typeParams['sql']}${suffix}`;
+  }
+  const length = numericTypeParam(typeParams, 'length');
+  if (length !== undefined) {
+    return `${base}(${length})${suffix}`;
+  }
+  const precision = numericTypeParam(typeParams, 'precision');
+  if (precision !== undefined) {
+    const scale = numericTypeParam(typeParams, 'scale');
+    return `${base}(${precision}${scale === undefined ? '' : `, ${scale}`})${suffix}`;
+  }
+  return `${base}${suffix}`;
+}
+
+function numericTypeParam(
+  typeParams: Readonly<Record<string, unknown>> | undefined,
+  name: string,
+): number | undefined {
+  const value = typeParams?.[name];
+  return typeof value === 'number' ? value : undefined;
+}
+
+function qualifiedTypeName(typeName: string): string {
+  const dot = typeName.indexOf('.');
+  return dot === -1
+    ? quoteTypeIdentifier(typeName)
+    : `${quoteTypeIdentifier(typeName.slice(0, dot))}.${quoteTypeIdentifier(typeName.slice(dot + 1))}`;
+}
+
+function quoteTypeIdentifier(name: string): string {
+  return `"${name.replaceAll('"', '""')}"`;
 }
 
 /** Refuses a filtered `createAndCount()` of several rows whose keys the database generates on a contract without `db.returning`: the check reads the rows back by their keys, and the database reports a generated key only for a one-row insert. `createAll()` of such rows is refused for the same reason, so it is no way around. */
