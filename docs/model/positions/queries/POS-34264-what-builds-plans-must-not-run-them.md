@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "What builds plans must not run them."
-x-follows-from: [POS-99491]
+x-follows-from: [POS-54834, POS-99491]
 ---
 
 # Scope

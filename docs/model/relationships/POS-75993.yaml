@@ -1,2 +1,4 @@
+follows_from POS-25005:
+  "7fbc4bf1 8d0031f3"
 serves PRI-954905:
-  "968bf924 8cfaeb92"
+  "7fbc4bf1 8cfaeb92"
