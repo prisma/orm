@@ -146,10 +146,10 @@ Then show the user what is stored, and let them choose: write another value, or 
 ### 3. Check the code
 
 - **Code that expects `undefined` in a required field,** such as `row.tags ?? []`, is never reached now. If old documents lack the field, repair them, or make the field optional.
-- **After a write, `error.details.write` can be `'applied'`.** The write is stored, and only the document that it returns couldn't be read. Don't repeat the write.
+- **After a write, `error.details.write` can be `'applied'`.** The write is stored, and only the document that it returns couldn't be read. Don't repeat the write. **After `deleteFirst`, and `findOneAndDelete` of the pipeline builder, the document is deleted, and the error doesn't hold its contents.** If the application needs them, read the document before you delete it, or give `deleteFirst` a `select` with only the fields that it needs, because the others aren't decoded then. `deleteAll` reads first, and deletes nothing if that fails.
 - **Code that reads the stored value out of an error** finds it no longer. `error.details.wirePreview` holds its type and size, as in `string of 9 characters`, and the messages of the codecs name the type. Find the document by `error.details.collection` and `documentId`. An `_id` that can't be decoded isn't shown, and then `error.nextActions` say how to find the document. What to do stands in `error.nextActions`.
 - **A pipeline that writes to a key inside a list,** as in `addFields((f) => ({ 'homes.label': f.name }))`, now fails on a document where that list is missing or `null`, because MongoDB creates one document in its place. Filter out these documents before the stage, with `.match(MongoFieldFilter.neq('homes', null))`. `exists()` isn't enough, because it keeps a stored `null`.
-- **A new required field** has to be written into the existing documents before you deploy the contract that has it. **A new enum member** has to be deployed everywhere before its value is written.
+- **A new required field** has to be written into the existing documents before you deploy the contract that has it. **A new enum member** has to be deployed everywhere before its value is written, and once it is written, a return to the older release makes reads of those documents fail.
 - **Create a variant through `variant(...)`,** as in `db.orm.posts.variant('article').create({ … })`. A `create` on the base model doesn't ask for the fields of the variant, and a read through `variant('article')` then fails.
 
 ### With a Prisma 6 schema

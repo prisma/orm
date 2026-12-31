@@ -501,12 +501,15 @@ import type { DataTypeValue } from '@internal/framework-components/codec';
 import { mongoCodec } from '@internal/mongo-codec';
 import { MONGO_STRING_CODEC_ID } from '@internal/target-mongo/codec-ids';
 import { mongoString } from '@internal/target-mongo/data-types';
+import { structuredError } from '@internal/utils/structured-error';
 
 export const mongoStringCodec = mongoCodec({
   typeId: MONGO_STRING_CODEC_ID,
   dataType: mongoString,
   fromWire: (wire: unknown) => {
-    if (typeof wire !== 'string') throw new Error(`expected a string, received ${typeof wire}`);
+    if (typeof wire !== 'string') {
+      throw structuredError('RUNTIME.DECODE_FAILED', `expected a string, received ${typeof wire}`);
+    }
     return wire;
   },
   toWire: (value: string) => value,

@@ -15,6 +15,7 @@ Codec interface and registry for MongoDB value serialization.
 ```ts
 import type { DataTypeValue } from '@internal/framework-components/codec';
 import { mongoInt32, mongoString } from '@internal/target-mongo/data-types';
+import { structuredError } from '@internal/utils/structured-error';
 
 // Sync authoring:
 const intCodec = mongoCodec({
@@ -22,7 +23,9 @@ const intCodec = mongoCodec({
   dataType: mongoInt32,
   toWire: (v: number) => v,
   fromWire: (w: unknown) => {
-    if (typeof w !== 'number') throw new Error(`expected a number, received ${typeof w}`);
+    if (typeof w !== 'number') {
+      throw structuredError('RUNTIME.DECODE_FAILED', `expected a number, received ${typeof w}`);
+    }
     return w;
   },
   fromDataTypeValue: (value: DataTypeValue<number>) => value.value,

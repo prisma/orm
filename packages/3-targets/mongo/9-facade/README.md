@@ -233,6 +233,7 @@ A MongoDB extension declares each codec once, as a codec descriptor, and its pac
 ```ts
 import { mongoCodec, mongoCodecDescriptor } from '@prisma/orm-family-mongo/codec';
 import { mongoDataType } from '@prisma/orm-family-mongo/contract/data-type';
+import { structuredError } from '@prisma/orm-framework/utils/structured-error';
 import type { MongoRuntimeExtensionDescriptor } from '@prisma/orm-mongo/family-runtime';
 
 const shoutText = mongoDataType('shout/text', { bsonTypes: ['string'], read: (json) => json });
@@ -242,7 +243,9 @@ const shoutCodec = mongoCodec({
   dataType: shoutText,
   toWire: (value: string) => value.toUpperCase(),
   fromWire: (wire: unknown) => {
-    if (typeof wire !== 'string') throw new Error(`expected a string, received ${typeof wire}`);
+    if (typeof wire !== 'string') {
+      throw structuredError('RUNTIME.DECODE_FAILED', `expected a string, received ${typeof wire}`);
+    }
     return wire.toLowerCase();
   },
   fromDataTypeValue: (value) => String(value.value),
