@@ -46,23 +46,42 @@ describe.each(readers)('a function in JavaScript, whose result is %s,', (_name, 
   });
 
   it.each([
-    [
-      'a promise of an array',
-      async () => [1],
-      'a promise of an array',
-      '{ rows, close: undefined }',
-    ],
+    ['a promise of an array', async () => [1], 'a promise of an array', 'leave out async'],
     [
       'a promise of an object without close',
       async () => ({ rows: () => [1] }),
       'a promise of an object without close',
       'Add close to the object',
     ],
-    ['nothing', () => undefined, 'gave no rows', 'Return an AsyncIterableResult or an array'],
+    ['nothing', () => undefined, 'returned undefined', 'Return an AsyncIterableResult or an array'],
+    [
+      'another object',
+      () => ({}),
+      'returned an object without rows',
+      'Return an AsyncIterableResult or an array',
+    ],
+    [
+      'a promise of nothing',
+      async () => undefined,
+      'a promise of undefined',
+      'Let the promise give an object, { rows, close }',
+    ],
+    [
+      'rows that are a promise',
+      async () => ({ rows: Promise.resolve([1]), close: undefined }),
+      'whose rows are a promise',
+      'Await what you need before you return the object',
+    ],
+    [
+      'a rows function that returns a promise',
+      async () => ({ rows: async () => [1], close: undefined }),
+      'rows function returned a promise',
+      'without async',
+    ],
     [
       'rows that cannot be read',
       () => ({ rows: () => 1 }),
-      'rows cannot be read',
+      'rows function returned a number',
       'Let rows be a function',
     ],
   ])('gets an error that shows the right form for %s', async (_rows, getRows, problem, advice) => {
@@ -71,6 +90,24 @@ describe.each(readers)('a function in JavaScript, whose result is %s,', (_name, 
       message: expect.stringContaining(problem),
       nextActions: [{ kind: 'edit-file', label: expect.stringContaining(advice) }],
     });
+  });
+
+  it('leaves no unhandled rejection when its rows are a promise that rejects', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      const rows = async () => {
+        throw new Error('query failed');
+      };
+      await expect(read(untyped(async () => ({ rows, close: undefined })))).rejects.toMatchObject({
+        code: 'RUNTIME.ROWS_INVALID',
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
   });
 
   it('closes what it opened when its rows cannot be read', async () => {
@@ -84,7 +121,6 @@ describe.each(readers)('a function in JavaScript, whose result is %s,', (_name, 
 });
 
 describe.each(readers)('a result whose iterator somebody replaced, %s,', (_name, read) => {
-  /** Hides the second value. */
   class Masked extends AsyncIterableResult<number> {
     override async *[Symbol.asyncIterator]() {
       for await (const value of { [Symbol.asyncIterator]: () => super[Symbol.asyncIterator]() }) {
@@ -108,6 +144,19 @@ describe.each(readers)('a result whose iterator somebody replaced, %s,', (_name,
       mapped: await read(mapRows(make(), (value) => value)),
     }).toEqual({ layered: [1, 0], mapped: [1, 0] });
   });
+
+  it.each([
+    ['a class that extends it', masked],
+    ['one object', patched],
+  ])(
+    'gives the rows of that iterator only to a loop when it is read itself: %s',
+    async (_kind, make) => {
+      expect({ looped: await collect(make()), awaited: await make() }).toEqual({
+        looped: [1, 0],
+        awaited: [1, 2],
+      });
+    },
+  );
 });
 
 it('calls close and assertCanRead as methods of the object that the function gave', async () => {

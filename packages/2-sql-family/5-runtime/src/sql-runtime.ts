@@ -1026,7 +1026,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     if (queryable === this.driver) return { answered: undefined, end: endInFlight };
     const answered =
       this.#transactionOf(queryable)?.beginStatement() ??
-      this.beginStatementOnConnection(queryable);
+      this.#beginStatementOnConnection(queryable);
     return {
       answered,
       end: () => {
@@ -1036,7 +1036,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     };
   }
 
-  private beginStatementOnConnection(connection: SqlQueryable): () => void {
+  #beginStatementOnConnection(connection: SqlQueryable): () => void {
     let unanswered = this.#unansweredOnConnection.get(connection);
     if (unanswered === undefined) {
       unanswered = new UnansweredStatements();
@@ -1285,7 +1285,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /** The middleware a statement runs with. When one can refuse it in `activityStarted`, the statement's own code never runs, so an entry of the runtime's own records it as answered before the `activityEnded` hooks of the others, which may open a savepoint and wait for it. */
-  private middlewareOf({ answered }: OperationRecord): readonly SqlMiddleware[] {
+  #middlewareOf({ answered }: OperationRecord): readonly SqlMiddleware[] {
     if (answered === undefined || !this.#canRefuseStart) return this.middleware;
     const recordAnswer: SqlMiddleware = {
       name: 'statement-answered',
@@ -1309,7 +1309,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     const transaction = this.#transactionOf(queryable);
     return executeStatement(
       {
-        middleware: this.middlewareOf(operation),
+        middleware: this.#middlewareOf(operation),
         plan,
         context,
         parent: this.parentOf(transaction, options),

@@ -48,9 +48,9 @@ test('mistakes that would lose something are refused', () => {
   new AsyncIterableResult(async () => ({ rows: query(), close: async () => {} }));
   // @ts-expect-error - when the query fails, nobody gets the close
   new AsyncIterableResult(async () => ({ rows: await load(), close: async () => {} }));
-  // @ts-expect-error - a generator function has a name of its own
+  // @ts-expect-error - a generator goes to AsyncIterableResult.fromGenerator
   new AsyncIterableResult(generate);
-  // @ts-expect-error - assertCanRead has to come at once
+  // @ts-expect-error - an object with assertCanRead can't come in a promise
   new AsyncIterableResult(async () => ({ rows: () => query(), assertCanRead: () => {} }));
 });
 

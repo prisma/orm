@@ -20,6 +20,18 @@ describe('an awaited result', () => {
     expect(trace.at(-1)).toBe('done');
   });
 
+  it('does not wait between the rows of a statement that are all there', async () => {
+    const { result } = statement({ suppliedByMiddleware: true });
+    const order: unknown[] = [];
+
+    await mapRows(result, ({ id }) => {
+      if (id === 1) queueMicrotask(() => order.push('next turn'));
+      order.push(id);
+    });
+
+    expect(order).toEqual([1, 2, 3, 'next turn']);
+  });
+
   it('reads a generator with a method named `all` row by row', async () => {
     async function* rows() {
       yield 1;
@@ -164,8 +176,31 @@ describe('queryStatement', () => {
   });
 });
 
+describe('steps that give something else than a result, in a loop', () => {
+  it.each([
+    ['nothing', () => undefined],
+    ['a promise of nothing', async () => undefined],
+  ])('end the statement as failed, once: %s', async (_what, next) => {
+    const ended: string[] = [];
+    const result = queryStatement<MockExec, ParamRefMutator, ActivityContext, Row>({
+      begin: () => ({
+        middleware: [],
+        plan: exec,
+        context: contextFields(),
+        parent: undefined,
+      }),
+      open: async () => ({ next, close: async () => {} }) as never,
+      ended: (outcome) => ended.push(outcome),
+      closed: () => ended.push('closed'),
+    });
+
+    await expect(collect(result)).rejects.toThrow(TypeError);
+    expect(ended).toEqual(['failed', 'closed']);
+  });
+});
+
 describe('a loop over a result made from others', () => {
-  /** How many turns of the microtask queue a row takes that is already there. */
+  /** Counts the turns of the microtask queue until `next()` settles, for a row that is already there. */
   async function turnsPerRow(rows: AsyncIterableResult<number>): Promise<number> {
     const iterator = rows[Symbol.asyncIterator]();
     await iterator.next();
@@ -412,7 +447,7 @@ describe('mapRows', () => {
 
     await expect(result.toArray()).rejects.toMatchObject({
       ...consumedError,
-      details: { consumedBy: 'mappedResult' },
+      details: { consumedBy: 'anotherResult' },
     });
     await expect(collect(result)).rejects.toMatchObject(consumedError);
     expect(trace).toEqual([]);
