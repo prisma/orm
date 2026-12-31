@@ -95,6 +95,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 84 | It is decided whether features that not every supported MongoDB server has need a capability, as `docs/design/subjects/databases.md` asks, or whether the server's own error is enough. With 7.0 as the oldest server, three more uses are concerned | 1.3 (TML-4719) | The page and the product agree |
 | 85 | A migration that moves documents waits until a majority of the replica set has the copy before it deletes the originals. Today, with the write concern `w: 1` and a failover at that moment, the documents can be lost | 1.2 (TML-4732) | A test on a replica set with a failover between the copy and the delete |
 | 86 | **Before the next release, and not only before GA:** the pending upgrade instructions `mongo-default-collation` and `mongo-embedded-model-ownership` offer `db update` only to projects that have changed their database with it so far. Today they send every project without migrations there, and the plan can drop collections that the contract doesn't name. prisma/orm#31647 takes it in, if it stays at a few lines | 2.3 (TML-4737) | Both instructions on `main` |
+| 87 | It is decided whether unrelated models may go on sharing a collection. ADR 324 allows it, and a delete on one then also deletes the documents of the other. After GA it can't be refused any more | 1.4 (TML-4740) | ADR 324, the MongoDB pages and the product agree |
 
 ## 1a. Pull requests that have to ship in the same release
 
