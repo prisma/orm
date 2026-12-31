@@ -11,3 +11,4 @@ Query functions of extensions on SQL databases that take a column and a plain va
 # Presented in
 
 * [Extensions](../../../design/subjects/extensions.md)
+* [Publishing an extension](../../../design/subjects/extensions/publishing-an-extension.md)

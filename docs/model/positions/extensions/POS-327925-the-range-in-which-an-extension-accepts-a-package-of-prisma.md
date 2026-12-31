@@ -1,7 +1,6 @@
 ---
 type: Position
 description: "The range in which an extension accepts a package of Prisma ORM should begin at the first release with which the extension works."
-x-follows-from: [POS-31174]
 ---
 
 # Scope

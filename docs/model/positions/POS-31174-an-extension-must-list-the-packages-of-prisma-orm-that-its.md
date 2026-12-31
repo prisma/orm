@@ -1,6 +1,6 @@
 ---
 type: Position
-description: "An extension must list the packages of Prisma ORM that it uses as peer dependencies."
+description: "An extension must list the packages of Prisma ORM that its code uses, and no others, as peer dependencies."
 x-follows-from: [POS-42555]
 ---
 

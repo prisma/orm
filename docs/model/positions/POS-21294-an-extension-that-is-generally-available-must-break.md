@@ -1,7 +1,6 @@
 ---
 type: Position
 description: "An extension that is Generally Available must break something only in a new major version."
-x-follows-from: [POS-43034]
 ---
 
 # Scope

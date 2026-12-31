@@ -6,7 +6,7 @@ x-follows-from: [POS-13140, POS-42555]
 
 # Scope
 
-Every application with a second copy. If a package stays at another version, something holds it there, such as an override or the lockfile, and has to be removed first
+Every application with a second copy, unless this is a `prisma` that is installed globally: then it is enough to run the application's own. If a package stays at another version, something holds it there, such as an override or the lockfile, and has to be removed first
 
 # Presented in
 

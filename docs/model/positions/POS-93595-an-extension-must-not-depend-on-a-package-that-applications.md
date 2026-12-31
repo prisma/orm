@@ -5,7 +5,7 @@ description: "An extension must not depend on a package that applications import
 
 # Scope
 
-Every extension, because others can publish such a package, too, and the extension should work with each. The one for Supabase is the exception, because it extends the client of that package
+Every extension, because others can publish such a package, too, and the extension should work with each. The exception is an extension that extends the client or the runtime of such a package, as the one for Supabase does: it names this package as a peer dependency, and works only with it
 
 # Presented in
 

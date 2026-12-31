@@ -25,7 +25,7 @@ If your extension stays in your application's own repository,[^POS-46930] only t
 
 You name Prisma ORM's packages as *peer dependencies*. The package manager then installs no copy for your extension, and your code uses the one that the application has. If there were two copies, one would refuse the values that the other has created, and the message wouldn't show the cause ([Prisma ORM's npm packages](../packages-and-layering/npm-packages.md#an-application-must-have-only-one-copy-of-prisma-orms-packages)).[^POS-31174]
 
-[^POS-31174]: **POS-31174.** An extension must list the packages of Prisma ORM that it uses as peer dependencies. *Scope:* Every extension, because Prisma ORM doesn't accept a value that a second copy of its packages has created. *Explained in:* [Prisma ORM's npm packages](../packages-and-layering/npm-packages.md#the-application-lists-our-packages-because-they-are-peer-dependencies)
+[^POS-31174]: **POS-31174.** An extension must list the packages of Prisma ORM that its code uses, and no others, as peer dependencies. *Scope:* Every extension, because Prisma ORM doesn't accept a value that a second copy of its packages has created. *Explained in:* [Prisma ORM's npm packages](../packages-and-layering/npm-packages.md#the-application-lists-our-packages-because-they-are-peer-dependencies)
 
 This is the `package.json` of an extension `stats`, which adds the aggregate `statsStddev` from [Writing an extension](writing-an-extension.md). It was built with release 8.3 of Prisma ORM:
 
@@ -56,14 +56,16 @@ Of our packages, you name each that your code uses, and no other.[^POS-31174] Th
 
 Don't name the package from which an application imports its client, such as `@prisma/orm-postgres`. Others can publish one for the same database, and your extension should work with theirs, too. Only an extension that extends the client or the runtime of that package names it, as a peer dependency, and then works only with this package. Our extension for Supabase is one ([Extending the runtime](../runtime-and-middleware/extending.md#an-extension-can-prepare-a-connection-before-queries-run-on-it)).[^POS-93595]
 
-[^POS-93595]: **POS-93595.** An extension must not depend on a package that applications import for their database, such as `@prisma/orm-postgres`. *Scope:* Every extension, because others can publish such a package, too, and the extension should work with each. The one for Supabase is the exception, because it extends the client of that package. *Explained in:* [Prisma ORM's npm packages](../packages-and-layering/npm-packages.md#an-extension-is-built-on-the-platform-packages-not-on-a-facade)
+[^POS-93595]: **POS-93595.** An extension must not depend on a package that applications import for their database, such as `@prisma/orm-postgres`. *Scope:* Every extension, because others can publish such a package, too, and the extension should work with each. The exception is an extension that extends the client or the runtime of such a package, as the one for Supabase does: it names this package as a peer dependency, and works only with it. *Explained in:* [Prisma ORM's npm packages](../packages-and-layering/npm-packages.md#an-extension-is-built-on-the-platform-packages-not-on-a-facade)
 
 The package contains only ES modules, and no dependency that is CommonJS. The one exception is the library for the database, such as `pg`.[^POS-79720] If you need it, you name it as a peer dependency, too, because the application chooses it[^POS-56197].
 
 [^POS-79720]: **POS-79720.** The package of an extension must contain only ES modules, and have no CommonJS dependencies. *Scope:* Every extension, whoever publishes it. The exception is the library for the database, such as `pg`, which may be CommonJS: it is a peer dependency, and the application chooses it.
 [^POS-56197]: **POS-56197.** The library for a database, such as `pg` or `mongodb`, must be a peer dependency, which the application lists itself. *Scope:* Every such library, so that the application sees and chooses the version. *Explained in:* [Adding a database](../databases/adding-a-database.md#the-driver-connects-and-applies-the-session-settings-to-every-connection), [Prisma ORM's npm packages](../packages-and-layering/npm-packages.md#the-application-lists-our-packages-because-they-are-peer-dependencies)
 
-If an application's version doesn't fit, npm refuses to install your extension. Other package managers only print a warning.
+If an application's version doesn't fit, npm refuses to install your extension. Other package managers only print a warning.[^POS-368708]
+
+[^POS-368708]: **POS-368708.** A team should read a warning of its package manager about a peer dependency on one of Prisma ORM's packages, because it can mean that the versions don't fit together. *Scope:* Applications with pnpm, Yarn or Bun, which print a warning and go ahead, while npm refuses to install. The warning about `@prisma/cli-engine` is harmless. *Explained in:* [Prisma ORM's npm packages](../packages-and-layering/npm-packages.md#the-application-lists-our-packages-because-they-are-peer-dependencies)
 
 ## An extension that uses only Generally Available features accepts later releases
 
@@ -75,7 +77,7 @@ What is Generally Available in our packages doesn't break within a major version
 | You use | Range | An application on 8.6 |
 | --- | --- | --- |
 | a package that is Generally Available, and only what is finished in it | `^8.3.0` | keeps your extension as it is[^POS-48633] |
-| a function below that level, such as `preview_search`, in a finished package | `~8.3.0` | needs a new version of your extension |
+| a function below that level, such as `preview_search`, in a finished package | `~8.3.0`[^POS-25242] | needs a new version of your extension |
 | a package below that level | `~8.3.0-ea.0`[^POS-25242] | needs a new version of your extension |
 
 [^POS-48633]: **POS-48633.** An extension or a library integration that uses only what is Generally Available must accept all later releases of the same major version of Prisma ORM. *Scope:* Every extension and library integration that Prisma publishes, from the release on that has everything it needs. The exception is a development build, such as `8.4.0-dev.1`, which accepts Prisma ORM's packages only at the exact version of the same build. For those of others, it is a recommendation, because their maintainers decide. *Explained in:* [Library integrations](connecting-another-library.md#the-applications-developers-change-the-librarys-models-and-tables), [Prisma ORM's npm packages](../packages-and-layering/npm-packages.md), [Prisma ORM's npm packages: Our extensions accept later releases of the same major version](../packages-and-layering/npm-packages.md#our-extensions-accept-later-releases-of-the-same-major-version)
@@ -107,14 +109,14 @@ This numbering has two costs for you. A new feature of yours that needs no newer
 
 Whatever the number, your own users rely on you in the same way. An extension that is Generally Available breaks something only in a new major version,[^POS-21294] and offers another way before it removes something.[^POS-43034] If it has tables, it also ships with each migration the contract that the database satisfies after it[^POS-24668] ([Writing an extension](writing-an-extension.md#an-extension-with-tables-has-its-own-contract-and-migrations)).
 
-[^POS-43034]: **POS-43034.** An extension must follow semantic versioning, say with which versions of Prisma ORM's packages it works, and offer another way before it removes something. *Scope:* Every published extension. What it has not declared Generally Available may change earlier.
+[^POS-43034]: **POS-43034.** An extension must offer another way before it removes something. *Scope:* Every published extension, once it is Generally Available. Before that, it may change without this.
 [^POS-24668]: **POS-24668.** An extension should ship, with each of its migrations, the contract that is satisfied after it. *Scope:* Every extension with migrations. Without it, a project that requires storing each contract in the database can't run the migrations that don't end at the newest contract. *Explained in:* [Writing an extension](writing-an-extension.md#an-extension-with-tables-has-its-own-contract-and-migrations)
 
 ## Begin a function's name with the name of your extension
 
 A name such as `statsStddev`, which begins with that of the extension `stats`, is unlikely to be used by another extension or by a later release of ours.[^POS-91747] In most cases, you need no other rule on names. (This section and the next are about extensions for SQL databases.)
 
-[^POS-91747]: **POS-91747.** An extension should put its own name in front of the names of its functions. *Scope:* Every extension, as in `cipherstashEq`, so that no later release collides with them. *Explained in:* [Writing an extension: A function's name should begin with the name of its extension](writing-an-extension.md#a-functions-name-should-begin-with-the-name-of-its-extension), [Writing an extension: An extension can add methods to each model](writing-an-extension.md#an-extension-can-add-methods-to-each-model)
+[^POS-91747]: **POS-91747.** An extension should put its own name in front of the names of its functions. *Scope:* Every extension except Prisma's own, whose functions have names such as `vectorNorm`. A name such as `cipherstashEq` is unlikely to be used by a later release or another extension, isn't among the names that are refused from the first day (POS-50626), and shows in a query where the function comes from. *Explained in:* [Writing an extension: A function's name should begin with the name of its extension](writing-an-extension.md#a-functions-name-should-begin-with-the-name-of-its-extension), [Writing an extension: An extension can add methods to each model](writing-an-extension.md#an-extension-can-add-methods-to-each-model)
 
 Some names are refused from the beginning. For a query function, this happens when a command loads the config and when the client starts,[^POS-50626] and for an aggregate when the client starts[^POS-78653]:
 
@@ -165,7 +167,9 @@ If release 8.5 brought an aggregate `stddev` for numbers, `statsStddev` wouldn't
 
 [^POS-19707]: **POS-19707.** If several extensions have a function of the same name, and the first argument of a call through `fns` doesn't show which one is meant, the call must be refused as ambiguous. *Scope:* Query functions on SQL databases, if the first argument is a plain value, or has a type for which none of the functions is meant. The user can pass a column, or a parameter of a prepared statement that is declared with the type. The exception is a call for which only one of the functions remains when those are left out that a later release than 8.0 has added to the target or to one of Prisma's own extensions (POS-41102). *Explained in:* [Extensions](../extensions.md#an-extension-adds-types-and-functions-and-never-replaces-existing-ones)
 
-**If an application adds your extension later, one kind of call can change without an error.** The rules above are about names that we add. Here, the application has changed something itself. Suppose that pgvector's package has gained a function `similarity` in 8.5, and an application calls it as `fns.similarity([1, 2, 3], …)`, with a plain value first. Then it adds your extension, which has a `similarity` for another type. The call now goes to yours. We accept this, because the call would otherwise have to be refused, also where your extension was there first.[^POS-41102] A call with a column as its first argument always stays as it was[^POS-79717].
+**If an application adds your extension later, one kind of call can change without an error.** The rules above are about names that we add. Here, the application has changed something itself. Suppose that pgvector's package has gained a function `similarity` in 8.5, and an application calls it as `fns.similarity([1, 2, 3], …)`, with a plain value first. Then it adds your extension, which has a `similarity` for another type. The call now goes to yours. We accept this, because the call would otherwise have to be refused, also where your extension was there first.[^POS-41102] A call with a column as its first argument always stays as it was[^POS-398486].
+
+[^POS-398486]: **POS-398486.** In a call through `fns`, the column should come first, so that the call always keeps its meaning. *Scope:* Query functions of extensions on SQL databases that take a column and a plain value. With a plain value first, the call can be refused as ambiguous, or change its meaning, once a second extension has a function of the same name. *Explained in:* [Extensions](../extensions.md#an-extension-adds-types-and-functions-and-never-replaces-existing-ones)
 
 ## Prisma plans a set of tests for extensions, the conformance kit
 

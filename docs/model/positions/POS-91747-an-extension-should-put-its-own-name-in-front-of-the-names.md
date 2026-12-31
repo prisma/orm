@@ -6,7 +6,7 @@ x-follows-from: [POS-40765]
 
 # Scope
 
-Every extension, as in `cipherstashEq`, so that no later release collides with them
+Every extension except Prisma's own, whose functions have names such as `vectorNorm`. A name such as `cipherstashEq` is unlikely to be used by a later release or another extension, isn't among the names that are refused from the first day (POS-50626), and shows in a query where the function comes from
 
 # Presented in
 

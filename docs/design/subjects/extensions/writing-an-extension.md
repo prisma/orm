@@ -122,12 +122,16 @@ Each kind of thing has its own field in the descriptors, and not every kind is n
 | Kind of thing | Descriptor for the commands | Descriptor for the client |
 | --- | --- | --- |
 | aggregate | `types.aggregateDescriptors` | `types.aggregateDescriptors`[^POS-38120] |
-| query function | `queryOperations`, and `types.queryOperationTypes`, which names the module with its types | `queryOperations` |
+| query function | `queryOperations`, and `types.queryOperationTypes`, which names the module with its types[^POS-919442] | `queryOperations` |
 | methods on a model | | `collectionMethods`, and their types in `CollectionMethodRegistry` (see [below](#an-extension-can-add-methods-to-each-model)) |
 | kind of index | `indexTypes` | |
-| function that generates values | `generatorFunctions`, and `controlMutationDefaults` with `generatorDescriptors`, which registers the id of the generator | `mutationDefaultGenerators`, with the code that makes the value |
+| function that generates values | `generatorFunctions`, and `controlMutationDefaults` with `generatorDescriptors`, which registers the id of the generator | `mutationDefaultGenerators`, with the code that makes the value[^POS-947490] |
 | kind of database object | `authoring.entityTypes` and `authoring.pslBlockDescriptors` | |
-| tables | `contractSpace` | |
+| tables | `contractSpace`[^POS-241836] | |
+
+[^POS-919442]: **POS-919442.** An extension must bring a query function in both descriptors. *Scope:* Every query function of an extension, in the field `queryOperations`. The descriptor for the commands also names the module with the types of the functions, in `types.queryOperationTypes`.
+[^POS-947490]: **POS-947490.** An extension must bring a function that generates values in both descriptors: its ID in the one for the commands, and the code that makes the value in the one for the client. *Scope:* Every such function of an extension. The fields for the commands are `generatorFunctions` and, for the ID, `controlMutationDefaults` with `generatorDescriptors`. The one for the client is `mutationDefaultGenerators`.
+[^POS-241836]: **POS-241836.** An extension must bring methods on a model only in the descriptor for the client, and a kind of index, a kind of database object and tables only in the one for the commands. *Scope:* Every extension. For the client, the field is `collectionMethods`, with the types in `CollectionMethodRegistry`. For the commands, they are `indexTypes` for a kind of index, `authoring.entityTypes` and `authoring.pslBlockDescriptors` for a kind of database object, and `contractSpace` for tables.
 
 An operation for a migration has no field here, and this page doesn't say how it gets into a migration.
 
@@ -207,7 +211,7 @@ If a built-in comparison would be wrong for a type of yours, you leave it out in
 
 A name such as `statsStddev` avoids nearly every clash with the names of others, now and later. We recommend it also for an extension that stays in your own application,[^POS-91747] for three reasons:
 
-[^POS-91747]: **POS-91747.** An extension should put its own name in front of the names of its functions. *Scope:* Every extension, as in `cipherstashEq`, so that no later release collides with them. *Explained in:* [Publishing an extension](publishing-an-extension.md#begin-a-functions-name-with-the-name-of-your-extension)
+[^POS-91747]: **POS-91747.** An extension should put its own name in front of the names of its functions. *Scope:* Every extension except Prisma's own, whose functions have names such as `vectorNorm`. A name such as `cipherstashEq` is unlikely to be used by a later release or another extension, isn't among the names that are refused from the first day (POS-50626), and shows in a query where the function comes from. *Explained in:* [Publishing an extension](publishing-an-extension.md#begin-a-functions-name-with-the-name-of-your-extension)
 
 - **Some names are refused from the first day.** A query function can't have the name of one of Prisma ORM's own functions in release 8.0, such as `eq`, `ilike` or `sum`.[^POS-50626] An aggregate may have the name of a common one, but only for types of your own.[^POS-37567]
 - **A later release can force you to rename a function.** This happens if the support for your database, or one of our own extensions, adds one with the same name for the same type. The application then doesn't start until you have renamed yours.[^POS-40765] The aggregate above would be affected if it were called `stddev`, and a release for PostgreSQL brought an aggregate `stddev` for numbers. If Prisma ORM only adds a built-in function or a method of a field, yours goes on working.[^POS-59886]
@@ -306,13 +310,12 @@ You also bring a check for such objects as they are in the contract, which refus
 
 ## An extension with tables has its own contract and migrations
 
-An extension with tables is worked on like an application: it has a config and models, `contract emit` writes its contract, and `migration plan` its migrations.[^POS-314321] The descriptor then contains the emitted `contract.json`,[^POS-17366] all migrations, and which contract is the newest.[^POS-24936] If the parts don't fit together, Prisma ORM refuses the extension.[^POS-42772] [^POS-88416] If a service such as Supabase creates the tables, there are no migrations[^POS-68219] ([Contract spaces](../migrations/contract-spaces.md)).
+An extension with tables is worked on like an application: it has a config and models, `contract emit` writes its contract, and `migration plan` its migrations.[^POS-314321] The descriptor then contains the emitted `contract.json`,[^POS-17366] all migrations, and which contract is the newest.[^POS-24936] If the parts don't fit together, Prisma ORM refuses the extension.[^POS-42772] If a service such as Supabase creates the tables, there are no migrations[^POS-68219] ([Contract spaces](../migrations/contract-spaces.md)).
 
 [^POS-314321]: **POS-314321.** The author of an extension with tables must be able to work on it with the same commands as on an application: `contract emit` writes its contract, and `migration plan` its migrations. *Scope:* Every extension that creates its tables itself, with a config and models of its own.
 [^POS-17366]: **POS-17366.** The contract that an extension brings must be the emitted `contract.json`. *Scope:* Every extension with a contract of its own, because only the file states the version of its format.
 [^POS-24936]: **POS-24936.** The descriptor of an extension with tables must contain its contract, all its migrations, and the statement of which contract is the newest. *Scope:* Every extension with a contract of its own. One whose tables a service creates has no migrations.
-[^POS-42772]: **POS-42772.** Prisma ORM must refuse an extension whose contract, migrations and newest contract don't fit together. *Scope:* Every extension with a contract of its own, when it is loaded.
-[^POS-88416]: **POS-88416.** An extension whose stated hash doesn't match its newest contract must be refused when it is loaded. *Scope:* Every extension with a contract space.
+[^POS-42772]: **POS-42772.** Prisma ORM must refuse an extension whose contract, migrations and newest contract don't fit together. *Scope:* Every extension with a contract of its own, when it is loaded, for example if the hash that it states doesn't match its newest contract.
 
 With each migration, you should also ship the contract that the database satisfies after it. A project can require that its database stores the contract of each migration that has run. Without these files, it can't run the migrations that don't end at the newest contract.[^POS-24668]
 

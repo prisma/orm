@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "An application has to import `SqlQueryError` and `SqlConnectionError` from the package of the SQL family, because the facade lacks them."
-x-follows-from: [POS-85051]
+x-follows-from: [POS-49155]
 ---
 
 # Scope

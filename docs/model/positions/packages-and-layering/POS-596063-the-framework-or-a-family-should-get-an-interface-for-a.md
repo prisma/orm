@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "The framework or a family should get an interface for a difference between databases only when a database really does it in another way, and until then do it directly."
-x-follows-from: [POS-28075]
+x-follows-from: [POS-28075, POS-75993]
 ---
 
 # Scope

@@ -10,4 +10,5 @@ Applications with pnpm, Yarn or Bun, which print a warning and go ahead, while n
 
 # Presented in
 
+* [Publishing an extension](../../../design/subjects/extensions/publishing-an-extension.md)
 * [Prisma ORM's npm packages](../../../design/subjects/packages-and-layering/npm-packages.md)

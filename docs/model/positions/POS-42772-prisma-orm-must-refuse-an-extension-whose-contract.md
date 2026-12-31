@@ -6,7 +6,7 @@ x-follows-from: [POS-24936]
 
 # Scope
 
-Every extension with a contract of its own, when it is loaded
+Every extension with a contract of its own, when it is loaded, for example if the hash that it states doesn't match its newest contract
 
 # Presented in
 
