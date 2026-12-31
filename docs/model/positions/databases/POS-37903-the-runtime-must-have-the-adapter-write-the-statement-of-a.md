@@ -10,3 +10,4 @@ Every query on every database that no middleware stops or answers itself. On SQL
 # Presented in
 
 * [Databases](../../../design/subjects/databases.md)
+* [Extending the runtime](../../../design/subjects/runtime-and-middleware/extending.md)

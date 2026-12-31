@@ -16,3 +16,4 @@ Every plan, also one from raw SQL or from a way to write queries that a package 
 * [Queries](../../../design/subjects/queries.md)
 * [Plans, and new ways to write a query](../../../design/subjects/queries/plans.md)
 * [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
+* [Extending the runtime](../../../design/subjects/runtime-and-middleware/extending.md)

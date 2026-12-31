@@ -10,3 +10,4 @@ Every extension and library integration that Prisma publishes, except a developm
 # Presented in
 
 * [Library integrations](../../../design/subjects/extensions/connecting-another-library.md)
+* [Extending the runtime](../../../design/subjects/runtime-and-middleware/extending.md)

@@ -11,3 +11,4 @@ Every query for a user, for visitors who haven't signed in, or for `service_role
 
 * [Glossary](../../../design/glossary.md)
 * [The extension for Supabase](../../../design/subjects/extensions/supabase.md)
+* [Extending the runtime](../../../design/subjects/runtime-and-middleware/extending.md)

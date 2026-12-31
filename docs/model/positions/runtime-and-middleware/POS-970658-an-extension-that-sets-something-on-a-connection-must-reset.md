@@ -1,0 +1,12 @@
+---
+type: Position
+description: "An extension that sets something on a connection must reset it before giving the connection back to the pool, and destroy the connection if this fails."
+---
+
+# Scope
+
+Extensions that extend the runtime of a SQL database, because the next request would otherwise run with the settings of the last one. On PostgreSQL, `RESET ALL` leaves a role as it is, so an extension that has set one also sends `RESET ROLE`
+
+# Presented in
+
+* [Extending the runtime](../../../design/subjects/runtime-and-middleware/extending.md)

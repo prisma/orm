@@ -10,4 +10,5 @@ Every hook, on every database
 # Presented in
 
 * [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
+* [Extending the runtime](../../../design/subjects/runtime-and-middleware/extending.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

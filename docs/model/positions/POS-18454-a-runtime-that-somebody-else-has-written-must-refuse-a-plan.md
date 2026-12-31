@@ -6,3 +6,7 @@ description: "A runtime that somebody else has written must refuse a plan that w
 # Scope
 
 Every runtime that isn't Prisma ORM's own
+
+# Presented in
+
+* [Extending the runtime](../../design/subjects/runtime-and-middleware/extending.md)

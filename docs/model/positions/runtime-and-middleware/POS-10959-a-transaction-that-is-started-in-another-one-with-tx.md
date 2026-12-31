@@ -9,4 +9,5 @@ SQL databases, to any depth. There is no option to choose otherwise
 
 # Presented in
 
+* [Extending the runtime](../../../design/subjects/runtime-and-middleware/extending.md)
 * [Transactions](../../../design/subjects/runtime-and-middleware/transactions.md)

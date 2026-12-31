@@ -14,3 +14,4 @@ Every plan on every database, also in a runtime that somebody else has written. 
 * [Glossary](../../../design/glossary.md)
 * [Queries](../../../design/subjects/queries.md)
 * [Plans, and new ways to write a query](../../../design/subjects/queries/plans.md)
+* [Extending the runtime](../../../design/subjects/runtime-and-middleware/extending.md)

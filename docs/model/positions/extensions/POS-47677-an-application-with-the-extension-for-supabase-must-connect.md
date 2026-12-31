@@ -10,3 +10,4 @@ The extension for Supabase, because it sets the role and the claims for the whol
 # Presented in
 
 * [The extension for Supabase](../../../design/subjects/extensions/supabase.md)
+* [Extending the runtime](../../../design/subjects/runtime-and-middleware/extending.md)
