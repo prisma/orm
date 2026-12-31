@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`migration plan`, `db init` and `db update` must stop with an error if they would have to write a validator for a collection that has a field whose stored name is one by which Extended JSON marks a BSON value, such as `$date`."
+x-follows-from: [POS-28549]
 ---
 
 # Scope

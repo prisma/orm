@@ -109,7 +109,7 @@ An update in which no field is set runs no generator.[^POS-71145] `updatedAt` th
 
 The contract stores the name of the generator in the section `execution`, together with parameters if it has any.[^POS-22880] The function `uuid(7)` has become the generator `uuidv7`, so nothing is left of the `7`:
 
-[^POS-22880]: **POS-22880.** A default that the client makes must stand in the section `execution`, with the field, the name of the generator, and its parameters if it has any. *Scope:* Every such value. For example, `@onCreate(nanoid(12))` keeps the length as a parameter, and `@onCreate(uuid(7))` becomes the generator `uuidv7`, without parameters. *Explained in:* [Glossary](../../glossary.md#generator), [Data contract](../data-contract.md#the-contract-is-data-and-contains-no-code), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
+[^POS-22880]: **POS-22880.** A default that the client makes must stand in the section `execution`, with the field, the name of the generator, and its parameters if it has any. *Scope:* Every such value. For example, `@onCreate(nanoid(12))` keeps the length as a parameter, and `@onCreate(uuid(7))` becomes the generator `uuidv7`, without parameters. *Explained in:* [Glossary](../../glossary.md#generator), [Data contract](../data-contract.md#the-contract-is-data-and-contains-no-code), [The contents of contract.json](../data-contract/contract-json.md#contractjson-has-separate-sections-for-models-storage-and-capabilities), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
 
 ```json
 {

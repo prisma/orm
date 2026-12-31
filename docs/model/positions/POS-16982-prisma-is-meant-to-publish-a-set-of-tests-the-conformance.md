@@ -9,4 +9,6 @@ Extensions, adapters and other packages. For extensions, it is meant to check th
 
 # Presented in
 
+* [Adding a database](../../design/subjects/databases/adding-a-database.md)
+* [Adding a family of databases](../../design/subjects/databases/adding-a-family.md)
 * [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)

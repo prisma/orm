@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A library integration must never change the tables of the database, nor run `contract emit`, `db update` or a migration for the developer."
+x-follows-from: [POS-73248]
 ---
 
 # Scope

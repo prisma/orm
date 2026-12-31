@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A row lock in a combination that can't work must be refused before anything is sent."
+x-serves: [PRI-245748]
 ---
 
 # Scope

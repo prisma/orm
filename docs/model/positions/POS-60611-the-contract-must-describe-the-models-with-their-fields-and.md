@@ -12,3 +12,4 @@ Every contract. The key `storage` of each model names its table and columns, or 
 
 * [Glossary](../../design/glossary.md)
 * [Data contract](../../design/subjects/data-contract.md)
+* [The contents of contract.json](../../design/subjects/data-contract/contract-json.md)

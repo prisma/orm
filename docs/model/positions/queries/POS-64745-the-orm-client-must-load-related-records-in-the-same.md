@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client must load related records in the same statement as their parents if the contract lists the capabilities `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`."
+x-follows-from: [POS-38730]
 ---
 
 # Scope

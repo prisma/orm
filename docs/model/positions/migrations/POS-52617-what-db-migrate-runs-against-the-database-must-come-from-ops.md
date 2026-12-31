@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "What `db migrate` runs against the database must come from `ops.json` alone."
+x-follows-from: [POS-44222]
 ---
 
 # Scope

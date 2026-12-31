@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Prisma ORM must add no parentheses around a query that is put into a raw SQL statement."
+x-follows-from: [POS-17009]
 ---
 
 # Scope

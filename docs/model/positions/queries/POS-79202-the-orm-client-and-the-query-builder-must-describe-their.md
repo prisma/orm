@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client and the query builder must describe their statements in the same form, the syntax tree."
+x-follows-from: [POS-35685]
 ---
 
 # Scope

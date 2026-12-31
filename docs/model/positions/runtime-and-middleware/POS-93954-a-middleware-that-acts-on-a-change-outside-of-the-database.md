@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A middleware that acts on a change outside of the database has to do so in `activityFinalized`, and not in `activityEnded`."
+x-follows-from: [POS-21269]
 ---
 
 # Scope

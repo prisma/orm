@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A library integration must use, of Prisma ORM, only packages that Prisma publishes, and import none of the private packages in its repository."
+x-serves: [PRI-954905]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The lifecycle events must not be able to replace a result."
+x-follows-from: [POS-55785]
 ---
 
 # Scope

@@ -7,3 +7,8 @@ x-follows-from: [POS-20659]
 # Scope
 
 Every client on a SQL database, also if the server has answered the attempt to read it with an error. With the serverless client, each connection warns once. If the database can't be reached, the query fails instead, and nothing is logged
+
+# Presented in
+
+* [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)
+* [Creating and closing a client](../../design/subjects/runtime-and-middleware/client.md)

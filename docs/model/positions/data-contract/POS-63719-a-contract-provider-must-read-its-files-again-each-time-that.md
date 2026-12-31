@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A contract provider must read its files again each time that it is called."
+x-follows-from: [POS-67342]
 ---
 
 # Scope

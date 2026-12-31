@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A savepoint must begin only when all statements that were sent before on the outer transaction have failed or been answered."
+x-follows-from: [ASM-138878]
 ---
 
 # Scope

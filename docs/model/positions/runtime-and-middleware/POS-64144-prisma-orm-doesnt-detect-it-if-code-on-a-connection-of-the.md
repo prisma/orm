@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Prisma ORM doesn't detect it if code on a connection of the serverless client sends a query through `db` inside a transaction, or during a loop over rows that are fetched in batches, so the application has to avoid both."
+x-follows-from: [POS-14417, POS-27620]
 ---
 
 # Scope

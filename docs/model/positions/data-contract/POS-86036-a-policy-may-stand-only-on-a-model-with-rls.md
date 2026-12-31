@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A policy may stand only on a model with `@@rls`."
+x-follows-from: [POS-67617]
 ---
 
 # Scope

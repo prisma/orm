@@ -1,6 +1,8 @@
 ---
 type: Position
 description: "The query builder for MongoDB must offer a call only if MongoDB can carry it out after the stages before it, and otherwise the chain must not compile."
+x-serves: [PRI-245748]
+x-follows-from: [POS-19022]
 ---
 
 # Scope

@@ -12,3 +12,4 @@ Every feature of a SQL database or its connection that Prisma ORM uses only wher
 * [Databases](../../../design/subjects/databases.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
 * [Queries](../../../design/subjects/queries.md)
+* [The ORM client](../../../design/subjects/queries/orm-client.md)

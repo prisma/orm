@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Choosing a variant must not count as the filter that an update or a delete needs."
+x-follows-from: [POS-52560]
 ---
 
 # Scope

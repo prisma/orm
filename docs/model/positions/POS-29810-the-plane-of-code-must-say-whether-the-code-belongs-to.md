@@ -10,3 +10,4 @@ All code under `packages/`. The control plane has the code for commands, which e
 # Presented in
 
 * [Packages and layering](../../design/subjects/packages-and-layering.md)
+* [Where the code of Prisma ORM is](../../design/subjects/packages-and-layering/where-the-code-stands.md)

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The query builder for MongoDB must have no `upsertMany`."
+x-follows-from: [POS-38710]
 ---
 
 # Scope

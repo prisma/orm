@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A middleware that answers an insert whose key the database generates has to supply this key as `insertId`."
+x-follows-from: [POS-35400, POS-500072]
 ---
 
 # Scope

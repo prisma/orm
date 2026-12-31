@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A tree must not be changed: a rewriter returns a changed copy."
+x-follows-from: [POS-17544]
 ---
 
 # Scope

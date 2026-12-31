@@ -1,6 +1,8 @@
 ---
 type: Position
 description: "TypeScript must know the type of a row before the query runs: which fields it has from what the query selects, and the type of each field from the contract."
+x-serves: [PRI-245748]
+x-follows-from: [POS-71620]
 ---
 
 # Scope

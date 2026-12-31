@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Inside the function passed to `db.transaction`, all queries have to go through `tx`."
+x-follows-from: [ASM-138878]
 ---
 
 # Scope
@@ -11,3 +12,4 @@ SQL databases. A query sent through `db` runs outside of the transaction if the 
 
 * [Creating and closing a client](../../../design/subjects/runtime-and-middleware/client.md)
 * [Transactions](../../../design/subjects/runtime-and-middleware/transactions.md)
+* [Supported platforms](../../../design/subjects/supported-platforms.md)

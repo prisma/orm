@@ -9,5 +9,6 @@ Packages on npm that somebody other than Prisma publishes, and Prisma's own exte
 
 # Presented in
 
+* [Adding a family of databases](../../design/subjects/databases/adding-a-family.md)
 * [Extensions](../../design/subjects/extensions.md)
 * [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)

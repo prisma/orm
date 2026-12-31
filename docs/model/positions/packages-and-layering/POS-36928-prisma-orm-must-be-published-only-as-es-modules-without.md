@@ -13,3 +13,4 @@ Every published package, also of extensions
 * [Purpose](../../../design/purpose.md)
 * [Principles](../../../design/principles.md)
 * [What a published package contains](../../../design/subjects/packages-and-layering/published-packages.md)
+* [Supported platforms](../../../design/subjects/supported-platforms.md)

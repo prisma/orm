@@ -11,3 +11,4 @@ Every contract that is built. Not for a warning that comes from reading the sour
 # Presented in
 
 * [Writing an error or a warning](../../design/subjects/errors/writing-errors.md)
+* [Structures that recur in the code](../../design/subjects/packages-and-layering/recurring-structures.md)

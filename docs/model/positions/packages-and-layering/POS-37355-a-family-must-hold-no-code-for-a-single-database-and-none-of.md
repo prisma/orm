@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A family must hold no code for a single database, and none of its packages may import one of a target."
+x-follows-from: [POS-46731]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client must not combine calls that the user has written separately into one query."
+x-serves: [PRI-318604]
 ---
 
 # Scope

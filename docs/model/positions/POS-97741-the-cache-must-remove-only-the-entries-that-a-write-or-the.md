@@ -6,3 +6,7 @@ description: "The cache must remove only the entries that a write or the applica
 # Scope
 
 Every write. It names them by their keys, or by data that the store knows how to group
+
+# Presented in
+
+* [The cache](../../design/subjects/runtime-and-middleware/the-cache.md)

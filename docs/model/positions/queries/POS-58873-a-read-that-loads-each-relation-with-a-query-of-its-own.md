@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A read that loads each relation with a query of its own gives its rows only when the last statement is finished, and not one after the other."
+x-follows-from: [POS-85905]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Right joins, full joins and lateral joins must each need a capability in the contract."
+x-follows-from: [POS-39994]
 ---
 
 # Scope

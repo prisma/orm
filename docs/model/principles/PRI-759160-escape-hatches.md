@@ -8,3 +8,4 @@ x-serves: [PRI-732235]
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Queries](../../design/subjects/queries.md)

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The adapter must put nothing into a statement that changes by itself, such as the time or a random name."
+x-follows-from: [POS-33500]
 ---
 
 # Scope

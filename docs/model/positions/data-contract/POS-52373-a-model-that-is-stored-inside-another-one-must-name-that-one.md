@@ -5,7 +5,7 @@ description: "A model that is stored inside another one must name that one as it
 
 # Scope
 
-Every owned model, on MongoDB in a field of the document, and on SQL databases in a column. The relation says nothing about storage
+Every owned model, on MongoDB in a field of the document, and on SQL databases in a column. The relation says nothing about storage. `owner` is only the name of the model, without a namespace, because the owner always stands in the same namespace
 
 # Presented in
 

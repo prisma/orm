@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An adapter may read the capabilities in the contract only to refuse a plan that the contract doesn't allow, and must not choose by them."
+x-follows-from: [POS-16049]
 ---
 
 # Scope

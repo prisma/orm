@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A middleware that wants its state for itself should use a `Symbol` as the key of `ctx.state`."
+x-follows-from: [POS-88566]
 ---
 
 # Scope

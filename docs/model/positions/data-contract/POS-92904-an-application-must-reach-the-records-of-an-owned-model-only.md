@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An application must reach the records of an owned model only through their owner."
+x-follows-from: [POS-28199]
 ---
 
 # Scope

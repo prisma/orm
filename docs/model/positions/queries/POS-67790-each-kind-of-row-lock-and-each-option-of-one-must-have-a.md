@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Each kind of row lock and each option of one must have a capability of its own."
+x-follows-from: [POS-79829]
 ---
 
 # Scope

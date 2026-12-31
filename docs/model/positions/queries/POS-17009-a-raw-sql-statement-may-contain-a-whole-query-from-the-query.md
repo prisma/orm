@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A raw SQL statement may contain a whole query, from the query builder or in raw SQL."
+x-serves: [PRI-759160]
 ---
 
 # Scope

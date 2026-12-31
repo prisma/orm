@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A supplied list of capabilities must not change within a major version of Prisma ORM."
+x-follows-from: [POS-652110]
 ---
 
 # Scope

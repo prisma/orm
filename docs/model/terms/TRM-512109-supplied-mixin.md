@@ -7,3 +7,4 @@ description: "A supplied mixin is a mixin that a source of the contract provides
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Capabilities](../../design/subjects/databases/capabilities.md)

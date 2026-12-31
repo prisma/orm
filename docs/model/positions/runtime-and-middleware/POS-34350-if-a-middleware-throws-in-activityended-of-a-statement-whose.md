@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a middleware throws in `activityEnded` of a statement whose reading the application has stopped, the caller must get the error."
+x-follows-from: [POS-39195]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The operations in `ops.json` must be written as they will run, so that nothing is left to be worked out during the run."
+x-follows-from: [POS-52617]
 ---
 
 # Scope

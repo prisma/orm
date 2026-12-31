@@ -13,3 +13,4 @@ Every team that wants a deploy to stop in this case. The runtime has no strict m
 * [Command line](../../design/subjects/command-line.md)
 * [What a script can rely on](../../design/subjects/command-line/what-a-script-can-rely-on.md)
 * [Data contract](../../design/subjects/data-contract.md)
+* [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

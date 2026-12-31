@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Each kind of migration operation must be a class of its own, and code that treats each kind in its own way must implement a visitor with one method for each kind."
+x-follows-from: [POS-60661]
 ---
 
 # Scope

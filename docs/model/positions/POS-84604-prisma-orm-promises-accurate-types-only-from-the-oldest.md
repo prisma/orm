@@ -6,3 +6,7 @@ description: "Prisma ORM promises accurate types only from the oldest supported 
 # Scope
 
 Every project that uses TypeScript
+
+# Presented in
+
+* [Supported platforms](../../design/subjects/supported-platforms.md)

@@ -5,7 +5,7 @@ description: "If a block gets two fields or other entries of the same name, this
 
 # Scope
 
-Fields, entries and keys of a block that includes a mixin. Attributes are not compared
+Fields, entries and keys of a block that includes a mixin, also a capability that an included list has already. Attributes are not compared
 
 # Presented in
 

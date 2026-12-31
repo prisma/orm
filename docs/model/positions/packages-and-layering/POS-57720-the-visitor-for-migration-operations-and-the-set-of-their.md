@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The visitor for migration operations and the set of their classes must belong to the target, and stay internal to it."
+x-follows-from: [POS-44201]
 ---
 
 # Scope

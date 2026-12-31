@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client must offer MongoDB's operators that change a value where it is stored, such as `inc` and `push`, on the field."
+x-follows-from: [POS-15548]
 ---
 
 # Scope

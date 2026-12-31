@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A call of the ORM client must not use the primary key without being told: either the author states a condition that is unique, or the call is offered only for models that have such a key."
+x-serves: [PRI-318604]
 ---
 
 # Scope

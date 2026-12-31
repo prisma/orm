@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The runtime must compare the contract signature before a middleware can answer a statement, so that the answer doesn't suppress the warning."
+x-follows-from: [POS-35519]
 ---
 
 # Scope

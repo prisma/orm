@@ -9,4 +9,5 @@ Every statement on every database, with the hook `activityEnded`. If the applica
 
 # Presented in
 
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

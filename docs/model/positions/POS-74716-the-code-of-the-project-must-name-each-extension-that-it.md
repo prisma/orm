@@ -11,3 +11,4 @@ Every extension. An import of the package can still make TypeScript know its met
 # Presented in
 
 * [Extensions](../../design/subjects/extensions.md)
+* [Structures that recur in the code](../../design/subjects/packages-and-layering/recurring-structures.md)

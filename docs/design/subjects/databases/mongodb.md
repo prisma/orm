@@ -10,7 +10,9 @@ x-belongs-to: /design/subjects/databases.md
 
 > This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Databases](../databases.md). <!-- recall -->
 
-For MongoDB, the contract lists collections instead of tables, while its models, fields and relations have the same form as for a SQL database. MongoDB stores data as documents, and not as rows of a table. A document can contain others, there are no foreign keys, and by default the database doesn't check what a document looks like. So its support is also a test of the design: if there is room for such a different database, there is room for others, too.
+For MongoDB, the contract lists collections instead of tables, while its models, fields and relations have the same form as for a SQL database.[^POS-86568] MongoDB stores data as documents, and not as rows of a table. A document can contain others, there are no foreign keys, and by default the database doesn't check what a document looks like. So its support is also a test of the design: if there is room for such a different database, there is room for others, too.
+
+[^POS-86568]: **POS-86568.** Only the part of a contract on storage may have another form for another family. *Scope:* Every contract. A tool can read the models of any contract without knowing the database. *Explained in:* [Data contract](../data-contract.md#the-contract-lists-your-models-separately-from-how-they-are-stored), [The contents of contract.json](../data-contract/contract-json.md#contractjson-has-separate-sections-for-models-storage-and-capabilities), [Databases](../databases.md#another-database-needs-a-new-target-and-sometimes-a-new-family), [Adding a family of databases](adding-a-family.md#you-write-what-depends-on-your-data-model-or-query-language)
 
 Prisma ORM doesn't hide that you are working with MongoDB. Documents inside documents, the type `ObjectId`, and *pipelines*, MongoDB's lists of steps for a query, are visible, and they are typed.[^POS-95670]
 
@@ -53,18 +55,17 @@ model Article {
 
 This could nearly be the Prisma schema for a SQL database. Models, fields and relations have the same form in the contract.[^POS-86568] Only the part about storage names collections instead of tables, and it says little more than which field is stored under which name.[^POS-86568]
 
-[^POS-86568]: **POS-86568.** Only the part of a contract on storage may have another form for another family. *Scope:* Every contract. A tool can read the models of any contract without knowing the database. *Explained in:* [Data contract](../data-contract.md#the-contract-lists-your-models-separately-from-how-they-are-stored), [The contents of contract.json](../data-contract/contract-json.md#contractjson-has-separate-sections-for-models-storage-and-capabilities), [Databases](../databases.md#another-database-needs-a-new-target-and-sometimes-a-new-family), [Adding a family of databases](adding-a-family.md#you-write-what-depends-on-your-data-model-or-query-language)
-
 ## The contract says which data is embedded and which is referenced
 
 For each part of your data, the contract says whether it is stored inside the document of something else ([The contents of `contract.json`](../data-contract/contract-json.md#a-model-has-its-own-table-or-is-stored-with-another-model)).[^POS-28199] In MongoDB, it is usual to store what belongs together in one document, while on SQL it is often spread over several tables. There are three cases:
 
 [^POS-28199]: **POS-28199.** The contract must say which data is stored inside the document of another model. *Scope:* Every contract for MongoDB: as a value object without an identity, or as an owned model with one. A reference leads to another collection instead.
 
-- **A value object,** such as `Address`, has no identity. It is a part of the document of its user.
+- **A value object,** such as `Address`, has no identity.[^TRM-755640] It is a part of the document of its user.
 - **An owned model** has an identity, but is stored inside another one. If the comments of a post have IDs of their own, `Comment` can be a model whose *owner* is `Post`. Your application reaches comments only through their post.[^POS-92904]
-- **A reference** leads to another collection, as from a post to its author.
+- **A reference** leads to another collection[^POS-28199], as from a post to its author.
 
+[^TRM-755640]: **TRM-755640.** **Value object** A value object is an object that the values of its fields alone define, without an identity: two with the same values are interchangeable. *Explained in:* [Glossary](../../glossary.md#value-object)
 [^POS-92904]: **POS-92904.** An application must reach the records of an owned model only through their owner. *Scope:* Owned models on MongoDB, such as comments that are stored inside a post. *Explained in:* [The contents of contract.json](../data-contract/contract-json.md#a-model-has-its-own-table-or-is-stored-with-another-model)
 
 Each model is stored in exactly one place.[^POS-88126] If a user's document is also to show the titles of their posts, so that they can be read faster, it stores copies. These are value objects, and the post itself stays in its own collection.[^POS-88126]
@@ -77,13 +78,15 @@ Models that own each other form a tree, and none contains itself.[^POS-64840] Da
 
 A model from which queries can start needs a collection of its own, and so does a model to which a reference leads.[^POS-46800] Otherwise, the ORM client would use a collection that isn't in the contract. This collection would have no indexes and no check of its documents, and nobody would notice if its fields changed. So Prisma ORM refuses to build such a contract.[^POS-46800]
 
-[^POS-46800]: **POS-46800.** Prisma ORM must refuse to build a contract in which a model has no collection of its own, although queries can start from it or a reference leads to it. *Scope:* Every contract for MongoDB.
+[^POS-46800]: **POS-46800.** Prisma ORM must refuse to build a contract in which a model has no collection of its own, although queries can start from it or a reference leads to it. *Scope:* Every contract for MongoDB. Otherwise, the ORM client would use a collection without indexes and without a check of its documents, and nobody would notice.
 
 ## All variants of a model are stored in one collection
 
-A *variant* is a specialized form of a model with fields of its own, as an article in the example has all the fields of a post, and also `summary`. Different documents in one collection are usual in MongoDB, so a variant is always stored in the collection of its base.[^POS-12510] The field `kind`, the *discriminator*, says which variant a document is. Since the base says where the documents are, a variant has no owner of its own.[^POS-12510]
+A *variant* is a specialized form of a model with fields of its own[^TRM-561681], as an article in the example has all the fields of a post, and also `summary`. Different documents in one collection are usual in MongoDB, so a variant is always stored in the collection of its base.[^POS-12510] The field `kind`, the *discriminator*, says which variant a document is.[^TRM-368257] Since the base says where the documents are, a variant has no owner of its own.[^POS-12510]
 
+[^TRM-561681]: **TRM-561681.** **Variant** A variant is a model that specializes another one, its base, and whose records are recognized by a value of the discriminator. *Explained in:* [Glossary](../../glossary.md#variant)
 [^POS-12510]: **POS-12510.** A variant must always be stored in the collection of its base, and have no owner of its own. *Scope:* Every variant on MongoDB. *Explained in:* [The contents of contract.json](../data-contract/contract-json.md#a-variant-lists-only-the-fields-that-it-adds-to-its-base)
+[^TRM-368257]: **TRM-368257.** **Discriminator** The discriminator is the field of a base model whose value says which variant a record is. *Explained in:* [Glossary](../../glossary.md#discriminator)
 
 An index of a variant applies only to the documents of this variant.[^POS-21627] A model with variants can't be stored inside another one, because the ORM client reads and writes only the fields of the base there.[^POS-49257] Nor can a variant own models: the ORM client would read and write only those that belong to the base.[^POS-49257] A value object on a variant works.
 
@@ -111,18 +114,19 @@ A collection gets no validator if its *control policy*, by which a contract says
 Several models can share a collection without being variants of each other. A document then has to match one of them, but nothing says which one it is.[^POS-11293] So if two of the models have the same field, Prisma ORM doesn't plan to rename or remove it in one of them: this would also change the documents of the other.[^POS-50242] It only plans a rename that all these models make at once, to the same new name.[^POS-50242] You can move the models to separate collections, or write the change into the migration by hand, with a filter that finds only the right documents.[^POS-50242]
 
 [^POS-11293]: **POS-11293.** A document in a collection that several models share must match one of these models. *Scope:* MongoDB, for models that aren't variants of each other.
-[^POS-50242]: **POS-50242.** If several models share a collection without being variants of each other, Prisma ORM must not plan to rename or remove a field in one of them if another one has it, too. *Scope:* MongoDB. A rename that all these models make at once, to the same new name, is planned. The author can move the models to separate collections, or write the change into the migration by hand.
+[^POS-50242]: **POS-50242.** If several models share a collection without being variants of each other, Prisma ORM must not plan to rename or remove a field in one of them if another one has it, too. *Scope:* MongoDB. A rename that all these models make at once, to the same new name, is planned. The author can move the models to separate collections, or write the change into the migration by hand, with a filter that finds only the right documents. Without the filter, the change also reaches the documents of the other model.
 
 ## The ORM client works much as on SQL, with MongoDB's own operations
 
 The ORM client for MongoDB is symmetrical to the one for SQL databases, and not identical: calls are chained in the same way, and some take other arguments.[^POS-62198] Where MongoDB has a usual way of its own, that way is kept: an update can add to a number in the document, for example, instead of assigning the result.[^POS-15548][^POS-88626] [Queries on MongoDB](../queries/mongodb.md) explains how you query MongoDB.
 
-[^POS-62198]: **POS-62198.** The calls of the ORM client for MongoDB must be symmetrical to those on SQL databases, and not identical. *Scope:* The ORM client for MongoDB. Its calls are chained in the same way, and some take other arguments. *Explained in:* [Queries](../queries.md#mongodb-has-the-same-three-ways-to-write-a-query), [Queries on MongoDB](../queries/mongodb.md#the-orm-client-works-much-as-on-sql-databases)
+[^POS-62198]: **POS-62198.** The calls of the ORM client for MongoDB must be symmetrical to those on SQL databases, and not identical. *Scope:* The ORM client for MongoDB. Its calls are chained in the same way, and some take other arguments. *Explained in:* [Databases](../databases.md#postgresqls-target-is-the-reference-that-the-others-follow), [Queries](../queries.md#mongodb-has-the-same-three-ways-to-write-a-query), [Queries on MongoDB](../queries/mongodb.md#the-orm-client-works-much-as-on-sql-databases)
 [^POS-15548]: **POS-15548.** Where MongoDB has a usual way of its own, Prisma ORM must keep it. *Scope:* Queries on MongoDB, for example an update that adds to a number in the document.
 [^POS-88626]: **POS-88626.** The ORM client must offer MongoDB's operators that change a value where it is stored, such as `inc` and `push`, on the field. *Scope:* Updates in the ORM client on MongoDB. An update with a plain object assigns values. *Explained in:* [Queries](../queries.md#mongodb-has-the-same-three-ways-to-write-a-query), [Queries on MongoDB](../queries/mongodb.md#an-update-can-change-a-number-or-a-list-in-place)
 
-You can't open a transaction on MongoDB with Prisma ORM. It is meant to support them, so that changes to several documents are either all stored or not stored at all.[^POS-20236] They will need a replica set or a sharded cluster, because MongoDB itself runs no transactions on a single server.
+You can't open a transaction on MongoDB with Prisma ORM.[^POS-624448] It is meant to support them, so that changes to several documents are either all stored or not stored at all.[^POS-20236] They will need a replica set or a sharded cluster, because MongoDB itself runs no transactions on a single server.
 
+[^POS-624448]: **POS-624448.** An application can't open a transaction on MongoDB with Prisma ORM. *Scope:* MongoDB. Prisma ORM is meant to support them later (POS-20236).
 [^POS-20236]: **POS-20236.** Prisma ORM is meant to support transactions on MongoDB, so that changes to several documents are either all stored or not stored at all. *Scope:* MongoDB that runs as a replica set or a sharded cluster, because MongoDB itself runs no transactions on a single server.
 
 MongoDB can also report changes as they happen, in a *change stream* that never ends. The design of the runtime has to leave room for this, but doesn't promise that an application can open such a stream.[^POS-72992]
@@ -135,10 +139,11 @@ MongoDB can also report changes as they happen, in a *change stream* that never 
 
 [^POS-88806]: **POS-88806.** Prisma ORM must not enforce references on MongoDB, and leave this to the application. *Scope:* Every reference on MongoDB. A delete isn't prevented, and the documents that refer to the deleted one stay unchanged. *Explained in:* [Queries on MongoDB](../queries/mongodb.md#a-delete-doesnt-change-the-documents-that-refer-to-the-deleted-one)
 
-**The database fills in no default values.** In a contract source for Prisma 8, `@default` is therefore refused, and the message names what to use instead: a value that the ORM client generates, as in `createdAt DateTime @onCreate(now())`.[^POS-67151] Such a value applies to all documents of a collection, so for a model with variants it belongs to the base.[^POS-52308] Documents from before the field was added don't have it, and need a backfill.
+**The database fills in no default values.** In a contract source for Prisma 8, `@default` is therefore refused, and the message names what to use instead: a value that the ORM client generates, as in `createdAt DateTime @onCreate(now())`.[^POS-67151] Such a value applies to all documents of a collection, so for a model with variants it belongs to the base.[^POS-52308] Documents from before the field was added don't have it, and need a backfill.[^POS-775908]
 
 [^POS-67151]: **POS-67151.** Prisma ORM must refuse `@default` on MongoDB, and the message must name a value that the ORM client generates, such as `@onCreate(now())`. *Scope:* Every contract source for Prisma 8 on MongoDB, because the database fills in no default values. In the schema of a Prisma 6 project, `@default(now())` is read as a time that the ORM client generates on creation, `@default(auto())` on an ObjectId id is accepted and left out, because MongoDB fills in such an id, and other defaults are refused. *Explained in:* [Choosing a type](../types-and-values/choosing-a-type.md#each-database-has-its-own-column-types-and-arguments), [Generated values](../types-and-values/generated-values.md#prisma-orm-generates-values-in-the-same-way-for-every-database)
 [^POS-52308]: **POS-52308.** A value that the ORM client generates must belong to the base if the model has variants. *Scope:* MongoDB, because such a value applies to all documents of a collection.
+[^POS-775908]: **POS-775908.** Documents that were there before a field with a generated value was added don't have this field, and need a backfill. *Scope:* MongoDB, because the ORM client fills in such a value only when it writes a document, and the database fills in nothing.
 
 **Only an `ObjectId` is filled in as an ID.** MongoDB does this itself.[^POS-91106] An ID of another type has to be given or generated, and TypeScript asks for it.[^POS-91106]
 
@@ -146,16 +151,21 @@ MongoDB can also report changes as they happen, in a *change stream* that never 
 
 ## MongoDB can't roll back a schema change
 
-A run of migrations that fails can't be undone as a whole, because MongoDB can't change collections or indexes in a transaction.[^POS-37762] MySQL and MariaDB can't undo one, either. Migrations are planned, reviewed and run as on SQL, and change collections with their options, indexes and validators ([Migrations](../migrations.md)).[^POS-37762] But no lock keeps two runs apart on MongoDB ([Running a migration](../migrations/running.md#db-migrate-takes-a-lock-against-a-second-run-except-on-mongodb)).
+A run of migrations that fails can't be undone as a whole, because MongoDB can't change collections or indexes in a transaction.[^POS-92668] [^ASM-503312] MySQL and MariaDB can't undo one, either. Migrations are planned, reviewed and run as on SQL, and change collections with their options, indexes and validators ([Migrations](../migrations.md)).[^POS-37762] But no lock keeps two runs apart on MongoDB ([Running a migration](../migrations/running.md#db-migrate-takes-a-lock-against-a-second-run-except-on-mongodb)).[^POS-32592]
 
+[^POS-92668]: **POS-92668.** All operations of a run, in every contract space, must run in one transaction, which is undone if the run fails. *Scope:* PostgreSQL and SQLite, for `db migrate`, `db init` and `db update`: the migrations of the application and of extensions, and the operations that `db init` and `db update` plan for the application. The Prisma contract space is brought up to date before, and stays so. On MySQL, MariaDB and MongoDB, the operations that ran stay.
+[^ASM-503312]: **ASM-503312.** MongoDB can't change collections or indexes in a transaction.
 [^POS-37762]: **POS-37762.** Migrations on MongoDB must be planned, reviewed and run as on SQL databases. *Scope:* Every migration on MongoDB. A run that fails isn't undone as a whole.
+[^POS-32592]: **POS-32592.** Two runs that change the same database at the same time must not go unnoticed. *Scope:* Every target. Where the database has locks, the second run waits or fails. On MongoDB, a run that finds that another one has changed the signature fails.
 
 Prisma ORM completes one *[contract space](../migrations/contract-spaces.md)* after the other.[^POS-13969] The application and each extension with collections of its own have separate migrations, and each such set, with its contract, is a contract space. When the operations of a migration have run, Prisma ORM writes the *signature* of its contract space, which says which contract the database was checked against.[^POS-13969] After the last one, it first checks the schema.[^POS-13969] If a later contract space fails, the earlier ones stay, and the next run skips them.[^POS-13969] In the one that failed, it also skips each operation whose check shows that its work is done ([Running a migration](../migrations/running.md)).[^POS-99421]
 
 [^POS-13969]: **POS-13969.** A run on MongoDB must complete one contract space after the other, and write its signature after each migration, after the last one only once the schema is checked. *Scope:* The contract spaces of the application and of each extension with collections of its own. If a later one fails, the earlier ones stay, and the next run skips them.
 [^POS-99421]: **POS-99421.** A run that is repeated must skip each operation whose check shows that its work is done, and run an operation without a check again. *Scope:* The contract space that failed, on MongoDB. This can store documents twice that are moved into a time-series collection.
 
-If you repeat a run that has failed, an operation without a check runs again, even if it was done already.[^POS-99421] If a stopped run was moving documents into a *time-series collection*, a second run can therefore store them there twice.[^POS-99421] [ADR 188](../../../architecture%20docs/adrs/ADR%20188%20-%20MongoDB%20migration%20operation%20model.md) says what to look out for before the run is repeated.
+If you repeat a run that has failed, an operation without a check runs again, even if it was done already.[^POS-99421] If a stopped run was moving documents into a *time-series collection*, a second run can therefore store them there twice.[^POS-99421] [^POS-739222] [ADR 188](../../../architecture%20docs/adrs/ADR%20188%20-%20MongoDB%20migration%20operation%20model.md) says what to look out for before the run is repeated.
+
+[^POS-739222]: **POS-739222.** After a run on MongoDB has failed, the user has to check what it did before repeating it, if a migration moves documents into a time-series collection. *Scope:* Migrations on MongoDB with a data transform that has no check, because a second run can store the documents there twice. ADR 188 says what to look out for.
 
 The changes to data that a migration makes don't run in a transaction either. The design leaves room for this, on a replica set or a sharded cluster: those within one contract space could run in one transaction, and the signature would still be written after them, as now.[^POS-38907]
 

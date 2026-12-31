@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Prisma ORM must leave out a plain index if the primary key, a unique constraint or a unique index without a condition has exactly its columns."
+x-follows-from: [POS-73440]
 ---
 
 # Scope

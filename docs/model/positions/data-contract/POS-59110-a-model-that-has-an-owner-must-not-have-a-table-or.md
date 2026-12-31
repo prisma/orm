@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A model that has an owner must not have a table or collection of its own."
+x-follows-from: [POS-28169]
 ---
 
 # Scope

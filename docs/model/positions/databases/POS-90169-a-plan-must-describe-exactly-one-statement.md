@@ -16,3 +16,5 @@ Every plan. On SQL databases, it is one SQL statement, and on MongoDB one comman
 * [Databases](../../../design/subjects/databases.md)
 * [Queries](../../../design/subjects/queries.md)
 * [Queries on MongoDB](../../../design/subjects/queries/mongodb.md)
+* [Plans, and new ways to write a query](../../../design/subjects/queries/plans.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)

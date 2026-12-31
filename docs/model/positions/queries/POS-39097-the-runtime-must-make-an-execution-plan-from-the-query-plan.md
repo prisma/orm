@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The runtime must make an execution plan from the query plan, with what the database receives."
+x-follows-from: [POS-84070]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Types that belong to the contract must be in `contract.d.ts`, and not in a registry."
+x-follows-from: [POS-74807]
 ---
 
 # Scope

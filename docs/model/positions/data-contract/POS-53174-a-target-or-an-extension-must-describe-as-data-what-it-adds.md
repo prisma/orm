@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "A target or an extension must describe as data what it adds to the Prisma Schema Language."
-x-follows-from: [POS-322614]
+x-follows-from: [POS-87871, POS-322614]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A migration operation or a node of a tree must be frozen when it is created."
+x-follows-from: [POS-60661]
 ---
 
 # Scope

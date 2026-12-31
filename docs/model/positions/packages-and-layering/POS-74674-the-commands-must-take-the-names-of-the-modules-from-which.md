@@ -10,4 +10,5 @@ Every command that writes `contract.d.ts` or `migration.ts`. The `defineConfig` 
 
 # Presented in
 
+* [Adding a database](../../../design/subjects/databases/adding-a-database.md)
 * [What a published package contains](../../../design/subjects/packages-and-layering/published-packages.md)

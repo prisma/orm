@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The changes of a nested transaction must belong to the outer one when its function has returned and its savepoint is released, and be stored only when the outermost one commits."
+x-follows-from: [POS-10959]
 ---
 
 # Scope

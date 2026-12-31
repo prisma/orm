@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If inner code has to call something that is implemented further out, it must call it through an interface or an abstract base class that doesn't stand further out than the caller."
+x-follows-from: [POS-25005]
 ---
 
 # Scope

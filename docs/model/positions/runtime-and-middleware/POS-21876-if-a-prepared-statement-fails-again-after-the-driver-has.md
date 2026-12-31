@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a prepared statement fails again after the driver has prepared it anew, the application must get an error with a code of its own."
+x-follows-from: [POS-35814]
 ---
 
 # Scope

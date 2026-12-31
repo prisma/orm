@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the application has already opened a transaction, the ORM client must run a write that takes several statements in a savepoint of it."
+x-follows-from: [POS-91882]
 ---
 
 # Scope

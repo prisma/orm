@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Prisma ORM must refuse a `contract.json` in a newer format than it knows, or one that states no version."
+x-follows-from: [POS-23366]
 ---
 
 # Scope

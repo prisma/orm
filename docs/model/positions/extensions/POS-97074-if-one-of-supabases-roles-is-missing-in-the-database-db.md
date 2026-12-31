@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If one of Supabase's roles is missing in the database, `db verify` and `db sign` must fail."
+x-follows-from: [POS-89758]
 ---
 
 # Scope

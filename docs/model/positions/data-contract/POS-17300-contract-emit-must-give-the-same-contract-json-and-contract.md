@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`contract emit` must give the same `contract.json` and `contract.d.ts` for the same source and config, to the byte, on every machine."
+x-serves: [PRI-676843]
 ---
 
 # Scope

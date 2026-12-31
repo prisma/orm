@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The extension must reset a connection before it goes back to the pool."
+x-follows-from: [POS-970658]
 ---
 
 # Scope

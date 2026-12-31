@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The author of a raw SQL statement must declare a returned column of a table with the table's column, and a computed one with the codec that reads it."
+x-follows-from: [POS-23014]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A cache should stand first in the list of middleware."
+x-follows-from: [POS-90082]
 ---
 
 # Scope

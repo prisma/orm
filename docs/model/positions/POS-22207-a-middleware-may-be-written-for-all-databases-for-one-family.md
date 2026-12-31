@@ -10,3 +10,4 @@ Every middleware. One for a family names the family, one for a single database n
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

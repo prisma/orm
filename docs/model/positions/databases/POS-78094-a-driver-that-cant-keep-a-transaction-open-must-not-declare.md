@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A driver that can't keep a transaction open must not declare `conn.interactiveTransactions`."
+x-follows-from: [POS-74677]
 ---
 
 # Scope

@@ -10,3 +10,4 @@ Every contract for a SQL database. The features that need it are then unavailabl
 # Presented in
 
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
+* [The ORM client](../../../design/subjects/queries/orm-client.md)

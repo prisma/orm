@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Work that needs several statements must be written as several plans, in one transaction if they belong together."
+x-follows-from: [POS-90169]
 ---
 
 # Scope

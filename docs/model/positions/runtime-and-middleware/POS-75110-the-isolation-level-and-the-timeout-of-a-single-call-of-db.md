@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The isolation level and the timeout of a single call of `db.transaction` must win over those of the client."
+x-follows-from: [POS-548551]
 ---
 
 # Scope

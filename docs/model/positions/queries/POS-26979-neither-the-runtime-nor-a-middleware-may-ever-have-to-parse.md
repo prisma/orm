@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Neither the runtime nor a middleware may ever have to parse SQL."
+x-follows-from: [POS-47896]
 ---
 
 # Scope
@@ -10,3 +11,4 @@ Every plan on SQL databases, also one with raw SQL. What they need to know is in
 # Presented in
 
 * [Plans, and new ways to write a query](../../../design/subjects/queries/plans.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)

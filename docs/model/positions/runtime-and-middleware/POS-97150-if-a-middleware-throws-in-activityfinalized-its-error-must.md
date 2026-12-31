@@ -10,5 +10,6 @@ Every activity on every database, because a caller who got an error now might re
 # Presented in
 
 * [Glossary](../../../design/glossary.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Creating and closing a client](../../../design/subjects/runtime-and-middleware/client.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

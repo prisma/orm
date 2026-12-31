@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A middleware should ignore activities of a kind that it doesn't know."
+x-follows-from: [POS-96813]
 ---
 
 # Scope

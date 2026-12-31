@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A way to write queries that a package adds must say what it knows about the result, as types of the rows, and claim no more than it knows."
+x-follows-from: [POS-71491]
 ---
 
 # Scope

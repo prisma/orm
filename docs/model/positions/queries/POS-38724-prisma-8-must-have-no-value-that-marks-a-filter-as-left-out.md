@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Prisma 8 must have no value that marks a filter as left out, such as Prisma 7's `Prisma.skip`."
+x-follows-from: [POS-18033]
 ---
 
 # Scope

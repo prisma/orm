@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A mere choice, behind which no fact about the database or the connection stands, must not be a capability."
+x-follows-from: [POS-79829]
 ---
 
 # Scope

@@ -10,9 +10,10 @@ x-belongs-to: /design/subjects/queries.md
 
 > This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Queries](../queries.md). <!-- recall -->
 
-With the query builder and with raw SQL, you write one SQL statement yourself, and Prisma ORM adds none.[^POS-46643] There is one thing that the builder adds to a statement: values for fields that the client fills in, such as an `id` with `@onCreate`, if you have left them out ([Types and values](../types-and-values.md)).
+With the query builder and with raw SQL, you write one SQL statement yourself, and Prisma ORM adds none.[^POS-46643] There is one thing that the builder adds to a statement: values for fields that the client fills in, such as an `id` with `@onCreate`, if you have left them out ([Types and values](../types-and-values.md)).[^POS-53906]
 
 [^POS-46643]: **POS-46643.** A query in the query builder, or a raw query, must be exactly one plan. *Scope:* Every query in the query builder and every raw query, on every database. Work that needs several statements is written as several plans. Only a call of the ORM client can run several. *Explained in:* [Glossary](../../glossary.md#query-builder), [Queries](../queries.md), [Queries: Queries](../queries.md#queries)
+[^POS-53906]: **POS-53906.** With `@onCreate`, the client must generate a missing value before it sends the row, and with `@onUpdate`, it must do the same for an update that sets at least one field. *Scope:* Writes of the ORM client on every database, and of the query builder on SQL databases. The query builder on MongoDB, raw SQL and raw commands get no generated values. *Explained in:* [Queries](../queries.md#for-a-single-query-you-can-use-the-builder-or-sql-instead), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
 
 The two differ in what Prisma ORM knows. The query builder has the tables and columns of the contract, and so it knows the type of each result.[^POS-75071] In raw SQL, you declare it.[^POS-75071] This page first says what follows from this for joins, aggregates and nested selections in the builder, and how a read locks its rows. Then it turns to raw SQL: how you declare a result, how the two are combined, and which text the database receives. The examples use the tables `users` and `posts` from [Queries](../queries.md).
 
@@ -37,7 +38,7 @@ The type of a result says which columns a join can leave empty, also if they are
 | Inner join | None |
 | Left join | Those of `posts` |
 | Right join | Those of `users` |
-| Full join | Those of both |
+| Full join | Those of both[^POS-90526] |
 
 Right and full joins need a [capability](../databases/capabilities.md), and so do lateral joins, whose subquery can refer to the row beside it ([ADR 020](../../../architecture%20docs/adrs/ADR%20020%20-%20Result%20Typing%20Rules.md)).[^POS-44736]
 
@@ -76,17 +77,19 @@ If two columns of a result would get the same name, the builder refuses the quer
 
 ## A read can lock its rows until the transaction ends
 
-A read with `forUpdate()` locks its rows, and whoever else wants to lock or change them has to wait until your transaction ends, unless they use one of the options below. Without a lock, two requests that want to sell the last item can both read a stock of 1, and both sell it. If both read the row with `forUpdate()`, the second one waits until the transaction of the first has ended, and then reads a stock of 0. A read without a lock doesn't wait, so every request that decides by the stock has to lock the row. The read and the write that follows from it have to be in the same transaction.[^POS-28293] Outside of one, the lock ends with the statement and protects nothing.[^POS-28293]
+A read with `forUpdate()` locks its rows, and whoever else wants to lock or change them has to wait until your transaction ends[^POS-934751], unless they use one of the options below. Without a lock, two requests that want to sell the last item can both read a stock of 1, and both sell it. If both read the row with `forUpdate()`, the second one waits until the transaction of the first has ended, and then reads a stock of 0. A read without a lock doesn't wait, so every request that decides by the stock has to lock the row.[^POS-222546] The read and the write that follows from it have to be in the same transaction.[^POS-28293] Outside of one, the lock ends with the statement and protects nothing.[^POS-28293]
 
+[^POS-934751]: **POS-934751.** A read with `forUpdate()` must make whoever wants to lock or change its rows wait until the transaction ends. *Scope:* The query builder and the ORM client on SQL databases. A read without a lock doesn't wait, and neither does one with `skipLocked` or `nowait`. The other three methods leave more to others: two reads with `forShare` don't wait for each other, while a change of the row, or a read with `forUpdate`, has to wait.
+[^POS-222546]: **POS-222546.** If a decision depends on a row, every request that decides by it has to read the row with a lock. *Scope:* Applications on SQL databases, for example a shop that sells the last item. A read without a lock doesn't wait for the others, so two requests can both read the same stock and both sell it.
 [^POS-28293]: **POS-28293.** A read that locks rows and the write that follows from it have to be in the same transaction. *Scope:* Every read with one of the four lock methods. Outside of a transaction, the lock ends with the statement and protects nothing.
 
-`forUpdate` is the strongest of four methods, which are named after the SQL.[^POS-76515] The others are `forNoKeyUpdate`, `forShare` and `forKeyShare`, and they leave more to other transactions: two that read with `forShare` don't wait for each other, while a change of the row, or a read with `forUpdate`, has to wait.[^POS-76515]
+`forUpdate` is the strongest of four methods, which are named after the SQL.[^POS-76515] The others are `forNoKeyUpdate`, `forShare` and `forKeyShare`, and they leave more to other transactions: two that read with `forShare` don't wait for each other, while a change of the row, or a read with `forUpdate`, has to wait.[^POS-76515] [^POS-934751]
 
 [^POS-76515]: **POS-76515.** The four methods that lock rows must be named after the SQL: `forUpdate`, `forNoKeyUpdate`, `forShare` and `forKeyShare`. *Scope:* The query builder and the ORM client on SQL databases.
 
-A lock can also have an option. With `skipLocked`, a read leaves out the rows that somebody else has locked, and with `nowait`, it fails at once instead of waiting. Each kind of lock and each option has a [capability](../databases/capabilities.md) of its own, because databases support them independently of each other.[^POS-37669][^POS-67790] In the query builder, `forUpdate()` needs `db.forUpdate`, and with `skipLocked` also `db.lockSkipLocked`. In the ORM client, a lock always needs `db.lockOf` as well, because the ORM client names the table whose rows are to be locked.[^POS-67790]
+A lock can also have an option. With `skipLocked`, a read leaves out the rows that somebody else has locked, and with `nowait`, it fails at once instead of waiting.[^POS-320674] Each kind of lock and each option has a [capability](../databases/capabilities.md) of its own, because databases support them independently of each other.[^POS-67790] In the query builder, `forUpdate()` needs `db.forUpdate`, and with `skipLocked` also `db.lockSkipLocked`. In the ORM client, a lock always needs `db.lockOf` as well, because the ORM client names the table whose rows are to be locked.[^POS-67790]
 
-[^POS-37669]: **POS-37669.** Each kind of row lock must be a capability of its own. *Scope:* The four lock methods, on SQL databases.
+[^POS-320674]: **POS-320674.** With `skipLocked`, a read must leave out the rows that somebody else has locked, and with `nowait`, it must fail at once instead of waiting. *Scope:* Reads with a row lock in the query builder and the ORM client on SQL databases, if the contract lists the capability for the option.
 [^POS-67790]: **POS-67790.** Each kind of row lock and each option of one must have a capability of its own. *Scope:* SQL databases, in the query builder and the ORM client, such as `db.forUpdate` and `db.lockSkipLocked`. In the ORM client, a lock always needs `db.lockOf` as well, because it names the table whose rows are to be locked. *Explained in:* [Packages and layering](../packages-and-layering.md#the-framework-and-the-families-define-interfaces-and-targets-implement-them)
 
 A lock never gets lost silently.[^POS-42428] An adapter writes it or refuses it, and a combination that can't work, such as a lock with grouping, is refused before anything is sent.[^POS-42428][^POS-88145] One case is left to the database: if you lock the side of an outer join that can be empty, PostgreSQL refuses the statement, and its own error names the problem.[^POS-88145] The ORM client locks only the rows of the model itself, and refuses a lock together with `include` ([ADR 261](../../../architecture%20docs/adrs/ADR%20261%20-%20Row%20locks%20are%20a%20select%20clause%20named%20after%20the%20SQL%2C%20with%20one%20capability%20per%20strength%20or%20option.md)).[^POS-51744][^POS-38551]
@@ -100,7 +103,7 @@ A lock never gets lost silently.[^POS-42428] An adapter writes it or refuses it,
 
 A raw statement isn't finished until you have said what it returns.[^POS-23014] `returnsRow` declares the columns, and `affectedCount` says that only the number of changed rows is wanted.[^POS-23014] This is all that Prisma ORM knows about the result:
 
-[^POS-23014]: **POS-23014.** The author of a raw SQL statement must declare what it returns: with `returnsRow` the columns, or with `affectedCount` that only the number of changed rows is wanted. *Scope:* Every raw statement with `db.raw.sql`. It isn't finished before. *Explained in:* [Queries](../queries.md#raw-sql-is-for-statements-that-are-clearest-in-sql)
+[^POS-23014]: **POS-23014.** The author of a raw SQL statement must declare what it returns: with `returnsRow` the columns, or with `affectedCount` that only the number of changed rows is wanted. *Scope:* Every raw statement with `db.raw.sql`. It isn't finished before. *Explained in:* [Queries: Raw SQL is for statements that are clearest in SQL](../queries.md#raw-sql-is-for-statements-that-are-clearest-in-sql), [Queries: For a single query, you can use the builder or SQL instead](../queries.md#for-a-single-query-you-can-use-the-builder-or-sql-instead)
 
 - **If a declared column is missing, that is an error,** because you have to see that the two don't match.[^POS-74657]
 - **A column that wasn't declared is dropped.**[^POS-30422] So you can add one to a `SELECT` without breaking the code that uses the rest.
@@ -144,6 +147,6 @@ If JavaScript doesn't know an escape sequence in raw SQL, such as `\s`, Prisma O
 
 **Some escape sequences are refused.** `\b`, and `\x` with two hexadecimal digits, as in `\x41`, mean something in JavaScript, but in SQL they nearly always mean something else. `\b` is almost always part of a regular expression, and `\x` with digits is how PostgreSQL writes binary data. The wrong text would be stored without an error, so Prisma ORM reports one.[^POS-62704]
 
-[^POS-62704]: **POS-62704.** Prisma ORM must refuse `\b` and `\x41` in raw SQL. *Scope:* Raw SQL statements, and pieces of raw SQL in the query builder and the ORM client. Their text is a template of JavaScript. `\x41` stands for `\x` with any two hexadecimal digits.
+[^POS-62704]: **POS-62704.** Prisma ORM must refuse `\b` and `\x41` in raw SQL. *Scope:* Raw SQL statements, and pieces of raw SQL in the query builder and the ORM client. Their text is a template of JavaScript, in which the two nearly always mean something else than in SQL, so the wrong text would be stored without an error. `\x41` stands for `\x` with any two hexadecimal digits.
 
 **One loses its backslash without an error.** `\$` is sent as `$`, because `\${` is the usual way to write `${` in a template.[^POS-31722] A regular expression that looks for a dollar sign therefore needs `\\$` ([ADR 247](../../../architecture%20docs/adrs/ADR%20247%20-%20Whole-query%20raw%20SQL%20is%20the%20fragment%20mechanism%20at%20statement%20position.md)).

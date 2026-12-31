@@ -11,4 +11,5 @@ Every contract
 
 * [Glossary](../../../design/glossary.md)
 * [Data contract](../../../design/subjects/data-contract.md)
+* [Emitting the contract](../../../design/subjects/data-contract/emitting.md)
 * [Prisma Schema Language](../../../design/subjects/data-contract/prisma-schema-language.md)

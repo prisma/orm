@@ -5,7 +5,7 @@ description: "The facade of a database must put its target descriptor, adapter a
 
 # Scope
 
-Every database, for example `@prisma/orm-mysql`
+Every database, for example `@prisma/orm-mysql`. The exception is an application that replaces a part of its target (POS-838600)
 
 # Presented in
 

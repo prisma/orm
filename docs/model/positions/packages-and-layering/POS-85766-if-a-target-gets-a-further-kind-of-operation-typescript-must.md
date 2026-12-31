@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a target gets a further kind of operation, TypeScript must report an error wherever code doesn't handle it."
+x-follows-from: [POS-12690]
 ---
 
 # Scope

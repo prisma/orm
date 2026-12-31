@@ -9,4 +9,6 @@ Writes of the ORM client on every database, and of the query builder on SQL data
 
 # Presented in
 
+* [Queries](../../../design/subjects/queries.md)
+* [The query builder and raw SQL](../../../design/subjects/queries/query-builder-and-raw-sql.md)
 * [Types and values](../../../design/subjects/types-and-values.md)

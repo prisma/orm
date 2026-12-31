@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "A method under `using` that takes an object must itself refuse a field of it that is `undefined`."
-x-follows-from: [POS-86182]
+x-follows-from: [POS-585516, POS-86182]
 ---
 
 # Scope

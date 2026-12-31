@@ -12,4 +12,5 @@ Every project, because somebody may have forgotten to emit or edited the files b
 
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
 * [Data contract](../../../design/subjects/data-contract.md)
+* [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)
 * [Emitting the contract](../../../design/subjects/data-contract/emitting.md)

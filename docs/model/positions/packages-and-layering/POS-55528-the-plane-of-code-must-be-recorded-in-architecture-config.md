@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The plane of code must be recorded in `architecture.config.json`, and the folders don't show it."
+x-follows-from: [POS-97040]
 ---
 
 # Scope

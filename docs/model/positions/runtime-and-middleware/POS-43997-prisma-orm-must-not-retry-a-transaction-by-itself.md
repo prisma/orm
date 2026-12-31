@@ -1,6 +1,8 @@
 ---
 type: Position
 description: "Prisma ORM must not retry a transaction by itself."
+x-follows-from: [ASM-855388]
+x-serves: [PRI-318604]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`pnpm lint:deps` must fail if an import within an internal package breaks the rules for domain, layer and plane, or if a source file has no entry or more than one in `architecture.config.json`."
+x-follows-from: [POS-97040]
 ---
 
 # Scope

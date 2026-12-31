@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An `include` of a reference to a variant must load only documents of this variant."
+x-follows-from: [POS-12510]
 ---
 
 # Scope

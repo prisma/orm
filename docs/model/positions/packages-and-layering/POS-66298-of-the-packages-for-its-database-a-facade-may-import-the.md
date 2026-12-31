@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Of the packages for its database, a facade may import the target descriptor, the adapter and the driver."
+x-follows-from: [POS-79642]
 ---
 
 # Scope

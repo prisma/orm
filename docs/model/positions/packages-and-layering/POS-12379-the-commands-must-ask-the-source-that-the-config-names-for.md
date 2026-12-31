@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The commands must ask the source that the config names for the contract, and import no package that turns models into one."
+x-follows-from: [POS-11368]
 ---
 
 # Scope

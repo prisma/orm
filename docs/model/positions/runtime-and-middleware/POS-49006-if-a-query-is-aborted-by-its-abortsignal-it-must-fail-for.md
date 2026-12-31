@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a query is aborted by its `AbortSignal`, it must fail for the application at the next moment at which the runtime looks at the signal."
+x-follows-from: [POS-23267]
 ---
 
 # Scope

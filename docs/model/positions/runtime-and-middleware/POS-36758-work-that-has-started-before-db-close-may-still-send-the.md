@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Work that has started before `db.close()` may still send the statements that it needs."
+x-follows-from: [POS-58351]
 ---
 
 # Scope

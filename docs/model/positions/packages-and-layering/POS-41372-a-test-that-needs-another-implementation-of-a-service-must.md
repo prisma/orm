@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A test that needs another implementation of a service must implement its interface, and not extend its class."
+x-follows-from: [POS-76730]
 ---
 
 # Scope

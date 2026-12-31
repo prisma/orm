@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a middleware throws in `activityEnded` of an activity that has failed, or of a transaction that was rolled back because its function has thrown, its error must only be logged, and the caller must get the original error."
+x-follows-from: [POS-39195]
 ---
 
 # Scope

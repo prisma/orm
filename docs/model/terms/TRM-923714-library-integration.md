@@ -9,3 +9,4 @@ x-aliases: ["POS-55046"]
 
 * [Glossary](../../design/glossary.md)
 * [Extensions](../../design/subjects/extensions.md)
+* [Library integrations](../../design/subjects/extensions/connecting-another-library.md)

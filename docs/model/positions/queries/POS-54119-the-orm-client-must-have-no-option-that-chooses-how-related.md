@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client must have no option that chooses how related records are loaded, such as Prisma 7's `relationLoadStrategy`."
+x-follows-from: [POS-16049]
 ---
 
 # Scope

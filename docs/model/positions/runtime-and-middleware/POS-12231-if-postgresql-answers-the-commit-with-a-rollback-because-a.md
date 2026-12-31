@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If PostgreSQL answers the commit with a rollback because a statement has failed, `db.transaction` must fail with an error that says so, and not report success."
+x-follows-from: [ASM-933893]
 ---
 
 # Scope
