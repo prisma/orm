@@ -112,6 +112,16 @@ Who manages the storage is a separate question from whether the application sees
 
 A junction table that a many-to-many relation goes through is a model. The lowering requires it to be a declared model, the relation's `through` resolves by model, and the ORM joins through its fields; the Prisma 7 reader synthesises that model with its two key fields. ADR 174 left open whether a junction appears as a model, leaning towards not. It does when a relation goes through it. A junction no relation goes through, such as the one Prisma 7 created for a many-to-many relation with an ignored side, is a table with no model, declared as a table node. Whether a junction model is an aggregate root follows ADR 174's root rules, unchanged.
 
+## MongoDB
+
+A MongoDB collection has no columns, but its contract lists the documents it holds, under `documentShapes` ([ADR 360](ADR%20360%20-%20A%20MongoDB%20contract%20lists%20the%20documents%20each%20collection%20holds.md)). A stored field that no field of a model maps is one more field in that list. `ContractDefinition` carries it as an `UnmappedFieldNode` of its model, and the Prisma 6 reader makes one from each `@ignore` field. The equation above holds here as well: adding or removing `@ignore` on a field leaves the storage plane and its hash as they are. The exception is a type that Prisma 8 can't read, below.
+
+- **The planner leaves the values alone.** In a collection with one root model, the unmapped names are those that the list has and the model doesn't map. No plan removes, renames or converts a field that the new contract still lists.
+- **In a collection with several root models, or on a variant, the contract builder refuses an unmapped field,** because nothing would say whose documents hold it. On SQL the table settles that. Only the Prisma 6 reader writes such fields, and Prisma 6 itself refuses two models with one `@@map`.
+- **A type that Prisma 8 can't read is recorded as any value** (`mongo/bson@1`), and stays so in every release of Prisma 8, also once a codec for it exists, because the storage hash of an unchanged schema must not move. `DateTime @db.Timestamp` is the only such type that Prisma 6 accepts. The SQL reader refuses such a column, because a migration has to create it, and no migration creates a MongoDB field.
+- **A default and `@updatedAt` are not read,** because they say what the Prisma 6 client writes and nothing about what is stored. An ignored relation field stores nothing.
+- **A model with `@@ignore` stays out of the contract.** A field has to be recorded because it shares its documents, and later their closed validator, with a model. A collection of its own shares nothing.
+
 ## Consequences
 
 - Adding or removing `@ignore` or `@@ignore` in a Prisma 7 source changes no storage, no hash and no migration history.
@@ -121,7 +131,7 @@ A junction table that a many-to-many relation goes through is a model. The lower
 - A junction table a relation goes through is a model, which closes the question ADR 174 left open.
 - A column whose type has no codec is not covered. ADR 273 covers `Unsupported("...")` columns with a raw data type; a `@db.*` type with no codec is still refused.
 - Prisma 8 PSL and the TypeScript DSL cannot yet declare an extra column or a table with no model. That is its own decision.
-- MongoDB's storage plane declares collections and indexes, not fields, so a field the application must not see has no storage representation to declare; this decision is SQL-only.
+- The decision holds for the fields of a MongoDB collection too, since a contract lists the documents each collection holds. See "MongoDB" above.
 
 ## Alternatives considered
 
