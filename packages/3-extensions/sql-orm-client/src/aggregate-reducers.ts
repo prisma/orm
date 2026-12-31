@@ -27,7 +27,7 @@ export class AggregateReducers {
   }
 
   /**
-   * The prototype of the collections of one class and client: it inherits from the prototype of their class and has the reducers. It is made once, because a query constructs several collections, and giving each one reducers of its own costs more than the rest of its construction. {@link defineOwnReducers} does that where it is needed.
+   * The object that collections of one class get as their prototype when they use this registry. It has the reducers and inherits from the prototype of the class. It is made once, because a query constructs several collections, and giving each one reducers of its own costs more than the rest of its construction. {@link defineOwnReducers} does that where it is needed.
    */
   prototypeFor(classPrototype: object, registry: SqlAggregateDescriptorRegistry): object {
     let byClass = this.#prototypes.get(registry);

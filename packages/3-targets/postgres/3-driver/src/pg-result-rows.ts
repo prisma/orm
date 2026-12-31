@@ -10,14 +10,14 @@ function rowsTakenError(): DriverRuntimeError {
       'Prisma has read this result of pg and taken its rows out, so that they do not stay in memory.',
     ),
     {
-      why: 'Code in your application or in a package has changed something inside pg, such as a method of its `Query` class, and read the rows after Prisma had taken them out. Prisma leaves the rows in the result only when the `query` method of the client or of its class was replaced.',
+      why: "Code in your application or in a package read the rows after Prisma had taken them out. That code changed something inside pg, such as a method of its `Query` class, and Prisma can't detect such a change. Prisma detects only a replaced `query` method, on the client or on its class, and then leaves the rows in the result.",
       fix,
       nextActions: [
         { kind: 'edit-file' as const, label: fix },
         {
           kind: 'edit-file' as const,
           label:
-            'Or move the change out of the inside of pg: wrap the `query` method, on `Client.prototype` or on each client. Prisma notices that and leaves the rows in the results.',
+            'Or have that code wrap the `query` method, on `Client.prototype` or on each client, instead of changing another part of pg. Prisma detects a wrapped `query` and leaves the rows in the results.',
         },
       ],
     },
@@ -49,6 +49,6 @@ const takenRows: QueryResult['rows'] = new Proxy(
  *
  * A result without `addRow` keeps its rows, because pg's `Result` class didn't make it: it may come from a mock that returns the same object for every statement.
  */
-export function releaseRows(result: QueryResult): void {
+export function removeRowsFromResult(result: QueryResult): void {
   if (result.rows?.length > 0 && 'addRow' in result) Reflect.set(result, 'rows', takenRows);
 }

@@ -1,16 +1,16 @@
 import { inspect } from 'node:util';
 import type { QueryResult } from 'pg';
 import { describe, expect, it } from 'vitest';
-import { releaseRows } from '../src/pg-result-rows';
+import { removeRowsFromResult } from '../src/pg-result-rows';
 
 const resultOfPg = () =>
   ({ rowCount: 1, rows: [{ id: '7' }], addRow() {} }) as unknown as QueryResult;
 
-describe('releaseRows()', () => {
+describe('removeRowsFromResult()', () => {
   it('leaves in the place of the rows something that shows what became of them, and the array as it is', () => {
     const result = resultOfPg();
     const { rows } = result;
-    releaseRows(result);
+    removeRowsFromResult(result);
 
     expect(inspect(result)).toContain("rows: [ 'taken by Prisma, see DRIVER.RESULT_ROWS_TAKEN' ]");
     expect(rows).toEqual([{ id: '7' }]);
@@ -18,7 +18,7 @@ describe('releaseRows()', () => {
 
   it('refuses every later read and change, so that nobody takes the rows for none', () => {
     const result = resultOfPg();
-    releaseRows(result);
+    removeRowsFromResult(result);
     const { rows } = result;
 
     const attempts: Record<string, () => unknown> = {

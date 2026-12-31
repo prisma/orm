@@ -91,7 +91,7 @@ export function hasEndedOrBroken(client: object): boolean {
 }
 
 const functionToString = Function.prototype.toString;
-/** Whether that is still the engine's own function, which gives its own source as `[native code]`. A tool can replace it before this module loads. Sentry does, and then a wrapper shows the source of the function that it wraps. */
+/** Whether `Function.prototype.toString` is still the JavaScript engine's own function, whose source reads `[native code]`. A tool can replace it before this module loads. Sentry does, and then a wrapper shows the source of the function that it wraps. */
 const isFunctionToStringNative = functionToString.call(functionToString).includes('[native code]');
 
 /** The source of a function or class, or an empty text when it can't be known. */
@@ -101,15 +101,15 @@ function sourceOf(value: unknown): string {
     : '';
 }
 
-const queryInClassSource = new WeakMap<object, boolean>();
+const inClassSourceByQueryMethod = new WeakMap<object, boolean>();
 
-/** Whether the source of the class with this prototype contains the source of `query`, as its method `query`. That of a function that somebody put in its place isn't in there. This also works in bundled code, because a bundler changes the method together with its class. */
-function isQueryInClassSource(query: object, prototype: object): boolean {
-  let found = queryInClassSource.get(query);
+/** Whether the source of the class with this prototype contains the source of `query`, as its method `query`. If somebody replaced the method, the class doesn't contain the source of the replacement. This also works in bundled code, because a bundler changes the method together with its class. */
+function isQueryMethodInClassSource(query: object, prototype: object): boolean {
+  let found = inClassSourceByQueryMethod.get(query);
   if (found === undefined) {
     const source = sourceOf(query);
     found = source.startsWith('query(') && sourceOf(prototype.constructor).includes(source);
-    queryInClassSource.set(query, found);
+    inClassSourceByQueryMethod.set(query, found);
   }
   return found;
 }
@@ -120,7 +120,7 @@ function isPgClientPrototype(prototype: object): boolean {
 }
 
 /**
- * Whether `client.query` is still the method that pg wrote, so that only this driver sees the results. If it is, the driver may ask for each row as an array of values, and removes the rows from the result after it has read them. If somebody replaced it, that code may read or change rows by column name, keep the result, or give it again. The driver then asks for rows as objects and leaves them in the result.
+ * Whether `client.query` is still the method that pg wrote, so that only this driver sees the results. If it is, the driver may ask for each row as an array of values, and removes the rows from the result after it has read them. If somebody replaced it, that code may read or change rows by column name, keep the result, or return the same result for a later query, as a cache does. The driver then asks for rows as objects and leaves them in the result.
  *
  * It can be replaced on one client, on a subclass, by a Proxy or, for all clients, on `Client.prototype`, as tracing tools do. When in doubt the answer is no, which only costs time. A wrong yes would make a wrapper that masks a value miss it, without an error. Ask at the moment the statement is sent, because the method can be replaced at any time.
  *
@@ -138,6 +138,6 @@ export function hasOriginalQueryMethod(client: ClientBase): boolean {
   return (
     pgPrototype !== undefined &&
     isPgClientPrototype(pgPrototype) &&
-    isQueryInClassSource(client.query, pgPrototype)
+    isQueryMethodInClassSource(client.query, pgPrototype)
   );
 }

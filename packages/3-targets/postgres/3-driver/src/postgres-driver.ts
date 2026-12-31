@@ -58,7 +58,7 @@ import {
   readsBinary,
   watchClientLoss,
 } from './pg-client-state';
-import { releaseRows } from './pg-result-rows';
+import { removeRowsFromResult } from './pg-result-rows';
 import { serverTextTypes } from './server-text-types';
 import { createPgPool, SessionSettingsGuard } from './session-settings';
 import { timedStatement } from './timed-statement';
@@ -493,7 +493,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
           >(request.params ?? []),
         });
         clearFailureUnlessEmptyStatement(client, result);
-        if (onlyDriverSeesResult) releaseRows(result);
+        if (onlyDriverSeesResult) removeRowsFromResult(result);
         return { affectedRows: result.rowCount ?? 0 };
       } finally {
         releaseLock();
@@ -628,7 +628,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
           ReadonlyArray<Record<string, unknown>>,
           'pg does not type query rows'
         >(result.rows);
-        if (onlyDriverSeesResult) releaseRows(result);
+        if (onlyDriverSeesResult) removeRowsFromResult(result);
         return { rows };
       } finally {
         releaseLock();
@@ -787,7 +787,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     try {
       assertClientUsable(client);
       const onlyDriverSeesResult = hasOriginalQueryMethod(client);
-      // Another client may not support `rowMode`, and code around `query` may read rows by column name. On a client in binary mode, pg turns binary values into strings in rows as arrays, and gives them as Buffers in rows as objects.
+      // Ask for arrays only if `query` is pg's own method: a client that isn't pg's may not support `rowMode`, and code that wraps `query` may read rows by column name. Don't ask for them in binary mode either, because pg then converts binary values to strings, while in rows as objects it leaves them as Buffers, as `query()` gives them.
       if (preferredRowMode === 'array' && onlyDriverSeesResult && !readsBinary(client)) {
         config.rowMode = 'array';
       }
@@ -795,7 +795,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       clearFailureUnlessEmptyStatement(client, result);
       if (Array.isArray(result)) throw multipleStatementsError(result.length);
       const { fields, rows } = result;
-      if (onlyDriverSeesResult) releaseRows(result);
+      if (onlyDriverSeesResult) removeRowsFromResult(result);
       return { fields, rows };
     } finally {
       releaseLock();
