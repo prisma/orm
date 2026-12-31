@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 17:05 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 17:10 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 1 pull request to approve, and 5 other things.
 
@@ -108,7 +108,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Everything that its reviews found is corrected, and is being read. Then an owner has to ask Steward, because it has more than 100 files, and then you |
 | [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | The steps that help most users today stay, in the error reference, with checks that rule out the loss of documents. They are tried on real servers before they go in. Then its reviews, Steward, and you |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | On hold with [#31695](https://github.com/prisma/orm/pull/31695), until you have decided what `db init` is for |
-| [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Rebuilt, half its size. What its reviews found is being corrected in one push, then Steward, then you |
+| [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Everything that its reviews found is corrected. The fixes are being read and evaluated, then Steward on GitHub, then you |
 
 ## Pull requests: halted
 
