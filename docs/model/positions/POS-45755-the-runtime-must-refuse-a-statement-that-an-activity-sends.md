@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The runtime must refuse a statement that an activity sends on a connection while a transaction is open there that was opened after the activity had started."
+x-follows-from: [POS-509179]
 ---
 
 # Scope

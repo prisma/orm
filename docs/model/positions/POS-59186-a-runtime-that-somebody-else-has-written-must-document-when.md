@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A runtime that somebody else has written must document when it calls middleware and what for."
+x-follows-from: [POS-54252]
 ---
 
 # Scope

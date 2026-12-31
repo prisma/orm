@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The cache must answer and store only reads that carry `cacheAnnotation`."
+x-serves: [PRI-913578]
 ---
 
 # Scope

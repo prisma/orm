@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An extension that prepares connections has to give the ORM client an `activitySource` of its own, whose statements run on prepared connections, too."
+x-follows-from: [POS-74785, POS-644333]
 ---
 
 # Scope

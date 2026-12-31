@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The runtime must never add a transaction by itself."
+x-serves: [PRI-318604]
 ---
 
 # Scope

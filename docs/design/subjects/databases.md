@@ -188,7 +188,7 @@ Where the types can't show that a feature is refused, you learn it from an error
 
 The code that makes this choice asks for the capability, and not whether the database is MySQL.[^POS-72939] The capability is what the choice really depends on. So the same code is right for MariaDB, and for a database that somebody adds next year.
 
-[^POS-72939]: **POS-72939.** What builds a query must go by the capabilities that the contract lists, and never by the name of the database. *Scope:* The ORM client, the query builder and every way to write queries that a package adds, wherever databases differ. *Explained in:* [Principles](../principles.md#explicit-over-implicit-no-hidden-queries-no-silent-fallbacks-no-guesses), [Plans, and new ways to write a query](queries/plans.md#a-package-can-add-its-own-way-to-write-queries)
+[^POS-72939]: **POS-72939.** What builds a query must go by the capabilities that the contract lists, and never by the name of the database. *Scope:* The ORM client, the query builder and every way to write queries that a package adds, wherever databases differ. *Explained in:* [Principles](../principles.md#explicit-over-implicit-no-hidden-queries-no-silent-fallbacks-no-guesses), [Plans, and new ways to write a query](queries/plans.md#a-package-can-add-its-own-way-to-write-queries), [Runtime and middleware](runtime-and-middleware.md#the-runtime-opens-no-transaction-and-runs-no-migration-by-itself)
 
 ## The adapter turns each plan into exactly one statement
 

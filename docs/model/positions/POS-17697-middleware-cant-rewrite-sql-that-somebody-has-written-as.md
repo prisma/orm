@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "Middleware can't rewrite SQL that somebody has written as text."
-x-follows-from: [POS-47896]
+x-follows-from: [POS-47896, POS-92282]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A key that an application writes for the cache must belong to one query and one method."
+x-follows-from: [POS-590463]
 ---
 
 # Scope

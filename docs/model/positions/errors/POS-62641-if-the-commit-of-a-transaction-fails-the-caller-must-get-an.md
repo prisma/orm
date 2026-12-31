@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the commit of a transaction fails, the caller must get an error with a code of its own, because the changes may be stored all the same."
+x-follows-from: [ASM-855388]
 ---
 
 # Scope

@@ -9,4 +9,4 @@ Every query that returns rows, on every database
 
 # Presented in
 
-* [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)
+* [Creating and closing a client](../../design/subjects/runtime-and-middleware/client.md)

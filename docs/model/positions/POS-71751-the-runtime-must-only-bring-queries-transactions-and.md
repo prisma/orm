@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The runtime must only bring queries, transactions and prepared statements to the database and their results back, and leave everything else that an application wants to middleware."
+x-serves: [PRI-852760]
 ---
 
 # Scope

@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "An extension that extends the runtime of PostgreSQL must name `@prisma/orm-postgres` as a peer dependency, and any other extension must not name the package from which an application imports its client."
-x-follows-from: [POS-34478]
+x-follows-from: [POS-31174, POS-34478]
 ---
 
 # Scope

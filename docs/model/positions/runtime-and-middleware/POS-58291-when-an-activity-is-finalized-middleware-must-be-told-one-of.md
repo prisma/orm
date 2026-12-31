@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "When an activity is finalized, middleware must be told one of three outcomes: committed, rolled back, or unknown."
+x-follows-from: [ASM-855388]
 ---
 
 # Scope

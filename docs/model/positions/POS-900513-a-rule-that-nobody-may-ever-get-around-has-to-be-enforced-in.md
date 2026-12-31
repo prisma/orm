@@ -1,12 +1,12 @@
 ---
 type: Position
 description: "A rule that nobody may ever get around has to be enforced in the database, and not by middleware alone."
-x-follows-from: [POS-17697, POS-39440, POS-82572, POS-90082]
+x-follows-from: [POS-17697, POS-39440, POS-52851, POS-82572, POS-890973]
 ---
 
 # Scope
 
-Every application. Middleware can add nothing to raw SQL, a prepared statement keeps the condition from the moment when it was prepared, the cache can answer before a condition is added, and what an extension sends on the connection itself passes no middleware
+Every application, for example a multi-tenant one that keeps the data of its customers apart. Middleware can add nothing to raw SQL, a prepared statement keeps the condition from the moment when it was prepared, the cache can answer before a condition is added, and what an extension sends on the connection itself passes no middleware
 
 # Presented in
 

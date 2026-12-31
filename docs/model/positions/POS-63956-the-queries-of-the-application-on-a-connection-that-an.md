@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The queries of the application on a connection that an extension has set up must go through all the usual steps, with middleware."
+x-follows-from: [POS-91269]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An extension that sets something on a connection must reset it before giving the connection back to the pool, and destroy the connection if this fails."
+x-follows-from: [POS-13064]
 ---
 
 # Scope

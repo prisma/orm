@@ -5,7 +5,7 @@ description: "A middleware that adds a condition for the tenant to each query ha
 
 # Scope
 
-Queries on SQL databases for data that belongs to tenants. This also stops such a query from being prepared when the server starts, which is right
+Queries on SQL databases for data that belongs to tenants, such as the customers of an application. This also stops such a query from being prepared when the server starts, which is right
 
 # Presented in
 

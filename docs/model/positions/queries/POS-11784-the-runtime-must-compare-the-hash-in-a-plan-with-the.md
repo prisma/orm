@@ -2,6 +2,7 @@
 type: Position
 description: "The runtime must compare the hash in a plan with the application's contract, and not run a plan that was built for another contract."
 x-serves: [PRI-272052]
+x-follows-from: [POS-700628]
 ---
 
 # Scope

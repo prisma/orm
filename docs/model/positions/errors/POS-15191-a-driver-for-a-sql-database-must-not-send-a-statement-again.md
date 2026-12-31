@@ -1,6 +1,8 @@
 ---
 type: Position
 description: "A driver for a SQL database must not send a statement again after its connection has failed or the answer has taken too long: the application gets the error and decides itself whether to retry."
+x-serves: [PRI-318604]
+x-follows-from: [ASM-855388]
 ---
 
 # Scope

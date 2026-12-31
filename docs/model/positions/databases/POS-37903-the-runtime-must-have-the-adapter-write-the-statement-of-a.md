@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The runtime must have the adapter write the statement of a plan, and pass it on to the driver without looking into it."
+x-follows-from: [POS-25954]
 ---
 
 # Scope

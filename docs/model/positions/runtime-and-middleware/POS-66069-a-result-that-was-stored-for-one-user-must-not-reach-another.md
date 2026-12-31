@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A result that was stored for one user must not reach another: a middleware that keeps results must leave out reads on a connection that somebody holds, unless it knows that no setting of the connection decides what they return."
+x-follows-from: [POS-35400]
 ---
 
 # Scope
