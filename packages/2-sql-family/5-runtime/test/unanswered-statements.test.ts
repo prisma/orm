@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UnansweredStatements } from '../src/unanswered-statements';
 import { deferred } from './closed-runtime-stub';
 
-const described = { activityId: 'id', statement: 'insert', tables: ['user'] };
+const described = { activityId: 'id', statementKind: 'insert', tables: ['user'] };
 const describeStatement = () => described;
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -119,12 +119,11 @@ describe('UnansweredStatements', () => {
     await vi.advanceTimersByTimeAsync(4000);
     expect(log.warn).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(20_000);
-    expect(log.warn).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        event: 'runtime.statement.waiting-for-transaction',
-        ...described,
-      }),
-    );
+    expect(log.warn).toHaveBeenCalledExactlyOnceWith({
+      event: 'runtime.statement.waiting-for-transaction',
+      message: expect.any(String),
+      ...described,
+    });
     ended.resolve();
     expect(await answer).toBe('sent');
   });

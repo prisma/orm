@@ -1227,7 +1227,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     if (statement === undefined) return sendNow;
     const describe = () => ({
       activityId,
-      statement: ast.kind,
+      statementKind: ast.kind,
       tables: [...new Set(collectTableSources(ast).map(({ name }) => name))],
     });
     return () => statement.sendWhenNotHeldBack(sendNow, { describe, log: this.sqlCtx.log, ctx });

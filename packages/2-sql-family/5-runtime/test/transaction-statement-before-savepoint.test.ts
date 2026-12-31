@@ -1,3 +1,4 @@
+import { InsertAst, RawQueryAst, TableSource } from '@internal/sql-relational-core/ast';
 import { describe, expect, it, vi } from 'vitest';
 import { startActivityOn } from '../src/activity-handle';
 import type { SqlMiddleware } from '../src/middleware/sql-middleware';
@@ -288,37 +289,53 @@ describe('a statement that a slow hook still keeps from the driver when a transa
     expect(trace(events)).toMatch(/SAVEPOINT sp_1, RELEASE SAVEPOINT sp_1, commit, release$/);
   });
 
-  it('is named in a warning after five seconds, without its SQL, which can contain values', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
-      const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-      const held = holdInMiddleware('insert outer');
-      const { runtime } = createSetup({ middleware: [held.middleware], log });
-      const secret = "insert outer values ('secret')";
-      await withTransaction(runtime, async (tx) => {
-        const written = tx.execute(rawPlan(secret));
-        await held.entered.promise;
-        await tx.transaction(async () => {
-          await nextTurns();
-          held.resume.resolve();
-          await nextTurns();
-          await vi.advanceTimersByTimeAsync(6000);
+  it.each([
+    ['insert', InsertAst.into(TableSource.named('users')).withRows([{}]), ['users']],
+    ['raw-query', RawQueryAst.affectedCount(["insert outer values ('secret')"]), []],
+  ])(
+    'is described in a warning after five seconds, without its SQL: %s',
+    async (statementKind, ast, tables) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+        const held = holdInMiddleware('insert outer');
+        const ids: string[] = [];
+        const recordIds: SqlMiddleware = {
+          name: 'ids',
+          familyId: 'sql',
+          async activityStarted({ kind, id }) {
+            if (kind === 'statement') ids.push(id);
+          },
+        };
+        const { runtime } = createSetup({ middleware: [recordIds, held.middleware], log });
+        await withTransaction(runtime, async (tx) => {
+          const written = tx.execute({
+            ...rawPlan("insert outer values ('secret')"),
+            ast,
+          });
+          await held.entered.promise;
+          await tx.transaction(async () => {
+            await nextTurns();
+            held.resume.resolve();
+            await nextTurns();
+            await vi.advanceTimersByTimeAsync(6000);
+          });
+          await written;
         });
-        await written;
-      });
 
-      expect(log.warn).toHaveBeenCalledExactlyOnceWith({
-        event: 'runtime.statement.waiting-for-transaction',
-        message: expect.any(String),
-        activityId: expect.any(String),
-        statement: rawPlan(secret).ast.kind,
-        tables: expect.any(Array),
-      });
-      expect(JSON.stringify(log.warn.mock.calls)).not.toMatch(/secret|insert outer/);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+        expect(log.warn).toHaveBeenCalledExactlyOnceWith({
+          event: 'runtime.statement.waiting-for-transaction',
+          message: expect.any(String),
+          activityId: ids[0],
+          statementKind,
+          tables,
+        });
+        expect(JSON.stringify(log.warn.mock.calls)).not.toMatch(/secret|insert outer/);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('is sent after a transaction that a client, such as the ORM, runs on a held connection', async () => {
     const { held, events, connection } = await hold();

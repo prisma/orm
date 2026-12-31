@@ -15,7 +15,7 @@ export interface StatementDescription {
   /** The ID that middleware sees as `activity.id`. */
   readonly activityId: string;
   /** The kind of statement, such as `insert`, or `raw-query`. */
-  readonly statement: string;
+  readonly statementKind: string;
   /** The tables that it names, which are unknown for raw SQL. */
   readonly tables: readonly string[];
 }
@@ -87,7 +87,7 @@ function warnOfWait(describe: SendOptions['describe'], log: RuntimeLog): void {
     log.warn({
       event: 'runtime.statement.waiting-for-transaction',
       message:
-        'A statement has waited 5 seconds, because a transaction began before the statement could be sent to the database. Prisma sends it when that transaction has ended. If the callback of that transaction, or a middleware hook for its end, awaits this statement or something that waits for it, both wait for each other for ever: do not wait for it there, and await each earlier statement before you call transaction(). If the transaction only takes long, there is nothing to do. `statement` and `tables` name the statement that waits. For raw SQL, they cannot: there, a middleware can find it by `activityId`, which it sees as `activity.id`.',
+        'A statement has waited 5 seconds, because a transaction began before the statement could be sent to the database. Prisma sends it when that transaction has ended. If the callback of that transaction, or a middleware hook for its end, awaits this statement or something that waits for it, both wait for each other for ever: do not wait for it there, and await each earlier statement before you call transaction(). If the transaction only takes long, there is nothing to do. `statementKind` and `tables` tell which statement waits. For raw SQL, `tables` is empty: there, a middleware can find the statement by `activityId`, which it sees as `activity.id`.',
       ...describe(),
     });
   } catch {

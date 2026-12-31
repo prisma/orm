@@ -27,8 +27,8 @@ export interface EndOnDatabase {
 export interface PlaceOnDatabase {
   /** The innermost transaction that runs, apart from one whose end the driver has already got. */
   readonly running: RunningTransaction | undefined;
-  /** The transaction around `running`, in which the database runs the statement if the `BEGIN` or `SAVEPOINT` of `running` is refused. For a `BEGIN`, that is an earlier transaction on the connection that may still be open, because its `COMMIT` failed and nobody rolled it back. Read it only when the statement has ended. */
-  readonly around: RunningTransaction | undefined;
+  /** Where the database runs the statement if the `BEGIN` or `SAVEPOINT` of `running` is refused: in this transaction, or in none. It is `unknown` for a `BEGIN` while an earlier transaction on the connection may be open. */
+  readonly around: RunningTransaction | 'unknown' | undefined;
   /** Set while the driver has got the end of a transaction and hasn't answered it. If the end fails, that transaction still runs. */
   readonly ending: EndOnDatabase | undefined;
 }
@@ -118,15 +118,14 @@ export class StatementParent implements ActivityParent {
     });
   }
 
-  /** Whether the statement may have run in a transaction that this one doesn't report to. */
+  /** Whether it isn't proved that the statement ran where this one reports to. */
   #cannotTell(): boolean {
     if (this.#place === undefined) return false;
-    const { running, ending } = this.#place;
+    const { running, around, ending } = this.#place;
     // Databases answer in order, so the end has its outcome by now. If not, don't wait for it.
     if (ending !== undefined && ending.outcome !== 'succeeded') return true;
-    if (running?.startFailed !== true) return false;
-    const { around } = this.#place;
-    return around !== undefined && around.activity !== this.#transactionAtStart;
+    if (running?.startFailed !== true || around === undefined) return false;
+    return around === 'unknown' || around.activity !== this.#transactionAtStart;
   }
 
   /** Whether the database ran the statement in a transaction that was opened after it. */

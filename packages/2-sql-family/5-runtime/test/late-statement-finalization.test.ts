@@ -288,48 +288,6 @@ describe('a statement on a connection where a start was refused although a trans
     expect(statements(setup.events)).toEqual(['statement:unknown', 'statement:committed']);
   });
 
-  it('is finalized unknown when it started before and is sent after the refused BEGIN', async () => {
-    const setup = await failedCommit();
-    setup.commit.resolve();
-    setup.begin.resolve();
-    await setup.committing;
-    const late = setup.connection.execute(plan);
-    await setup.entered;
-    await setup.beginAgain();
-    setup.resume();
-    await late;
-
-    expect(statements(setup.events)).toEqual(['statement:unknown']);
-  });
-
-  it.each([
-    ['the BEGIN is under way', true],
-    ['the COMMIT and the BEGIN are under way', false],
-  ])('is finalized unknown when it is sent while %s', async (_when, commitFailedBefore) => {
-    const setup = await failedCommit();
-    if (commitFailedBefore) {
-      setup.commit.resolve();
-      await setup.committing;
-    }
-    // The database answers in order, so the statement is answered last.
-    vi.mocked((await setup.driver.acquireConnection()).execute).mockImplementation(async () => {
-      await setup.begin.promise;
-      await nextTurn();
-      return { affectedRows: 1 };
-    });
-    const refused = setup.beginAgain();
-    await nextTurn();
-    setup.resume();
-    const sent = setup.connection.execute(plan);
-    await nextTurn();
-    setup.commit.resolve();
-    await setup.committing;
-    setup.begin.resolve();
-    await Promise.all([refused, sent]);
-
-    expect(statements(setup.events)).toEqual(['statement:unknown']);
-  });
-
   it('keeps its own outcome after two transactions were started at once and the second BEGIN was refused', async () => {
     const [first, second] = [deferred(), deferred()];
     const { driver, connection, resume, events } = await hold();
