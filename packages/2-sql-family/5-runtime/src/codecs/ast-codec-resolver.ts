@@ -51,12 +51,7 @@ export function createAstCodecResolver(
         'RUNTIME.CODEC_DESCRIPTOR_MISSING',
       );
       const ctx = instanceContextFor(ref);
-      // An extension's factory may write to the parameters, for example to fill in a default. Those of `ref` are frozen, and every query shares them.
-      const ownRef =
-        ref.typeParams === undefined
-          ? ref
-          : { ...ref, typeParams: structuredClone(ref.typeParams) };
-      const codec = materializeCodec(descriptor, ownRef, ctx);
+      const codec = materializeCodec(descriptor, ref, ctx);
 
       cache.set(key, codec);
       return codec;

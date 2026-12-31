@@ -40,8 +40,15 @@ function isAbsentOrEmpty(typeParams: CodecRef['typeParams']): boolean {
   );
 }
 
+/** Parameters that a schema and a factory may write to, for example to fill in a default. Those of `ref` can be frozen and shared by every query. This runs for each query that includes such a column, and a spread costs much less than `structuredClone`. */
+function writableCopy(params: CodecRef['typeParams']): CodecRef['typeParams'] {
+  if (typeof params !== 'object' || params === null || Array.isArray(params)) return params;
+  const isFlat = Object.values(params).every((value) => typeof value !== 'object');
+  return isFlat ? { ...params } : structuredClone(params);
+}
+
 /**
- * Validates `ref.typeParams` against `descriptor.paramsSchema`.
+ * Validates `ref.typeParams` against `descriptor.paramsSchema`. The schema gets a copy, so what it writes to its input doesn't reach `ref`.
  *
  * A codec without a `paramsSchema` takes no params: it accepts absent or empty
  * `typeParams` (a bare native-type alias carries `{}`) and rejects anything else.
@@ -66,7 +73,7 @@ export function validateCodecTypeParams(descriptor: AnyCodecDescriptor, ref: Cod
   const result = blindCast<
     { value: unknown } | { issues: ReadonlyArray<{ message: string }> } | Promise<unknown>,
     'Standard Schema validate returns unknown; the spec guarantees this union shape'
-  >(schema['~standard'].validate(ref.typeParams ?? {}));
+  >(schema['~standard'].validate(writableCopy(ref.typeParams) ?? {}));
 
   if (result instanceof Promise) {
     throw runtimeError(

@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import postgres, { type PostgresClient } from '../src/runtime/postgres';
 import { contractFromJson } from '../src/static/contract-from-json';
 import type { Contract } from './fixtures/generated/contract';
@@ -7,31 +7,34 @@ import fixtureContractJson from './fixtures/generated/contract.json' with { type
 
 const contract = contractFromJson<Contract>(fixtureContractJson);
 
+/** What pg makes of a statement that it is asked to send. */
 interface Sent {
   readonly text: string;
   /** Set on every statement whose rows are read, and not on one that only reports a count. */
   readonly types?: unknown;
-  readonly rowMode?: string;
+  readonly _rowMode?: string;
+  readonly callback: (error: null, result: unknown) => void;
 }
-
-const queryOfPg = vi.spyOn(pg.Client.prototype, 'query');
-
-afterAll(() => {
-  queryOfPg.mockRestore();
-});
 
 function setup() {
   const sent: Sent[] = [];
   const row = { id: '1', title: 'Hello', user_id: '1', views: '0', comments: '[]' };
-  const query = async (request: string | Sent) => {
-    if (typeof request === 'string') return { command: request, rows: [], fields: [] };
-    sent.push(request);
+  const answer = ({ text, types, _rowMode }: Sent) => {
+    if (types === undefined) return { command: text, rows: [], fields: [] };
     const fields = Object.keys(row).map((name) => ({ name }));
-    const rows = [request.rowMode === 'array' ? Object.values(row) : row];
+    const rows = [_rowMode === 'array' ? Object.values(row) : row];
     return { command: 'SELECT', rowCount: 1, fields, rows };
   };
-  queryOfPg.mockImplementation(query as never);
-  const client = Object.assign(new pg.Client(), { release() {} });
+  // The client keeps the `query` of pg, because the driver asks no other for lists. What it would send is answered here.
+  const client = Object.assign(new pg.Client(), {
+    release() {},
+    _pulseQueryQueue(this: { _queryQueue: Sent[] }) {
+      for (const statement of this._queryQueue.splice(0)) {
+        sent.push(statement);
+        queueMicrotask(() => statement.callback(null, answer(statement)));
+      }
+    },
+  });
   const pool = Object.assign(new pg.Pool(), { connect: async () => client });
   return { sent, db: postgres({ contract, pg: pool, verifyContractSignature: false }) };
 }
@@ -94,7 +97,7 @@ describe.each(readers)('rows that are %s', (_reader, read) => {
     await way(db, read);
 
     const reads = sent.filter(({ types }) => types !== undefined);
-    expect(reads.map(({ rowMode }) => rowMode)).toEqual(['array']);
+    expect(reads.map(({ _rowMode }) => _rowMode)).toEqual(['array']);
   });
 });
 
@@ -104,5 +107,5 @@ it('the rows of an ORM write are fetched as lists of values', async () => {
   await db.orm.public.Post.create({ id: 1, title: 'Hello', userId: 1, views: 0 });
 
   const reads = sent.filter(({ types }) => types !== undefined);
-  expect(reads.map(({ rowMode }) => rowMode)).toEqual(['array']);
+  expect(reads.map(({ _rowMode }) => _rowMode)).toEqual(['array']);
 });

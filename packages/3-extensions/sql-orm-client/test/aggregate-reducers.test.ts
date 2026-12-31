@@ -1,8 +1,9 @@
+import { mock } from 'node:test';
 import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import { AggregateExpr } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Collection } from '../src/collection';
 import { createMockRuntime, getTestContext, type TestContract } from './helpers';
 
@@ -66,7 +67,6 @@ describe.each(['constructed', 'derived'] as const)('the reducers of a %s collect
     const posts = collectionsOf(Collection, context)[which];
 
     expect(['tally' in posts, 'headcount' in posts, 'other' in posts]).toEqual([true, true, false]);
-    members(posts)['tally'];
     expect(Object.keys(posts)).not.toContain('tally');
     expect(Object.keys({ ...posts })).not.toContain('tally');
   });
@@ -170,5 +170,80 @@ describe.each(['constructed', 'derived'] as const)('the reducers of a %s collect
       [true, false],
       [false, true],
     ]);
+  });
+});
+
+/** A collection as an `include` callback gets it, and one as `db.orm` gives it, on which a reducer throws unless it is mocked. */
+const places: Record<string, () => Collection<TestContract, 'Post'>> = {
+  'in an include callback': () => collectionsOf(Collection, context).constructed,
+  'on db.orm': () =>
+    new Collection({ runtime: createMockRuntime(), context }, 'Post', { namespaceId: 'public' }),
+};
+
+// All of this worked on release 8.0, so it has to go on working: docs/oss/versioning.md, "What stays compatible".
+describe.each(Object.entries(places))('a mock of a reducer %s', (place, collection) => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    mock.restoreAll();
+  });
+
+  const outcomeOf = (reducer: Reducer | undefined) => {
+    try {
+      return reducer?.();
+    } catch (error) {
+      return error;
+    }
+  };
+  const real =
+    place === 'on db.orm'
+      ? expect.objectContaining({ code: 'ORM.INCLUDE_INVALID' })
+      : expect.objectContaining({ kind: 'includeScalar', fn: 'tally' });
+
+  it.each([
+    [
+      'vi.spyOn',
+      (posts: Members) => {
+        const spy = vi.spyOn(posts, 'tally');
+        return () => spy.mock.calls.length;
+      },
+    ],
+    [
+      'mock.method of node:test',
+      (posts: Members) => {
+        const spy = mock.method(posts, 'tally');
+        return () => spy.mock.callCount();
+      },
+    ],
+  ])('made with %s counts the calls and calls the real one', (_tool, spyOn) => {
+    const posts = members(collection());
+    const count = spyOn(posts);
+
+    expect(outcomeOf(() => posts['tally']?.())).toEqual(real);
+    expect(count()).toBe(1);
+  });
+
+  it.each([
+    ['vi.spyOn', (posts: Members) => vi.spyOn(posts, 'tally').mockReturnValue('mocked')],
+    ['mock.method of node:test', (posts: Members) => mock.method(posts, 'tally', () => 'mocked')],
+  ])('made with %s and a replacement answers, and can be taken back', (_tool, replace) => {
+    const posts = members(collection());
+    replace(posts);
+    expect(posts['tally']?.()).toBe('mocked');
+
+    vi.restoreAllMocks();
+    mock.restoreAll();
+
+    expect(outcomeOf(() => posts['tally']?.())).toEqual(real);
+  });
+
+  it('can be made by any tool that looks for a method, such as Sinon', () => {
+    let owner: object | null = collection();
+    while (owner !== null && !Object.hasOwn(owner, 'tally')) owner = Object.getPrototypeOf(owner);
+
+    expect(Object.getOwnPropertyDescriptor(owner, 'tally')).toMatchObject({
+      value: expect.any(Function),
+      writable: true,
+      configurable: true,
+    });
   });
 });

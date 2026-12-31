@@ -481,3 +481,25 @@ describe('Postgres codec descriptor registry', () => {
     );
   });
 });
+
+it('projects a column whose schema fills in a default by writing to its input, also when every query shares the parameters', () => {
+  class DefaultingDescriptor extends DirectVectorDescriptor {
+    override readonly paramsSchema: StandardSchemaV1<VectorParams> = {
+      '~standard': {
+        version: 1,
+        vendor: 'test',
+        validate: (value) => ({
+          value: Object.assign(value as { length: number; metric?: string }, { metric: 'l2' }),
+        }),
+      },
+    };
+  }
+  const descriptor = new DefaultingDescriptor();
+  const typeParams = Object.freeze({ length: 3 });
+  const ref: CodecRef = Object.freeze({ codecId: descriptor.codecId, typeParams });
+
+  descriptor.projectJson(LiteralExpr.of(null), ref);
+
+  expect(descriptor.jsonProjectionParams).toEqual([{ length: 3, metric: 'l2' }]);
+  expect(typeParams).toEqual({ length: 3 });
+});

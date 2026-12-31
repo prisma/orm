@@ -2024,9 +2024,9 @@ When the connection was lost before the time passed, you get a `SqlConnectionErr
 
 ### DRIVER.RESULT_ROWS_TAKEN
 
-Code read the rows of a `pg` result after the PostgreSQL driver had taken them out of it, which it does so that they don't stay in memory. This only happens to code that replaces the `query` method of `pg`'s `Client` class (`Client.prototype.query`) for the clients that Prisma uses. Either it reads `result.rows` after it has returned the result, or it returns the result of a query with rows a second time, for example from a cache; then Prisma's own read raises the error, and the query rejects with it. `execute()` reads no rows, so it accepts such a result. If nothing catches the error, as in a timer or in a promise that nobody awaits, it ends the process. `console.log` of such a result shows `rows: [ 'taken by Prisma, see DRIVER.RESULT_ROWS_TAKEN' ]`. Turning it into JSON, as many loggers do, throws the error.
+Code read the rows of a `pg` result after the PostgreSQL driver had taken them out of it, which it does so that they don't stay in memory. The driver leaves the rows in the result when `query` was replaced on a client or on `pg`'s `Client` class, as tracing tools do. So this only happens to code that changes something inside `pg`, such as a method of its `Query` class, and then reads `result.rows` later. If nothing catches the error, as in a timer or in a promise that nobody awaits, it ends the process. `console.log` of such a result shows `rows: [ 'taken by Prisma, see DRIVER.RESULT_ROWS_TAKEN' ]`. Turning it into JSON, as many loggers do, throws the error.
 
-Read the rows, keep the `rows` array, or copy the result (`{ ...result }`) before you return the result. Or replace `query` on each client instead, for example in the pool's `connect` event: Prisma leaves the rows in the results of a client whose own `query` was replaced.
+Read the rows, keep the `rows` array, or copy the result (`{ ...result }`) before Prisma gets the result. Or replace `Client.prototype.query` instead, or `query` on each client: Prisma then leaves the rows in the results.
 
 ### DRIVER.TRANSACTION_ROLLED_BACK
 

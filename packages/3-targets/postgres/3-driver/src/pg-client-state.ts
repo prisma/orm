@@ -90,7 +90,40 @@ export function hasEndedOrBroken(client: object): boolean {
   );
 }
 
-/** Whether `client.query` is the method of pg's own class, and not a function that somebody put on this client, on a subclass or in a Proxy. The client can come from another copy of pg, so `instanceof` would not tell. */
+const toText = Function.prototype.toString;
+/** A tool can replace `Function.prototype.toString` before this module is loaded. Sentry does, and then a function that wraps another shows the text of the one it wraps. The function of the JavaScript engine shows itself as native code. */
+const textsAreTrue = toText.call(toText).includes('[native code]');
+
+/** The source text of a function or class, or an empty text when it can't be known. */
+function sourceOf(value: unknown): string {
+  return textsAreTrue && typeof value === 'function' ? toText.call(value) : '';
+}
+
+const writtenInItsClass = new WeakMap<object, boolean>();
+
+/** Whether `query` stands in the source text of the class with this prototype, as its method. A function that somebody put in its place doesn't stand there, whatever its own text says. A bundler changes both texts alike. */
+function isWrittenInItsClass(query: object, prototype: object): boolean {
+  let written = writtenInItsClass.get(query);
+  if (written === undefined) {
+    const text = sourceOf(query);
+    written = text.startsWith('query(') && sourceOf(prototype.constructor).includes(text);
+    writtenInItsClass.set(query, written);
+  }
+  return written;
+}
+
+/** Whether this is the prototype of pg's own client class, which receives the rows. A class that only passes calls on to a client of pg has no such method. */
+function isClientOfPg(prototype: object): boolean {
+  return ['getTypeParser', '_handleDataRow'].every((name) => Object.hasOwn(prototype, name));
+}
+
+/**
+ * Whether `client.query` is the method that pg wrote, so that nobody but this driver sees the results. It is not when somebody put a function on this client, on a subclass, in a Proxy or, for all clients, on `Client.prototype`, as tracing tools do. Such code may read or change rows by column name, keep a result, or give it again, so the driver then asks for objects and leaves the rows in the result.
+ *
+ * When in doubt the answer is no, which only costs time. A wrong yes would make a wrapper that masks a value miss it, without an error. Ask at the moment the statement is sent: the method can be replaced at any time.
+ *
+ * The client can come from another copy of pg, so `instanceof` would not tell.
+ */
 export function hasQueryOfPg(client: ClientBase): boolean {
   let pgPrototype: object | undefined;
   for (
@@ -102,7 +135,7 @@ export function hasQueryOfPg(client: ClientBase): boolean {
   }
   return (
     pgPrototype !== undefined &&
-    Object.hasOwn(pgPrototype, 'getTypeParser') &&
-    Reflect.get(pgPrototype, 'query') === client.query
+    isClientOfPg(pgPrototype) &&
+    isWrittenInItsClass(client.query, pgPrototype)
   );
 }

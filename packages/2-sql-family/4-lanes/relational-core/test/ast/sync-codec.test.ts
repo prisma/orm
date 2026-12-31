@@ -6,7 +6,7 @@ import {
 } from '@internal/framework-components/codec';
 import { describe, expect, it } from 'vitest';
 import type { Codec, SqlCodecCallContext } from '../../src/exports/ast';
-import { SyncCodecImpl } from '../../src/exports/ast';
+import { SqlTextCodec, SyncCodecImpl } from '../../src/exports/ast';
 import { readsDirectly, writesDirectly } from '../../src/exports/family-wiring';
 
 const text = dataType('test/text', { read: (json) => json });
@@ -109,5 +109,61 @@ describe('SyncCodecImpl', () => {
       fromDataTypeValue: (value) => value.value,
     };
     expect(ways(codec)).toEqual({ reads: false, writes: false });
+  });
+});
+
+it.each(['fromWire', 'toWire'] as const)(
+  '%s without its codec rejects and says how to call it',
+  async (method) => {
+    const codec = new UpperCodec(descriptor, text);
+    const { [method]: takenOff } = codec;
+    const { id, dataType } = codec;
+
+    for (const call of [
+      () => takenOff('a', ctx),
+      () => takenOff.call({ id, dataType } as never, 'a', ctx),
+    ]) {
+      await expect(call()).rejects.toThrow(
+        `${method}() was called without the codec that it belongs to. Call it on the codec, as in codec.${method}(value, ctx).`,
+      );
+    }
+  },
+);
+
+// Both worked with the codecs of release 8.0, so they have to go on working.
+describe('a codec that builds on one of ours', () => {
+  class Trimmed extends SqlTextCodec {
+    override async fromWire(wire: string, ctx: SqlCodecCallContext): Promise<string> {
+      return (await super.fromWire(wire, ctx)).trim();
+    }
+    override async toWire(value: string, ctx: SqlCodecCallContext): Promise<string> {
+      return `${await super.toWire(value, ctx)} `;
+    }
+  }
+  class TrimmedSync extends SqlTextCodec {
+    override fromWireSync(wire: string, ctx: SqlCodecCallContext): string {
+      return super.fromWireSync(wire, ctx).trim();
+    }
+    override toWireSync(value: string, ctx: SqlCodecCallContext): string {
+      return `${super.toWireSync(value, ctx)} `;
+    }
+  }
+  const inner = new SqlTextCodec(descriptor, text);
+  const wrapping: Codec = {
+    id: inner.id,
+    dataType: inner.dataType,
+    fromWire: async (wire, ctx) => (await inner.fromWire(wire as string, ctx)).trim(),
+    toWire: async (value, ctx) => `${await inner.toWire(value as string, ctx)} `,
+    toDataTypeValue: (value) => inner.toDataTypeValue(value as string),
+    fromDataTypeValue: (value) => value.value,
+  };
+
+  it.each([
+    ['overrides the asynchronous methods and calls super', new Trimmed(descriptor, text), false],
+    ['overrides the direct methods and calls super', new TrimmedSync(descriptor, text), true],
+    ['calls the methods of an instance that it holds', wrapping, false],
+  ])('converts when it %s', async (_how, codec: Codec, direct) => {
+    expect([await codec.fromWire(' a ', ctx), await codec.toWire('a', ctx)]).toEqual(['a', 'a ']);
+    expect(ways(codec)).toEqual({ reads: direct, writes: direct });
   });
 });

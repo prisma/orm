@@ -461,6 +461,9 @@ export class CollectionBase<
       );
     this.registry = options.registry ?? new Map<string, CollectionConstructor<TContract>>();
     this.includeRefinementMode = options.includeRefinementMode ?? false;
+    if (this.includeRefinementMode) {
+      aggregateReducers.giveOwn(this, new.target.prototype, ctx.context.aggregateDescriptors);
+    }
   }
 
   /**

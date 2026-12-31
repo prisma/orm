@@ -17,13 +17,14 @@ export interface AggregateReducersOptions {
 export class AggregateReducers {
   readonly #options: AggregateReducersOptions;
   readonly #prototypes = new WeakMap<SqlAggregateDescriptorRegistry, WeakMap<object, object>>();
+  readonly #operationsOf = new WeakMap<SqlAggregateDescriptorRegistry, readonly string[]>();
 
   constructor(options: AggregateReducersOptions) {
     this.#options = options;
   }
 
   /**
-   * The prototype of the collections of one class and client: it inherits from the prototype of their class and has the reducers. It is made once, because a query constructs several collections, and giving each one reducers of its own costs more than the rest of its construction.
+   * The prototype of the collections of one class and client: it inherits from the prototype of their class and has the reducers. It is made once, because a query constructs several collections, and giving each one reducers of its own costs more than the rest of its construction. {@link giveOwn} does that where it is needed.
    */
   prototypeFor(classPrototype: object, registry: SqlAggregateDescriptorRegistry): object {
     let byClass = this.#prototypes.get(registry);
@@ -40,30 +41,58 @@ export class AggregateReducers {
   }
 
   #createPrototype(classPrototype: object, registry: SqlAggregateDescriptorRegistry): object {
-    const { isMember, reduce } = this.#options;
+    const { reduce } = this.#options;
     const prototype: object = Object.create(classPrototype);
-    for (const operation of aggregateOperationNames(registry)) {
-      if (isMember(operation) || this.#declaredByCustomClass(classPrototype, operation)) continue;
+    for (const operation of this.#operations(registry)) {
+      if (this.#declaredByCustomClass(classPrototype, operation)) continue;
       Object.defineProperty(prototype, operation, {
-        // A getter and not a method, so that a reducer works when it is taken off its collection, as in `include('posts', ({ count }) => count())`.
-        // biome-ignore lint/plugin/no-per-call-hidden-class: made once per collection class and client
-        get(this: object) {
-          return (field?: string) => reduce(this, operation, field);
+        // An ordinary method, because mocking tools such as `mock.method` of `node:test` refuse a getter.
+        value(this: object | undefined, field?: string) {
+          return reduce(this ?? {}, operation, field);
         },
-        // biome-ignore lint/plugin/no-per-call-hidden-class: made once per collection class and client
-        set(this: object, value: unknown) {
-          Object.defineProperty(this, operation, {
-            value,
-            writable: true,
-            enumerable: false,
-            configurable: true,
-          });
-        },
+        writable: true,
         enumerable: false,
         configurable: true,
       });
     }
     return prototype;
+  }
+
+  /**
+   * Gives a collection reducers of its own, which work when they are taken off it, as in `include('posts', ({ count }) => count())`. Only a collection in an `include` callback needs them, because a reducer throws anywhere else.
+   */
+  giveOwn(
+    collection: object,
+    classPrototype: object,
+    registry: SqlAggregateDescriptorRegistry,
+  ): void {
+    const { reduce } = this.#options;
+    for (const operation of this.#operations(registry)) {
+      if (
+        Object.hasOwn(collection, operation) ||
+        this.#declaredByCustomClass(classPrototype, operation)
+      ) {
+        continue;
+      }
+      const reducer = (field?: string) => reduce(collection, operation, field);
+      Object.defineProperty(collection, operation, {
+        value: reducer,
+        writable: true,
+        enumerable: false,
+        configurable: true,
+      });
+    }
+  }
+
+  #operations(registry: SqlAggregateDescriptorRegistry): readonly string[] {
+    let operations = this.#operationsOf.get(registry);
+    if (operations === undefined) {
+      operations = [...aggregateOperationNames(registry)].filter(
+        (operation) => !this.#options.isMember(operation),
+      );
+      this.#operationsOf.set(registry, operations);
+    }
+    return operations;
   }
 
   #declaredByCustomClass(classPrototype: object, name: string): boolean {
