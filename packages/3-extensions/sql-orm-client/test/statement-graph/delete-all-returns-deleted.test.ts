@@ -72,7 +72,7 @@ describe.each(strategies)(
 
       expect(rows).toEqual([{ id: 2, name: 'Ada', posts: [{ title: 'B' }] }]);
       expect(sent(runtime).at(-1)).toBe(
-        "delete users where (name = 'Ada' and id in (1, 2)) returning id, name",
+        "delete users where (name = 'Ada' and id in [1,2]) returning id, name",
       );
     });
 
@@ -105,7 +105,7 @@ describe('deleteAll() that reads its rows first returns only the rows its DELETE
     expect(deleted).toEqual([{ id: 2 }]);
     expect(sent(runtime)).toEqual([
       `select tasks inner join features where ${featureCondition}`,
-      `delete tasks where (${featureCondition} and id in (1, 2)) returning id`,
+      `delete tasks where (${featureCondition} and id in [1,2]) returning id`,
     ]);
   });
 
@@ -120,7 +120,7 @@ describe('deleteAll() that reads its rows first returns only the rows its DELETE
 
     expect(deleted).toEqual([{ id: 1 }]);
     expect(sent(runtime).at(-1)).toBe(
-      "delete tasks where (title = 'Crash' and id in (1, 2)) returning id",
+      "delete tasks where (title = 'Crash' and id in [1,2]) returning id",
     );
   });
 
@@ -144,7 +144,7 @@ describe('deleteAll() that reads its rows first returns only the rows its DELETE
     ]);
     expect(sent(runtime)).toEqual([
       "select users where name = 'Ada'",
-      "delete users where (name = 'Ada' and id in (1, 2))",
+      "delete users where (name = 'Ada' and id in [1,2])",
     ]);
   });
 });
