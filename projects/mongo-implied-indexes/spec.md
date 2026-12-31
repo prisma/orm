@@ -175,7 +175,7 @@ The release has one upgrade text, written with the contract-fields project, whos
 - `nullsDistinct` on PostgreSQL. It can be added later under the same name.
 - An index from `hasMany` without a `belongsTo` in TypeScript. The docs say that `belongsTo` gives it, as on SQL.
 - Two null keys that join each other in an include (TML-4378).
-- Any change in `packages/1-framework`.
+- Any change in `packages/1-framework`, except what [slice 1b](slices/unfinished-index.md#what-belongs-to-this-slice) allows.
 
 ## Acceptance criteria
 
@@ -196,7 +196,7 @@ The release has one upgrade text, written with the contract-fields project, whos
 
 ## Constraints and assumptions
 
-- Constraint: no change to the framework.
+- Constraint: no change to the framework, except in [slice 1b](slices/unfinished-index.md#what-belongs-to-this-slice).
 - Constraint: section 1 needs TML-4378, which makes an include name the variant. Section 2 needs the migration-values project's converter and ships with the contract-fields project's format change. Section 3 comes after section 2.
 - Riskiest assumption: MongoDB goes on using a `$gte` filter for equality. It follows from the documented rule that a partial index is used when the query selects a subset of what the filter selects. A test with `explain` in CI guards it, on 7.0, 8.x and 9.0: the versions between the oldest and the newest behave differently.
 
