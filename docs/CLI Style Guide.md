@@ -16,7 +16,7 @@ For the architectural view of the CLI (distribution, command surface, init pipel
 ## Principles
 - Human‑first TTY output; CI/agents get deterministic, parseable output.
 - Deterministic behavior: stable exit codes, structured error codes, and JSON schemas.
-- Actionable feedback: every error tells the user why it happened and what to do next.
+- Errors that explain themselves: each tells the user why it happened, and what to do next, if there is something that they would do there.
 - Respect boundaries: migration vs runtime plane, and family hooks for family‑specific logic.
 - Minimal ceremony: tasteful color/symbols; clack-like decorations are ok; banners only for `init`.
 
@@ -202,7 +202,7 @@ When a command was asked to look for problems and found some, those problems are
 Rules:
 
 - A command MUST NOT throw to report a finding, and MUST NOT exit `2` for one. `2` is reserved for "I could not do my job" — `migration check` exits `2` when it cannot resolve the migration reference you named, not when the graph it checked has a dangling ref.
-- A `severity: 'error'` diagnostic MUST come with a non-zero exit code, so a shell pipeline does not read a clean `0` over a reported error. Warnings alone MAY exit `0`. A warning gives only [advice the user can follow](design/principles.md#advice-the-user-can-follow-a-warning-advises-only-what-its-reader-can-do).
+- A `severity: 'error'` diagnostic MUST come with a non-zero exit code, so a shell pipeline does not read a clean `0` over a reported error. Warnings alone MAY exit `0`. Errors and warnings give only [advice the user can follow](design/principles.md#advice-the-user-can-follow-it-fits-who-gets-it-where-and-how-often).
 - Scripts that need to know *which* problem was found MUST match on the diagnostic's dotted code. The exit code says only which class of outcome occurred.
 
 The taxonomy behind this — errors, findings, and bugs — is [ADR 239](architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md#exit-codes).

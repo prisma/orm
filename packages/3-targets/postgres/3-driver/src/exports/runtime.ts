@@ -15,12 +15,7 @@ import type {
 import { ifDefined } from '@internal/utils/defined';
 import { postgresDriverCapabilities } from '../core/capabilities';
 import { postgresDriverDescriptorMeta } from '../core/descriptor-meta';
-import {
-  CHECK_WHAT_THE_TRANSACTION_STORED,
-  CREATE_A_NEW_CLIENT,
-  driverError,
-  notConnectedError,
-} from '../driver-error';
+import { CREATE_A_NEW_CLIENT, driverError, notConnectedError } from '../driver-error';
 import {
   createBoundDriverFromBinding,
   type PostgresBinding,
@@ -89,8 +84,8 @@ class PostgresUnboundDriverImpl
     return this.#disconnectedState === 'connectionLost'
       ? notConnectedError(
           message,
-          'The driver had only one connection, and it was lost, destroyed or given up. If its last transaction got no answer to its COMMIT, that transaction may have been stored.',
-          [CHECK_WHAT_THE_TRANSACTION_STORED, CREATE_A_NEW_CLIENT],
+          'The driver had only one connection, and it was lost, destroyed or given up. If its last transaction got no answer to its COMMIT, that transaction may be stored or not, and neither this error nor Prisma can tell which.',
+          [CREATE_A_NEW_CLIENT],
         )
       : driverError('DRIVER.NOT_CONNECTED', message);
   }

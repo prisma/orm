@@ -178,6 +178,22 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
       );
 
       it(
+        'and not stored when a statement_timeout below the query_timeout stops the write',
+        async () => {
+          const driver = open(kind, cursor, {
+            query_timeout: 2 * QUERY_TIMEOUT_MILLIS,
+            statement_timeout: QUERY_TIMEOUT_MILLIS / 5,
+          });
+          await holdTable();
+
+          await expect(insert(driver, prepared)).rejects.toMatchObject({ sqlState: '57014' });
+
+          expect(await storedInTheEnd()).toEqual([]);
+        },
+        timeouts.databaseOperation,
+      );
+
+      it(
         'when query_timeout ends the wait for a write in a transaction',
         async () => {
           const driver = open(kind, cursor, { query_timeout: 2 * QUERY_TIMEOUT_MILLIS });
@@ -195,6 +211,44 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
         timeouts.databaseOperation,
       );
     });
+
+    it(
+      'and a transaction can run again after a prepared statement in it was out of date',
+      async () => {
+        const driver = open(kind, { disabled: true });
+        const connection = await driver.acquireConnection();
+        const release = atEnd(() => connection.release());
+        const handle = preparedHandle();
+        const run = async (value: string) => {
+          const tx = await connection.beginTransaction();
+          try {
+            await tx.execute({ sql: `INSERT INTO ${table} (value) VALUES ('before')` });
+            await tx.execute({
+              sql: `INSERT INTO ${table} (value) VALUES ($1)`,
+              params: [value],
+              preparedStatementHandle: handle,
+            });
+          } catch (error) {
+            await tx.rollback();
+            throw error;
+          }
+          await tx.commit();
+        };
+        await run('first');
+        await connection.execute({ sql: 'DEALLOCATE ALL' });
+
+        await expect(run('second')).rejects.toMatchObject({
+          code: 'DRIVER.PREPARE_FAILED',
+          cause: { sqlState: '25P02' },
+        });
+        expect(await stored()).toEqual(['before', 'first']);
+
+        await run('second');
+        await release();
+        expect(await stored()).toEqual(['before', 'first', 'before', 'second']);
+      },
+      timeouts.databaseOperation,
+    );
 
     it(
       'when query_timeout passes while the caller reads the rows of a cursor',
@@ -432,17 +486,12 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
           code: 'DRIVER.CURSOR_NOT_RETURNED',
           message:
             'The pg client was given a cursor, and its query() returned neither the cursor nor a result. The statement may have run.',
-          why: 'Something that wraps the query() method of the pg client, such as a tracing library, does not return what pg returned.',
+          why: 'Something that wraps the query() method of the pg client, such as a tracing library, does not return what pg returned. Nothing of a transaction is stored before its COMMIT is sent. If the statement was the COMMIT, or ran outside a transaction, what it writes or commits may be stored or not, and neither this error nor Prisma can tell which. In these two cases, if you send the statement or run the transaction again, its work may be stored twice.',
           nextActions: [
-            {
-              kind: 'user-choice',
-              label:
-                'If the statement writes or commits, wait until the server has finished it, and check what was stored, before you run the work again.',
-            },
             {
               kind: 'edit-file',
               label:
-                "Let the wrapper return what pg's query() returned, or create the Prisma client without the cursor option.",
+                "Let the wrapper return what pg's query() returned. If it is in a package that you installed, update the package or switch off what it does with pg. Or create the Prisma client without the cursor option.",
             },
           ],
         });

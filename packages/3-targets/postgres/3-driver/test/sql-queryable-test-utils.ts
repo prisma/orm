@@ -114,17 +114,12 @@ export const timedOut = {
   code: 'DRIVER.QUERY_TIMEOUT',
   category: 'DRIVER',
   severity: 'error',
-  why: 'The query_timeout of the pg client passed before the statement was done. That does not stop a statement on the server, which may still store what it writes.',
+  why: 'The query_timeout of the pg client passed before the statement was done. That does not stop a statement on the server. Nothing of a transaction is stored before its COMMIT is sent. If the statement was the COMMIT, or ran outside a transaction, what it writes or commits may be stored or not, and neither this error nor Prisma can tell which. In these two cases, if you send the statement or run the transaction again, its work may be stored twice.',
   nextActions: [
     {
       kind: 'user-choice',
       label:
-        'If the statement writes or commits, wait until the server has finished it, and check what was stored, before you run the work again.',
-    },
-    {
-      kind: 'user-choice',
-      label:
-        "Set a longer query_timeout, or limit the statement on the server with PostgreSQL's statement_timeout.",
+        "Set PostgreSQL's statement_timeout below query_timeout. The server then stops a slow statement itself and stores nothing of it, except what a procedure has committed before. It does not stop a slow COMMIT. Or set a longer query_timeout.",
     },
   ],
 };

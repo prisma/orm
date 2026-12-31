@@ -18,7 +18,7 @@ Paths below are relative to `packages/1-framework/3-tooling/cli`.
 
 - Codes are `NAMESPACE.SUBCODE`: `CONFIG.FILE_NOT_FOUND`, `CONTRACT.DEFAULT_INVALID`, `CLI.UNEXPECTED`. See [ADR 239](../../docs/architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
 - Build a CLI error with a factory from `src/utils/cli-errors.ts`, which re-exports those of `@internal/errors/control` (`errorConfigFileNotFound`, `errorFileNotFound`, `errorUnexpected`, …). A command-specific factory lives with the command, such as `src/commands/init/errors.ts`.
-- `ActionableCliError` (`src/utils/cli-errors.ts`) carries typed `nextActions` as well as `fix` prose; only the CLI knows the invocation that fixes a failure.
+- `ActionableCliError` (`src/utils/cli-errors.ts`) carries typed `nextActions`, which may be empty, and `fix` prose; only the CLI knows the invocation that fixes a failure.
 - `normalizeError` (`src/orm/normalize-error.ts`) is the one conversion to the engine's protocol shape. It turns `fix` prose into `user-choice` next actions. Pass every error a handler returns through it.
 
 ## Catching an error

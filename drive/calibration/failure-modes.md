@@ -841,13 +841,13 @@ Per-repo stop conditions beyond the canonical ones:
 
 ### F46. Advice that a refusal or error prints is checked by reading it, and following it loses data or does not work
 
-**Symptom.** A command refuses and prints what to do next. Tests assert the text is present. A user who follows it literally drops the table, moves half the documents, changes the wrong database, or types a flag the next command rejects.
+**Symptom.** A command refuses and prints what to do next. Tests assert the text is present. A user who follows it literally drops the table, moves half the documents, changes the wrong database, or types a flag the next command rejects. Or each step is possible, but nobody would follow it where they get it.
 
-**Root cause.** Advice is product behaviour, but reviewers and tests treat it as copy. Nobody runs the steps it gives.
+**Root cause.** Advice is product behaviour, but reviewers and tests treat it as copy. Nobody runs the steps it gives. Or a reviewer imagines the wrong reader, a developer with time for one failure, where code gets the error a thousand times.
 
-**Mitigation.** Every printed next step (error advice, refusal flags, dry-run suggestions, recovery steps) is followed literally in an executed probe or a manual QA scenario, on each database the command supports, and the end state is checked: rows and documents kept, the right database changed, the suggested command accepted. The manual QA script lists each advice text as its own scenario.
+**Mitigation.** First, work out who gets the advice, where, and how often, as [`drive/code/README.md`](../code/README.md#repo-specific-smells-to-surface) says, and take it out if they wouldn't do it there. Then every printed next step (error advice, refusal flags, dry-run suggestions, recovery steps) is followed literally in an executed probe or a manual QA scenario, on each database the command supports, and the end state is checked: rows and documents kept, the right database changed, the suggested command accepted. The manual QA script lists each advice text as its own scenario.
 
-**Reference incidents.** Migration statements slice 1 (2026-10-06 and 07): the first `@@map` refusal advice dropped the table when followed; the MongoDB field-rename advice left documents half moved (QA F3). Slice 2 (2026-10-08): the dry run printed flags the apply rejected; the no-snapshot recovery steps omitted `--db` and could change the wrong database; the MongoDB refusal offered only `--delete` to a user who had renamed a model (QA F1). All were found by executed review probes or manual QA, none by the in-loop review.
+**Reference incidents.** Migration statements slice 1 (2026-10-06 and 07): the first `@@map` refusal advice dropped the table when followed; the MongoDB field-rename advice left documents half moved (QA F3). Slice 2 (2026-10-08): the dry run printed flags the apply rejected; the no-snapshot recovery steps omitted `--db` and could change the wrong database; the MongoDB refusal offered only `--delete` to a user who had renamed a model (QA F1). All were found by executed review probes or manual QA, none by the in-loop review. Recurrence, 2026-12: errors of a running application, such as `DRIVER.QUERY_TIMEOUT`, told users to wait until the server had finished a statement and to check what was stored (prisma/orm#31726). A second text of this kind (prisma/orm#31771) was even held against the principle on advice, and passed, because a developer could do each step. The maintainer stopped it.
 
 ### F47. A stack of PRs outlives its base's squash merge, and the last PR cannot pass the DCO check
 
@@ -1011,7 +1011,7 @@ Per-repo stop conditions beyond the canonical ones:
 
 **Detection signal.** In the diff's user-facing strings (`summary`, `why`, `fix`, diagnostics, and docs that quote them): a function name used as a noun the user owns ("this X", "its X", "the X of"), or an internal noun (lowering, adapter, component, provider, registry, descriptor, an internal id such as `__unspecified__`).
 
-**Mitigation.** Every implementer and reviewer brief for a dispatch that adds or changes a user-facing message says: read each message as a user who has never seen our source; it must say what the user has, what is wrong with it, and what to change. Naming an API inside an instruction ("Import defineContract from X") is fine. If no user action reaches a message, it is an internal error and needs no rewording.
+**Mitigation.** Every implementer and reviewer brief for a dispatch that adds or changes a user-facing message says: read each message as a user who has never seen our source; it must say what the user has, what is wrong with it, and what to change, if there is something that they would change there. Naming an API inside an instruction ("Import defineContract from X") is fine. If no user action reaches a message, it is an internal error and needs no rewording.
 
 **Reference incident.** MySQL proof of concept, 2026-11: after the operator rejected one message on prisma/orm#31091, a scan found the same fault in fourteen more, five from that pull request and nine from the project's earlier ones.
 

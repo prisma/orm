@@ -149,15 +149,8 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
     on.execute({ sql: `INSERT INTO ${table} (value) VALUES ('${value}')` });
   const refusal = (lastStep: string) => ({
     code: 'DRIVER.NOT_CONNECTED',
-    why: 'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open. If it was a COMMIT that got no answer, its work may be stored.',
-    nextActions: [
-      {
-        kind: 'user-choice',
-        label:
-          'If the last transaction on the connection wrote something, wait until the server has finished it, and check what was stored, before you run its work again.',
-      },
-      { kind: 'user-choice', label: lastStep },
-    ],
+    why: 'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open. If it was a COMMIT that got no answer, its work may be stored or not, and neither this error nor Prisma can tell which.',
+    nextActions: [{ kind: 'user-choice', label: lastStep }],
   });
   const readWithCursor = async (on: SqlQueryable) => {
     for await (const _row of on.query({ sql: 'SELECT 1 AS n' })) {
@@ -292,7 +285,7 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       await expect(tx[end]()).rejects.toMatchObject(timedOut);
 
       const refused = refusal(
-        'Release this connection if you took it yourself, and start again on another one. When the client has only one connection, create a new client.',
+        'Release this connection if you took it yourself. The driver does not use it again. Then take another one. When the client has only one connection, create a new client. If you passed it your own pg.Client, call end() on that one and pass a new one.',
       );
       await expect(write(connection, 'refused')).rejects.toMatchObject(refused);
       await expect(tx.rollback()).rejects.toMatchObject(refused);
@@ -422,7 +415,9 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       await expect(readWithCursor(driver)).rejects.toMatchObject(timedOut);
 
       expect(driver.state).toBe('closed');
-      const refused = refusal('Create a new client, with a new pg.Client if you pass one.');
+      const refused = refusal(
+        'Create a new client. If you passed it your own pg.Client, call end() on that one and pass a new one.',
+      );
       await expect(write(driver, 'later')).rejects.toMatchObject(refused);
       expect(() =>
         createBoundDriverFromBinding(

@@ -35,7 +35,7 @@ The guiding principles stand in [Principles](design/principles.md), whole and wi
 - <a id="domain-first-surfaces"></a>[Domain-first surfaces](design/principles.md#domain-first-surfaces-users-write-about-models-fields-and-relations-and-not-about-tables)
 - <a id="explicit-over-implicit"></a>[Explicit over implicit](design/principles.md#explicit-over-implicit-no-hidden-queries-no-fallbacks-no-guesses)
 - <a id="feedback-before-execution"></a>[Feedback before execution](design/principles.md#feedback-before-execution-a-mistake-is-found-as-early-as-possible)
-- <a id="advice-the-user-can-follow"></a>[Advice the user can follow](design/principles.md#advice-the-user-can-follow-a-warning-advises-only-what-its-reader-can-do)
+- <a id="advice-the-user-can-follow"></a>[Advice the user can follow](design/principles.md#advice-the-user-can-follow-it-fits-who-gets-it-where-and-how-often)
 
 ## Architecture at a Glance
 
