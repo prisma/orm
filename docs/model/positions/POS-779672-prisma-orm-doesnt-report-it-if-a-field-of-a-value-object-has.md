@@ -1,6 +1,6 @@
 ---
 type: Position
-description: "If a field of a value object has another name in the contract than in the JSON of a record, a query must not fail, and the application gets the value object without this field."
+description: "Prisma ORM doesn't report it if a field of a value object has another name in the contract than in the JSON of a record: the query succeeds, and the application gets the value object without this field."
 x-follows-from: [POS-14904]
 ---
 
