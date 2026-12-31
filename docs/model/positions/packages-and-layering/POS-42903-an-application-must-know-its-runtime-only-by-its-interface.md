@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An application must know its runtime only by its interface, so that the class behind it can change."
+x-follows-from: [POS-76730]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the code that reads a stored file works with classes, the JSON and the classes must have the same form."
+x-follows-from: [POS-44222]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Data to which targets add kinds must be defined on up to three levels: an interface of the framework that every kind satisfies, what the family adds, which can include classes that its targets share, and the concrete classes of the target."
+x-follows-from: [POS-17955]
 ---
 
 # Scope

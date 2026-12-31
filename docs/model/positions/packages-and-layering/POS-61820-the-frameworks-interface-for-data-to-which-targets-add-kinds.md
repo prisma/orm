@@ -2,6 +2,7 @@
 type: Position
 description: "The framework's interface for data to which targets add kinds must have no field that only one target needs."
 x-serves: [PRI-831913]
+x-follows-from: [POS-44201]
 ---
 
 # Scope

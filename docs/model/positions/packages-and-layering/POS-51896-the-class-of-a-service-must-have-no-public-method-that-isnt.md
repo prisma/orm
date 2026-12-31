@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The class of a service must have no public method that isn't in its interface."
+x-follows-from: [POS-76730]
 ---
 
 # Scope

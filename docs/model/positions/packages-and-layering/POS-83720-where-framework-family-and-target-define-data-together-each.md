@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Where framework, family and target define data together, each part of Prisma ORM must use the level that it knows."
+x-follows-from: [POS-44201]
 ---
 
 # Scope

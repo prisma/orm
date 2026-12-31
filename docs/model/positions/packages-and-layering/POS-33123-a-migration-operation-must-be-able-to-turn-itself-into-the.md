@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A migration operation must be able to turn itself into the finished operation and into TypeScript."
+x-follows-from: [POS-17955]
 ---
 
 # Scope

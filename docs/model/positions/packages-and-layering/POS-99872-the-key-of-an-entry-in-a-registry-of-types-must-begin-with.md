@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The key of an entry in a registry of types must begin with the name of the package or target that owns it."
+x-follows-from: [POS-74807]
 ---
 
 # Scope

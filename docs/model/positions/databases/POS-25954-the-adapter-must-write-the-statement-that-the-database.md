@@ -14,6 +14,7 @@ Every plan, from the ORM client, the query builder or a way to write queries tha
 * [Principles](../../../design/principles.md)
 * [Glossary](../../../design/glossary.md)
 * [Databases](../../../design/subjects/databases.md)
+* [Structures that recur in the code](../../../design/subjects/packages-and-layering/recurring-structures.md)
 * [Queries](../../../design/subjects/queries.md)
 * [Plans, and new ways to write a query](../../../design/subjects/queries/plans.md)
 * [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Each field of a class that is written to JSON must be a plain value that JSON can express, and must not change."
+x-follows-from: [POS-73219]
 ---
 
 # Scope

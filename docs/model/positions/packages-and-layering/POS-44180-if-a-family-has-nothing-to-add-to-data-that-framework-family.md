@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a family has nothing to add to data that framework, family and target define together, its level must be left out."
+x-follows-from: [POS-44201]
 ---
 
 # Scope

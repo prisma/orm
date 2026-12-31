@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The function that creates a service must return the type of its interface, and not of its class."
+x-follows-from: [POS-76730]
 ---
 
 # Scope

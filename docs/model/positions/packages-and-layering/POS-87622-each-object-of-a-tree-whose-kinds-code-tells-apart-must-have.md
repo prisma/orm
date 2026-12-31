@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Each object of a tree whose kinds code tells apart must have a field `kind`, by which a single object can be recognized without a visitor."
+x-follows-from: [POS-60661]
 ---
 
 # Scope

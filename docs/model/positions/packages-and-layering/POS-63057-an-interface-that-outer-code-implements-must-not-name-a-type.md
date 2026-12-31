@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An interface that outer code implements must not name a type that only one implementation needs."
+x-follows-from: [POS-77339]
 ---
 
 # Scope

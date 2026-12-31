@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If an entry in a registry of types also has behavior, the object with the behavior must carry the same key, and the code that uses these objects must refuse two with the same key."
+x-follows-from: [POS-99872]
 ---
 
 # Scope

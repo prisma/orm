@@ -8,3 +8,4 @@ x-aliases: ["database target"]
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Structures that recur in the code](../../design/subjects/packages-and-layering/recurring-structures.md)

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Code that uses a service must not create it with `new`, or test for its class with `instanceof`."
+x-follows-from: [POS-76730, POS-80590]
 ---
 
 # Scope

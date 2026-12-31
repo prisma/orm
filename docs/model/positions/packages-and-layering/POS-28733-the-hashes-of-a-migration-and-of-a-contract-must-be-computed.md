@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The hashes of a migration and of a contract must be computed from canonical JSON, and never from the form that the objects have in memory."
+x-follows-from: [POS-44222]
 ---
 
 # Scope

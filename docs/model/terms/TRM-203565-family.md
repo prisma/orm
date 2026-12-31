@@ -7,3 +7,4 @@ description: "A family is a group of databases that share their basic characteri
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Structures that recur in the code](../../design/subjects/packages-and-layering/recurring-structures.md)

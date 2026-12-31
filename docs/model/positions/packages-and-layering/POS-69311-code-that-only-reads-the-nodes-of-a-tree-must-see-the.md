@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Code that only reads the nodes of a tree must see the framework's interface and the concrete classes, and not the abstract base, and code outside a target must see migration operations only through the framework's interface."
+x-follows-from: [POS-57720]
 ---
 
 # Scope

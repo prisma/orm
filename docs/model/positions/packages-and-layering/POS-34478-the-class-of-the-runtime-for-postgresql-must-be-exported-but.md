@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The class of the runtime for PostgreSQL must be exported, but only so that an extension in another package can extend it, and never to be used as a type."
+x-follows-from: [POS-42903]
 ---
 
 # Scope
