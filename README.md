@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 12:40 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 12:45 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 3 other things.
 
@@ -10,12 +10,12 @@ All projects here are musts for GA. A project is done when all its tickets are, 
 
 | Stream | Projects done | Tickets done | Bar | Tickets in progress | Tickets not started |
 | --- | --- | --- | --- | --- | --- |
-| Foundations and breaking changes | 1 of 11 | 13 of 114 (11%) | `██▒▒▒▒▒▒░░░░░░░░░░░░` | 31 | 70 |
+| Foundations and breaking changes | 1 of 11 | 13 of 115 (11%) | `██▒▒▒▒▒▒░░░░░░░░░░░░` | 31 | 71 |
 | Upgrade path from Prisma 6 | 0 of 3 | 2 of 13 (15%) | `███▒▒▒▒▒▒▒▒░░░░░░░░░` | 5 | 6 |
 | Query features | 0 of 2 | 0 of 3 (0%) | `▒▒▒▒▒▒▒░░░░░░░░░░░░░` | 1 | 2 |
 | Docs and the new user's first hour | 0 of 1 | 0 of 5 (0%) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 5 |
 | Proof and release | 0 of 1 | 0 of 6 (0%) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 6 |
-| **All streams** | **1 of 18** | **15 of 141 (10%)** | `██▒▒▒▒▒░░░░░░░░░░░░░` | **37** | **89** |
+| **All streams** | **1 of 18** | **15 of 142 (10%)** | `██▒▒▒▒▒░░░░░░░░░░░░░` | **37** | **90** |
 
 **Progress** is a symbol, then the tickets done of all tickets: ✅ done · 🔄 in progress · ⏳ not started · ❓ needs a decision from you.
 
@@ -35,7 +35,7 @@ This stream decides the date: after GA, none of it can change before Prisma 9.
 | 1.8 | 🔄 2/10 | [Driver and server versions we can stand behind](https://linear.app/prisma-company/project/mongodb-ga-driver-and-server-versions-we-can-stand-behind-for-all-of-da9765fd0742) | Merged: [#31622](https://github.com/prisma/orm/pull/31622), [#31630](https://github.com/prisma/orm/pull/31630)<br>In work: [#31641](https://github.com/prisma/orm/pull/31641), [#31655](https://github.com/prisma/orm/pull/31655) | Version 8 of the `mongodb` driver |
 | 1.9 | 🔄 1/15 | [No setting is accepted and then ignored](https://linear.app/prisma-company/project/mongodb-ga-no-setting-is-accepted-and-then-ignored-d2c821e53e8e) | Merged: [#31683](https://github.com/prisma/orm/pull/31683)<br>In work: [#31695](https://github.com/prisma/orm/pull/31695), [#31702](https://github.com/prisma/orm/pull/31702) | A session of its own, when the open pull requests have merged |
 | 1.10 | ✅ 5/5 | [ORM reads and writes that return or store the wrong data](https://linear.app/prisma-company/project/mongodb-ga-orm-reads-and-writes-that-return-or-store-the-wrong-data-921b9fab9c42) | Merged: [#31619](https://github.com/prisma/orm/pull/31619), [#31629](https://github.com/prisma/orm/pull/31629) |  |
-| 1.11 | 🔄 1/13 | [The indexes a schema implies are the ones it gets](https://linear.app/prisma-company/project/mongodb-ga-the-indexes-a-schema-implies-are-the-ones-it-gets-772e1627f483) | Merged: [#31637](https://github.com/prisma/orm/pull/31637)<br>In work: [#31648](https://github.com/prisma/orm/pull/31648)<br>Halted: [#31625](https://github.com/prisma/orm/pull/31625), [#31650](https://github.com/prisma/orm/pull/31650), [#31651](https://github.com/prisma/orm/pull/31651) | `@unique` on an optional field |
+| 1.11 | 🔄 1/14 | [The indexes a schema implies are the ones it gets](https://linear.app/prisma-company/project/mongodb-ga-the-indexes-a-schema-implies-are-the-ones-it-gets-772e1627f483) | Merged: [#31637](https://github.com/prisma/orm/pull/31637)<br>In work: [#31648](https://github.com/prisma/orm/pull/31648)<br>Halted: [#31625](https://github.com/prisma/orm/pull/31625), [#31650](https://github.com/prisma/orm/pull/31650), [#31651](https://github.com/prisma/orm/pull/31651) | `@unique` on an optional field |
 
 ## Stream 2: Upgrade path from Prisma 6
 
