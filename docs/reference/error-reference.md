@@ -2166,7 +2166,7 @@ A SQLite `recreateTable` call in `migration.ts` has a `copyExpressions` or `temp
 
 **Don't run the migration again, and don't delete documents from either collection, until a step below says so.** On MongoDB, a migration copied documents, and it stopped before it was done with them. The copy may have finished, may have failed, or may still be running. A new run now can write the documents twice.
 
-In the commands, `<source>` is the collection that the copy takes documents from, and `<target>` the one that it writes into. The error or the migration's `migration.ts` names both.
+In the commands, `<source>` is the collection that the copy takes documents from, and `<target>` the one that it writes into. The error or the migration's `migration.ts` names both. If the error names `<target>` with its database, as in `archive.events`, write `db.getSiblingDB("archive").getCollection("events")` for it in place of `db.getCollection("<target>")`.
 
 1. **Stop everything that writes to the database,** and keep it stopped until step 5 is done.
 2. **Wait until the copy has ended.** If the error says that the copy finished or had finished, it has: go on with step 3 or 4. Otherwise connect `mongosh` to the database that the migration changes. `db.hello().isWritablePrimary` has to be `true` there: if it isn't, connect to the primary. Run this query until it lists nothing, and once more after a few seconds. If it still lists nothing, the copy has most likely ended.
