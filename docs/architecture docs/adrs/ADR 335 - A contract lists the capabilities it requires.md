@@ -184,7 +184,7 @@ How a target reads the version:
 - Where the database reports the version as a number, the target reads the number: PostgreSQL's `server_version_num`.
 - Otherwise it reads the leading numbers of the database's version text: `SELECT VERSION()` on MySQL and MariaDB (`8.4.3-log` reads as 8.4.3), and `SELECT sqlite_version()` on SQLite.
 - Text it cannot read is refused, naming the statement that reports the version: "Prisma could not read this database's MySQL version, so it cannot check that the database provides what your contract requires. Check that the connection reaches a MySQL database, and that SELECT VERSION() returns its version there."
-- On MongoDB it reads the leading numbers of `version` in the reply to `db.runCommand({ buildInfo: 1 })`. A server that does not allow or know the command (codes 13 and 59), or that replies without a version, counts as one whose version cannot be read, because a service that imitates MongoDB can lack the command.
+- On MongoDB it reads the leading numbers of `version` in the reply to `db.runCommand({ buildInfo: 1 })`. A server that replies without a version counts as one whose version cannot be read. An error of the server is reported as it is.
 - No setting relaxes the check.
 
 So a MySQL-compatible server is judged by the MySQL version it reports:

@@ -20,21 +20,14 @@ changes:
 
 ## `mongo-schema-ir-database-version`
 
-Skip a schema built from a contract, `{ fromDatabase: false }`. For a schema read from a database, read the server's version with this function. It gives `undefined` when the server refuses the command (codes 13 and 59) or answers without a version, and lets every other error through:
+Skip a schema built from a contract, `{ fromDatabase: false }`. For a schema read from a database, read the server's version with this function. It gives `undefined` when the server answers without a version:
 
 ```ts
-import { type Db, MongoServerError } from 'mongodb';
+import type { Db } from 'mongodb';
 
 async function readDatabaseVersionText(db: Db): Promise<string | undefined> {
-  try {
-    const { version } = await db.command({ buildInfo: 1 });
-    return typeof version === 'string' ? version : undefined;
-  } catch (error) {
-    if (error instanceof MongoServerError && (error.code === 13 || error.code === 59)) {
-      return undefined;
-    }
-    throw error;
-  }
+  const { version } = await db.command({ buildInfo: 1 });
+  return typeof version === 'string' ? version : undefined;
 }
 ```
 

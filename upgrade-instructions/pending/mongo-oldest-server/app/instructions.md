@@ -19,6 +19,7 @@ db.runCommand({ buildInfo: 1 }).version
 
 - **7.0 or later:** nothing to do.
 - **Older than 7.0:** upgrade the server first, or stay on the Prisma release you have. No setting turns the check off.
-- **Not authorized, an unknown command, or no version:** Prisma refuses this server too. Find out why it doesn't give its version before you upgrade.
+- **No version:** Prisma refuses this server too. Find out why it doesn't give its version before you upgrade.
+- **An error:** Prisma stops with that error. Fix its cause before you upgrade.
 
 On a server that is refused, `prisma db init`, `prisma db update` and `prisma db sign` fail, and so does `prisma db migrate` when it has something to write. `prisma db verify` fails when it reads the schema, which it doesn't with `--signature-only` or when the contract signature is missing or different. The dry runs don't check the version, so one that passes doesn't show that the server is supported. The application keeps running, because its client doesn't check either.
