@@ -38,6 +38,7 @@
     {"n": 31630, "what": "Our published types don't depend on the driver version"}
   ],
   "other": [
+    {"what": "**May a runner tell the command line that the outcome of an operation is unknown?** After an interrupted MongoDB copy, `db migrate` tells the user to run it again, which can write documents twice. With this one optional fact it points to the right steps. About 30 lines in `packages/1-framework`, tied to no database. I would allow it", "urgency": "Now: #31641 waits"},
     {"what": "**Should `db init` warn about a contract that has changed until Prisma 9, or refuse it now?** It is for the first contract only, and ignores on every database that another one is signed. Refusing breaks what the 8.0.1 docs say, so on PostgreSQL the compatibility policy allows only the warning. I would warn", "urgency": "Now: #31695 and #31700 wait"},
     {"what": "**Nested transactions on MongoDB.** #31627 said that there are none, and you rejected that. The session vader-75 discusses it with you in its own chat (workspace `mongo-transactions`)", "urgency": "Soon: #31627 and #31643 wait"},
     {"what": "**A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it", "urgency": "Soon: it holds up each review"}
