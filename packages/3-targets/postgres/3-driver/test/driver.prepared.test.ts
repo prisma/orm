@@ -5,6 +5,7 @@ import type { Client, Pool } from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createBoundDriverFromBinding, type PostgresBinding } from '../src/postgres-driver';
 import { serverTextTypes } from '../src/server-text-types';
+import { loggedAsCause } from './sql-queryable-test-utils';
 
 interface MockQueryArg {
   readonly arg: unknown;
@@ -375,6 +376,7 @@ describe('postgres prepared statements', () => {
       expect(envelope.category).toBe('DRIVER');
       expect(envelope.severity).toBe('error');
       expect(envelope.details).toEqual({ handle: snapshot() });
+      expect(loggedAsCause(envelope)).toContain("label: 'Read the cause");
 
       const cause = envelope.cause as SqlQueryError;
       expect(cause).toBeInstanceOf(SqlQueryError);

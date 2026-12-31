@@ -4,7 +4,12 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { PostgresDriverCreateOptions } from '../src/exports/runtime';
 import postgresRuntimeDriverDescriptor from '../src/exports/runtime';
-import { preparedStatementHandle, queryRows, recordsOf } from './sql-queryable-test-utils';
+import {
+  loggedAsCause,
+  preparedStatementHandle,
+  queryRows,
+  recordsOf,
+} from './sql-queryable-test-utils';
 
 const outcome = async (run: () => Promise<unknown>): Promise<unknown> => {
   try {
@@ -206,6 +211,16 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
           details: { results: 2 },
         });
         expect(await stored(driver)).toEqual([{ id: '1' }, { id: '2' }]);
+      });
+    });
+
+    it('give an error whose advice is printed in full when another error wraps it', async () => {
+      await onPool(async (driver) => {
+        const error: unknown = await all(driver, { sql }).catch((refused: unknown) => refused);
+
+        expect(loggedAsCause(error)).toContain(
+          "label: 'Check what the statements have stored before you send them again'",
+        );
       });
     });
 

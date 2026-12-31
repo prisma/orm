@@ -43,6 +43,7 @@
     "./hash-content": "./dist/hash-content.mjs",
     "./invariant-error": "./dist/invariant-error.mjs",
     "./json": "./dist/json.mjs",
+    "./printable-next-actions": "./dist/printable-next-actions.mjs",
     "./promise": "./dist/promise.mjs",
     "./redact-db-url": "./dist/redact-db-url.mjs",
     "./result": "./dist/result.mjs",

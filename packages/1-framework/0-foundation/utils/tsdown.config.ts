@@ -13,6 +13,7 @@ export default defineConfig({
     'src/exports/hash-content.ts',
     'src/exports/invariant-error.ts',
     'src/exports/json.ts',
+    'src/exports/printable-next-actions.ts',
     'src/exports/promise.ts',
     'src/exports/result.ts',
     'src/exports/redact-db-url.ts',

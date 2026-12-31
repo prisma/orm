@@ -122,7 +122,7 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 | The same codes: the version could not be read | "Prisma could not read this database's MySQL version…" | Check that the connection reaches the database Prisma expects, and that `SELECT VERSION()` returns its version over that connection (for SQLite, run `node -p process.versions.sqlite` with the Node that runs Prisma). |
 | `CONFIG.VERSION_MARKER_MISSING` | The default export was not produced by `definePrismaConfig` / `ormConfig` (a flat `defineConfig({...})`, a plain object, or a Prisma 7 config). | Rewrite to the envelope form in *Key Concepts* above. |
 | `CONTRACT.VALIDATION_FAILED` | Source loaded but the Contract IR failed structural validation. | Read `meta.errors` for the offending model/field, fix the source, re-emit. |
-| `CONFIG.MISSING_EXTENSION_PACKS` | The contract uses a namespaced constructor (e.g. `pgvector.Vector(...)`) but `extensions` in the config does not list a matching descriptor. `meta.missingExtensionPacks` names them. | Install the package, import its control descriptor (`import pgvector from '@prisma/orm-extension-pgvector/control'`), add it to `extensions: [...]` in `ormConfig({...})`. |
+| `CONFIG.MISSING_EXTENSION_PACKS` | The contract uses a namespaced constructor (e.g. `pgvector.Vector(...)`) but `extensions` in the config does not list a matching descriptor. `meta.missingExtensions` names them. | Install the package, import its control descriptor (`import pgvector from '@prisma/orm-extension-pgvector/control'`), add it to `extensions: [...]` in `ormConfig({...})`. |
 
 ## Workflow — Read the contract source of truth
 
@@ -380,7 +380,7 @@ A vector index (`hnsw` or `ivfflat`) names an operator class, which an index col
 
 Never write `@@index([embedding], type: "hnsw")`: it passes the build and the migration fails. The operator class picks the distance the index serves: `vector_cosine_ops`, `vector_l2_ops`, `vector_ip_ops`, `vector_l1_ops` (`hnsw` only). Use `name:`, not `map:`. Read the `Indexes` section of `node_modules/@prisma/orm-extension-pgvector/README.md` for options, half precision and adopting an existing index, and its `Prisma 7 projects` section for an `Unsupported("vector(...)")` column.
 
-If you reference `pgvector.*` without registering the descriptor in the config, emit fails with `CONFIG.MISSING_EXTENSION_PACKS` and `meta.missingExtensionPacks: ['pgvector']`. The envelope's `fix` text says *"Add the missing extension descriptors to `extensions` in prisma.config.ts"* — that field name matches `ormConfig`.
+If you reference `pgvector.*` without registering the descriptor in the config, emit fails with `CONFIG.MISSING_EXTENSION_PACKS` and `meta.missingExtensions: ['pgvector']`. Its next action says *"Add the missing extension descriptors to `extensions` in prisma.config.ts"* — that field name matches `ormConfig`.
 
 For canonical worked examples covering single and multi-extension setups, read `examples/prisma-8-demo/prisma.config.ts`, `examples/multi-extension-monorepo/app/prisma.config.ts` and `examples/prisma-8-postgis-demo/prisma.config.ts`.
 

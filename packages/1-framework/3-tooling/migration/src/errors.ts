@@ -36,6 +36,11 @@ function reemitHint(dir: string, fallback?: string): string {
   return fallback ? `${reemit}, ${fallback}` : `${reemit}.`;
 }
 
+/** The advice of a migration tools error. It needs `nextActions` or `fix`; `fix` is allowed only until every error has moved to `nextActions`. */
+type MigrationToolsAdvice =
+  | { readonly fix: string; readonly nextActions?: readonly NextAction[] }
+  | { readonly fix?: never; readonly nextActions: readonly NextAction[] };
+
 /**
  * Structured error for migration tooling operations.
  *
@@ -49,25 +54,22 @@ function reemitHint(dir: string, fallback?: string): string {
  * - code:     Stable machine-readable code (MIGRATION.SUBCODE)
  * - category: Always 'MIGRATION'
  * - why:      Explains the cause in plain language
- * - fix:      Actionable remediation step
+ * - fix, nextActions: What to do; at least one of the two
  * - meta:     Machine-readable structured data for agents
  */
 export class MigrationToolsError extends CliStructuredError {
   readonly category: 'MIGRATION';
   declare readonly code: `MIGRATION.${string}`;
   declare readonly why: string;
-  declare readonly fix: string;
 
   constructor(
     code: `MIGRATION.${string}`,
     summary: string,
     options: {
       readonly why: string;
-      readonly fix: string;
-      readonly nextActions?: readonly NextAction[];
       readonly meta?: Record<string, unknown>;
       readonly cause?: unknown;
-    },
+    } & MigrationToolsAdvice,
   ) {
     super(code, summary, options);
     this.category = 'MIGRATION';
@@ -603,22 +605,20 @@ function noInvariantPathWhy(path: NoInvariantPath): string {
  */
 export function errorNoInvariantPath(
   path: NoInvariantPath,
-  advice: {
-    readonly fix: string;
-    readonly nextActions?: readonly NextAction[];
+  advice: MigrationToolsAdvice & {
     /** An extension space, whose migrations come with the extension, so its caller writes the why. */
     readonly extension?: { readonly why: string };
   },
 ): MigrationToolsError {
+  const { extension, ...whatToDo } = advice;
   return new MigrationToolsError(
     'MIGRATION.NO_INVARIANT_PATH',
-    advice.extension === undefined
+    extension === undefined
       ? `No migration path to ${path.refName === undefined ? 'the target' : `\`${path.refName}\``} provides every data change it requires`
       : `The migrations of extension space "${path.spaceId}" have no path that provides every data change the extension requires`,
     {
-      why: advice.extension?.why ?? noInvariantPathWhy(path),
-      fix: advice.fix,
-      ...ifDefined('nextActions', advice.nextActions),
+      why: extension?.why ?? noInvariantPathWhy(path),
+      ...whatToDo,
       meta: {
         spaceId: path.spaceId,
         fromHash: path.fromHash,

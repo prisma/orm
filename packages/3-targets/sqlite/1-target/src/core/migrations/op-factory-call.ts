@@ -1620,6 +1620,7 @@ function unfilledFillOperation(slot: string, standsFor: Op): Promise<never> {
     new CliStructuredError(unfilled.code, unfilled.message, {
       ...ifDefined('why', unfilled.why),
       ...ifDefined('fix', unfilled.fix),
+      ...ifDefined('nextActions', unfilled.nextActions),
       meta: {
         slot,
         operation: {

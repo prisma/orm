@@ -53,6 +53,10 @@
       "types": "./dist/exports/index.d.mts",
       "import": "./dist/exports/index.mjs"
     },
+    "./next-action-text": {
+      "types": "./dist/exports/next-action-text.d.mts",
+      "import": "./dist/exports/next-action-text.mjs"
+    },
     "./package.json": "./package.json"
   },
   "engines": {

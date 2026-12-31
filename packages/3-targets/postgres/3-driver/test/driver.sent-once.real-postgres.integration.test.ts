@@ -5,7 +5,7 @@ import { inCi } from '@repo/test-utils/ci';
 import pg from 'pg';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBoundDriverFromBinding } from '../src/postgres-driver';
-import { timedOut } from './sql-queryable-test-utils';
+import { loggedAsCause, timedOut } from './sql-queryable-test-utils';
 
 const serverUrl =
   process.env['DATABASE_URL'] ?? 'postgres://postgres:postgres@localhost:5432/postgres';
@@ -447,6 +447,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
           ],
         });
         expect(error).not.toHaveProperty('fix');
+        expect(loggedAsCause(error)).toContain("label: 'If the statement writes or commits");
         expect(inserts).toBe(1);
         await insert(driver).catch(() => undefined);
         expect(inserts).toBe(2);

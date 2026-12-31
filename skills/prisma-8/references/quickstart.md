@@ -286,7 +286,7 @@ A reference table — not a script to recite at the user. Commands surface in th
 | Inspect the live database | `prisma db schema` | `references/debug.md` |
 | Confirm the DB matches the contract (drift check) | `prisma db verify` | `references/debug.md` |
 | Bring an existing DB into a Prisma 8 contract | `prisma contract infer --db "$DATABASE_URL"` | this skill (brownfield) |
-| Decode a structured error envelope | (read the `code` / `why` / `fix` fields) | `references/debug.md` |
+| Decode a structured error envelope | (read the `code` / `why` / `nextActions` fields) | `references/debug.md` |
 | Report a bug or request a feature | (file via the feedback skill) | `references/feedback.md` |
 
 ## Decision — PSL vs TypeScript authoring

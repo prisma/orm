@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import type {
   PreparedStatementHandle,
   SqlDriver,
@@ -128,3 +129,8 @@ export const timedOut = {
     },
   ],
 };
+
+/** What a log shows of an error that another error wraps. */
+export function loggedAsCause(error: unknown): string {
+  return inspect(new Error('outer', { cause: error }));
+}

@@ -1,4 +1,9 @@
-import type { NextAction } from '@internal/utils/structured-error';
+import { ifDefined } from '@internal/utils/defined';
+import {
+  type NextAction,
+  type StructuredErrorOptions,
+  structuredError,
+} from '@internal/utils/structured-error';
 
 export interface DriverRuntimeError extends Error {
   readonly code:
@@ -22,24 +27,16 @@ export function driverError(
   code: DriverRuntimeError['code'],
   message: string,
   details?: Record<string, unknown>,
+  advice?: Pick<StructuredErrorOptions, 'why' | 'fix' | 'nextActions'>,
 ): DriverRuntimeError {
-  const error = new Error(message);
-  Object.defineProperty(error, 'name', {
-    value: 'RuntimeError',
-    configurable: true,
+  const error = Object.assign(structuredError(code, message, advice), {
+    code,
+    category: 'DRIVER' as const,
+    severity: 'error' as const,
+    ...ifDefined('details', details),
   });
-  return details === undefined
-    ? Object.assign(error, {
-        code,
-        category: 'DRIVER' as const,
-        severity: 'error' as const,
-      })
-    : Object.assign(error, {
-        code,
-        category: 'DRIVER' as const,
-        severity: 'error' as const,
-        details,
-      });
+  Object.defineProperty(error, 'name', { value: 'RuntimeError', configurable: true });
+  return error;
 }
 
 /** Refuses work on a connection that was lost or given up. */
@@ -48,7 +45,7 @@ export function notConnectedError(
   why: string,
   nextActions: readonly NextAction[],
 ): DriverRuntimeError {
-  return Object.assign(driverError('DRIVER.NOT_CONNECTED', message), { why, nextActions });
+  return driverError('DRIVER.NOT_CONNECTED', message, undefined, { why, nextActions });
 }
 
 export const CHECK_WHAT_THE_STATEMENT_STORED: NextAction = {
@@ -77,18 +74,16 @@ export const CREATE_A_NEW_CLIENT: NextAction = {
 /** Gives the error of pg for a `query_timeout` that passed a code, its cause and the next steps. It stays the same object with the same message, because applications may recognize it by these. */
 export function describeQueryTimeout(error: Error): Error {
   if (error.message !== 'Query read timeout' || 'code' in error) return error;
-  return Object.assign(error, {
-    code: 'DRIVER.QUERY_TIMEOUT' as const,
-    category: 'DRIVER' as const,
-    severity: 'error' as const,
+  const described = driverError('DRIVER.QUERY_TIMEOUT', error.message, undefined, {
     why: 'The query_timeout of the pg client passed before the statement was done. That does not stop a statement on the server, which may still store what it writes.',
     nextActions: [
       CHECK_WHAT_THE_STATEMENT_STORED,
       {
-        kind: 'user-choice' as const,
+        kind: 'user-choice',
         label:
           "Set a longer query_timeout, or limit the statement on the server with PostgreSQL's statement_timeout.",
       },
     ],
   });
+  return Object.assign(error, described);
 }

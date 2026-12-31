@@ -4293,7 +4293,7 @@
 ./errors/control: function errorContractValidationFailed(reason: string, options?: { readonly where?: { readonly path?: string; readonly line?: number; }; readonly cause?: unknown; readonly meta?: Record<string, unknown> | undefined; readonly artifact?: 'contract' | 'snapshot'; readonly rewrittenBy?: { readonly snapshotDirectory: string; readonly command: string; readonly effect: string; }; }): CliStructuredError
 ./errors/control: function errorDatabaseConnectionRequired(options?: { readonly why?: string; readonly commandName?: string; readonly retryCommand?: string; readonly missingFlags?: readonly string[]; }): CliStructuredError
 ./errors/control: function errorDriverRequired(options?: { readonly why?: string; }): CliStructuredError
-./errors/control: function errorFileNotFound(filePath: string, options?: { readonly why?: string; readonly fix?: string; readonly docsUrl?: string; readonly cause?: unknown; }): CliStructuredError
+./errors/control: function errorFileNotFound(filePath: string, options?: { readonly why?: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; readonly docsUrl?: string; readonly cause?: unknown; }): CliStructuredError
 ./errors/control: function errorInvalidOutputFormat(value: string): CliStructuredError
 ./errors/control: function errorMigrationCliConfigNotFound(options: { readonly migrationDir: string; readonly checked: readonly CheckedMigrationConfig[]; }): CliStructuredError
 ./errors/control: function errorMigrationCliInvalidConfigArg(options?: { readonly nextToken?: string; }): CliStructuredError
@@ -4303,7 +4303,7 @@
 ./errors/control: function errorPrismaContractSpaceBehind(options: { readonly why: string; readonly meta: { readonly spaceId: string; }; }): CliStructuredError
 ./errors/control: function errorQueryRunnerFactoryRequired(options?: { readonly why?: string; }): CliStructuredError
 ./errors/control: function errorTargetMigrationNotSupported(options?: { readonly why?: string; }): CliStructuredError
-./errors/control: function errorUnexpected(message: string, options?: { readonly why?: string; readonly fix?: string; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
+./errors/control: function errorUnexpected(message: string, options?: { readonly why?: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
 ./errors/control: interface CheckedMigrationConfig
 ./errors/control: interface CheckedMigrationConfig, readonly optional property loadFailure?: string
 ./errors/control: interface CheckedMigrationConfig, readonly optional property migrationsDir?: string
@@ -4328,12 +4328,12 @@
 ./errors/control: interface CliErrorEnvelope, readonly required property severity: 'error' | 'info' | 'warn'
 ./errors/control: interface CliErrorEnvelope, readonly required property summary: string
 ./errors/execution: function errorDatabasePoliciesCorrupt(options: { readonly why: string; readonly databaseConfigLocation: string; }): CliStructuredError
-./errors/execution: function errorDatabasePoliciesReadFailed(options: { readonly why: string; readonly databaseConfigLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
-./errors/execution: function errorLedgerReadFailed(options: { readonly why: string; readonly space: string | undefined; readonly ledgerLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
-./errors/execution: function errorRuntime(code: `${string}.${string}`, summary: string, options?: { readonly why?: string; readonly fix?: string; readonly diagnostics?: readonly Diagnostic[]; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
+./errors/execution: function errorDatabasePoliciesReadFailed(options: { readonly why: string; readonly databaseConfigLocation: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; readonly cause?: unknown; }): CliStructuredError
+./errors/execution: function errorLedgerReadFailed(options: { readonly why: string; readonly space: string | undefined; readonly ledgerLocation: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; readonly cause?: unknown; }): CliStructuredError
+./errors/execution: function errorRuntime(code: `${string}.${string}`, summary: string, options?: { readonly why?: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; readonly diagnostics?: readonly Diagnostic[]; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
 ./errors/execution: function errorSignatureMismatch(options?: { readonly why?: string; readonly expected?: string; readonly actual?: string; }): CliStructuredError
 ./errors/execution: function errorSignatureMissing(options?: { readonly why?: string; }): CliStructuredError
-./errors/execution: function errorSignatureReadFailed(options: { readonly why: string; readonly space: string; readonly signatureLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
+./errors/execution: function errorSignatureReadFailed(options: { readonly why: string; readonly space: string; readonly signatureLocation: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; readonly cause?: unknown; }): CliStructuredError
 ./errors/execution: function errorSignatureRowCorrupt(options: { readonly why: string; readonly space: string; readonly signatureLocation: string; readonly cause?: unknown; }): CliStructuredError
 ./errors/execution: function errorTargetMismatch(expected: string, actual: string, options?: { readonly why?: string; }): CliStructuredError
 ./errors/execution: function parseSignatureRowSafely<T>(row: unknown, parse: (value: unknown) => T, context: { readonly space: string; readonly signatureLocation: string; }): T
@@ -4372,11 +4372,11 @@
 ./errors: function errorDataTransformContractMismatch(options: { readonly dataTransformName: string; readonly expected: string; readonly actual: string; }): CliStructuredError
 ./errors: function errorDatabaseConnectionRequired(options?: { readonly why?: string; readonly commandName?: string; readonly retryCommand?: string; readonly missingFlags?: readonly string[]; }): CliStructuredError
 ./errors: function errorDatabasePoliciesCorrupt(options: { readonly why: string; readonly databaseConfigLocation: string; }): CliStructuredError
-./errors: function errorDatabasePoliciesReadFailed(options: { readonly why: string; readonly databaseConfigLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
+./errors: function errorDatabasePoliciesReadFailed(options: { readonly why: string; readonly databaseConfigLocation: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorDriverRequired(options?: { readonly why?: string; }): CliStructuredError
-./errors: function errorFileNotFound(filePath: string, options?: { readonly why?: string; readonly fix?: string; readonly docsUrl?: string; readonly cause?: unknown; }): CliStructuredError
+./errors: function errorFileNotFound(filePath: string, options?: { readonly why?: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; readonly docsUrl?: string; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorInvalidOutputFormat(value: string): CliStructuredError
-./errors: function errorLedgerReadFailed(options: { readonly why: string; readonly space: string | undefined; readonly ledgerLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
+./errors: function errorLedgerReadFailed(options: { readonly why: string; readonly space: string | undefined; readonly ledgerLocation: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorMigrationCliConfigNotFound(options: { readonly migrationDir: string; readonly checked: readonly CheckedMigrationConfig[]; }): CliStructuredError
 ./errors: function errorMigrationCliInvalidConfigArg(options?: { readonly nextToken?: string; }): CliStructuredError
 ./errors: function errorMigrationCliUnknownFlag(options: { readonly flag: string; readonly knownFlags: readonly string[]; }): CliStructuredError
@@ -4389,14 +4389,14 @@
 ./errors: function errorOutputFormatMutex(): CliStructuredError
 ./errors: function errorPrismaContractSpaceBehind(options: { readonly why: string; readonly meta: { readonly spaceId: string; }; }): CliStructuredError
 ./errors: function errorQueryRunnerFactoryRequired(options?: { readonly why?: string; }): CliStructuredError
-./errors: function errorRuntime(code: `${string}.${string}`, summary: string, options?: { readonly why?: string; readonly fix?: string; readonly diagnostics?: readonly Diagnostic[]; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
+./errors: function errorRuntime(code: `${string}.${string}`, summary: string, options?: { readonly why?: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; readonly diagnostics?: readonly Diagnostic[]; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorSignatureMismatch(options?: { readonly why?: string; readonly expected?: string; readonly actual?: string; }): CliStructuredError
 ./errors: function errorSignatureMissing(options?: { readonly why?: string; }): CliStructuredError
-./errors: function errorSignatureReadFailed(options: { readonly why: string; readonly space: string; readonly signatureLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
+./errors: function errorSignatureReadFailed(options: { readonly why: string; readonly space: string; readonly signatureLocation: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorSignatureRowCorrupt(options: { readonly why: string; readonly space: string; readonly signatureLocation: string; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorTargetMigrationNotSupported(options?: { readonly why?: string; }): CliStructuredError
 ./errors: function errorTargetMismatch(expected: string, actual: string, options?: { readonly why?: string; }): CliStructuredError
-./errors: function errorUnexpected(message: string, options?: { readonly why?: string; readonly fix?: string; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
+./errors: function errorUnexpected(message: string, options?: { readonly why?: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorUnfilledPlaceholder(slot: string): CliStructuredError
 ./errors: function parseSignatureRowSafely<T>(row: unknown, parse: (value: unknown) => T, context: { readonly space: string; readonly signatureLocation: string; }): T
 ./errors: function placeholder(slot: string): never

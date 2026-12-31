@@ -3,8 +3,10 @@ import { isInvariantError } from '@internal/utils/invariant-error';
 import {
   type Diagnostic,
   isStructuredError,
+  type NextAction,
   type StructuredError,
 } from '@internal/utils/structured-error';
+import { adviceOr } from './advice-or';
 import { CliStructuredError } from './control';
 
 // ============================================================================
@@ -120,6 +122,8 @@ export function errorDatabasePoliciesReadFailed(options: {
   readonly databaseConfigLocation: string;
   /** What to change, when the caller knows why the read failed; otherwise the generic advice. */
   readonly fix?: string;
+  /** What to change, as typed steps. Like `fix`, it replaces the generic advice; a caller can give either or both. */
+  readonly nextActions?: readonly NextAction[];
   readonly cause?: unknown;
 }): CliStructuredError {
   return new CliStructuredError(
@@ -127,9 +131,10 @@ export function errorDatabasePoliciesReadFailed(options: {
     "Could not read the database's policies",
     {
       why: options.why,
-      fix:
-        options.fix ??
+      ...adviceOr(
+        options,
         `Could not read the database's policies from ${options.databaseConfigLocation}. Verify read permissions, connectivity, and locks, then retry.`,
+      ),
       meta: { databaseConfigLocation: options.databaseConfigLocation },
       ...ifDefined('cause', options.cause),
     },
@@ -145,6 +150,8 @@ export function errorSignatureReadFailed(options: {
   readonly signatureLocation: string;
   /** What to change, when the caller knows why the read failed; otherwise the generic advice. */
   readonly fix?: string;
+  /** What to change, as typed steps. Like `fix`, it replaces the generic advice; a caller can give either or both. */
+  readonly nextActions?: readonly NextAction[];
   readonly cause?: unknown;
 }): CliStructuredError {
   return new CliStructuredError(
@@ -152,9 +159,10 @@ export function errorSignatureReadFailed(options: {
     'Could not read the contract signature',
     {
       why: options.why,
-      fix:
-        options.fix ??
+      ...adviceOr(
+        options,
         `Could not read the contract signature at ${options.signatureLocation} for space "${options.space}". Verify read permissions, connectivity, and locks, then retry.`,
+      ),
       meta: { spaceId: options.space },
       ...ifDefined('cause', options.cause),
     },
@@ -170,6 +178,8 @@ export function errorLedgerReadFailed(options: {
   readonly ledgerLocation: string;
   /** What to change, when the caller knows why the read failed; otherwise the generic advice. */
   readonly fix?: string;
+  /** What to change, as typed steps. Like `fix`, it replaces the generic advice; a caller can give either or both. */
+  readonly nextActions?: readonly NextAction[];
   readonly cause?: unknown;
 }): CliStructuredError {
   const where =
@@ -181,9 +191,10 @@ export function errorLedgerReadFailed(options: {
     'Could not read the ledger of applied migrations',
     {
       why: options.why,
-      fix:
-        options.fix ??
+      ...adviceOr(
+        options,
         `Could not read the ledger at ${where}. Verify read permissions, connectivity, and locks, then retry.`,
+      ),
       meta: { ...ifDefined('spaceId', options.space) },
       ...ifDefined('cause', options.cause),
     },
@@ -272,6 +283,7 @@ export function errorRuntime(
   options?: {
     readonly why?: string;
     readonly fix?: string;
+    readonly nextActions?: readonly NextAction[];
     readonly diagnostics?: readonly Diagnostic[];
     readonly meta?: Record<string, unknown>;
     readonly cause?: unknown;
@@ -280,6 +292,7 @@ export function errorRuntime(
   return new CliStructuredError(code, summary, {
     ...ifDefined('why', options?.why),
     ...ifDefined('fix', options?.fix),
+    ...ifDefined('nextActions', options?.nextActions),
     ...ifDefined('diagnostics', options?.diagnostics),
     ...ifDefined('meta', options?.meta),
     ...ifDefined('cause', options?.cause),

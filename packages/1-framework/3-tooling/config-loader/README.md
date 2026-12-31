@@ -17,6 +17,8 @@ performs the emitter-derived artifact-collision check (`getEmittedArtifactPaths`
 
 The package also exports the pieces `loadConfig` is built from: `loadConfigFiles` evaluates the config chain and returns each file's sections as written, `evaluateConfigModule` returns one config file's raw default export, and `buildLoadedConfig` validates an `orm` section built in memory, resolving its paths against a given directory as if a `prisma.config.ts` there had written it.
 
+The entry `next-action-text` is no part of loading a config. It holds `nextActionTexts`, which gives the text of each next action of an error for the run of a `migration.ts` and for the editor. It stands here because the CLI and the language server both depend on this package and are published with it.
+
 ## Usage
 
 ```ts

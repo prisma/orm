@@ -1426,21 +1426,19 @@ type PgAnswer = Pick<PgQueryResult, 'fields' | 'rows'>;
 function multipleStatementsError(results: number): DriverRuntimeError {
   const advice =
     'Send one statement with each raw query, inside db.transaction() when they belong together.';
-  return Object.assign(
-    driverError(
-      'DRIVER.MULTIPLE_STATEMENTS',
-      `The SQL text of this query holds several statements. PostgreSQL has run them and answered with ${results} results, but a query can return the rows of only one.`,
-      { results },
-    ),
+  return driverError(
+    'DRIVER.MULTIPLE_STATEMENTS',
+    `The SQL text of this query holds several statements. PostgreSQL has run them and answered with ${results} results, but a query can return the rows of only one.`,
+    { results },
     {
       why: 'A query returns the rows of one statement, and its text holds several.',
       fix: `${advice} What the statements wrote is stored, unless the transaction they ran in is rolled back, so check that before you send them again.`,
       nextActions: [
         {
-          kind: 'user-choice' as const,
+          kind: 'user-choice',
           label: 'Check what the statements have stored before you send them again',
         },
-        { kind: 'edit-file' as const, label: advice },
+        { kind: 'edit-file', label: advice },
       ],
     },
   );
@@ -1557,17 +1555,16 @@ function rethrowStatementError(client: PoolClient | Client): (error: unknown) =>
 }
 
 function cursorNotReturnedError(): DriverRuntimeError {
-  return Object.assign(
-    driverError(
-      'DRIVER.CURSOR_NOT_RETURNED',
-      'The pg client was given a cursor, and its query() returned neither the cursor nor a result. The statement may have run.',
-    ),
+  return driverError(
+    'DRIVER.CURSOR_NOT_RETURNED',
+    'The pg client was given a cursor, and its query() returned neither the cursor nor a result. The statement may have run.',
+    undefined,
     {
       why: 'Something that wraps the query() method of the pg client, such as a tracing library, does not return what pg returned.',
       nextActions: [
         CHECK_WHAT_THE_STATEMENT_STORED,
         {
-          kind: 'edit-file' as const,
+          kind: 'edit-file',
           label:
             "Let the wrapper return what pg's query() returned, or create the Prisma client without the cursor option.",
         },
@@ -1583,13 +1580,14 @@ function transactionRolledBackError(cause: StatementFailure | undefined): Driver
     driverError(
       'DRIVER.TRANSACTION_ROLLED_BACK',
       `PostgreSQL rolled back the transaction instead of committing it, because an earlier statement in it failed. Nothing the transaction wrote was saved. ${fix}`,
+      undefined,
+      {
+        why: 'An earlier statement in the transaction failed, and PostgreSQL then stores nothing of the transaction.',
+        fix,
+        nextActions: [{ kind: 'user-choice', label: fix }],
+      },
     ),
-    {
-      why: 'An earlier statement in the transaction failed, and PostgreSQL then stores nothing of the transaction.',
-      fix,
-      nextActions: [{ kind: 'user-choice' as const, label: fix }],
-      ...ifDefined('cause', cause),
-    },
+    ifDefined('cause', cause),
   );
 }
 
@@ -1603,17 +1601,17 @@ function prepareFailedError(retryError: unknown, handle: string): DriverRuntimeE
       'DRIVER.PREPARE_FAILED',
       `Prepared statement failed again after re-preparing with a fresh handle: ${cause.message}`,
       { handle },
+      {
+        why: 'The server refused the prepared statement with a code that usually means that it is out of date (SQLSTATE 26000 or 0A000). The driver prepared it again, and the second attempt failed, too.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Read the cause, which is the error of the second attempt.',
+          },
+          CHECK_WHAT_THE_STATEMENT_STORED,
+        ],
+      },
     ),
-    {
-      why: 'The server refused the prepared statement with a code that usually means that it is out of date (SQLSTATE 26000 or 0A000). The driver prepared it again, and the second attempt failed, too.',
-      nextActions: [
-        {
-          kind: 'user-choice' as const,
-          label: 'Read the cause, which is the error of the second attempt.',
-        },
-        CHECK_WHAT_THE_STATEMENT_STORED,
-      ],
-      cause,
-    },
+    { cause },
   );
 }

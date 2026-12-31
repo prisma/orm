@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { docsUrlFor } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
@@ -6,6 +7,7 @@ import {
   buildPathNotFoundFailure,
 } from '../src/control-api/operations/migrate';
 import {
+  ActionableCliError,
   errorContractNotInGraph,
   errorDriverRequired,
   errorPathUnreachable,
@@ -24,6 +26,20 @@ import { buildGraph, entry } from './utils/graph-helpers';
 import { reference } from './utils/plan-origins';
 
 const DEFAULT = { kind: 'default' } as const;
+
+describe('ActionableCliError', () => {
+  it('prints its next actions in full, by itself and in the log of an error that wraps it', () => {
+    const nextActions = [
+      { kind: 'run-command', label: 'Sign the database', command: '{bin} db sign' },
+    ] as const;
+    const error = new ActionableCliError('CLI.EXAMPLE', 'It failed', { nextActions });
+
+    expect(error.nextActions).toStrictEqual(nextActions);
+    for (const logged of [error, new Error('outer', { cause: error })]) {
+      expect(inspect(logged)).toContain("command: 'prisma db sign'");
+    }
+  });
+});
 
 describe('CliStructuredError.toEnvelope()', () => {
   it('converts driver required error to envelope with CONFIG.DRIVER_REQUIRED', () => {

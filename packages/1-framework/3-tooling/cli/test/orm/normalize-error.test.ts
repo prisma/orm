@@ -1,9 +1,55 @@
 import { CliStructuredError } from '@internal/errors/control';
 import { structuredError } from '@internal/utils/structured-error';
 import { CliStructuredError as EngineStructuredError } from '@prisma/cli-engine/protocol';
-import { describe, expect, it } from 'vitest';
+import stripAnsi from 'strip-ansi';
+import { afterEach, describe, expect, it } from 'vitest';
 import { normalizeError, toEngineDiagnostic } from '../../src/orm/normalize-error';
 import { errorSpaceNotFound } from '../../src/utils/cli-errors';
+import { removeOfflineProjects } from './fixtures/offline-project';
+import {
+  driverConfig,
+  fakeDatabase,
+  harness,
+  projectWithOneMigration,
+} from './fixtures/status-database';
+
+describe('a command that fails with an error that has several next actions', () => {
+  const run = async (args: readonly string[]) => {
+    const project = await projectWithOneMigration();
+    const database = fakeDatabase({
+      readSignaturesError: structuredError('CONTRACT.EXAMPLE', 'It failed', {
+        nextActions: [
+          { kind: 'run-command', label: 'Sign the database', command: '{bin} db sign' },
+          { kind: 'open-url', label: 'Read the guide', url: 'https://example.com/guide' },
+          { kind: 'user-choice', label: 'Or restore the file, then run `{bin} db verify`' },
+        ],
+      }),
+    });
+    return harness(driverConfig(project, database)).run(['migration', 'status', ...args], {
+      cwd: project.dir,
+    });
+  };
+
+  afterEach(removeOfflineProjects);
+
+  it('shows every label, command and URL', async () => {
+    expect(stripAnsi((await run([])).stderr)).toContain(
+      '→ Sign the database: prisma-test db sign\n→ Read the guide: https://example.com/guide\n→ Or restore the file, then run `prisma-test db verify`\n',
+    );
+  });
+
+  it('gives them in --json', async () => {
+    expect((await run(['--json'])).envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CONTRACT.EXAMPLE' },
+      nextActions: [
+        { kind: 'run-command', label: 'Sign the database', command: 'prisma-test db sign' },
+        { kind: 'open-url', label: 'Read the guide', url: 'https://example.com/guide' },
+        { kind: 'user-choice', label: 'Or restore the file, then run `prisma-test db verify`' },
+      ],
+    });
+  });
+});
 
 describe('normalizeError', () => {
   describe('a prisma/prisma error carrying fix prose', () => {
