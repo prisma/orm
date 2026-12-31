@@ -35,6 +35,11 @@ def approved(p):
     return any(r["state"] == "APPROVED" and r["author"]["login"] in APPROVERS for r in p["latestReviews"]["nodes"])
 
 
+def read_as_a_whole(p):
+    """Whether a new reader's answer on the last commit exists; see "Before a pull request goes to Will" in for-agents.md."""
+    return (ROOT / f"wip/drive/mongodb-ga/judge/{p['number']}-{p['headRefOid'][:10]}.md").is_file()
+
+
 def checks(p):
     rollup = p["commits"]["nodes"][0]["commit"]["statusCheckRollup"]
     return rollup["state"] if rollup else "NONE"
@@ -83,13 +88,13 @@ def pull_requests(project, prs, asked, halted):
         if p["state"] == "CLOSED":
             continue
         name = ("Merged" if p["state"] == "MERGED" else "Halted" if n in halted and not approved(p) else "In work" if p["isDraft"] else "Approved" if approved(p)
-                else "Waits for you" if asked.get(n) == p["headRefOid"][:10] else "In work")
+                else "Waits for you" if n in asked and read_as_a_whole(p) else "In work")
         groups[name].append(link(p))
     return "<br>".join(f"{name}: {', '.join(ls)}" for name, ls in groups.items() if ls)
 
 
 def progress(plan, items, prs):
-    asked = {i["n"]: i.get("read") for i in items["pull_requests"] if i.get("asked")}
+    asked = {i["n"] for i in items["pull_requests"] if i.get("asked")}
     halted = {i["n"] for i in items["pull_requests"] if i.get("halted")}
     rows, sections, sums = [], [], [0] * 6
     for number, stream in enumerate(plan["streams"], 1):
@@ -133,10 +138,10 @@ def page(items, plan, prs):
             halted.append([link(p), what, linked(item["next"], prs)])
         elif approved(p):
             going.append([link(p), what, "Back in work" if p["isDraft"] else linked(item.get("next", ""), prs) or after or "Merging"])
-        elif item.get("asked") and not p["isDraft"] and item.get("read") == p["headRefOid"][:10]:
+        elif item.get("asked") and not p["isDraft"] and read_as_a_whole(p):
             needs.append([str(len(needs) + 1), link(p), what, linked(item["weigh"], prs), condition(p), after])
         elif item.get("asked"):
-            work.append([link(p), what, "Back in work. Please skip it for now" if p["isDraft"] else "Changed since it was last checked as a whole. Please skip it for now"])
+            work.append([link(p), what, "Back in work. Please skip it for now" if p["isDraft"] else "Not yet read as a whole on its last commit. Please skip it for now"])
         else:
             ahead.append([link(p), what, linked(item.get("next", ""), prs)])
     count, others = len(needs), len(items["other"])

@@ -171,18 +171,11 @@ If you notice that you pass things on without judging them, start a separate rev
 
 ### Before a pull request goes to Will
 
-Go through this on the last commit, each time, also when only wording has changed. Then write that commit into `read` of its entry in `items.json`. The status page lists a pull request for approval only while `read` is its last commit, so a push takes it off the list until you have been through this again.
-
-1. **Say its central point in one or two sentences,** from the title and "At a glance" alone. If you can't, it goes back. The form is that of the skill `write-pr-description`, and its `scripts/cold-read.sh <number> prisma/orm` has a stranger do the same.
-2. **Hold the list of changed files against the slice's spec.** Each part follows from it, or the page gives a reason why it is here. If the central point isn't in the spec, the spec is wrong or too wide. What doesn't follow leaves. Look at how the pull request has grown since its spec: parts that came in with review findings are the usual ones.
-3. **Everything it depends on is in `main`,** or the page can be judged without it. If a reviewer's objection is answered with "another pull request settles this", the border between the two is probably wrong.
-4. **Instructions that change data by hand have been followed on a real database,** with the least lucky choice that the text allows. Reading them isn't enough.
-5. **The reviews are through on this commit:** CI, CodeRabbit with no open thread, and Steward, which has passed it or left only what an owner decides. CodeRabbit reviews again when a draft is marked ready, so wait for that. If you disagree with Steward, `weigh` says why.
-6. **No correction is still to come.** If one is, it is a draft.
+1. **Somebody new has read the whole on its last commit.** You know the work too well: on 25 December the coordinator saw two extras in prisma/orm#31646 and let them pass. Give a reader who knows nothing of your chat (`fresh-reader.sh` in `/Users/Shared/claude-shared`) the slice's spec as it was reviewed, the whole diff and the published page. Ask what the central point is, what in the diff doesn't follow from the spec, and what in the spec doesn't follow from that point. Save the answer as `wip/drive/mongodb-ga/judge/<number>-<first ten characters of the commit>.md`. The status page lists a pull request for approval only if that file exists for its last commit, so a push takes it off the list.
+2. **It can be judged without another open pull request.** If an objection is answered with "another one settles this", the border between the two is probably wrong.
+3. **Nothing is still to come:** CI, CodeRabbit without an open thread, and Steward, which has passed it or left only what an owner decides. CodeRabbit reviews again when a draft is marked ready, so wait for that. If you disagree with Steward, `weigh` says why. If a correction is still planned, it is a draft.
 
 Then set its tickets to "In Review" in Linear, which means exactly "waits for Will", and back to "In Progress" when it becomes a draft again. Ask once, and again only if something has changed for him.
-
-**When findings keep coming,** stop after the second round and go back to points 1 and 2. A finding outside the central point becomes a ticket, not a commit, unless the pull request itself causes the fault or makes it worse. Many findings about warnings and advice mean that the cause behind them isn't fixed.
 
 ## The page of what needs Will
 
@@ -196,7 +189,7 @@ Will asked on 2026-12-25 for one place that shows what needs his attention and s
 
 Every message that asks him for an approval links to it: he had to ask where the list is although it existed.
 
-GitHub can't tell what Will should weigh, so `items.json` is yours to keep. When a pull request is ready for him, set `asked`, `weigh` and `read`, the commit on which you went through "Before a pull request goes to Will". Until then, `next` says what it waits for. Remove an entry from `other` when he has dealt with it. Commit the file; the page takes it from the working tree.
+GitHub can't tell what Will should weigh, so `items.json` is yours to keep. When a pull request is ready for him, set `asked` and `weigh`. Until then, `next` says what it waits for. Remove an entry from `other` when he has dealt with it. Commit the file; the page takes it from the working tree.
 
 ## What Will hears, and when
 
@@ -210,4 +203,4 @@ Something is ready for approval, a question needs Will, or Will asks. No progres
 - **Tests queued on the machine instead of in CI.** The brief sent every build and test through one lock with plain `flock`. After four hours most first slices had code and none had a pull request, with 32 commands waiting for the lock. Will had to ask why. Look at what your sessions are waiting for, not only at what they send you.
 - **Will asked about the machine.** When the disk ran low, the coordinator asked him whether to delete unused container images. Upkeep of the machine has an owner, the Primer bot, who already had the report. He has no more context for such a question than you do, and it takes his attention from the work.
 - **A new process invented.** The first proposal had its own definition of GA, when the one for PostgreSQL existed and worked.
-- **Pull requests that grew by review findings until nobody could judge them.** By 31 December prisma/orm#31646, #31648 and #31626 had two to four parts that didn't follow from their purpose, and descriptions of 3000 words. Each round of review had checked the new sentences, and none the whole; the coordinator's scope check came once, before the growth. The rule on reading the page as a stranger existed, but nothing showed that it had been skipped, and Will was asked several times for an approval that he couldn't give. Our brief also told authors to open with what he has to accept, which buried what the change is. So the check is now tied to the commit, and the brief says that findings outside the purpose become tickets.
+- **Pull requests that grew by review findings until nobody could judge them.** By 31 December prisma/orm#31646, #31648 and #31626 had two to four parts that didn't follow from their purpose, and descriptions of 3000 words. Each round of review had checked the new sentences, and none the whole; the coordinator's scope check came once, before the growth. The rule on reading the page as a stranger existed, but nothing showed that it had been skipped, and Will was asked several times for an approval that he couldn't give. Our brief also told authors to open with what he has to accept, which buried what the change is. Primer's evaluation of 31 December found the cause: of each finding we asked whether it was right and serious, and never whether it belonged to the pull request. `drive` asks that now, and somebody new reads the whole before Will is asked.
