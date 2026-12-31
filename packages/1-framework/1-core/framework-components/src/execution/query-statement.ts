@@ -55,7 +55,7 @@ export interface QueryStatementBody<
   closed?(): void;
 }
 
-/** What {@link queryStatement} reads. */
+/** The rows of one statement, which starts on the first read. {@link queryStatement} makes a result of them. */
 class StatementRows<
   TExec extends ExecutionPlan,
   TMutator extends ParamRefMutator,
@@ -107,19 +107,27 @@ class StatementRows<
   }
 
   readonly #step = (steps: StatementSteps<Row>): RowResult<Row> | Promise<RowResult<Row>> => {
-    let step: RowResult<Row> | Promise<RowResult<Row>>;
+    let result: RowResult<Row>;
     try {
-      step = steps.next();
+      const step = steps.next();
+      if (isRowPromise(step)) return Promise.resolve(step).then(this.#endIfDone, this.#fail);
+      result = step;
     } catch (error) {
-      return this.#endAndThrow(error, 'failed');
+      return this.#fail(error);
     }
-    return isRowPromise(step)
-      ? Promise.resolve(step).then(this.#endIfDone, this.#fail)
-      : this.#endIfDone(step);
+    return this.#endIfDone(result);
   };
 
-  readonly #endIfDone = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> =>
-    result.done === true ? this.#end('succeeded').then(() => noMoreRows) : result;
+  readonly #endIfDone = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> => {
+    let done: boolean;
+    try {
+      done = result.done === true;
+    } catch (error) {
+      // The steps of a runtime that somebody wrote may give something that isn't a result.
+      return this.#fail(error);
+    }
+    return done ? this.#end('succeeded').then(() => noMoreRows) : result;
+  };
 
   readonly #fail = (error: unknown): Promise<never> => this.#endAndThrow(error, 'failed');
 

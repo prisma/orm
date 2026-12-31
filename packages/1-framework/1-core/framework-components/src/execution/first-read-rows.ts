@@ -69,7 +69,7 @@ function isOpened(given: unknown): given is Opened {
   return typeof given === 'object' && given !== null && 'rows' in given;
 }
 
-/** The same test as `isThenable`, which also runs for each row. V8 makes that one slower for all rows once it has seen more than four shapes of objects, and what layers return here adds some. */
+/** A copy of `isThenable` on purpose. `isThenable` runs for each row, and V8 slows it down for all rows once it has seen more than four shapes of objects. Calling it here would add shapes. */
 function isPromise(given: unknown): given is PromiseLike<unknown> {
   return (
     typeof given === 'object' &&
@@ -79,10 +79,47 @@ function isPromise(given: unknown): given is PromiseLike<unknown> {
   );
 }
 
+function kindOf(value: unknown): string {
+  if (value === undefined || value === null) return String(value);
+  if (isPromise(value)) return 'a promise';
+  return typeof value === 'object' ? 'an object without rows' : `a ${typeof value}`;
+}
+
+function notRowsError(given: unknown, fromPromise: boolean): Error {
+  if (!fromPromise) {
+    return invalidRowsError(
+      `returned ${kindOf(given)} instead of rows`,
+      'Return an AsyncIterableResult or an array, or an object with rows.',
+    );
+  }
+  return Array.isArray(given)
+    ? invalidRowsError(
+        'returned a promise of an array',
+        'If it returns the result of a query, leave out async, because the promise reads all rows first. If it loads an array, let the promise give { rows: array, close: undefined }.',
+      )
+    : invalidRowsError(
+        `returned a promise of ${kindOf(given)} instead of rows`,
+        'Let the promise give an object, { rows, close }, with close: undefined when there is nothing to close.',
+      );
+}
+
+function unreadableRowsError(rows: unknown, given: unknown): Error {
+  const problem =
+    typeof rows === 'function'
+      ? `gave an object whose rows function returned ${kindOf(given)}`
+      : `gave an object whose rows are ${kindOf(rows)}`;
+  return invalidRowsError(
+    problem,
+    isPromise(given)
+      ? 'Await what you need before you return the object, and let rows be a function that returns an AsyncIterableResult or an array, without async.'
+      : 'Let rows be a function that returns an AsyncIterableResult or an array.',
+  );
+}
+
 /** Calls a function on the first read, reads the rows that it gives, and closes what it opened. */
 export class FirstReadRows<Row> extends RowsReader<Row> {
   readonly #readerOf: ReaderOf;
-  /** Until the first read, or until the caller stops before it. */
+  /** Set until the first read. Also cleared when the caller stops before reading. */
   #getRows: (() => unknown) | undefined;
   #rows: RowsReader<Row> | undefined;
   #close: ((end: RowsEnd) => Promise<void>) | undefined;
@@ -125,7 +162,7 @@ export class FirstReadRows<Row> extends RowsReader<Row> {
       try {
         this.#assertCanRead();
       } catch (error) {
-        return this.#stopAfter(error);
+        return this.#stopAndThrow(error);
       }
     }
     return this.#nextOf(this.#rows);
@@ -196,17 +233,7 @@ export class FirstReadRows<Row> extends RowsReader<Row> {
 
   /** Keeps what `opened` says about closing and refusing, and then gets its rows, so that `close` runs when that fails. */
   #accept(opened: unknown, fromPromise: boolean): RowsReader<Row> {
-    if (!isOpened(opened)) {
-      throw fromPromise && Array.isArray(opened)
-        ? invalidRowsError(
-            'returned a promise of an array',
-            'Let the promise give an object, { rows, close: undefined }.',
-          )
-        : invalidRowsError(
-            'gave no rows',
-            'Return an AsyncIterableResult or an array, or an object with rows.',
-          );
-    }
+    if (!isOpened(opened)) throw notRowsError(opened, fromPromise);
     if (fromPromise && !('close' in opened)) {
       throw invalidRowsError(
         'returned a promise of an object without close',
@@ -223,33 +250,38 @@ export class FirstReadRows<Row> extends RowsReader<Row> {
       this.#assertCanRead = checkOpened;
       checkOpened();
     }
-    const rows = this.#readerOf<Row>(
-      typeof opened.rows === 'function' ? opened.rows() : opened.rows,
-    );
+    const given = typeof opened.rows === 'function' ? opened.rows() : opened.rows;
+    const rows = this.#readerOf<Row>(given);
     if (rows === undefined) {
-      throw invalidRowsError(
-        'gave an object whose rows cannot be read',
-        'Let rows be a function that returns an AsyncIterableResult or an array.',
-      );
+      // Nobody waits for this promise any more, and an unhandled rejection would end the process.
+      if (given instanceof Promise) given.catch(() => {});
+      throw unreadableRowsError(opened.rows, given);
     }
     return rows;
   }
 
   #nextOf(rows: RowsReader<Row>): RowResult<Row> | Promise<RowResult<Row>> {
-    let row: RowResult<Row> | Promise<RowResult<Row>>;
+    let row: RowResult<Row>;
     try {
-      row = rows.next();
+      const next = rows.next();
+      if (isRowPromise(next)) return Promise.resolve(next).then(this.#checkOrEnd, this.#fail);
+      row = next;
     } catch (error) {
       return this.#fail(error);
     }
-    return isRowPromise(row)
-      ? Promise.resolve(row).then(this.#checkOrEnd, this.#fail)
-      : this.#checkOrEnd(row);
+    return this.#checkOrEnd(row);
   }
 
   // Checks again, because reading may have become forbidden while the row was on its way.
   readonly #checkOrEnd = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> => {
-    if (result.done === true) {
+    let done: boolean;
+    try {
+      done = result.done === true;
+    } catch (error) {
+      // An iterator that somebody wrote may give something that isn't a result.
+      return this.#fail(error);
+    }
+    if (done) {
       if (this.#close !== undefined) {
         return this.#end({ outcome: 'succeeded' }).then(() => noMoreRows);
       }
@@ -260,7 +292,7 @@ export class FirstReadRows<Row> extends RowsReader<Row> {
       try {
         this.#assertCanRead();
       } catch (error) {
-        return this.#stopAfter(error);
+        return this.#stopAndThrow(error);
       }
     }
     return result;
@@ -307,7 +339,7 @@ export class FirstReadRows<Row> extends RowsReader<Row> {
   }
 
   /** Ends the rows as when a loop stops, and rejects with `error`, also when ending them fails. */
-  async #stopAfter(error: unknown): Promise<never> {
+  async #stopAndThrow(error: unknown): Promise<never> {
     try {
       await this.stop();
     } catch {

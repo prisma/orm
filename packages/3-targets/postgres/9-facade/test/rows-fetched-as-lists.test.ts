@@ -217,9 +217,9 @@ describe('four reads at once, one of which fails', () => {
 });
 
 describe('rows that are awaited', () => {
-  /** What a result reads its rows with. The framework doesn't export these classes. */
+  /** The prototype of the reader that a result holds, to spy on its `next()`. These classes aren't exported. */
   const readerOf = (result: AsyncIterableResult<unknown>): { next(): unknown } =>
-    Object.getPrototypeOf(Reflect.get(result, 'rows'));
+    Object.getPrototypeOf(Reflect.get(result, 'generator'));
   const statementRows = vi.spyOn(
     readerOf(
       queryStatement({

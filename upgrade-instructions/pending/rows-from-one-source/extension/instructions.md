@@ -72,5 +72,6 @@ return new AsyncIterableResult(async () => {
 - When you only pass on the rows of another result, return it: `new AsyncIterableResult(() => runtime.query(plan))`.
 - When you have to wait for each row, for example to decrypt it, keep the generator: `AsyncIterableResult.fromGenerator(rows())`.
 - A class that extends `AsyncIterableResult` calls `super(() => AsyncIterableResult.fromGenerator(generator))`, or goes on passing the generator.
+- A class that changes rows in an iterator of its own, for example to mask a value, changes them only for loops and for layers around it. As before, `await`, `toArray()` and `first()` give the rows unchanged. Override `toArray()`, too, or change the rows with `mapRows`.
 
-`close` gets how the reading ended, which a `finally` can't tell: `(end) => end.outcome === 'failed' ? session.destroy(end.error) : session.release()`. Releases before this one take only a generator.
+`close` gets how the reading ended, which a `finally` can't tell: `(end) => end.outcome === 'succeeded' || end.outcome === 'stopped' ? session.release() : session.destroy()`. Write it this way round, because a later release may add an outcome, and after one that you don't know, a connection must not be reused. Releases before this one take only a generator.

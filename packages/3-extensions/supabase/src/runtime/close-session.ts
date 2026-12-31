@@ -16,7 +16,9 @@ export function closeSession(
     default: {
       const later: FutureCase = end.outcome;
       return session.destroy(
-        new Error(`The reading of the rows ended with an unknown outcome, "${later}".`),
+        new Error(
+          `The connection was closed and not reused, because the reading of a query's rows ended with an outcome that this version of the Supabase extension does not know: "${later}".`,
+        ),
       );
     }
   }
