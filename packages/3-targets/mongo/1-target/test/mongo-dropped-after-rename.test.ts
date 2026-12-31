@@ -388,7 +388,7 @@ describe('dropOfRenamedCollection', () => {
         `${may}, and only once the writes are stopped: rename b to an unused name. Don't run db update while somebody still needs the renamed collection, because it drops that one`,
         `${may}, and only once the writes are stopped and b has an unused name: undo the rename in mongosh with db.getCollection("a").renameCollection("b")`,
         `${may}, and only once the rename is undone and the writes are still stopped: run the command again`,
-        `${may}, and only once that run has finished: copy the documents that you need from the collection that was b into a, before the application writes again. First make the changes in them that this migration made to documents, because no run makes them again`,
+        `${may}, and only once that run has finished: copy the documents that you need from the collection that was b into a, or the name that a later migration of that run gave it, before the application writes again. First make the changes in them that this migration and the later ones of that run made to documents, because no run makes them again`,
       ]);
     });
 
@@ -400,7 +400,7 @@ describe('dropOfRenamedCollection', () => {
       });
 
       expect(stepsOf(stop).at(-1)).toMatch(
-        /copy the documents that you need from the collection that was c into b, before the application writes again\. First make the changes in them that this migration made to documents, /,
+        /copy the documents that you need from the collection that was c into b, or the name that a later migration of that run gave it, before the application writes again\. First make the changes in them that this migration and the later ones of that run made to documents, /,
       );
     });
   });

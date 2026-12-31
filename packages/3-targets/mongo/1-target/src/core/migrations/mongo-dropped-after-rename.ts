@@ -562,7 +562,7 @@ function sameMigrationSteps(
       ? []
       : [
           choice(
-            `${mayUndo}, and only once that run has finished: copy the documents that you need from the collection that was ${madeByWrite} into ${takesFreedName}, before the application writes again. First make the changes in them that this migration made to documents, because no run makes them again`,
+            `${mayUndo}, and only once that run has finished: copy the documents that you need from the collection that was ${madeByWrite} into ${takesFreedName}, or the name that a later migration of that run gave it, before the application writes again. First make the changes in them that this migration and the later ones of that run made to documents, because no run makes them again`,
           ),
         ]),
   ];
