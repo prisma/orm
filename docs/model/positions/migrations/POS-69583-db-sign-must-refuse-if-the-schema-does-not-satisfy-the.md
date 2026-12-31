@@ -14,5 +14,6 @@ Every target, for each contract space by itself: a space that fails is not signe
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
+* [The commands for migrations](../../../design/subjects/migrations/commands.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

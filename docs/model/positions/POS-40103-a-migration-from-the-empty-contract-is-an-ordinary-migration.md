@@ -10,3 +10,4 @@ Every migration that is called a baseline
 # Presented in
 
 * [Migrations](../../design/subjects/migrations.md)
+* [The commands for migrations](../../design/subjects/migrations/commands.md)

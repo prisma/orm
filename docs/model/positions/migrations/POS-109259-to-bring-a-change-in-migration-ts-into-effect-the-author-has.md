@@ -11,4 +11,5 @@ Every migration on every target, also after a placeholder was replaced. The auth
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [The commands for migrations](../../../design/subjects/migrations/commands.md)
 * [The files of a migration](../../../design/subjects/migrations/migration-files.md)

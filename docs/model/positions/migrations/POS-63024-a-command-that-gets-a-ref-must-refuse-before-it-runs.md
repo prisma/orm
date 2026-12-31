@@ -11,6 +11,7 @@ x-follows-from: [POS-96283]
 # Presented in
 
 * [Glossary](../../../design/glossary.md)
+* [The commands for migrations](../../../design/subjects/migrations/commands.md)
 * [The change policy and the data protection policy](../../../design/subjects/migrations/policies.md)
 * [Checking a migration before the deploy](../../../design/subjects/migrations/previewing.md)
 * [Refs](../../../design/subjects/migrations/refs.md)

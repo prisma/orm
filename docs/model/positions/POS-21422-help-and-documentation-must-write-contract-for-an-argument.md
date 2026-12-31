@@ -6,3 +6,7 @@ description: "Help and documentation must write `<contract>` for an argument tha
 # Scope
 
 Every command that takes a contract or a migration
+
+# Presented in
+
+* [The commands for migrations](../../design/subjects/migrations/commands.md)

@@ -10,3 +10,4 @@ description: "A check for drift or for faults in the migration files must be a c
 # Presented in
 
 * [Changing a database](../../design/subjects/migrations/changing-a-database.md)
+* [The commands for migrations](../../design/subjects/migrations/commands.md)

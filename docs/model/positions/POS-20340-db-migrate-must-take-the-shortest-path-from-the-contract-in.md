@@ -12,5 +12,6 @@ Every contract space, on every target. If the target requires data invariants, i
 
 * [Migrations](../../design/subjects/migrations.md)
 * [Changing a database](../../design/subjects/migrations/changing-a-database.md)
+* [The commands for migrations](../../design/subjects/migrations/commands.md)
 * [Refs](../../design/subjects/migrations/refs.md)
 * [Running a migration](../../design/subjects/migrations/running.md)

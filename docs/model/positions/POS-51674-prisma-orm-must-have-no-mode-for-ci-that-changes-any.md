@@ -6,3 +6,7 @@ description: "Prisma ORM must have no mode for CI that changes any database othe
 # Scope
 
 Every command and every target
+
+# Presented in
+
+* [The commands for migrations](../../design/subjects/migrations/commands.md)

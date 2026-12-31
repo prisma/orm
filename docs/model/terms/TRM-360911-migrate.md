@@ -8,3 +8,4 @@ x-aliases: ["apply"]
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [The commands for migrations](../../design/subjects/migrations/commands.md)

@@ -10,4 +10,5 @@ Every contract space, on every target. An invariant records that a migration ran
 
 # Presented in
 
+* [The commands for migrations](../../design/subjects/migrations/commands.md)
 * [Verifying and signing a database](../../design/subjects/migrations/verifying.md)

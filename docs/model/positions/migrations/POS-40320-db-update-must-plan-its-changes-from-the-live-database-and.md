@@ -12,5 +12,6 @@ The application's contract space, on every target. The contract space of an exte
 * [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
+* [The commands for migrations](../../../design/subjects/migrations/commands.md)
 * [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)
 * [Refs](../../../design/subjects/migrations/refs.md)

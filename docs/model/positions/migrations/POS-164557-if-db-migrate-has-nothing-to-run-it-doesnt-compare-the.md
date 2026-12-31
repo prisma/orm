@@ -9,4 +9,5 @@ Every target. A run that carries out migrations compares the schema at its end (
 
 # Presented in
 
+* [The commands for migrations](../../../design/subjects/migrations/commands.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

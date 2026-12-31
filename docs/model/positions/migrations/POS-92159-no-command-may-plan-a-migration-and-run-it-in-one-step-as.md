@@ -11,3 +11,4 @@ Every command of Prisma 8. `migration plan` and `migration new` write a migratio
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [The commands for migrations](../../../design/subjects/migrations/commands.md)

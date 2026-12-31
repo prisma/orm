@@ -6,3 +6,7 @@ description: "A command that was removed, or one of Prisma 7, must name the comm
 # Scope
 
 Every command of the subject Migrations. If nothing takes its place, as for `db seed` and `db execute`, the error says so and names the documentation
+
+# Presented in
+
+* [The commands for migrations](../../design/subjects/migrations/commands.md)

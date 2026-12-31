@@ -10,5 +10,6 @@ The application's contract space, on every target, also in a dry run. The contra
 # Presented in
 
 * [Migrations](../../design/subjects/migrations.md)
+* [The commands for migrations](../../design/subjects/migrations/commands.md)
 * [Contract spaces](../../design/subjects/migrations/contract-spaces.md)
 * [Running a migration](../../design/subjects/migrations/running.md)

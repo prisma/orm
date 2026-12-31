@@ -12,4 +12,5 @@ Every target. This need decides, now or later, and not what the database is call
 
 * [Migrations](../../../design/subjects/migrations.md)
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
+* [The commands for migrations](../../../design/subjects/migrations/commands.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

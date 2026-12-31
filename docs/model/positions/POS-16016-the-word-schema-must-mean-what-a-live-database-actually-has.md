@@ -10,3 +10,4 @@ Commands, messages and documentation. "The schema that a contract describes" is 
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [The commands for migrations](../../design/subjects/migrations/commands.md)

@@ -14,6 +14,7 @@ x-follows-from: [POS-19603]
 * [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
+* [The commands for migrations](../../../design/subjects/migrations/commands.md)
 * [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)
 * [The change policy and the data protection policy](../../../design/subjects/migrations/policies.md)
 * [Refs](../../../design/subjects/migrations/refs.md)

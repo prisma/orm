@@ -6,3 +6,7 @@ description: "The commands and their messages are written for software agents fi
 # Scope
 
 Every command of the subject Migrations
+
+# Presented in
+
+* [The commands for migrations](../../design/subjects/migrations/commands.md)
