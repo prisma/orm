@@ -23,23 +23,26 @@ export interface DbInitFailureContext {
   readonly familyInfersContract: boolean;
   /** Whether the database has a signature of the application. `db init` sets up or adopts a database, and a signed one is past that. */
   readonly applicationSigned: boolean;
+  /** Whether the project has migrations or a `db` ref. In a project with neither, the first `db sign` has to move the ref (POS-94614). */
+  readonly hasMigrationsOrDbRef: boolean;
 }
-
-const DRY_RUN = '--dry-run';
 
 /** Where the printed `contract infer` writes. Without `--output` it would aim at the contract source. A name that ends in `.prisma` would be read by a contract source that is a pattern of such files. */
 const INFERRED_CONTRACT_FILE = 'database-contract.psl';
 
 function rerunDbInit(invocation: CliInvocation): string {
-  return cliCommand(invocation, 'db init', invocation.rerunArgs ?? []);
+  return cliCommand(invocation, 'db init', [
+    ...(invocation.rerunArgs ?? []),
+    ...(invocation.dryRun === true ? ['--dry-run'] : []),
+  ]);
 }
 
-/** `db sign` moves the `db` ref also with `--db` and in CI, where `db init` moves none. An adopted database needs that, and another one beside the development database must not have it (POS-94614). */
-function signStep(invocation: CliInvocation): NextAction {
+/** `db sign` moves the `db` ref also with `--db` and in CI, where `db init` moves none. A database beside the development database must not move it (POS-94614). */
+function signStep({ invocation, hasMigrationsOrDbRef }: DbInitFailureContext): NextAction {
   const refFlags = invocation.rerunArgs ?? [];
   const refNote =
-    refFlags.length === 0
-      ? '. Add --no-advance-ref if the project already has migrations and this is not your development database'
+    refFlags.length === 0 && hasMigrationsOrDbRef
+      ? '. If this is not your development database, add --no-advance-ref, so that the next migration plan still starts at the contract of that one'
       : '';
   return runCommandAction(
     `If the emitted contract only describes what the database already has, sign the database, which records the contract there and changes nothing in the schema or the data. If this finds a difference, change the contract source again, and not the database${refNote}`,
@@ -50,9 +53,10 @@ function signStep(invocation: CliInvocation): NextAction {
 /** The steps when the contract and the database conflict: `db init` keeps what the database has, so the contract gives way (POS-81675). After a dry run no step writes. */
 function matchDatabaseAdvice(
   changeContract: readonly NextAction[],
-  { invocation, familyInfersContract }: DbInitFailureContext,
+  context: DbInitFailureContext,
 ): RunnerAdvice {
-  const dryRun = invocation.rerunArgs?.includes(DRY_RUN) === true;
+  const { invocation, familyInfersContract } = context;
+  const dryRun = invocation.dryRun === true;
   return [
     ...changeContract,
     ...(familyInfersContract
@@ -67,7 +71,7 @@ function matchDatabaseAdvice(
       'Once the contract source is changed, emit the contract',
       cliCommand(invocation, 'contract emit'),
     ),
-    ...(dryRun ? [] : [signStep(invocation)]),
+    ...(dryRun ? [] : [signStep(context)]),
     runCommandAction(
       dryRun
         ? 'Once the changed contract is emitted, look again at what `db init` would do'

@@ -103,7 +103,7 @@ export async function executeDbInit<TFamilyId extends string, TTargetId extends 
     targetId: options.targetId,
     extensions: options.extensions ?? [],
     policy: { allowedOperationClasses: ['additive'] },
-    invocation: options.invocation,
+    invocation: { ...options.invocation, dryRun: options.mode === 'plan' },
     action: 'dbInit',
     ...ifDefined('verifySnapshotContent', options.verifySnapshotContent),
     ...ifDefined('prismaContractSpaceApplied', options.prismaContractSpaceApplied),

@@ -59,6 +59,7 @@ describe('runnerFailureError', () => {
           invocation: { cwd: '/work/app', configPath: undefined, dbGiven: false },
           familyInfersContract: false,
           applicationSigned: false,
+          hasMigrationsOrDbRef: false,
         },
       );
 

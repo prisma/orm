@@ -16,6 +16,14 @@ import type { CliInvocation } from '../../utils/printed-command';
 import type { StatementText } from '../statements/statement-text';
 import type { MigrationPlanArguments } from './plan-arguments';
 
+/** What the advice of `db init` on the `db` ref depends on. */
+export function hasMigrationsOrDbRef({
+  packages,
+  refs,
+}: Pick<ContractSpaceAggregate['app'], 'packages' | 'refs'>): boolean {
+  return packages.length > 0 || refs['db'] !== undefined;
+}
+
 /** The error `db init` or `db update` reports when the aggregate planner fails. */
 export function mapPlannerError(
   error: PlannerError,
@@ -40,6 +48,7 @@ export function mapPlannerError(
           invocation: context.invocation,
           familyInfersContract: context.familyInfersContract,
           applicationSigned: context.signatureRows.has(context.aggregate.app.spaceId),
+          hasMigrationsOrDbRef: hasMigrationsOrDbRef(context.aggregate.app),
           targetId: context.targetId,
         })
       : planningRefusedError(error.conflicts, {

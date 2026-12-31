@@ -91,5 +91,6 @@ export function dbInitError(input: AdviceInput, invocation: CliInvocation) {
     invocation,
     familyInfersContract: false,
     applicationSigned: false,
+    hasMigrationsOrDbRef: false,
   });
 }

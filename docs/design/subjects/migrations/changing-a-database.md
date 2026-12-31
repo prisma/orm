@@ -67,11 +67,11 @@ Say a database has a table `user` whose column `age` is `text`, and the contract
 
 **It then says to change the contract, and never the database.**[^POS-81675] People run `db init` to set up a new database, or to bring an existing one under Prisma. So we take them to have decided that Prisma leaves alone what is there. `db update` would convert the column, and a warning before it doesn't make that the right advice. Somebody can still want the database to change, but that is a decision of its own, and `db init` doesn't suggest it.
 
-[^POS-81675]: **POS-81675.** If the contract conflicts with what the database has, `db init` must never advise a change to the database. *Applies to:* Every run of `db init` on a database without a signature of the application, on every target.
+[^POS-81675]: **POS-81675.** If the contract conflicts with what the database has, `db init` must never advise a change to the database. *Applies to:* Every run of `db init` on a database without a signature of the application, on every target. The product still breaks it in these cases, which are faults: two texts on PostgreSQL, on an extension in the schema of Prisma's own tables and on the name of a new sequence (TML-4677); on MongoDB, a unique index that meets duplicates (TML-4681), and a collection or view that already has the name of a declared collection (TML-4681, TML-4694); on SQLite, rows that break a foreign key (TML-4712).
 
 Here, the contract source declares `age` as text, by hand or with the help of `contract infer`, and `contract emit` follows. If the contract then only describes what the database has, `db sign` finishes, and changes no table. If it also declares something new, `db init` creates that. The conflict can also be in the rows. They have no value for a new required field: then the field is made optional. Or a new unique constraint meets duplicates: then it is left out.
 
-**A database that the application has signed is past `db init`,** so the only advice there is `db verify`. When the contract of an extension conflicts, the advice is another version of the extension, because its contract isn't the user's to change.
+**A database that the application has signed is past `db init`,** so the only advice there is `db verify`. The contract of an extension isn't the user's to change. So if that is what conflicts, the advice is another version of the extension, whether the database is signed or not.
 
 The product still breaks the rule or stops short of it in these places:
 

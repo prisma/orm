@@ -174,7 +174,9 @@ withTempDir(({ createTempDir }) => {
       'gives only db verify once the application has signed the database',
       async () => {
         const { ctx, contractPath } = setup();
-        await emit(ctx, contractPath, userWith('@@unique([email])'));
+        await emit(ctx, contractPath, userWith());
+        expectSuccess(await runDbInit(ctx), 'db init signs the database');
+        await emit(ctx, contractPath, userWith().replace('email String', 'email Int'));
 
         const refused = await runDbInit(ctx, ['--json']);
 
@@ -222,6 +224,10 @@ withTempDir(({ createTempDir }) => {
           ],
         });
         expectNoAdviceToChangeTheDatabase(failed);
+        expect(
+          JSON.stringify(engineError(failed)?.nextActions),
+          'the first db sign moves the db ref',
+        ).not.toContain('--no-advance-ref');
         writeFileSync(contractPath, userWith());
         expectSuccess(await runContractEmit(ctx), 'contract emit without the constraint');
         expectSuccess(await runDbSign(ctx), 'db sign');
@@ -229,6 +235,15 @@ withTempDir(({ createTempDir }) => {
           { id: 1, email: 'a' },
           { id: 2, email: 'a' },
         ]);
+
+        await sql(db.connectionString, "DELETE FROM prisma.signatures WHERE space = 'app'");
+        writeFileSync(contractPath, userWith().replace('email String', 'email Int'));
+        expectSuccess(await runContractEmit(ctx), 'contract emit with another type');
+        const besideTheRef = await runDbInit(ctx, ['--json']);
+        expect(
+          JSON.stringify(engineError(besideTheRef)?.nextActions),
+          'without a migration, but with a db ref',
+        ).toContain('If this is not your development database, add --no-advance-ref');
       },
       timeouts.spinUpPpgDev,
     );

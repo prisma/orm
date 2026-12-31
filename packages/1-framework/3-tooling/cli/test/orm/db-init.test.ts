@@ -28,6 +28,7 @@ const PLAN_CONTEXT = {
   invocation: { cwd: '/work', configPath: undefined, dbGiven: false },
   familyInfersContract: false,
   applicationSigned: false,
+  hasMigrationsOrDbRef: false,
   targetId: 'postgres',
 };
 

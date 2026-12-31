@@ -244,7 +244,7 @@ export function createDbInitCommand(
           migrationsDir,
           invocation: {
             ...cliInvocation(ctx, args.flags.db),
-            rerunArgs: args.flags.dryRun ? [...refFlags, '--dry-run'] : refFlags,
+            rerunArgs: refFlags,
           },
           onPlannerWarnings: run.onPlannerWarnings(ctx.config.target.targetId),
           onPrismaContractSpaceApplied: prismaContractSpaceAppliedReporter(ctx.report, run),

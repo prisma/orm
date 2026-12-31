@@ -123,7 +123,7 @@ import {
   migrationPlanForDatabase,
   type PlanEnd,
 } from './plan-arguments';
-import { mapPlannerError } from './planner-error';
+import { hasMigrationsOrDbRef, mapPlannerError } from './planner-error';
 import {
   buildPerSpaceBreakdown,
   collectOrdered,
@@ -683,6 +683,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
             invocation: options.invocation,
             familyInfersContract: hasPslContractInfer(familyInstance),
             applicationSigned: signatureRows.has(aggregate.app.spaceId),
+            hasMigrationsOrDbRef: hasMigrationsOrDbRef(aggregate.app),
           })
         : dbUpdateRunnerFailureError(applied.failure, facts, {
             migrationPlan,

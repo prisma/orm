@@ -32,6 +32,7 @@ const CONTEXT: DbInitFailureContext = {
   invocation: { cwd: '/work', configPath: undefined, dbGiven: false },
   familyInfersContract: true,
   applicationSigned: false,
+  hasMigrationsOrDbRef: false,
 };
 const planningFailed = (
   conflicts: readonly MigrationPlannerConflict[],
@@ -94,7 +95,7 @@ describe('a db init whose contract conflicts with a database that the applicatio
       {
         kind: 'run-command',
         label:
-          'If the emitted contract only describes what the database already has, sign the database, which records the contract there and changes nothing in the schema or the data. If this finds a difference, change the contract source again, and not the database. Add --no-advance-ref if the project already has migrations and this is not your development database',
+          'If the emitted contract only describes what the database already has, sign the database, which records the contract there and changes nothing in the schema or the data. If this finds a difference, change the contract source again, and not the database',
         command: '{bin} db sign',
       },
       {
@@ -139,6 +140,16 @@ describe('a db init whose contract conflicts with a database that the applicatio
     ]);
   });
 
+  it('says when to keep the `db` ref, in a project that has one or has migrations', () => {
+    const labels = labelsOf(planningFailed([refusedWidening], { hasMigrationsOrDbRef: true }));
+
+    expect(labels).toContainEqual(
+      expect.stringContaining(
+        '. If this is not your development database, add --no-advance-ref, so that the next migration plan still starts at the contract of that one',
+      ),
+    );
+  });
+
   it('repeats --db, --config and the ref flags of the run', () => {
     const invocation = {
       cwd: '/work',
@@ -146,7 +157,7 @@ describe('a db init whose contract conflicts with a database that the applicatio
       dbGiven: true,
       rerunArgs: ['--no-advance-ref'],
     };
-    const error = planningFailed([refusedWidening], { invocation });
+    const error = planningFailed([refusedWidening], { invocation, hasMigrationsOrDbRef: true });
 
     expect(commandsOf(error)).toEqual([
       'edit-file',
@@ -155,11 +166,11 @@ describe('a db init whose contract conflicts with a database that the applicatio
       '{bin} db sign --no-advance-ref --config app/prisma.config.ts --db <url>',
       '{bin} db init --no-advance-ref --config app/prisma.config.ts --db <url>',
     ]);
-    expect(error.fix).not.toContain('Add --no-advance-ref');
+    expect(error.fix).not.toContain('add --no-advance-ref');
   });
 
   it('after a dry run, gives no step that writes', () => {
-    const invocation = { ...CONTEXT.invocation, rerunArgs: ['--dry-run'] };
+    const invocation = { ...CONTEXT.invocation, dryRun: true };
 
     expect(commandsOf(planningFailed([refusedWidening], { invocation }))).toEqual([
       'edit-file',

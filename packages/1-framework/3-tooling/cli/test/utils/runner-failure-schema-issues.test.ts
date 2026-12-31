@@ -98,6 +98,7 @@ function dbInitError(failure: MigrationRunnerFailure) {
     invocation,
     familyInfersContract: false,
     applicationSigned: false,
+    hasMigrationsOrDbRef: false,
   });
 }
 

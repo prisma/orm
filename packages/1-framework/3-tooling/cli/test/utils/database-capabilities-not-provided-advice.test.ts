@@ -42,6 +42,7 @@ describe('a runner that refuses a database that does not provide what the contra
             invocation: PROJECT,
             familyInfersContract: false,
             applicationSigned: false,
+            hasMigrationsOrDbRef: false,
           },
         ),
       ),

@@ -27,7 +27,7 @@ export interface CliInvocation {
   readonly rerunArgs?: readonly string[];
   /** The run's statements, as flags, which another command that plans the same change repeats. */
   readonly statementArgs?: readonly string[];
-  /** Whether the run was a dry run, which the `db update` operation sets from its mode; the re-run to the emitted contract keeps it. */
+  /** Whether the run was a dry run, which the `db init` and `db update` operations set from their mode; the re-run keeps it. */
   readonly dryRun?: boolean;
   /** The run's `--to` as the user wrote it: a ref, a contract hash, or a migration's directory or name. */
   readonly targetArgument?: string;
