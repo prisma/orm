@@ -60,7 +60,7 @@ Requirements 3, 4 and 6, and dropping drivers 7.0 to 7.5, break users if they co
 - **Atlas, sharded clusters, and services that imitate MongoDB.** The proof project tries the deployments we claim. One that reports a version below 7.0.3 will be refused. Others, such as FerretDB 2, report 7.0.3 or later and pass, which is not support. Slice 4 lists both groups.
 - **Bun's minimum version**, the other half of TML-4018. That half moves to its own ticket.
 - **The `mariadb` driver**, an exact ordinary dependency whose type we publish. It departs from ADR 219 already and belongs to the work on MariaDB.
-- Any change in `packages/1-framework` beyond the driver range that `prisma orm init` installs, which is an existing list.
+- Any change in `packages/1-framework` beyond the driver range that `prisma orm init` installs, which is an existing list, and the wording of the warning of `prisma orm init --probe-db`.
 
 ## Assumptions to test early
 
