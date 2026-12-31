@@ -76,6 +76,7 @@ import {
   isInspectionCheckSource,
   isMongoDmlOperation,
   ListCollectionsCommand,
+  ListIndexesCommand,
   MongoExistsExpr,
   RenameCollectionCommand,
 } from '@internal/mongo-query-ast/control';
@@ -86,6 +87,7 @@ import {
   RawDeleteManyCommand,
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
+import type { MongoSchemaIndex } from '@internal/mongo-schema-ir';
 import type { MongoCollation } from '@internal/mongo-value';
 import { mongoshText } from '@internal/mongo-value/bson-text';
 import { blindCast } from '@internal/utils/casts';
@@ -262,24 +264,43 @@ function withSentence(why: string | undefined, sentence: string): string {
   return `${/[.!?]$/.test(why) ? why : `${why}.`} ${sentence}`;
 }
 
-/** The same thrown error, with another message, why or advice. */
+/** The same thrown error, with another message, why, meta or advice. */
 function rewritten(
   error: StructuredError,
-  changes: Partial<Pick<StructuredError, 'message' | 'why'> & Advice>,
+  changes: Partial<Pick<StructuredError, 'message' | 'why' | 'meta'> & Advice>,
 ): StructuredError {
-  const { message, why, fix, nextActions } = { ...error, message: error.message, ...changes };
+  const { message, why, fix, nextActions, meta } = { ...error, message: error.message, ...changes };
   const advised = structuredError(error.code, message, {
     ...ifDefined('why', why),
     ...ifDefined('fix', fix),
     ...ifDefined('nextActions', nextActions),
     ...ifDefined('where', error.where),
     ...ifDefined('severity', error.severity),
-    ...ifDefined('meta', error.meta),
+    ...ifDefined('meta', meta),
     ...ifDefined('docsUrl', error.docsUrl),
     ...ifDefined('cause', error.cause),
   });
   if (error.stack !== undefined) advised.stack = error.stack;
   return advised;
+}
+
+/** An error of reading whether indexes are finished, with what holds of the database: without the permission for some collections only, the run can meet it after it changed the database. Any other error as it is. */
+function withStateOfDatabase(error: unknown, databaseUnchanged: boolean, before: Ran): unknown {
+  if (!isStructuredError(error) || error.code !== 'CONTRACT.INDEX_STATE_READ_FAILED') return error;
+  return rewritten(error, {
+    ...(databaseUnchanged
+      ? {}
+      : {
+          why: withSentence(
+            error.why,
+            rerunText(
+              'The operations that ran before stay applied, but the database is not signed with the new contract, so the next run starts where this one started',
+              before,
+            ),
+          ),
+        }),
+    meta: { ...error.meta, databaseUnchanged },
+  });
 }
 
 function isUnsupportedCheck(error: unknown): error is StructuredError {
@@ -330,7 +351,7 @@ function asSentence(text: string): string {
 }
 
 /** A command the server refused: it took no effect, unlike one whose reply was lost or that failed only to reach its write concern. */
-function refusedByServer(error: unknown): boolean {
+function refusedByServer(error: unknown): error is object {
   return (
     typeof error === 'object' && error !== null && Reflect.get(error, 'name') === 'MongoServerError'
   );
@@ -1533,6 +1554,8 @@ function fieldStoredAt(
 }
 
 const MONGO_DUPLICATE_KEY = 11000;
+const INDEX_OPTIONS_CONFLICT = 85;
+const INDEX_KEY_SPECS_CONFLICT = 86;
 const NAMESPACE_NOT_FOUND = 26;
 const NAMESPACE_EXISTS = 48;
 const QUERY_PLAN_KILLED = 175;
@@ -1578,6 +1601,83 @@ function isDuplicateKeyError(error: unknown): error is object {
   );
 }
 
+function indexNameOf(command: CreateIndexCommand): string {
+  return command.name ?? defaultMongoIndexName(command.keys);
+}
+
+/** The server's refusal of an index because it holds one with that name or those keys that it calls different. */
+function isIndexConflictError(error: object): boolean {
+  const code: unknown = Reflect.get(error, 'code');
+  return code === INDEX_OPTIONS_CONFLICT || code === INDEX_KEY_SPECS_CONFLICT;
+}
+
+/** The database MongoDB names in its refusal of a command that the user lacks the permission for. */
+function refusedDatabase(error: object): string {
+  const named = /not authorized on (\S+) to execute/.exec(
+    String(Reflect.get(error, 'message')),
+  )?.[1];
+  return named === undefined ? 'the database' : `database ${named}`;
+}
+
+/** The failure when `op` finds its index in the list, the index is unfinished, and MongoDB refuses the command that waits for it. `found` is the index as the schema has it. */
+function unfinishedIndexFailure(
+  op: MongoMigrationPlanOperation,
+  command: CreateIndexCommand,
+  refusal: object,
+  { missingOnShards }: MongoSchemaIndex,
+  before: Ran,
+): MongoMigrationRunnerResult {
+  const unauthorized = !isIndexConflictError(refusal);
+  const refused = unauthorized
+    ? `the database user lacks the permission createIndex on ${refusedDatabase(refusal)}, which the built-in role readWrite includes`
+    : 'MongoDB refuses that, because the index has other options than Prisma gives it, such as hidden';
+  const index = `Index ${indexNameOf(command)} on collection ${command.collection}`;
+  const shards =
+    missingOnShards &&
+    `${missingOnShards.length === 1 ? 'shard' : 'shards'} ${missingOnShards.join(', ')}`;
+  const { message, cause, once } =
+    shards === undefined
+      ? {
+          message: `${index} is not finished: MongoDB is still creating it, and can still remove it`,
+          cause:
+            'MongoDB removes it if a document does not fit, for example if two hold the same value of a unique index. Prisma waits for that by sending createIndexes again',
+          once: 'MongoDB has finished',
+        }
+      : {
+          message: `${index} is missing on ${shards}`,
+          cause: `In a sharded cluster, a collection is spread over several servers, the shards. MongoDB could not create the index on ${shards}, for example because two documents there hold the same value of a unique index. Prisma would create it there by sending createIndexes again`,
+          once: 'every shard has the index with the same options',
+        };
+  return runnerFailure('MIGRATION.EXECUTION_FAILED', message, {
+    why: [
+      `${cause}, but ${refused}.`,
+      rerunText(
+        `Once ${unauthorized ? 'the user has it, or ' : ''}${once}, run the command again`,
+        before,
+      ),
+      ...(shards === undefined && hasOtherSteps(op)
+        ? ['If MongoDB removes the index, the next run also repeats the other steps of this op.']
+        : []),
+    ].join(' '),
+    meta: {
+      operationId: op.id,
+      mongoCode: Reflect.get(refusal, 'code'),
+      index: indexNameOf(command),
+      collection: command.collection,
+      ...ifDefined('missingOnShards', missingOnShards),
+    },
+  });
+}
+
+/** Whether `op` does more than create indexes. */
+function hasOtherSteps(op: MongoMigrationPlanOperation): boolean {
+  return op.execute.some(({ command }) => !(command instanceof CreateIndexCommand));
+}
+
+function createsIndex(op: MongoMigrationPlanOperation): boolean {
+  return op.execute.some(({ command }) => command instanceof CreateIndexCommand);
+}
+
 function indexBuildFailure(
   op: MongoMigrationPlanOperation,
   command: CreateIndexCommand,
@@ -1587,7 +1687,7 @@ function indexBuildFailure(
 ): MongoMigrationRunnerResult {
   const reason = mongoErrorText(error);
   const duplicate = /dup key: (\{.*\})/.exec(reason)?.[1];
-  const index = command.name ?? defaultMongoIndexName(command.keys);
+  const index = indexNameOf(command);
   const lacking = nullKeyFields(error);
   const statements = backfill(lacking);
   const why = [
@@ -2245,6 +2345,11 @@ export class MongoMigrationRunner {
       copyCounts: undefined,
     };
     const advice = () => outCopyRerunText(progress);
+    const databaseUnchanged = () =>
+      options.databaseChangedBefore !== true &&
+      !changedDatabase &&
+      !progress.recordWriteUnresolved &&
+      !(progress.inFlight && progress.inFlightMayHaveWritten);
     const prismaContractSpace = isPrismaContractSpace(options.plan.spaceId ?? APP_SPACE_ID);
     const releaseCandidateAtStart = prismaContractSpace
       ? await this.releaseCandidateCollectionExists()
@@ -2260,12 +2365,16 @@ export class MongoMigrationRunner {
       );
     } catch (thrown) {
       if (isInvariantError(thrown)) throw thrown;
+      const caught = withStateOfDatabase(thrown, databaseUnchanged(), {
+        operations: operationsThatMayHaveRun(progress),
+        skips: runSkips(options.executionChecks),
+      });
       const text = advice();
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
-      if (stopped === undefined) throw thrown;
+      if (stopped === undefined) throw caught;
       const ofExtension = !prismaContractSpace && spaceOfPlan(options.plan) !== APP_SPACE_ID;
-      const error = namingOperation(thrown, stopped, ofExtension);
+      const error = namingOperation(caught, stopped, ofExtension);
       if (prismaContractSpace && !isStructuredError(error)) {
         const removedDuringRun =
           releaseCandidateAtStart === true &&
@@ -2289,15 +2398,7 @@ export class MongoMigrationRunner {
     }
     return result.ok
       ? ok({ ...result.value, changedDatabase })
-      : notOk(
-          withDatabaseUnchanged(
-            withAdvice(result.failure, advice()),
-            options.databaseChangedBefore !== true &&
-              !changedDatabase &&
-              !progress.recordWriteUnresolved &&
-              !(progress.inFlight && progress.inFlightMayHaveWritten),
-          ),
-        );
+      : notOk(withDatabaseUnchanged(withAdvice(result.failure, advice()), databaseUnchanged()));
   }
 
   /** Applies the plan, calling `wrote` after each command that changes the database, and recording in `progress` how far it got. */
@@ -2340,6 +2441,10 @@ export class MongoMigrationRunner {
 
     const filterEvaluator = new FilterEvaluator();
 
+    if (!isPrismaContractSpace(space) && operations.length > 0) {
+      await this.deps.assertIndexStateReadable?.();
+    }
+
     let operationsExecuted = 0;
 
     for (const [operationIndex, operation] of operations.entries()) {
@@ -2377,13 +2482,35 @@ export class MongoMigrationRunner {
           continue;
         }
 
-        if (skips) {
-          const allSatisfied = await this.allChecksSatisfied(
-            operation.postcheck,
-            inspectionExecutor,
-            filterEvaluator,
+        const repeatedValues = async (command: CreateIndexCommand, error: object) => {
+          const inPlace = await this.collectionInPlace(command.collection);
+          return indexBuildFailure(
+            operation,
+            command,
+            error,
+            (fields) =>
+              backfillStatements(
+                options.destinationContract,
+                command.collection,
+                fields,
+                new Map(),
+                inPlace.rewrite,
+              ).map(({ statement }) => `--backfill ${statement}`),
+            ran(operationIndex),
           );
-          if (allSatisfied) {
+        };
+
+        const isDone = () =>
+          this.allChecksSatisfied(operation.postcheck, inspectionExecutor, filterEvaluator);
+        if (skips && (await isDone())) {
+          const unfinished = await this.waitForIndexes(
+            operation,
+            progress,
+            ran(operationIndex),
+            repeatedValues,
+          );
+          if (unfinished !== undefined) return unfinished;
+          if (!createsIndex(operation) || (await isDone())) {
             progress.finished = operationIndex + 1;
             continue;
           }
@@ -2436,21 +2563,7 @@ export class MongoMigrationRunner {
             if (!(command instanceof CreateIndexCommand) || !isDuplicateKeyError(error)) {
               throw error;
             }
-            const inPlace = await this.collectionInPlace(command.collection);
-            return indexBuildFailure(
-              operation,
-              command,
-              error,
-              (fields) =>
-                backfillStatements(
-                  options.destinationContract,
-                  command.collection,
-                  fields,
-                  new Map(),
-                  inPlace.rewrite,
-                ).map(({ statement }) => `--backfill ${statement}`),
-              ran(operationIndex),
-            );
+            return await repeatedValues(command, error);
           }
           wrote();
         }
@@ -2570,6 +2683,56 @@ export class MongoMigrationRunner {
     }
 
     return ok({ operationsPlanned: operations.length, operationsExecuted });
+  }
+
+  /**
+   * Waits until MongoDB has finished each index that `operation` creates and that is in the list, by sending its `createIndex` again: for a finished index that changes nothing. It sends no other step, and none for an index that is not in the list, which the operation may have dropped again. MongoDB can refuse the command, without the permission or because it calls the listed index a different one, such as a hidden one: then the schema says whether the index is finished. The index on `_id` exists from the start. See ADR 188, "An index is in the list before it is finished".
+   */
+  private async waitForIndexes(
+    operation: MongoMigrationPlanOperation,
+    progress: ApplyProgress,
+    before: Ran,
+    repeatedValues: (
+      command: CreateIndexCommand,
+      error: object,
+    ) => Promise<MongoMigrationRunnerResult>,
+  ): Promise<MongoMigrationRunnerResult | undefined> {
+    for (const { command } of operation.execute) {
+      if (!(command instanceof CreateIndexCommand) || indexNameOf(command) === '_id_') continue;
+      const listed = await this.deps.inspectionExecutor.listIndexes(
+        new ListIndexesCommand(command.collection),
+      );
+      if (!listed.some(({ name }) => name === indexNameOf(command))) continue;
+      try {
+        await this.deps.executeDdl(command);
+      } catch (error) {
+        if (!refusedByServer(error)) {
+          progress.inFlightMayHaveWritten = true;
+          throw error;
+        }
+        if (isDuplicateKeyError(error)) {
+          const failure = await repeatedValues(command, error);
+          return failure.ok || !hasOtherSteps(operation)
+            ? failure
+            : notOk(
+                withAdvice(
+                  failure.failure,
+                  'The next run also repeats the other steps of this op.',
+                ),
+              );
+        }
+        if (!isIndexConflictError(error) && Reflect.get(error, 'code') !== MONGO_UNAUTHORIZED) {
+          throw error;
+        }
+        const index = (await this.deps.introspectSchema())
+          .collection(command.collection)
+          ?.indexes.find(({ name }) => name === indexNameOf(command));
+        if (index?.building || index?.missingOnShards) {
+          return unfinishedIndexFailure(operation, command, error, index, before);
+        }
+      }
+    }
+    return undefined;
   }
 
   /**

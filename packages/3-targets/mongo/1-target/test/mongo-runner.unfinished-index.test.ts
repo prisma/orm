@@ -1,0 +1,556 @@
+import {
+  type AnyMongoDdlCommand,
+  type AnyMongoMigrationOperation,
+  CreateIndexCommand,
+  DropIndexCommand,
+  ListCollectionsCommand,
+  MongoFieldFilter,
+} from '@internal/mongo-query-ast/control';
+import {
+  MongoSchemaCollection,
+  MongoSchemaIndex,
+  type MongoSchemaIndexOptions,
+  MongoSchemaIR,
+} from '@internal/mongo-schema-ir';
+import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
+import { structuredError } from '@internal/utils/structured-error';
+import { MongoServerError } from 'mongodb';
+import { describe, expect, it } from 'vitest';
+import {
+  createIndex,
+  dropCollection,
+  dropIndex,
+  renameCollection,
+} from '../src/core/migrations/migration-factories';
+import {
+  ALL_POLICY,
+  execute,
+  failureFields,
+  makeContract,
+  makeHarness,
+  makePlan,
+  synthEdges,
+} from './mongo-runner-harness';
+
+const nameIs = (name: string) => MongoFieldFilter.eq('name', name);
+const createEmailIndex = createIndex('users', [{ field: 'email', direction: 1 }]);
+const mongoError = (code: number, codeName: string, errmsg = codeName) =>
+  new MongoServerError({ ok: 0, code, codeName, errmsg });
+
+function usersIndexedBy(
+  state: Pick<MongoSchemaIndexOptions, 'building' | 'missingOnShards'>,
+): MongoSchemaIR {
+  const email = new MongoSchemaIndex({
+    name: 'email_1',
+    keys: [{ field: 'email', direction: 1 }],
+    ...state,
+  });
+  return new MongoSchemaIR([new MongoSchemaCollection({ name: 'users', indexes: [email] })], {
+    fromDatabase: true,
+  });
+}
+
+const refusing = (name: string, error: Error) => async (command: AnyMongoDdlCommand) => {
+  if (command instanceof CreateIndexCommand && command.name === name) throw error;
+};
+
+describe('MongoMigrationRunner, a createIndex whose after-check already holds', () => {
+  function harnessWithIndex(options?: Parameters<typeof makeHarness>[0]) {
+    const harness = makeHarness(options);
+    harness.inspectionExecutor.indexes = [{ name: 'email_1', key: { email: 1 } }];
+    return harness;
+  }
+
+  it('sends only the createIndex step again, and counts the operation as run before', async () => {
+    const harness = harnessWithIndex();
+    const [dropStep] = dropIndex('users', [{ field: 'name', direction: 1 }]).execute;
+    if (dropStep === undefined) throw new Error('dropIndex has no step');
+
+    const result = await execute(harness, [
+      { ...createEmailIndex, execute: [dropStep, ...createEmailIndex.execute] },
+    ]);
+
+    expect({
+      ddl: harness.ddlCalls,
+      executed: result.assertOk().operationsExecuted,
+    }).toEqual({ ddl: ['ddl:createIndex:users'], executed: 0 });
+  });
+
+  it('sends the step of a listed index again whatever the after-checks read', async () => {
+    const [indexListed] = createEmailIndex.postcheck;
+    if (indexListed === undefined) throw new Error('createIndex has no postcheck');
+
+    for (const postcheck of [
+      { ...indexListed, source: new ListCollectionsCommand(), filter: nameIs('users') },
+      { ...indexListed, filter: nameIs('old'), expect: 'notExists' as const },
+    ]) {
+      const harness = harnessWithIndex();
+      harness.inspectionExecutor.collections = [{ name: 'users' }];
+
+      const result = await execute(harness, [{ ...createEmailIndex, postcheck: [postcheck] }]);
+
+      expect({
+        ddl: harness.ddlCalls,
+        executed: result.assertOk().operationsExecuted,
+      }).toEqual({ ddl: ['ddl:createIndex:users'], executed: 0 });
+    }
+  });
+
+  it('sends no step again for an index that is not listed', async () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.collections = [{ name: 'users' }];
+    const [indexListed] = createEmailIndex.postcheck;
+    if (indexListed === undefined) throw new Error('createIndex has no postcheck');
+    const collectionListed = {
+      ...indexListed,
+      source: new ListCollectionsCommand(),
+      filter: nameIs('users'),
+    };
+
+    (await execute(harness, [{ ...createEmailIndex, postcheck: [collectionListed] }])).assertOk();
+
+    expect(harness.ddlCalls).toEqual([]);
+  });
+
+  describe('an operation of several steps', () => {
+    const createNameIndex = createIndex('users', [{ field: 'name', direction: 1 }]);
+    const dropNameIndex = dropIndex('users', [{ field: 'name', direction: 1 }]);
+    const createsTwoDropsOne = {
+      ...createEmailIndex,
+      precheck: [],
+      execute: [...createNameIndex.execute, ...createEmailIndex.execute, ...dropNameIndex.execute],
+      postcheck: [...createEmailIndex.postcheck, ...dropNameIndex.postcheck],
+    };
+    const emailIndex = { name: 'email_1', key: { email: 1 } };
+    const nameIndex = { name: 'name_1', key: { name: 1 } };
+
+    /** A harness whose list of indexes follows the commands, and the commands sent. `lists` are what it answers first. */
+    function harnessWithList(...lists: readonly (readonly Record<string, unknown>[])[]) {
+      const harness = makeHarness();
+      const answers = [...lists];
+      let indexes = [...(lists.at(-1) ?? [])];
+      const sent: string[] = [];
+      Object.assign(harness.inspectionExecutor, {
+        listIndexes: async () => answers.shift() ?? indexes,
+      });
+      Object.assign(harness.deps, {
+        executeDdl: async (command: AnyMongoDdlCommand) => {
+          if (command instanceof CreateIndexCommand) {
+            sent.push(`create ${command.name}`);
+            const key = Object.fromEntries(command.keys.map((k) => [k.field, k.direction]));
+            if (!indexes.some(({ name }) => name === command.name)) {
+              indexes.push({ name: command.name, key });
+            }
+          }
+          if (command instanceof DropIndexCommand) {
+            sent.push(`drop ${command.name}`);
+            indexes = indexes.filter(({ name }) => name !== command.name);
+          }
+        },
+      });
+      return { harness, sent, names: () => indexes.map(({ name }) => name) };
+    }
+
+    it('does not bring back the index it drops again', async () => {
+      const { harness, sent, names } = harnessWithList([emailIndex]);
+
+      const result = await execute(harness, [createsTwoDropsOne]);
+
+      expect({ sent, names: names(), executed: result.assertOk().operationsExecuted }).toEqual({
+        sent: ['create email_1'],
+        names: ['email_1'],
+        executed: 0,
+      });
+    });
+
+    it('runs again as a whole when the index it keeps is gone since the check', async () => {
+      const { harness, sent, names } = harnessWithList([emailIndex], [emailIndex], []);
+
+      const result = await execute(harness, [createsTwoDropsOne]);
+
+      expect({ sent, names: names(), executed: result.assertOk().operationsExecuted }).toEqual({
+        sent: ['create name_1', 'create email_1', 'drop name_1'],
+        names: ['email_1'],
+        executed: 1,
+      });
+    });
+
+    it('waits for an index that no after-check names', async () => {
+      const { harness, sent } = harnessWithList([emailIndex, nameIndex]);
+
+      const result = await execute(harness, [
+        {
+          ...createEmailIndex,
+          execute: [...createEmailIndex.execute, ...createNameIndex.execute],
+        },
+      ]);
+
+      expect({ sent, executed: result.assertOk().operationsExecuted }).toEqual({
+        sent: ['create email_1', 'create name_1'],
+        executed: 0,
+      });
+    });
+  });
+
+  it('reports the failure when the build fails between the check and the wait', async () => {
+    const harness = harnessWithIndex({
+      ddlError: mongoError(
+        11000,
+        'DuplicateKey',
+        'E11000 duplicate key error dup key: { email: "a" }',
+      ),
+    });
+    const answers = [harness.inspectionExecutor.indexes];
+    Object.assign(harness.inspectionExecutor, { listIndexes: async () => answers.shift() ?? [] });
+
+    const result = await execute(harness, [createEmailIndex]);
+
+    expect({ message: result.assertNotOk().message, ddl: harness.ddlCalls }).toEqual({
+      message: expect.stringContaining('the unique index email_1 cannot be built'),
+      ddl: ['ddl:createIndex:users'],
+    });
+  });
+
+  describe('when MongoDB refuses the repeated command', () => {
+    const conflict = mongoError(85, 'IndexOptionsConflict');
+    const otherKeys = mongoError(86, 'IndexKeySpecsConflict');
+    const unauthorized = mongoError(
+      13,
+      'Unauthorized',
+      'not authorized on shop to execute command { createIndexes: "users" }',
+    );
+    const canBeRemoved =
+      'MongoDB removes it if a document does not fit, for example if two hold the same value of a unique index.';
+    const onShards =
+      'In a sharded cluster, a collection is spread over several servers, the shards. MongoDB could not create the index on shard s2, for example because two documents there hold the same value of a unique index.';
+    const noPermission =
+      'the database user lacks the permission createIndex on database shop, which the built-in role readWrite includes.';
+    const otherOptions =
+      'MongoDB refuses that, because the index has other options than Prisma gives it, such as hidden.';
+    const ending = 'operations that already ran are skipped. The failed apply changed nothing.';
+
+    it.each([conflict, otherKeys, unauthorized])(
+      'skips the operation when the index is finished ($codeName)',
+      async (ddlError) => {
+        const harness = harnessWithIndex({ ddlError, liveSchema: usersIndexedBy({}) });
+        const plan = makePlan([createEmailIndex]);
+
+        const result = await harness.runner.execute({
+          plan,
+          migrationEdges: synthEdges(plan),
+          destinationContract: makeContract('dest'),
+          policy: ALL_POLICY,
+          frameworkComponents: [],
+          strictVerification: false,
+        });
+
+        expect({
+          executed: result.assertOk().operationsExecuted,
+          ddl: harness.ddlCalls,
+        }).toEqual({ executed: 0, ddl: ['ddl:createIndex:users'] });
+      },
+    );
+
+    it.each([
+      {
+        refused: conflict,
+        why: `${canBeRemoved} Prisma waits for that by sending createIndexes again, but ${otherOptions} Once MongoDB has finished, run the command again; ${ending}`,
+      },
+      {
+        refused: unauthorized,
+        why: `${canBeRemoved} Prisma waits for that by sending createIndexes again, but ${noPermission} Once the user has it, or MongoDB has finished, run the command again; ${ending}`,
+      },
+    ])('stops while the index is unfinished ($refused.codeName)', async ({ refused, why }) => {
+      const harness = harnessWithIndex({
+        ddlError: refused,
+        liveSchema: usersIndexedBy({ building: true }),
+      });
+
+      const result = await execute(harness, [createEmailIndex]);
+
+      expect(failureFields(result.assertNotOk())).toEqual({
+        code: 'MIGRATION.EXECUTION_FAILED',
+        message:
+          'Index email_1 on collection users is not finished: MongoDB is still creating it, and can still remove it',
+        why,
+        meta: {
+          operationId: 'index.users.create(email_1)',
+          mongoCode: refused.code,
+          index: 'email_1',
+          collection: 'users',
+          databaseUnchanged: true,
+        },
+      });
+    });
+
+    it.each([
+      {
+        refused: conflict,
+        why: `${onShards} Prisma would create it there by sending createIndexes again, but ${otherOptions} Once every shard has the index with the same options, run the command again; ${ending}`,
+      },
+      {
+        refused: unauthorized,
+        why: `${onShards} Prisma would create it there by sending createIndexes again, but ${noPermission} Once the user has it, or every shard has the index with the same options, run the command again; ${ending}`,
+      },
+    ])('stops when a shard lacks the index ($refused.codeName)', async ({ refused, why }) => {
+      const harness = harnessWithIndex({
+        ddlError: refused,
+        liveSchema: usersIndexedBy({ missingOnShards: ['s2'] }),
+      });
+
+      const result = await execute(harness, [createEmailIndex]);
+
+      expect(failureFields(result.assertNotOk())).toEqual({
+        code: 'MIGRATION.EXECUTION_FAILED',
+        message: 'Index email_1 on collection users is missing on shard s2',
+        why,
+        meta: {
+          operationId: 'index.users.create(email_1)',
+          mongoCode: refused.code,
+          index: 'email_1',
+          collection: 'users',
+          missingOnShards: ['s2'],
+          databaseUnchanged: true,
+        },
+      });
+    });
+
+    it('says that an operation without a check runs again', async () => {
+      const harness = harnessWithIndex({
+        ddlError: conflict,
+        liveSchema: usersIndexedBy({ building: true }),
+      });
+      const before = { ...createIndex('posts', [{ field: 'a', direction: 1 }]), postcheck: [] };
+      Object.assign(harness.deps, { executeDdl: refusing('email_1', conflict) });
+
+      const result = await execute(harness, [before, createEmailIndex]);
+
+      expect(result.assertNotOk().why).toMatch(
+        /Once MongoDB has finished, run the command again\. An operation whose check shows it already ran is skipped; an operation with no check, .* runs again\. The operations that ran before the failure stay applied\.$/,
+      );
+    });
+  });
+
+  describe('when the index has disappeared since the check', () => {
+    const duplicate = mongoError(
+      11000,
+      'DuplicateKey',
+      'E11000 duplicate key error dup key: { email: "a" }',
+    );
+
+    /** The index is in the list for the first two reads, and then no longer. */
+    function harnessLosingIndex(send: (command: AnyMongoDdlCommand) => void) {
+      const harness = makeHarness({ liveSchema: new MongoSchemaIR([], { fromDatabase: true }) });
+      const events: string[] = [];
+      let reads = 0;
+      Object.assign(harness.inspectionExecutor, {
+        listIndexes: async () => {
+          reads += 1;
+          events.push('list');
+          return reads <= 2 ? [{ name: 'email_1', key: { email: 1 } }] : [];
+        },
+      });
+      Object.assign(harness.deps, {
+        executeDdl: async (command: AnyMongoDdlCommand) => {
+          events.push(command.kind);
+          send(command);
+        },
+      });
+      return { harness, events };
+    }
+
+    it('evaluates the prechecks before it runs the operation', async () => {
+      const { harness, events } = harnessLosingIndex(() => {});
+      const [collectionListed] = createEmailIndex.precheck;
+      if (collectionListed === undefined) throw new Error('createIndex has no precheck');
+      const precheck = {
+        ...collectionListed,
+        description: 'collection users exists',
+        source: new ListCollectionsCommand(),
+        filter: nameIs('users'),
+        expect: 'exists' as const,
+      };
+
+      const result = await execute(harness, [{ ...createEmailIndex, precheck: [precheck] }]);
+
+      expect({ code: result.assertNotOk().code, events }).toEqual({
+        code: 'MIGRATION.PRECHECK_FAILED',
+        events: ['list', 'list', 'createIndex', 'list'],
+      });
+    });
+
+    it('ends in the error for repeated values when they keep the index from being created', async () => {
+      let sent = 0;
+      const { harness, events } = harnessLosingIndex(() => {
+        sent += 1;
+        throw sent === 1 ? mongoError(85, 'IndexOptionsConflict') : duplicate;
+      });
+
+      const result = await execute(harness, [createEmailIndex]);
+
+      expect({ message: result.assertNotOk().message, events }).toEqual({
+        message:
+          'Operation index.users.create(email_1) failed: the unique index email_1 cannot be built, because two documents in collection users hold the same value { email: "a" }',
+        events: ['list', 'list', 'createIndex', 'list', 'list', 'list', 'createIndex'],
+      });
+    });
+  });
+
+  it('fails as a first run does when the build it waited for failed on repeated values', async () => {
+    const harness = harnessWithIndex({
+      ddlError: mongoError(
+        11000,
+        'DuplicateKey',
+        'Index build failed: 1caf16c5: Collection app.users ( 28998 ) :: caused by :: E11000 duplicate key error collection: app.users index: email_1 dup key: { email: "a" }',
+      ),
+    });
+
+    const result = await execute(harness, [createEmailIndex]);
+
+    expect(failureFields(result.assertNotOk())).toMatchObject({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      message:
+        'Operation index.users.create(email_1) failed: the unique index email_1 cannot be built, because two documents in collection users hold the same value { email: "a" }',
+      why: 'A document without the field counts as holding null. Give each document its own value of the indexed fields, or remove the duplicates, then run the command again; operations that already ran are skipped. The failed apply changed nothing.',
+      meta: { operationId: 'index.users.create(email_1)', databaseUnchanged: true },
+    });
+  });
+
+  it('passes any other error on as it is', async () => {
+    const refused = mongoError(112, 'WriteConflict');
+
+    await expect(execute(harnessWithIndex({ ddlError: refused }), [createEmailIndex])).rejects.toBe(
+      refused,
+    );
+  });
+});
+
+describe('MongoMigrationRunner, an error that MongoDB did not raise while the run waits for an index', () => {
+  const bug = (code?: number) => Object.assign(new TypeError('a bug'), ifDefined('code', code));
+
+  it.each([
+    { error: bug(), of: 'a TypeError' },
+    { error: new InvariantError('broken'), of: 'an InvariantError' },
+    { error: bug(13), of: 'an error with the number of a missing right' },
+    { error: bug(85), of: 'an error with the number of a conflict' },
+    { error: bug(11000), of: 'an error with the number of a duplicate key' },
+  ])('comes out as it is: $of', async ({ error }) => {
+    const repeated = makeHarness({ ddlError: error });
+    repeated.inspectionExecutor.indexes = [{ name: 'email_1', key: { email: 1 } }];
+
+    await expect(execute(repeated, [createEmailIndex])).rejects.toBe(error);
+  });
+
+  it('comes out as it is when the schema is read after MongoDB refused to wait', async () => {
+    const error = bug();
+    const harness = makeHarness({ ddlError: mongoError(85, 'IndexOptionsConflict') });
+    harness.inspectionExecutor.indexes = [{ name: 'email_1', key: { email: 1 } }];
+    Object.assign(harness.deps, { introspectSchema: () => Promise.reject(error) });
+
+    await expect(execute(harness, [createEmailIndex])).rejects.toBe(error);
+  });
+});
+
+describe('MongoMigrationRunner, an unfinished index of an operation with other steps', () => {
+  const again = 'The next run also repeats the other steps of this op.';
+  const other = [dropCollection('old'), renameCollection('users', 'old'), createEmailIndex].flatMap(
+    ({ execute }) => execute,
+  );
+  const duplicate = mongoError(11000, 'DuplicateKey', 'E11000 dup key: { email: "a" }');
+  const unauthorized = mongoError(13, 'Unauthorized');
+
+  const whyOf = async (
+    ddlError: Error,
+    execute_: typeof other,
+    state: Parameters<typeof usersIndexedBy>[0],
+  ) => {
+    const harness = makeHarness({ ddlError, liveSchema: usersIndexedBy(state) });
+    harness.inspectionExecutor.indexes = [{ name: 'email_1', key: { email: 1 } }];
+    return (await execute(harness, [{ ...createEmailIndex, execute: execute_ }])).assertNotOk().why;
+  };
+
+  it('says that the next run repeats them once MongoDB has removed the index', async () => {
+    expect(await whyOf(duplicate, other, {})).toContain(again);
+    expect(await whyOf(unauthorized, other, { building: true })).toContain(
+      'If MongoDB removes the index, the next run also repeats the other steps of this op.',
+    );
+  });
+
+  it('says nothing of them when the next run skips them, or there are none', async () => {
+    expect(await whyOf(unauthorized, other, { missingOnShards: ['s2'] })).not.toContain('repeats');
+    expect(await whyOf(duplicate, [...createEmailIndex.execute], {})).not.toContain('repeats');
+  });
+});
+
+describe('MongoMigrationRunner, a database user who may not read whether indexes are finished', () => {
+  const refused = structuredError('CONTRACT.INDEX_STATE_READ_FAILED', 'Could not read', {
+    why: 'The user lacks the permission.',
+    nextActions: [{ kind: 'user-choice', label: 'Give the permission' }],
+    meta: { permission: 'collStats' },
+  });
+  const failing = (
+    operations: readonly AnyMongoMigrationOperation[],
+    options: { readonly databaseChangedBefore?: boolean } = {},
+  ) => {
+    const harness = makeHarness();
+    Object.assign(harness.deps, { introspectSchema: () => Promise.reject(refused) });
+    const plan = makePlan(operations);
+    return harness.runner.execute({
+      plan,
+      migrationEdges: synthEdges(plan),
+      destinationContract: makeContract('dest'),
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+      ...options,
+    });
+  };
+  const foundDone = dropIndex('users', [{ field: 'name', direction: 1 }]);
+  const changed =
+    'The user lacks the permission. The operations that ran before stay applied, but the database is not signed with the new contract, so the next run starts where this one started';
+
+  it('stops the run before its first operation', async () => {
+    const harness = makeHarness({ assertIndexStateReadable: () => Promise.reject(refused) });
+
+    await expect(execute(harness, [createEmailIndex])).rejects.toMatchObject({
+      why: 'The user lacks the permission.',
+      nextActions: refused.nextActions,
+      meta: { permission: 'collStats', databaseUnchanged: true },
+    });
+    expect(harness.ddlCalls).toEqual([]);
+  });
+
+  it('is not asked when the run has no operations', async () => {
+    const harness = makeHarness({ assertIndexStateReadable: () => Promise.reject(refused) });
+
+    (await execute(harness, [])).assertOk();
+  });
+
+  it.each([
+    {
+      when: 'an operation of this run changed the database',
+      run: () => failing([{ ...createEmailIndex, postcheck: [] }]),
+      why: expect.stringMatching(/^The user lacks .* where this one started\. .* runs again\.$/),
+      databaseUnchanged: false,
+    },
+    {
+      when: 'the run of another contract space changed it before',
+      run: () => failing([foundDone], { databaseChangedBefore: true }),
+      why: `${changed}; operations that already ran are skipped.`,
+      databaseUnchanged: false,
+    },
+    {
+      when: 'nothing has changed',
+      run: () => failing([foundDone]),
+      why: 'The user lacks the permission.',
+      databaseUnchanged: true,
+    },
+  ])('says what holds of the database when $when', async ({ run, why, databaseUnchanged }) => {
+    await expect(run()).rejects.toMatchObject({
+      code: 'CONTRACT.INDEX_STATE_READ_FAILED',
+      why,
+      nextActions: refused.nextActions,
+      meta: { permission: 'collStats', databaseUnchanged },
+    });
+  });
+});
