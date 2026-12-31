@@ -117,9 +117,9 @@ withTempDir(({ createTempDir }) => {
           'L.01: the ways forward',
         ).toEqual([
           expect.stringMatching(/db migrate.* migration plan/),
-          expect.stringMatching(/uses no migrations.* db update/),
+          expect.stringMatching(/only with .*db init.* so far.* db update/),
           expect.stringContaining('deploy the application with the newer contract'),
-          expect.stringMatching(/an earlier Prisma version .* fits \S*contract\.json, .*db sign/),
+          expect.stringMatching(/only signed this database .* fits \S*contract\.json, .*db sign/),
         ]);
 
         // L.02: db verify --schema-only (fails — missing name column)

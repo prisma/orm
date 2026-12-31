@@ -382,7 +382,7 @@ describe('db verify', () => {
           {
             kind: 'user-choice',
             label:
-              "If only Prisma 8 changes this database, the project uses no migrations, this contract is the one the database should be at, and the database's change policy permits reconcile, change the database to it with `prisma-test db update`.",
+              "If this project has changed this database only with `prisma-test db init` or `prisma-test db update` so far, nothing else changes it, this contract is the one the database should be at, and the database's change policy permits reconcile, change the database to it with `prisma-test db update`. It can drop what this contract doesn't name.",
           },
           {
             kind: 'user-choice',
@@ -392,7 +392,7 @@ describe('db verify', () => {
           {
             kind: 'user-choice',
             label:
-              'If an earlier Prisma version or another program still changes this database, never change it with Prisma 8, also when another error advises that. Let that program make its change first, check that the stored data fits output/contract.json, and only then record this contract with `prisma-test db sign`. The error reference has the steps.',
+              'If Prisma 8 has only signed this database so far, or an earlier Prisma version or another program still changes it, never change it with Prisma 8, also when another error advises that. If another program changes it, let that program make its change first. Check that the stored data fits output/contract.json, and only then record this contract with `prisma-test db sign`. The error reference has the steps.',
           },
         ],
         meta: { actual: HASH_B },
