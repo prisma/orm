@@ -56,7 +56,7 @@ A migration never runs backwards.[^POS-97708] If the team wants the country to b
 
 Two contracts don't always show what the author meant. If the field `name` is gone and `fullName` is new, `name` was either renamed, or deleted with everything in it. `migration plan` doesn't guess. It asks, or the author says so in advance with a *statement*, a flag such as `--rename User.name:User.fullName`.[^POS-58516] It plans to delete data only if the author agrees, because the repository has no copy of the data.[^POS-70927]
 
-[^POS-58516]: **POS-58516.** If a change between two contracts could mean several things, the user must say which on the command line, and never in the contract. *Applies to:* Every contract source, on every target. *Why:* [Data contract](data-contract.md#the-contract-says-what-the-database-must-have-not-how-to-create-it), [Planning a migration](migrations/planning.md#what-the-planner-decides-asks-and-refuses)
+[^POS-58516]: **POS-58516.** If a change between two contracts could mean several things, the user must say which on the command line, and never in the contract. *Applies to:* Every contract source, on every target. In a terminal, the command asks, and the answer counts like the flag. `db update` doesn't ask about a loss of data that the database permits (POS-53894), and then plans a drop and a create if no statement says otherwise. On MongoDB, a model that neither its name nor a statement pairs is taken for the one that had the same collection. *Why:* [Data contract](data-contract.md#the-contract-says-what-the-database-must-have-not-how-to-create-it), [Planning a migration](migrations/planning.md#what-the-planner-decides-asks-and-refuses)
 [^POS-70927]: **POS-70927.** `migration plan` must have the user's consent to each operation that loses data before it writes a migration. *Applies to:* The application's contract space, on every target. Consent is an answer at the prompt, or a flag such as `--delete`. The command doesn't ask about operations that `accessWidening` covers, because the migration can be reviewed before it runs. *Why:* [ADR 320](../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
 
 For the country, the two contracts show that the column must no longer allow `NULL`. They don't show which country the existing users should have. The author knows where to find it: every user has a billing address. So the author asks for a *backfill*, an operation that fills the column first:
@@ -137,7 +137,9 @@ flowchart LR
   B -. "missing" .-> D["D: both changes"]
 ```
 
-Somebody now runs `db migrate` on staging, which satisfies B. Without `--to`, the command takes the contract of the present code, which is D. It finds no path from B to D, and says so before it changes anything. The colleague then plans a migration from B to D, and changes the ref `production` to D in the same pull request. For databases that satisfy C, such as the colleague's own, another migration can be planned from C to D.
+Somebody now runs `db migrate` on staging, which satisfies B. Without `--to`, the command takes the contract of the present code, which is D.[^POS-49694] It finds no path from B to D, and says so before it changes anything. The colleague then plans a migration from B to D, and changes the ref `production` to D in the same pull request. For databases that satisfy C, such as the colleague's own, another migration can be planned from C to D.
+
+[^POS-49694]: **POS-49694.** Without `--to`, `db migrate` must go to the project's present contract, as `contract emit` has written it. *Applies to:* The application's contract space, on every target, also in a dry run. The contract space of an extension goes to the newest contract that the extension brings. *Why:* [Running a migration](migrations/running.md#before-the-first-operation)
 
 With numbered scripts, the scripts of the two branches would simply have run one after the other, without anybody comparing the result with what the merged code needs.
 
@@ -197,7 +199,9 @@ This migration changes only data, so its `from`-contract and its `to`-contract a
 
 [^POS-52868]: **POS-52868.** A migration whose `from`-contract and `to`-contract are the same must change data. *Applies to:* Every migration on every target. It needs at least one operation of the class `data`, and is refused otherwise.
 
-A data invariant says that the change was made once. It doesn't stop anybody from writing "Germany" again tomorrow. If that has to be impossible, the contract has to forbid it.
+A data invariant says that the change was made once.[^POS-78230] It doesn't stop anybody from writing "Germany" again tomorrow. If that has to be impossible, the contract has to forbid it.
+
+[^POS-78230]: **POS-78230.** A data invariant in the contract signature must say only that a migration that provides it has run at least once, and not that the data still meets it. *Applies to:* Every contract space, on every target. Whether the data meets it now is found out only by the check of the operation, when this runs.
 
 ## An extension of Prisma ORM can bring its own contract and migrations
 

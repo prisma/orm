@@ -14,5 +14,5 @@
   hash: "dc0ef50b"
   entries: "POS-16727 15e8a7ce, POS-17966 53519d12, POS-48672 f794e5b9, POS-54728 e2c51fd8, POS-58227 85eaa481, POS-78727 3413a3ec"
 - heading: "The application owns the library's models and their tables"
-  hash: "1b596bd4"
-  entries: "POS-47923 608ef4a9, POS-73248 189c40f4, POS-88171 4476284a"
+  hash: "10641393"
+  entries: "POS-25242 ee8e70c9, POS-47923 608ef4a9, POS-48633 ba85a4fb, POS-73248 189c40f4, POS-88171 4476284a"

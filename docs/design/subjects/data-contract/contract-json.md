@@ -222,7 +222,6 @@ A capability of the database begins with `db.`, and one of the connection with `
 [^POS-62686]: **POS-62686.** `contract.json` must contain the single keys of the capabilities, and no version of a database. *Applies to:* Every contract. A supplied list such as `postgres18` is written out as its keys. *Why:* [Capabilities](../databases/capabilities.md#the-contracts-author-lists-the-required-capabilities-usually-with-a-supplied-list-such-as-postgres18)
 [^POS-58086]: **POS-58086.** Neither an adapter nor an extension may declare capabilities. *Applies to:* Every adapter and every extension. What an extension brings is there as soon as the team has added it. *Why:* [Data contract](../data-contract.md#targets-and-extensions-can-add-column-types-and-database-objects-to-the-contract), [Capabilities](../databases/capabilities.md#the-target-descriptor-declares-the-capabilities-of-a-database-and-the-driver-those-of-a-connection), [Extensions](../extensions.md#an-extension-cant-replace-an-existing-type-or-function)
 
-
 The team can leave out a capability that it doesn't want to use.[^POS-26767] It then writes the others one by one, instead of including `+postgres18`. Without `db.jsonAgg`, for example, the ORM client loads the orders of customers with a query of its own, and no longer in one query together with the customers.[^POS-85905]
 
 [^POS-26767]: **POS-26767.** The author of a contract may leave out a capability that the database or the connection has. *Applies to:* Every contract for a SQL database. The features that need it are then unavailable, or the ORM client takes another way. *Why:* [Capabilities](../databases/capabilities.md#the-contracts-author-lists-the-required-capabilities-usually-with-a-supplied-list-such-as-postgres18)
@@ -240,9 +239,9 @@ For an SQL database, a contract without a list is refused, and one with an empty
 
 ## `migration plan` accepts a stored contract that breaks a newer rule
 
-To plan a migration, Prisma ORM reads contracts that an earlier release has written, perhaps years ago. It checks only their structure.[^POS-24030] If a rule has been added since then, such a contract may break it, and the user needs exactly this contract to plan the change that puts it right.[^POS-24030]
+To plan a migration, Prisma ORM reads contracts that an earlier release has written, perhaps years ago. It checks their format version, their storage hash and their structure, but not the rules that were added since.[^POS-24030] Such a contract may break one of these rules, and the user needs exactly this contract to plan the change that puts it right.[^POS-24030]
 
-[^POS-24030]: **POS-24030.** Prisma ORM must be able to plan a migration from a stored contract that breaks a rule which was added later. *Applies to:* Contracts that an earlier release from 8.0.0 on has written. Only their structure is checked. A client for a SQL database refuses such a contract, while one for MongoDB still runs a contract that 8.0.1 wrote. *Why:* [Data contract](../data-contract.md#tools-read-contractjson-and-never-run-the-contract-source)
+[^POS-24030]: **POS-24030.** Prisma ORM must be able to plan a migration from a stored contract that breaks a rule which was added later. *Applies to:* Contracts that an earlier release from 8.0.0 on has written. Only their format version, their storage hash and their structure are checked. A client for a SQL database refuses such a contract, while one for MongoDB still runs a contract that 8.0.1 wrote. *Why:* [Data contract](../data-contract.md#tools-read-contractjson-and-never-run-the-contract-source)
 
 A contract that an application gives to its client must also contain nothing that the client can't work with.[^POS-86210] Each field has to have the type of its column, and a model with variants has to be stored in a way that the client can read and write.[^POS-86210] `contract emit` refuses the same mistakes, so they are usually found there.[^POS-86210]
 

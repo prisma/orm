@@ -35,5 +35,5 @@
   hash: "d32dd53e"
   entries: "POS-10541 cafc08a1, POS-13140 bde86d7f, POS-42555 b766b3c3, POS-68539 d75c106b, POS-79974 f271ee8d, POS-92443 eaf053c5, POS-96567 517290c5"
 - heading: "All packages of a release share a release number, such as 8.4"
-  hash: "58636b54"
-  entries: "POS-19142 572f9c97, POS-23805 f3335294, POS-31891 4ce55eab, POS-38641 d96a97f4, POS-41667 d7b8a969, POS-48633 0a93ee73, POS-87437 449972d9, POS-96835 299ae14e"
+  hash: "777e346b"
+  entries: "POS-19142 572f9c97, POS-23805 f3335294, POS-31891 4ce55eab, POS-38641 d96a97f4, POS-41667 d7b8a969, POS-48633 ba85a4fb, POS-87437 449972d9, POS-96835 299ae14e"

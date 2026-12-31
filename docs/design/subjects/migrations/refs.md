@@ -167,7 +167,9 @@ In the control API, by which programs such as Prisma Composer, our deployment to
 [^POS-83455]: **POS-83455.** The notice that no ref was moved because of CI must be one line, without an explanation or next actions. *Applies to:* `db init` and `db update`, also in a dry run, and `db migrate`.
 
 
-**Without a ref, there is no snapshot.** `db init` and `db update` store the contract that they applied only together with a ref that they move. If none moves, and no snapshot of this contract is there already, a later `db update --rename` against the same database fails, and a changed `@@map` is planned as a drop and a create instead of a rename, about which `db update` by default asks. Whoever needs the snapshot passes `--advance-ref <name>` on the earlier run.
+**Without a ref, there is no snapshot.** `db init` and `db update` store the contract that they applied only together with a ref that they move.[^POS-29861] If none moves, and no snapshot of this contract is there already, a later `db update --rename` against the same database fails, and a changed `@@map` is planned as a drop and a create instead of a rename, about which `db update` by default asks. Whoever needs the snapshot passes `--advance-ref <name>` on the earlier run.
+
+[^POS-29861]: **POS-29861.** `db init` and `db update` must store the contract that they applied only together with a ref that they move. *Applies to:* The snapshot store in the repository, on every target. Whether the database keeps contracts in its contract store is another matter.
 
 #### If the ref can't be written
 
@@ -216,7 +218,9 @@ A dry run reports the ref that the run would move, by the same rule, and moves n
 
 ### Several developers
 
-Git tracks `db.json`, so after a `git pull` it can name the contract of a colleague's database. `migration plan` never connects, so it can't notice that. If this contract isn't in the migration graph, it refuses, and prints the commands that lead back: a plan from an end of the graph, and `db update` for the development database and its ref ([ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)). If it is, the plan starts there, and the command warns with `MIGRATION.PLAN_ORIGIN_FORKS` if a migration already leads on from this contract. Another contract to start at is given with `--from`.
+Git tracks `db.json`, so after a `git pull` it can name the contract of a colleague's database. `migration plan` never connects, so it can't notice that. If this contract isn't in the migration graph, it refuses, and prints the commands that lead back: a plan from an end of the graph, and `db update` for the development database and its ref ([ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)). If it is, the plan starts there, and the command warns with `MIGRATION.PLAN_ORIGIN_FORKS` if a migration already leads on from this contract.[^POS-15971] Another contract to start at is given with `--from`.
+
+[^POS-15971]: **POS-15971.** If a migration already leads on from the contract at which a plan starts, `migration plan` must go on and warn that the graph forks. *Applies to:* Plans without `--from` that start at the contract of the `db` ref, with the warning `MIGRATION.PLAN_ORIGIN_FORKS`. A migration that starts and ends at this contract doesn't count.
 
 ### `migration plan --advance-ref <ref>`
 

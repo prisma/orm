@@ -312,7 +312,7 @@ A [mixin](#mixin) that a contract source provides, not one the schema declares. 
 
 ### Codec
 
-Handles the translation between JavaScript values and database values. When you read a timestamp from the database, a codec converts it to a JavaScript `Date`; when you write it back, the codec converts it the other way. Extensions provide codecs for specialized types like vectors or geometries. A codec belongs to one [data type](#data-type), which can have several: they differ in the value that the application gets. A codec also declares, by its [traits](#trait), which operators queries offer. It reads what the driver passes on, whatever the driver's library makes of a value.
+Handles the translation between JavaScript values and database values. When you read a timestamp from the database, a codec converts it to a JavaScript `Date`; when you write it back, the codec converts it the other way. Extensions provide codecs for specialized types like vectors or geometries. A codec belongs to one [data type](#data-type), which can have several: they differ in the value that the application gets. A codec also declares, by its [traits](#trait), which operators queries offer. It reads what the driver passes on. On SQL databases, it never relies on what the driver's library makes of a value.
 
 ### Data type
 
@@ -324,7 +324,7 @@ A conversion that a [data type](#data-type) declares for values of another type 
 
 ### Tag
 
-The word before a text in backticks or quotes that names the [data type](#data-type) of the text in a Prisma schema, as in `` date`2027-03-14` ``. The tag `sql` stands before an expression that the database computes.
+The word before a text in backticks or quotes that names the [data type](#data-type) of the text in a Prisma schema, as in `` date`2027-03-14` ``. The tag `sql` stands before raw SQL, such as an expression that the database computes.
 
 ### Trait
 

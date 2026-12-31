@@ -356,7 +356,6 @@ not_in_model:
   - "docs/design/policies/releases/supply-chain.md"
   - "docs/design/principles.md"
   - "docs/design/purpose.md"
-  - "docs/design/subjects/migrations/drawing-the-graph.md"
   - "docs/onboarding/Repo-Map-and-Layering.md"
   - "docs/oss/ci-pipeline.md"
   - "docs/oss/pr-triage.md"

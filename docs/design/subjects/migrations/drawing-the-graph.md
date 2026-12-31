@@ -2,15 +2,20 @@
 type: Subject Page
 title: "Drawing the migration graph"
 description: "How the graph of migrations is shown: lines, branches, labels. For example: `migration list`, `migration graph` and `migration status` draw the same tree. What the graph is belongs to \"Migrations\"."
+x-presents: [POS-97376]
 ---
 
 # Drawing the migration graph
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
-`migration list`, `migration graph` and `migration status` draw the same tree with the same code, and differ only in what they write beside a migration ([ADR 227](../../../architecture%20docs/adrs/ADR%20227%20-%20Migration%20read%20commands%20share%20one%20graphical%20renderer%20with%20command-specific%20annotations.md)).
+`migration list`, `migration graph` and `migration status` draw the same tree with the same code, and differ only in what they write beside it ([ADR 227](../../../architecture%20docs/adrs/ADR%20227%20-%20Migration%20read%20commands%20share%20one%20graphical%20renderer%20with%20command-specific%20annotations.md)).[^POS-97376]
 
-Each migration is drawn as a line that carries its colour, and each cell of the drawing shows only the topmost line ([ADR 229](../../../architecture%20docs/adrs/ADR%20229%20-%20Migration%20graph%20renderer%20uses%20a%20line-plane-occlusion%20model.md)).
+[^POS-97376]: **POS-97376.** `migration list`, `migration graph` and `migration status` must draw the same tree with the same code, and differ only in what they write beside it. *Applies to:* The drawing of the migration graph in the terminal, on every target. The tree is never part of the output for machines.
+
+Each migration is drawn as a line that carries its colour, and each cell of the drawing shows only the topmost line ([ADR 229](../../../architecture%20docs/adrs/ADR%20229%20-%20Migration%20graph%20renderer%20uses%20a%20line-plane-occlusion%20model.md)).[^POS-48441]
+
+[^POS-48441]: **POS-48441.** Each migration in the drawn migration graph must be a line that carries its colour, and each cell must show only the topmost line. *Applies to:* What `migration list`, `migration graph`, `migration status` and `db migrate --dry-run` draw. So there are no combined characters such as `├`.
 
 <!-- recall:begin -->
 
@@ -18,8 +23,8 @@ Each migration is drawn as a line that carries its colour, and each cell of the 
 
 **ADR**
 
-- [ADR 227: Migration read commands share one graphical renderer with command-specific annotations](../../../architecture%20docs/adrs/ADR%20227%20-%20Migration%20read%20commands%20share%20one%20graphical%20renderer%20with%20command-specific%20annotations.md): `migration list`, `graph` and `status` draw the same tree with one renderer, and differ only in what they write beside a migration. The chain with the contract that the app emits now is always the trunk. `@contract` appears only in the application's space, `@db` wherever a database is connected. The tree is never part of machine output, so `list` and `graph` stay separate commands.
-- [ADR 229: Migration graph renderer uses a line/plane/occlusion model](../../../architecture%20docs/adrs/ADR%20229%20-%20Migration%20graph%20renderer%20uses%20a%20line-plane-occlusion%20model.md): In the drawn migration graph, each migration is a line that carries its colour, and each cell shows only the topmost line. So there are no combined characters such as `├`, `┬` or `┼`: a branch turns off in a cell of its own, and every lane has two columns. Layout decides everything about the shape, and rendering only looks up characters. Rollbacks to the same contract share one lane.
+- [ADR 227: Migration read commands share one graphical renderer with command-specific annotations](../../../architecture%20docs/adrs/ADR%20227%20-%20Migration%20read%20commands%20share%20one%20graphical%20renderer%20with%20command-specific%20annotations.md)
+- [ADR 229: Migration graph renderer uses a line/plane/occlusion model](../../../architecture%20docs/adrs/ADR%20229%20-%20Migration%20graph%20renderer%20uses%20a%20line-plane-occlusion%20model.md)
 
 **Undivided Page**
 
