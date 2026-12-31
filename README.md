@@ -1,8 +1,8 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 13:00 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 13:04 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
-**[Needs you](#what-needs-you):** 1 pull request to approve, and 3 other things.
+**[Needs you](#what-needs-you):** 2 pull requests to approve, and 3 other things.
 
 ## How far from GA
 
@@ -32,7 +32,7 @@ This stream decides the date: after GA, none of it can change before Prisma 9.
 | 1.5 | ⏳ 0/7 | [Polymorphic models are production-ready](https://linear.app/prisma-company/project/mongodb-ga-polymorphic-models-are-production-ready-469a7a83e6de) | Not started | Starts after 1.1 and 1.4 |
 | 1.6 | 🔄 0/9 | [Reads tell the truth when a document differs from the contract](https://linear.app/prisma-company/project/mongodb-ga-reads-tell-the-truth-when-a-document-differs-from-the-b5d119db74fb) | In work: [#31620](https://github.com/prisma/orm/pull/31620) | [#31620](https://github.com/prisma/orm/pull/31620), which waited for [#31624](https://github.com/prisma/orm/pull/31624) |
 | 1.7 | ⏳ 0/1 | [The packages publish only what we mean to keep](https://linear.app/prisma-company/project/mongodb-ga-the-packages-publish-only-what-we-mean-to-keep-82b9a2b6ba11) | Not started | Starts when 1.3, 1.4 and 1.5 are designed |
-| 1.8 | 🔄 2/10 | [Driver and server versions we can stand behind](https://linear.app/prisma-company/project/mongodb-ga-driver-and-server-versions-we-can-stand-behind-for-all-of-da9765fd0742) | Merged: [#31622](https://github.com/prisma/orm/pull/31622), [#31630](https://github.com/prisma/orm/pull/31630)<br>In work: [#31641](https://github.com/prisma/orm/pull/31641), [#31655](https://github.com/prisma/orm/pull/31655) | Version 8 of the `mongodb` driver |
+| 1.8 | 🔄 2/10 | [Driver and server versions we can stand behind](https://linear.app/prisma-company/project/mongodb-ga-driver-and-server-versions-we-can-stand-behind-for-all-of-da9765fd0742) | Merged: [#31622](https://github.com/prisma/orm/pull/31622), [#31630](https://github.com/prisma/orm/pull/31630)<br>Waits for you: [#31655](https://github.com/prisma/orm/pull/31655)<br>In work: [#31641](https://github.com/prisma/orm/pull/31641) | Version 8 of the `mongodb` driver |
 | 1.9 | 🔄 1/15 | [No setting is accepted and then ignored](https://linear.app/prisma-company/project/mongodb-ga-no-setting-is-accepted-and-then-ignored-d2c821e53e8e) | Merged: [#31683](https://github.com/prisma/orm/pull/31683)<br>In work: [#31695](https://github.com/prisma/orm/pull/31695), [#31702](https://github.com/prisma/orm/pull/31702) | A session of its own, when the open pull requests have merged |
 | 1.10 | ✅ 5/5 | [ORM reads and writes that return or store the wrong data](https://linear.app/prisma-company/project/mongodb-ga-orm-reads-and-writes-that-return-or-store-the-wrong-data-921b9fab9c42) | Merged: [#31619](https://github.com/prisma/orm/pull/31619), [#31629](https://github.com/prisma/orm/pull/31629) |  |
 | 1.11 | 🔄 1/14 | [The indexes a schema implies are the ones it gets](https://linear.app/prisma-company/project/mongodb-ga-the-indexes-a-schema-implies-are-the-ones-it-gets-772e1627f483) | Merged: [#31637](https://github.com/prisma/orm/pull/31637)<br>Waits for you: [#31648](https://github.com/prisma/orm/pull/31648)<br>Halted: [#31625](https://github.com/prisma/orm/pull/31625), [#31650](https://github.com/prisma/orm/pull/31650), [#31651](https://github.com/prisma/orm/pull/31651) | `@unique` on an optional field |
@@ -81,6 +81,7 @@ Best from the top: those hold up the most other work. You can approve one before
 |  | Pull request | What changes | What to weigh | State | Order |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [#31648](https://github.com/prisma/orm/pull/31648) | On MongoDB, Prisma waits until an index is finished before it signs the database. Until now it could sign one whose unique index MongoDB then removed | A database user with a custom role needs one more permission, `collStats`. A command can wait for hours on a very large collection, without showing progress. Steward objects that `db verify` prints steps that don't fit an index that is still being created; that needs the framework folder and has a ticket before GA (TML-4510) | 🔄 Checks running. You can approve |  |
+| 2 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server that Prisma supports, and the commands refuse an older one | Teams on MongoDB 6.0 or older can no longer change their database with Prisma 8. We have to support 7.0 until August 2027. Steward objects to one thing: three rare features work on 8.0 and not on every 7.0 server, and only MongoDB's own error says so, where our design asks for a capability. That is decided before GA (TML-4719) | ✅ Ready |  |
 
 ### Other things
 
@@ -103,7 +104,6 @@ Best from the top: those hold up the most other work. You can approve one before
 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` on MongoDB leaves alone collections, indexes and validators that no contract declares, as on the other databases. Until now it refused to run | On hold: you first decide what `db init` is for, and whether every database should refuse it once the database is signed. That is being researched |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says correctly what it takes away, also the tables of an extension that the project has removed | Built and approved by its engineer. Follows [#31700](https://github.com/prisma/orm/pull/31700) |
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Is being rebuilt on `main`, about half its size: the list of stored fields in the contract |
-| [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | The new reader calls the last version ready. Steward is left, then you |
 | [#31641](https://github.com/prisma/orm/pull/31641) | Safer advice when a migration's copy loses its connection | Finished, and the new reader calls it ready. CodeRabbit and Steward are left, then you |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | On hold with [#31695](https://github.com/prisma/orm/pull/31695), until you have decided what `db init` is for |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Is reduced to the read itself. The script and the long repair instructions leave it |
