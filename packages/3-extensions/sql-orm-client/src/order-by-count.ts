@@ -20,6 +20,7 @@ import {
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { resolveUniqueKeyColumnSets } from './collection-contract';
+import { joinIncludes } from './join-includes';
 import { isRepeatable } from './repeatable';
 import { conjunctsOf, pinsUniqueKey } from './statement-graph/unique-condition';
 import { hasIndexStartingWithAny } from './table-indexes';
@@ -41,11 +42,16 @@ export function withJoinedOrderByCounts<Row>(
 ): SqlQueryPlan<Row> {
   const { ast } = plan;
   const ordersBySubquery =
-    ast.kind === 'select' && ast.orderBy?.some(({ expr }) => expr.kind === 'subquery');
+    ast.kind === 'select' &&
+    (ast.orderBy?.some(({ expr }) => expr.kind === 'subquery') ||
+      ast.projection.some(({ expr }) => expr.kind === 'subquery'));
   return ordersBySubquery
     ? Object.freeze({
         ...plan,
-        optimizeAst: (sent: AnyQueryAst) => joinOrderByCounts(context, sent),
+        optimizeAst: (sent: AnyQueryAst) => {
+          const sorted = joinOrderByCounts(context, sent);
+          return sorted.kind === 'select' ? joinIncludes(context, sorted) : sorted;
+        },
       })
     : plan;
 }
