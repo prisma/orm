@@ -1,0 +1,53 @@
+datasource db {
+  provider     = "postgresql"
+  relationMode = "prisma"
+}
+
+model User {
+  id       Int       @id
+  posts    Post[]
+  comments Comment[]
+  profile  Profile?
+  audits   Audit[]   @ignore
+}
+
+model Post {
+  id          Int          @id
+  authorId    Int
+  author      User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  tags        Tag[]
+  attachments Attachment[]
+}
+
+model Attachment {
+  id     Int  @id
+  postId Int
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model Comment {
+  id       Int   @id
+  authorId Int?
+  author   User? @relation(fields: [authorId], references: [id])
+
+  @@index([authorId])
+}
+
+model Profile {
+  id     Int  @id
+  userId Int  @unique
+  user   User @relation(fields: [userId], references: [id])
+}
+
+model Tag {
+  id    Int    @id
+  posts Post[]
+}
+
+model Audit {
+  id     Int  @id
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@ignore
+}

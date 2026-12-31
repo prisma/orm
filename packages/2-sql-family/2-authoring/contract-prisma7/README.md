@@ -40,10 +40,77 @@ The package itself is target-neutral: everything specific to a database comes fr
 | `@id`, `@@id` | Primary key, named by `map` or `{table}_pkey` cut to 63 bytes as Prisma 7 cuts it; the name is stated only where it differs from the target's own (see [Constraint names](#constraint-names)). |
 | `@unique`, `@@unique`, `@@index` | Indexes named `{table}_{columns}_key` and `{table}_{columns}_idx` cut to 63 bytes as Prisma 7 cuts them, `map` overriding, `type` mapped. `sort: Asc` or `sort: Desc` on a field of the index becomes that column's direction, and the name stays the same. |
 | Explicit relations | Foreign keys with `onDelete` `restrict` (any foreign key field required) or `setNull` (every field optional) and `onUpdate` `cascade` unless given, named by `map` or `{table}_{columns}_fkey` cut as Prisma 7 cuts it; paired through `@internal/sql-contract-psl/resolution`. |
+| `relationMode = "prisma"`, `referentialIntegrity = "prisma"` | Relations, and no foreign keys, not even on junction tables (see [Relations without foreign keys](#relations-without-foreign-keys)). |
 | Implicit many-to-many | Junction `_AToB` or `_Name`: columns `A` and `B`, primary key `(A, B)` named `_AToB_AB_pkey`, index `_AToB_B_index`, cascading foreign keys `_AToB_A_fkey` and `_AToB_B_fkey`. |
 | `@ignore`, `@@ignore` | Kept in storage, left out of the models ([ADR 267](https://github.com/prisma/orm/pull/30641)). An `@ignore` field becomes a column of its model's table with its column default, its uniques, indexes and foreign keys; an `@@ignore` model becomes a table with no model, with its columns, keys, indexes and foreign keys; an implicit many-to-many junction with an ignored side becomes a table with no model. Relations over them stay out of the domain. An `@ignore` field in a primary key, or one a relation that is not `@ignore` joins on, is an error. Ignored objects meet every other rule of this table too (codecs, index arguments, referential actions, defaults). A required `@ignore` column with no database default warns `PN_COLUMN_REQUIRED_UNMAPPED`, because no ORM insert into its table can succeed; in Prisma 7 terms, remove `@ignore`, make the field optional, or give it a database default. `contract print` refuses a contract with ignored storage until Prisma 8 has syntax for storage with no model (TML-3469), so keep the Prisma 7 schema as the contract source until then. |
 | `Unsupported("X")` | A raw column ([ADR 273](../../../../docs/architecture%20docs/adrs/ADR%20273%20-%20A%20column%20of%20a%20type%20no%20data%20type%20claims%20is%20a%20raw%20column.md)): data type `sql/raw` with `{ sql: "X" }`, codec `sql/raw@1`, the text as written. The model gets no field for it, as Prisma 7's client had none; the column is kept on the model's table like an `@ignore` field's, with its uniques, indexes and `@ignore` foreign keys. `@default(dbgenerated("..."))` is its default, and `@ignore` changes nothing. When the schema loads, the reader checks that the text is one type name, but it does not check the text against the database: `Unsupported("int4")` loads, and `db verify` then reports the column with the text the database prints (`integer`), which is the text to write in the Prisma 7 schema; Prisma 7 plans nothing for that edit. A required one with no default warns `PN_COLUMN_REQUIRED_UNMAPPED`; in Prisma 7 terms, make the field optional or give it `@default(dbgenerated("..."))`. `contract print` refuses it until TML-3469, so keep the Prisma 7 schema as the contract source until then. |
-| `view`, a type constructor other than `Unsupported`, an `Unsupported` text that is not one type name, unmapped `@db.*`, `@db.*` or a default other than `dbgenerated(...)` on an `Unsupported` field, `relationMode = "prisma"`, a datasource `extensions` list without the `postgresqlExtensions` preview feature, a `@db.*` type whose pack the config does not compose, `version:` or `map:` on an extension, `@updatedAt` on a field that is not a single `DateTime` of a date or time native type, index arguments Prisma 8 cannot carry (`length`, `ops`, and `sort` on a primary key, on an index type that has no column order, with a value other than `Asc` or `Desc`, or as an argument of `@@index` or `@@unique` itself, as in `@@index([a], sort: Desc)`), an `@ignore` or `Unsupported` field in a primary key or joined on by a relation that is not `@ignore`, `SetNull` or `SetDefault` over a required field that cannot take it, a JSON `null` default, a model named like an implicit junction or mapped to its table, one relation name on implicit many-to-many relations between different models in the same schema | Hard errors (table below). |
+| `view`, a type constructor other than `Unsupported`, an `Unsupported` text that is not one type name, unmapped `@db.*`, `@db.*` or a default other than `dbgenerated(...)` on an `Unsupported` field, a datasource `extensions` list without the `postgresqlExtensions` preview feature, a `@db.*` type whose pack the config does not compose, `version:` or `map:` on an extension, `@updatedAt` on a field that is not a single `DateTime` of a date or time native type, index arguments Prisma 8 cannot carry (`length`, `ops`, and `sort` on a primary key, on an index type that has no column order, with a value other than `Asc` or `Desc`, or as an argument of `@@index` or `@@unique` itself, as in `@@index([a], sort: Desc)`), an `@ignore` or `Unsupported` field in a primary key or joined on by a relation that is not `@ignore`, `SetNull` or `SetDefault` over a required field that cannot take it, an optional relation over required fields with `relationMode = "prisma"`, a JSON `null` default, a model named like an implicit junction or mapped to its table, one relation name on implicit many-to-many relations between different models in the same schema | Hard errors (table below). |
+
+## Relations without foreign keys
+
+Prisma 7 with `relationMode = "prisma"`, or the older `referentialIntegrity = "prisma"`, creates no foreign keys, and its client carries out `onDelete` and `onUpdate` itself. The source reads such a schema into a contract that matches that database: its relations are there, no table has a foreign key, and no index is added for a relation. `onDelete`, `onUpdate` and the `map` of a `@relation` belong to a foreign key, so the contract holds none of them.
+
+```prisma
+datasource db {
+  provider     = "postgresql"
+  relationMode = "prisma"
+}
+
+model User {
+  id    Int    @id
+  posts Post[]
+}
+
+model Post {
+  id       Int  @id
+  authorId Int
+  author   User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+```
+
+- **Prisma 8 carries out no referential action** ([ADR 301](../../../../docs/architecture%20docs/adrs/ADR%20301%20-%20Prisma%208%20has%20no%20relationMode%20prisma.md)). It deletes the `User`, or changes its `id`, and leaves the posts as they are, pointing at a row that is gone. The Prisma 7 client does this instead:
+
+  | Action | When a `User` with posts is deleted | When its `id` changes |
+  |---|---|---|
+  | `Cascade` | Deletes the posts | Writes the new `id` into the posts (the default) |
+  | `SetNull` | Sets `authorId` to null (the default when every foreign key field is optional) | Sets `authorId` to null |
+  | `Restrict` | Refuses (the default otherwise) | Refuses |
+
+  So check or change the related rows in your own code, in the same transaction, as [the `prisma-8` skill shows](../../../../skills/prisma-8/references/queries-postgres.md#deletes-and-key-changes-without-foreign-keys). That still misses a row another transaction adds at the same time, which a foreign key would refuse.
+- **`contract emit` warns** with `PSL.PRISMA7_REFERENTIAL_ACTIONS_NOT_APPLIED` if a relation field has `fields:`, which means that it holds the foreign key. The warning groups those fields by action and marks Prisma 7's defaults. It includes `@ignore` relations and those of `@@ignore` models, because the Prisma 7 client acts on them. It leaves out implicit many-to-many relations, because Prisma 7 itself leaves their junction rows behind in this mode. For the schema above, it lists:
+
+  ```text
+  onDelete: Cascade: Post.author
+  onUpdate: Cascade (the Prisma 7 default): Post.author
+  ```
+
+- **A required relation can be missing.** `Post.author` is required in the schema, so its type after `include('author')` has no `null`. For a post whose author is gone, the value is `null`. Check for `null` wherever such rows can exist.
+- **A relation works in queries only if PostgreSQL can compare its columns.** In this mode Prisma 7 accepts `authorId String` for an `id String @db.Uuid`. An `include` of that relation, or a filter through it, then fails with `operator does not exist: uuid = text` (or `text = uuid`). `contract emit` does not report it. Read the related rows with a second query, or give both columns the same type. For that, edit the migration Prisma 7 writes: it drops the column and adds it again, which fails on a required column with rows and loses the values of an optional one. This keeps them, if each is a UUID:
+
+  ```sql
+  ALTER TABLE "Post" ALTER COLUMN "authorId" TYPE UUID USING "authorId"::uuid;
+  ```
+
+- **An optional relation over required fields is refused** with `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED`, for example `author User?` over `authorId Int`, unless it is ignored. With a foreign key the source reads it as required, because the row always exists. Here the row can be missing. A contract cannot say that yet, and the source does not silently treat the row as always present. If you accept that, remove the `?`: Prisma 7's next migration is then empty, and both clients type the relation as never null. It can still be `null` where the row is missing, and Prisma 7 then rejects a filter such as `where: { author: null }`.
+- **`contract print` refuses a schema with relations** in this mode, with `CONTRACT.PRINT_UNSUPPORTED`, because a relation written in Prisma 8 PSL always has a foreign key. Before the project stops reading its Prisma 7 schema, it does one of these:
+  - **Add the foreign keys.** Columns of different types need the same type first. Then correct the rows that point at nothing, in implicit many-to-many junction tables too, or Prisma 7's migration fails. These find them for `Post.author` and for a junction table `_PostToTag`:
+
+    ```sql
+    SELECT p."id" FROM "Post" p LEFT JOIN "User" u ON u."id" = p."authorId"
+    WHERE p."authorId" IS NOT NULL AND u."id" IS NULL;
+
+    SELECT j.* FROM "_PostToTag" j
+    LEFT JOIN "Post" p ON p."id" = j."A" LEFT JOIN "Tag" t ON t."id" = j."B"
+    WHERE p."id" IS NULL OR t."id" IS NULL;
+    ```
+
+    Set `relationMode = "foreignKeys"`, in place of `referentialIntegrity` if the schema has that, because Prisma 7 refuses both together. Migrate with Prisma 7, and run `contract emit` and `db sign`.
+  - **Write the contract in TypeScript,** by hand ([how](../contract-ts/README.md)). Each relation says that it has no foreign key, and `index: false`, because it would otherwise get an index:
+
+    ```ts
+    author: rel.belongsTo(User, { from: 'authorId', to: 'id' })
+      .sql({ fk: { constraint: false, index: false } }),
+    ```
 
 ## Diagnostics
 
@@ -52,7 +119,7 @@ Codes are prefixed `PSL.PRISMA7_`:
 | Code | Meaning |
 |---|---|
 | `PSL.PRISMA7_PROVIDER_MISMATCH` | No `datasource` block, or its `provider` is not `postgresql` / `postgres`. |
-| `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED` | `relationMode = "prisma"`, or the older `referentialIntegrity = "prisma"`. |
+| `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED` | With `relationMode = "prisma"`, an optional relation field over required foreign key fields that is not ignored. 8.0.1 raised it for every schema with that setting. |
 | `PSL.PRISMA7_VIEW_UNSUPPORTED` | A `view` block. |
 | `PSL.PRISMA7_UNSUPPORTED_TYPE` | An unknown field type, or a type constructor other than `Unsupported(...)`. Or an `Unsupported(...)` that is not one double-quoted string (`Field "Post.search": Unsupported(...) takes one string, the column's type as the database prints it, such as Unsupported("tsvector").`), or whose text is not one type name (`Field "Post.search": Unsupported("tsvector; drop") is not one type name: <reason>`, where the reason is the `sql/raw` data type's). |
 | `PSL.PRISMA7_NATIVE_TYPE_UNSUPPORTED` | A `@db.*` spelling the target does not know, on an ignored field or model too; Prisma 7 refuses it too. Correct the spelling. |
@@ -61,7 +128,8 @@ Codes are prefixed `PSL.PRISMA7_`:
 | `PSL.PRISMA7_EXTENSION_ARGUMENT_UNSUPPORTED` | An extension argument the contract cannot describe: `version:`, because the contract does not record an extension's version (remove it; Prisma 7's next migration is then empty), or `map:` (write the extension by its database name instead; when that name is not one Prisma 7 can write without `map`, the schema cannot be read yet). Also an argument Prisma 7 refuses too: one without a name, an unknown one, or a `schema:` that is not a string. |
 | `PSL.PRISMA7_ENUM_NAMESPACE_MISMATCH` | A field uses an enum declared in a different `@@schema`; a Postgres enum type lives in one schema and Prisma 8 columns reference the enum of their own namespace. |
 | `PSL.PRISMA7_RELATION_UNRESOLVED` | A relation field that cannot be paired: no matching side, an ambiguous unnamed pair, a singular back-relation over a non-unique foreign key, a `fields`/`references` mismatch, or a required relation field over an optional foreign key field. |
-| `PSL.PRISMA7_REFERENTIAL_ACTION_UNSUPPORTED` | `SetNull` on a relation over a required field, or `SetDefault` over a required field with no column default. |
+| `PSL.PRISMA7_REFERENTIAL_ACTION_UNSUPPORTED` | `SetNull` on a relation over a required field, or `SetDefault` over a required field with no column default. Not raised with `relationMode = "prisma"`: there is no foreign key to describe, and Prisma 7 itself refuses both over required fields there. |
+| `PSL.PRISMA7_REFERENTIAL_ACTIONS_NOT_APPLIED` | A warning; the contract is still written. With `relationMode = "prisma"`, only the Prisma 7 client carries out `onDelete` and `onUpdate`. Lists the relation fields that have `fields:`, grouped by action. |
 | `PSL.PRISMA7_JUNCTION_ID_UNSUPPORTED` | An implicit many-to-many relation on a model without a single-field `@id` (a composite id, for example). Prisma 7 forbids it too. |
 | `PSL.PRISMA7_JUNCTION_NAME_COLLISION` | A model in the same schema as an implicit many-to-many junction has the junction model's name (`PostToTag`, or the relation name). |
 | `PSL.PRISMA7_RELATION_NAME_SHARED` | Two or more implicit many-to-many relations in the same schema use the same relation name; Prisma 7 creates one table for all of them, wired to only one. The same name in two schemas is fine: Prisma 7 creates a table in each. |
@@ -81,7 +149,7 @@ Unknown top-level blocks keep the parser's `PSL_UNSUPPORTED_TOP_LEVEL_BLOCK` cod
 
 ## Relations
 
-Explicit relations keep their fields, references, and actions; an omitted `onDelete` becomes `Restrict` when any foreign key field is required and `SetNull` only when every one is optional, as Prisma 7 writes them; a relation field may be optional over required fields, and its foreign key and relation are then those of a required relation; an omitted `onUpdate` becomes `Cascade`, and both are always written. `map` names the foreign key (see [Constraint names](#constraint-names)). One-to-one is recognised by `@unique` on the foreign key fields. An implicit many-to-many relation (a list field on both sides) becomes the junction Prisma 7 creates: model `AToB` (models in alphabetical order, or the relation name), table `_AToB`, columns `A` and `B` typed like the two ids, primary key `(A, B)`, index `_AToB_B_index`, two cascading foreign keys, and two relation fields named as `contract infer` names the same table's foreign keys. The target binding supplies the names (`junctionRelationFieldNames`); the Postgres binding gets them by running infer's PSL construction on the junction table. Infer names `A` and then `B` twice: first after the referenced table in camelCase, against the column names, appending the referenced model name and then a number when the name is taken; then against the fields `a` and `b` the columns print as, appending the first free number from 2. So `_PostToTag` gets `post` and `tag`, a self relation over `User` gets `user` and `userUser`, and `_AToB` over models `A` and `B` gets `a2` and `b2`. `A` is the model with the smaller name in plain string order; for a self-relation, the field with the smaller name, which is prisma-engines' own rule (`psl/parser-database/src/relations.rs`, `ingest_relation`). A relation field marked `@ignore`, or one to an `@@ignore` model, stays out of the domain on both sides and keeps its foreign key; an implicit many-to-many relation with an ignored side keeps its junction table as storage with no model. A relation field that is not ignored but joins on an `@ignore` or `Unsupported` field through `fields:` or `references:` is `PSL.PRISMA7_IGNORED_FIELD_REFERENCED`, because Prisma 8 relations join on fields. Pairing reuses `@internal/sql-contract-psl/resolution`.
+With `relationMode = "prisma"`, relations are paired and junctions named as described here, but there are no foreign keys or actions; see [Relations without foreign keys](#relations-without-foreign-keys). Explicit relations keep their fields, references, and actions; an omitted `onDelete` becomes `Restrict` when any foreign key field is required and `SetNull` only when every one is optional, as Prisma 7 writes them; a relation field may be optional over required fields, and its foreign key and relation are then those of a required relation; an omitted `onUpdate` becomes `Cascade`, and both are always written. `map` names the foreign key (see [Constraint names](#constraint-names)). One-to-one is recognised by `@unique` on the foreign key fields. An implicit many-to-many relation (a list field on both sides) becomes the junction Prisma 7 creates: model `AToB` (models in alphabetical order, or the relation name), table `_AToB`, columns `A` and `B` typed like the two ids, primary key `(A, B)`, index `_AToB_B_index`, two cascading foreign keys, and two relation fields named as `contract infer` names the same table's foreign keys. The target binding supplies the names (`junctionRelationFieldNames`); the Postgres binding gets them by running infer's PSL construction on the junction table. Infer names `A` and then `B` twice: first after the referenced table in camelCase, against the column names, appending the referenced model name and then a number when the name is taken; then against the fields `a` and `b` the columns print as, appending the first free number from 2. So `_PostToTag` gets `post` and `tag`, a self relation over `User` gets `user` and `userUser`, and `_AToB` over models `A` and `B` gets `a2` and `b2`. `A` is the model with the smaller name in plain string order; for a self-relation, the field with the smaller name, which is prisma-engines' own rule (`psl/parser-database/src/relations.rs`, `ingest_relation`). A relation field marked `@ignore`, or one to an `@@ignore` model, stays out of the domain on both sides and keeps its foreign key; an implicit many-to-many relation with an ignored side keeps its junction table as storage with no model. A relation field that is not ignored but joins on an `@ignore` or `Unsupported` field through `fields:` or `references:` is `PSL.PRISMA7_IGNORED_FIELD_REFERENCED`, because Prisma 8 relations join on fields. Pairing reuses `@internal/sql-contract-psl/resolution`.
 
 `@id`, `@@id`, `@unique`, and `@@unique` are read because relations depend on them (one-to-one detection, junction column types). `@id` and `@@id` become the primary key. `@unique` and `@@unique` become unique indexes, not unique constraints, because that is what Prisma 7 creates, and `db verify` compares indexes by name.
 

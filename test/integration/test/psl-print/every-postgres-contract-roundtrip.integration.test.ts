@@ -217,6 +217,14 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     },
   ],
   [
+    'packages/2-sql-family/2-authoring/contract-prisma7/test/fixtures/referential-integrity/expected-contract.json',
+    { reason: 'has no foreign key in storage', meta: { model: 'User', field: 'manager' } },
+  ],
+  [
+    'packages/2-sql-family/2-authoring/contract-prisma7/test/fixtures/relation-mode/expected-contract.json',
+    { reason: 'has no foreign key in storage', meta: { model: 'User', field: 'manager' } },
+  ],
+  [
     'packages/2-sql-family/2-authoring/contract-prisma7/test/fixtures/relation-name-in-two-schemas/expected-contract.json',
     {
       reason: 'is declared in more than one namespace',
@@ -229,6 +237,10 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
       reason: 'that no relation of model "Post" travels',
       meta: { namespaceId: 'public', table: 'Post', columns: ['legacyOwnerId'] },
     },
+  ],
+  [
+    'test/integration/test/fixtures/prisma7-source/relation-mode/generated/contract.json',
+    { reason: 'has no foreign key in storage', meta: { model: 'Attachment', field: 'post' } },
   ],
   [
     'test/integration/test/fixtures/prisma7-source/citext/expected-contract.json',

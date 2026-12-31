@@ -36,6 +36,8 @@ Both targets share the contract and connection on one `db` value. Reach for the 
 
 **Do not mix target examples.** Postgres uses PascalCase model roots (`db.orm.public.User`) and `db.sql.public.user`; Mongo uses lowercased plural roots (`db.orm.users`) and `db.query.from('users')`. There is no `db.sql` on Mongo and no `db.query` SQL-builder equivalent on Postgres.
 
+**Deleting rows or changing keys with `relationMode = "prisma"`.** If the contract comes from a Prisma 7 schema with that setting, Prisma 8 does not carry out `onDelete` or `onUpdate`. Read [Deletes and key changes without foreign keys](./queries-postgres.md#deletes-and-key-changes-without-foreign-keys) first.
+
 ## Namespace-aware accessors
 
 On Postgres, models and tables are **always** addressed by namespace coordinate — the storage namespace is the Postgres schema, and a model declared outside any `namespace { }` block lands in `public`:

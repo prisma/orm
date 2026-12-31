@@ -190,6 +190,7 @@ export function prisma7Contract(
             composedExtensionContracts: context.composedExtensionContracts,
             defaultNamespaceId: context.defaultNamespaceId,
             requiredCapabilities,
+            reportWarning: context.reportWarning,
           });
           if (!interpreted.ok) return interpreted;
           contract = applySqlSpecifierControlPolicy(

@@ -51,6 +51,15 @@ const storageWithNoModel: ExpectedRefusal = {
   }),
 };
 
+const relationWithoutForeignKey = (model: string, field: string): ExpectedRefusal => ({
+  reason: 'a relation without a foreign key has no Prisma 8 syntax',
+  error: expect.objectContaining({
+    code: 'CONTRACT.PRINT_UNSUPPORTED',
+    message: expect.stringContaining('has no foreign key in storage'),
+    meta: { model, field },
+  }),
+});
+
 /** The fixtures `contract print` refuses, each with why and the refusal it throws. */
 const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map([
   ['ignore', storageWithNoModel],
@@ -64,6 +73,8 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map([
     'junction-name-in-other-schema',
     modelInTwoNamespaces({ modelName: 'PostToTag', namespaces: ['one', 'two'] }),
   ],
+  ['referential-integrity', relationWithoutForeignKey('User', 'manager')],
+  ['relation-mode', relationWithoutForeignKey('User', 'manager')],
   [
     'relation-name-in-two-schemas',
     modelInTwoNamespaces({ modelName: 'X', namespaces: ['one', 'two'] }),

@@ -5,6 +5,8 @@
 
 When a Prisma 8 call fails, the framework returns a **structured envelope**. The agent's job is to read the envelope, route on the `code`, and chain to the right authoring skill for the actual fix. This skill teaches the envelope shapes and the routing — it does not duplicate sibling-skill workflows.
 
+With `prisma7Schema` as the contract source, first find out who owns the database, Prisma 7 or Prisma 8: see *An existing Prisma schema, during adoption* in `references/contract.md`. While Prisma 7 owns it, don't run `db init`, `db update`, `migration plan`, `migration new` or `db migrate`, also when an error or a table below suggests it: change the database with Prisma 7, then run `contract emit` and `db sign`. If `db sign` is refused with `MIGRATION.CHANGE_POLICY_FORBIDS`, stop and show the user the refusal: somebody has set up this database for Prisma 8 migrations.
+
 ## When to Use
 
 - User pastes an error envelope (CLI failure, runtime exception, `--json` output).

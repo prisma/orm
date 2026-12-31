@@ -93,6 +93,8 @@ import {
 import { lowerPrisma7Default } from './defaults';
 import {
   prisma7Diagnostic,
+  type ReferentialActionsNotApplied,
+  referentialActionsNotApplied,
   type UnmappedReason,
   unmappedFieldDiagnostics,
   unmappedFieldInPrimaryKey,
@@ -158,6 +160,7 @@ export interface InterpretPrisma7DocumentsInput {
   readonly defaultNamespaceId: string;
   /** The capabilities the contract requires, as one list. */
   readonly requiredCapabilities: readonly string[];
+  readonly reportWarning: ((warning: ContractSourceDiagnostic) => void) | undefined;
 }
 
 const SUMMARY = 'Prisma 7 schema interpretation failed';
@@ -456,6 +459,7 @@ export function interpretPrisma7Documents(
     binding,
     diagnostics,
   );
+  const prismaMode = prismaRelationMode(datasources);
   reportTableCollisions(models, diagnostics);
 
   const enums = new Map<string, EnumDeclaration>();
@@ -542,7 +546,12 @@ export function interpretPrisma7Documents(
       relationFields: build.relationFields,
     });
   }
-  const lowered = lowerRelations(relationModels, binding, diagnostics);
+  const lowered = lowerRelations(
+    relationModels,
+    binding,
+    prismaMode === undefined ? 'foreignKeys' : 'prisma',
+    diagnostics,
+  );
 
   const modelNodes: ModelNode[] = [];
   const tables: TableNode[] = [];
@@ -632,6 +641,12 @@ export function interpretPrisma7Documents(
 
   if (diagnostics.length > 0) {
     return notOk({ summary: SUMMARY, diagnostics });
+  }
+
+  if (prismaMode !== undefined && lowered.actions.length > 0) {
+    input.reportWarning?.(
+      referentialActionsNotApplied({ ...prismaMode, actions: lowered.actions }),
+    );
   }
 
   const createNamespace = (namespace: SqlNamespaceInput): SqlNamespaceBase => {
@@ -735,22 +750,23 @@ function checkDatasource(
       ),
     );
   }
-  const relationModeEdits = {
-    relationMode: 'Removing relationMode, or setting it to "foreignKeys"',
-    referentialIntegrity:
-      'Removing referentialIntegrity, or replacing it with relationMode = "foreignKeys"',
+}
+
+/** The datasource property that says `prisma`, and where: `relationMode`, or its older name. */
+function prismaRelationMode(
+  datasources: readonly SourceBlock[],
+): Pick<ReferentialActionsNotApplied, 'property' | 'sourceId' | 'span'> | undefined {
+  const [datasource] = datasources;
+  if (datasource === undefined) return undefined;
+  const property = ['relationMode', 'referentialIntegrity'].find(
+    (name) => scalarValue(datasource, name) === 'prisma',
+  );
+  if (property === undefined) return undefined;
+  return {
+    property,
+    sourceId: datasource.sourceId,
+    span: parameterSpan(datasource, property),
   };
-  for (const [property, edit] of Object.entries(relationModeEdits)) {
-    if (scalarValue(datasource, property) !== 'prisma') continue;
-    diagnostics.push(
-      prisma7Diagnostic(
-        'PSL.PRISMA7_RELATION_MODE_UNSUPPORTED',
-        `${property} = "prisma" is not supported: the contract declares the foreign keys its relations need, and in this mode Prisma 7 creates none. ${edit}, makes Prisma 7's next migration add those foreign keys, and that migration fails if any existing row breaks one.`,
-        datasource.sourceId,
-        parameterSpan(datasource, property),
-      ),
-    );
-  }
 }
 
 function reportTableCollisions(

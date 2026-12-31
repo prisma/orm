@@ -128,6 +128,7 @@ describe('Prisma 7 fixtures', () => {
       'relation-ambiguous',
       'relation-argument-invalid',
       'relation-mode',
+      'relation-mode-optional-over-required',
       'relation-name-in-two-schemas',
       'relation-name-shared',
       'relation-nullability',
