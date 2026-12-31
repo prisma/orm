@@ -4,6 +4,7 @@ import { FirstReadRows, type GetRows } from './first-read-rows';
 import {
   ArrayRows,
   CallerIterator,
+  eachRowOf,
   IteratorRows,
   iteratorConsumedError,
   MappedRows,
@@ -24,9 +25,19 @@ let takeOwnRows: <Row>(result: AsyncIterableResult<Row>, consumer: RowConsumer) 
 
 /** Takes the rows out of `result` and marks it as read. Throws when it was read before. When the result has its own `[Symbol.asyncIterator]`, assigned or from a class that extends `AsyncIterableResult`, the rows are read through that iterator, because it may hide or change values. */
 export function takeRows<Row>(result: AsyncIterableResult<Row>): RowsReader<Row> {
-  return result[Symbol.asyncIterator] === AsyncIterableResult.prototype[Symbol.asyncIterator]
-    ? takeOwnRows(result, 'anotherResult')
-    : new IteratorRows(result[Symbol.asyncIterator]());
+  if (result[Symbol.asyncIterator] === AsyncIterableResult.prototype[Symbol.asyncIterator]) {
+    return takeOwnRows(result, 'anotherResult');
+  }
+  // The types don't stop a mock that gives an array.
+  return new IteratorRows(
+    isAsyncIterable<Row>(result) ? result[Symbol.asyncIterator]() : eachRowOf<Row>(result),
+  );
+}
+
+/** The types ask for a generator, but JavaScript code may pass anything that `for await` takes, such as a Node.js stream, which has no `next()`. */
+function rowsOfGenerator<Row>(generator: AsyncGenerator<Row, void, unknown>): RowsReader<Row> {
+  const hasNext = typeof generator === 'object' && generator !== null && 'next' in generator;
+  return new IteratorRows(hasNext ? generator : eachRowOf<Row>(generator));
 }
 
 function isIterable<Row>(rows: object): rows is Iterable<Row, void> {
@@ -114,14 +125,14 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
   constructor(generator: AsyncGenerator<Row, void, unknown>);
   constructor(source: GetRows<Row> | AsyncGenerator<Row, void, unknown> | RowsReader<Row>) {
     if (typeof source === 'function') this.generator = new FirstReadRows<Row>(source, readerOf);
-    else this.generator = source instanceof RowsReader ? source : new IteratorRows(source);
+    else this.generator = source instanceof RowsReader ? source : rowsOfGenerator(source);
   }
 
   /** A result whose rows are made one after the other, for a layer that has to wait for each row and wants to hand it over as soon as it is ready, for example after decrypting it. Everywhere else, pass a function that gets the rows to the constructor: `await` then takes all of them in one call. */
   static fromGenerator<Row>(
     generator: AsyncGenerator<Row, void, unknown>,
   ): AsyncIterableResult<Row> {
-    return resultOf(new IteratorRows(generator));
+    return resultOf(rowsOfGenerator(generator));
   }
 
   /** A result whose first read rejects with `error`, for a member that must report a failure through its result instead of throwing at the call. */

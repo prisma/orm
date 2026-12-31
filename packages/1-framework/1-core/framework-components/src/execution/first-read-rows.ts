@@ -194,7 +194,7 @@ export class FirstReadRows<Row> extends RowsReader<Row> {
     }
     try {
       const thrown = await rows.throw(error);
-      if (thrown.done !== true) await rows.stop();
+      if (!thrown.done) await rows.stop();
     } catch {
       // The caller gets the first error.
     }
@@ -274,9 +274,9 @@ export class FirstReadRows<Row> extends RowsReader<Row> {
 
   // Checks again, because reading may have become forbidden while the row was on its way.
   readonly #checkOrEnd = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> => {
-    let done: boolean;
+    let done: boolean | undefined;
     try {
-      done = result.done === true;
+      done = result.done;
     } catch (error) {
       // An iterator that somebody wrote may give something that isn't a result.
       return this.#fail(error);

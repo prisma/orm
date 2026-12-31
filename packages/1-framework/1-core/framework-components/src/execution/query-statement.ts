@@ -80,7 +80,7 @@ class StatementRows<
       while (true) {
         const step = steps.next();
         const result = isRowPromise(step) ? await step : step;
-        if (result.done === true) break;
+        if (result.done) break;
         failedAs = 'stopped';
         read.push(map(result.value));
         failedAs = 'failed';
@@ -119,9 +119,9 @@ class StatementRows<
   };
 
   readonly #endIfDone = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> => {
-    let done: boolean;
+    let done: boolean | undefined;
     try {
-      done = result.done === true;
+      done = result.done;
     } catch (error) {
       // The steps of a runtime that somebody wrote may give something that isn't a result.
       return this.#fail(error);
