@@ -420,6 +420,33 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
     });
   });
 
+  it('names only the field that is null when a repeated value has several fields', async () => {
+    const harness = harnessWithIndex({
+      ddlError: Object.assign(
+        mongoError(
+          11000,
+          'DuplicateKey',
+          'E11000 duplicate key error dup key: { tenant: 1, code: null }',
+        ),
+        { keyValue: { tenant: 1, code: null } },
+      ),
+    });
+
+    const plan = makePlan([createEmailIndex]);
+
+    const result = await harness.runner.execute({
+      plan,
+      migrationEdges: synthEdges(plan),
+      destinationContract: { ...makeContract('dest'), domain: { namespaces: {} } },
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+    });
+
+    expect(result.assertNotOk().why).toBe(
+      'The documents that collide lack "code" or hold null in it, and a document without the field counts as holding null. The failed apply changed nothing.',
+    );
+  });
+
   it('passes any other error on as it is', async () => {
     const refused = mongoError(112, 'WriteConflict');
 
