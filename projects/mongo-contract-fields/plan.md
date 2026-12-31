@@ -115,6 +115,7 @@ This is part of B1, its only user, and no slice of its own. Deriving the validat
 - **Where:** `contract-prisma6`, `contract-definition.ts`, the planner's removals, ADRs 267 and 324.
 - **Notes:** the Prisma 6 reader project (2.1) changes the same file and leaves `@ignore` to this slice. It makes `Unsupported("...")` an ordinary `mongo/bson@1` field, which agrees with the rule here for a type without a codec. Whoever merges second merges `main` in.
 - **Also:** removing `@ignore` from a field and changing its type at once gives an empty plan without a warning, and the application then reads old values of another type. The plan has to say so.
+- **Also:** when a composite type changes while only an ignored field holds it, the list describes the new form and the documents keep the old one, without a word. The plan has to say so.
 - **From the QA of B1:** removing `@ignore` from a required field says nothing about documents without the field. When a Prisma 8 schema leaves an ignored field out, the document check offers `checkDocuments: false`, with which the next update of such a document fails; it should name the three answers of the spec, declaring the field first. Whether the plan asks or stops there depends today on whether the saved contract already lists the field as ignored; it has to be the same in both cases.
 
 ### B6. The upgrade, proved together with the migration-values project

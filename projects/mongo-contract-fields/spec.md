@@ -100,7 +100,8 @@ Both are kept for all of Prisma 8, so they are complete from the start.
 1. if one collection of the contract has the key, all have it;
 2. `discriminator` and `variants` are written together or not at all, the discriminator is one of the entry's fields, and no variant repeats a field of its entry;
 3. each value object and value set that a field names is in storage, at any depth;
-4. every scalar in `storage` has its `dataType`, also in value objects. Commands, which have the codecs, also check that a registered codec stores that type.
+4. no field is both a list and a dictionary;
+5. every scalar in `storage` has its `dataType`, also in value objects. Commands, which have the codecs, also check that a registered codec stores that type.
 
 The list is not compared with the models. No release writes a list that contradicts them, because the one builder derives it, and nothing reads the list yet that could be misled. `docs/design/subjects/data-contract.md` says that whoever reads a stored contract checks only its structure. A check against the models can be added at any time, for the application's own contract.
 
@@ -176,7 +177,7 @@ ADR 267 says a SQL table may hold columns its model does not map, and leaves Mon
 
 - The Prisma 6 reader puts an `@ignore` field into `ContractDefinition` as a stored field without a model field, as ADR 267 does for a column, and the shared builder writes it into `documentShapes`. The ORM and its types never see it.
 - **Nothing in the list marks such a field.** In a collection with one root model its name needs no record of its own: the unmapped names are those that the list has and the model doesn't map. The planner leaves the values of these fields alone.
-- **In a collection with several root models, or on a variant, the builder refuses an unmapped field,** because nobody could tell whose it is. Only the Prisma 6 reader writes such fields, and Prisma 6.19.3 refuses two models with one `@@map`, so no schema that works today is refused. A later release can lift this by recording the names, which changes no hash.
+- **In a collection with several root models, or on a variant, the builder refuses an unmapped field,** because nobody could tell whose it is. Only the Prisma 6 reader writes such fields, and Prisma 6.19.3 refuses two models with one `@@map`, so no schema that works today is refused. The builder also refuses one from a source that writes validators, because the validator would refuse the documents that hold it. A later release can lift this by recording the names, which changes no hash.
 - A default or a generated value on an ignored field says nothing about storage and is not read. An ignored relation field stores nothing.
 - **A type that Prisma 8 can't read is recorded as `mongo/bson@1`, any value.** `DateTime @db.Timestamp` is the only one that Prisma 6 accepts. This stays so for the whole of Prisma 8, also once a codec for it exists, because the hash covers it. A test fixes the list of these types. A type that Prisma 6 itself refuses, such as a misspelled one, is refused.
 - Removing `@ignore` from a field leaves storage unchanged, unless the field is recorded as any value. Then the storage can change, without an operation.
