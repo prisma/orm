@@ -10,3 +10,4 @@ Every target, in every command that verifies or signs. The exception is a row-le
 # Presented in
 
 * [Data contract](../../design/subjects/data-contract.md)
+* [Migrations](../../design/subjects/migrations.md)

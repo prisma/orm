@@ -2,6 +2,7 @@
 type: Position
 description: "`migration plan` must have the user's consent to each operation that loses data before it writes a migration."
 x-serves: [PRI-139094, PRI-318604]
+x-follows-from: [ASM-593849]
 ---
 
 # Scope

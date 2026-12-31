@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If `migration.ts` is there, `db migrate` must evaluate it before the run, and refuse if what it emits differs from `ops.json`."
+x-follows-from: [POS-109259]
 ---
 
 # Scope

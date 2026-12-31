@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`db migrate --dry-run` and `migration status` must read the database that they report on and start where it is, so they have no `--from` and there is no preview of a deploy without the database."
+x-follows-from: [ASM-946220]
 ---
 
 # Scope

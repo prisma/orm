@@ -7,3 +7,4 @@ description: "Drift is a difference between a contract and a database, such as o
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Migrations](../../design/subjects/migrations.md)

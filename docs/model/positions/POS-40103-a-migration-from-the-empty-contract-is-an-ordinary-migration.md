@@ -6,3 +6,7 @@ description: "A migration from the empty contract is an ordinary migration, and 
 # Scope
 
 Every migration that is called a baseline
+
+# Presented in
+
+* [Migrations](../../design/subjects/migrations.md)

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "No part of Prisma ORM may create, manage or connect to a shadow database, a temporary second database in which migrations are tried out."
+x-follows-from: [POS-58173]
 ---
 
 # Scope

@@ -11,3 +11,4 @@ MySQL, MariaDB and MongoDB, although some operations of the migration have run.
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Migrations](../../design/subjects/migrations.md)

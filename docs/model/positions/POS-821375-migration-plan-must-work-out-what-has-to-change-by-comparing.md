@@ -11,3 +11,4 @@ Every target. The user must say on the command line what the two contracts alone
 # Presented in
 
 * [Data contract](../../design/subjects/data-contract.md)
+* [Migrations](../../design/subjects/migrations.md)

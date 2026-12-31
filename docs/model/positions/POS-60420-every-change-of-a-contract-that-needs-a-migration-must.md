@@ -11,3 +11,4 @@ Every change of the section `storage`, such as another name for a field of a val
 # Presented in
 
 * [Data contract](../../design/subjects/data-contract.md)
+* [Migrations](../../design/subjects/migrations.md)

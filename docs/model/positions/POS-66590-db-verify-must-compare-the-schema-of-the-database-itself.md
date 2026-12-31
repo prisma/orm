@@ -10,3 +10,4 @@ Every database, except with `--signature-only`, because the hashes still agree i
 # Presented in
 
 * [Data contract](../../design/subjects/data-contract.md)
+* [Migrations](../../design/subjects/migrations.md)

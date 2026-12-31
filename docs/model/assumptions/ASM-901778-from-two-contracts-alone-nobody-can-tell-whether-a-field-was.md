@@ -6,3 +6,4 @@ description: "From two contracts alone, nobody can tell whether a field was rena
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Migrations](../../design/subjects/migrations.md)

@@ -12,3 +12,4 @@ Every target, from staging to production.
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Migrations](../../design/subjects/migrations.md)

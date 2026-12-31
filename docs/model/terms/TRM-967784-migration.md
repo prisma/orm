@@ -7,3 +7,4 @@ description: "A migration is a folder of files with the operations that take a d
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Migrations](../../design/subjects/migrations.md)

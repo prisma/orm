@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`db migrate` must take a path whose migrations provide every data invariant that the target requires and the signature does not record yet."
+x-follows-from: [POS-342409]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`db migrate` must refuse a migration whose content does not match the hash that it carries."
+x-follows-from: [POS-882236]
 ---
 
 # Scope

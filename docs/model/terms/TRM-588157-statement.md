@@ -7,3 +7,4 @@ description: "A statement, where it is about migrations, is a flag of the comman
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Migrations](../../design/subjects/migrations.md)

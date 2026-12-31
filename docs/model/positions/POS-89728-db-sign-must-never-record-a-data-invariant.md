@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`db sign` must never record a data invariant."
+x-follows-from: [POS-342409]
 ---
 
 # Scope

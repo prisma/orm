@@ -13,4 +13,5 @@ Queries in the ORM client and the query builder on SQL databases. In raw SQL, a 
 * [Principles](../../../design/principles.md)
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Errors](../../../design/subjects/errors.md)
+* [Migrations](../../../design/subjects/migrations.md)
 * [Queries](../../../design/subjects/queries.md)

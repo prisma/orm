@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A migration must be a transition from one contract to another, and the nodes of the migration graph are contracts, never states of a database."
+x-follows-from: [ASM-932502]
 ---
 
 # Scope

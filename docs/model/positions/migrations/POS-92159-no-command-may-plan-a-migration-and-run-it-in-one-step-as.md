@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "No command may plan a migration and run it in one step, as `migrate dev` does in Prisma 7."
+x-follows-from: [ASM-999465]
 ---
 
 # Scope

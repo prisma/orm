@@ -6,3 +6,4 @@ description: "Not every database can undo the operations of a migration that hav
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Migrations](../../design/subjects/migrations.md)

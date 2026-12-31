@@ -10,3 +10,4 @@ Every target, with two exceptions. It doesn't check whether the server has the c
 # Presented in
 
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
+* [Migrations](../../../design/subjects/migrations.md)
