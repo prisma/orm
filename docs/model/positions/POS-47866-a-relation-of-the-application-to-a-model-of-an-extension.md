@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A relation of the application to a model of an extension must create an ordinary foreign key, which the database enforces."
+x-follows-from: [POS-77934]
 ---
 
 # Scope

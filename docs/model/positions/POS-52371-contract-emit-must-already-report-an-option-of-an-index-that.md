@@ -2,6 +2,7 @@
 type: Position
 description: "`contract emit` must already report an option of an index that the extension doesn't know."
 x-serves: [PRI-245748]
+x-follows-from: [POS-92113]
 ---
 
 # Scope

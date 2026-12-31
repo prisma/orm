@@ -9,4 +9,5 @@ Every extension for a SQL database, for example for materialized views
 
 # Presented in
 
+* [Extensions](../../design/subjects/extensions.md)
 * [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

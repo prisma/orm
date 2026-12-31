@@ -118,25 +118,27 @@ A family also holds what its adapters and drivers have in common, such as the in
 
 ## All packages for one database are in one folder
 
-The folder of a database has a package for each part of its support. Extensions for a single database are elsewhere. This is the one for PostgreSQL:
+The folder of a database has a package for each part of its support. Extensions for a single database are elsewhere.[^POS-90260] This is the one for PostgreSQL:
+
+[^POS-90260]: **POS-90260.** Extensions must stand in `packages/3-extensions`, even if they work with only one database. *Scope:* Every extension in this repository.
 
 | Folder | What is in it | What it imports from this folder |
 | --- | --- | --- |
 | `1-target` | the target descriptor, codecs and data types, and the planner and runner for migrations | none[^POS-79642] |
 | `2-adapter` | the code that writes SQL | the target descriptor |
 | `3-driver` | connections, and the sending of statements | none[^POS-54921] |
-| `4-codec-testkit` | help for testing codecs | what it needs of the ones above |
+| `4-codec-testkit` | help for testing codecs[^POS-58499] | what it needs of the ones above |
 | `9-facade` | the package that applications import, which puts the others together | all three parts of the target[^POS-66298] |
 
 [^POS-79642]: **POS-79642.** All packages for one database must stand in one folder, and import only those of this folder that have a lower number. *Scope:* Every database in `packages/3-targets`, for the packages of its own database. A driver imports none of the others, although its number is higher. MariaDB's packages stand in the folder of MySQL and import MySQL's. Extensions for a single database stand elsewhere.
 [^POS-54921]: **POS-54921.** A driver must not import the target descriptor or the adapter, and the adapter may import the target descriptor. *Scope:* Every database in `packages/3-targets`.
+[^POS-58499]: **POS-58499.** The folders of a database must be numbered alike: `1-target` with the target descriptor, codecs, data types, and the planner and runner for migrations, `2-adapter` with the code that writes statements, `3-driver` with the connections, `4-codec-testkit` with help for testing codecs, and `9-facade` with the package that applications import. *Scope:* Every database in `packages/3-targets`. One that lacks a part leaves out its number. In the folder of MySQL, `1-mysql` and `2-mariadb` each have such a set, and `3-live-tests` has the tests that run on both.
 [^POS-66298]: **POS-66298.** Of the packages for its database, a facade may import the target descriptor, the adapter and the driver. *Scope:* Every facade, in the folder `9-facade`. It may also import from the framework, from its family and from the code that several targets share, and the facade of a SQL database also the ORM client. MariaDB's may also import MySQL's packages.
 
 The parts are packages of their own so that an application can replace one. Their order prevents circles between packages.[^POS-67725] If you work on one database, you find everything in one folder, and a further database adds one folder.[^POS-12566] A database without such a test kit, such as MongoDB, leaves out the number 4.[^POS-58499]
 
 [^POS-67725]: **POS-67725.** The target descriptor, the adapter and the driver must be separate packages, so that an application can replace one of them. *Scope:* Every target. In npm, they are published together, with an entry point for each. *Explained in:* [What a published package contains](published-packages.md#with-your-own-adapter-you-assemble-the-client-yourself)
 [^POS-12566]: **POS-12566.** A further database must add one folder under `packages/3-targets`. *Scope:* Every database whose support is in this repository. MariaDB, which is built on MySQL, stands in MySQL's folder.
-[^POS-58499]: **POS-58499.** The folders of a database must be numbered alike: `1-target` with the target descriptor, codecs, data types, and the planner and runner for migrations, `2-adapter` with the code that writes statements, `3-driver` with the connections, `4-codec-testkit` with help for testing codecs, and `9-facade` with the package that applications import. *Scope:* Every database in `packages/3-targets`. One that lacks a part leaves out its number. In the folder of MySQL, `1-mysql` and `2-mariadb` each have such a set, and `3-live-tests` has the tests that run on both.
 
 MariaDB's packages build on MySQL's, so both are in one folder, MySQL as `1-mysql` and MariaDB as `2-mariadb`. In all other cases, the packages of one database don't import those of another.[^POS-22410]
 
@@ -144,8 +146,7 @@ MariaDB's packages build on MySQL's, so both are in one folder, MySQL as `1-mysq
 
 Extensions are in `3-extensions`, even if they work with only one database, as the one for pgvector does.[^POS-90260] They use the same interfaces as an extension from somebody else, and a place of their own keeps this visible[^POS-99283] ([ADR 278](../../../architecture%20docs/adrs/ADR%20278%20-%20Each%20database%27s%20packages%20live%20in%20one%20folder.md)).
 
-[^POS-90260]: **POS-90260.** Extensions must stand in `packages/3-extensions`, even if they work with only one database. *Scope:* Every extension in this repository.
-[^POS-99283]: **POS-99283.** Prisma's own extensions must use the same interfaces as an extension from somebody else. *Scope:* Every extension in this repository. The one for Supabase also uses names below Generally Available that are kept for Prisma's own extensions. *Explained in:* [Extensions](../extensions.md#extensions)
+[^POS-99283]: **POS-99283.** Prisma's own extensions must be built on the same published packages and interfaces as those of others. *Scope:* Every extension in this repository. The one for Supabase is built on PostgreSQL's facade, too (POS-93595). Prisma's own extensions may also rely on names below Generally Available that are on a list (POS-54583). *Explained in:* [Extensions: Extensions](../extensions.md#extensions), [Extensions: Anybody can write an extension, with the same published packages as Prisma](../extensions.md#anybody-can-write-an-extension-with-the-same-published-packages-as-prisma)
 
 ## `3-targets/0-shared` has code that targets of any family can use
 

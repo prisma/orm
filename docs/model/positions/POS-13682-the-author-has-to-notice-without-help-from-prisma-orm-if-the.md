@@ -6,7 +6,7 @@ x-follows-from: [POS-42494]
 
 # Scope
 
-PostgreSQL, for example a field of the type `pgvector.Vector` without `extension vector {}`. Prisma ORM gives no warning. On a database without the PostgreSQL extension, the first migration that needs the type fails and is rolled back
+PostgreSQL, for example a field of the type `pgvector.Vector` without `extension vector {}`. Prisma ORM deliberately has no check for this and gives no warning, because PostgreSQL already reports the failure: on a database without the extension, the first migration that needs the type fails and is rolled back (ADR 312)
 
 # Presented in
 

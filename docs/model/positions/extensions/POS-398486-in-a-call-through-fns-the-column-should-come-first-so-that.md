@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "In a call through `fns`, the column should come first, so that the call always keeps its meaning."
-x-follows-from: [POS-79717]
+x-follows-from: [POS-19707, POS-41102]
 ---
 
 # Scope

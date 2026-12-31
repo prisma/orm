@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the models name a type or a model of an extension that the config doesn't name, `contract emit` must fail, name the extension and say what to do."
+x-follows-from: [POS-74716]
 ---
 
 # Scope

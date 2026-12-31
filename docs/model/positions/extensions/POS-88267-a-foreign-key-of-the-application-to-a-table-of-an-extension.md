@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A foreign key of the application to a table of an extension must be checked with the application's contract, and be an error if the key or the table to which it refers is gone."
+x-follows-from: [POS-35131]
 ---
 
 # Scope

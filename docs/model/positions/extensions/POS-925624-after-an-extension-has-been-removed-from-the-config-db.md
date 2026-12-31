@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "After an extension has been removed from the config, `db update` must plan to drop its tables, like any others that no contract lists."
+x-follows-from: [POS-10944]
 ---
 
 # Scope
