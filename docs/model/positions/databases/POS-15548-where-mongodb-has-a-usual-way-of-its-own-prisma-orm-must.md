@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Where MongoDB has a usual way of its own, Prisma ORM must keep it."
+x-serves: [PRI-784739]
 ---
 
 # Scope

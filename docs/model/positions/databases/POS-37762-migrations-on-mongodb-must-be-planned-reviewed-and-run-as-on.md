@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Migrations on MongoDB must be planned, reviewed and run as on SQL databases."
+x-follows-from: [ASM-503312]
 ---
 
 # Scope

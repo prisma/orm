@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A model with variants must not be stored inside another one, and a variant must not own models."
+x-follows-from: [POS-12510]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The validator must never refuse a document that fits the contract."
+x-follows-from: [POS-28549]
 ---
 
 # Scope

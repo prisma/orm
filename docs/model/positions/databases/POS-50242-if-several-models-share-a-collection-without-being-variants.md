@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If several models share a collection without being variants of each other, Prisma ORM must not plan to rename or remove a field in one of them if another one has it, too."
+x-follows-from: [POS-11293]
 ---
 
 # Scope

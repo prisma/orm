@@ -353,7 +353,7 @@ A data description with unique identity and a lifecycle.[^TRM-359063] Models app
 
 An object defined entirely by its field values, with no separate identity.[^TRM-755640] Two instances with the same values are interchangeable — an Address with the same street/city/state is the same Address regardless of which User it belongs to. This is the key distinction from models (entities), which have identity independent of their fields.
 
-[^TRM-755640]: **TRM-755640.** **Value object** A value object is an object that the values of its fields alone define, without an identity: two with the same values are interchangeable.
+[^TRM-755640]: **TRM-755640.** **Value object** A value object is an object that the values of its fields alone define, without an identity: two with the same values are interchangeable. *Explained in:* [MongoDB](subjects/databases/mongodb.md#the-contract-says-which-data-is-embedded-and-which-is-referenced)
 
 In the contract, a value object is an entity of the storage part, with a name of its own, because its fields are the keys that every row or document stores: a change to them changes the storage hash.[^POS-31465] A field refers to it by its full coordinate.[^POS-38643] It has no entry point for queries and no referential integrity.[^POS-62113] See [ADR 178](../architecture%20docs/adrs/ADR%20178%20-%20Value%20objects%20in%20the%20contract.md) and [ADR 309](../architecture%20docs/adrs/ADR%20309%20-%20Value%20objects%20are%20storage%20entities%2C%20and%20a%20discriminator%20column%20names%20a%20value%20set.md).
 
@@ -381,13 +381,13 @@ A connection between two models in the contract.[^TRM-580219] Relations are plai
 
 The field on a base model that distinguishes between variant shapes in a polymorphic model.[^TRM-368257] The contract records the field name and the possible values: e.g., `"discriminator": { "field": "type" }` with variants mapping to values like `"bug"`, `"feature"`.
 
-[^TRM-368257]: **TRM-368257.** **Discriminator** The discriminator is the field of a base model whose value says which variant a record is.
+[^TRM-368257]: **TRM-368257.** **Discriminator** The discriminator is the field of a base model whose value says which variant a record is. *Explained in:* [MongoDB](subjects/databases/mongodb.md#all-variants-of-a-model-are-stored-in-one-collection)
 
 ### Variant
 
 A specialized model distinguished by a discriminator value.[^TRM-561681] Variants appear in the contract's section `domain` as sibling models, each with a `base` property pointing back to the base model. Variants carry only their type-specific fields; shared fields live on the base.[^POS-76842] In the SQL ORM client, a variant's collection, such as `db.orm.public.Bug`, has both: it is the base's collection narrowed to the variant.[^POS-69882]
 
-[^TRM-561681]: **TRM-561681.** **Variant** A variant is a model that specializes another one, its base, and whose records are recognized by a value of the discriminator.
+[^TRM-561681]: **TRM-561681.** **Variant** A variant is a model that specializes another one, its base, and whose records are recognized by a value of the discriminator. *Explained in:* [MongoDB](subjects/databases/mongodb.md#all-variants-of-a-model-are-stored-in-one-collection)
 [^POS-76842]: **POS-76842.** A variant must list only the fields that it adds and name its base, and the base must name the discriminator and list the variants by its values. *Scope:* Every model with variants. *Explained in:* [The contents of contract.json](subjects/data-contract/contract-json.md#a-variant-lists-only-the-fields-that-it-adds-to-its-base)
 
 ### Base (Model)

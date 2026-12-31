@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A value that the ORM client generates must belong to the base if the model has variants."
+x-follows-from: [POS-12510]
 ---
 
 # Scope
