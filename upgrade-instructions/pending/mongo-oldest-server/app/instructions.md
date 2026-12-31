@@ -20,7 +20,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
-        - '^(?=[\s\S]*\bcapped\s*:)[\s\S]*\bexpireAfterSeconds\b'
+        - '\bexpireAfterSeconds\b'
 ---
 
 ## `mongo-server-older-than-7-refused`
@@ -52,14 +52,24 @@ fn.getField({ field: fn.literal('a.b') });
 fn.getField({ field: 'a.b' });
 ```
 
-The name is sent as a literal, so `'$price'` names a field called `$price`. If the name was computed from the document, build the expression by hand. MongoDB supports that from 7.2 on:
+The name is sent as a literal, so `'$price'` names a field called `$price`. If the name was computed from the document, build the expression by hand, with a type of its own. MongoDB supports that from 7.2 on:
 
 ```ts
 import { MongoAggOperator } from '@prisma/orm-mongo/query-ast/execution';
+import type { DocField, TypedAggExpr } from '@prisma/orm-mongo/query-builder';
 
-const value = { ...f.key, node: MongoAggOperator.of('$getField', { field: f.key.node }) };
+function computedField(name: TypedAggExpr<DocField>): TypedAggExpr<DocField> {
+  return {
+    _field: { codecId: 'mongo/document@1', nullable: false },
+    node: MongoAggOperator.of('$getField', { field: name.node }),
+  };
+}
+
+orders.addFields((f) => ({ value: computedField(f.key) }));
 ```
 
 ## `mongo-ttl-on-capped-collection-refused`
+
+This applies only to an index of a collection whose options set `capped`. An expiring index on any other collection stays as it is.
 
 A capped collection already removes its oldest documents when it is full. Ask the user which of the two they need: remove `expireAfterSeconds` from the index, or `capped` from the collection's options. MongoDB can't turn a capped collection into another in place, so the second means a new collection and a copy of the documents.

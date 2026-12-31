@@ -128,17 +128,62 @@ describe('MongoMigrationRunner, a use that MongoDB refuses below feature compati
     expect(failure.cause).toBe(error);
   });
 
-  it('says that the operations before it stay applied', async () => {
-    const [{ operation, code, codeName, errmsg }] = refusals as [Refusal];
+  describe('after other operations ran', () => {
+    const emailIndex = createIndex('users', [{ field: 'email', direction: 1 }]);
+    const secondUpdate = dataTransform('fill role', {
+      run: () => rawUpdateMany('users', { role: null }, { $set: { role: 'reader' } }),
+    });
+    const BEGINNING = `${WHY} MongoDB's text names 7.1, but 7.0 is enough.`;
+    const END = 'The operations that ran before the failure stay applied.';
 
-    const { why } = await runRefused(
-      [update, operation],
-      new MongoServerError({ code, codeName, errmsg }),
-    );
+    async function whyAfter(
+      before: readonly AnyMongoMigrationOperation[],
+      executionChecks?: Parameters<typeof executeFromMigrationDirectory>[3],
+    ) {
+      const harness = makeHarness();
+      harness.inspectionExecutor.indexes = [{ v: 2, key: { email: 1 }, name: 'email_1' }];
+      harness.driver.failAggregateWith(
+        new MongoServerError({
+          code: 7406100,
+          errmsg:
+            '$out to time-series collections is only supported on FCV greater than or equal to 7.1',
+        }),
+      );
+      const result = await executeFromMigrationDirectory(
+        harness,
+        [...before, copy],
+        { dirName: '20261201T0000_change' },
+        executionChecks,
+      );
+      return result.assertNotOk().why;
+    }
 
-    expect(why).toBe(
-      `${WHY} A new run skips an operation whose check shows it already ran; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.`,
-    );
+    it('names the one that has no check, which a new run repeats', async () => {
+      expect(await whyAfter([emailIndex, update])).toBe(
+        `${BEGINNING} A new run repeats operation "${update.id}", because it has no check that shows that it already ran. ${END}`,
+      );
+    });
+
+    it('names several that have no check', async () => {
+      expect(await whyAfter([update, secondUpdate])).toBe(
+        `${BEGINNING} A new run repeats operations "${update.id}" and "${secondUpdate.id}", because they have no check that shows that they already ran. ${END}`,
+      );
+    });
+
+    it('promises nothing about one that has a check', async () => {
+      const why = await whyAfter([emailIndex]);
+
+      expect(why?.startsWith(BEGINNING)).toBe(true);
+      expect(why).not.toContain('new run');
+    });
+
+    it('names all of them when postchecks are turned off', async () => {
+      const why = await whyAfter([emailIndex, update], { prechecks: false, postchecks: false });
+
+      expect(why).toBe(
+        `${BEGINNING} A new run repeats operations "${emailIndex.id}" and "${update.id}", because postchecks or idempotency checks are turned off. ${END}`,
+      );
+    });
   });
 
   it.each(refusals)(

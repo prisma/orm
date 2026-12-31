@@ -16,6 +16,13 @@ changes:
         - '\bMongoRunnerDependencies\b'
         - '\bcreateRunnerDependencies\b'
         - '\bMongoMigrationRunner\b'
+  - id: mongo-min-server-version-constant
+    summary: |
+      `MONGO_MIN_SERVER_VERSION` from `@prisma/orm-target-mongo/target/server-version` is `'7.0.3'`, no longer `'8.0'`. It has three numbers now, and its type is its value.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\bMONGO_MIN_SERVER_VERSION\b'
 ---
 
 ## `mongo-schema-ir-database-version`
@@ -56,3 +63,7 @@ readDatabaseVersionText: () => readDatabaseVersionText(db),
 ```
 
 `MongoMigrationRunner`, used by itself, doesn't check the version. The runner that `mongoTargetDescriptor.migrations.createRunner` returns does, so use that one, or check the version yourself.
+
+## `mongo-min-server-version-constant`
+
+Code that compares a server's version with the constant has to compare all three numbers: 7.0.2 is too old, and 7.0.3 is not. Replace `'8.0'` where a type, a test or a text of yours repeats the value.

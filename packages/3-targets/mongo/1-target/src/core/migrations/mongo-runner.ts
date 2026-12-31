@@ -894,19 +894,20 @@ function rerunText(runAgain: string, before: Ran): string {
     : `${runAgain}; operations that already ran are skipped.`;
 }
 
-/** What a new run does with the operations that ran before the one that stopped, if there are any. */
-function newRunFacts(before: Ran): readonly string[] {
-  if (before.operations.length === 0) return [];
+/**
+ * Names the operations before the failed one that a new run repeats, or `undefined` when none is certain to run again. It does not promise that the others are skipped: a later operation can undo what the check of an earlier one looks for.
+ */
+function repeatedOnRerunText(before: Ran): string | undefined {
+  const repeated = before.skips
+    ? before.operations.filter((operation) => !hasCheck(operation))
+    : before.operations;
+  if (repeated.length === 0) return undefined;
+  const one = repeated.length === 1;
+  const named = `operation${one ? '' : 's'} ${quotedList(repeated.map(({ id }) => id))}`;
   if (!before.skips) {
-    return [
-      'With postchecks or idempotency checks turned off, a new run skips no operation, so each operation that already ran runs again.',
-    ];
+    return `A new run repeats ${named}, because postchecks or idempotency checks are turned off.`;
   }
-  return before.operations.some((operation) => operation.postcheck.length === 0)
-    ? [
-        'A new run skips an operation whose check shows it already ran; an operation with no check, such as a copy in a dataTransform, runs again.',
-      ]
-    : ['A new run skips the operations that already ran.'];
+  return `A new run repeats ${named}, because ${one ? 'it has no check that shows that it' : 'they have no check that shows that they'} already ran.`;
 }
 
 function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undefined {
@@ -1555,11 +1556,12 @@ function featureCompatibilityVersionRefusal(
   const reason = mongoErrorText(error);
   const why = featureCompatibilityVersionRefusalWhy(command.kind, mongoCode, reason);
   if (typeof mongoCode !== 'number' || why === undefined) return undefined;
+  const repeated = repeatedOnRerunText(before);
   return runnerFailure(
     'MIGRATION.EXECUTION_FAILED',
     `Operation ${op.id} failed: MongoDB error ${typeof codeName === 'string' ? `${mongoCode} (${codeName})` : mongoCode}: ${reason}`,
     {
-      why: [why, ...newRunFacts(before)].join(' '),
+      why: repeated === undefined ? why : `${why} ${repeated}`,
       meta: {
         operationId: op.id,
         mongoCode,

@@ -1,5 +1,5 @@
 /**
- * The runner recognises a refusal caused by the feature compatibility version by MongoDB's text. So each recorded text is compared here with what the server that CI runs says, and a release of 7.0 that rewords one fails here.
+ * The runner recognises these refusals only by the text of MongoDB's error. The unit tests use recorded texts, so this file provokes each refusal on a real server: it fails when CI moves to a release of 7.0 that words one differently.
  */
 
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';

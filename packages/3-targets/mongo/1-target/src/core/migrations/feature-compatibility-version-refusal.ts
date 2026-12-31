@@ -7,7 +7,7 @@ type CommandKind = (AnyMongoDdlCommand | AnyMongoCommand)['kind'];
 interface FeatureCompatibilityVersionRefusal {
   readonly commandKinds: readonly CommandKind[];
   readonly mongoCode: number;
-  /** The start of MongoDB's text. Commands of `commandKinds` get it only while the feature compatibility version is below 7.0, so it proves the cause. */
+  /** The start of MongoDB's text. Commands of `commandKinds` get it only while the feature compatibility version is below 7.0: with a higher one, about 100 valid and invalid commands on 7.0.3, 7.0.50, 8.0.40 and 9.0.9 never did. */
   readonly textStart: string;
   /** Added to the `why` that the user reads. */
   readonly note?: string;
