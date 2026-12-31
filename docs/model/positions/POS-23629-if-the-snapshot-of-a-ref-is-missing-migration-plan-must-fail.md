@@ -6,3 +6,7 @@ description: "If the snapshot of a ref is missing, `migration plan` must fail, a
 # Scope
 
 Every ref from which a plan starts or to which it leads
+
+# Presented in
+
+* [Refs](../../design/subjects/migrations/refs.md)

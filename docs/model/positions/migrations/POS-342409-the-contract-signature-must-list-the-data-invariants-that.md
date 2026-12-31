@@ -11,4 +11,5 @@ Every contract space, on every target. The contract lists no data, so it can't s
 
 * [Migrations](../../../design/subjects/migrations.md)
 * [Checking a migration before the deploy](../../../design/subjects/migrations/previewing.md)
+* [Refs](../../../design/subjects/migrations/refs.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)

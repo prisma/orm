@@ -14,3 +14,4 @@ All migrations of the project. It doesn't report a placeholder in `migration.ts`
 * [Migrations](../../../design/subjects/migrations.md)
 * [The files of a migration](../../../design/subjects/migrations/migration-files.md)
 * [Checking a migration before the deploy](../../../design/subjects/migrations/previewing.md)
+* [Refs](../../../design/subjects/migrations/refs.md)

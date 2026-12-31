@@ -14,5 +14,6 @@ Every target
 * [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [Checking a migration before the deploy](../../../design/subjects/migrations/previewing.md)
+* [Refs](../../../design/subjects/migrations/refs.md)
 * [ADR 218: A migration starts only at a contract in the migration graph](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
 * [ADR 364: Prisma ORM does not use a shadow database](../../../architecture%20docs/adrs/ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)

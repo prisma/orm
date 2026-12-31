@@ -83,7 +83,7 @@ The commands under `prisma telemetry` report nothing themselves.[^POS-73747] So 
 In CI, nothing is reported, and no notice is printed.[^POS-32656] The commands recognize the usual CI services by their environment variables.[^POS-51767] If a service isn't recognized, one of the two variables above helps.
 
 [^POS-32656]: **POS-32656.** In CI, the commands must report nothing to Prisma and print no notice about it. *Scope:* Every command, in the CI services that the commands recognize by their environment variables, unless `CI` is `false`. Such a variable doesn't count if it stands only in a `.env` file. If a service isn't recognized, `PRISMA_DISABLE_TELEMETRY=1` or `DO_NOT_TRACK=1` helps. *Explained in:* [Command line](../command-line.md#the-commands-send-anonymous-telemetry-which-you-can-switch-off), [What a script can rely on](what-a-script-can-rely-on.md#in-a-typical-pipeline-only-db-migrate-changes-a-database)
-[^POS-51767]: **POS-51767.** The command line detects CI if `CI` or a variable that CI services set isn't empty, unless `CI` is `false`. *Scope:* Every command that behaves differently in CI, such as for refs, prompts and telemetry.
+[^POS-51767]: **POS-51767.** The command line detects CI if `CI` or a variable that CI services set isn't empty, unless `CI` is `false`. *Scope:* Every command that behaves differently in CI, such as for refs, prompts and telemetry. *Explained in:* [Refs](../migrations/refs.md#by-default-db-migrate-and-db-update-change-only-the-ref-db)
 
 The config of the project has no setting for telemetry, on purpose.[^POS-34458] It is in the repository, so whoever changed it there would decide for everybody who works on the project. The user's own file concerns only them, and never appears in a pull request.
 

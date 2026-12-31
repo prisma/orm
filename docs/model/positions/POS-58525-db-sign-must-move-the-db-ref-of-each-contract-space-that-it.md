@@ -6,3 +6,7 @@ description: "`db sign` must move the `db` ref of each contract space that it si
 # Scope
 
 The application's contract space and those of extensions. Runs without `--advance-ref`, which names another ref, and without `--no-advance-ref`
+
+# Presented in
+
+* [Refs](../../design/subjects/migrations/refs.md)

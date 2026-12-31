@@ -14,6 +14,7 @@ x-follows-from: [POS-19603]
 * [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [The change policy and the data protection policy](../../../design/subjects/migrations/policies.md)
+* [Refs](../../../design/subjects/migrations/refs.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)
 * [ADR 307: No recovery resets or drops a database](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)

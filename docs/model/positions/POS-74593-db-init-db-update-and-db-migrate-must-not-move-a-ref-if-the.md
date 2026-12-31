@@ -9,4 +9,5 @@ Runs without `--advance-ref`. `db sign` moves its ref also with `--db`
 
 # Presented in
 
+* [Refs](../../design/subjects/migrations/refs.md)
 * [Verifying and signing a database](../../design/subjects/migrations/verifying.md)

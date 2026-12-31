@@ -11,3 +11,4 @@ Every project, if both migrations start at the same contract. The command is `mi
 # Presented in
 
 * [Migrations](../../design/subjects/migrations.md)
+* [Refs](../../design/subjects/migrations/refs.md)

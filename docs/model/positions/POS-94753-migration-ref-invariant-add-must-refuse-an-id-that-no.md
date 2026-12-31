@@ -10,3 +10,4 @@ Every ref of the application. A migration provides an id once its `migration.ts`
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Refs](../../design/subjects/migrations/refs.md)

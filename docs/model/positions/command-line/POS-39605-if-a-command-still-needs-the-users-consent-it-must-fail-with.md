@@ -10,3 +10,4 @@ description: "If a command still needs the user's consent, it must fail with `--
 # Presented in
 
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
+* [Refs](../../../design/subjects/migrations/refs.md)

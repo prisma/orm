@@ -14,3 +14,4 @@ Every contract space, also in CI and for pull requests. `migration graph` shows 
 * [Declined features](../../../design/subjects/declined-features.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [Checking a migration before the deploy](../../../design/subjects/migrations/previewing.md)
+* [Refs](../../../design/subjects/migrations/refs.md)

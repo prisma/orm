@@ -10,3 +10,4 @@ Every project that has a `db` ref. On an empty migration graph, `migration new` 
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Refs](../../design/subjects/migrations/refs.md)

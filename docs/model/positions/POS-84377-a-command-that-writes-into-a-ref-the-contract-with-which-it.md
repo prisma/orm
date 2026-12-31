@@ -6,3 +6,7 @@ description: "A command that writes into a ref the contract with which it signed
 # Scope
 
 `db init`, `db update`, `db migrate` and `db sign`, also with `--advance-ref`
+
+# Presented in
+
+* [Refs](../../design/subjects/migrations/refs.md)

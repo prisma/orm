@@ -6,3 +6,7 @@ description: "If `db init`, `db update` or `db migrate` can't write the ref afte
 # Scope
 
 Every target. `db sign` fails instead
+
+# Presented in
+
+* [Refs](../../design/subjects/migrations/refs.md)

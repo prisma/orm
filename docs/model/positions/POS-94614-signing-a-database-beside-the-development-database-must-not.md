@@ -9,4 +9,5 @@ What documents, skills and advice tell users to do: such a database, for example
 
 # Presented in
 
+* [Refs](../../design/subjects/migrations/refs.md)
 * [Verifying and signing a database](../../design/subjects/migrations/verifying.md)

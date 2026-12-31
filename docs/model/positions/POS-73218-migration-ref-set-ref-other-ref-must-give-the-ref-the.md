@@ -6,3 +6,7 @@ description: "`migration ref set <ref> <other ref>` must give the ref the contra
 # Scope
 
 Only if the second argument is a ref. For a hash or a migration, the invariants stay as they are
+
+# Presented in
+
+* [Refs](../../design/subjects/migrations/refs.md)
