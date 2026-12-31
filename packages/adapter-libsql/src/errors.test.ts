@@ -105,6 +105,16 @@ describe('LibSQL error handling', () => {
       'SQLITE_ERROR: no such column: a: b',
       { kind: 'ColumnNotFound', column: 'a: b' },
     ],
+    [
+      'a missing table whose name repeats the message',
+      'SQLITE_ERROR: no such table: main.a no such table: b',
+      { kind: 'TableDoesNotExist', table: 'main.a no such table: b' },
+    ],
+    [
+      'a missing column whose name repeats the message',
+      'SQLITE_ERROR: no such column: a no such column: b',
+      { kind: 'ColumnNotFound', column: 'a no such column: b' },
+    ],
   ])('local error for %s is mapped', (_name, message, expected) => {
     expect(convertDriverError({ code: 'SQLITE_ERROR', message, rawCode: 1 })).toEqual({
       ...expected,

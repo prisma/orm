@@ -4,6 +4,8 @@ import { Error as DriverAdapterErrorObject, MappedError } from '@prisma/driver-a
 const SQLITE_BUSY = 5
 const PRIMARY_ERROR_CODE_MASK = 0xff
 const CHECK_CONSTRAINT_FAILED = 'CHECK constraint failed: '
+const NO_SUCH_TABLE = 'no such table: '
+const NO_SUCH_COLUMN = 'no such column: '
 
 export function convertDriverError(error: unknown): DriverAdapterErrorObject {
   if (isDriverError(error)) {
@@ -59,15 +61,15 @@ export function mapDriverError(error: LibsqlError): MappedError {
         return {
           kind: 'SocketTimeout',
         }
-      } else if (message.startsWith('no such table')) {
+      } else if (message.startsWith(NO_SUCH_TABLE)) {
         return {
           kind: 'TableDoesNotExist',
-          table: message.split('no such table: ').at(1),
+          table: message.slice(NO_SUCH_TABLE.length),
         }
-      } else if (message.startsWith('no such column')) {
+      } else if (message.startsWith(NO_SUCH_COLUMN)) {
         return {
           kind: 'ColumnNotFound',
-          column: message.split('no such column: ').at(1),
+          column: message.slice(NO_SUCH_COLUMN.length),
         }
       } else if (message.includes('has no column named ')) {
         return {
