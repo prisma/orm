@@ -69,7 +69,7 @@ export function iteratorConsumedError(
   );
 }
 
-/** The rows of an iterator that isn't ours, such as a generator that somebody wrote, or a result of another copy of this package. They are read one by one. */
+/** The rows of an iterator that isn't ours, such as a generator that somebody wrote, or a result of another copy of this package. They are read one by one. As in `for await`, any truthy `done` ends them, so whatever reads a result of such an iterator tests `done` in the same way. */
 export class IteratorRows<Row> extends RowsReader<Row> {
   readonly iterator: AsyncIterator<Row, void>;
 
@@ -84,7 +84,7 @@ export class IteratorRows<Row> extends RowsReader<Row> {
 
   async readAll<Out>(map: (row: Row) => Out, onCloseError?: OnCloseError): Promise<Out[]> {
     const read: Out[] = [];
-    for (let next = await this.next(); next.done !== true; next = await this.next()) {
+    for (let next = await this.next(); !next.done; next = await this.next()) {
       try {
         read.push(map(next.value));
       } catch (error) {
@@ -129,7 +129,7 @@ export class ArrayRows<Row> extends RowsReader<Row> {
 
   async readAll<Out>(map: (row: Row) => Out): Promise<Out[]> {
     const read: Out[] = [];
-    for (let next = this.next(); next.done !== true; next = this.next()) {
+    for (let next = this.next(); !next.done; next = this.next()) {
       read.push(map(next.value));
     }
     return read;
@@ -175,7 +175,7 @@ export class MappedRows<In, Out> extends RowsReader<Out> {
   }
 
   readonly #mapped = (result: RowResult<In>): RowResult<Out> | Promise<RowResult<Out>> => {
-    if (result.done === true) return result;
+    if (result.done) return result;
     try {
       return { done: false, value: this.#map(result.value) };
     } catch (error) {
