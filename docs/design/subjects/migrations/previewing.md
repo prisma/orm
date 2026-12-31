@@ -82,7 +82,7 @@ With two exceptions, the dry run is refused with the same error code as the depl
 
 [^POS-189981]: **POS-189981.** When a pull request adds a capability to the contract, the team has to make sure itself that the production database has it. *Scope:* SQL databases, where the deploy checks this and refuses, and the dry run doesn't.
 [^POS-29329]: **POS-29329.** Every command that changes a database must first bring Prisma's own tables up to date, before it reads the signature of another contract space or checks a policy. *Scope:* `db init`, `db update`, `db migrate` and `db sign`, on every target, also if the command then refuses. A dry run changes nothing. *Explained in:* [Glossary](../../glossary.md#prisma-contract-space), [Contract spaces](contract-spaces.md#every-command-that-changes-a-database-updates-prisma-orms-own-tables-first)
-[^POS-29027]: **POS-29027.** A command that only reads a database must not change Prisma's own tables. *Scope:* `db verify`, `migration status`, `migration log` and every dry run, on every target. *Explained in:* [The commands for migrations](commands.md#db-update-normally-asks-before-it-deletes-data-and-db-migrate-never-does), [Contract spaces](contract-spaces.md#every-command-that-changes-a-database-updates-prisma-orms-own-tables-first)
+[^POS-29027]: **POS-29027.** A command that only reads a database must not change Prisma's own tables. *Scope:* `db verify`, `migration status`, `migration log` and every dry run, on every target. *Explained in:* [Contract spaces](contract-spaces.md#every-command-that-changes-a-database-updates-prisma-orms-own-tables-first)
 
 ## There is no dry run without the database
 

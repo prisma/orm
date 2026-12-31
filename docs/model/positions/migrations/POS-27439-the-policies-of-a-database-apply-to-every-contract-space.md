@@ -5,7 +5,7 @@ description: "The policies of a database apply to every contract space that a co
 
 # Scope
 
-Every target. The signature of an extension's contract space carries no policies
+Every target. The signature of an extension's contract space carries no policies. The one exception is POS-25785: `db init` and `db update` run the migrations of an extension also in a database that permits only `reconcile`
 
 # Presented in
 

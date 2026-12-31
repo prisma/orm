@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The `db` ref records the contract with which the development database was last signed, and `migration plan` and `migration new` must start from it unless `--from` names another start, or `migration plan` gets one from `--advance-ref`."
+x-follows-from: [POS-74183]
 ---
 
 # Scope

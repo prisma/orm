@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "In a database that allows only migrations, a missing column has to be brought back by a migration that the author writes by hand, because `migration plan` finds nothing to plan."
-x-follows-from: [POS-58173, POS-74183, POS-564701]
+x-follows-from: [POS-52868, POS-58173, POS-74183, POS-231339, POS-564701]
 ---
 
 # Scope

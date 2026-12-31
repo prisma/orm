@@ -160,7 +160,7 @@ To find out whether a database has run a migration, look at its signature: at th
 
 If somebody deletes a migration that a database has run, or plans it again, the signature of this database may name [a contract at which no migration starts or ends](changing-a-database.md#you-can-bring-a-database-back-into-the-migration-graph-without-a-reset).[^POS-62109]
 
-[^POS-62109]: **POS-62109.** `db migrate` must refuse, before it runs an operation, if a signature in the database names a contract that is not in the migration graph of its contract space. *Scope:* Every contract space, on every target, also in a dry run. An extension that ships no migrations is the exception. `migration status` only warns. *Explained in:* [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
+[^POS-62109]: **POS-62109.** `db migrate` must refuse, before it runs an operation, if a signature in the database names a contract that is not in the migration graph of its contract space. *Scope:* Every contract space, on every target, also in a dry run. The error is `MIGRATION.SIGNATURE_NOT_IN_GRAPH`. An extension that ships no migrations is the exception. `migration status` only warns. *Explained in:* [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
 
 ## Squashing combines many migrations into a new one, and keeps them
 

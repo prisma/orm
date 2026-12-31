@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "With a migration, a team can review and correct the operations before they run, try them on a copy of the data, and say what happens to the data."
-x-follows-from: [POS-27063, POS-362448]
+x-follows-from: [POS-27063, POS-40320, POS-362448]
 ---
 
 # Scope

@@ -1,6 +1,10 @@
+follows_from POS-52868:
+  "02317674 08c2f56d"
 follows_from POS-58173:
   "02317674 52a7c8dd"
 follows_from POS-74183:
   "02317674 a7e66495"
+follows_from POS-231339:
+  "02317674 87c624ef"
 follows_from POS-564701:
-  "02317674 7cf4b97c"
+  "02317674 56cd1210"

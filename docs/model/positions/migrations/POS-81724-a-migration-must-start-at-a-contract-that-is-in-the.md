@@ -6,7 +6,7 @@ x-follows-from: [ASM-959240]
 
 # Scope
 
-The application's contract space, in `migration plan` and `migration new`, whether the start comes from `--from`, the `db` ref or the ref after `--advance-ref`. In the graph is each contract at which a migration on disk starts or ends, also if later migrations lead on from it. The only exception is `migration plan` on an empty graph, if the start comes from a ref
+The application's contract space, in `migration plan` and `migration new`, whether the start comes from `--from`, the `db` ref or the ref after `--advance-ref`. The error is `MIGRATION.HASH_NOT_IN_GRAPH`. In the graph is each contract at which a migration on disk starts or ends, also if later migrations lead on from it. The only exception is `migration plan` on an empty graph, if the start comes from a ref
 
 # Presented in
 

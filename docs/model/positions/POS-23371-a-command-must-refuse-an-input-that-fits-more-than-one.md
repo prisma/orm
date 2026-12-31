@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A command must refuse an input that fits more than one contract or migration, and name the candidates."
+x-serves: [PRI-318604]
 ---
 
 # Scope

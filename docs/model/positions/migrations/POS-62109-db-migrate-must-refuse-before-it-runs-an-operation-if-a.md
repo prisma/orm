@@ -5,7 +5,7 @@ description: "`db migrate` must refuse, before it runs an operation, if a signat
 
 # Scope
 
-Every contract space, on every target, also in a dry run. An extension that ships no migrations is the exception. `migration status` only warns
+Every contract space, on every target, also in a dry run. The error is `MIGRATION.SIGNATURE_NOT_IN_GRAPH`. An extension that ships no migrations is the exception. `migration status` only warns
 
 # Presented in
 

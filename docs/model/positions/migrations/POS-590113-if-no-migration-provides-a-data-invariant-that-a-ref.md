@@ -6,7 +6,7 @@ x-follows-from: [POS-109259, POS-313866]
 
 # Scope
 
-Every target, unless the id is misspelt. Running the file changes the hash of the migration
+Every target, unless the id is misspelt. Running the file changes the hash of the migration. If a migration has the id and only no path leads over it, see POS-452254
 
 # Presented in
 

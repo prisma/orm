@@ -6,7 +6,7 @@ x-follows-from: [POS-92386]
 
 # Scope
 
-Every migration that is called a baseline
+Every migration from the empty contract. Others call it a baseline, but the documentation and the output of the commands don't use this word for it
 
 # Presented in
 
