@@ -215,7 +215,7 @@ export interface RuntimeConnection extends RuntimeQueryable {
    */
   transaction(options?: RuntimeTransactionOptions): Promise<RuntimeTransaction>;
   /**
-   * Returns the connection to the pool for reuse. Commit or roll back its transaction first: while `transaction()` is pending or its transaction is open, `release()` closes the connection instead, and resolves without an error. On a PostgreSQL client that has only one connection, because it was given a single `pg.Client` or is a serverless connection, that makes the client unusable. If `transaction()`, `commit()` or `rollback()` failed, or the connection is otherwise suspect, call `destroy(reason)` instead.
+   * Returns the connection to the pool for reuse. Commit or roll back its transaction first: while `transaction()` is pending or its transaction is open, `release()` gives the connection up instead, so that nothing uses it again, and resolves without an error. On a PostgreSQL client that has only one connection, because it was given a single `pg.Client` or is a serverless connection, that makes the client unusable. If `transaction()`, `commit()` or `rollback()` failed, or the connection is otherwise suspect, call `destroy(reason)` instead.
    */
   release(): Promise<void>;
   /**
@@ -331,7 +331,7 @@ function releasedInTransactionError(cause?: unknown): StructuredError {
     'DRIVER.NOT_CONNECTED',
     'The connection was given up before its transaction ended',
     {
-      why: 'release() or destroy() was called on the connection while transaction() was pending or its transaction was open, so the connection was closed.',
+      why: 'release() or destroy() was called on the connection while transaction() was pending or its transaction was open, so Prisma does not use the connection again.',
       fix: END_BEFORE_RELEASE,
       nextActions: [{ kind: 'edit-file', label: END_BEFORE_RELEASE }],
       ...ifDefined('cause', cause),
