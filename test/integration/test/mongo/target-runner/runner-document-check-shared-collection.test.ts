@@ -3,13 +3,12 @@ import {
   DEFAULT_DATABASE_POLICIES,
 } from '@internal/framework-components/control';
 import { MongoCollection } from '@internal/mongo-contract';
-import { collMod } from '@internal/target-mongo/migration';
+import { mongoTargetDescriptor } from '@internal/target-mongo/control';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
-import { contract } from './runner-statements-fixtures';
-import { useUsersDatabase } from './runner-users-fixtures';
+import { contract, useStatementsDatabase } from './runner-statements-fixtures';
 
-const live = useUsersDatabase('runner_document_check_shared_test');
+const live = useStatementsDatabase('runner_document_check_shared_test');
 
 const RENAME_TITLE =
   'If "title" is the old name of a field, rename it in these documents too, or its values are not kept: only in documents of that field\'s model, and only in those without a field of the new name, because a rename overwrites it.';
@@ -27,55 +26,74 @@ function withoutIdAndQuery(why: string): string {
     .replace(/Find them all with .*?\) in mongosh\./, 'Find them all with <query>.');
 }
 
-describe('MongoMigrationRunner, a document with a field the new validator does not name', () => {
-  const ID = { _id: { bsonType: 'objectId' } };
-  const STRING = { bsonType: 'string' };
-  const closed = (properties: Record<string, object>, required: readonly string[]) => ({
-    bsonType: 'object',
-    required: ['_id', ...required],
-    properties: { ...ID, ...properties },
-    additionalProperties: false,
-  });
-  const changeItems = (jsonSchema: Record<string, unknown>) =>
-    collMod(
-      'items',
-      { validator: { $jsonSchema: jsonSchema } },
-      { id: 'validator.items.update', checkDocuments: true },
-    );
-  const whyOf = async (
-    before: Record<string, unknown>,
-    after: Record<string, unknown>,
-    document: Record<string, unknown>,
-    policies?: DatabasePolicies,
-  ) => {
-    await live.db().createCollection('items', { validator: { $jsonSchema: before } });
-    await live
-      .db()
-      .collection('items')
-      .insertOne({ ...document }, { bypassDocumentValidation: true });
-    const result = await live.run(
-      [changeItems(after)],
-      contract('dest', {}, { items: new MongoCollection({}) }),
-      undefined,
-      policies,
-    );
-    if (result.ok) throw new Error('Expected the validator change to stop at its document check');
-    return result.failure.why ?? '';
-  };
+const STRING = { bsonType: 'string' };
+const INT = { bsonType: 'int' };
+type Properties = Readonly<Record<string, object>>;
 
-  const member = closed({ name: STRING, level: { bsonType: 'int' } }, ['name', 'level']);
-  const ticket = closed({ title: STRING, level: STRING }, ['title', 'level']);
-  const anyOf = (...models: readonly object[]) => ({ bsonType: 'object', anyOf: models });
+/** An object that requires all of its fields. */
+const all = (properties: Properties) => ({
+  bsonType: 'object',
+  required: Object.keys(properties),
+  properties,
+  additionalProperties: false,
+});
+
+function items(storageHash: string, models: Readonly<Record<string, Properties>>) {
+  const schemas = Object.keys(models)
+    .sort()
+    .map((name) => all({ _id: { bsonType: 'objectId' }, ...models[name] }));
+  return contract(
+    storageHash,
+    Object.fromEntries(
+      Object.entries(models).map(([name, properties]) => [
+        name,
+        { collection: 'items', fields: ['_id', ...Object.keys(properties)] },
+      ]),
+    ),
+    {
+      items: new MongoCollection({
+        validator: {
+          jsonSchema: { bsonType: 'object', anyOf: schemas },
+          validationLevel: 'strict',
+          validationAction: 'error',
+        },
+      }),
+    },
+  );
+}
+
+/** What the error says when `db update` stops at `document`, which one of the models `before` stored. */
+async function whyOf(
+  before: Readonly<Record<string, Properties>>,
+  after: Readonly<Record<string, Properties>>,
+  document: Record<string, unknown>,
+  options: { readonly savedContract?: boolean; readonly policies?: DatabasePolicies } = {},
+) {
+  const from = items('from', before);
+  const validator = from.storage.namespaces['unbound']?.entries.collection?.['items']?.validator;
+  await live.db().createCollection('items', { validator: { $jsonSchema: validator?.jsonSchema } });
+  await live
+    .db()
+    .collection('items')
+    .insertOne({ ...document });
+  const { result } = await live.planAndRun(from, items('to', after), [], [mongoTargetDescriptor], {
+    initSignature: true,
+    withoutOriginContract: options.savedContract !== true,
+    ...(options.policies === undefined ? {} : { policies: options.policies }),
+  });
+  if (result.ok) throw new Error('Expected the validator change to stop at its document check');
+  return withoutIdAndQuery(result.failure.why ?? '');
+}
+
+describe('db update without a saved contract, stopped at a document with a field the new validator does not name', () => {
+  const Member = { name: STRING, level: INT };
+  const Ticket = { title: STRING, level: STRING };
+  const ticket = { title: 'Fix it', level: '7' };
 
   it(
     'says to keep the values of a renamed field, and what to do with a document of a removed model',
     async () => {
-      const why = await whyOf(anyOf(member, ticket), anyOf(member), {
-        title: 'Fix it',
-        level: '7',
-      });
-
-      expect(withoutIdAndQuery(why)).toBe(
+      expect(await whyOf({ Member, Ticket }, { Member }, ticket)).toBe(
         [
           'It has _id <id>. That document has no "name", holds a value of type string in "level", which the new validator does not allow there, and has "title", a field the new validator does not name.',
           'Find them all with <query>.',
@@ -92,15 +110,12 @@ describe('MongoMigrationRunner, a document with a field the new validator does n
   it(
     'says to delete no document on a database that forbids the loss of data',
     async () => {
-      const why = await whyOf(
-        anyOf(member, ticket),
-        anyOf(member),
-        { title: 'Fix it', level: '7' },
-        {
+      const why = await whyOf({ Member, Ticket }, { Member }, ticket, {
+        policies: {
           ...DEFAULT_DATABASE_POLICIES,
           dataProtection: { ...DEFAULT_DATABASE_POLICIES.dataProtection, dataLoss: 'forbidden' },
         },
-      );
+      });
 
       expect(why).toContain(
         `${RENAME_TITLE} If that document is of a model that was removed from the contract, and not only renamed, do not change it: move it to another collection.`,
@@ -111,40 +126,82 @@ describe('MongoMigrationRunner, a document with a field the new validator does n
   );
 
   it(
-    'speaks of a removed model only when the document can be of one, and of a rename only when it has such a field',
+    'speaks of neither for a document of a model that the contract still has, though the error reads it as another',
     async () => {
-      const note = closed({ title: STRING, text: STRING }, ['title', 'text']);
-      const shorter = closed({ text: STRING }, ['text']);
+      const why = await whyOf(
+        { Note: { text: STRING }, Post: { title: STRING } },
+        { Note: { text: STRING }, Post: { title: STRING, a: { enum: ['x'] }, b: { enum: ['x'] } } },
+        { title: 'a post' },
+      );
 
-      const renamed = await whyOf(note, shorter, { title: 'a', text: 'b' });
-      await live.db().dropCollection('items');
-      const missing = await whyOf(shorter, note, { text: 'b' });
-
-      expect([
-        renamed.includes(RENAME_TITLE),
-        renamed.includes('removed from the contract'),
-        missing.includes('is the old name'),
-        missing.includes('removed from the contract'),
-      ]).toEqual([true, false, false, false]);
+      expect({
+        readAsNote: why.includes('has no "text"'),
+        renamed: why.includes('is the old name'),
+        removed: why.includes('removed from the contract'),
+      }).toEqual({ readAsNote: true, renamed: false, removed: false });
     },
     timeouts.spinUpMongoMemoryServer,
   );
 
   it(
-    'names what changes in the model the document belongs to, not a field another model newly requires',
+    'speaks of a rename, and of no removed model, when the document has a field that no model has, inside an object too',
     async () => {
-      const user = (required: readonly string[]) =>
-        closed({ email: STRING, plan: STRING }, required);
-      const task = (title: string) => closed({ title: { bsonType: title } }, ['title']);
-      const audit = closed({ at: STRING }, ['at']);
+      const home = (...fields: readonly string[]) => ({
+        home: all(Object.fromEntries(fields.map((field) => [field, STRING]))),
+      });
 
       const why = await whyOf(
-        anyOf(task('int'), user(['email'])),
-        anyOf(audit, user(['email', 'plan']), task('string')),
-        { title: 5 },
+        { Member: { ...home('city', 'zip') }, Ticket },
+        { Member: { ...home('city') }, Ticket },
+        { home: { city: 'Oslo', zip: '1' } },
       );
 
-      expect(withoutIdAndQuery(why)).toMatch(
+      expect([
+        why.includes('If "home.zip" is the old name of a field'),
+        why.includes('removed from the contract'),
+      ]).toEqual([true, false]);
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'speaks of neither with a saved contract, from which the plan asks about a lost field',
+    async () => {
+      const why = await whyOf({ Member, Ticket }, { Member }, ticket, { savedContract: true });
+
+      expect({
+        unknown: why.includes('has "title", a field the new validator does not name'),
+        renamed: why.includes('is the old name'),
+        removed: why.includes('removed from the contract'),
+      }).toEqual({ unknown: true, renamed: false, removed: false });
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+});
+
+describe('the document check when a model is added in the same change', () => {
+  it(
+    'names what changes in the model the document belongs to, not a field or a key another model newly requires',
+    async () => {
+      const home = (own: Properties, required: readonly string[]) => ({
+        home: { ...all(own), required },
+      });
+      const task = { home: all({ zip: STRING }) };
+
+      const why = await whyOf(
+        {
+          Task: { ...task, title: INT },
+          User: { ...home({ city: STRING, seen: STRING }, ['city']), email: STRING },
+        },
+        {
+          Audit: { at: STRING },
+          Task: { ...task, title: STRING },
+          User: { ...home({ city: STRING, seen: STRING }, ['city', 'seen']), email: STRING },
+        },
+        { home: { zip: '1' }, title: 5 },
+      );
+
+      expect(why).toMatch(
         /^This validator change changes what "title" accepts\. It has _id <id>\. That document holds a value of type int in "title", which the new validator does not allow there\. Find/,
       );
     },

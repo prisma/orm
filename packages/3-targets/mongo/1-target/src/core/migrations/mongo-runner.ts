@@ -1023,17 +1023,39 @@ function canBeOfKind(
   );
 }
 
-/** What to do with a document whose fields the new validator does not name: keep the values of a renamed field, and move a document of a removed model. */
+/** Whether an object of `shape` may have the field at `path`. */
+function mayHaveField(shape: FieldsShape, [name = '', ...below]: readonly string[]): boolean {
+  if (!Object.hasOwn(shape.properties, name)) return !shape.closed;
+  const inside = below.length === 0 ? undefined : nestedShapeOf(shape.properties[name]);
+  return inside === undefined || mayHaveField(inside, below);
+}
+
+/**
+ * What to do with a document whose fields the new validator does not name, for `db update` without a saved contract, which does not ask about a lost field that may be another model's: keep the values of a renamed field, and move a document of a removed model. The document was read as one kind, and may be of another that is still in the contract, so neither is said of a field that some kind may have, nor of a document that can be of one.
+ */
 function leftBehindAdvice(
+  fields: ReadonlyMap<string, DocumentField>,
   undeclared: readonly string[],
-  mayBeOfRemovedModel: boolean,
+  kinds: {
+    readonly removed: readonly ValidatorDocumentShape[];
+    readonly after: readonly ValidatorDocumentShape[];
+  },
   policies: DatabasePolicies | undefined,
 ): readonly string[] {
   if (undeclared.length === 0) return [];
+  const unknown = undeclared.filter(
+    (path) => !kinds.after.some((kind) => mayHaveField(kind, path.split('.'))),
+  );
+  const canBeOneOf = (shapes: readonly ValidatorDocumentShape[]) =>
+    shapes.some((shape) => canBeOfKind(fields, shape));
   const mayLoseData = policies?.dataProtection.dataLoss !== 'forbidden';
   return [
-    `If ${undeclared.length === 1 ? quotedList(undeclared) : `one of ${quotedList(undeclared)}`} is the old name of a field, rename it in these documents too, or its values are not kept: only in documents of that field's model, and only in those without a field of the new name, because a rename overwrites it.`,
-    ...(mayBeOfRemovedModel
+    ...(unknown.length === 0
+      ? []
+      : [
+          `If ${unknown.length === 1 ? quotedList(unknown) : `one of ${quotedList(unknown)}`} is the old name of a field, rename it in these documents too, or its values are not kept: only in documents of that field's model, and only in those without a field of the new name, because a rename overwrites it.`,
+        ]),
+    ...(canBeOneOf(kinds.removed) && !canBeOneOf(kinds.after)
       ? [
           `If that document is of a model that was removed from the contract, and not only renamed, do not change it: move it to another collection${mayLoseData ? ', or delete it if nobody needs it' : ''}.`,
         ]
@@ -3026,7 +3048,6 @@ export class MongoMigrationRunner {
             shape,
             '',
           );
-    const nested = nestedFindings(touched, fields);
     /** The change of the root model whose document it is, since another one may newly require a field that this document does without. */
     const touchedInDocument =
       shape === undefined
@@ -3035,6 +3056,7 @@ export class MongoMigrationRunner {
             ...pairing,
             documentShapes: pairing.documentShapes.filter((pair) => pair.after.root === shape.root),
           });
+    const nested = nestedFindings(touchedInDocument, fields);
     const shownProblems = [
       ...problems,
       ...[
@@ -3055,11 +3077,9 @@ export class MongoMigrationRunner {
       `Find them all with ${query} in mongosh.`,
     ];
     const uncheckable = problems.length > 0 && problems.every((problem) => problem.uncheckable);
+    const isWithoutOrigin = source === 'contract' && !position.startsFromContract;
     const backfills =
-      uncheckable ||
-      !hadValidator ||
-      source === 'extensionMigration' ||
-      (source === 'contract' && !position.startsFromContract)
+      uncheckable || !hadValidator || source === 'extensionMigration' || isWithoutOrigin
         ? { sentences: [], rowsWithoutValue: [] }
         : backfillAdvice(
             contract,
@@ -3085,11 +3105,14 @@ export class MongoMigrationRunner {
     const why = [
       ...found,
       ...advice,
-      ...leftBehindAdvice(
-        problems.flatMap(({ undeclared }) => undeclared ?? []),
-        pairing.unpairedBefore.some((kind) => canBeOfKind(fields, kind)),
-        position.policies,
-      ),
+      ...(isWithoutOrigin
+        ? leftBehindAdvice(
+            fields,
+            problems.flatMap(({ undeclared }) => undeclared ?? []),
+            { removed: pairing.unpairedBefore, after: after.documentShapes },
+            position.policies,
+          )
+        : []),
       ...{
         appMigration: [
           "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run that migration.ts with node; then run the command again.",
