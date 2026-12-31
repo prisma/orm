@@ -150,3 +150,13 @@ A ref can name a contract to which no migration leads, and `migration check` rep
 `db init`, `db update` and `db migrate` only warn if they have changed the database and then can't write the ref. They name a command that writes it later, and exit with `0`. The schema has changed, and an error would tell a pipeline to repeat the change or to roll it back. Neither would be right. `db sign` does fail, because it has changed no schema, and running it again writes the ref. Before they change a database, all these commands check the name of the ref, and that they can produce the copy.
 
 No command that changes a database learns from a ref where this database is. `db migrate` reads the signature, and `db update` the schema itself. A ref says what a database should have, or what it had. Only the database can say what it has now.
+
+<!-- recall:begin -->
+
+## More on this subject
+
+**ADR**
+
+- [ADR 218: A migration starts only at a contract in the migration graph](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
+
+<!-- recall:end -->

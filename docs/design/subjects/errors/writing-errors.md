@@ -7,6 +7,8 @@ x-belongs-to: /design/subjects/errors.md
 
 # Writing an error or a warning
 
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Errors](../errors.md). <!-- recall -->
+
 Code of Prisma ORM and of its extensions reports a problem in one of four forms: as a finding, a bug, a warning or an error with a code. If you write such code, this page tells you which form to choose, and how your report gets to the user.
 
 As a rule, your code reports a problem in the place where it finds it, because it knows best there what exactly is wrong. This is how a command reports that the file of a migration is missing:

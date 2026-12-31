@@ -184,3 +184,13 @@ If you show that you are more capable and more committed than we are, for the su
 We won't make Prisma ORM worse for anybody to serve our own products. Prisma earns money with hosted products such as Prisma Postgres, and some users worry that the open-source ORM will have to pay for that. We do want our products to take advantage of Prisma ORM, and our business influences what we ourselves work on. But we don't limit what you can build, and never want to. This is why the framework is open. Prisma ORM works in the same way wherever your database is hosted, and you don't need our products for it.
 
 All of Prisma's hosted products build on the same interfaces of Prisma ORM that are available to everybody else, with the same access and no more. This is how we enforce the promise. A service that tries out a migration before a deploy, for example, can come from us or from anybody else, and both use the same interface ([ADR 365](../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)). If one of our products needs an interface that Prisma ORM doesn't have, we add it for everybody.
+
+<!-- recall:begin -->
+
+## More on this subject
+
+**ADR**
+
+- [ADR 005: Thin Core, Fat Targets](../architecture%20docs/adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md): The core holds contracts, plans, the lifecycle and verification, and no behaviour of one database. What is specific to a database stands in its target and adapter, behind interfaces. Query code asks which capabilities the contract requires, and never which database it runs on. Targets and drivers declare capabilities, adapters don't. Its package names and list of hooks are out of date.
+
+<!-- recall:end -->
