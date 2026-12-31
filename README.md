@@ -103,7 +103,7 @@ Nothing to approve.
 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0.3 is the oldest server that Prisma supports, and the commands refuse an older one | Being rebuilt so that every supported server has all that Prisma offers: 7.0.3 becomes the oldest version, and two uses that need a newer server go. Then its last reviews, and you |
 | [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | Back in work, so that nothing in it contradicts the design any more: Steward objects that the runner writes the instructions. Then its last reviews, Steward, and you |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | On hold with [#31695](https://github.com/prisma/orm/pull/31695), until you have decided what `db init` is for |
-| [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Is reduced to the read itself. The script and the long repair instructions leave it |
+| [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Rebuilt, half its size. Its reviews run side by side now, then Steward, then you |
 
 ## Pull requests: halted
 
