@@ -320,6 +320,10 @@ query.rawCommand({ /* full Mongo command */ });
 
 Prefer `pipe(...)` over `rawCommand(...)` when possible — `pipe` keeps the rest of the chain typed, while `rawCommand` is a complete bypass.
 
+## Server versions
+
+A few uses, such as `fn.getField` with a computed name, need a newer server than MongoDB 7.0, the oldest supported one: [the table in the MongoDB Family page](../architecture%20docs/subsystems/10.%20MongoDB%20Family.md#server-versions) lists them.
+
 ## Limitations
 
 A few corners of the API are intentionally not yet typed:

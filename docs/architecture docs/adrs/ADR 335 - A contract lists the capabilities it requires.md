@@ -169,7 +169,7 @@ A SQL or MongoDB target may implement `databaseCapabilitiesNotProvided`. It rece
 - `db update`, `db init` and `db migrate` are refused until the database provides what the contract requires, so the refusal is the first thing to fix. The CLI gives no drift advice for the refusal itself, because no command changes a server's version, and none for other differences found in the same run. Those differences are still listed, and the next run gives their advice once the refusal is gone.
 - A target that implements the hook must therefore also refuse in its runner, as every SQL target and MongoDB's do; otherwise the CLI would withhold advice for commands that would have worked.
 
-Each target's runner behind `db migrate`, `db update` and `db init` reads the database's version once and checks every contract space before any space's operations run. It fails with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED` and sends nothing that changes the database.
+Each target's runner behind `db migrate`, `db update` and `db init` reads the database's version once, before any space's operations run, and on SQL checks every contract space against it. It fails with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED` and sends nothing that changes the database.
 
 No message needs a version the author stated: each speaks of the first version that provides a capability, which the table answers, or says that no known version provides it. Every `db.` key the contract requires is checked against the database. A database older than the oldest supported version, the table's first row, is refused whatever the contract requires, on every SQL database and on MongoDB, which has no table:
 

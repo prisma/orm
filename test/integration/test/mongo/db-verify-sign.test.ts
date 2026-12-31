@@ -5,6 +5,7 @@ import { MongoControlDriver } from '@internal/driver-mongo/control';
 import { createMongoFamilyInstance, mongoFamilyDescriptor } from '@internal/family-mongo/control';
 import { createControlStack, issueOutcome } from '@internal/framework-components/control';
 import { MongoCollection, type MongoContract, MongoIndex } from '@internal/mongo-contract';
+import { MongoSchemaCollection, MongoSchemaIndex, MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { mongoTargetDescriptor } from '@internal/target-mongo/control';
 import { applicationDomainOf, timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
@@ -300,6 +301,34 @@ describe('db verify + db sign for Mongo (end-to-end)', {
       expect(
         result.schema.issues.some((i) => issueOutcome(i) === 'not-found' && i.path.length === 1),
       ).toBe(true);
+    });
+  });
+
+  describe('schemaVerify and the version of the server', () => {
+    it.each([
+      { version: '6.0.27', code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED' },
+      { version: undefined, code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED' },
+      { version: '7.0.50', code: undefined },
+    ])('gives the code $code for a matching schema from version $version', ({ version, code }) => {
+      const users = new MongoSchemaCollection({
+        name: 'users',
+        indexes: [
+          new MongoSchemaIndex({
+            name: 'email_1',
+            keys: [{ field: 'email', direction: 1 }],
+            unique: true,
+          }),
+        ],
+      });
+
+      const result = createInstance().verifySchema({
+        contract: baseContract,
+        schema: new MongoSchemaIR([users], { fromDatabase: true, databaseVersionText: version }),
+        strict: true,
+        frameworkComponents: [],
+      });
+
+      expect({ ok: result.ok, code: result.code }).toEqual({ ok: code === undefined, code });
     });
   });
 
