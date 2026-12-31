@@ -1,0 +1,84 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "./generated"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["public", "auth"]
+}
+
+enum Status {
+  ACTIVE
+  OLD    @map("old one")
+
+  @@map("post_status")
+  @@schema("public")
+}
+
+enum Role {
+  ADMIN
+
+  @@schema("auth")
+}
+
+model Post {
+  id        Int       @id
+  slug      String    @unique(map: "Post_slug_live", where: { deleted: false })
+  deleted   Boolean
+  deletedAt DateTime? @map("deleted_at")
+  title     String
+  shortName String    @db.VarChar(20)
+  code      String    @db.VarChar(20)
+  order     String
+  likes     Int
+  small     Int       @db.SmallInt
+  big       BigInt
+  status    Status
+  tags      String[]
+  comments  Comment[]
+
+  @@unique([title, slug(sort: Desc)], where: { deleted: { not: true } })
+  @@index([id], map: "bool_true", where: { deleted: true })
+  @@index([id], map: "is_null", where: { deletedAt: null })
+  @@index([id], map: "is_not_null", where: { deletedAt: { not: null } })
+  @@index([id], map: "text_equal", where: { title: "it's a \"b\\c\"" })
+  @@index([id], map: "text_empty", where: { title: "" })
+  @@index([id], map: "text_not", where: { title: { not: "x" } })
+  @@index([id], map: "varchar_equal", where: { code: "x" })
+  @@index([id], map: "varchar_quoted_not", where: { shortName: { not: "x" } })
+  @@index([id], map: "reserved", where: { order: "x" })
+  @@index([id], map: "int_equal", where: { likes: 1 })
+  @@index([id], map: "int_not_negative", where: { likes: { not: -1 } })
+  @@index([id], map: "int_max", where: { likes: 2147483647 })
+  @@index([id], map: "int_min", where: { likes: -2147483648 })
+  @@index([id], map: "smallint_equal", where: { small: 0 })
+  @@index([id], map: "smallint_negative", where: { small: -5 })
+  @@index([id], map: "bigint_equal", where: { big: 10 })
+  @@index([id], map: "bigint_negative", where: { big: -10 })
+  @@index([id], map: "enum_equal", where: { status: "ACTIVE" })
+  @@index([id], map: "enum_not_mapped", where: { status: { not: "old one" } })
+  @@index([id], map: "list_null", where: { tags: { not: null } })
+  @@index([id], map: "several", where: { deleted: false, deletedAt: null, likes: 3 })
+  @@index([likes], type: Hash, map: "typed", where: { deleted: false })
+  @@index([id], map: "raw_stored", where: raw("((lower(title) = 'x'::text) AND (status = 'ACTIVE'::post_status))"))
+  @@schema("public")
+}
+
+model Comment {
+  id      Int     @id
+  hidden  Boolean
+  postId  Int     @unique(where: { hidden: false })
+  post    Post    @relation(fields: [postId], references: [id])
+
+  @@schema("public")
+}
+
+model Member {
+  id   Int  @id
+  role Role
+
+  @@index([id], where: { role: "ADMIN" })
+  @@schema("auth")
+}

@@ -1,0 +1,693 @@
+{
+  "formatVersion": 1,
+  "target": "postgres",
+  "targetFamily": "sql",
+  "domain": {
+    "namespaces": {
+      "auth": {
+        "models": {
+          "Member": {
+            "storage": {
+              "table": "Member",
+              "namespaceId": "auth",
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "role": {
+                  "column": "role"
+                }
+              }
+            },
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int4@1"
+                },
+                "nullable": false
+              },
+              "role": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/enum@1",
+                  "typeParams": {
+                    "typeName": "auth.Role"
+                  }
+                },
+                "nullable": false
+              }
+            },
+            "relations": {}
+          }
+        }
+      },
+      "public": {
+        "models": {
+          "Post": {
+            "storage": {
+              "table": "Post",
+              "namespaceId": "public",
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "slug": {
+                  "column": "slug"
+                },
+                "deleted": {
+                  "column": "deleted"
+                },
+                "deletedAt": {
+                  "column": "deleted_at"
+                },
+                "title": {
+                  "column": "title"
+                },
+                "shortName": {
+                  "column": "shortName"
+                },
+                "code": {
+                  "column": "code"
+                },
+                "order": {
+                  "column": "order"
+                },
+                "likes": {
+                  "column": "likes"
+                },
+                "small": {
+                  "column": "small"
+                },
+                "big": {
+                  "column": "big"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "tags": {
+                  "column": "tags"
+                }
+              }
+            },
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int4@1"
+                },
+                "nullable": false
+              },
+              "slug": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": false
+              },
+              "deleted": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/bool@1"
+                },
+                "nullable": false
+              },
+              "deletedAt": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/timestamp-date@1",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "nullable": true
+              },
+              "title": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": false
+              },
+              "shortName": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "sql/varchar@1",
+                  "typeParams": {
+                    "length": 20
+                  }
+                },
+                "nullable": false
+              },
+              "code": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "sql/varchar@1",
+                  "typeParams": {
+                    "length": 20
+                  }
+                },
+                "nullable": false
+              },
+              "order": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": false
+              },
+              "likes": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int4@1"
+                },
+                "nullable": false
+              },
+              "small": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int2@1"
+                },
+                "nullable": false
+              },
+              "big": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int8@1"
+                },
+                "nullable": false
+              },
+              "status": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/enum@1",
+                  "typeParams": {
+                    "typeName": "post_status"
+                  }
+                },
+                "nullable": false
+              },
+              "tags": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": true,
+                "many": {
+                  "elementNullable": true
+                }
+              }
+            },
+            "relations": {
+              "comments": {
+                "to": {
+                  "namespace": "public",
+                  "model": "Comment"
+                },
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["id"],
+                  "targetFields": ["postId"]
+                }
+              }
+            }
+          },
+          "Comment": {
+            "storage": {
+              "table": "Comment",
+              "namespaceId": "public",
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "hidden": {
+                  "column": "hidden"
+                },
+                "postId": {
+                  "column": "postId"
+                }
+              }
+            },
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int4@1"
+                },
+                "nullable": false
+              },
+              "hidden": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/bool@1"
+                },
+                "nullable": false
+              },
+              "postId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int4@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {
+              "post": {
+                "to": {
+                  "namespace": "public",
+                  "model": "Post"
+                },
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": ["postId"],
+                  "targetFields": ["id"]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "roots": {
+    "Post": {
+      "namespace": "public",
+      "model": "Post"
+    },
+    "Comment": {
+      "namespace": "public",
+      "model": "Comment"
+    },
+    "Member": {
+      "namespace": "auth",
+      "model": "Member"
+    }
+  },
+  "extensions": {},
+  "requiredCapabilities": ["conn.interactiveTransactions", "db.returning"],
+  "profileHash": "12c248ca5c3528412859837597a57a47e3af2150f3ec993b2ba5d88803347f79",
+  "meta": {},
+  "storage": {
+    "storageHash": "ed1db6ee9c06a25ffb7307c2c2c8d31285638b30ddef5e04994495e9364c960f",
+    "namespaces": {
+      "auth": {
+        "id": "auth",
+        "kind": "postgres-schema",
+        "entries": {
+          "table": {
+            "Member": {
+              "columns": {
+                "id": {
+                  "dataType": "pg/int4",
+                  "codecId": "pg/int4@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "role": {
+                  "dataType": "pg/enum",
+                  "codecId": "pg/enum@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "typeName": "auth.Role"
+                  },
+                  "valueSet": {
+                    "plane": "storage",
+                    "entityKind": "valueSet",
+                    "namespaceId": "auth",
+                    "entityName": "Role"
+                  }
+                }
+              },
+              "uniques": [],
+              "indexes": [
+                {
+                  "name": "Member_id_idx",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(role = 'ADMIN'::auth.\"Role\")"
+                }
+              ],
+              "foreignKeys": [],
+              "primaryKey": {
+                "columns": ["id"]
+              }
+            }
+          },
+          "native_enum": {
+            "Role": {
+              "kind": "postgres-enum",
+              "typeName": "Role",
+              "members": ["ADMIN"]
+            }
+          },
+          "valueSet": {
+            "Role": {
+              "kind": "valueSet",
+              "values": ["ADMIN"]
+            }
+          }
+        }
+      },
+      "public": {
+        "id": "public",
+        "kind": "postgres-schema",
+        "entries": {
+          "table": {
+            "Post": {
+              "columns": {
+                "id": {
+                  "dataType": "pg/int4",
+                  "codecId": "pg/int4@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "slug": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "deleted": {
+                  "dataType": "pg/bool",
+                  "codecId": "pg/bool@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "deleted_at": {
+                  "dataType": "pg/timestamp",
+                  "codecId": "pg/timestamp-date@1",
+                  "nullable": true,
+                  "many": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "title": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "shortName": {
+                  "dataType": "pg/varchar",
+                  "codecId": "sql/varchar@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "length": 20
+                  }
+                },
+                "code": {
+                  "dataType": "pg/varchar",
+                  "codecId": "sql/varchar@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "length": 20
+                  }
+                },
+                "order": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "likes": {
+                  "dataType": "pg/int4",
+                  "codecId": "pg/int4@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "small": {
+                  "dataType": "pg/int2",
+                  "codecId": "pg/int2@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "big": {
+                  "dataType": "pg/int8",
+                  "codecId": "pg/int8@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "status": {
+                  "dataType": "pg/enum",
+                  "codecId": "pg/enum@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "typeName": "post_status"
+                  },
+                  "valueSet": {
+                    "plane": "storage",
+                    "entityKind": "valueSet",
+                    "namespaceId": "public",
+                    "entityName": "Status"
+                  }
+                },
+                "tags": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": true,
+                  "many": {
+                    "elementNullable": true
+                  }
+                }
+              },
+              "uniques": [],
+              "indexes": [
+                {
+                  "name": "Post_title_slug_key",
+                  "unique": true,
+                  "columns": [
+                    "title",
+                    {
+                      "name": "slug",
+                      "direction": "desc"
+                    }
+                  ],
+                  "where": "(deleted <> true)"
+                },
+                {
+                  "name": "Post_slug_live",
+                  "unique": true,
+                  "columns": ["slug"],
+                  "where": "(deleted = false)"
+                },
+                {
+                  "name": "bool_true",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(deleted = true)"
+                },
+                {
+                  "name": "is_null",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(deleted_at IS NULL)"
+                },
+                {
+                  "name": "is_not_null",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(deleted_at IS NOT NULL)"
+                },
+                {
+                  "name": "text_equal",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(title = 'it''s a \"b\\c\"'::text)"
+                },
+                {
+                  "name": "text_empty",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(title = ''::text)"
+                },
+                {
+                  "name": "text_not",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(title <> 'x'::text)"
+                },
+                {
+                  "name": "varchar_equal",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "((code)::text = 'x'::text)"
+                },
+                {
+                  "name": "varchar_quoted_not",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "((\"shortName\")::text <> 'x'::text)"
+                },
+                {
+                  "name": "reserved",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(\"order\" = 'x'::text)"
+                },
+                {
+                  "name": "int_equal",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(likes = 1)"
+                },
+                {
+                  "name": "int_not_negative",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(likes <> '-1'::integer)"
+                },
+                {
+                  "name": "int_max",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(likes = 2147483647)"
+                },
+                {
+                  "name": "int_min",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(likes = '-2147483648'::integer)"
+                },
+                {
+                  "name": "smallint_equal",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(small = 0)"
+                },
+                {
+                  "name": "smallint_negative",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(small = '-5'::integer)"
+                },
+                {
+                  "name": "bigint_equal",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(big = 10)"
+                },
+                {
+                  "name": "bigint_negative",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(big = '-10'::integer)"
+                },
+                {
+                  "name": "enum_equal",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(status = 'ACTIVE'::post_status)"
+                },
+                {
+                  "name": "enum_not_mapped",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(status <> 'old one'::post_status)"
+                },
+                {
+                  "name": "list_null",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "(tags IS NOT NULL)"
+                },
+                {
+                  "name": "several",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "((deleted = false) AND (deleted_at IS NULL) AND (likes = 3))"
+                },
+                {
+                  "name": "typed",
+                  "unique": false,
+                  "columns": ["likes"],
+                  "where": "(deleted = false)",
+                  "type": "hash",
+                  "options": {}
+                },
+                {
+                  "name": "raw_stored",
+                  "unique": false,
+                  "columns": ["id"],
+                  "where": "((lower(title) = 'x'::text) AND (status = 'ACTIVE'::post_status))"
+                }
+              ],
+              "foreignKeys": [],
+              "primaryKey": {
+                "columns": ["id"]
+              }
+            },
+            "Comment": {
+              "columns": {
+                "id": {
+                  "dataType": "pg/int4",
+                  "codecId": "pg/int4@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "hidden": {
+                  "dataType": "pg/bool",
+                  "codecId": "pg/bool@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "postId": {
+                  "dataType": "pg/int4",
+                  "codecId": "pg/int4@1",
+                  "nullable": false,
+                  "many": false
+                }
+              },
+              "uniques": [],
+              "indexes": [
+                {
+                  "name": "Comment_postId_key",
+                  "unique": true,
+                  "columns": ["postId"],
+                  "where": "(hidden = false)"
+                }
+              ],
+              "foreignKeys": [
+                {
+                  "source": {
+                    "namespaceId": "public",
+                    "tableName": "Comment",
+                    "columns": ["postId"]
+                  },
+                  "target": {
+                    "namespaceId": "public",
+                    "tableName": "Post",
+                    "columns": ["id"]
+                  },
+                  "onDelete": "restrict",
+                  "onUpdate": "cascade"
+                }
+              ],
+              "primaryKey": {
+                "columns": ["id"]
+              }
+            }
+          },
+          "native_enum": {
+            "post_status": {
+              "kind": "postgres-enum",
+              "typeName": "post_status",
+              "members": ["ACTIVE", "old one"]
+            }
+          },
+          "valueSet": {
+            "Status": {
+              "kind": "valueSet",
+              "values": ["ACTIVE", "old one"]
+            }
+          }
+        }
+      }
+    }
+  }
+}

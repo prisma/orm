@@ -114,7 +114,7 @@ import {
   type RelationField,
   type RelationModel,
 } from './relations';
-import type { Prisma7TargetBinding } from './target-binding';
+import type { Prisma7IndexComparison, Prisma7TargetBinding } from './target-binding';
 
 /** The generator `now()` resolves to for a column, which `@updatedAt` writes on create and on update; `undefined` when no generator function binds `now` to its codec. */
 function nowGeneratorFor(
@@ -537,8 +537,9 @@ export function interpretPrisma7Documents(
       rejectedFields: build.rejectedFields,
       idFields: build.idFields,
       uniqueFieldSets: build.uniqueIndexes.flatMap((index) =>
-        index.fields === undefined ? [] : [index.fields],
+        index.fields === undefined || index.where !== undefined ? [] : [index.fields],
       ),
+      hasPartialUnique: build.uniqueIndexes.some((index) => index.where !== undefined),
       relationFields: build.relationFields,
     });
   }
@@ -568,6 +569,8 @@ export function interpretPrisma7Documents(
       );
     }
     const id = keyColumns(model, model.idFields);
+    const nativeEnumOf = (fieldName: string) =>
+      enums.get(build.declaration.symbol.fields[fieldName]?.typeName ?? '');
     const indexes = [
       ...build.uniqueIndexes.map((attribute) => ({ attribute, unique: true })),
       ...build.declaration.indexes.map((attribute) => ({ attribute, unique: false })),
@@ -586,7 +589,18 @@ export function interpretPrisma7Documents(
         );
         return [];
       }
-      return [indexNode(model.tableName, columns, attribute, unique, binding.identifierMaxBytes)];
+      const whereSql = lowerIndexWhere(model, attribute, nativeEnumOf, input, diagnostics);
+      if (attribute.where !== undefined && whereSql === undefined) return [];
+      return [
+        indexNode(
+          model.tableName,
+          columns,
+          attribute,
+          unique,
+          binding.identifierMaxBytes,
+          whereSql,
+        ),
+      ];
     });
     const foreignKeys = lowered.foreignKeys.get(modelName);
     const relations = lowered.relations.get(modelName);
@@ -654,6 +668,7 @@ export function interpretPrisma7Documents(
         target: binding.target,
         requiredCapabilities: input.requiredCapabilities,
         warnings: undefined,
+        exactIndexNamesOnly: true,
         createNamespace,
         ...ifDefined(
           'extensions',
@@ -792,6 +807,72 @@ function keyColumns(
     columns.push(column.columnName);
   }
   return columns;
+}
+
+function lowerIndexWhere(
+  model: RelationModel,
+  attribute: IndexAttribute,
+  nativeEnumOf: (fieldName: string) => EnumDeclaration | undefined,
+  input: InterpretPrisma7DocumentsInput,
+  diagnostics: ContractSourceDiagnostic[],
+): string | undefined {
+  const where = attribute.where;
+  if (where === undefined) return undefined;
+  if (where.kind === 'raw') return where.sql;
+  const comparisons: Prisma7IndexComparison[] = [];
+  const refuse = (message: string): undefined => {
+    diagnostics.push(
+      prisma7Diagnostic(
+        'PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED',
+        `Model "${model.modelName}": ${message}`,
+        model.sourceId,
+        attribute.span,
+      ),
+    );
+  };
+  for (const entry of where.entries) {
+    if (model.rejectedFields.has(entry.field)) return undefined;
+    const column = model.columns.get(entry.field) ?? model.unmappedColumns.get(entry.field);
+    if (column === undefined) {
+      diagnostics.push(
+        prisma7Diagnostic(
+          'PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED',
+          `Model "${model.modelName}": index argument "where" references field "${entry.field}", which is not a scalar column of the model.`,
+          model.sourceId,
+          attribute.span,
+        ),
+      );
+      return undefined;
+    }
+    const { codecId, typeParams } = column.descriptor;
+    const { value } = entry;
+    const nativeEnum = nativeEnumOf(entry.field);
+    if (value.kind === 'string' && nativeEnum?.members.every((m) => m.value !== value.value)) {
+      const labels = nativeEnum.members.map((member) => JSON.stringify(member.value)).join(', ');
+      return refuse(
+        `index argument "where" compares field "${entry.field}" with ${JSON.stringify(value.value)}, which is not a value of enum "${nativeEnum.name}" in the database. Write one of ${labels}.`,
+      );
+    }
+    const lookups = { codecLookup: input.codecLookup, dataTypeLookup: input.dataTypes.lookup };
+    comparisons.push({
+      columnName: column.columnName,
+      column: { codecId, dataType: sqlDataTypeOfCodec(codecId, lookups).id, typeParams },
+      list: column.many === true,
+      nativeEnum,
+      not: entry.not,
+      value,
+    });
+  }
+  const { indexPredicate } = input.binding;
+  const predicate = indexPredicate?.(comparisons);
+  if (predicate !== undefined) return predicate;
+  const unstated = where.entries.filter(
+    (_, position) => indexPredicate?.(comparisons.slice(position, position + 1)) === undefined,
+  );
+  const fields = (unstated.length > 0 ? unstated : where.entries).map(({ field }) => `"${field}"`);
+  return refuse(
+    `Prisma 8 cannot work out the text the database stores for index argument "where" on ${fields.length === 1 ? 'field' : 'fields'} ${fields.join(', ')}. Once Prisma 7 has migrated the index, copy the \`where: raw("...")\` that its \`prisma db pull --print\` shows; it is already escaped. Prisma 7 plans no migration for this edit.`,
+  );
 }
 
 function readModelDeclaration(
