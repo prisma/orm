@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "CI finds breaking and accidental API changes against the last release"
-description: "CI compares each pull request with the last release: it compiles type tests and that release's example apps against the build. A break fails unless it is recorded with a reason. The record permits nothing: the reason names what does, and reviewers check it. Only an export whose own name begins with `ea_`, `preview_` or `rc_` may break, with two exceptions. Each package commits a list of its API, `api.txt`. A pull request has to name and justify each change to it."
+description: "CI compares each pull request with the last release: it compiles type tests and that release's example apps against the build. A break fails unless it is recorded with a reason. The record permits nothing: the reason names what does, and reviewers check it. A break in an export whose own name begins with `ea_`, `preview_` or `rc_` passes without a record, with two exceptions. Each package commits a list of its API, `api.txt`. A pull request has to name and justify each change to it."
 x-belongs-to: "/oss/versioning.md"
 x-concerns:
   - "/design/policies/governance.md"
@@ -251,9 +251,9 @@ Reviewers, people and agents, then judge what CI cannot: whether a recorded brea
 
 ## Consequences
 
-- Where the checks are required, a break cannot merge unless someone records it with a reason, and a new export cannot merge unless the description names it.
+- Where the checks are required, a break that fails the job cannot merge unless someone records it with a reason, and a new export cannot merge unless the description names it.
 - The release notes must name each record of kind `break`. No check enforces that.
-- Some reported breaks are permitted by the policy, and someone has to record them as `allowed`.
+- Some reported breaks are safe for users, or break only an API with a level that the check cannot recognise, and someone has to record them as `allowed`.
 - Some changed lines in an `api.txt` are not API changes, and the description must still name their package.
 - The type tests install a release on every run, so they need the registry. A full run takes several minutes, and several gigabytes of memory for the largest packages.
 - When a new release becomes the last release, the records made against the earlier one stop applying, and the job lists them as removable.
