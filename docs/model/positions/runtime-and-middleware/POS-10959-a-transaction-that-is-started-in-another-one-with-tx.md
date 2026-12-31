@@ -1,0 +1,12 @@
+---
+type: Position
+description: "A transaction that is started in another one, with `tx.transaction`, must always run in a savepoint, and never join the outer one."
+---
+
+# Scope
+
+SQL databases, to any depth. There is no option to choose otherwise
+
+# Presented in
+
+* [Transactions](../../../design/subjects/runtime-and-middleware/transactions.md)

@@ -1,0 +1,14 @@
+---
+type: Position
+description: "A command must refuse to change a database if the change policy doesn't permit the strategy that the command uses."
+---
+
+# Scope
+
+`db migrate` and a Composer deploy need `migrate`. `db init`, `db update`, their dry runs and `db sign` need `reconcile`. The policy of the database counts, or with `--permit-policy-change` the one that the ref declares. The only exception is `db sign --force`
+
+# Presented in
+
+* [Migrations](../../../design/subjects/migrations.md)
+* [ADR 307: No recovery resets or drops a database](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)
+* [ADR 320: Databases record a change policy and a data protection policy](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)

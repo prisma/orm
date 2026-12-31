@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/queries.md"
 
 # Mongo pipeline builder
 
-> **This page isn't binding.** It belongs to [Queries](../design/subjects/queries.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Queries](../design/subjects/queries.md). <!-- recall -->
 
 The Mongo pipeline builder is a typed query API that turns chained method calls into MongoDB aggregation pipelines. It is the entry point for reads, writes, and find-and-modify operations on a Mongo-backed Prisma 8 contract.
 

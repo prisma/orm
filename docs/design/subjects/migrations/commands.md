@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/migrations.md
 
 # The commands for migrations
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
 With the commands for migrations, you write and check a project's migrations, run them in a database, or change a database without a migration. The verb and the help of each command tell you whether it changes anything, and whether it touches a live database, so that you know this before you run it. The commands are made for software agents first, which work for a developer, and for developers second.
 

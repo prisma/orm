@@ -7,7 +7,7 @@ x-belongs-to: "/README.md"
 
 # Versions and support
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
 
 This page is for people who work on Prisma ORM's repository. It says which versions are supported, what a version number tells you, what will not break when you upgrade, and how an application and an extension list Prisma's packages. Maintainers will find the release procedures in [Releasing](./releasing.md).
 
@@ -246,7 +246,7 @@ If an upgrade within Prisma 8 breaks something that is GA, and it is not one of 
 - [ADR 332: A hash covers what a contract means, by rules that do not change within a major](../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md) (Data contract): Each hash covers one section of the contract: the storage hash `storage`, the profile hash `requiredCapabilities`, the execution hash `execution`. Target, family and format version are in none. The rules for computing them don't change within a major version, also for families and targets built elsewhere. A mistake in them waits for the next major version.
 - [ADR 345: A package publishes what someone outside it uses, and only a facade passes on another package's names](../architecture%20docs/adrs/ADR%20345%20-%20A%20package%20publishes%20what%20someone%20outside%20it%20uses%2C%20and%20only%20a%20facade%20passes%20on%20another%20package%27s%20names.md) (Packages and layering): A package at General Availability publishes a path or name only if generated files, applications, our documentation or another package or product of ours use it, or a published signature names it. Only a facade re-exports names of our other packages. Exceptions need a listed reason, and `pnpm lint:deps` checks this. No published name contains "internal".
 
-**Pages that aren't binding**
+**Other pages**
 
 - [Public API compatibility checks](../Public%20API%20Compatibility.md): What to do when CI reports a change to the public API: which check failed, how to update `api.txt`, name a change in the description, record a deliberate break, promote an API to a higher maturity level, declare a set of values as open or closed, and record a removed error code. It also says what the checks don't see.
 

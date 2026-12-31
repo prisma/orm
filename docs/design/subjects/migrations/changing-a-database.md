@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/migrations.md
 
 # Changing a database
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
 You can change the schema of a database with migrations, or directly with `db update`. A *migration* is planned, reviewed, and then run with `db migrate`. `db update` works out what has to change in the live database so that it satisfies your contract, and changes it at once.
 

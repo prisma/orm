@@ -7,7 +7,7 @@ x-belongs-to: /design/overview.md
 
 # Supported platforms
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
 
 Prisma ORM supports Node.js with PostgreSQL, MySQL, MariaDB, SQLite and MongoDB, each from a certain version on. Bun is supported on a best-effort basis. Prisma ORM can also run on other platforms, such as Cloudflare Workers, which we don't call supported.
 
@@ -135,7 +135,7 @@ You needn't use TypeScript. If you do, your project has to set `strict`, and a `
 
 - [ADR 222: Version support policy](../../architecture%20docs/adrs/ADR%20222%20-%20Version%20support%20policy.md) (Versions and support): The oldest supported version of a runtime, database or TypeScript is one that our tests run against. From release 8.0, it rises only in a new major version, or once its maker no longer supports it. The record lists all minimums, and where tests miss them. Deno isn't supported, and packages contain ES modules only. TypeScript is the only optional peer dependency that a package may declare.
 
-**Pages that aren't binding**
+**Other pages**
 
 - [TypeScript module settings for Prisma 8 projects](../../reference/typescript-module-settings.md): Which `tsconfig.json` settings a project with Prisma 8 needs, which ones fit a bundler, plain Node or an existing CommonJS project, and what `prisma orm init` writes or leaves alone in `tsconfig.json`, `package.json` and `db.ts`.
 

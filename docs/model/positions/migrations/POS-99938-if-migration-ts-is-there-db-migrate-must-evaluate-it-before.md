@@ -1,0 +1,12 @@
+---
+type: Position
+description: "If `migration.ts` is there, `db migrate` must evaluate it before the run, and refuse if what it emits differs from `ops.json`."
+---
+
+# Scope
+
+Every migration with this file. A deploy can leave it out, and nothing of it is ever run against the database (POS-52617)
+
+# Presented in
+
+* [Migrations](../../../design/subjects/migrations.md)

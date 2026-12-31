@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/migrations.md"
 
 # Atlas
 
-> **This page isn't binding.** It belongs to [Migrations](../../../design/subjects/migrations.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Migrations](../../../design/subjects/migrations.md). <!-- recall -->
 
 > Atlas is a language-agnostic CLI and project model for database schema management that supports both declarative (state-based) planning/apply and versioned (change-based) migration directories, unified around URLs as load carriers for targets, sources, and migration artifacts.
 

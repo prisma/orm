@@ -1,0 +1,12 @@
+---
+type: Position
+description: "The extension must reset a connection before it goes back to the pool."
+---
+
+# Scope
+
+The extension for Supabase, for every connection on which it has set a role
+
+# Presented in
+
+* [The extension for Supabase](../../../design/subjects/extensions/supabase.md)

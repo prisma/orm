@@ -7,7 +7,7 @@ x-belongs-to: "/README.md"
 
 # Governance
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../../README.md) leads to all other pages. <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../../README.md) leads to all other pages. <!-- recall -->
 
 This page describes how Prisma 8 is governed today. It is deliberately descriptive of the current reality rather than aspirational — projects with one team and a small contributor base do not benefit from formal governance theatre. Expect this to evolve as the contributor base grows; that evolution will be written down here when it happens.
 
@@ -82,8 +82,8 @@ Participation is governed by the [Code of Conduct](../../../CODE_OF_CONDUCT.md).
 
 - [ADR 336: CI finds breaking and accidental API changes against the last release](../../architecture%20docs/adrs/ADR%20336%20-%20CI%20finds%20breaking%20and%20accidental%20API%20changes%20against%20the%20last%20release.md) (Versions and support): CI compares each pull request with the last release: it compiles type tests and that release's example apps against the build. A break fails unless it is recorded with a reason. Only an export whose own name begins with `ea_`, `preview_` or `rc_` may break, with two exceptions. Each package commits a list of its API, `api.txt`. A pull request has to name and justify each change to it.
 
-**Pages that aren't binding**
+**Other pages**
 
-- [How to search for decisions and record them with Recall](../../onboarding/Knowledge-Base.md): How to search for what has been decided with Recall, and what to do when you change a page in `docs/`, record or change a decision, get a conflict in Git, or see the check fail.
+- [How to search for decisions and record them with Recall](../../onboarding/Knowledge-Base.md): How to search what Prisma ORM's design documents state with Recall, and what to do when you change a page in `docs/`, record or change a decision, review a pull request, get a conflict in Git, or see the check fail.
 
 <!-- recall:end -->

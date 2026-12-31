@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/migrations.md
 
 # Planning a migration
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
 `migration plan` writes a migration for you, from the difference between two contracts. A contract lists what the database must have for your application, above all tables and columns.
 

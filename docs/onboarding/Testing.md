@@ -7,7 +7,7 @@ x-belongs-to: "/design/overview.md"
 
 # Testing
 
-> **This page isn't binding.** It belongs to [Overview](../design/overview.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Overview](../design/overview.md). <!-- recall -->
 
 - Core guide: `docs/Testing Guide.md`
 - Language: `.cursor/rules/omit-should-in-tests.mdc`

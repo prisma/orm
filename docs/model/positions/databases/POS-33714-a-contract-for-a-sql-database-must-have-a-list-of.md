@@ -1,0 +1,12 @@
+---
+type: Position
+description: "A contract for a SQL database must have a list of capabilities, and Prisma ORM must refuse one without it."
+---
+
+# Scope
+
+The packages for SQL databases, and a source that the config builds itself with `prismaContract` or `prisma7Contract`. There is no default. The exception is whoever calls the contract builders of the SQL family directly: the contract then requires nothing
+
+# Presented in
+
+* [Capabilities](../../../design/subjects/databases/capabilities.md)

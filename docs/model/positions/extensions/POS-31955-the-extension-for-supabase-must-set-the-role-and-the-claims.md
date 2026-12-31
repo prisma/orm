@@ -1,0 +1,12 @@
+---
+type: Position
+description: "The extension for Supabase must set the role and the claims on a connection before it runs a query there."
+---
+
+# Scope
+
+Every query for a user, for visitors who haven't signed in, or for `service_role`. The separate client for Supabase's own tables, `db.asServiceRole().supabase`, sets none
+
+# Presented in
+
+* [The extension for Supabase](../../../design/subjects/extensions/supabase.md)

@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/databases/mongodb.md"
 
 # MongoDB User Journey
 
-> **This page isn't binding.** It belongs to [MongoDB](../design/subjects/databases/mongodb.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [MongoDB](../design/subjects/databases/mongodb.md). <!-- recall -->
 
 A narrative walkthrough of a typical developer's experience using an ORM with MongoDB, highlighting the friction points that Prisma 8 aims to solve. Based on input from MongoDB's Node.js Driver team.
 

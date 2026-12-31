@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/migrations.md
 
 # Contract spaces
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
 A *contract space* is a contract with its migrations and its signature, and every table that a contract lists belongs to exactly one. So an application and its extensions can share a database, and a change to one contract space leaves the tables of the others alone.
 

@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/command-line.md"
 
 # CLI E2E Test Fixture Patterns
 
-> **This page isn't binding.** It belongs to [Command line](../design/subjects/command-line.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Command line](../design/subjects/command-line.md). <!-- recall -->
 
 ## Overview
 

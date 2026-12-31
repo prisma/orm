@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/runtime-and-middleware.md
 
 # Extending the runtime
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Runtime and middleware](../runtime-and-middleware.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Runtime and middleware](../runtime-and-middleware.md). <!-- recall -->
 
 You can extend the runtime of Prisma ORM in three places: how a plan becomes a statement and is sent, what happens on a connection before a query runs there, and which statements belong together as one activity, such as a call of your package. The rest it does itself.
 

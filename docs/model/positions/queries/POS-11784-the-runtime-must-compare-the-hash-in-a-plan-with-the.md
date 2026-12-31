@@ -1,0 +1,13 @@
+---
+type: Position
+description: "The runtime must compare the hash in a plan with the application's contract, and not run a plan that was built for another contract."
+---
+
+# Scope
+
+Every plan, also one from raw SQL or from a way to write queries that a package adds. A runtime that somebody else has written has to do the same. For a prepared statement, the design promises no such check when it is run: the caller has to name a runtime, connection or transaction for the same contract
+
+# Presented in
+
+* [Queries](../../../design/subjects/queries.md)
+* [Plans, and new ways to write a query](../../../design/subjects/queries/plans.md)

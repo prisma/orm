@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/migrations.md
 
 # Refs
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
 A *ref* is a small file in the repository that gives a contract a name. The ref of an environment, such as `production`, decides to which contract the next deploy brings the database of this environment. It is the file `migrations/app/refs/production.json`, and in a pull request it changes like this:
 

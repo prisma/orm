@@ -7,7 +7,7 @@ x-belongs-to: /README.md
 
 # Overview
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
 
 Prisma ORM connects a TypeScript application to its database: your application uses Prisma ORM to read and write data, and you use it to change the schema of the database. You describe your data as models, and from these, Prisma ORM knows which tables the database needs, where to find the data for your queries, and which types the results have. It consists of a client, which is part of your application, and of commands, which you run when you develop and deploy it. It works with PostgreSQL, MySQL, MariaDB, SQLite and MongoDB.
 
@@ -173,7 +173,7 @@ An *[extension](glossary.md#extension)* is usually a package that adds features 
 
 - [TypeScript and Architecture Patterns](../reference/typescript-patterns.md): It decides how the classes for nodes of a contract or a syntax tree are built: when a node has a `kind` of its own, that it is frozen, and how it is written to JSON and read back. It explains how contributors write TypeScript here, such as generics without defaults, no blind casts, static imports, and mocks in tests. Some examples use packages that no longer exist.
 
-**Pages that aren't binding**
+**Other pages**
 
 - [Testing Guide](../Testing%20Guide.md): How to write tests in this repository: unit, integration, end-to-end and type tests, shared helpers and fixtures, common mistakes, and tests on MongoDB. It also explains which commands run them, how package coverage is measured, and how CI combines the results. Many examples import from packages that no longer exist.
 - [Common Tasks Playbook](../onboarding/Common-Tasks-Playbook.md): Where to begin with a few recurring tasks: adding an SQL operation, dividing a large package, repairing a forbidden import, and updating the list of a package's public API (`api.txt`) when CI says that it differs from the build. Three of the four tasks only name a plan that isn't in the repository any more.

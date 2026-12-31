@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/migrations.md
 
 # The files of a migration
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
 A migration is a change to the database, usually to its schema, that is kept as files in your repository. It is a folder with three files:
 

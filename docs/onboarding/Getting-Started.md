@@ -7,7 +7,7 @@ x-belongs-to: "/design/overview.md"
 
 # Getting Started
 
-> **This page isn't binding.** It belongs to [Overview](../design/overview.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Overview](../design/overview.md). <!-- recall -->
 
 - Start with the [Docs index](../README.md) and `[AGENTS.md](../../AGENTS.md)` for repo entry points.
 - Read the [Architecture Overview](../Architecture%20Overview.md) for the high-level model.

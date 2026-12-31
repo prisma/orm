@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/databases/mongodb.md"
 
 # MongoDB in Prisma 8 — The User Promise
 
-> **This page isn't binding.** It belongs to [MongoDB](../design/subjects/databases/mongodb.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [MongoDB](../design/subjects/databases/mongodb.md). <!-- recall -->
 
 What does Prisma 8 offer a MongoDB user, and why would they choose it over the `mongodb` driver or Mongoose? This document states the value proposition from the user's perspective: what they get, what they give up, and where Prisma 8 sits between "raw driver" and "full ORM". Every example uses the API as it ships; `examples/mongo-demo` is the worked application.
 

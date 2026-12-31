@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/types-and-values.md
 
 # Choosing a type
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Types and values](../types-and-values.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Types and values](../types-and-values.md). <!-- recall -->
 
 You choose the type of a field by what its value is for your application: a number, an amount, a moment, a text. For each kind, there is a type to begin with, such as `Decimal` or `DateTime`. It works on every JavaScript platform, without anything to install, and decides what your code gets and how the database stores the value.
 

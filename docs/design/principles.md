@@ -7,7 +7,7 @@ x-belongs-to: /README.md
 
 # Principles
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
 
 These are the principles by which Prisma ORM, which connects an application to its database, is designed: we choose between possible designs by them, and you can hold us to them. They follow from what Prisma ORM is for, and from one idea: a contract binds your application and its database, and Prisma ORM enforces it. The principles are the standard for everything that the core team maintains, whoever has written it. If we ever contradict one of them, call us out.
 

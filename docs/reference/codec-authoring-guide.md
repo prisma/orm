@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/types-and-values.md"
 
 # Codec authoring guide
 
-> **This page isn't binding.** It belongs to [Types and values](../design/subjects/types-and-values.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Types and values](../design/subjects/types-and-values.md). <!-- recall -->
 
 This guide describes the canonical authoring shape for codecs in Prisma 8: **class-based codecs and descriptors** (`SyncCodecImpl` or `CodecImpl`, `CodecDescriptorImpl`, and target-owned SQL descriptor subclasses), per-codec column helpers, and `satisfies` for compile-time wiring. The design rationale and the broader codec model live in [ADR 208 — Higher-order codecs for parameterized types](../architecture%20docs/adrs/ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md); this document is the practical "how to write a codec" reference for contributors.
 

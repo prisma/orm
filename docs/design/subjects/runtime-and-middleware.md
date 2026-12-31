@@ -7,7 +7,7 @@ x-belongs-to: /design/overview.md
 
 # Runtime and middleware
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
 
 The *runtime* is the part of Prisma ORM that runs queries, inside your application. *[Middleware](../glossary.md#middleware)* is code that you add to it: the runtime calls it for every query that your application sends, and it can observe the query, change it, answer it, or stop it before it does harm.
 
@@ -254,7 +254,7 @@ The client also compares the capabilities of the connection with those that your
 - [ADR 335: A contract lists the capabilities it requires](../../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) (Data contract): The author of a SQL contract lists every capability it requires, from lists such as `postgres17` and `postgresDriver`. Nothing is added, and there is no default. `db sign` and the migration commands refuse a database that lacks one. The client checks only its connection, and warns. A feature whose capability isn't listed is unavailable. A published list doesn't change within a major version.
 - [ADR 362: A SQL codec that never waits is used without a promise](../../architecture%20docs/adrs/ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md) (Types and values): A SQL codec that only calculates extends `SyncCodecImpl`, and its values are read and written without a promise. One that has to wait, for example for a key, extends `CodecImpl`. An overridden asynchronous method is always called. The choice is made for each column and parameter. Lists are always awaited, and promises in a middleware's rows come first. MongoDB's codecs are always awaited.
 
-**Pages that aren't binding**
+**Other pages**
 
 - [Serverless Deployment Guide](../../Serverless%20Deployment%20Guide.md): How to run Prisma 8 where code runs per request, such as Cloudflare Workers with Hyperdrive, AWS Lambda and Vercel: one serverless client per isolate, one connection per request, streaming with a cursor, migrations from Node.js, and the known limits, such as cursors that hang behind Hyperdrive.
 - [Freeing the memory of a finished query](../../reference/freeing-query-memory.md): How to write code that runs for every query, statement or row, so that the rows of a finished query are freed soon: which five patterns to avoid, such as a getter in an object literal, what to write instead, and why the JavaScript engine otherwise keeps the rows in memory.

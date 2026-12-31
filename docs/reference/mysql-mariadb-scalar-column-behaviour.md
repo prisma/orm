@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/types-and-values.md"
 
 # How MySQL and MariaDB store, report and compare scalar columns
 
-> **This page isn't binding.** It belongs to [Types and values](../design/subjects/types-and-values.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Types and values](../design/subjects/types-and-values.md). <!-- recall -->
 
 These are measurements, not documentation. They were taken on 2026-11-19 against MySQL 8.4.13 and MariaDB 10.11.19, through the MySQL driver package's own connection options and statement builder and the `mariadb` package's text protocol, with `time_zone = '+00:00'`. "Both" means both servers gave the same result.
 

@@ -1,0 +1,13 @@
+---
+type: Position
+description: "The facade of a database must put its target descriptor, adapter and driver together, so that an application imports a single package."
+---
+
+# Scope
+
+Every database, for example `@prisma/orm-mysql`
+
+# Presented in
+
+* [Databases](../../../design/subjects/databases.md)
+* [Adding a database](../../../design/subjects/databases/adding-a-database.md)

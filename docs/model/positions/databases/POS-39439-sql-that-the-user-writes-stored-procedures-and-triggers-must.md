@@ -1,0 +1,12 @@
+---
+type: Position
+description: "SQL that the user writes, stored procedures and triggers must not change the settings by which a quoted text is read."
+---
+
+# Scope
+
+MySQL and MariaDB, because a value of a query could then be read as SQL
+
+# Presented in
+
+* [MySQL and MariaDB](../../../design/subjects/databases/mysql-and-mariadb.md)

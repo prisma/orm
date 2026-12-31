@@ -7,12 +7,12 @@ x-belongs-to: /design/subjects/queries.md
 
 # The ORM client
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Queries](../queries.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Queries](../queries.md). <!-- recall -->
 
 With the ORM client, you ask for a result in the terms of your models, and it works out and runs the SQL statements that this takes.[^POS-39847] It works them out from your call and your application's *[contract](../data-contract.md)*, tries nothing out in the database, and puts the result together.[^POS-16049]
 
-[^POS-39847]: **POS-39847.** The ORM client may run several plans for one call, and must coordinate them so that the call has its result. *Applies to:* Every call of the ORM client. A query in the query builder and a raw query are always one plan. *Why:* [Queries](../queries.md), [Queries: Queries](../queries.md#queries), [Queries: One call of the ORM client can run several plans](../queries.md#one-call-of-the-orm-client-can-run-several-plans)
-[^POS-16049]: **POS-16049.** The ORM client must decide from the call and the contract alone which statements it sends, and try nothing out in the database. *Applies to:* Every read and write of the ORM client on SQL databases. *Why:* [Databases](../databases.md#if-a-capability-isnt-listed-the-orm-client-takes-another-way-or-refuses), [Capabilities](../databases/capabilities.md#capabilities), [Queries](../queries.md#one-call-of-the-orm-client-can-run-several-plans)
+[^POS-39847]: **POS-39847.** The ORM client may run several plans for one call, and must coordinate them so that the call has its result. *Scope:* Every call of the ORM client. A query in the query builder and a raw query are always one plan. *Explained in:* [Queries](../queries.md), [Queries: Queries](../queries.md#queries), [Queries: One call of the ORM client can run several plans](../queries.md#one-call-of-the-orm-client-can-run-several-plans)
+[^POS-16049]: **POS-16049.** The ORM client must decide from the call and the contract alone which statements it sends, and try nothing out in the database. *Scope:* Every read and write of the ORM client on SQL databases. *Explained in:* [Databases](../databases.md#if-a-capability-isnt-listed-the-orm-client-takes-another-way-or-refuses), [Capabilities](../databases/capabilities.md#capabilities), [Queries](../queries.md#one-call-of-the-orm-client-can-run-several-plans)
 
 The ORM client refuses a filter whose value is missing, and an update or a delete without a filter, because such a call could reach more rows than you mean. It fails before anything is sent.
 
@@ -37,8 +37,8 @@ The contract says in which tables and columns the data of your models is stored,
 
 Each *[variant](../../glossary.md#variant)* of a model, which is one kind of it with fields of its own, has a collection, too: if `Bug` is a variant of `Task`, `db.orm.public.Bug`, or `db.orm.public.Task.variant('bug')`, has only the bugs, with the fields of both models.[^POS-69882] The ORM client stores each field where the contract says, so a write reaches both tables if bugs have a table of their own ([ADR 353](../../../architecture%20docs/adrs/ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).[^POS-58669]
 
-[^POS-69882]: **POS-69882.** The ORM client must give each variant of a model a collection of its own, with only the rows of this variant and the fields of both models. *Applies to:* Every variant on SQL databases. `db.orm.public.Task.variant('bug')` gives the same collection as `db.orm.public.Bug`. On MongoDB, a variant is reached only through its base.
-[^POS-58669]: **POS-58669.** The ORM client must store the fields of a variant where the contract says, so a write reaches both tables if the variant has a table of its own. *Applies to:* Every variant on SQL databases.
+[^POS-69882]: **POS-69882.** The ORM client must give each variant of a model a collection of its own, with only the rows of this variant and the fields of both models. *Scope:* Every variant on SQL databases. `db.orm.public.Task.variant('bug')` gives the same collection as `db.orm.public.Bug`. On MongoDB, a variant is reached only through its base.
+[^POS-58669]: **POS-58669.** The ORM client must store the fields of a variant where the contract says, so a write reaches both tables if the variant has a table of its own. *Scope:* Every variant on SQL databases.
 
 ## The ORM client chooses its statements by the contract, not the database
 
@@ -50,37 +50,37 @@ There are two reasons why the contract may not list a capability. If you have le
 
 Calls that you write separately stay separate queries, even if they start at the same moment, because Prisma ORM does nothing implicit that you haven't asked for.[^POS-84220] To load related records together, you write `include`. A list that you give to `in` reaches the database as you wrote it, and isn't divided.[^POS-52777] Only lists of keys that the ORM client has made itself are divided over several statements ([ADR 304](../../../architecture%20docs/adrs/ADR%20304%20-%20Prisma%208%20has%20no%20automatic%20batching.md)).
 
-[^POS-84220]: **POS-84220.** The ORM client must not combine calls that the user has written separately into one query. *Applies to:* Every call of the ORM client, also if several start at the same moment, as with `findUnique` in Prisma 7.
-[^POS-52777]: **POS-52777.** An `in` list that a user writes must reach the database as written, and must not be split into several queries. *Applies to:* Every such list in the ORM client. The lists of keys that the client builds itself, to load a relation with a query of its own, are split.
+[^POS-84220]: **POS-84220.** The ORM client must not combine calls that the user has written separately into one query. *Scope:* Every call of the ORM client, also if several start at the same moment, as with `findUnique` in Prisma 7.
+[^POS-52777]: **POS-52777.** An `in` list that a user writes must reach the database as written, and must not be split into several queries. *Scope:* Every such list in the ORM client. The lists of keys that the client builds itself, to load a relation with a query of its own, are split.
 
 ## `include` loads related records in the same statement if it can
 
 The ORM client writes a subquery for each relation in an `include`, which collects the related rows as JSON, if the contract lists three capabilities: `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`.[^POS-64745] Not every database can do this correctly. Some refuse such a subquery, or shorten a long JSON value without an error. PostgreSQL has all three, so the query of the example can be one statement there.
 
-[^POS-64745]: **POS-64745.** The ORM client must load related records in the same statement as their parents if the contract lists the capabilities `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`. *Applies to:* Every read with `include` on SQL databases. A subquery for each relation collects the related rows as JSON. If the contract lacks one of the three, there is one query for each relation. *Why:* [Queries](../queries.md#one-call-of-the-orm-client-can-run-several-plans)
+[^POS-64745]: **POS-64745.** The ORM client must load related records in the same statement as their parents if the contract lists the capabilities `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`. *Scope:* Every read with `include` on SQL databases. A subquery for each relation collects the related rows as JSON. If the contract lacks one of the three, there is one query for each relation. *Explained in:* [Queries](../queries.md#one-call-of-the-orm-client-can-run-several-plans)
 
 An `include` never multiplies the rows of a result: each user comes back once, however many posts they have, so a limit of ten means ten users.
 
 If one of the three capabilities is missing, the ORM client sends a query of its own for each relation.[^POS-85905] MariaDB lacks two of them, for example. There, the ORM client first reads the ten users, and then the posts of all ten together. (If there are very many users, their posts take several statements.) The database still filters, sorts and limits the posts for each user, and the ORM client only puts them with their users.[^POS-61289]
 
-[^POS-85905]: **POS-85905.** If the ORM client can't load related records in the same statement, it must load each relation with a query of its own, for all parents together. *Applies to:* Reads with `include` on SQL databases whose contract lacks one of the three capabilities for one statement. If there are very many parents, a relation takes several statements. A prepared read with `include` is refused instead, because it is one statement. *Why:* [Queries](../queries.md#one-call-of-the-orm-client-can-run-several-plans)
-[^POS-61289]: **POS-61289.** The database, and not the ORM client, must filter, sort, limit and count the related records for each parent, also if a relation has a query of its own. *Applies to:* Every read with `include` on SQL databases.
+[^POS-85905]: **POS-85905.** If the ORM client can't load related records in the same statement, it must load each relation with a query of its own, for all parents together. *Scope:* Reads with `include` on SQL databases whose contract lacks one of the three capabilities for one statement. If there are very many parents, a relation takes several statements. A prepared read with `include` is refused instead, because it is one statement. *Explained in:* [Queries](../queries.md#one-call-of-the-orm-client-can-run-several-plans)
+[^POS-61289]: **POS-61289.** The database, and not the ORM client, must filter, sort, limit and count the related records for each parent, also if a relation has a query of its own. *Scope:* Every read with `include` on SQL databases.
 
 A read without `include` is always one statement, also if it filters or sorts by a relation.[^POS-68864] The ORM client writes such a filter as an `EXISTS` subquery.[^POS-99861] An order, such as by the number of a user's posts, becomes a subquery, too, and no join, because a join would return a user once for each post.[^POS-35744] A limit of ten would then no longer mean ten users ([ADR 255](../../../architecture%20docs/adrs/ADR%20255%20-%20Relation%20ordering%20lowers%20to%20correlated%20subqueries.md)).
 
-[^POS-68864]: **POS-68864.** A read without related records must be one statement. *Applies to:* Every read of the ORM client on SQL databases without `include`, also if it filters or sorts by a relation.
-[^POS-99861]: **POS-99861.** The ORM client must write a filter on a relation as an `EXISTS` subquery. *Applies to:* Every filter on a relation on SQL databases, such as "users with at least one post".
-[^POS-35744]: **POS-35744.** The ORM client must write an order by a relation as a subquery in `ORDER BY`, and never as a join. *Applies to:* Every order by a relation on SQL databases, such as the number of a user's posts. A join could return a record several times, and a limit would then count wrongly.
+[^POS-68864]: **POS-68864.** A read without related records must be one statement. *Scope:* Every read of the ORM client on SQL databases without `include`, also if it filters or sorts by a relation.
+[^POS-99861]: **POS-99861.** The ORM client must write a filter on a relation as an `EXISTS` subquery. *Scope:* Every filter on a relation on SQL databases, such as "users with at least one post".
+[^POS-35744]: **POS-35744.** The ORM client must write an order by a relation as a subquery in `ORDER BY`, and never as a join. *Scope:* Every order by a relation on SQL databases, such as the number of a user's posts. A join could return a record several times, and a limit would then count wrongly.
 
 No option of a call chooses between the two ways of loading related records, because the contract decides ([ADR 164](../../../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md), [ADR 296](../../../architecture%20docs/adrs/ADR%20296%20-%20Prisma%208%20has%20no%20relationLoadStrategy.md)).[^POS-54119]
 
-[^POS-54119]: **POS-54119.** The ORM client must have no option that chooses how related records are loaded, such as Prisma 7's `relationLoadStrategy`. *Applies to:* Every read with `include`. The database does whatever it can.
+[^POS-54119]: **POS-54119.** The ORM client must have no option that chooses how related records are loaded, such as Prisma 7's `relationLoadStrategy`. *Scope:* Every read with `include`. The database does whatever it can.
 
 ## A read with several statements can see changes made in between
 
 If a read takes several statements, they run one after the other, and each sees what is stored at its moment.[^POS-83936] If somebody publishes a post between the two, it can appear in the result, although the user was read before. If a user is deleted in between, together with their posts, the user is still there and the posts are missing.
 
-[^POS-83936]: **POS-83936.** A read of the ORM client that takes several statements must open no transaction of its own, so each statement sees what is stored at its moment. *Applies to:* Reads with `include` that load each relation with a query of its own. If the application has opened a transaction, the statements run in it. An application that needs one state for all of them opens one at the level *repeatable read*, or on SQLite, which has only the level *serializable*, any transaction.
+[^POS-83936]: **POS-83936.** A read of the ORM client that takes several statements must open no transaction of its own, so each statement sees what is stored at its moment. *Scope:* Reads with `include` that load each relation with a query of its own. If the application has opened a transaction, the statements run in it. An application that needs one state for all of them opens one at the level *repeatable read*, or on SQLite, which has only the level *serializable*, any transaction.
 
 If this matters to you, open a transaction yourself, at the level *repeatable read*, and the statements of the call run in it.[^POS-83936] (On SQLite, any transaction will do.) For a web page with the newest users, you don't need this, but for a report that has to add up, you do. The ORM client doesn't open a transaction for every such read, because it would cost two more round trips, and hold a connection for the whole read.
 
@@ -90,14 +90,14 @@ A read that takes several statements also differs in these ways:
 - Each table whose records have related ones needs a key, by which the ORM client can tell which posts belong to which user.[^POS-71959]
 - You can't *[prepare](../runtime-and-middleware/prepared-statements.md)* it, because a prepared read has to be a single statement.[^POS-85905]
 
-[^POS-58873]: **POS-58873.** A read that loads each relation with a query of its own gives its rows only when the last statement is finished, and not one after the other. *Applies to:* Reads with `include` on SQL databases whose contract lacks one of the three capabilities for one statement.
-[^POS-71959]: **POS-71959.** A read that loads each relation with a query of its own must have a key for every parent table that identifies its rows. *Applies to:* Reads with `include` on SQL databases whose contract lacks one of the three capabilities for one statement.
+[^POS-58873]: **POS-58873.** A read that loads each relation with a query of its own gives its rows only when the last statement is finished, and not one after the other. *Scope:* Reads with `include` on SQL databases whose contract lacks one of the three capabilities for one statement.
+[^POS-71959]: **POS-71959.** A read that loads each relation with a query of its own must have a key for every parent table that identifies its rows. *Scope:* Reads with `include` on SQL databases whose contract lacks one of the three capabilities for one statement.
 
 ## A write is stored as a whole or not at all
 
 The ORM client runs all statements of one write in one transaction, together with the reads for its result.[^POS-91882] If somebody signs up and writes a first post on the same form, for example, one call can store both, and return the new user with the post:
 
-[^POS-91882]: **POS-91882.** The ORM client must run all statements of one write in one transaction, together with the reads for its result. *Applies to:* Every write of the ORM client that takes several statements, on SQL databases. If one fails, nothing of the write is left. *Why:* [Databases](../databases.md#the-driver-manages-connections-and-transactions), [Queries](../queries.md#one-call-of-the-orm-client-can-run-several-plans)
+[^POS-91882]: **POS-91882.** The ORM client must run all statements of one write in one transaction, together with the reads for its result. *Scope:* Every write of the ORM client that takes several statements, on SQL databases. If one fails, nothing of the write is left. *Explained in:* [Databases](../databases.md#the-driver-manages-connections-and-transactions), [Queries](../queries.md#one-call-of-the-orm-client-can-run-several-plans)
 
 ```ts
 const user = await db.orm.public.User.include('posts').create({
@@ -109,21 +109,21 @@ const user = await db.orm.public.User.include('posts').create({
 
 If the post can't be stored, the user isn't stored either. If you have opened a transaction yourself, the ORM client runs a write that takes several statements in a *savepoint* of it.[^POS-58876] So if such a write fails, it leaves nothing behind, and your transaction can go on, unless the database has ended it, as MySQL does after a deadlock ([ADR 326](../../../architecture%20docs/adrs/ADR%20326%20-%20A%20nested%20transaction%20is%20a%20savepoint.md)).
 
-[^POS-58876]: **POS-58876.** If the application has already opened a transaction, the ORM client must run a write that takes several statements in a savepoint of it. *Applies to:* Every such write on SQL databases. If it fails, the application's transaction can go on, unless the database has ended the whole transaction, as MySQL does after a deadlock. *Why:* [Transactions](../runtime-and-middleware/transactions.md#a-nested-transaction-is-always-a-savepoint)
+[^POS-58876]: **POS-58876.** If the application has already opened a transaction, the ORM client must run a write that takes several statements in a savepoint of it. *Scope:* Every such write on SQL databases. If it fails, the application's transaction can go on, unless the database has ended the whole transaction, as MySQL does after a deadlock. *Explained in:* [Transactions](../runtime-and-middleware/transactions.md#a-nested-transaction-is-always-a-savepoint)
 
 The ORM client prefers a single statement, where the database can write to several tables in one.[^POS-88671] Otherwise it sends a statement for each step, and passes the generated id of the user on to the post.
 
-[^POS-88671]: **POS-88671.** The ORM client must prefer one statement for a write to several models if the database can write to several tables in one, and otherwise use a statement for each step. *Applies to:* Every write to several models on SQL databases, such as a user with a first post. Each step passes the generated keys on to the next.
+[^POS-88671]: **POS-88671.** The ORM client must prefer one statement for a write to several models if the database can write to several tables in one, and otherwise use a statement for each step. *Scope:* Every write to several models on SQL databases, such as a user with a first post. Each step passes the generated keys on to the next.
 
 A write returns the records that it has written, except for `createAndCount`, `updateAndCount` and `deleteAndCount`, which only say how many there were.[^POS-30548] What the statements of the write can't return themselves, the ORM client reads with another one: here, the user together with the posts.[^POS-66615]
 
-[^POS-30548]: **POS-30548.** A write of the ORM client must return the records that it has written. *Applies to:* Every write of the ORM client on SQL databases, except `createAndCount`, `updateAndCount` and `deleteAndCount`, which return only the number of records.
-[^POS-66615]: **POS-66615.** If the contract doesn't require `db.returning`, the ORM client must read the written records with a statement of its own. *Applies to:* Every write of the ORM client that returns records, on SQL databases. After a create or an update, the client reads them by their key, and after an `upsert`, by the fields that decide whether the record exists already. Before an update, it finds the keys with the filter, and before a delete, it reads the records with the filter. If the contract requires `db.returning`, the database can return the records with the write itself, except what this statement can't return, such as related records from `include`, which the client reads with a statement of its own.
+[^POS-30548]: **POS-30548.** A write of the ORM client must return the records that it has written. *Scope:* Every write of the ORM client on SQL databases, except `createAndCount`, `updateAndCount` and `deleteAndCount`, which return only the number of records.
+[^POS-66615]: **POS-66615.** If the contract doesn't require `db.returning`, the ORM client must read the written records with a statement of its own. *Scope:* Every write of the ORM client that returns records, on SQL databases. After a create or an update, the client reads them by their key, and after an `upsert`, by the fields that decide whether the record exists already. Before an update, it finds the keys with the filter, and before a delete, it reads the records with the filter. If the contract requires `db.returning`, the database can return the records with the write itself, except what this statement can't return, such as related records from `include`, which the client reads with a statement of its own.
 
 The ORM client refuses a write whose records it couldn't find again, before anything runs.[^POS-67489] This happens, for example, if you create several users in one call on MySQL or MariaDB, and the database generates their ids. With `createAndCount`, which reads nothing back, the call runs. In the same way, you can't create a bug with a table of its own if the contract doesn't list `db.returning`, because the second table needs the id from the first.[^POS-51723]
 
-[^POS-67489]: **POS-67489.** The ORM client must refuse a write whose records it couldn't read back, before anything runs. *Applies to:* Writes that return records if the contract doesn't require `db.returning`, such as several new rows whose keys the database generates.
-[^POS-51723]: **POS-51723.** The contract must require `db.returning` if a row of a variant with a table of its own is to be created with the ORM client. *Applies to:* SQL databases. The second table needs the key that the first one has returned.
+[^POS-67489]: **POS-67489.** The ORM client must refuse a write whose records it couldn't read back, before anything runs. *Scope:* Writes that return records if the contract doesn't require `db.returning`, such as several new rows whose keys the database generates.
+[^POS-51723]: **POS-51723.** The contract must require `db.returning` if a row of a variant with a table of its own is to be created with the ORM client. *Scope:* SQL databases. The second table needs the key that the first one has returned.
 
 ## Middleware sees each statement of a call as a plan
 
@@ -143,13 +143,13 @@ Use such a plan only to look at it. `db.query(plan)` would give you the rows of 
 
 A filter with a value that is `undefined` is refused, and so is an update or a delete without a filter.[^POS-86182] If somebody opens the page with the newest users and the address lacks the country, `country` is `undefined` in your code. Without this condition, the page would show the users of all countries, and in a delete, the same mistake could empty the table. TypeScript reports it where the types show it, and otherwise the call fails before anything is sent. `null` is something else: with it, you ask for the users who have no country ([ADR 351](../../../architecture%20docs/adrs/ADR%20351%20-%20A%20filter%20value%20that%20is%20undefined%20is%20refused.md)).
 
-[^POS-86182]: **POS-86182.** The ORM client must refuse a filter with a value that is `undefined`: TypeScript reports it where the types show it, and otherwise the call fails before anything is sent. *Applies to:* Every filter in the ORM client, for a read, an update or a delete. `null` is no such value and means "has no value". A value that is required has to be checked before the query. A condition that is optional is written with `with`, and on SQL databases, `optionalFilters` does this for several equality conditions. *Why:* [Errors: Programs compare an error's code, and never its text](../errors.md#programs-compare-an-errors-code-and-never-its-text), [Errors: Prisma ORM reports a mistake as early as it can](../errors.md#prisma-orm-reports-a-mistake-as-early-as-it-can), [Queries](../queries.md#the-orm-client-queries-models-and-their-relations)
+[^POS-86182]: **POS-86182.** The ORM client must refuse a filter with a value that is `undefined`: TypeScript reports it where the types show it, and otherwise the call fails before anything is sent. *Scope:* Every filter in the ORM client, for a read, an update or a delete. `null` is no such value and means "has no value". A value that is required has to be checked before the query. A condition that is optional is written with `with`, and on SQL databases, `optionalFilters` does this for several equality conditions. *Explained in:* [Errors: Programs compare an error's code, and never its text](../errors.md#programs-compare-an-errors-code-and-never-its-text), [Errors: Prisma ORM reports a mistake as early as it can](../errors.md#prisma-orm-reports-a-mistake-as-early-as-it-can), [Queries](../queries.md#the-orm-client-queries-models-and-their-relations)
 
 `updateAll` and `deleteAll` change every row that the filter matches, and `updateFirst` and `deleteFirst` only the one that `first()` would return.[^POS-76014][^POS-11800] A write refuses whatever it would otherwise have to ignore, such as a limit that the statement can't express.[^POS-21282] (An order before `updateAll` is accepted, because it doesn't change which rows are written.) These writes are refused, because they could change other rows than you mean:
 
-[^POS-76014]: **POS-76014.** `updateAll` and `deleteAll` must change every row that the filter matches. *Applies to:* The ORM client on every database. In the query builder for MongoDB, methods with these names take no filter and change every document. *Why:* [Queries on MongoDB](mongodb.md#the-query-builder-offers-only-what-mongodb-can-carry-out)
-[^POS-11800]: **POS-11800.** `updateFirst` and `deleteFirst` must change only the row that `first()` returns, the first one that the filter matches. *Applies to:* The ORM client on SQL databases.
-[^POS-21282]: **POS-21282.** A write of the ORM client must refuse what it would otherwise have to ignore. *Applies to:* Every write of the ORM client on SQL databases, such as `updateAll` or `deleteAll` after `limit(10)`, because the statement can't limit the rows that it changes. An order is accepted before a write such as `updateAll` or `create`, because it doesn't change which rows are written.
+[^POS-76014]: **POS-76014.** `updateAll` and `deleteAll` must change every row that the filter matches. *Scope:* The ORM client on every database. In the query builder for MongoDB, methods with these names take no filter and change every document. *Explained in:* [Queries on MongoDB](mongodb.md#the-query-builder-offers-only-what-mongodb-can-carry-out)
+[^POS-11800]: **POS-11800.** `updateFirst` and `deleteFirst` must change only the row that `first()` returns, the first one that the filter matches. *Scope:* The ORM client on SQL databases.
+[^POS-21282]: **POS-21282.** A write of the ORM client must refuse what it would otherwise have to ignore. *Scope:* Every write of the ORM client on SQL databases, such as `updateAll` or `deleteAll` after `limit(10)`, because the statement can't limit the rows that it changes. An order is accepted before a write such as `updateAll` or `create`, because it doesn't change which rows are written.
 
 | Call | What could happen otherwise |
 | --- | --- |
@@ -159,19 +159,19 @@ A filter with a value that is `undefined` is refused, and so is an update or a d
 | `updateFirst()` or `deleteFirst()` on a table without a key that tells the row from all others[^POS-74973][^POS-90616] | Another row is changed than the one that `first()` would return. |
 | `upsert()`, if the contract doesn't list `db.insertOnConflictTarget`, which MySQL and MariaDB lack, and the new record has another unique value than the one that the call names, such as a `username` beside the `email`. (An `id` that the database generates doesn't count.) | The record of somebody else is changed, who has the same `username` already ([Databases](../databases.md#if-a-capability-isnt-listed-the-orm-client-takes-another-way-or-refuses)). |
 
-[^POS-52560]: **POS-52560.** The ORM client must refuse to update or delete without a filter. *Applies to:* Every update and delete on a collection in the ORM client. On SQL databases, one without `where` doesn't compile. On every database, one whose filter turns out empty is refused before anything is sent. To change every row, the author writes `where(all())`. In a write to related records inside another write, `updateAll` and `deleteAll` without `where` mean every related record.
-[^POS-21122]: **POS-21122.** Choosing a variant must not count as the filter that an update or a delete needs. *Applies to:* Every variant in the ORM client. To change every row of a variant, the author writes `where(all())`.
-[^POS-74973]: **POS-74973.** `updateFirst` and `deleteFirst` must refuse a table without a key that tells the row from all others. *Applies to:* The ORM client on SQL databases. The key is the primary key, or a unique constraint whose columns can't be `NULL`. A read with a filter needs no key, and neither does a write to all rows that a filter matches.
-[^POS-90616]: **POS-90616.** A contract may contain a table that has neither a primary key nor a unique constraint whose columns can't be `NULL`. *Applies to:* Every contract for a SQL database. `updateFirst` and `deleteFirst` are refused on such a table.
+[^POS-52560]: **POS-52560.** The ORM client must refuse to update or delete without a filter. *Scope:* Every update and delete on a collection in the ORM client. On SQL databases, one without `where` doesn't compile. On every database, one whose filter turns out empty is refused before anything is sent. To change every row, the author writes `where(all())`. In a write to related records inside another write, `updateAll` and `deleteAll` without `where` mean every related record.
+[^POS-21122]: **POS-21122.** Choosing a variant must not count as the filter that an update or a delete needs. *Scope:* Every variant in the ORM client. To change every row of a variant, the author writes `where(all())`.
+[^POS-74973]: **POS-74973.** `updateFirst` and `deleteFirst` must refuse a table without a key that tells the row from all others. *Scope:* The ORM client on SQL databases. The key is the primary key, or a unique constraint whose columns can't be `NULL`. A read with a filter needs no key, and neither does a write to all rows that a filter matches.
+[^POS-90616]: **POS-90616.** A contract may contain a table that has neither a primary key nor a unique constraint whose columns can't be `NULL`. *Scope:* Every contract for a SQL database. `updateFirst` and `deleteFirst` are refused on such a table.
 
 Some calls need something else before they run:
 
 - **A call that has to find a single row again,** for example to read it after writing it, asks you for a condition that is unique, or exists only for models with a primary key.[^POS-69220]
 - **`cursor`,** with which you begin a result after a certain row, needs an order by columns, because it compares the row with these.[^POS-22977] It is also refused if this order says where missing values go.[^POS-61300] You read such pages with `limit` and `offset`.
 
-[^POS-69220]: **POS-69220.** A call of the ORM client must not use the primary key without being told: either the author states a condition that is unique, or the call is offered only for models that have such a key. *Applies to:* Every call of the ORM client on SQL databases that needs to find a single row again, such as one that reads a row after writing it, apart from `updateFirst` and `deleteFirst`.
-[^POS-22977]: **POS-22977.** `cursor` must be refused if the rows aren't sorted, or are sorted by anything other than columns. *Applies to:* The ORM client on SQL databases, for example with an order by the number of related records. Such pages are read with `limit` and `offset`.
-[^POS-61300]: **POS-61300.** `cursor` must be refused if the order says where missing values go. *Applies to:* The ORM client on SQL databases. Such pages are read with `limit` and `offset`.
+[^POS-69220]: **POS-69220.** A call of the ORM client must not use the primary key without being told: either the author states a condition that is unique, or the call is offered only for models that have such a key. *Scope:* Every call of the ORM client on SQL databases that needs to find a single row again, such as one that reads a row after writing it, apart from `updateFirst` and `deleteFirst`.
+[^POS-22977]: **POS-22977.** `cursor` must be refused if the rows aren't sorted, or are sorted by anything other than columns. *Scope:* The ORM client on SQL databases, for example with an order by the number of related records. Such pages are read with `limit` and `offset`.
+[^POS-61300]: **POS-61300.** `cursor` must be refused if the order says where missing values go. *Scope:* The ORM client on SQL databases. Such pages are read with `limit` and `offset`.
 
 The ORM client runs some calls that may look incomplete, because none of them reaches more rows than it says:
 
@@ -197,18 +197,18 @@ const users = await db.orm.public.User
 
 If the function returns `false` or `undefined`, as it does here without a country, the collection stays as it is.[^POS-64959]
 
-[^POS-64959]: **POS-64959.** If the function that `with` runs returns nothing to apply, the collection must stay as it is. *Applies to:* Every function given to `with` in the ORM client, such as `country !== undefined && …`.
+[^POS-64959]: **POS-64959.** If the function that `with` runs returns nothing to apply, the collection must stay as it is. *Scope:* Every function given to `with` in the ORM client, such as `country !== undefined && …`.
 
 Whoever reads the query sees that the condition may be missing.[^POS-18033] That is why the ORM client has no special value that means "leave this condition out": in the filter, nobody could see it ([ADR 299](../../../architecture%20docs/adrs/ADR%20299%20-%20Prisma%208%20has%20no%20Prisma.skip.md)).[^POS-38724]
 
-[^POS-18033]: **POS-18033.** A filter that may be missing must be written so that whoever reads the query sees it, with `with`. *Applies to:* Optional filters in the ORM client. A single one is a condition in the function that `with` runs, and on SQL databases, several at once can be written with `optionalFilters`.
-[^POS-38724]: **POS-38724.** Prisma 8 must have no value that marks a filter as left out, such as Prisma 7's `Prisma.skip`. *Applies to:* Every filter in the ORM client. An optional one is written with `with`.
+[^POS-18033]: **POS-18033.** A filter that may be missing must be written so that whoever reads the query sees it, with `with`. *Scope:* Optional filters in the ORM client. A single one is a condition in the function that `with` runs, and on SQL databases, several at once can be written with `optionalFilters`.
+[^POS-38724]: **POS-38724.** Prisma 8 must have no value that marks a filter as left out, such as Prisma 7's `Prisma.skip`. *Scope:* Every filter in the ORM client. An optional one is written with `with`.
 
 ## You can share part of a query as a method or function
 
 A class that you give to a model has methods for the parts of a query that you need again, and `db.orm` then has this class for the model:[^POS-71539]
 
-[^POS-71539]: **POS-71539.** An application may give its own class to a model, with methods that are named parts of queries. *Applies to:* Models in the ORM client on SQL databases.
+[^POS-71539]: **POS-71539.** An application may give its own class to a model, with methods that are named parts of queries. *Scope:* Models in the ORM client on SQL databases.
 
 ```ts
 class PostCollection extends Collection<Contract, 'Post'> {
@@ -222,21 +222,21 @@ export const db = postgres({ contract, url, collections: { Post: PostCollection 
 
 So you can write `db.orm.public.Post.newestFirst()`. The method stays available as long as the rows are posts, so also after `where`, `orderBy`, `limit` and `include`.[^POS-23524] After `select`, the rows are something else, and the method is gone. A variant doesn't have it either, and inside an `include`, TypeScript doesn't know it ([ADR 265](../../../architecture%20docs/adrs/ADR%20265%20-%20A%20collection%20keeps%20its%20class%20through%20the%20chain.md)).
 
-[^POS-23524]: **POS-23524.** The methods of an application's own class for a model must stay available after `where`, `orderBy`, `limit` and `include`. *Applies to:* Collections in the ORM client on SQL databases, as long as the rows are still those of the model. After `select`, the methods are gone, and so they are on a variant of the model.
+[^POS-23524]: **POS-23524.** The methods of an application's own class for a model must stay available after `where`, `orderBy`, `limit` and `include`. *Scope:* Collections in the ORM client on SQL databases, as long as the rows are still those of the model. After `select`, the methods are gone, and so they are on a variant of the model.
 
 Inside an `include` and on a variant, you use a function instead, and also for a part that several models share. A function takes a collection and returns one, for example with a condition, an order or a selection, and `with` runs it.[^POS-33300] The ORM client has no methods such as `when` for conditions, because in a function you can simply write `if` ([ADR 259](../../../architecture%20docs/adrs/ADR%20259%20-%20Query%20fragments%20are%20functions.md)).[^POS-76829] Some functions for common cases come with Prisma ORM:
 
-[^POS-33300]: **POS-33300.** A part of a query that several queries share must be a function that takes a collection and returns one, and `with` must run it. *Applies to:* Shared filters, orders and selections in the ORM client. On SQL databases, a part of a query can also be a method of the application's own class for the model, and a condition on one row can also be a function that is given to `where`.
-[^POS-76829]: **POS-76829.** The ORM client must have no methods for conditions, such as `when`. *Applies to:* Every query in the ORM client. The author writes `if` or `&&` in the function that `with` runs.
+[^POS-33300]: **POS-33300.** A part of a query that several queries share must be a function that takes a collection and returns one, and `with` must run it. *Scope:* Shared filters, orders and selections in the ORM client. On SQL databases, a part of a query can also be a method of the application's own class for the model, and a condition on one row can also be a function that is given to `where`.
+[^POS-76829]: **POS-76829.** The ORM client must have no methods for conditions, such as `when`. *Scope:* Every query in the ORM client. The author writes `if` or `&&` in the function that `with` runs.
 
 - **`db.fragment` makes a function that serves several models.** You say which fields it needs, for example a `deletedAt`, by which it leaves out what has been deleted. It then works for every model that has this field, and is refused for the others.[^POS-97087]
 - **`orderByField` turns the name of a field into an order.** It is for lists that a visitor can sort, where your code gets the name from the request. It accepts only a name from the list that you give.[^POS-72062] Otherwise somebody could sort by a secret field, and work out its values from the order of the rows.
 - **`optionalFilters` adds a condition for each value that isn't `undefined`.**[^POS-91096] You name the fields in your code here, too, and never take them from the request.[^POS-79872]
 
-[^POS-97087]: **POS-97087.** `db.fragment` must make a function that serves every model with certain fields, and that is refused for a model without them. *Applies to:* The ORM client on SQL databases, for example for all models with `deletedAt`.
-[^POS-72062]: **POS-72062.** If a request chooses the field by which rows are sorted, `orderByField` must accept only a field from a list that the code gives. *Applies to:* Every use of `orderByField` in the ORM client. Without the list, somebody could read a secret field from the order of the rows.
-[^POS-91096]: **POS-91096.** `optionalFilters` must filter by each given value that isn't `undefined`, and leave out the condition for each one that is. *Applies to:* The ORM client on SQL databases, run by `with`.
-[^POS-79872]: **POS-79872.** The fields of `optionalFilters` must be named in the code, and never taken from the request. *Applies to:* Every use of `optionalFilters` in the ORM client.
+[^POS-97087]: **POS-97087.** `db.fragment` must make a function that serves every model with certain fields, and that is refused for a model without them. *Scope:* The ORM client on SQL databases, for example for all models with `deletedAt`.
+[^POS-72062]: **POS-72062.** If a request chooses the field by which rows are sorted, `orderByField` must accept only a field from a list that the code gives. *Scope:* Every use of `orderByField` in the ORM client. Without the list, somebody could read a secret field from the order of the rows.
+[^POS-91096]: **POS-91096.** `optionalFilters` must filter by each given value that isn't `undefined`, and leave out the condition for each one that is. *Scope:* The ORM client on SQL databases, run by `with`.
+[^POS-79872]: **POS-79872.** The fields of `optionalFilters` must be named in the code, and never taken from the request. *Scope:* Every use of `optionalFilters` in the ORM client.
 
 ```ts
 import { optionalFilters, orderByField } from '@prisma/orm-postgres/orm-client';
@@ -249,13 +249,13 @@ const users = await db.orm.public.User
 
 A package can also bring methods for your models, for example a search for each full-text index. They are under `using`: `db.orm.public.Post.using.post_search(q)` ([ADR 272](../../../architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md)).[^POS-51602]
 
-[^POS-51602]: **POS-51602.** The methods that a package works out from each model for the ORM client must stand under `using`. *Applies to:* Methods that a package adds to collections on SQL databases, such as a search for each full-text index. An aggregate that an extension adds doesn't stand there, but in `aggregate(…)`, and inside `include` directly on the collection, as in `readings.median('value')`.
+[^POS-51602]: **POS-51602.** The methods that a package works out from each model for the ORM client must stand under `using`. *Scope:* Methods that a package adds to collections on SQL databases, such as a search for each full-text index. An aggregate that an extension adds doesn't stand there, but in `aggregate(…)`, and inside `include` directly on the collection, as in `readings.median('value')`.
 
 ## A condition can use the functions of the query builder
 
 The functions that you give to `where` and `orderBy` get a second argument, with the functions of the query builder and the indexes of the table.[^POS-39974] So if the ORM client lacks something for a single condition, you don't have to leave it. If `Post` has a full-text index with the name `post_search`, for example, you can search the posts like this:
 
-[^POS-39974]: **POS-39974.** The callbacks of `where` and `orderBy` in the ORM client must get the functions of the query builder and the indexes of the model's table as their second argument. *Applies to:* The ORM client on SQL databases.
+[^POS-39974]: **POS-39974.** The callbacks of `where` and `orderBy` in the ORM client must get the functions of the query builder and the indexes of the model's table as their second argument. *Scope:* The ORM client on SQL databases.
 
 ```ts
 import { websearchToTsquery } from '@prisma/orm-postgres/target/full-text';
@@ -269,7 +269,7 @@ const found = await db.orm.public.Post
 
 The query names the index, and doesn't repeat which fields it covers or how they are weighted.[^POS-64723] PostgreSQL uses a full-text index only if the query matches it exactly. Otherwise it reads the whole table and doesn't tell you. A query that names the index can't differ from it ([ADR 270](../../../architecture%20docs/adrs/ADR%20270%20-%20ORM%20queries%20use%20the%20query%20builder's%20functions%20and%20a%20model's%20indexes.md)). The language of the search words is an argument of `websearchToTsquery`, and is English if you say nothing.[^POS-76262]
 
-[^POS-64723]: **POS-64723.** A search that names an index must take from the index what it says about the searched text: its fields, weights and language. *Applies to:* Full-text searches that name an index of the model, so that the query can't differ from the index. The language of the search words isn't taken from the index.
-[^POS-76262]: **POS-76262.** The language of the search words must be stated as an argument of `websearchToTsquery`, and is English if nothing is said. *Applies to:* Full-text searches on PostgreSQL. The language of the searched text comes from the index.
+[^POS-64723]: **POS-64723.** A search that names an index must take from the index what it says about the searched text: its fields, weights and language. *Scope:* Full-text searches that name an index of the model, so that the query can't differ from the index. The language of the search words isn't taken from the index.
+[^POS-76262]: **POS-76262.** The language of the search words must be stated as an argument of `websearchToTsquery`, and is English if nothing is said. *Scope:* Full-text searches on PostgreSQL. The language of the searched text comes from the index.
 
 If you need more than single conditions, you write the whole query with the query builder or in SQL ([Queries](../queries.md)).

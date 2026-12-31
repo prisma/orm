@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/migrations.md
 
 # Checking a migration before the deploy
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
 Two commands check a migration before it is deployed. `migration check` looks at the files in the repository, and `db migrate --dry-run` at the database that the deploy will change:
 

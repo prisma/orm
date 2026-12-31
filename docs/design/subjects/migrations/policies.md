@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/migrations.md
 
 # The change policy and the data protection policy
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
 The *[change policy](../../glossary.md#change-policy)* of a database says whether it may be changed by migrations, which can be reviewed, directly with commands such as `db update`, or in both ways. Its *[data protection policy](../../glossary.md#data-protection-policy)* says whether an operation may run that loses data, or that removes row-level security.
 

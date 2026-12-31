@@ -7,7 +7,7 @@ x-belongs-to: /design/overview.md
 
 # Extensions
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
 
 An *[extension](../glossary.md#extension)* is a package that adds types, functions, indexes or tables to Prisma ORM. You use what it adds in your models and queries like what is built in. Prisma ORM has no vector search built in, for example, and you don't have to wait for us to add it: you install the package `@prisma/orm-extension-pgvector`.
 
@@ -252,7 +252,7 @@ Published extensions are on npm, and list the keyword `prisma-orm-extension`, so
 - [ADR 351: A filter value that is `undefined` is refused](../../architecture%20docs/adrs/ADR%20351%20-%20A%20filter%20value%20that%20is%20undefined%20is%20refused.md) (Queries): In both ORM clients, `undefined` as a filter value is an error, at compile time where the types show it and always at run time. It means neither "leave this out", as in Prisma 7, nor "is null". Use `with` for an optional filter, and `null` for rows without a value. In written data, it leaves the field out, but a prepared parameter refuses it.
 - [ADR 365: The CLI and Prisma ORM provide no preflight service](../../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md) (Migrations): A service that evaluates a migration before the deploy, to find out whether it would fail, comes from the user's stack: a target or an extension provides it as an optional capability. Prisma ORM hands the migration to it and shows the result. The Prisma platform is expected to offer one, with the same access as everybody else.
 
-**Pages that aren't binding**
+**Other pages**
 
 - [Contract-spaces overhead measurement](../../architecture%20docs/perf/contract-spaces-overhead.md): How much time does an extension with its own contract space add when a database is set up? A single measurement of three functions: about 60 to 80 microseconds for each extension. It didn't measure the whole of `emit` and `db init`, and the script isn't in the repository.
 - [Community Generator → Prisma 8 Extension Analysis](../../reference/community-generator-migration-analysis.md): What would the 37 community generators of earlier Prisma versions become in Prisma 8? For each, the study names the need behind it, such as validation, GraphQL or diagrams, and how a library that reads the contract could meet it. It also proposes which authors to approach first. Written when Prisma 8 supported only SQL databases.

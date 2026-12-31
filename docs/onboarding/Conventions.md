@@ -7,7 +7,7 @@ x-belongs-to: "/design/overview.md"
 
 # Conventions
 
-> **This page isn't binding.** It belongs to [Overview](../design/overview.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Overview](../design/overview.md). <!-- recall -->
 
 - Tools: pnpm, Turbo, local scripts — `.cursor/rules/use-correct-tools.mdc`.
 - TypeScript patterns — `.cursor/rules/typescript-patterns.mdc`.

@@ -1,0 +1,15 @@
+---
+type: Position
+description: "Under the level `with-consent`, `db update` must have the user's consent to each operation that the setting covers before it runs anything."
+---
+
+# Scope
+
+The settings `dataLoss` and `accessWidening`, in every contract space, on every target. Consent is an answer at the prompt, or a flag such as `--delete` or `--allow`. If no flag gives it and nobody can answer the prompt, the command fails
+
+# Presented in
+
+* [Command line](../../../design/subjects/command-line.md)
+* [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
+* [Migrations](../../../design/subjects/migrations.md)
+* [ADR 307: No recovery resets or drops a database](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)

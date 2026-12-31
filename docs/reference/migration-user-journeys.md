@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/migrations.md"
 
 # Migration user journeys
 
-> **This page isn't binding.** It belongs to [Migrations](../design/subjects/migrations.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Migrations](../design/subjects/migrations.md). <!-- recall -->
 
 The load-bearing user journeys the migration surface is designed around. Each names the persona, the question they are trying to answer, the verb sequence, and where the journey is exercised end-to-end.
 

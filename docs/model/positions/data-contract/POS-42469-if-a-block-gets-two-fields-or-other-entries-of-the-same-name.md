@@ -1,0 +1,12 @@
+---
+type: Position
+description: "If a block gets two fields or other entries of the same name, this must be an error, and neither may override the other."
+---
+
+# Scope
+
+Fields, entries and keys of a block that includes a mixin. Attributes are not compared
+
+# Presented in
+
+* [Prisma Schema Language](../../../design/subjects/data-contract/prisma-schema-language.md)

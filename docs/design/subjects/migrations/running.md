@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/migrations.md
 
 # Running a migration
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
 `db migrate` brings a database to the contract that your application needs, by running the migrations that lead there. Three things make this safe. It checks the database before and after it changes something. It skips what is done already, so a run can be repeated. And after each migration that has succeeded, it records in the database to which contract this led, in the *[contract signature](../../glossary.md#contract-signature)*. It relies on no list of scripts that once ran, and on no trial in another database.
 

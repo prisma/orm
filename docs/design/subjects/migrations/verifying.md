@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/migrations.md
 
 # Verifying and signing a database
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
 `db verify` checks whether a database satisfies the contract of your code, and `db sign` records in the database that it does. This record is the [contract signature](../../glossary.md#contract-signature). It says which contract the database was checked against when it was last signed.
 

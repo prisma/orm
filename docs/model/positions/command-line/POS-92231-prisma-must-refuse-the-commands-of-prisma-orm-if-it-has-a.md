@@ -1,0 +1,12 @@
+---
+type: Position
+description: "`prisma` must refuse the commands of Prisma ORM if it has a copy of their packages beside the application's, and its error must name both copies and say how to get to a single one."
+---
+
+# Scope
+
+Every project, also if both copies have the same version, because Prisma ORM doesn't recognize the values in a config that another copy has made
+
+# Presented in
+
+* [Writing a command](../../../design/subjects/command-line/writing-a-command.md)

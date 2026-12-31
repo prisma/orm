@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/extensions.md
 
 # Writing an extension
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Extensions](../extensions.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Extensions](../extensions.md). <!-- recall -->
 
 To write an extension, you describe to Prisma ORM what it adds: what a type or a function is called, which values it takes, what it returns. Prisma ORM then decides when and where this is used. It checks the arguments, puts a function into queries, plans migrations and compares contracts, in the same way for every extension.
 

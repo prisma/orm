@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/command-line.md
 
 # Setting up a project
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Command line](../command-line.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Command line](../command-line.md). <!-- recall -->
 
 `prisma orm init` is the command that adds Prisma ORM to a project. It installs the packages and writes the files that you need to go on:
 

@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/migrations.md
 
 # The planner and the runner
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
 The *planner* works out which operations are necessary to change a database, and the *runner* carries them out there. You need to know how they share the work if you change Prisma ORM, write the support for another database, or call Prisma ORM from a program of your own.
 

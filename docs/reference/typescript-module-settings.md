@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/supported-platforms.md"
 
 # TypeScript module settings for Prisma 8 projects
 
-> **This page isn't binding.** It belongs to [Supported platforms](../design/subjects/supported-platforms.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Supported platforms](../design/subjects/supported-platforms.md). <!-- recall -->
 
 Which `tsconfig.json` settings a Prisma 8 project needs, which ones work for which kind of project, and what `prisma orm init` writes. Guides that show a tsconfig for a Prisma 8 project, including the Prisma ORM 7 to 8 upgrade guides, should follow this page.
 

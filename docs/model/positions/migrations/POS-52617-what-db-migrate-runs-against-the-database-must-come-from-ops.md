@@ -1,0 +1,13 @@
+---
+type: Position
+description: "What `db migrate` runs against the database must come from `ops.json` alone."
+---
+
+# Scope
+
+Every migration on every target. `migration.ts` is evaluated only before the run, for the comparison in POS-99938
+
+# Presented in
+
+* [Migrations](../../../design/subjects/migrations.md)
+* [Structures that recur in the code](../../../design/subjects/packages-and-layering/recurring-structures.md)

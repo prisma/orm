@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/runtime-and-middleware.md
 
 # The cache
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Runtime and middleware](../runtime-and-middleware.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Runtime and middleware](../runtime-and-middleware.md). <!-- recall -->
 
 The cache is a middleware that keeps the results of reads, and answers with them the next time without asking the database. It comes with Prisma ORM, and does only what you tell it: you mark the reads that it is to keep, and you name the entries that a write makes out of date.
 

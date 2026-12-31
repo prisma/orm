@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/extensions.md"
 
 # Framework Integration Analysis for Prisma 8
 
-> **This page isn't binding.** It belongs to [Extensions](../design/subjects/extensions.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Extensions](../design/subjects/extensions.md). <!-- recall -->
 
 ## Purpose
 

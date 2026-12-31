@@ -1,0 +1,12 @@
+---
+type: Position
+description: "Every command that signs a database, verifies it or changes its schema for a contract must read the version of the database and check the capabilities that begin with `db.`."
+---
+
+# Scope
+
+`db verify`, `db sign`, `db init`, `db update` and `db migrate`, on SQL databases. `db verify` fails if one is missing. `db migrate --dry-run` and `db verify --signature-only` don't check them. No setting turns the check off
+
+# Presented in
+
+* [Capabilities](../../../design/subjects/databases/capabilities.md)

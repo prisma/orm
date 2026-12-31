@@ -1,0 +1,12 @@
+---
+type: Position
+description: "The contract space of an extension must be changed only by the migrations that the extension brings, up to its newest contract."
+---
+
+# Scope
+
+`db migrate`, `db init` and `db update`. The last two do so also if the change policy permits only `reconcile`, but refuse a migration with an operation of a class that they don't allow: `db init` allows only additive ones, and `db update` none of the class `data`, such as data transforms. An extension that ships no migrations, because Prisma changes nothing that it declares, is only signed
+
+# Presented in
+
+* [Migrations](../../../design/subjects/migrations.md)

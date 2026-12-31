@@ -1,0 +1,13 @@
+---
+type: Position
+description: "A target must add the kinds of objects that only its database has through interfaces that every target and extension can use, and the framework and the family must have no word for them."
+---
+
+# Scope
+
+Every such kind in the contract and in migrations, for example the policies for row-level security on PostgreSQL
+
+# Presented in
+
+* [Databases](../../../design/subjects/databases.md)
+* [Row-level security on PostgreSQL](../../../design/subjects/databases/row-level-security.md)

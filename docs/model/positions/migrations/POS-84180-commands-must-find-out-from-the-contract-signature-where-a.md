@@ -1,0 +1,12 @@
+---
+type: Position
+description: "Commands must find out from the contract signature where a database is, and never from the ledger, which is a log of how it got there."
+---
+
+# Scope
+
+Finding a path and running migrations, on every target. The ledger may explain an error, and show in `migration status` and `migration log` which migrations ran. The exception is the Prisma contract space, where a release may read the ledger if it meets a database that a later release has already changed
+
+# Presented in
+
+* [Migrations](../../../design/subjects/migrations.md)

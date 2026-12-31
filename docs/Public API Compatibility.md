@@ -7,7 +7,7 @@ x-belongs-to: "/oss/versioning.md"
 
 # Public API compatibility checks
 
-> **This page isn't binding.** It belongs to [Versions and support](oss/versioning.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Versions and support](oss/versioning.md). <!-- recall -->
 
 CI checks every pull request for changes that would break code written against the last release, and for new exports nobody meant to publish. This guide says what each check does, and what to do when one fails. The promise these checks protect, and the reasons behind their design, are in [ADR 336](architecture%20docs/adrs/ADR%20336%20-%20CI%20finds%20breaking%20and%20accidental%20API%20changes%20against%20the%20last%20release.md).
 

@@ -1,0 +1,14 @@
+---
+type: Position
+description: "The adapter must neither change what the statement in a plan does nor make several statements of it."
+---
+
+# Scope
+
+Every plan on every database
+
+# Presented in
+
+* [Databases](../../../design/subjects/databases.md)
+* [Adding a database](../../../design/subjects/databases/adding-a-database.md)
+* [Queries](../../../design/subjects/queries.md)

@@ -1,0 +1,12 @@
+---
+type: Position
+description: "`db migrate` must refuse a migration whose content does not match the hash that it carries."
+---
+
+# Scope
+
+Every migration on every target, before the run changes anything but Prisma's own tables, which are brought up to date first
+
+# Presented in
+
+* [Migrations](../../../design/subjects/migrations.md)

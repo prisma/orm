@@ -7,7 +7,7 @@ x-belongs-to: /design/subjects/extensions.md
 
 # Publishing an extension
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Extensions](../extensions.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Extensions](../extensions.md). <!-- recall -->
 
 When you publish an extension, you state in its `package.json` which packages of Prisma ORM it needs, and which releases of them it works with. Together with the names of your functions, this decides whether your extension works in applications that you don't know, and goes on working when they update.
 

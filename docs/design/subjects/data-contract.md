@@ -7,7 +7,7 @@ x-belongs-to: /design/overview.md
 
 # Data contract
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
 
 The *[contract](../glossary.md#contract)*, in full the *data contract*, lists the tables, columns, types and *capabilities*, features that not every database has, on which your application depends, and binds both the application and its database. The database must provide everything on the list, the application may use nothing else, and Prisma ORM enforces both. It can't prevent every breach: if you write a query as SQL text, for example, nobody checks the names in it before the database runs it.
 
@@ -286,7 +286,7 @@ The renamed field gives the shop a new storage hash, so production needs a migra
 - [ADR 331: Stored files carry a format version, and a reader refuses one it does not know](../../architecture%20docs/adrs/ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md) (Versions and support): Contracts, snapshots, migrations and refs carry a `formatVersion`. Every Prisma 8 release from `8.0.0` on reads what earlier ones wrote. A release refuses a newer version and unknown fields, except in named open places, so even a new optional field needs a new version, except in what only a family or target below GA writes. It writes the oldest version that holds the data. Operations that pre-releases wrote stay readable in all of Prisma 8.
 - [ADR 348: Migration intent is stated on the command line, not in the contract](../../architecture%20docs/adrs/ADR%20348%20-%20Migration%20intent%20is%20stated%20on%20the%20command%20line%2C%20not%20in%20the%20contract.md) (Migrations): If a change could mean several things, the user says which with `--rename`, `--delete`, `--convert` or `--backfill`, in the contract's names. The contract source has no hint. The planner never guesses a rename, except that MongoDB pairs models by collection. It asks before data is lost unless the database's policy permits it. SQL and values belong in `migration.ts`, not on the command line.
 
-**Pages that aren't binding**
+**Other pages**
 
 - [`fixtures:emit` and `fixtures:check` — what they gate (and what they don't)](../../onboarding/fixtures-emit-and-check.md): What the commands `pnpm fixtures:emit` and `pnpm fixtures:check` do. The check shows that the emitter still writes the same contracts for the repository's fixtures. It doesn't show that the migration planner still plans the same operations, and the page names the tests that do.
 - [Capabilities Reference](../../reference/capabilities.md): Which capabilities are there, which version of each database provides them, how does a contract list them, and where is each one checked? Has the tables for PostgreSQL, MySQL, MariaDB and SQLite, what an empty list means, how to rewrite the contract of a release candidate, and which capabilities decide how the ORM client loads related records.

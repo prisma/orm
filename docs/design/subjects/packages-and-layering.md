@@ -7,7 +7,7 @@ x-belongs-to: /design/overview.md
 
 # Packages and layering
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
 
 The code of Prisma ORM is divided into many small packages: some serve every database, and each database has others of its own. The packages for a database may import those that serve every database, and are never imported by them, so you can usually add a database without changing the framework.
 

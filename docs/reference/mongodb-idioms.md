@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/databases/mongodb.md"
 
 # MongoDB Idioms
 
-> **This page isn't binding.** It belongs to [MongoDB](../design/subjects/databases/mongodb.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [MongoDB](../design/subjects/databases/mongodb.md). <!-- recall -->
 
 What patterns do experienced MongoDB developers use, expect their tools to support, and consider "the right way to do things"? This doc catalogs the idioms — not the primitives (see [MongoDB primitives reference](mongodb-primitives-reference.md)) but the practices and patterns built on top of them.
 

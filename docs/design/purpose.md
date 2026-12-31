@@ -7,7 +7,7 @@ x-belongs-to: "/README.md"
 
 # Project intent
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
 
 Prisma ORM connects a TypeScript application to its database. It is designed for software agents first, and then for the people who work with them. And it is an open framework, on which others build without waiting for us and without changing its core. What follows from this for its design is on [Principles](principles.md).
 
