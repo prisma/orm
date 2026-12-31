@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 11:50 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 11:52 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 1 pull request to approve, and 2 other things.
 
@@ -104,7 +104,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Is being rebuilt on `main`, about half its size: the list of stored fields in the contract |
 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Corrected. CI, CodeRabbit and Steward are left, then you |
 | [#31641](https://github.com/prisma/orm/pull/31641) | Safer advice when a migration's copy loses its connection | Is reduced to one thing: the query that shows whether an interrupted copy still runs has to find it |
-| [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Reduced to its one point. Somebody new reads the whole now, and a local review runs beside it. Then CodeRabbit, Steward and you. Merges after [#31695](https://github.com/prisma/orm/pull/31695) |
+| [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Read as a whole: needed, and near the smallest change. A few texts are corrected, then CodeRabbit, Steward and you. Merges after [#31695](https://github.com/prisma/orm/pull/31695) |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Is reduced to the read itself. The script and the long repair instructions leave it |
 
 ## Pull requests: halted
