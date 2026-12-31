@@ -55,7 +55,24 @@ export function describeModel(
   const domainFields: Record<string, ContractField> = {};
   const executionDefaults: ExecutionMutationDefault[] = [];
   const fieldSite: NameSite = { kind: 'field', modelName: model.modelName };
+  const columnOwners = new Map<string, string>();
   for (const field of model.fields) {
+    const earlierField = columnOwners.get(field.columnName);
+    if (earlierField !== undefined) {
+      throw contractError(
+        'CONTRACT.NAME_DUPLICATE',
+        `Model "${model.modelName}" maps both "${earlierField}" and "${field.fieldName}" to column "${field.columnName}".`,
+        {
+          meta: {
+            kind: 'column',
+            name: field.columnName,
+            first: earlierField,
+            second: field.fieldName,
+          },
+        },
+      );
+    }
+    columnOwners.set(field.columnName, field.fieldName);
     const executionDefault = executionDefaultOf(field);
     writeNamedEntry(fieldToColumn, field.fieldName, field.columnName, fieldSite);
     writeNamedEntry(
