@@ -43,7 +43,7 @@ import {
   type TransactionSettlementState,
   transactionSettlement,
 } from './transaction-state';
-import { UnansweredStatements } from './unanswered-statements';
+import { type UnansweredStatement, UnansweredStatements } from './unanswered-statements';
 
 type TransactionRun = TransactionActivityRun<SqlMiddlewareContext>;
 
@@ -53,8 +53,8 @@ export interface OpenTransaction {
   readonly assertOpen: () => void;
   /** Called when the connection is released or destroyed. */
   readonly connectionGivenUp: () => void;
-  /** Records a statement sent at this level; the returned callback records that the database answered it, or that it will not be sent. A savepoint opens only when none is left. */
-  readonly beginStatement: () => () => void;
+  /** Records a statement sent at this level. A savepoint that opens later waits until it is answered; {@link UnansweredStatements.settleBefore} has the exception. */
+  readonly beginStatement: () => UnansweredStatement;
   readonly transactionBeneath: (parent: ActivityParent) => Promise<RuntimeTransaction>;
 }
 
@@ -102,6 +102,7 @@ export interface TransactionRuntime {
 class TransactionSettlement implements TransactionSettlementState {
   readonly logDroppedError: TransactionSettlementState['logDroppedError'];
   readonly abandon: TransactionSettlementState['abandon'];
+  readonly openSavepointForCallback: () => Promise<RuntimeTransaction>;
   readonly #entry: StackEntry;
   readonly #isClosed: () => boolean;
 
@@ -109,12 +110,14 @@ class TransactionSettlement implements TransactionSettlementState {
     entry: StackEntry,
     transaction: Pick<TransactionSettlementState, 'logDroppedError' | 'abandon'> & {
       isClosed(): boolean;
+      openSavepointForCallback(): Promise<RuntimeTransaction>;
     },
   ) {
     this.#entry = entry;
     this.#isClosed = transaction.isClosed;
     this.logDroppedError = transaction.logDroppedError;
     this.abandon = transaction.abandon;
+    this.openSavepointForCallback = transaction.openSavepointForCallback;
   }
 
   get closed(): boolean {
@@ -166,9 +169,9 @@ abstract class TransactionBase
       activity,
       assertAcceptsStatements: () => this.assertAcceptsStatements(),
       assertOpen: () => this.assertOpen(),
-      connectionGivenUp: () => stack.interruption.markInterrupted(),
+      connectionGivenUp: () => stack.interrupt(),
       beginStatement: () => this.unanswered.begin(),
-      transactionBeneath: (parent) => this.transactionBeneath(parent),
+      transactionBeneath: (parent) => this.transactionBeneath(parent, { hasCallback: true }),
     };
     this.route = runtime.route(driverTx, this.openTransaction);
     this[activitySource] = {
@@ -182,6 +185,7 @@ abstract class TransactionBase
         stack.invalidate();
         await this.rollback().catch(() => undefined);
       },
+      openSavepointForCallback: () => this.transactionBeneath(activity, { hasCallback: true }),
     });
   }
 
@@ -237,10 +241,13 @@ abstract class TransactionBase
   }
 
   transaction(): Promise<RuntimeTransaction> {
-    return this.transactionBeneath(this.activity);
+    return this.transactionBeneath(this.activity, { hasCallback: false });
   }
 
-  private async transactionBeneath(parent: ActivityParent): Promise<RuntimeTransaction> {
+  private async transactionBeneath(
+    parent: ActivityParent,
+    { hasCallback }: { readonly hasCallback: boolean },
+  ): Promise<RuntimeTransaction> {
     if (this.isClosed) throw transactionClosedError();
     this.assertAcceptsStatements();
     const name = this.stack.nextSavepointName();
@@ -258,7 +265,9 @@ abstract class TransactionBase
     try {
       driverSavepoint = await this.runtime.trackInFlight(async () => {
         if (this.unanswered.active)
-          await this.stack.interruption.waitUntilDoneOrInterrupted(this.unanswered.answered());
+          await this.stack.interruption.waitUntilDoneOrInterrupted(
+            this.unanswered.settleBefore(hasCallback ? this.stack.whenEnded(entry) : undefined),
+          );
         this.assertOpen();
         if (this.stack.interruption.interrupted) throw transactionClosedError();
         return this.driverTx.savepoint(name);
@@ -440,7 +449,7 @@ export class OuterTransaction extends TransactionBase {
     if (this.closed) return;
     this.stopDeadline();
     this.activity.stopAcceptingChildren();
-    this.stack.interruption.markInterrupted();
+    this.stack.interrupt();
     this.controller.abort(
       runtimeError('RUNTIME.TRANSACTION_TIMEOUT', 'Transaction callback exceeded its timeout', {
         timeout: this.timeout,

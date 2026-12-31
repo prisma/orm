@@ -182,7 +182,31 @@ The concept: the runtime runs every statement and every transaction as an **acti
 - Interceptors, for statements: `beforeEncode(plan, ctx, params)` before parameters are encoded (throw to block the statement), `intercept.onQuery` / `intercept.onExecute` to supply a result instead of running it, and `onRow(row, plan, ctx)` for each driver row.
 - Client activities: a client library can start an activity of its own kind, which contains a hyphen, and send its statements beneath it. The SQL ORM runs every terminal method as one `orm-call` activity: `db.orm.public.User.first(...)` is one `orm-call`, with its statements, its own transaction and its read-backs beneath it. A middleware sees it through the same lifecycle events, with `activity.kind` set to that kind, and can supply its result through `intercept.onActivity(activity, ctx)`; the ORM then sends no statement. **The annotations of an ORM call are on the `orm-call` activity**, read with `handle.read(activity)` in `activityStarted`; the statements it sends carry none, so reading them from `plan.meta.annotations` finds nothing. `activity.contentHash()` gives the call's digest, computed only when asked. Outside a transaction it is finalized right after it ends; inside one, when the transaction ends, after its statements. A middleware that handles only some kinds should ignore the others rather than fail on them.
 
-**Do not await `tx.transaction(...)`, or an ORM write of several statements, on a statement's own transaction in a hook that runs before the statement is answered** (`activityStarted`, `beforeCompile`, `beforeEncode`, `intercept`). A nested transaction waits for the statements sent before it, so the hook would wait for itself, for ever when the transaction has no `timeout`. The same goes for `connection.transaction()` on the connection the statement runs on. Do that work in `activityEnded`. There, the `activity.plan` of a statement from the query builder or the ORM has no `sql`, unless it was prepared. So keep `plan.sql` in `ctx.state(key)` in `beforeEncode`, as below.
+**A hook can write on the transaction of its own statement,** for example an audit row. Open a nested transaction in the hook and await it. Prisma gives a middleware no transaction, so the application passes `tx` on:
+
+```typescript
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+export const currentTx = new AsyncLocalStorage<Tx>(); // Tx = PostgresTransactionContext<Contract>
+
+export const audit: SqlMiddleware = {
+  name: 'audit',
+  familyId: 'sql',
+  async beforeEncode(plan) {
+    const tx = currentTx.getStore();
+    if (tx === undefined || plan.sql.includes('"audit"')) return; // not its own statement
+    await tx.transaction((inner) => inner.orm.public.Audit.createAndCount([{ sql: plan.sql }]));
+  },
+};
+
+await db.transaction((tx) => currentTx.run(tx, async () => {
+  await tx.orm.public.User.create({ email });
+}));
+```
+
+The hook's statement is sent after the nested transaction has ended. Statements sent at once, as in `Promise.all`, need a lock around the audit, because a second nested transaction is refused while one is open. In the callback of a nested transaction, do not await a statement that was sent before it, nor the outcome of the hook's own statement: when a hook still keeps that statement back, both wait for ever, or until the transaction's `timeout`. The log then gets the warning `runtime.statement.waiting-for-nested-transaction`.
+
+To write the row only after the statement, use `activityEnded`. There, the `activity.plan` of a statement from the query builder or the ORM has no `sql`, unless it was prepared. So keep `plan.sql` in `ctx.state(key)` in `beforeEncode`, as below.
 
 Every hook of one activity receives the same `ctx`. Keep per-statement state in `ctx.state(key)` (use a `Symbol()` key); `activity.id` identifies the activity, and `ctx.parent` is the context of the activity directly above it, if there is one. There is no separate telemetry package — observe statements with `activityEnded`. The `SqlMiddleware` type comes from `@prisma/orm-postgres/family-runtime`. `examples/prisma-8-demo/src/prisma/slow-query-warning.ts` is the canonical example:
 

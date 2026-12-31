@@ -39,11 +39,7 @@ import {
   notConnectedError,
   TAKE_ANOTHER_CONNECTION,
 } from './driver-error';
-import {
-  closeQueriesForTransactionEnd,
-  HalfReadQuery,
-  isTransactionClosedError,
-} from './half-read-queries';
+import { closeHalfReadQueries, HalfReadQuery, isTransactionClosedError } from './half-read-queries';
 import { livenessCheckLimits, type PoolLastUse, poolLastUse } from './liveness-check';
 import { NamedCursor } from './named-cursor';
 import {
@@ -318,7 +314,7 @@ async function endTransactionOn(
 ): Promise<void> {
   transactionEndings.set(client, transactionEndingsOn(client) + 1);
   const locking = acquireClientQueryLock(client);
-  const ending = closeQueriesForTransactionEnd(client);
+  const ending = closeHalfReadQueries(client);
   const releaseLock = await locking;
   ending.turnHasCome();
   try {
@@ -669,7 +665,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       return;
     }
 
-    // The caller (runThroughCursor) already holds the per-client query lock for the
+    // The caller (runQuery) already holds the per-client query lock for the
     // whole stream span, so the BEGIN…COMMIT wrap cannot interleave with any
     // other query on this client.
     await sendTransactionStatement(client, 'BEGIN');

@@ -15,6 +15,7 @@ export interface StackEntry {
 export class TransactionStack {
   readonly interruption = new InterruptionSignal();
   readonly #entries: StackEntry[] = [];
+  readonly #ends = new Map<StackEntry, () => void>();
   #savepoints = 0;
   #invalidated = false;
 
@@ -25,6 +26,8 @@ export class TransactionStack {
   pop(): StackEntry {
     const entry = this.#entries.pop();
     invariant(entry !== undefined, 'The transaction stack is empty');
+    this.#ends.get(entry)?.();
+    this.#ends.delete(entry);
     return entry;
   }
 
@@ -36,6 +39,17 @@ export class TransactionStack {
     return this.#entries.includes(entry);
   }
 
+  /** Resolves when `entry` has been committed or rolled back, or the stack was interrupted. Call it once for an entry. */
+  whenEnded(entry: StackEntry): Promise<void> {
+    return new Promise((resolve) => this.#ends.set(entry, resolve));
+  }
+
+  interrupt(): void {
+    this.interruption.markInterrupted();
+    for (const recordEnd of this.#ends.values()) recordEnd();
+    this.#ends.clear();
+  }
+
   nextSavepointName(): string {
     this.#savepoints += 1;
     return `sp_${this.#savepoints}`;
@@ -43,7 +57,7 @@ export class TransactionStack {
 
   invalidate(): void {
     this.#invalidated = true;
-    this.interruption.markInterrupted();
+    this.interrupt();
   }
 
   get invalidated(): boolean {

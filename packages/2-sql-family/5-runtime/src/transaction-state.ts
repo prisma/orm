@@ -1,3 +1,5 @@
+import type { RuntimeTransaction } from './sql-runtime';
+
 /**
  * What the database did with a transaction the runtime wrapped. `withTransaction` and the ORM read it to tell a failed `COMMIT` or `ROLLBACK` from an `activityEnded` hook that threw after the database had already settled the transaction.
  */
@@ -12,6 +14,8 @@ export interface TransactionSettlementState {
   /** Passes an `activityEnded` error the caller does not receive to the transaction's log, so it is not lost. */
   logDroppedError(error: unknown): void;
   abandon(): Promise<void>;
+  /** Opens a savepoint in the transaction for `transaction(fn)`, which ends it when the callback has returned. */
+  openSavepointForCallback?(): Promise<RuntimeTransaction>;
 }
 
 export interface SettledTransactionTarget {

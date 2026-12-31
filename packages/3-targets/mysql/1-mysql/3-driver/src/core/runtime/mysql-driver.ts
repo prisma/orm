@@ -137,7 +137,7 @@ function connectionReleased(displayName: string) {
   const readTheOther =
     'If this happened in db.transaction(), look at the error that db.transaction() rejects with. If the transaction ran out of time, give it a longer timeout or less to do.';
   return new CliStructuredError('DRIVER.NOT_CONNECTED', `${displayName} connection was released`, {
-    why: 'The connection was released or closed before this statement was sent, while it waited for its turn, or while its rows were still being read. release() and destroy() do that, and so does Prisma when db.transaction() runs out of time or cannot end its transaction.',
+    why: 'The connection was already released or closed when this statement was sent, or it was released or closed while the statement waited for its turn or while its rows were still being read. release() and destroy() do that, and so does Prisma when db.transaction() runs out of time or cannot end its transaction.',
     fix: `${awaitFirst} ${readTheOther}`,
     nextActions: [
       { kind: 'edit-file', label: awaitFirst },

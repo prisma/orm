@@ -1901,12 +1901,12 @@ export class CollectionBase<
     };
   }
 
-  /** The options of a create, an update or an upsert. The call returns all fields when `select()` was called without any, which the types refuse. */
-  #optionsForCreateOrUpdate() {
-    const options = this.#descriptionOptions();
+  /** The rows a create, an update or an upsert returns: whole rows when no field is selected, which the types refuse. */
+  #writtenRows() {
+    const rows = this.#descriptionOptions();
     return this.state.selectedFields?.length === 0
-      ? { ...options, state: { ...this.state, selectedFields: undefined } }
-      : options;
+      ? { ...rows, state: { ...this.state, selectedFields: undefined } }
+      : rows;
   }
 
   #forFirst(method: 'first' | 'firstOrThrow', args: FirstArguments) {
@@ -2391,9 +2391,9 @@ export class CollectionBase<
       this.state.variantValue,
     );
     const rows = queryGraph<Row>(
-      createGraph(this.#optionsForCreateOrUpdate(), parsed),
+      createGraph(this.#writtenRows(), parsed),
       this.#on(queryable),
-      this.#optionsForCreateOrUpdate(),
+      this.#writtenRows(),
     ).toArray();
     const [created] = await rows;
     if (created !== undefined) {
@@ -2511,7 +2511,7 @@ export class CollectionBase<
     const ownTableVariant = ownTableVariantOf(this.#descriptionOptions());
     if (ownTableVariant) {
       const graph = createVariantGraph(
-        this.#optionsForCreateOrUpdate(),
+        this.#writtenRows(),
         ownTableVariant,
         rows.map((scalarData) => ({
           scalarData,
@@ -2520,12 +2520,11 @@ export class CollectionBase<
         })),
         'createAll',
       );
-      return (queryable) =>
-        queryGraph(graph, this.#on(queryable), this.#optionsForCreateOrUpdate());
+      return (queryable) => queryGraph(graph, this.#on(queryable), this.#writtenRows());
     }
 
-    const graph = createAllGraph(this.#optionsForCreateOrUpdate(), rows, conflictSkip, 'rows');
-    return (queryable) => queryGraph(graph, this.#on(queryable), this.#optionsForCreateOrUpdate());
+    const graph = createAllGraph(this.#writtenRows(), rows, conflictSkip, 'rows');
+    return (queryable) => queryGraph(graph, this.#on(queryable), this.#writtenRows());
   }
 
   #resolveConflictSkip(
@@ -2742,7 +2741,7 @@ export class CollectionBase<
     }
 
     const graph = upsertGraph(
-      this.#optionsForCreateOrUpdate(),
+      this.#writtenRows(),
       blindCast<
         Record<string, unknown>,
         'resolved upsert create input is a model-field record for storage mapping'
@@ -2755,7 +2754,7 @@ export class CollectionBase<
       this.#writeCall('upsert', annotations, ormResults.row<Row>),
       async (queryable) => {
         const row = await consumeFirstRow(
-          queryGraph<Row>(graph, this.#on(queryable), this.#optionsForCreateOrUpdate()),
+          queryGraph<Row>(graph, this.#on(queryable), this.#writtenRows()),
         );
         if (row) {
           return row;
@@ -2867,14 +2866,12 @@ export class CollectionBase<
       this.state.variantValue,
     );
     const graph = updateFirstGraph(
-      this.#optionsForCreateOrUpdate(),
+      this.#writtenRows(),
       scalarData,
       relationMutations,
       variantRelationMutations,
     );
-    return consumeFirstRow(
-      queryGraph<Row>(graph, this.#on(queryable), this.#optionsForCreateOrUpdate()),
-    );
+    return consumeFirstRow(queryGraph<Row>(graph, this.#on(queryable), this.#writtenRows()));
   }
 
   /**
@@ -2931,11 +2928,11 @@ export class CollectionBase<
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'updateAll');
     const graph = updateAllGraph(
-      this.#optionsForCreateOrUpdate(),
+      this.#writtenRows(),
       updateValuesOf(this.#descriptionOptions(), this.#updateData(data)),
       'rows',
     );
-    return this.#rowsCall('updateAll', annotations, graph, this.#optionsForCreateOrUpdate());
+    return this.#rowsCall('updateAll', annotations, graph, this.#writtenRows());
   }
 
   #updateData(

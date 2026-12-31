@@ -147,7 +147,7 @@ import {
   transactionStart,
   wasRefusedBeforeBegin,
 } from './transaction-state';
-import { UnansweredStatements } from './unanswered-statements';
+import { type UnansweredStatement, UnansweredStatements } from './unanswered-statements';
 
 export type Log = RuntimeLog;
 
@@ -340,8 +340,8 @@ function releasedInTransactionError(cause?: unknown): StructuredError {
 
 /** An operation in the runtime, from its call on. */
 interface OperationRecord {
-  /** Records that the database answered the statement, or that it will not be sent. Absent for work that no transaction or savepoint waits for. */
-  readonly recordAnswer: (() => void) | undefined;
+  /** The statement, while the database has not answered it. Absent for work that no transaction or savepoint waits for. */
+  readonly statement: UnansweredStatement | undefined;
   /** Ends the operation, and records it as answered. */
   readonly end: () => void;
 }
@@ -779,7 +779,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       return await runTransactionOn(
         {
           [transactionStart]: owner[transactionStart],
-          transaction: (start) => this.ea_beginTransactionOn(connection, owner, parent, start),
+          transaction: (start) =>
+            this.ea_beginTransactionOn(connection, owner, parent, start, { hasCallback: true }),
         },
         fn,
         options,
@@ -1028,20 +1029,20 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       throw runtimeClosedError();
     }
     const endInFlight = this.#inFlight.begin();
-    if (queryable === this.driver) return { recordAnswer: undefined, end: endInFlight };
-    const recordAnswer =
+    if (queryable === this.driver) return { statement: undefined, end: endInFlight };
+    const statement =
       this.#transactionOf(queryable)?.beginStatement() ??
       this.beginStatementOnConnection(queryable);
     return {
-      recordAnswer,
+      statement,
       end: () => {
-        recordAnswer();
+        statement.recordAnswer();
         endInFlight();
       },
     };
   }
 
-  private beginStatementOnConnection(connection: SqlQueryable): () => void {
+  private beginStatementOnConnection(connection: SqlQueryable): UnansweredStatement {
     let unanswered = this.#unansweredOnConnection.get(connection);
     if (unanswered === undefined) {
       unanswered = new UnansweredStatements();
@@ -1120,17 +1121,19 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
               | undefined;
             const steps = await run.openRows(
               exec,
-              (): DriverAnswer | Promise<DriverAnswer> => {
+              this.#sending(operation?.statement, (): DriverAnswer | Promise<DriverAnswer> => {
                 transaction?.assertOpen();
                 fromDriver = true;
-                const recordAnswer = operation?.recordAnswer;
+                const statement = operation?.statement;
                 const result = queryable.queryAll?.(request);
                 if (result === undefined) {
                   const rows = queryable.query<SqlRecord>(request);
-                  return recordAnswer === undefined ? rows : onFirstAnswer(rows, recordAnswer);
+                  return statement === undefined
+                    ? rows
+                    : onFirstAnswer(rows, () => statement.recordAnswer());
                 }
                 return result.then((all) => {
-                  recordAnswer?.();
+                  statement?.recordAnswer();
                   const { columns, rows } = all;
                   const decode = valuesDecoder(
                     columns,
@@ -1141,7 +1144,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
                   whole = { columns, decode };
                   return rows;
                 });
-              },
+              }),
               (row) => {
                 // The first row is here, so close() no longer waits for the statement.
                 operation?.end();
@@ -1176,7 +1179,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
           }),
         ended: (outcome) => {
           // Before the `activityEnded` hooks, which may open a savepoint that waits for this statement.
-          operation?.recordAnswer?.();
+          operation?.statement?.recordAnswer();
           if (sent === undefined) return;
           operation?.end();
           if (outcome === 'stopped' && !thrownIn) return;
@@ -1189,6 +1192,14 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         closed: () => operation?.end(),
       }),
     );
+  }
+
+  /** `send`, which hands `statement` to the driver, but not while a nested transaction holds it back. */
+  #sending<Answer>(
+    statement: UnansweredStatement | undefined,
+    send: () => Answer,
+  ): () => Answer | Promise<Awaited<Answer>> {
+    return statement === undefined ? send : () => statement.send(send, this.sqlCtx.log);
   }
 
   private createQueryContexts(options: RuntimeExecuteOptions | undefined): {
@@ -1284,7 +1295,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       contextFields,
       async (run, transaction) => {
         const exec = await this.prepareOperation(plan, codecCtx, run);
-        return this.executeEncodedPlan(run, exec, transaction, codecCtx, () =>
+        return this.executeEncodedPlan(run, exec, transaction, codecCtx, operation.statement, () =>
           queryable.execute({ sql: exec.sql, params: exec.params }),
         );
       },
@@ -1292,12 +1303,12 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /** The middleware a statement runs with. When one can refuse it in `activityStarted`, the statement's own code never runs, so an entry of the runtime's own records it as answered before the `activityEnded` hooks of the others, which may open a savepoint and wait for it. */
-  private middlewareOf({ recordAnswer }: OperationRecord): readonly SqlMiddleware[] {
-    if (recordAnswer === undefined || !this.#canRefuseStart) return this.middleware;
+  private middlewareOf({ statement }: OperationRecord): readonly SqlMiddleware[] {
+    if (statement === undefined || !this.#canRefuseStart) return this.middleware;
     const answerRecorder: SqlMiddleware = {
       name: 'statement-answered',
       familyId: 'sql',
-      activityEnded: async () => recordAnswer(),
+      activityEnded: async () => statement.recordAnswer(),
     };
     return [answerRecorder, ...this.middleware];
   }
@@ -1325,7 +1336,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         try {
           return await body(run, transaction);
         } finally {
-          operation.recordAnswer?.();
+          operation.statement?.recordAnswer();
         }
       },
     );
@@ -1336,6 +1347,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     exec: SqlExecutionPlan,
     transaction: OpenTransaction | undefined,
     codecCtx: SqlCodecCallContext,
+    statement: UnansweredStatement | undefined,
     driverCall: () => Promise<SqlStatementStats>,
   ): Promise<SqlStatementStats> {
     transaction?.assertOpen();
@@ -1345,10 +1357,13 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     const startedAt = Date.now();
     let telemetryOutcome: TelemetryOutcome = 'success';
     try {
-      return await run.runExecute(exec, () => {
-        transaction?.assertOpen();
-        return driverCall();
-      });
+      return await run.runExecute(
+        exec,
+        this.#sending(statement, () => {
+          transaction?.assertOpen();
+          return driverCall();
+        }),
+      );
     } catch (error) {
       telemetryOutcome = 'runtime-error';
       throw error;
@@ -1509,7 +1524,15 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
 
     const { codecCtx, contextFields } = this.createQueryContexts(options);
     return this.executeOn(queryable, options, operation, ps, contextFields, (run, transaction) =>
-      this.executePrepared(run, ps, userParams, queryable, transaction, codecCtx),
+      this.executePrepared(
+        run,
+        ps,
+        userParams,
+        queryable,
+        transaction,
+        codecCtx,
+        operation.statement,
+      ),
     );
   }
 
@@ -1520,6 +1543,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     queryable: SqlQueryable,
     transaction: OpenTransaction | undefined,
     codecCtx: SqlCodecCallContext,
+    statement: UnansweredStatement | undefined,
   ): Promise<SqlStatementStats> {
     checkAborted(codecCtx, 'stream');
 
@@ -1560,7 +1584,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       },
     };
 
-    return this.executeEncodedPlan(run, exec, transaction, codecCtx, () =>
+    return this.executeEncodedPlan(run, exec, transaction, codecCtx, statement, () =>
       queryable.execute(request),
     );
   }
@@ -1644,24 +1668,35 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /**
-   * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`, and `BEGIN` waits until the database has answered the statements sent on `connection` before it; one that reached the database after `BEGIN` would be undone by a rollback. Every statement sent on the transaction, or on `connection`, from the end of `BEGIN` until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link ea_acquireRawConnection}.
+   * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`, and `BEGIN` waits until the database has answered the statements sent on `connection` before it, because a statement that reached the database after `BEGIN` would be undone by a rollback. {@link UnansweredStatements.settleBefore} has the exception. Set `hasCallback` when a callback ends the transaction. Every statement sent on the transaction, or on `connection`, from the end of `BEGIN` until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link ea_acquireRawConnection}.
    */
   protected async ea_beginTransactionOn(
     connection: SqlConnection,
     owner: TransactionStartTarget,
     parent: ActivityParent | undefined,
     options?: RuntimeTransactionOptions,
+    { hasCallback }: { readonly hasCallback: boolean } = { hasCallback: false },
   ): Promise<RuntimeTransaction> {
     owner[transactionStart].refusedBeforeBegin = true;
     const timeout = validateTransactionTimeout(options?.timeout);
     const { timeout: _timeout, ...driverOptions } = options ?? {};
     owner[transactionStart].refusedBeforeBegin = false;
-    const endTransactionWork = this.#openTransactionWork.begin();
+    const endOpenWork = this.#openTransactionWork.begin();
+    let recordEnd = noWork;
+    const ended = new Promise<void>((resolve) => {
+      recordEnd = resolve;
+    });
+    const endTransactionWork = () => {
+      endOpenWork();
+      recordEnd();
+    };
     this.#transactionWorkOn.set(connection, endTransactionWork);
     const interruption = new InterruptionSignal();
     this.#startingTransactions.set(connection, interruption);
     const unanswered = this.#unansweredOnConnection.get(connection);
-    const earlierAnswered = unanswered?.active ? unanswered.answered() : undefined;
+    const earlierSettled = unanswered?.active
+      ? unanswered.settleBefore(hasCallback ? ended : undefined)
+      : undefined;
     let activity: TransactionActivityRun<SqlMiddlewareContext>;
     try {
       activity = await startTransactionActivity<SqlMiddlewareContext>({
@@ -1678,8 +1713,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     }
     let driverTx: SqlTransaction;
     try {
-      if (earlierAnswered !== undefined)
-        await interruption.waitUntilDoneOrInterrupted(earlierAnswered);
+      if (earlierSettled !== undefined)
+        await interruption.waitUntilDoneOrInterrupted(earlierSettled);
       if (interruption.interrupted) throw releasedInTransactionError();
       driverTx = await connection.beginTransaction(
         options === undefined ? undefined : driverOptions,
@@ -2152,7 +2187,11 @@ function guardedTransactionContext(
       [activitySource]: guardedSource(transaction),
       async transaction<R>(fn: (tx: TransactionContext) => PromiseLike<R>): Promise<R> {
         if (isClosed()) throw transactionClosedError();
-        return runInSavepoint(() => transaction.transaction(), fn);
+        const settlement = settlementOf(transaction);
+        return runInSavepoint(
+          () => settlement?.openSavepointForCallback?.() ?? transaction.transaction(),
+          fn,
+        );
       },
     },
     isClosed,

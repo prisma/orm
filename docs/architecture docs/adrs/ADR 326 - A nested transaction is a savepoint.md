@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "A nested transaction is a savepoint"
-description: "`tx.transaction(cb)` runs its callback in a savepoint, on every SQL database and to any depth. It never joins the outer transaction, and takes no isolation level or timeout. It starts once the statements sent on the outer transaction before have been answered or have failed. While a savepoint is open, other work on the outer transaction is refused. An ORM write of several statements inside a transaction gets a savepoint too, so it is applied completely or not at all."
+description: "`tx.transaction(cb)` runs its callback in a savepoint, on every SQL database and to any depth. It never joins the outer transaction, and takes no isolation level or timeout. It starts once the statements sent on the outer transaction before have been answered or have failed; one that a slow middleware hook still keeps back is sent after it. While a savepoint is open, other work on the outer transaction is refused. An ORM write of several statements inside a transaction gets a savepoint too, so it is applied completely or not at all."
 x-belongs-to: "/design/subjects/runtime-and-middleware.md"
 x-concerns:
   - "/design/subjects/queries.md"
@@ -148,7 +148,19 @@ A statement that a level accepted before `transaction()` was called belongs in f
 
 A query counts as answered when its first row arrives, so a `for await` loop over rows of the enclosing transaction can run a nested one for each row. Where the driver streams rows, with `cursor` on PostgreSQL or `stream` on MySQL and MariaDB, it accepts no other statement on the connection until the loop ends, so there a nested transaction inside the loop waits for the loop, as any other statement does.
 
-The wait ends early when the outer transaction can send nothing more: at its timeout, when it is invalidated, and when its connection is released or destroyed. The nested call then rejects and sends nothing. A middleware hook that runs before its statement is answered must not await a nested transaction on the same transaction, because it would wait for itself.
+The wait ends early when the outer transaction can send nothing more: at its timeout, when it is invalidated, and when its connection is released or destroyed. The nested call then rejects and sends nothing.
+
+The nested transaction can't wait for a statement that something keeps from the driver, because that may wait for the nested transaction in turn. The common case is a middleware hook that writes an audit row in a nested transaction, on the transaction of its own statement: the statement is sent only when the hook has returned. A statement without such an obstacle reaches the driver within one turn of the event loop. So one that hasn't is no longer waited for:
+
+- **When the nested transaction has a callback,** the statement is sent after it has ended. It still never runs inside it by accident.
+- **When the caller ends it with `commit()` or `rollback()`,** as only a transaction from `connection.transaction()` allows, the statement is sent as soon as nothing else keeps it, and so may run inside. A middleware can open a savepoint in a hook, so that its statement runs in it, and end it in `activityEnded`. Holding the statement back would then never end. The price is that a write which isn't awaited beside such a transaction can be undone with it.
+
+The runtime doesn't ask who opens the nested transaction. So two uses wait for ever, or until the transaction's timeout:
+
+- **A callback that awaits an earlier statement which a slow hook still keeps back.** Await each statement before you open a nested transaction.
+- **A callback, started by a hook, that waits for the outcome of the hook's own statement while the hook goes on.**
+
+When a statement has waited for five seconds, the runtime logs the warning `runtime.statement.waiting-for-nested-transaction`.
 
 The outermost transaction follows the same rule on a connection the caller holds: `connection.transaction()` sends `BEGIN` only after the statements sent on that connection before the call have been answered or have failed. Statements sent after the call don't hold it up. One that is sent on the connection before `transaction()` has resolved may run inside the new transaction, and a rollback then undoes it although its caller was told that it succeeded: await `transaction()` first. No timeout covers this wait, because a transaction's timeout starts after `BEGIN`; releasing or destroying the connection ends it.
 
@@ -219,6 +231,8 @@ A read of several statements and a single-statement write open no savepoint.
 - **Accept an isolation level or a timeout on the nested call and ignore it.** The caller would get an isolation level or timeout other than the one it asked for, with no error. Rejected; the user-facing call has no options parameter, and the handle refuses them.
 - **Make sibling savepoints wait for each other.** The statements would run in a different order from the one the code reads in, and the bug of sharing one transaction between concurrent tasks would be hidden instead of reported. Rejected for failing fast with `RUNTIME.TRANSACTION_SUSPENDED`.
 - **Refuse a statement that is still being prepared when a savepoint opens above it.** Ordinary code would fail that has no ordering problem: in `Promise.all([tx.orm.public.User.create(a), tx.orm.public.User.create(bWithPosts)])`, the second call opens a savepoint while the first is being prepared. Rejected for waiting (§ 6).
+- **Let the nested transaction wait for a statement in a hook, and tell authors of middleware not to open one there.** Release 8.0.1 ran such hooks, and an application on it must be able to upgrade without a change to its code. Rejected.
+- **Find out whether a hook opens the nested transaction, from an `AsyncLocalStorage` or by counting the hooks that run.** The work of a hook reaches `transaction()` in many ways: directly, behind a lock, through a queue, started in one hook and awaited in another. Each way that was not foreseen waited for ever. Rejected for asking only whether the statement has reached the driver.
 - **A separate driver type for a savepoint, such as `SqlSavepoint { release() }`, beside `SqlTransaction`.** The runtime would rebuild the single shape on top of the two, to write its settle logic once. Rejected for one recursive `SqlTransaction`.
 - **The runtime sends `SAVEPOINT`, `RELEASE` and `ROLLBACK TO` as ordinary statements.** They would skip the driver's lock and its transaction state, and middleware would see them as user statements. Rejected; the driver sends them.
 - **A capability flag for savepoints.** Every SQL target supports them with the same syntax. Rejected; the method is required, and making it optional later is non-breaking.
