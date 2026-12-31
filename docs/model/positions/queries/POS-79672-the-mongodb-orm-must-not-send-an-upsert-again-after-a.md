@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The MongoDB ORM must not send an `upsert` again after a duplicate-key error: the error reaches the caller."
+x-serves: [PRI-318604]
 ---
 
 # Scope

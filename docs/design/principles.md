@@ -215,7 +215,7 @@ We hold every part of Prisma ORM that we maintain to four standards: code is exp
 
 [^PRI-206706]: **PRI-206706.** **In the application's terms, not the database's** The parts of Prisma ORM with which you work speak in the terms of your application, and not in those of the database.
 [^PRI-759160]: **PRI-759160.** **Escape hatches** No high-level abstraction in Prisma ORM is the only way to do something. *Explained in:* [Queries](subjects/queries.md#for-a-single-query-you-can-use-the-builder-or-sql-instead)
-[^PRI-784739]: **PRI-784739.** **What you learn on one database carries over to another** What you learn on one database carries over to another: the interface of Prisma ORM differs only where a database prevents a feature or another way is more idiomatic there. *Explained in:* [Databases: Databases](subjects/databases.md#databases), [Databases: PostgreSQL's target is the reference that the others follow](subjects/databases.md#postgresqls-target-is-the-reference-that-the-others-follow)
+[^PRI-784739]: **PRI-784739.** **What you learn on one database carries over to another** What you learn on one database carries over to another: the interface of Prisma ORM differs only where a database prevents a feature or another way is more idiomatic there. *Explained in:* [Databases: Databases](subjects/databases.md#databases), [Databases: PostgreSQL's target is the reference that the others follow](subjects/databases.md#postgresqls-target-is-the-reference-that-the-others-follow), [Queries on MongoDB](subjects/queries/mongodb.md#queries-on-mongodb)
 
 ### Prisma ORM must speak in your application's terms, not the database's
 
