@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 16:00 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 16:03 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 3 other things.
 
@@ -101,7 +101,7 @@ Nothing to approve.
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says correctly what it takes away, also the tables of an extension that the project has removed | Built and approved by its engineer. Follows [#31700](https://github.com/prisma/orm/pull/31700) |
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Everything that its reviews found is corrected, and is being read. Then an owner has to ask Steward, because it has more than 100 files, and then you |
 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0.3 is the oldest server that Prisma supports, and the commands refuse an older one | The last small push is under way. Then Steward on GitHub, for which an owner has to ask, and your approval |
-| [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | Stopped: the new version takes away steps that help most users today. Whether the approach is right is judged anew before anything is built |
+| [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | The steps that help most users today stay, in the error reference, with checks that rule out the loss of documents. They are tried on real servers before they go in. Then its reviews, Steward, and you |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | On hold with [#31695](https://github.com/prisma/orm/pull/31695), until you have decided what `db init` is for |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Rebuilt, half its size. What its reviews found is being corrected in one push, then Steward, then you |
 
