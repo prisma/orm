@@ -34,10 +34,16 @@ export function takeRows<Row>(result: AsyncIterableResult<Row>): RowsReader<Row>
   );
 }
 
-/** The types ask for a generator, but JavaScript code may pass anything that `for await` takes, such as a Node.js stream, which has no `next()`. */
+/** Whether `rows` can be stepped by its own `next()`. A `next()` alone doesn't show it: that of a cursor of the MongoDB driver gives a document. */
+function isOwnIterator(rows: unknown): boolean {
+  if (typeof rows !== 'object' || rows === null || !('next' in rows)) return false;
+  if (Symbol.asyncIterator in rows) return 'return' in rows && 'throw' in rows;
+  return !(Symbol.iterator in rows);
+}
+
+/** The types ask for a generator, but JavaScript code may pass anything that `for await` takes, such as a stream or a cursor. */
 function rowsOfGenerator<Row>(generator: AsyncGenerator<Row, void, unknown>): RowsReader<Row> {
-  const hasNext = typeof generator === 'object' && generator !== null && 'next' in generator;
-  return new IteratorRows(hasNext ? generator : eachRowOf<Row>(generator));
+  return new IteratorRows(isOwnIterator(generator) ? generator : eachRowOf<Row>(generator));
 }
 
 function isIterable<Row>(rows: object): rows is Iterable<Row, void> {

@@ -73,7 +73,8 @@ export function iteratorConsumedError(
 export async function* eachRowOf<Row>(
   rows: AsyncIterable<Row, void> | Iterable<Row, void>,
 ): AsyncGenerator<Row, void, unknown> {
-  yield* rows;
+  // Not `yield*`, which replaces an error that the caller throws in when the source has no `throw()`.
+  for await (const row of rows) yield row;
 }
 
 /** The rows of an iterator that isn't ours, such as a generator that somebody wrote, or a result of another copy of this package. They are read one by one. As in `for await`, any truthy `done` ends them, so whatever reads a result of such an iterator tests `done` in the same way. */

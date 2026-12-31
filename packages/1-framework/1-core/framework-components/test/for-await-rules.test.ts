@@ -30,10 +30,28 @@ function endingWithOne(): AsyncIterable<number> {
   return untyped(iterator);
 }
 
+/** Has the two methods of the cursor of the MongoDB driver: `next()` gives a document, and not a result of an iterator. */
+function cursorOf<Document>(documents: readonly Document[]) {
+  const left = [...documents];
+  return {
+    next: async () => left.shift() ?? null,
+    async *[Symbol.asyncIterator]() {
+      yield* left;
+    },
+  };
+}
+
+function* promises() {
+  yield Promise.resolve(1);
+  yield Promise.resolve(2);
+}
+
 const sources: ReadonlyArray<readonly [string, () => unknown]> = [
   ['a Node.js stream', () => Readable.from([1, 2])],
   ['an array', () => [1, 2]],
   ['an array of promises', () => [Promise.resolve(1), Promise.resolve(2)]],
+  ['a generator of promises', promises],
+  ['a cursor of the MongoDB driver', () => cursorOf([1, 2])],
   ['an iterator that ends with done: 1', endingWithOne],
 ];
 
@@ -120,4 +138,33 @@ describe('a source that has no next()', () => {
 
     expect(stream.destroyed).toBe(true);
   });
+});
+
+it.each([
+  ['awaited', (rows: AsyncIterableResult<unknown>) => rows],
+  ['looped over', (rows: AsyncIterableResult<unknown>) => collect(rows)],
+])('documents of a cursor with a field done are rows, %s', async (_how, read) => {
+  const documents = [{ done: true }, { done: false }];
+
+  expect(await read(new AsyncIterableResult(untyped(cursorOf(documents))))).toEqual(documents);
+  expect(await read(mapRows<unknown, unknown>(untyped(cursorOf(documents)), (row) => row))).toEqual(
+    documents,
+  );
+});
+
+it('a caller that throws an error in gets that error, also when the source has no throw()', async () => {
+  const thrown = new Error('thrown in');
+  const rows = new AsyncIterableResult<number>(untyped([1, 2]))[Symbol.asyncIterator]();
+  await rows.next();
+
+  await expect(rows.throw?.(thrown)).rejects.toBe(thrown);
+});
+
+it('a loop gets the generator itself', () => {
+  async function* generated() {
+    yield 1;
+  }
+  const generator = generated();
+
+  expect(new AsyncIterableResult(generator)[Symbol.asyncIterator]()).toBe(generator);
 });
