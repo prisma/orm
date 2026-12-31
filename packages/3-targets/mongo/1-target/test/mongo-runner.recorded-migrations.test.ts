@@ -68,6 +68,58 @@ function run(
   });
 }
 
+describe('MongoMigrationRunner, a run planned for a database without a signature that has one by now', () => {
+  /** Runs one migration from the empty contract in `spaceId`, on a database signed at another contract. */
+  async function late(spaceId: string) {
+    const harness = makeHarness({
+      prismaCollectionOps: {
+        ...NOOP_SIGNATURE_OPS,
+        readSignature: async () => ({
+          storageHash: 'c2',
+          profileHash: 'p',
+          invariants: [],
+          updatedAt: new Date(0),
+        }),
+      },
+    });
+    const result = await harness.runner.execute({
+      plan: { ...makePlan([fill]), spaceId },
+      migrationEdges: [
+        { dirName: '001', migrationHash: 'h1', from: '', to: 'dest', operationCount: 1 },
+      ],
+      destinationContract: makeContract('dest'),
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+    });
+    expect(harness.driver.executeCalls).toEqual([]);
+    return result.assertNotOk();
+  }
+
+  it.each(['app', 'audit'])(
+    'reports a concurrent change, as a fact, in space %s',
+    async (space) => {
+      expect(await late(space)).toMatchObject({
+        code: 'MIGRATION.CONCURRENT_CHANGE',
+        message:
+          'Migration "001" starts at the empty contract, but the database is at contract c2.',
+        why: 'Another command, such as db migrate or db sign, has changed the contract that is recorded for this database since this run was planned. The failed apply changed nothing.',
+        meta: {
+          reason: 'storageHash',
+          spaceId: space,
+          expectedStorageHash: null,
+          foundStorageHash: 'c2',
+          destinationStorageHash: 'dest',
+          databaseUnchanged: true,
+        },
+      });
+    },
+  );
+
+  it("keeps the code on which Prisma's own space is read again and finished", async () => {
+    expect(await late('_prisma')).toMatchObject({ code: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH' });
+  });
+});
+
 describe('MongoMigrationRunner, a run whose second migration stops', () => {
   it('names the recorded migration, and what a re-run repeats of the one that stopped only', async () => {
     const { why } = (await run([createCollection('orders')], { signed: true })).assertNotOk();

@@ -3597,17 +3597,30 @@ export class MongoMigrationRunner {
       const found = ledgerOriginFromStored(signature?.storageHash ?? null);
       const from = ledgerOriginFromStored(first.edge.from);
       if (found === from) return undefined;
-      return runnerFailure(
-        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
-        `Migration ${JSON.stringify(first.edge.dirName)} starts at ${contractText(from)}, but the database is at ${contractText(found)}.`,
-        {
-          why: 'Another command, such as db migrate or db sign, has changed the contract that is recorded for this database since this run was planned. Run the command again: it plans from where the database is now.',
+      const summary = `Migration ${JSON.stringify(first.edge.dirName)} starts at ${contractText(from)}, but the database is at ${contractText(found)}.`;
+      const why =
+        'Another command, such as db migrate or db sign, has changed the contract that is recorded for this database since this run was planned.';
+      const space = spaceOfPlan(plan);
+      // The command that brings the Prisma contract space up to date plans it again only for this code (`applyInstalledContractSpace`).
+      if (isPrismaContractSpace(space)) {
+        return runnerFailure('MIGRATION.SIGNATURE_ORIGIN_MISMATCH', summary, {
+          why,
           meta: {
             ...(found === null ? {} : { signature: { storageHash: found } }),
             expectedOriginStorageHash: from,
           },
+        });
+      }
+      return runnerFailure('MIGRATION.CONCURRENT_CHANGE', summary, {
+        why,
+        meta: {
+          reason: 'storageHash',
+          spaceId: space,
+          expectedStorageHash: from,
+          foundStorageHash: found,
+          destinationStorageHash: plan.destination.storageHash,
         },
-      );
+      });
     }
 
     if (!signature) {

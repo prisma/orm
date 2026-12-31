@@ -390,7 +390,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       const late = await run([first, second], { unsigned: true });
 
       expect({ outcome: outcome(late), completed: late.completed, ...(await state()) }).toEqual({
-        outcome: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        outcome: 'MIGRATION.CONCURRENT_CHANGE',
         completed: [],
         signature: SECOND,
         invariants: [],

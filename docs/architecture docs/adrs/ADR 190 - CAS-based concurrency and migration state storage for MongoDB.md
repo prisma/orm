@@ -78,7 +78,7 @@ Runner B gets a clean `MIGRATION.CONCURRENT_CHANGE` error. No data corruption, n
 ### One signature write for each migration
 
 - **The runner records each migration when its operations have run,** first in the ledger and then in the signature. When a run of several stops, the signature names the contract of the last one that finished, and the next run starts at the one that stopped. A finished migration can't simply run again: its checks describe the database right after its own operations, and a later migration may change that on purpose.
-- **Only the last write follows a comparison of the whole schema,** because the runner is given only the contract the run ends at. A signature before it carries that contract's profile hash, too.
+- **Only the last write follows a comparison of the whole schema,** because the runner is given only the contract the run ends at. A signature before it carries that contract's profile hash, too, which is the same: a MongoDB contract lists no capabilities ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md#ownership-and-lifecycle)).
 - **A database without a signature gets none while every operation is found done.** It may be ahead of its migrations, and then `db sign` adopts it. Before the first operation that has to run, the runner records the migrations it has found done. The Prisma contract space is exempt, since nobody signs it by hand.
 
 ### The database's policies
