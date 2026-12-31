@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 18:10 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 18:14 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 2 pull requests to approve, and 5 other things.
 
@@ -11,11 +11,11 @@ All projects here are musts for GA. A project is done when all its tickets are, 
 | Stream | Projects done | Tickets done | Bar | Tickets in progress | Tickets not started |
 | --- | --- | --- | --- | --- | --- |
 | Foundations and breaking changes | 1 of 11 | 13 of 117 (11%) | `██▒▒▒▒▒▒░░░░░░░░░░░░` | 32 | 72 |
-| Upgrade path from Prisma 6 | 0 of 3 | 2 of 13 (15%) | `███▒▒▒▒▒▒▒▒░░░░░░░░░` | 5 | 6 |
+| Upgrade path from Prisma 6 | 0 of 3 | 2 of 15 (13%) | `███▒▒▒▒▒▒▒▒░░░░░░░░░` | 6 | 7 |
 | Query features | 0 of 2 | 0 of 3 (0%) | `▒▒▒▒▒▒▒░░░░░░░░░░░░░` | 1 | 2 |
 | Docs and the new user's first hour | 0 of 1 | 0 of 5 (0%) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 5 |
 | Proof and release | 0 of 1 | 0 of 6 (0%) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 6 |
-| **All streams** | **1 of 18** | **15 of 144 (10%)** | `██▒▒▒▒▒░░░░░░░░░░░░░` | **38** | **91** |
+| **All streams** | **1 of 18** | **15 of 146 (10%)** | `██▒▒▒▒▒░░░░░░░░░░░░░` | **39** | **92** |
 
 **Progress** is a symbol, then the tickets done of all tickets: ✅ done · 🔄 in progress · ⏳ not started · ❓ needs a decision from you.
 
@@ -45,7 +45,7 @@ Test: a real Prisma 6 application upgrades by following the guide.
 | --- | --- | --- | --- | --- |
 | 2.1 | 🔄 2/9 | [The Prisma 6 reader translates all that Prisma 8 can describe](https://linear.app/prisma-company/project/mongodb-ga-the-prisma-6-reader-translates-all-that-prisma-8-can-d1611246c654) | Merged: [#31623](https://github.com/prisma/orm/pull/31623), [#31629](https://github.com/prisma/orm/pull/31629)<br>Halted: [#31631](https://github.com/prisma/orm/pull/31631), [#31644](https://github.com/prisma/orm/pull/31644), [#31651](https://github.com/prisma/orm/pull/31651), [#31658](https://github.com/prisma/orm/pull/31658) | `onDelete` and `onUpdate`, [#31631](https://github.com/prisma/orm/pull/31631), after [#31640](https://github.com/prisma/orm/pull/31640) |
 | 2.2 | ⏳ 0/3 | [`contract print` writes a Prisma 8 schema from a Prisma 6 one](https://linear.app/prisma-company/project/mongodb-ga-contract-print-writes-a-prisma-8-schema-from-a-prisma-6-one-f5fd285b9f88) | Not started | Starts when there is room on the build machine |
-| 2.3 | ⏳ 0/1 | [A real Prisma 6 application upgrades by following the guide](https://linear.app/prisma-company/project/mongodb-ga-a-real-prisma-6-application-upgrades-by-following-the-guide-1a5af268f213) | Not started | Choose the application |
+| 2.3 | 🔄 0/3 | [A real Prisma 6 application upgrades by following the guide](https://linear.app/prisma-company/project/mongodb-ga-a-real-prisma-6-application-upgrades-by-following-the-guide-1a5af268f213) | In work: [#31647](https://github.com/prisma/orm/pull/31647) | Choose the application |
 
 ## Stream 3: Query features
 
