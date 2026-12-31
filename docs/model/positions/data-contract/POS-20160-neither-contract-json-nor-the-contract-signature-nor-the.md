@@ -9,4 +9,5 @@ Every contract and every database. The ledger does hold the operations that ran,
 
 # Presented in
 
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Emitting the contract](../../../design/subjects/data-contract/emitting.md)

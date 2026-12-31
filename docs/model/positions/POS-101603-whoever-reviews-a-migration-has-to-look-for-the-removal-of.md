@@ -11,3 +11,4 @@ Every migration, because `migration plan` and `db migrate` ask about neither.
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [The change policy and the data protection policy](../../design/subjects/migrations/policies.md)

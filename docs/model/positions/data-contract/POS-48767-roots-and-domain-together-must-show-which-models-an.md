@@ -9,4 +9,5 @@ Every contract. What a value object or an enum type of PostgreSQL contains is fo
 
 # Presented in
 
+* [Data contract](../../../design/subjects/data-contract.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

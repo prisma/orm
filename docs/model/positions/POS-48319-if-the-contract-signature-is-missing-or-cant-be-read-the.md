@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the contract signature is missing or can't be read, the client must write one warning to its log and run the query, as for a signature that names another contract."
+x-follows-from: [POS-20659]
 ---
 
 # Scope

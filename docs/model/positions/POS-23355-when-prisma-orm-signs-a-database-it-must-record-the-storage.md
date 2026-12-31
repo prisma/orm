@@ -10,3 +10,4 @@ Every database that Prisma ORM signs. No signature records the execution hash. I
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Data contract](../../design/subjects/data-contract.md)

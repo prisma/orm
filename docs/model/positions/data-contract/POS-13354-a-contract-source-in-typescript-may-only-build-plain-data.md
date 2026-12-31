@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A contract source in TypeScript may only build plain data, and nothing in it may depend on the time, chance or the environment."
+x-follows-from: [POS-17300]
 ---
 
 # Scope

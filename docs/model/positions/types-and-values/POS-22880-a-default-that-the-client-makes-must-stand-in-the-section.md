@@ -10,5 +10,6 @@ Every such value. For example, `@onCreate(uuid(7))` becomes the generator `uuidv
 # Presented in
 
 * [Glossary](../../../design/glossary.md)
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Types and values](../../../design/subjects/types-and-values.md)
 * [Generated values](../../../design/subjects/types-and-values/generated-values.md)

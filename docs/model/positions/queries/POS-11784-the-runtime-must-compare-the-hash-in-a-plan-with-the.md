@@ -12,5 +12,6 @@ Every plan, also one from raw SQL or from a way to write queries that a package 
 
 * [Purpose](../../../design/purpose.md)
 * [Principles](../../../design/principles.md)
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Queries](../../../design/subjects/queries.md)
 * [Plans, and new ways to write a query](../../../design/subjects/queries/plans.md)

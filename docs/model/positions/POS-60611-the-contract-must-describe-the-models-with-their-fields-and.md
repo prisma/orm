@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The contract must describe the models with their fields and relations in the section `domain`, and separately what the database must have in the section `storage`."
+x-follows-from: [POS-824628]
 ---
 
 # Scope
@@ -10,3 +11,4 @@ Every contract. The key `storage` of each model names its table and columns, or 
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Data contract](../../design/subjects/data-contract.md)

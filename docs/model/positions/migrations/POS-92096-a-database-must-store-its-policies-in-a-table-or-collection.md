@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A database must store its policies in a table or collection of its own, and never in a contract signature."
+x-follows-from: [POS-27439]
 ---
 
 # Scope

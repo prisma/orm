@@ -9,5 +9,6 @@ Raw SQL in a Prisma schema and in TypeScript. This can change a string constant 
 
 # Presented in
 
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Prisma Schema Language](../../../design/subjects/data-contract/prisma-schema-language.md)
 * [How a default is written and stored](../../../design/subjects/types-and-values/values-in-the-contract.md)

@@ -10,4 +10,5 @@ Every value object
 # Presented in
 
 * [Glossary](../../../design/glossary.md)
+* [Data contract](../../../design/subjects/data-contract.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

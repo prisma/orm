@@ -9,6 +9,7 @@ description: "A command must refuse a database whose server lacks a capability t
 
 # Presented in
 
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)

@@ -12,4 +12,5 @@ Every migration on the path, in each contract space, on every target. A contract
 
 * [Principles](../../../design/principles.md)
 * [Glossary](../../../design/glossary.md)
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Migrations](../../../design/subjects/migrations.md)

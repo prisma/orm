@@ -1,0 +1,13 @@
+---
+type: Position
+description: "`migration plan` must work out what has to change by comparing two contracts, without connecting to a database."
+x-follows-from: [POS-84006]
+---
+
+# Scope
+
+Every target. The user must say on the command line what the two contracts alone don't show.
+
+# Presented in
+
+* [Data contract](../../design/subjects/data-contract.md)

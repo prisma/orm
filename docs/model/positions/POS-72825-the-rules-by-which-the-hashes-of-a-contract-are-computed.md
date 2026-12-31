@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The rules by which the hashes of a contract are computed must not change within a major version."
+x-follows-from: [POS-23355, POS-89381]
 ---
 
 # Scope
@@ -10,3 +11,4 @@ Every contract, also in families and targets that others build. Otherwise a cont
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Data contract](../../design/subjects/data-contract.md)

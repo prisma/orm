@@ -10,3 +10,4 @@ Extensions whose package installs something in the database. If a service create
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Data contract](../../design/subjects/data-contract.md)

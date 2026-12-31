@@ -10,4 +10,5 @@ Every client. The commands are another matter: `db verify`, `db sign` and `db mi
 # Presented in
 
 * [Principles](../../../design/principles.md)
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Errors](../../../design/subjects/errors.md)

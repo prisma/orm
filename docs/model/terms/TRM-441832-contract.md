@@ -7,3 +7,4 @@ description: "A contract is an agreement between an application and its database
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Data contract](../../design/subjects/data-contract.md)

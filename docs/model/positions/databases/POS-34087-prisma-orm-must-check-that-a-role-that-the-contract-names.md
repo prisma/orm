@@ -9,4 +9,5 @@ PostgreSQL. If the role is missing, `db verify` fails, also if the contract leav
 
 # Presented in
 
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Row-level security on PostgreSQL](../../../design/subjects/databases/row-level-security.md)

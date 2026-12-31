@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A foreign key must name the index, the primary key or the unique constraint that serves it, and an index must stand in the contract as an entry with a name of its own."
+x-follows-from: [POS-58799]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ Every foreign key on a SQL database. There is no entry such as `index: true` at 
 
 # Presented in
 
+* [Data contract](../../../design/subjects/data-contract.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

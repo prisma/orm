@@ -10,3 +10,4 @@ Every migration. One from the empty contract has `null` as its `from`
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Data contract](../../design/subjects/data-contract.md)

@@ -10,3 +10,4 @@ Every SQL database whose change policy permits `reconcile`, after a check that i
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Data contract](../../design/subjects/data-contract.md)

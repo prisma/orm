@@ -10,3 +10,4 @@ Every target. Whoever may write Prisma ORM's own tables, or may deploy, can chan
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [The change policy and the data protection policy](../../design/subjects/migrations/policies.md)

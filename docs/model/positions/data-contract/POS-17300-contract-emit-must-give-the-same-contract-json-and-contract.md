@@ -9,4 +9,5 @@ Every contract, with the same version of Prisma ORM, whatever the operating syst
 
 # Presented in
 
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Emitting the contract](../../../design/subjects/data-contract/emitting.md)

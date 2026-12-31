@@ -9,5 +9,6 @@ Every such kind in the contract and in migrations, for example the policies for 
 
 # Presented in
 
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Row-level security on PostgreSQL](../../../design/subjects/databases/row-level-security.md)

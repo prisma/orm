@@ -10,4 +10,5 @@ Every Prisma schema, except the schema of an earlier Prisma version that is name
 # Presented in
 
 * [Glossary](../../../design/glossary.md)
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Prisma Schema Language](../../../design/subjects/data-contract/prisma-schema-language.md)

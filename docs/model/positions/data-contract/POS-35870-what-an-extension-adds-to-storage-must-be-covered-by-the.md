@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "What an extension adds to `storage` must be covered by the storage hash."
+x-follows-from: [POS-60420]
 ---
 
 # Scope

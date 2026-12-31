@@ -9,5 +9,6 @@ Every generated value, because it stands in the section `execution`, which has a
 
 # Presented in
 
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Types and values](../../../design/subjects/types-and-values.md)
 * [Generated values](../../../design/subjects/types-and-values/generated-values.md)

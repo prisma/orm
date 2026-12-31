@@ -12,5 +12,6 @@ Every contract for a SQL database
 
 * [Principles](../../../design/principles.md)
 * [Glossary](../../../design/glossary.md)
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)

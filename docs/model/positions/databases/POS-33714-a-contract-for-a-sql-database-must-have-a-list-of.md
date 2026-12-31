@@ -9,4 +9,5 @@ The packages for SQL databases, and a source that the config builds itself with 
 
 # Presented in
 
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)

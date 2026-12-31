@@ -6,3 +6,7 @@ description: "`db verify` must compare the schema of the database itself with th
 # Scope
 
 Every database, except with `--signature-only`, because the hashes still agree if somebody has changed a table by hand
+
+# Presented in
+
+* [Data contract](../../design/subjects/data-contract.md)

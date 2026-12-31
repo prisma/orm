@@ -6,3 +6,7 @@ description: "A relation must belong to a model and a foreign key to a table, so
 # Scope
 
 Every relation. The database doesn't know the names of relations
+
+# Presented in
+
+* [Data contract](../../design/subjects/data-contract.md)

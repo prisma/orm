@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the policies of a database or a ref forbid something, the error must say how to correct the refused work, or, if this can't be done, to tell the owner of the database."
+x-follows-from: [POS-98072]
 ---
 
 # Scope
@@ -10,3 +11,4 @@ The change policy and the data protection policy, in every command and in the co
 # Presented in
 
 * [Errors](../../../design/subjects/errors.md)
+* [The change policy and the data protection policy](../../../design/subjects/migrations/policies.md)

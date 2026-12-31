@@ -6,3 +6,7 @@ description: "On a SQL database, a value object must be stored whole, as JSON, i
 # Scope
 
 Every value object on a SQL database
+
+# Presented in
+
+* [Data contract](../../design/subjects/data-contract.md)

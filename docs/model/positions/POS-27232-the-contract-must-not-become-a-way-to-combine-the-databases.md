@@ -6,3 +6,7 @@ description: "The contract must not become a way to combine the databases of sev
 # Scope
 
 Every contract
+
+# Presented in
+
+* [Data contract](../../design/subjects/data-contract.md)

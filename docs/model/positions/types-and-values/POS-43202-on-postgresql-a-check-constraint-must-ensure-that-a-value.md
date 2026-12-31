@@ -9,5 +9,6 @@ Tables that Prisma ORM manages. A field that can be `null` may be missing or be 
 
 # Presented in
 
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Types and values](../../../design/subjects/types-and-values.md)
 * [Enums, lists and structured data](../../../design/subjects/types-and-values/enums-and-structured-data.md)

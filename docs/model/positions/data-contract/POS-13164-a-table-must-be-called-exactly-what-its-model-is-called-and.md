@@ -9,4 +9,5 @@ Every table and column, and on MongoDB every collection and the stored name of e
 
 # Presented in
 
+* [Data contract](../../../design/subjects/data-contract.md)
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)

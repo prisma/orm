@@ -12,6 +12,7 @@ Features of queries, `transaction()`, and what a contract can contain, such as `
 
 * [Principles](../../../design/principles.md)
 * [Glossary](../../../design/glossary.md)
+* [Data contract](../../../design/subjects/data-contract.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
 * [Queries](../../../design/subjects/queries.md)

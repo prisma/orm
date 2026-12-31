@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a policy that a database records can't be read because it isn't valid, the error or warning must say to ask the owner to correct it."
+x-follows-from: [POS-98072]
 ---
 
 # Scope

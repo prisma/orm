@@ -10,3 +10,4 @@ The sections `domain` and `storage`. `execution` says with which generator the c
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Data contract](../../design/subjects/data-contract.md)

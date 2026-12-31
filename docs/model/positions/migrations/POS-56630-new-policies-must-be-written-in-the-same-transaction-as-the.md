@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "New policies must be written in the same transaction as the contract signature of the application."
+x-follows-from: [POS-96283]
 ---
 
 # Scope

@@ -6,3 +6,7 @@ description: "The same models and capabilities must give the same `contract.json
 # Scope
 
 Every contract
+
+# Presented in
+
+* [Data contract](../../design/subjects/data-contract.md)

@@ -7,3 +7,4 @@ description: "The profile hash is the hash of the sorted list of the capabilitie
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Data contract](../../design/subjects/data-contract.md)

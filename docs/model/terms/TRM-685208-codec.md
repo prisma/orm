@@ -7,3 +7,4 @@ description: "A codec converts the values of a data type between JavaScript and 
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Data contract](../../design/subjects/data-contract.md)

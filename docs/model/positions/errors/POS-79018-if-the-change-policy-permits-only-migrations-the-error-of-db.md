@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the change policy permits only migrations, the error of `db update`, `db init` or `db sign` must advise to change the database with `db migrate`, after writing a migration if none leads to the target yet."
+x-follows-from: [POS-49880]
 ---
 
 # Scope
@@ -10,3 +11,4 @@ A database whose change policy permits `migrate` and not `reconcile`. The migrat
 # Presented in
 
 * [Errors](../../../design/subjects/errors.md)
+* [The change policy and the data protection policy](../../../design/subjects/migrations/policies.md)

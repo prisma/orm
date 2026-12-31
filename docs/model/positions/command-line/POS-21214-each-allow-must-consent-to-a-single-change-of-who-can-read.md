@@ -11,3 +11,4 @@ description: "Each `--allow` must consent to a single change of who can read or 
 
 * [Command line](../../../design/subjects/command-line.md)
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
+* [The change policy and the data protection policy](../../../design/subjects/migrations/policies.md)

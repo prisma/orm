@@ -107,7 +107,7 @@ An update in which no field is set runs no generator.[^POS-71145] `updatedAt` th
 
 The contract stores the name of the generator in the section `execution`, together with parameters if it has any.[^POS-22880] The function `uuid(7)` has become the generator `uuidv7`, so nothing is left of the `7`:
 
-[^POS-22880]: **POS-22880.** A default that the client makes must stand in the section `execution`, with the field and the name of the generator. *Scope:* Every such value. For example, `@onCreate(uuid(7))` becomes the generator `uuidv7`. *Explained in:* [Glossary](../../glossary.md#generator), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
+[^POS-22880]: **POS-22880.** A default that the client makes must stand in the section `execution`, with the field and the name of the generator. *Scope:* Every such value. For example, `@onCreate(uuid(7))` becomes the generator `uuidv7`. *Explained in:* [Glossary](../../glossary.md#generator), [Data contract](../data-contract.md#the-contract-is-data-and-contains-no-code), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
 
 ```json
 {
@@ -118,12 +118,12 @@ The contract stores the name of the generator in the section `execution`, togeth
 
 The contract contains no code, so any tool can read it.[^POS-84006] The generator itself comes from the support for the database or from an extension. If one is missing, creating the client fails, and the error lists all that are missing, with their fields.[^POS-28896] Otherwise the application would start, and fail only when somebody writes a record.
 
-[^POS-84006]: **POS-84006.** A contract must contain only data and no executable logic. *Scope:* Every contract. *Explained in:* [Principles](../../principles.md#contract-first-a-contract-binds-application-and-database-and-prisma-orm-enforces-it), [Emitting the contract](../data-contract/emitting.md#a-contract-source-in-typescript-must-always-give-the-same-contract), [Migrations](../migrations.md#a-contract-lists-what-the-database-must-have), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
+[^POS-84006]: **POS-84006.** A contract must contain only data and no executable logic. *Scope:* Every contract. *Explained in:* [Principles](../../principles.md#contract-first-a-contract-binds-application-and-database-and-prisma-orm-enforces-it), [Data contract: The contract is data, and contains no code](../data-contract.md#the-contract-is-data-and-contains-no-code), [Data contract: The client reads the contract at run time, without generated code](../data-contract.md#the-client-reads-the-contract-at-run-time-without-generated-code), [Emitting the contract](../data-contract/emitting.md#a-contract-source-in-typescript-must-always-give-the-same-contract), [Migrations](../migrations.md#a-contract-lists-what-the-database-must-have), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
 [^POS-28896]: **POS-28896.** If a generator that the contract names is missing, creating the client must fail, with an error that lists all that are missing and their fields. *Scope:* Every client.
 
 A changed generator needs no migration and no new signature.[^POS-69525] It says nothing that the database has to satisfy, so the section has a hash of its own, and migrations and signatures go by other hashes. Existing records keep the ids that they have ([ADR 158](../../../architecture%20docs/adrs/ADR%20158%20-%20Execution%20mutation%20defaults.md), [ADR 256](../../../architecture%20docs/adrs/ADR%20256%20-%20Mutation-default%20generators%20are%20a%20framework%20runtime%20concern.md)).
 
-[^POS-69525]: **POS-69525.** A changed generator must need neither a migration nor a new signature. *Scope:* Every generated value, because it stands in the section `execution`, which has a hash of its own. Existing records keep their values. *Explained in:* [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
+[^POS-69525]: **POS-69525.** A changed generator must need neither a migration nor a new signature. *Scope:* Every generated value, because it stands in the section `execution`, which has a hash of its own. Existing records keep their values. *Explained in:* [Data contract](../data-contract.md#if-the-storage-hash-stays-the-same-no-table-has-to-change), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
 
 ## Prisma ORM generates values in the same way for every database
 

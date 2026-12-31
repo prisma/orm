@@ -8,3 +8,4 @@ description: "A contract binds an application and its database, and Prisma ORM e
 
 * [Purpose](../../design/purpose.md)
 * [Principles](../../design/principles.md)
+* [Data contract](../../design/subjects/data-contract.md)

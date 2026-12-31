@@ -7,3 +7,4 @@ description: "A capability is a feature that a version of a database or a connec
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Data contract](../../design/subjects/data-contract.md)

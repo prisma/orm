@@ -12,3 +12,4 @@ Every target. The team decides it for each database, by recording policies there
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [The change policy and the data protection policy](../../design/subjects/migrations/policies.md)

@@ -7,3 +7,4 @@ description: "The data protection policy of a database says whether a change to 
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [The change policy and the data protection policy](../../design/subjects/migrations/policies.md)

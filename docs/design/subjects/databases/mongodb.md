@@ -53,7 +53,7 @@ model Article {
 
 This could nearly be the Prisma schema for a SQL database. Models, fields and relations have the same form in the contract.[^POS-86568] Only the part about storage names collections instead of tables, and it says little more than which field is stored under which name.[^POS-86568]
 
-[^POS-86568]: **POS-86568.** Only the part of a contract on storage may have another form for another family. *Scope:* Every contract. A tool can read the models of any contract without knowing the database. *Explained in:* [The contents of contract.json](../data-contract/contract-json.md#contractjson-has-separate-sections-for-models-storage-and-capabilities), [Databases](../databases.md#another-database-needs-a-new-target-and-sometimes-a-new-family), [Adding a family of databases](adding-a-family.md#you-write-what-depends-on-your-data-model-or-query-language)
+[^POS-86568]: **POS-86568.** Only the part of a contract on storage may have another form for another family. *Scope:* Every contract. A tool can read the models of any contract without knowing the database. *Explained in:* [Data contract](../data-contract.md#the-contract-lists-your-models-separately-from-how-they-are-stored), [The contents of contract.json](../data-contract/contract-json.md#contractjson-has-separate-sections-for-models-storage-and-capabilities), [Databases](../databases.md#another-database-needs-a-new-target-and-sometimes-a-new-family), [Adding a family of databases](adding-a-family.md#you-write-what-depends-on-your-data-model-or-query-language)
 
 ## The contract says which data is embedded and which is referenced
 
