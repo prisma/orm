@@ -848,15 +848,15 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       ['user-choice', expect.stringContaining('adopt it with db sign')],
       [
         'user-choice',
-        "If no db migrate ever stopped part way on this database: first stop the application's writes to events and occasions, and keep them stopped until the run has finished and the two are compared. Then look at occasions. If it holds the documents that were in events, copy what you need of events into it",
+        "If no db migrate ever stopped part way on this database, or that stop is corrected as the upgrade instructions say: first stop the application's writes to events and occasions, and keep them stopped until the run has finished and the two are compared. Then look at occasions. If it holds the documents that were in events, copy what you need of events into it",
       ],
       [
         'user-choice',
-        "If no db migrate ever stopped part way on this database: only once the application's writes to events and occasions are stopped: if occasions holds the documents that were in events, and what you need of events is copied into it, rename events to an unused name. If occasions does not hold them, rename occasions to an unused name. Don't run db update before you have what you need of the renamed collection, because it drops a collection that no contract has",
+        "If no db migrate ever stopped part way on this database, or that stop is corrected as the upgrade instructions say: only once the application's writes to events and occasions are stopped: if occasions holds the documents that were in events, and what you need of events is copied into it, rename events to an unused name. If occasions does not hold them, rename occasions to an unused name. Don't run db update before you have what you need of the renamed collection, because it drops a collection that no contract has",
       ],
       [
         'user-choice',
-        'If no db migrate ever stopped part way on this database: only once events or occasions has an unused name and the writes are still stopped: run the command again',
+        'If no db migrate ever stopped part way on this database, or that stop is corrected as the upgrade instructions say: only once events or occasions has an unused name and the writes are still stopped: run the command again',
       ],
       [
         'edit-file',
@@ -894,7 +894,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       `${ofSpace('audit', NO_SIGNATURE)} The database has both events and occasions, and this migration gives events the name occasions, which has to be free for that. After an earlier run that stopped, occasions may hold the documents that were in events. The next run starts at the first op of this migration; operations that already ran are skipped. A collection under an unused name stays until somebody drops it, but no contract has it, so db update drops it. The failed apply changed nothing.`,
     );
     expect(nextActions?.at(-1)?.label).toMatch(
-      /^If no db migrate ever stopped part way on this database: only once events or occasions has an unused name and the writes are still stopped: run the command again$/,
+      /^If no db migrate ever stopped part way on this database, or that stop is corrected as the upgrade instructions say: only once events or occasions has an unused name and the writes are still stopped: run the command again$/,
     );
     expect(JSON.stringify(nextActions)).not.toContain('migration.ts');
   });

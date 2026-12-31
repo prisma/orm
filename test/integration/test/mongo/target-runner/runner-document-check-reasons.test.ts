@@ -104,7 +104,8 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
 
       if (result.ok) throw new Error('Expected the validator change to stop at its document check');
       const { why, nextActions = [] } = result.failure;
-      const condition = 'If no db migrate ever stopped part way on this database: ';
+      const condition =
+        'If no db migrate ever stopped part way on this database, or that stop is corrected as the upgrade instructions say: ';
       expect(nextActions.slice(2, -2).map(({ label }) => label.replace(condition, ''))).toEqual([
         expect.stringMatching(
           /^find the documents with db\.getCollection\("users"\)\.find\(.*\) in mongosh, and change each to fit the new validator with an update command that sets bypassDocumentValidation: true, .*\. Then run the command again$/,

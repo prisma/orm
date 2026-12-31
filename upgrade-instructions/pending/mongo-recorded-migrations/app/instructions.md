@@ -56,7 +56,7 @@ If the run that stopped had `--to <ref>`, give the same `--to` to every `prisma 
 
 Compare the file of that ref, `migrations/app/refs/<ref>.json`, with the one in Git at the time of the stop, and for each extension `migrations/<extension>/refs/head.json`, too. `hash` and the entries of `invariants` have to be the same. If one is missing, a finished migration can stay unrecorded. If there is one more, `prisma migration status` can list a data-only migration that was not on the route of the run, and the steps below would record it although it never ran.
 
-- **If the ref differs or is gone,** leave it as it is, and make a new one for the correction, with the `hash` and each entry of `invariants` from the time of the stop. Never take an entry out of the ref itself, because a deploy in between would skip that data change:
+- **If the ref differs or is gone,** leave it as it is, and make a new one for the correction, with the `hash` and each entry of `invariants` from the time of the stop. Look first with `prisma migration ref list` which refs there are: if one is called `correction`, take a name that no ref has, here and in all steps below, because these commands would change that ref and then delete it. Never take an entry out of the ref itself, because a deploy in between would skip that data change:
 
   ```bash
   prisma migration ref set correction <hash>
@@ -79,7 +79,7 @@ Don't run `prisma db migrate` before step 8, `prisma db update` at all except wi
 
    | The documents that were in `b` | State | What to do |
    | --- | --- | --- |
-   | are in `a`, and `b` doesn't exist | The rename ran. Nothing is lost. | Go on. |
+   | are in `a`, and `b` doesn't exist | The rename ran. Nothing is lost. | Go on. But if the migration that stopped has made two renames, `x` to `b` and then `b` to `a`, first undo the second one, with `db.a.renameCollection('b')` in `mongosh`. Otherwise its next run fails at the first one, because `x` is missing. With `b` there, the run skips it, and makes the second one again. |
    | are in `a`, and `b` exists too, with only a few, recent documents | Something has made `b` again since: a write of the old version of the application, or a pending migration. | If a pending migration names `b` after the rename, stop and ask the user. Otherwise ask which documents of `b` to keep, and copy them into `a`. Then rename `b` to an unused name. |
    | are still in `b` | The rename hasn't run. Nothing is lost. | If `a` exists although the migration that drops it has finished, rename it to an unused name, because the rename needs the name. Then go on. |
    | are in neither | A second run has dropped them. | Rename `a` and `b`, if they exist, to unused names. Have `b` restored from a backup made before the rename. If a finished migration made the rename, and not the one that stopped, rename `b` to `a` then, because no run does it any more. Ask the user which newer documents of the two to copy into it. What stopped the migration, such as a duplicate, is then back too. |

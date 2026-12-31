@@ -314,7 +314,7 @@ export async function dropOfRenamedCollection(
     made !== undefined
       ? {
           summary: mayHold,
-          safeToRun: `${made} was filled on purpose, and no db migrate of Prisma 8.0.1 has stopped on this database`,
+          safeToRun: `${made} was filled on purpose, and ${EARLIER_STOP_CORRECTED}`,
           ...madeByWriteStop({
             stillToRename: `${stillToRename}${made === failing.from ? '' : `, which the pending migrations make from ${made}`}.`,
             name,
@@ -327,7 +327,7 @@ export async function dropOfRenamedCollection(
       : exists(name)
         ? {
             summary: mayHold,
-            safeToRun: `${name} does not hold the documents that were in ${from}, and no db migrate of Prisma 8.0.1 has stopped on this database`,
+            safeToRun: `${name} does not hold the documents that were in ${from}, and ${EARLIER_STOP_CORRECTED}`,
             why: `${sourceMissing(failing.from)} An earlier db migrate may have renamed it already, and then stopped without recording that. Then ${name} holds the only copy of the documents that were in ${from}. ${signAndUpdateText(name)}`,
             steps: [
               choice(
@@ -336,7 +336,7 @@ export async function dropOfRenamedCollection(
               ...undo(holdsThem),
               followStep('db migrate of Prisma 8.0.1 ever stopped on this database'),
               choice(
-                `Only if no db migrate of Prisma 8.0.1 has stopped on this database, and ${name} does not hold the documents that were in ${from}, restore ${failing.from}, or create it empty if it held nothing, and run the command again, which then drops ${name}`,
+                `Only if ${name} does not hold the documents that were in ${from}, and ${EARLIER_STOP_CORRECTED}: restore ${failing.from}, or create it empty if it held nothing, and run the command again, which then drops ${name}`,
               ),
             ],
           }
@@ -396,6 +396,10 @@ export async function dropOfRenamedCollection(
   });
 }
 
+/** A stop of 8.0.1 that has been corrected is no danger any more, so a step can't ask that there was none. */
+const EARLIER_STOP_CORRECTED =
+  'the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database';
+
 /** What a stop says: what happened and what is at stake in `why`, and what to do in `steps`. */
 interface Stop {
   readonly summary: string;
@@ -441,7 +445,7 @@ function madeByWriteStop(stop: {
   const { stillToRename, name, from, made, counts, undo } = stop;
   /** Neither the collections nor the renames show what `made` was copied from. */
   const bringUpToDate = `${stopWrites(`${name} and the collection that ${made} was copied from`, 'the run has finished')}. Then compare ${made} with the collection it was copied from, which is often ${name}, and bring into ${made} what changed there after the copy, deletions included, because pending migrations can change those documents, too. If you don't know which collection that is, or a difference is unclear, stop here`;
-  const copyIsKept = `Only if ${made} was filled on purpose, no pending migration reads or changes ${name} before the drop, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database`;
+  const copyIsKept = `Only if ${made} was filled on purpose, no pending migration reads or changes ${name} before the drop, and ${EARLIER_STOP_CORRECTED}`;
   const counted = counts.dropped !== undefined && counts.made !== undefined;
   const numbers =
     counts.dropped === undefined || counts.made === undefined
@@ -507,7 +511,7 @@ function sameMigrationSteps(
         `db.getCollection(${JSON.stringify(rename.to)}).renameCollection(${JSON.stringify(rename.from)})`,
     )
     .join(', then ');
-  const mayUndo = `Only if ${condition}, no db migrate of Prisma 8.0.1 has stopped on this database, and no data transform of this migration still needs a check or a filter`;
+  const mayUndo = `Only if ${condition}, ${EARLIER_STOP_CORRECTED}, and no data transform of this migration still needs a check or a filter`;
   /** Where the run puts the documents of `madeByWrite`: no model reads a collection of the old name after it. */
   const takesFreedName = (renames.at(-1) ?? renames[0]).to;
   const undone = renames.length === 1 ? 'the rename is undone' : 'the renames are undone';
@@ -558,7 +562,7 @@ function sameMigrationSteps(
       ? []
       : [
           choice(
-            `${mayUndo}, and only once that run has finished: copy the documents that you need from the collection that was ${madeByWrite} into ${takesFreedName}, before the application writes again`,
+            `${mayUndo}, and only once that run has finished: copy the documents that you need from the collection that was ${madeByWrite} into ${takesFreedName}, before the application writes again. First make the changes in them that this migration made to documents, because no run makes them again`,
           ),
         ]),
   ];

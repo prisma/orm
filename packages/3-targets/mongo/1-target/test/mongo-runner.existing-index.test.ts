@@ -411,14 +411,16 @@ describe('MongoMigrationRunner, a stop at the first pending migration before any
       migrations: [[createEmailIndex], [later]],
       signed: true,
       warning: /^If db migrate of Prisma 8\.0\.1 ever stopped on this database, first follow/,
-      condition: 'If db migrate of Prisma 8.0.1 never stopped on this database: ',
+      condition:
+        'If db migrate of Prisma 8.0.1 never stopped on this database, or that stop is corrected as the upgrade instructions say: ',
     },
     {
       database: 'without a signature',
       migrations: [[createEmailIndex]],
       signed: false,
       warning: /^If a db migrate ever stopped part way on this database, first follow/,
-      condition: 'If no db migrate ever stopped part way on this database: ',
+      condition:
+        'If no db migrate ever stopped part way on this database, or that stop is corrected as the upgrade instructions say: ',
     },
   ];
 
@@ -1434,7 +1436,8 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       migrations: [[createUniqueIndex], [later]],
       signed: true,
       first: /^If db migrate of Prisma 8\.0\.1 ever stopped on this database, first follow/,
-      condition: 'If db migrate of Prisma 8.0.1 never stopped on this database: ',
+      condition:
+        'If db migrate of Prisma 8.0.1 never stopped on this database, or that stop is corrected as the upgrade instructions say: ',
       adopt: [],
     },
     {
@@ -1442,7 +1445,8 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       migrations: [[createUniqueIndex]],
       signed: false,
       first: /^If a db migrate ever stopped part way on this database, first follow/,
-      condition: 'If no db migrate ever stopped part way on this database: ',
+      condition:
+        'If no db migrate ever stopped part way on this database, or that stop is corrected as the upgrade instructions say: ',
       adopt: [
         'if it was set up another way than with db migrate, and already matches the contract, adopt it with db sign, with the same --db and --config as this command, and with --no-advance-ref unless this is your development database',
       ],

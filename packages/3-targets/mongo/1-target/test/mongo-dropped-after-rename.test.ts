@@ -279,13 +279,13 @@ describe('dropOfRenamedCollection', () => {
       expect(steps[0]).toMatch(/^Look at what a holds, and run neither db sign nor db update/);
       expect(steps[1]).toMatch(/^If a holds .* follow "mongo-recorded-migrations"/);
       expect(steps.at(-1)).toBe(
-        'Only if no db migrate of Prisma 8.0.1 has stopped on this database, and a does not hold the documents that were in b, restore b, or create it empty if it held nothing, and run the command again, which then drops a',
+        'Only if a does not hold the documents that were in b, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database: restore b, or create it empty if it held nothing, and run the command again, which then drops a',
       );
       const goOn = steps.filter((step) => step.includes('run the command again'));
       expect(goOn).toHaveLength(migrations.length === 2 ? 1 : 2);
       for (const step of goOn) {
         expect(step).toMatch(
-          /^Only if (a holds the documents that were in b, no|no) db migrate of Prisma 8\.0\.1 has stopped on this database, /,
+          /^Only if a (holds|does not hold) the documents that were in b, (and )?the upgrade instructions are done if db migrate of Prisma 8\.0\.1 ever stopped on this database[,:] /,
         );
       }
       expect(JSON.stringify(stop?.nextActions)).not.toContain('{bin} db');
@@ -382,13 +382,13 @@ describe('dropOfRenamedCollection', () => {
       const stop = await stopOn([[DROP, RENAME]], { a: MANAGED, b: BARE });
 
       const may =
-        'Only if an earlier run renamed the real b, no db migrate of Prisma 8.0.1 has stopped on this database, and no data transform of this migration still needs a check or a filter';
+        'Only if an earlier run renamed the real b, the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database, and no data transform of this migration still needs a check or a filter';
       expect(stepsOf(stop).slice(-5)).toEqual([
         `${may}: stop the application's writes to a and b, and keep them stopped until the run has finished and the documents are copied back`,
         `${may}, and only once the writes are stopped: rename b to an unused name. Don't run db update while somebody still needs the renamed collection, because it drops that one`,
         `${may}, and only once the writes are stopped and b has an unused name: undo the rename in mongosh with db.getCollection("a").renameCollection("b")`,
         `${may}, and only once the rename is undone and the writes are still stopped: run the command again`,
-        `${may}, and only once that run has finished: copy the documents that you need from the collection that was b into a, before the application writes again`,
+        `${may}, and only once that run has finished: copy the documents that you need from the collection that was b into a, before the application writes again. First make the changes in them that this migration made to documents, because no run makes them again`,
       ]);
     });
 
@@ -400,7 +400,7 @@ describe('dropOfRenamedCollection', () => {
       });
 
       expect(stepsOf(stop).at(-1)).toMatch(
-        /copy the documents that you need from the collection that was c into b, before the application writes again$/,
+        /copy the documents that you need from the collection that was c into b, before the application writes again\. First make the changes in them that this migration made to documents, /,
       );
     });
   });
@@ -572,7 +572,7 @@ describe('dropOfRenamedCollection', () => {
 
     const steps = stepsOf(stop).join('\n');
     expect(steps).toContain(
-      'only a new version of the extension can change its operations: stop here until you have a version that adds these\nOnly if a holds the documents that were in b, no db migrate',
+      'only a new version of the extension can change its operations: stop here until you have a version that adds these\nOnly if a holds the documents that were in b, the upgrade instructions are done',
     );
     expect(`${stop?.why}${steps}`).not.toContain('migration.ts');
   });

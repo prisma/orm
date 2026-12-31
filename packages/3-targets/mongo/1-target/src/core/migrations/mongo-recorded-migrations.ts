@@ -157,7 +157,7 @@ export function unrecordedStop(
             'If db migrate of Prisma 8.0.1 ever stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions, and run no other Prisma command that changes the database',
           url: APP_UPGRADE_GUIDES_URL,
         },
-        'If db migrate of Prisma 8.0.1 never stopped on this database',
+        'If db migrate of Prisma 8.0.1 never stopped on this database, or that stop is corrected as the upgrade instructions say',
         [
           ...remedy,
           ...(complete
@@ -186,7 +186,7 @@ export function unrecordedStop(
           'If a db migrate ever stopped part way on this database, first follow "mongo-recorded-migrations" in the upgrade instructions, and run no other Prisma command that changes the database',
         url: APP_UPGRADE_GUIDES_URL,
       },
-      'If no db migrate ever stopped part way on this database',
+      'If no db migrate ever stopped part way on this database, or that stop is corrected as the upgrade instructions say',
       [
         {
           kind: 'user-choice',

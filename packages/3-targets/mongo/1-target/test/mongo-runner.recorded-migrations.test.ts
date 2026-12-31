@@ -408,7 +408,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       expect.objectContaining({ label: expect.stringContaining('adopt it with db sign') }),
       expect.objectContaining({
         label:
-          'If no db migrate ever stopped part way on this database: change the database so that this holds: collection missing exists. Then run the command again. Only a new version of the extension can change its migration',
+          'If no db migrate ever stopped part way on this database, or that stop is corrected as the upgrade instructions say: change the database so that this holds: collection missing exists. Then run the command again. Only a new version of the extension can change its migration',
       }),
     ]);
   });
@@ -632,7 +632,7 @@ describe('the advice after a stop', () => {
       expect(later.length).toBeGreaterThan(0);
       for (const { label } of later) {
         expect(label).toMatch(
-          /^If (no db migrate ever stopped part way|db migrate of Prisma 8\.0\.1 never stopped) on this database: [a-z]/,
+          /^If (no db migrate ever stopped part way|db migrate of Prisma 8\.0\.1 never stopped) on this database, or that stop is corrected as the upgrade instructions say: [a-z]/,
         );
       }
     },
@@ -741,8 +741,8 @@ describe('the advice after a stop', () => {
       expect(advice?.nextActions.map(({ kind }) => kind)).toEqual(kinds);
       const condition =
         startedAt === null
-          ? 'If no db migrate ever stopped part way on this database: '
-          : 'If db migrate of Prisma 8.0.1 never stopped on this database: ';
+          ? 'If no db migrate ever stopped part way on this database, or that stop is corrected as the upgrade instructions say: '
+          : 'If db migrate of Prisma 8.0.1 never stopped on this database, or that stop is corrected as the upgrade instructions say: ';
       const [first, ...later] = advice?.nextActions ?? [];
       expect(first?.label).not.toContain(condition);
       for (const { label } of later) expect(label.startsWith(condition)).toBe(true);

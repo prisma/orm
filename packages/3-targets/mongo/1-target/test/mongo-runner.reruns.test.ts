@@ -89,11 +89,14 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     expect(steps[checkFirst + 4]).toMatch(
       /^Only once no data transform that ran before the rename reads events without a check that still finds nothing left to do after the later ops: stop the application's writes to events and occasions, and keep them stopped until the run has finished and the two are compared\. Then look at occasions\. If it holds the documents/,
     );
-    for (const step of steps.slice(checkFirst + 5, checkFirst + 7)) {
-      expect(step).toMatch(
-        /^Only once no data transform that ran before the rename reads events without a check that .*, and .*writes.* are (still )?stopped: /,
-      );
-    }
+    const safe =
+      'Only once no data transform that ran before the rename reads events without a check that still finds nothing left to do after the later ops, and ';
+    expect(steps.slice(checkFirst + 5, checkFirst + 7)).toEqual([
+      expect.stringContaining(
+        `${safe}the application's writes to events and occasions are stopped: if occasions holds`,
+      ),
+      `${safe}events or occasions has an unused name and the writes are still stopped: run the command again`,
+    ]);
   });
 
   it('says at a collection rename whose new collection exists that a copy with a check can run again, too', async () => {

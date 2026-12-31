@@ -20,7 +20,8 @@ import {
 } from './mongo-runner-harness';
 
 const EARLIER_STOP = 'If a db migrate ever stopped part way on this database';
-const NO_EARLIER_STOP = 'If no db migrate ever stopped part way on this database: ';
+const NO_EARLIER_STOP =
+  'If no db migrate ever stopped part way on this database, or that stop is corrected as the upgrade instructions say: ';
 const RERUN = 'operations that already ran are skipped';
 
 interface Refused {
