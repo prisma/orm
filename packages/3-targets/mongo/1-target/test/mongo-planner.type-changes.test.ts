@@ -512,6 +512,73 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
       ).toEqual([]);
     });
 
+    describe('in a collection several root models share', () => {
+      type Fields = Readonly<Record<string, string>>;
+      const Member: Fields = { name: 'string', level: 'int' };
+      const Ticket: Fields = { title: 'string', level: 'string' };
+      const schemaOf = (models: Readonly<Record<string, Fields>>) => ({
+        bsonType: 'object',
+        anyOf: Object.keys(models)
+          .sort()
+          .map((name) =>
+            closedSchema(
+              Object.fromEntries(
+                Object.entries(models[name] ?? {}).map(([field, bsonType]) => [
+                  field,
+                  { bsonType },
+                ]),
+              ),
+            ),
+          ),
+      });
+      const change = (
+        from: Readonly<Record<string, Fields>>,
+        to: Readonly<Record<string, Fields>>,
+      ) =>
+        plan({
+          from: null,
+          to: contract(
+            'to',
+            Object.fromEntries(
+              Object.entries(to).map(([name, fields]) => [
+                name,
+                {
+                  collection: 'items',
+                  fields: ['_id', ...Object.keys(fields)],
+                  types: { _id: OBJECT_ID },
+                },
+              ]),
+            ),
+            { items: { jsonSchema: schemaOf(to) } },
+          ),
+          schema: [schemaCollection('items', { jsonSchema: schemaOf(from) })],
+        });
+
+      it('finds no type change when a renamed model sorts before another', () => {
+        expect(planned(change({ Member, Ticket }, { Member, Issue: Ticket })).labels).toEqual([
+          'Update validator on items',
+        ]);
+      });
+
+      it('refuses a change to a type that no model gave the field, also beside a rename', () => {
+        const changed = { ...Member, level: 'long' };
+        const summaries = (to: Readonly<Record<string, Fields>>) =>
+          refusal(change({ Member, Ticket }, to)).map(({ summary }) => summary);
+        const refused =
+          'Cannot cast field "level" in collection "items": the collection stores several root models';
+
+        expect(summaries({ Member: changed, Ticket })).toEqual([refused]);
+        expect(new Set(summaries({ Member: changed, Issue: Ticket }))).toEqual(new Set([refused]));
+      });
+
+      it('finds no type change when a model is added beside a renamed one', () => {
+        expect(
+          planned(change({ Member, Ticket }, { Member, Issue: Ticket, Audit: { name: 'string' } }))
+            .labels,
+        ).toEqual(['Update validator on items']);
+      });
+    });
+
     it("casts a variant's field in that variant's documents only, read from the validator's variants", () => {
       const tasks = (severity: string) => ({
         bsonType: 'object',

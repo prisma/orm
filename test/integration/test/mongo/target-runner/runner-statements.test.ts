@@ -6,6 +6,7 @@ import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import {
   closedCollection,
+  closedSchema,
   contract,
   NS,
   useStatementsDatabase,
@@ -328,6 +329,72 @@ describe('MongoMigrationPlanner and runner - a field removed from an embedded mo
         dataLoss: [],
         users: [{ street: 'Main', addresses: [{ street: 'Elm', city: 'Oslo' }] }],
       });
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+});
+
+describe('MongoMigrationPlanner and runner - a renamed model in a shared collection, without the saved contract', () => {
+  it(
+    'applies the rename that changes the order of the models, and changes no document',
+    async () => {
+      const schemaOf = (field: string, level: string) => {
+        const schema = closedSchema([field, 'level']);
+        return { ...schema, properties: { ...schema.properties, level: { bsonType: level } } };
+      };
+      const member = schemaOf('name', 'int');
+      const ticket = schemaOf('title', 'string');
+      const items = (hash: string, ticketName: string) => {
+        const anyOf = ticketName < 'Member' ? [ticket, member] : [member, ticket];
+        return contract(
+          hash,
+          {
+            Member: {
+              collection: 'items',
+              fields: ['_id', 'name', 'level'],
+              codecs: { _id: 'mongo/objectId@1', level: 'mongo/int32@1' },
+            },
+            [ticketName]: {
+              collection: 'items',
+              fields: ['_id', 'title', 'level'],
+              codecs: { _id: 'mongo/objectId@1' },
+            },
+          },
+          {
+            items: new MongoCollection({
+              validator: {
+                jsonSchema: { bsonType: 'object', anyOf },
+                validationLevel: 'strict',
+                validationAction: 'error',
+              },
+            }),
+          },
+        );
+      };
+      const documents = [
+        { name: 'Ada', level: 3 },
+        { title: 'Fix it', level: '7' },
+      ];
+      await live.db().createCollection('items', {
+        validator: { $jsonSchema: { bsonType: 'object', anyOf: [member, ticket] } },
+      });
+      await live
+        .db()
+        .collection('items')
+        .insertMany(documents.map((document) => ({ ...document })));
+
+      const { result } = await live.planAndRun(
+        items('from', 'Ticket'),
+        items('to', 'Issue'),
+        [],
+        [],
+        { initSignature: true, withoutOriginContract: true },
+      );
+
+      expect({
+        failure: result.ok ? undefined : result.failure,
+        documents: await live.documents('items'),
+      }).toEqual({ failure: undefined, documents });
     },
     timeouts.spinUpMongoMemoryServer,
   );

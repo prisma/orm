@@ -214,7 +214,11 @@ export function useStatementsDatabase(dbName: string) {
     to: MongoContract,
     statements: readonly ResolvedMigrationStatement[] = [],
     frameworkComponents: Parameters<MongoMigrationPlanner['plan']>[0]['frameworkComponents'] = [],
-    options: { readonly initSignature: boolean } = { initSignature: true },
+    options: {
+      readonly initSignature: boolean;
+      /** Plans from the database alone, as `db update` does when the saved contract is missing. */
+      readonly withoutOriginContract?: boolean;
+    } = { initSignature: true },
   ) {
     if (options.initSignature) await initSignature(from);
     const planned = new MongoMigrationPlanner().plan({
@@ -222,7 +226,7 @@ export function useStatementsDatabase(dbName: string) {
       contract: to,
       schema: await introspectSchema(live()),
       policy,
-      fromContract: from,
+      fromContract: options.withoutOriginContract === true ? null : from,
       origin: { storageHash: from.storage.storageHash },
       statements,
       frameworkComponents,

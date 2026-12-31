@@ -14,20 +14,20 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | # | Slice | Ticket | Builds on | State |
 | --- | --- | --- | --- | --- |
 | 0 | [Reproductions](spikes/2026-12-24-reproductions.md) and the riskiest assumptions | | | Done |
-| A1 | An embedded model belongs to the model that embeds it | TML-4391 | | In review, #31628 |
-| A2 | A collection's documents are derived in one place | TML-2961 | A1 | In review, #31626 |
-| A3 | Two validators are compared by shape, not by position | TML-4155 | A2 | In review, #31652 |
+| A1 | An embedded model belongs to the model that embeds it | TML-4391 | | Merged, #31628 |
+| A2 | A collection's documents are derived in one place | TML-2961 | A1 | Part of B1, #31647 |
+| A3 | A rename in a shared collection is no change of type | TML-4155 | | In review, #31626 |
 | A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
 | A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | Not started |
-| B1 | `storage` lists each collection's documents | TML-2961, TML-4003 | A2 | In review, #31647 |
+| B1 | `storage` lists each collection's documents | TML-2961, TML-4003 | A1 | In review, #31647 |
 | B2 | Prisma's own collections move to the new format | TML-2961 | B1, B3, B5 | Not started |
 | B3 | The validator in its final form | TML-3821 | B1, A3 | Not started |
 | B4 | A field change on a collection Prisma does not manage is planned and announced | TML-3641 | B1, A3, A4, A5 | Not started |
 | B5 | A plan asks about an `@ignore` field before it is lost | TML-4393 | B4 | Not started |
 | B6 | The upgrade, proved together with the migration-values project | TML-4394 | all | Not started |
 
-One implementer works at a time, because the machine is shared. Order: A1, A2, B1, A3, A4, B3, A5, B4, B5, A6, B2, B6. A6 needs nothing and fills any wait. The format comes early because it carries the most risk and other projects wait for it. B2 comes after everything that can change how a contract is written, because its migration runs on every user's database and should be written once.
+One implementer works at a time, because the machine is shared. Order: A1, A3, B1 (with A2), A4, B3, A5, B4, B5, A6, B2, B6. A6 needs nothing and fills any wait. The format comes early because it carries the most risk and other projects wait for it. B2 comes after everything that can change how a contract is written, because its migration runs on every user's database and should be written once.
 
 ### A1. An embedded model belongs to the model that embeds it
 
@@ -38,18 +38,20 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 
 ### A2. A collection's documents are derived in one place
 
+This is part of B1, its only user, and no slice of its own.
+
 - **Outcome:** a function in `mongo-contract` works out the entries of a collection from its models, and today's validator is derived from them, byte for byte as now. Nothing new is written to a contract.
-- **Also:** a function that takes a contract and gives the validator each managed collection gets when it has one, for a contract read from a Prisma 6 schema too. Project 1.6's script calls it.
+- **Also:** a function that takes a contract and gives the validator each managed collection gets when it has one, for a contract read from a Prisma 6 schema too. Only project 1.6's script calls it, so it comes with the script (B6).
 - **Proof:** no fixture and no hash changes.
 - **Notes:** if keeping today's bytes needs more than a few special cases, merge the derivation with its tests and leave the validator to B3. The reader does not learn the `documentShapes` key here: a release in between would accept a new file and ignore its fields.
 
-### A3. Two validators are compared by shape, not by position
+### A3. A rename in a shared collection is no change of type
 
-- **Outcome:** the spec's rules for comparing two validators without contracts hold in the planner, the runner's advice and `db verify`, and the order of branches never counts as a difference. `validateMongoStorage` names a model only when its shape says which it is.
-- **Criteria:** 10, the parts about comparing without contracts. One test per row of the spec's `db verify` table.
-- **Where:** `validator-shapes.ts`, `validate-storage.ts`, `mongo-type-changes.ts`, `mongo-collection-plan.ts`, `mongo-runner.ts`, `schema-diff.ts`.
-- **Also:** the code that says why a document does not fit a validator (`problemsAgainst` and `shapeOfDocument` in `mongo-runner.ts`) becomes a function in `mongo-contract`, which the runner and project 1.6's script both call, so that they cannot disagree.
-- **Notes:** starts with a failing test for the wrong cast.
+- **Outcome:** without a saved contract, `db update` no longer refuses the rename of a model in a collection that several root models share. There, a field counts as retyped only when the set of types that the models give it has changed. Where it has, everything stays as it was.
+- **Criteria:** 10, the part about a rename without a saved contract.
+- **Where:** `mongo-type-changes.ts`, ADR 324.
+- **Not part of it:** rules that pair the root models of two validators, `documentFitOf`, and the check by shape in `validateMongoStorage`. They are built, and saved on two branches: `wmadden-electric/mongo-model-matching` has the pairing and the check by shape, and `wmadden-electric/mongo-document-check-steps` has `documentFitOf`, which says why a document does not fit a validator, and the steps of the error that use it. Project 1.6's script waits for `documentFitOf`, so that nobody writes a second one. If it gets there before the later pull request on what an error says after a stop, the function becomes a small slice of its own.
+- **Notes:** starts with a failing test for the refused rename. No wrong cast was ever carried out: the old planner refused the plan over a change of type that did not happen.
 
 ### A4. Moving from Prisma 6 fills missing lists and announces the first validator
 
@@ -86,7 +88,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 
 ### B3. The validator in its final form
 
-- **Outcome:** branches in the normal form's order, `null` accepted for an embedded model, `int` accepted where the type holds it exactly, a pattern for `Time` and `Duration`, none on a time series. B1 already requires the keys Prisma writes as `kind`.
+- **Outcome:** branches in the normal form's order, `null` accepted for an embedded model, `int` accepted where the type holds it exactly, a pattern for `Time` and `Duration`, none on a time series. B1 already requires the keys Prisma writes as `kind`. A plan, `db verify` and `db sign` ignore the order of branches, which is built and saved on `wmadden-electric/mongo-model-matching`.
 - **Criteria:** 3 (order of variants and models), 11, 15, 17.
 - **Where:** also the decision record, which gets the validator defaults, and "10. MongoDB Family".
 - **Notes:** carries over from #31278 only that a time series has no validator and that an old contract's one is ignored. The rest belongs to project 1.9.

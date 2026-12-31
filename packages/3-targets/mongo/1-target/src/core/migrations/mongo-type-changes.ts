@@ -13,6 +13,7 @@ import {
   propertyBsonTypesOf,
   type SelectedVariant,
   selectedVariantOf,
+  type ValidatorDocumentShape,
   validatorDocumentShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
@@ -177,9 +178,21 @@ export function planFieldTypeChanges(
   });
 }
 
+/** The types that the kinds of document give a field, whatever the order of the kinds. */
+function typesGivenTo(field: string, shapes: readonly ValidatorDocumentShape[]): string {
+  const given = shapes.flatMap(({ properties }) =>
+    Object.hasOwn(properties, field)
+      ? [JSON.stringify(propertyShapeOf(properties[field]) ?? 'object')]
+      : [],
+  );
+  return JSON.stringify([...new Set(given)].sort());
+}
+
 /**
  * Without an origin contract, each field a root model of both validators declares whose new
- * property schema does not take every value the old one does, named by its storage name.
+ * property schema does not take every value the old one does, named by its storage name. Several root
+ * models are compared by their position, which changes with their names, so there a field counts only
+ * when the types that the models give it have changed.
  */
 export function planValidatorTypeChanges(input: {
   readonly origin: MongoSchemaIR;
@@ -192,7 +205,9 @@ export function planValidatorTypeChanges(input: {
     const destination = input.destination.collection(collection);
     if (destination?.validator === undefined || originCollection.validator === undefined) return [];
     const before = validatorDocumentShapesOf(originCollection.validator.jsonSchema);
-    const changes = validatorDocumentShapesOf(destination.validator.jsonSchema).flatMap((after) => {
+    const shapesAfter = validatorDocumentShapesOf(destination.validator.jsonSchema);
+    const severalRoots = before.some(({ rootIndex }) => rootIndex > 0);
+    const changes = shapesAfter.flatMap((after) => {
       const matched = before.find(({ key }) => key === after.key);
       if (matched === undefined) return [];
       return Object.keys(after.properties)
@@ -201,6 +216,9 @@ export function planValidatorTypeChanges(input: {
           const from = propertyShapeOf(matched.properties[field]);
           const to = propertyShapeOf(after.properties[field]);
           if (from === undefined || to === undefined || takesEveryValue(from, to)) return [];
+          if (severalRoots && typesGivenTo(field, before) === typesGivenTo(field, shapesAfter)) {
+            return [];
+          }
           return [{ shape: after, field, from, to }];
         });
     });
