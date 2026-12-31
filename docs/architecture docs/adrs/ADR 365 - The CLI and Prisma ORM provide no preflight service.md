@@ -23,7 +23,7 @@ Neither the CLI nor Prisma ORM provides a preflight service.[^POS-43763] A prefl
 
 If the stack has this capability, Prisma ORM hands the migration to the service and shows the result.[^POS-26841] If not, it says so.[^POS-12984]
 
-[^POS-26841]: **POS-26841.** A preflight service comes from a target or an extension, as an optional capability through which Prisma ORM must hand it the migration and show its result. *Applies to:* Every preflight service, also the one of the Prisma platform, which gets no more access than any other extension.
+[^POS-26841]: **POS-26841.** A preflight service, which evaluates before a deploy whether a migration would fail, must come from a target, an extension or another general way to extend Prisma ORM, as an optional capability through which Prisma ORM hands it the migration and shows its result. *Applies to:* Every preflight service, also the one of the Prisma platform, which gets no more access than any other extension. Prisma ORM has none itself.
 [^POS-12984]: **POS-12984.** If the user's stack has no preflight service, Prisma ORM must say so when a preflight is asked for. *Applies to:* Every target.
 
 ## Why

@@ -16,7 +16,7 @@ Supabase is a service that hosts PostgreSQL databases, and brings tables of its 
 
 `supabase()` creates an object without methods for queries.[^POS-83060] Each of these three gives a client that has them:
 
-[^POS-83060]: **POS-83060.** The application must choose a role before it can query: what `supabase()` creates has no methods for queries, and `asUser`, `asAnon` and `asServiceRole` each give a client that has them. *Applies to:* The extension for Supabase. If it fell back to the role with which the application logs in, it would silently bypass row-level security. *Why:* [Extensions](../extensions.md#on-supabase-the-application-chooses-a-role-before-it-can-query)
+[^POS-83060]: **POS-83060.** The application must choose a role before it can query: what `supabase()` creates has no methods for queries, and `asUser`, `asAnon` and `asServiceRole` each give a client that has them. *Applies to:* The extension for Supabase. If it fell back to the role with which the application logs in, it could silently bypass row-level security, as the role `postgres` does. *Why:* [Extensions](../extensions.md#on-supabase-the-application-chooses-a-role-before-it-can-query)
 
 ```ts
 const db = await supabase({ contract, url, jwksUrl });
@@ -36,7 +36,7 @@ They correspond to roles that Supabase creates in every database: `authenticated
 [^POS-23525]: **POS-23525.** `asUser` must check the token before it takes a connection, and refuse one that has expired or wasn't signed with the right key. *Applies to:* The extension for Supabase. The keys come from the address given as `jwksUrl` or from a secret, given as `jwtSecret`. The application must give exactly one of the two, and both or neither is an error.
 [^POS-35425]: **POS-35425.** The role of a client from `asUser` must be taken from the token, and be `authenticated` if the token names none. *Applies to:* The extension for Supabase.
 
-The application always has to choose one of them, because on Supabase there is no sensible query without a role. If the extension fell back to the role with which the application logs in, it would silently bypass row-level security. For the application's queries, this role is used in one place only, [for Supabase's own tables](#asservicerole-also-gives-access-to-supabases-own-tables).[^POS-44128] There it is chosen on purpose, and can be reached only from the client for trusted code, which bypasses row-level security anyway.
+The application always has to choose one of them, because on Supabase there is no sensible query without a role. If the extension fell back to the role with which the application logs in, it could silently bypass row-level security, as the role `postgres` does. For the application's queries, this role is used in one place only, [for Supabase's own tables](#asservicerole-also-gives-access-to-supabases-own-tables).[^POS-44128] There it is chosen on purpose, and can be reached only from the client for trusted code, which bypasses row-level security anyway.
 
 [^POS-44128]: **POS-44128.** The role with which the application logs in may be used for the application's queries only in one place, for Supabase's own tables. *Applies to:* The extension for Supabase: `db.asServiceRole().supabase`. The runtime itself also reads the contract signature with this role, before a client for a role takes its connection.
 
