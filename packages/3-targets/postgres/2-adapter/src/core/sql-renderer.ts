@@ -258,11 +258,17 @@ function renderLimitOffset(
   return `${keyword} ${renderExpr(value, contract, pim)}`;
 }
 
-function renderSelect(ast: SelectAst, contract: PostgresContract, pim: ParamIndexMap): string {
+function renderSelect(
+  ast: SelectAst,
+  contract: PostgresContract,
+  pim: ParamIndexMap,
+  castParams = false,
+): string {
   const selectClause = `SELECT ${renderDistinctPrefix(ast.distinct, ast.distinctOn, contract, pim)}${renderProjection(
     ast.projection,
     contract,
     pim,
+    castParams,
   )}`;
   const fromClause = ast.from !== undefined ? `FROM ${renderSource(ast.from, contract, pim)}` : '';
 
@@ -355,6 +361,7 @@ function renderProjection(
   projection: ReadonlyArray<ProjectionItem>,
   contract: PostgresContract,
   pim: ParamIndexMap,
+  castParams: boolean,
 ): string {
   return projection
     .map((item) => {
@@ -362,7 +369,10 @@ function renderProjection(
       if (item.expr.kind === 'literal') {
         return `${renderLiteral(item.expr)} AS ${alias}`;
       }
-      if (item.expr.kind === 'prepared-param-ref') {
+      if (
+        item.expr.kind === 'prepared-param-ref' ||
+        (castParams && item.expr.kind === 'param-ref')
+      ) {
         return `${renderParamRef(item.expr, pim, true)} AS ${alias}`;
       }
       return `${renderExpr(item.expr, contract, pim)} AS ${alias}`;
@@ -1125,13 +1135,18 @@ function renderInsertValue(
 function renderInsert(ast: InsertAst, contract: PostgresContract, pim: ParamIndexMap): string {
   const table = renderTableSource(ast.table, contract);
   const rows = ast.rows;
-  if (rows.length === 0) {
+  if (!ast.select && rows.length === 0) {
     throw adapterError('RUNTIME.AST_INVALID', 'INSERT requires at least one row', {
       meta: { node: 'insert' },
     });
   }
   const hasExplicitValues = rows.some((row) => Object.keys(row).length > 0);
   const insertClause = (() => {
+    if (ast.select) {
+      const columns = ast.select.projection.map((item) => quoteIdentifier(item.alias));
+      // DISTINCT resolves unknown parameters as text before the destination can supply a type.
+      return `INSERT INTO ${table} (${columns.join(', ')}) ${renderSelect(ast.select, contract, pim, Boolean(ast.select.distinct || ast.select.distinctOn?.length))}`;
+    }
     if (!hasExplicitValues) {
       if (rows.length === 1) {
         return `INSERT INTO ${table} DEFAULT VALUES`;

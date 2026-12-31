@@ -682,6 +682,19 @@ const insertUser = InsertAst.into(TableSource.named('user', 'user')).withRows([
 ]);
 
 describe('MySQL lowering of writes', () => {
+  it('inserts the projected columns in alias order with bound values', () => {
+    const source = fromUser.withProjection([
+      ProjectionItem.of('contact', ColumnRef.of('user', 'email')),
+      ProjectionItem.of('role', ParamRef.of('USER')),
+    ]);
+    const ast = InsertAst.into(TableSource.named('archive')).withSelect(source);
+
+    expect(lower(ast)).toEqual({
+      sql: 'INSERT INTO `archive` (`contact`, `role`) SELECT `user`.`email` AS `contact`, ?1 AS `role` FROM `user`',
+      params: [{ kind: 'literal', value: 'USER' }],
+    });
+  });
+
   it('writes a multi-row insert with the bare table name, and DEFAULT where a row has no value', () => {
     expect(
       lower(

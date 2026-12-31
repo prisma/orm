@@ -841,6 +841,89 @@ describe('mutation defaults', () => {
   });
 });
 
+describe('INSERT from a select', () => {
+  it('keeps the source predicate and binds constants with the destination codecs', () => {
+    const d = db();
+    const source = d.public.users.select('name').where((f, fn) => fn.eq(f.id, 1));
+    const plan = d.public.users
+      .insert(source, { id: 5, email: 'new@example.com' })
+      .returning('id')
+      .build();
+
+    const ast = plan.ast;
+    if (ast.kind !== 'insert') throw new Error('expected insert');
+    expect(ast.select?.projection.map((p) => p.alias)).toEqual(['name', 'id', 'email']);
+    expect(ast.select?.projection[1]?.expr).toMatchObject({
+      kind: 'param-ref',
+      value: 5,
+      codec: { codecId: 'pg/int4@1' },
+    });
+    expect(
+      ast.collectParamRefs().map((ref) => (ref.kind === 'param-ref' ? ref.value : null)),
+    ).toEqual([5, 'new@example.com', 1]);
+    expect(ast.returning?.map((item) => item.alias)).toEqual(['id']);
+    expect(source.buildAst().projection.map((p) => p.alias)).toEqual(['name']);
+  });
+
+  it('accepts a complete select without constants', () => {
+    const d = db();
+    const source = d.public.users.select('email', 'name', 'id');
+    expect(d.public.users.insert(source).buildAst().select).toEqual(source.buildAst());
+  });
+
+  it('replaces a select with literal rows and rewrites its parameters independently', () => {
+    const users = db().public.users;
+    const source = users.select('id', 'email').where((f, fn) => fn.eq(f.id, 1));
+    const ast = users.insert(source, { name: 'copy' }).buildAst();
+
+    expect(ast.withRows([{}]).select).toBeUndefined();
+    expect(ast.rows).toEqual([]);
+    const rewritten = ast.rewrite({ paramRef: (ref) => ParamRef.of(String(ref.value)) });
+    expect(rewritten.collectParamRefs()).toMatchObject([{ value: 'copy' }, { value: '1' }]);
+    expect(ast.collectParamRefs()).toMatchObject([{ value: 'copy' }, { value: 1 }]);
+    expect(() => ast.withSelect(SelectAst.noFrom())).toThrow(/projection/);
+  });
+
+  function insertDynamically(source: unknown, values?: unknown) {
+    const users = db().public.users;
+    return Reflect.apply(users.insert, users, [source, values]);
+  }
+
+  it('omits undefined constants but binds explicit null in an insert from a select', () => {
+    const source = db().public.users.select('id', 'name', 'email');
+    const omitted = insertDynamically(source, { invited_by_id: undefined }).buildAst();
+    expect(omitted.select).toEqual(source.buildAst());
+    expect(omitted.collectParamRefs()).toEqual([]);
+
+    const explicit = insertDynamically(source, { invited_by_id: null }).buildAst();
+    expect(explicit.collectParamRefs()).toMatchObject([{ value: null }]);
+  });
+
+  it('checks dynamic inputs before sending a statement to the database', () => {
+    const users = db().public.users;
+    const wrongType = users.select((f) => ({ id: f.name, name: f.name, email: f.email }));
+    const nullable = users.select((f) => ({ id: f.invited_by_id, name: f.name, email: f.email }));
+    const partial = users.select('id', 'name');
+
+    expect(() => insertDynamically(wrongType)).toThrow(/incompatible/);
+    expect(() => insertDynamically(nullable)).toThrow(/incompatible/);
+    expect(() => insertDynamically(partial, { email: null })).toThrow(/email/);
+    expect(() => insertDynamically(partial, { email: undefined })).toThrow(
+      /Missing required insert column "email"/,
+    );
+    expect(() => insertDynamically(partial)).toThrow(/email/);
+  });
+
+  it('rejects duplicate aliases and unknown destination columns from dynamic calls', () => {
+    const d = db();
+    const source = d.public.users.select('id', 'email', 'name');
+    expect(() => insertDynamically(source, { id: 42 })).toThrow(/id/);
+    expect(() => insertDynamically(source, { typo: 'oops' })).toThrow(/typo/);
+    expect(() => insertDynamically(source, { typo: undefined })).toThrow(/typo/);
+    expect(() => d.public.users.insert(source.select('name')).build()).toThrow(/name/);
+  });
+});
+
 describe('INSERT multi-row', () => {
   it('empty array throws at build time', () => {
     expect(() => db().public.users.insert([]).build()).toThrow(

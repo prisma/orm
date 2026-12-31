@@ -289,8 +289,14 @@ export class MysqlSqlRenderer {
    */
   private renderInsert(ast: InsertAst, ctx: RenderContext): string {
     this.refuseReturning(ast.returning, 'insert');
-    if (ast.rows.length === 0) throw invalid('insert', 'INSERT requires at least one row');
     const table = this.qualifyTable(ast.table, ctx);
+    if (ast.select) {
+      if (ast.onConflict)
+        throw invalid('insert', 'INSERT from SELECT does not support ON DUPLICATE KEY UPDATE');
+      const columns = ast.select.projection.map((item) => quoteIdentifier(item.alias));
+      return `INSERT INTO ${table} (${columns.join(', ')}) ${this.renderSelect(ast.select, ctx)}`;
+    }
+    if (ast.rows.length === 0) throw invalid('insert', 'INSERT requires at least one row');
     const insertCtx: RenderContext = {
       ...ctx,
       insertInto: { alias: ast.table.alias ?? ast.table.name, name: table },

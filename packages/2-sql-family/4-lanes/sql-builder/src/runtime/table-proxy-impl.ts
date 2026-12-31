@@ -36,6 +36,7 @@ import type { TableProxy, TableScopeTable } from '../types/table-proxy';
 import { BuilderBase, type BuilderContext, emptyState, tableToScope } from './builder-base';
 import { JoinedTablesImpl } from './joined-tables-impl';
 import {
+  buildInsertSelect,
   buildParamValues,
   buildSetExpressions,
   DeleteQueryImpl,
@@ -260,13 +261,25 @@ export class TableProxyImpl<
     ),
   );
 
-  insert(rows: ReadonlyArray<Record<string, unknown>>): InsertQuery<QC, AvailableScope, EmptyRow> {
+  insert(
+    source: ReadonlyArray<Record<string, unknown>> | Subquery<Record<string, ScopeField>>,
+    values: Record<string, unknown> = {},
+  ): InsertQuery<QC, AvailableScope, EmptyRow> {
     return new InsertQueryImpl(
       this.#fromSource,
       this.#namespaceId,
       this.#table,
       this.#scope,
-      rows,
+      'buildAst' in source
+        ? buildInsertSelect(
+            source,
+            values,
+            this.#namespaceId,
+            this.#table,
+            this.#fromSource.name,
+            this.ctx,
+          )
+        : source,
       this.ctx,
     );
   }

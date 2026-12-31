@@ -749,6 +749,18 @@ exports[`MySQL lowering of expressions > renders the neq operator 1`] = `
 }
 `;
 
+exports[`MySQL lowering of writes > inserts the projected columns in alias order with bound values 1`] = `
+{
+  "params": [
+    {
+      "kind": "literal",
+      "value": "USER",
+    },
+  ],
+  "sql": "INSERT INTO \`archive\` (\`contact\`, \`role\`) SELECT \`user\`.\`email\` AS \`contact\`, ?1 AS \`role\` FROM \`user\`",
+}
+`;
+
 exports[`MySQL lowering of writes > writes a multi-row insert with the bare table name, and DEFAULT where a row has no value 1`] = `
 {
   "params": [
