@@ -26,9 +26,11 @@
  *   collapse to `{}` and collide with each other.
  *
  * Throws on `function`, `symbol`, circular references, non-plain objects,
- * and objects with symbol-keyed properties (which `Object.keys` would
- * silently drop). Callers that need to canonicalize any of these must
- * convert them to a supported representation first.
+ * and any value carrying own properties the canonical form would silently
+ * drop (symbol-keyed or non-enumerable properties, extra properties on
+ * arrays, `Date`s, or typed arrays). Sparse array holes are encoded
+ * distinctly from `undefined` elements. Callers that need to canonicalize
+ * rejected values must convert them to a supported representation first.
  *
  * The output format is intentionally not JSON: the type tags and BigInt
  * suffix mean it cannot be round-tripped via `JSON.parse`. The goal is
@@ -72,6 +74,7 @@ function write(value: unknown, seen: Set<object>): string {
   // Leaf object types are handled before touching `seen`: they can never
   // contain back-references, so cycle tracking is wasted work for them.
   if (value instanceof Date) {
+    assertNoExtraOwnProperties(value, 0);
     return `Date(${value.toISOString()})`;
   }
 
@@ -79,6 +82,7 @@ function write(value: unknown, seen: Set<object>): string {
   // emits the legacy `Bytes(<hex>)` tag so a `Buffer` and a same-content
   // `Uint8Array` digest identically.
   if (value instanceof Uint8Array) {
+    assertNoExtraOwnProperties(value, value.length);
     return `Bytes(${bytesToHex(value)})`;
   }
 
@@ -89,6 +93,8 @@ function write(value: unknown, seen: Set<object>): string {
   // with a same-keyed plain object. Tagging by constructor name keeps
   // distinct view families distinct.
   if (ArrayBuffer.isView(value)) {
+    const viewLength: unknown = Reflect.get(value, 'length');
+    assertNoExtraOwnProperties(value, typeof viewLength === 'number' ? viewLength : 0);
     const tag = value.constructor.name;
     const bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
     return `${tag}(${bytesToHex(bytes)})`;
@@ -100,7 +106,15 @@ function write(value: unknown, seen: Set<object>): string {
   seen.add(obj);
   try {
     if (Array.isArray(value)) {
-      const parts = value.map((item) => write(item, seen));
+      // Capture the length up front, as `map` did: an element getter that
+      // appends must not extend its own traversal.
+      const length = value.length;
+      assertNoExtraOwnProperties(value, length);
+      const parts: string[] = [];
+      for (let i = 0; i < length; i++) {
+        // `map` skips holes, so `[,]` would canonicalize as `[]`.
+        parts.push(Object.hasOwn(value, i) ? write(value[i], seen) : '<hole>');
+      }
       return `[${parts.join(',')}]`;
     }
 
@@ -140,6 +154,13 @@ function writePlainObject(obj: Record<string, unknown>, seen: Set<object>): stri
     );
   }
 
+  // `Object.keys` also ignores non-enumerable string-keyed properties.
+  if (Object.getOwnPropertyNames(obj).length !== Object.keys(obj).length) {
+    throw new TypeError(
+      'canonicalStringify: objects with non-enumerable properties are not supported',
+    );
+  }
+
   const keys = Object.keys(obj).sort();
   const parts: string[] = [];
   for (const key of keys) {
@@ -155,4 +176,26 @@ function bytesToHex(bytes: Uint8Array): string {
     out += byte.toString(16).padStart(2, '0');
   }
   return out;
+}
+
+/**
+ * Rejects own properties beyond the first `indexCount` indices (and an
+ * array's `length`) — the canonical forms for arrays, `Date`s, and typed
+ * arrays have nowhere to put them, so they would be silently dropped and
+ * collide with a value that never carried them.
+ */
+function assertNoExtraOwnProperties(value: object, indexCount: number): void {
+  if (Object.getOwnPropertySymbols(value).length > 0) {
+    throw new TypeError(
+      'canonicalStringify: values with symbol-keyed properties are not supported',
+    );
+  }
+  for (const name of Object.getOwnPropertyNames(value)) {
+    if (name === 'length' && Array.isArray(value)) continue;
+    const index = Number(name);
+    if (Number.isInteger(index) && index >= 0 && index < indexCount && String(index) === name) {
+      continue;
+    }
+    throw new TypeError('canonicalStringify: values with extra properties are not supported');
+  }
 }

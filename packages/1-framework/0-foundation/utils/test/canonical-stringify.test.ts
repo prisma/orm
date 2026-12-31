@@ -299,5 +299,55 @@ describe('canonicalStringify', () => {
       obj['b'] = 2;
       expect(canonicalStringify(obj)).toBe('{"a":1,"b":2}');
     });
+    it('distinguishes sparse arrays from shorter and undefined-filled arrays', () => {
+      const sparse = new Array<unknown>(1);
+      const sparseMiddle: unknown[] = [1, undefined, 3];
+      delete sparseMiddle[1];
+      expect(canonicalStringify(sparse)).not.toBe(canonicalStringify([]));
+      expect(canonicalStringify(sparse)).not.toBe(canonicalStringify([undefined]));
+      expect(canonicalStringify({ a: sparse })).not.toBe(canonicalStringify({ a: [] }));
+      expect(canonicalStringify(sparseMiddle)).not.toBe(canonicalStringify([1, undefined, 3]));
+    });
+
+    it('throws on arrays with extra or symbol-keyed properties (would silently drop them)', () => {
+      const extra = [1] as number[] & { foo?: number };
+      extra.foo = 2;
+      expect(() => canonicalStringify(extra)).toThrow(/extra|symbol-keyed/i);
+      const sym = Symbol('hidden');
+      const withSym = [1] as unknown as Record<symbol, number>;
+      withSym[sym] = 2;
+      expect(() => canonicalStringify(withSym)).toThrow(/extra|symbol-keyed/i);
+      const nonEnumerable = [1];
+      Object.defineProperty(nonEnumerable, 'foo', { value: 2, enumerable: false });
+      expect(() => canonicalStringify(nonEnumerable)).toThrow(/extra|symbol-keyed/i);
+    });
+
+    it('throws on plain objects with non-enumerable properties (would silently drop them)', () => {
+      const obj: Record<string, unknown> = { a: 1 };
+      Object.defineProperty(obj, 'b', { value: 2, enumerable: false });
+      expect(() => canonicalStringify(obj)).toThrow(/non-enumerable/i);
+    });
+
+    it('does not traverse elements a getter appends during traversal', () => {
+      const arr: unknown[] = [];
+      Object.defineProperty(arr, '0', {
+        enumerable: true,
+        configurable: true,
+        get() {
+          arr.push(2);
+          return 1;
+        },
+      });
+      expect(canonicalStringify(arr)).toBe('[1]');
+    });
+
+    it('throws on leaf values with extra properties (would silently drop them)', () => {
+      const date = new Date(0) as Date & { foo?: number };
+      date.foo = 2;
+      expect(() => canonicalStringify(date)).toThrow(/extra/i);
+      const bytes = new Uint8Array([1]) as Uint8Array & { foo?: number };
+      bytes.foo = 2;
+      expect(() => canonicalStringify(bytes)).toThrow(/extra/i);
+    });
   });
 });
