@@ -251,7 +251,8 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       'the database user lacks the permission createIndex on database shop, which the built-in role readWrite includes.';
     const otherOptions =
       'MongoDB refuses that, because the index has other options than Prisma gives it, such as hidden.';
-    const ending = 'The failed apply changed nothing.';
+    const ending =
+      'It counts as there once MongoDB has finished it. The failed apply changed nothing.';
 
     it.each([conflict, otherKeys, unauthorized])(
       'skips the operation when the index is finished ($codeName)',
@@ -330,9 +331,11 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       ) => (await execute(harness, [before, createEmailIndex], checks)).assertNotOk().why;
 
       expect(await whyAfter(checked)).toContain(
-        ' such as hidden. The next run skips the ops that already ran. ',
+        ' It counts as there once MongoDB has finished it. The next run skips the ops that already ran. ',
       );
-      expect(await whyAfter(unchecked)).toContain(` such as hidden. ${repeats} `);
+      expect(await whyAfter(unchecked)).toContain(
+        ` It counts as there once MongoDB has finished it. ${repeats} `,
+      );
     });
   });
 
@@ -576,7 +579,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
     expect(rest).toEqual({ reads: 4, ddl: ['ddl:dropCollection:old'], signed: 1 });
   });
 
-  it('stops the run when MongoDB removes it, and the error says what runs again', async () => {
+  it('stops the run when MongoDB removes it, and the error says so and what runs again', async () => {
     const { result, signed } = await run([building, building, without]);
 
     const failure = result.assertNotOk();
@@ -584,7 +587,16 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
       code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
       signed: 0,
     });
-    expect(failure.why).toContain(repeats);
+    expect(failure.why).toContain(
+      `missing: users/index:email_1. MongoDB was still creating index email_1 on collection users when this run waited for it, and has removed it, for example because two documents hold the same value. ${repeats}`,
+    );
+  });
+
+  it('does not say that MongoDB removed an index that was missing from the start', async () => {
+    const { result, reads } = await run([without]);
+
+    expect(reads).toBe(1);
+    expect(result.assertNotOk().why).not.toContain('has removed it');
   });
 
   it('is not waited for under another name, which the wait would not correct', async () => {

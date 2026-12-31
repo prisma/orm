@@ -1659,7 +1659,7 @@ function unfinishedIndexFailure(
       ...ifDefined(
         'why',
         withFacts(
-          `MongoDB removes it if a document does not fit, for example if two hold the same value of a unique index. Prisma waits for that by sending createIndexes again, but ${refused}.`,
+          `MongoDB removes it if a document does not fit, for example if two hold the same value of a unique index. Prisma waits for that by sending createIndexes again, but ${refused}. It counts as there once MongoDB has finished it.`,
           nextRunText(before),
         ),
       ),
@@ -2746,20 +2746,30 @@ export class MongoMigrationRunner {
     options: MongoMigrationRunnerExecuteOptions,
     ran: Ran,
   ): Promise<MongoMigrationRunnerResult | undefined> {
-    let waited = false;
+    const waitedFor = new Set<string>();
     for (let pause = 250; ; pause = Math.min(pause * 2, 10_000)) {
       const { ok, summary, schema } = await this.compareSchema(options);
       if (ok) return undefined;
       const { issues } = schema;
       if (issues.length > 0 && issues.every((issue) => unfinishedIndexOf(issue) !== undefined)) {
-        waited = true;
+        for (const { path } of issues) waitedFor.add(path.join('/'));
         await new Promise((resolve) => setTimeout(resolve, pause));
         continue;
       }
       const why = schemaCheckWhy(issues);
-      const warns = waited || issues.some((issue) => unfinishedIndexOf(issue) !== undefined);
+      const warns =
+        waitedFor.size > 0 || issues.some((issue) => unfinishedIndexOf(issue) !== undefined);
+      const removed = issues.flatMap(({ path, expected, actual }) =>
+        expected instanceof MongoSchemaIndex &&
+        actual === undefined &&
+        waitedFor.has(path.join('/'))
+          ? [
+              `MongoDB was still creating index ${expected.name} on collection ${path[0]} when this run waited for it, and has removed it, for example because two documents hold the same value.`,
+            ]
+          : [],
+      );
       return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', summary, {
-        ...ifDefined('why', warns ? withFacts(why, nextRunText(ran)) : why),
+        ...ifDefined('why', warns ? withFacts(why, ...removed, nextRunText(ran)) : why),
         meta: { schemaIssues: issues },
       });
     }

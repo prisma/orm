@@ -309,6 +309,36 @@ describe.each([
       });
     });
 
+    it('is not waited for when MongoDB holds it as hidden, and the next run signs once it is finished', async () => {
+      const posts = db.collection('posts');
+      await posts.insertMany([{ slug: 'a' }, { slug: 'b' }]);
+      await holdBuilds('alwaysOn');
+      const built = posts.createIndex({ slug: 1 }, { ...newIndex, hidden: true });
+      await until(async () => (await indexNames()).includes(newIndex.name));
+      const runIt = () =>
+        run([createIndex('posts', slug, newIndex)], contractWith([newContractIndex]));
+
+      const refused = await runIt();
+      const signedBefore = await signed();
+      await holdBuilds('off');
+      await built;
+      const next = await runIt();
+
+      expect({
+        refused: refused.assertNotOk().why,
+        signedBefore,
+        next: next.assertOk().operationsExecuted,
+        signed: await signed(),
+      }).toEqual({
+        refused: expect.stringContaining(
+          'such as hidden. It counts as there once MongoDB has finished it.',
+        ),
+        signedBefore: false,
+        next: 0,
+        signed: true,
+      });
+    });
+
     it('is marked in the introspected schema', async () => {
       await leaveBuildRunning(['a', 'b']);
 
