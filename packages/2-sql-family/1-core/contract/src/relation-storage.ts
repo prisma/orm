@@ -1,4 +1,4 @@
-import type { Contract, ContractToOneRelation } from '@internal/contract/types';
+import type { Contract, ContractModel, ContractToOneRelation } from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
 import type { SqlModelStorage, SqlStorage, StorageTable } from './types';
 
@@ -17,9 +17,30 @@ function sameColumns(left: readonly string[], right: readonly string[]): boolean
   return left.length === right.length && left.every((column, index) => column === right[index]);
 }
 
+function sharesBaseTable(
+  contract: Contract<SqlStorage>,
+  model: ContractModel,
+  storage: SqlModelStorage,
+): boolean {
+  if (model.base === undefined) return false;
+  const baseModel = contract.domain.namespaces[model.base.namespace]?.models[model.base.model];
+  if (baseModel === undefined) return false;
+  const baseStorage = baseModel.storage;
+  return (
+    typeof baseStorage === 'object' &&
+    baseStorage !== null &&
+    'namespaceId' in baseStorage &&
+    'table' in baseStorage &&
+    baseStorage['namespaceId'] === storage.namespaceId &&
+    baseStorage['table'] === storage.table
+  );
+}
+
 /**
  * The storage facts behind a same-space to-one relation's nullability: which side owns the
- * foreign key, and whether each local column is nullable.
+ * foreign key, and whether each local column is nullable. On an STI variant sharing its base's
+ * table, variant-owned columns are materialized as nullable in storage to accommodate other
+ * variants, so passing `model` lets their declared domain nullability govern instead.
  *
  * Ownership is matched on the full foreign-key coordinate — source columns, target table,
  * and target columns — never on source columns alone. Matching columns alone misattributes
@@ -32,15 +53,25 @@ export function resolveSqlToOneRelationStorage(
   contract: Contract<SqlStorage>,
   modelStorage: SqlModelStorage,
   relation: ContractToOneRelation,
+  model?: ContractModel,
 ): SqlToOneRelationStorage {
   const table = blindCast<
     StorageTable | undefined,
     'storage table entries are validated against the storage table schema before this runs'
   >(contract.storage.namespaces[modelStorage.namespaceId]?.entries.table?.[modelStorage.table]);
+  const isSharedTableVariant =
+    model !== undefined && sharesBaseTable(contract, model, modelStorage);
   const columns = relation.on.localFields.map((fieldName) => {
     const columnName = modelStorage.fields[fieldName]?.column;
     const column = columnName === undefined ? undefined : table?.columns[columnName];
-    return { name: columnName ?? fieldName, nullable: column?.nullable ?? true };
+    const storageNullable = column?.nullable ?? true;
+    const ownField =
+      isSharedTableVariant && Object.hasOwn(model.fields, fieldName)
+        ? model.fields[fieldName]
+        : undefined;
+    const nullable =
+      ownField !== undefined ? storageNullable && ownField.nullable : storageNullable;
+    return { name: columnName ?? fieldName, nullable };
   });
   const columnNames = columns.map((column) => column.name);
   const targetStorage = blindCast<
