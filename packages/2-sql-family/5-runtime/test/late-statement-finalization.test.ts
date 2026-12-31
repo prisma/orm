@@ -131,21 +131,68 @@ describe('a late statement that is sent in a transaction which was opened by han
     expect(finalized(events)).toBe('transaction:unknown, statement:unknown');
   });
 
-  it('is finalized by itself when it is sent after the COMMIT', async () => {
+  it('is finalized unknown when it is sent while a COMMIT is under way that fails', async () => {
     const heldCommit = deferred();
     const { connection, entered, resume, events } = await hold({
+      commit: new Error('busy'),
       commitHeldUntil: heldCommit.promise,
+    });
+    const written = connection.execute(plan);
+    await entered;
+    const transaction = await connection.transaction();
+    const committed = expect(transaction.commit()).rejects.toThrow('busy');
+    resume();
+    await new Promise((resolve) => setImmediate(resolve));
+    heldCommit.resolve();
+    await Promise.all([committed, written]);
+    expect(finalized(events).split(', ').sort()).toEqual([
+      'statement:unknown',
+      'transaction:unknown',
+    ]);
+  });
+
+  it('is finalized unknown when it is sent while a RELEASE is under way that fails', async () => {
+    const heldRelease = deferred();
+    const { connection, entered, resume, events } = await hold({
+      releaseSavepoint: new Error('busy'),
+      savepointEndHeldUntil: heldRelease.promise,
+    });
+    const transaction = await connection.transaction();
+    const written = transaction.execute(plan);
+    await entered;
+    const savepoint = await transaction.transaction();
+    const released = expect(savepoint.commit()).rejects.toThrow('busy');
+    resume();
+    await new Promise((resolve) => setImmediate(resolve));
+    heldRelease.resolve();
+    await Promise.all([released, written]);
+    await savepoint.rollback();
+    await transaction.commit();
+    expect(finalized(events)).toBe(
+      'statement:unknown, transaction:rolled-back, transaction:committed',
+    );
+  });
+
+  it('is finalized by itself when it is sent after a COMMIT that succeeds', async () => {
+    const heldCommit = deferred();
+    const { driver, connection, entered, resume, events } = await hold({
+      commitHeldUntil: heldCommit.promise,
+    });
+    // As a database does, the stub answers the statement after the COMMIT.
+    vi.mocked((await driver.acquireConnection()).execute).mockImplementation(async () => {
+      await heldCommit.promise;
+      await new Promise((resolve) => setImmediate(resolve));
+      return { affectedRows: 1 };
     });
     const written = connection.execute(plan);
     await entered;
     const transaction = await connection.transaction();
     const committed = transaction.commit();
     resume();
-    await written;
-    expect(finalized(events)).toBe('statement:committed');
+    await new Promise((resolve) => setImmediate(resolve));
     heldCommit.resolve();
-    await committed;
-    expect(finalized(events)).toBe('statement:committed, transaction:committed');
+    await Promise.all([committed, written]);
+    expect(finalized(events)).toBe('transaction:committed, statement:committed');
   });
 
   it('is finalized with the savepoint while its rows are still being read', async () => {

@@ -37,7 +37,7 @@ import {
 import type { PreparedExecutionImpl, PreparedStatementImpl } from './prepared/prepared-statement';
 import type { PreparedExecution, PreparedStatement } from './prepared/types';
 import type { ActivityRoute, RuntimeTransaction, RuntimeTransactionOptions } from './sql-runtime';
-import type { RunningTransaction } from './statement-parent';
+import type { EndOnDatabase, PlaceOnDatabase } from './statement-parent';
 import { type StackEntry, TransactionStack } from './transaction-stack';
 import {
   type SettledTransactionTarget,
@@ -56,8 +56,7 @@ export interface OpenTransaction {
   readonly connectionGivenUp: () => void;
   /** Records a statement that a caller has started on this transaction or savepoint. A savepoint that opens in it later waits until the database has answered the statement, unless a middleware hook or codec is still delaying it: see {@link UnansweredStatements.prepareForTransaction}. */
   readonly beginStatement: () => TrackedStatement;
-  /** The innermost transaction in which the database runs what the driver gets now. */
-  readonly innermostRunning: () => RunningTransaction | undefined;
+  readonly placeOnDatabase: () => PlaceOnDatabase;
   readonly transactionBeneath: (parent: ActivityParent) => Promise<RuntimeTransaction>;
 }
 
@@ -174,7 +173,7 @@ abstract class TransactionBase
       assertOpen: () => this.assertOpen(),
       connectionGivenUp: () => stack.interrupt(),
       beginStatement: () => this.unanswered.begin(),
-      innermostRunning: () => stack.innermostRunning,
+      placeOnDatabase: () => stack.placeOnDatabase,
       transactionBeneath: (parent) => this.transactionBeneath(parent, { endedByCallback: true }),
     };
     this.route = runtime.route(driverTx, this.openTransaction);
@@ -262,6 +261,7 @@ abstract class TransactionBase
       commitEnding: undefined,
       state: 'open',
       running: false,
+      ending: undefined,
       startFailed: false,
     };
     this.stack.push(entry);
@@ -305,12 +305,19 @@ abstract class TransactionBase
 
   /** Sends the `COMMIT`, `RELEASE` or `ROLLBACK`. What the driver gets after it runs outside this transaction, unless it fails. */
   protected async endOnDatabase(send: () => Promise<void>): Promise<void> {
-    this.entry.running = false;
+    const { entry } = this;
+    entry.running = false;
+    const ending: { outcome: EndOnDatabase['outcome'] } = { outcome: 'pending' };
+    entry.ending = ending;
     try {
       await this.runtime.trackInFlight(send);
+      ending.outcome = 'succeeded';
     } catch (error) {
-      this.entry.running = true;
+      ending.outcome = 'failed';
+      entry.running = true;
       throw error;
+    } finally {
+      entry.ending = undefined;
     }
   }
 
@@ -355,6 +362,7 @@ export class OuterTransaction extends TransactionBase {
       commitEnding: undefined,
       state: 'open',
       running: true,
+      ending: undefined,
       startFailed: false,
     };
     super(runtime, driverTx, activity, new TransactionStack(), entry);

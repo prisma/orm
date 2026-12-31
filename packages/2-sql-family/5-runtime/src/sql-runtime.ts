@@ -139,7 +139,7 @@ import {
 import type { ExecutionContext } from './sql-context';
 import { SqlFamilyAdapter } from './sql-family-adapter';
 import { warnOfCapabilitiesNotProvided } from './stack-capabilities';
-import { type RunningTransaction, StatementParent } from './statement-parent';
+import { type PlaceOnDatabase, StatementParent } from './statement-parent';
 import { validateTransactionTimeout } from './transaction-deadline';
 import {
   createTransactionStart,
@@ -408,8 +408,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   readonly #startingTransactions = new WeakMap<SqlConnection, InterruptionSignal>();
   // The statements sent on each held connection outside a transaction that the database has not answered. A transaction that begins there waits for those sent before it, as {@link UnansweredStatements.prepareForTransaction} says.
   readonly #unansweredOnConnection = new WeakMap<SqlQueryable, UnansweredStatements>();
-  // For each held connection with a transaction, the innermost transaction in which the database runs what the driver gets now.
-  readonly #runningOn = new WeakMap<SqlQueryable, () => RunningTransaction | undefined>();
+  // For each held connection with a transaction, where the database runs what the driver gets now.
+  readonly #placeOnDatabase = new WeakMap<SqlQueryable, () => PlaceOnDatabase>();
   readonly #transactionRuntime: TransactionRuntime = {
     route: (driverTx, transaction) =>
       this.queryableRoute(
@@ -1217,7 +1217,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     const statement = operation?.statement;
     const sendNow = () => {
       transaction?.assertOpen();
-      operation?.parent?.sentIn(this.#runningIn(queryable));
+      operation?.parent?.sentIn(this.#placeOf(queryable));
       return send();
     };
     if (statement === undefined) return sendNow;
@@ -1237,10 +1237,10 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     return operation.parent;
   }
 
-  #runningIn(queryable: SqlQueryable): RunningTransaction | undefined {
+  #placeOf(queryable: SqlQueryable): PlaceOnDatabase {
     return queryable instanceof TransactionQueryable
-      ? queryable.transaction.innermostRunning()
-      : this.#runningOn.get(queryable)?.();
+      ? queryable.transaction.placeOnDatabase()
+      : (this.#placeOnDatabase.get(queryable)?.() ?? { running: undefined, ending: undefined });
   }
 
   private createQueryContexts(options: RuntimeExecuteOptions | undefined): {
@@ -1726,10 +1726,10 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     const ended = new Promise<void>((resolve) => {
       resolveEnded = resolve;
     });
-    let running: (() => RunningTransaction | undefined) | undefined;
+    let place: (() => PlaceOnDatabase) | undefined;
     const recordEnd = () => {
-      if (running !== undefined && this.#runningOn.get(connection) === running)
-        this.#runningOn.delete(connection);
+      if (place !== undefined && this.#placeOnDatabase.get(connection) === place)
+        this.#placeOnDatabase.delete(connection);
       resolveEnded();
     };
     const endTransactionWork = () => {
@@ -1764,8 +1764,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
           unanswered.prepareForTransaction(endedByCallback ? ended : undefined, earlier),
         );
       if (interruption.interrupted) throw releasedInTransactionError();
-      running = () => start;
-      this.#runningOn.set(connection, running);
+      place = () => ({ running: start, ending: undefined });
+      this.#placeOnDatabase.set(connection, place);
       try {
         driverTx = await connection.beginTransaction(
           options === undefined ? undefined : driverOptions,
@@ -1792,8 +1792,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       timeout,
     );
     this.#startingTransactions.delete(connection);
-    running = transaction.openTransaction.innermostRunning;
-    this.#runningOn.set(connection, running);
+    place = transaction.openTransaction.placeOnDatabase;
+    this.#placeOnDatabase.set(connection, place);
     return transaction;
   }
 

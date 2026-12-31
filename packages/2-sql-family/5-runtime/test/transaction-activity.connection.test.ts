@@ -104,7 +104,7 @@ describe('a statement sent while commit or rollback is pending', () => {
   }
 
   it.each(pendingEnds)(
-    'is finalized committed right after it ends when sent on the connection while $end is pending, and the earlier statement gets $outcome',
+    'is finalized unknown right after it ends when sent on the connection while $end is still pending, and the earlier statement gets $outcome',
     async ({ end, outcome }) => {
       const { endHeld, setup } = holdEnd(end);
       const connection = await setup.runtime.connection();
@@ -125,7 +125,7 @@ describe('a statement sent while commit or rollback is pending', () => {
       expect(afterHooks.map((event) => [event.name, event.sql])).toEqual([
         ['ended:statement:succeeded', 'update t set x = 1'],
         ['ended:statement:succeeded', 'update t set x = 2'],
-        ['finalized:statement:committed', 'update t set x = 2'],
+        ['finalized:statement:unknown', 'update t set x = 2'],
         [end, undefined],
         ['ended:transaction:succeeded', undefined],
         [`finalized:statement:${outcome}`, 'update t set x = 1'],

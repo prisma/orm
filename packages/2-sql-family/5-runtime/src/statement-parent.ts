@@ -18,6 +18,19 @@ export interface RunningTransaction {
   readonly startFailed: boolean;
 }
 
+/** The `COMMIT`, `RELEASE` or `ROLLBACK` of a transaction, from the moment when the driver gets it. */
+export interface EndOnDatabase {
+  readonly outcome: 'pending' | 'succeeded' | 'failed';
+}
+
+/** Where the database runs what the driver gets now. */
+export interface PlaceOnDatabase {
+  /** The innermost transaction that runs, apart from one whose end the driver has already got. */
+  readonly running: RunningTransaction | undefined;
+  /** Set while the driver has got the end of a transaction and hasn't answered it. If the end fails, that transaction still runs. */
+  readonly ending: EndOnDatabase | undefined;
+}
+
 /**
  * The parent of one statement on a held connection or a transaction. It passes everything on to the activity beneath which the statement started, if there is one.
  *
@@ -34,6 +47,7 @@ export class StatementParent implements ActivityParent {
   #child: ActivityChild | undefined;
   #sentIn: RunningTransaction | undefined;
   #slotInLater: ActivityChildSlot | undefined;
+  #sentDuringEnd: EndOnDatabase | undefined;
   #finalizedWith: ActivityFinalizedResult | undefined;
 
   constructor(
@@ -68,6 +82,12 @@ export class StatementParent implements ActivityParent {
         (this.#ranInLater ? (this.#slotInLater ?? slot) : slot)?.statementFailed(),
       transactionAcceptsChildren: () => slot?.transactionAcceptsChildren() ?? true,
       ended: async (own) => {
+        // Databases answer in order, so the end has its outcome by now. If not, don't wait for it.
+        if (this.#sentDuringEnd !== undefined && this.#sentDuringEnd.outcome !== 'succeeded') {
+          await child.finalize({ outcome: 'unknown' });
+          await slot?.ended({ outcome: 'unknown' });
+          return;
+        }
         await this.#slotInLater?.ended(own);
         if (!this.#ranInLater) {
           await (slot === undefined ? child.finalize(own) : slot.ended(own));
@@ -80,8 +100,9 @@ export class StatementParent implements ActivityParent {
     };
   }
 
-  /** Call this directly before the driver gets the statement, and only if it does. `running` is the innermost transaction in which the database runs what the driver gets now. */
-  sentIn(running: RunningTransaction | undefined): void {
+  /** Call this directly before the driver gets the statement, and only if it does. */
+  sentIn({ running, ending }: PlaceOnDatabase): void {
+    this.#sentDuringEnd = ending;
     const later = running?.activity;
     if (later === undefined || later === this.#transactionAtStart) return;
     this.#sentIn = running;

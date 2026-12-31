@@ -97,8 +97,8 @@ describe('a nested transaction that a middleware hook opens and that rolls back,
         });
       };
       const add = (job: () => Promise<unknown>) =>
-        new Promise<void>((resolve) => {
-          jobs.push(() => job().then(() => resolve()));
+        new Promise<void>((resolve, reject) => {
+          jobs.push(() => job().then(() => resolve(), reject));
           next();
         });
       const db = clientWith(

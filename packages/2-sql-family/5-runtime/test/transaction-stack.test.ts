@@ -7,6 +7,7 @@ const entry = (name: string | undefined): StackEntry => ({
   commitEnding: undefined,
   state: 'open',
   running: true,
+  ending: undefined,
   startFailed: false,
 });
 
