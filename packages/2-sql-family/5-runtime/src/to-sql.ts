@@ -27,7 +27,10 @@ export function createToSql<TTargetId extends string>(
   return (plan) => {
     validateSqlPlan(plan, contract);
     adapter ??= stack.adapter.create(stack);
-    const { sql, params } = lowerSqlPlan(adapter, contract, plan);
+    const { sql, params } = lowerSqlPlan(adapter, contract, {
+      ...plan,
+      ast: plan.fasterAst?.(plan.ast) ?? plan.ast,
+    });
     return { sql, params };
   };
 }

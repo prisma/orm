@@ -6,7 +6,7 @@ import type { AliasedTable } from '../table-scope';
 
 export function pinsUniqueKey(
   contract: Contract<SqlStorage>,
-  table: AliasedTable,
+  table: Pick<AliasedTable, 'alias' | 'storage'>,
   where: AnyExpression | undefined,
 ): boolean {
   const pinned = new Set(conjunctsOf(where).flatMap((expr) => pinnedColumns(table.alias, expr)));
@@ -16,7 +16,7 @@ export function pinsUniqueKey(
   );
 }
 
-function conjunctsOf(where: AnyExpression | undefined): readonly AnyExpression[] {
+export function conjunctsOf(where: AnyExpression | undefined): readonly AnyExpression[] {
   if (where === undefined) {
     return [];
   }

@@ -29,6 +29,7 @@ export function createMysqlRuntimeTargetDescriptor<TargetId extends string>(
   const { descriptorMeta } = options;
   return {
     ...descriptorMeta,
+    foreignKeysAreIndexed: true,
     codecs: () => [],
     queryOperations: () => mysqlQueryOperations(),
     create(): MysqlRuntimeTargetInstance<TargetId> {

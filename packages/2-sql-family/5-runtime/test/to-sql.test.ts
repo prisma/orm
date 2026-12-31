@@ -56,6 +56,14 @@ describe('createToSql', () => {
     expect(rendered.sql).toContain('"users"');
   });
 
+  it('renders the faster tree of a plan that has one', () => {
+    const { toSql } = setup();
+    const plan = planWhere(ParamRef.of(7, { codec: { codecId: 'pg/int4@1' } }));
+    const faster = planWhere(ParamRef.of(8, { codec: { codecId: 'pg/int4@1' } }));
+
+    expect(toSql({ ...plan, fasterAst: () => faster.ast })).toEqual(toSql(faster));
+  });
+
   it('creates the adapter on the first call, once', () => {
     const { create, toSql } = setup();
     expect(create).not.toHaveBeenCalled();

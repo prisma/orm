@@ -126,6 +126,15 @@ The statement interceptors receive the plan at their stage: `beforeEncode(draft,
 
 `onQuery` and `onExecute` run for statements, named after the runtime method that sent them. `onActivity` runs for activities a client started; its result type belongs to the client, so the framework types it `unknown` and the client checks what it receives. A handler checks `activity.kind` to decide whether it handles the activity; the check does not type the result. Middleware run in registration order and the first handler that returns a result wins. A transaction has no handler: it has no result to supply, and its statements are run by its actor, not the runtime.
 
+#### The tree that is sent
+
+A lane may give a SQL plan a second form of its query tree, one that asks for the same result and that the database runs faster. The ORM does so for some orders by a relation's count ([ADR 255](ADR%20255%20-%20Relation%20ordering%20lowers%20to%20correlated%20subqueries.md)). Middleware never has to know the second form:
+
+- `beforeCompile` always gets the lane's own tree. The runtime makes the second form after the last `beforeCompile`, from the tree that this returned. So a condition that a middleware adds for a tenant or for deleted rows also holds in the second form.
+- `beforeEncode`, `intercept.onQuery` and `onRow` get the plan that is sent, and could look for a table or a condition in it. If any middleware of the runtime has one of these hooks, the runtime sends the tree that `beforeCompile` returned, and makes no second form. The cache middleware has such a hook, so the faster form isn't sent in an application that uses it.
+
+A middleware without these hooks can therefore find in the database's log a statement that differs from the tree it returned. The result is the same, except for what the query itself leaves open, such as the order of two rows with the same count.
+
 ### Starting activities
 
 `query()` and `execute()` start a statement activity for the call's duration. `transaction()` starts a transaction activity that `commit()` and `rollback()` end. A statement sent on a transaction's connection while the transaction is open is a child of that transaction, because the database runs it inside the transaction's session.

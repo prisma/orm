@@ -95,4 +95,8 @@ export interface ExecutionContext<TContract extends Contract<SqlStorage> = Contr
    * The collection methods the target and extensions contribute. The ORM client offers them under `using` on every collection.
    */
   readonly collectionMethods?: ReadonlyArray<CollectionMethodContribution>;
+  /**
+   * Whether the database itself makes an index for each foreign key that has none, as InnoDB does. The contract doesn't list such an index.
+   */
+  readonly foreignKeysAreIndexed?: boolean;
 }

@@ -19,6 +19,10 @@ import type { AnyQueryAst } from './ast/types';
 export interface SqlQueryPlan<Row = unknown> extends QueryPlan<Row> {
   readonly ast: AnyQueryAst;
   readonly params: readonly unknown[];
+  /**
+   * Turns the query tree, as it is after every `beforeCompile`, into one that asks for the same result and that the database runs faster. It returns the tree it was given where it knows of none.
+   */
+  readonly fasterAst?: (ast: AnyQueryAst) => AnyQueryAst;
 }
 
 export interface Preparable<DbRow, Result> {

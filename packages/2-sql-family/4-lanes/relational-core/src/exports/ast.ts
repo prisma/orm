@@ -133,6 +133,7 @@ export {
   ListExpression,
   LiteralExpr,
   LockingClause,
+  type NamedQuery,
   NotExpr,
   NullCheckExpr,
   OperationExpr,

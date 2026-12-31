@@ -284,7 +284,12 @@ function renderSelect(ast: SelectAst, contract: PostgresContract, pim: ParamInde
     .map((clause) => renderLockingClause(clause, pim.contract.requiredCapabilities))
     .join(' ');
 
+  const withClause = ast.with
+    ? `WITH ${ast.with.map(({ name, query }) => `${quoteIdentifier(name)} AS MATERIALIZED (${renderSelect(query, contract, pim)})`).join(', ')}`
+    : '';
+
   const clauses = [
+    withClause,
     selectClause,
     fromClause,
     joinsClause,
