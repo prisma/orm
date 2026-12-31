@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 21:00 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 21:03 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 4 pull requests to approve, and 4 other things.
 
@@ -105,7 +105,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Built. All its reviewers read it now, and their findings go into one push. It follows [#31784](https://github.com/prisma/orm/pull/31784). About 170 files count, so an owner has to ask Steward for its evaluation |
 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` on MongoDB leaves alone collections, indexes and validators that no contract declares, as on the other databases. Until now it refused to run | On hold: you first decide what `db init` is for, and whether every database should refuse it once the database is signed. That is being researched |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says correctly what it takes away, also the tables of an extension that the project has removed | Built and approved by its engineer. Follows [#31700](https://github.com/prisma/orm/pull/31700) |
-| [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | One more push: a planned migration could empty a field that the new contract still lists. Then an owner has to ask Steward, because it has more than 100 files, and then you |
+| [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Finished and marked ready. A last reading of its final commit is running; then an owner has to ask Steward, because it has more than 100 files |
 | [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | Rests until [#31655](https://github.com/prisma/orm/pull/31655), [#31648](https://github.com/prisma/orm/pull/31648), [#31647](https://github.com/prisma/orm/pull/31647), [#31620](https://github.com/prisma/orm/pull/31620) and [#31784](https://github.com/prisma/orm/pull/31784) have merged. Few users can meet its largest part, so it is cut down before it goes on |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | On hold with [#31695](https://github.com/prisma/orm/pull/31695), until you have decided what `db init` is for |
 
