@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A raw SQL statement that contains another query must declare its own result."
+x-follows-from: [POS-17009, POS-23014]
 ---
 
 # Scope

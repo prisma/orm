@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An extension may add an aggregate, and the query builder and the ORM client must then both have it."
+x-follows-from: [POS-47442]
 ---
 
 # Scope

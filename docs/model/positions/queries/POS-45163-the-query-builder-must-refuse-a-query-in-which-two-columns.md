@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The query builder must refuse a query in which two columns of the result would get the same name."
+x-serves: [PRI-318604]
 ---
 
 # Scope

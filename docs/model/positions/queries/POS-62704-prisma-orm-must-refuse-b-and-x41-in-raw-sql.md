@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Prisma ORM must refuse `\\b` and `\\x41` in raw SQL."
+x-serves: [PRI-318604]
 ---
 
 # Scope
