@@ -1,20 +1,19 @@
 ---
-description: Keep a replaced GA API working; change internal code and anything below GA outright
+description: Keep working what GA users rely on; change the rest outright
 globs: ["packages/**"]
 alwaysApply: false
 ---
 
-# Backward compatibility: only for what is GA
+# Backward compatibility: only for GA
 
-Users rely on what is Generally Available (GA): [What stays compatible](../../docs/oss/versioning.md#what-stays-compatible) promises that no 8.x release breaks it. Nobody outside this repository relies on internal code, and what is below GA may change in any release. [`levels.ts`](../../packages/0-shared/publish-surface/src/levels.ts) says which packages are GA; a name that starts with `ea_`, `preview_` or `rc_` is below GA in any package. The names in [`kept-level-names.json`](../../packages/9-public/kept-level-names.json) are the exception: treat them as GA.
+Users rely on what is Generally Available (GA): no 8.x release may break it. Read first [what has to keep working](../../docs/oss/versioning.md#what-has-to-keep-working): code that wraps or mocks it counts, too. Nobody outside this repository relies on internal code, and what is below GA may change in any release. [`levels.ts`](../../packages/0-shared/publish-surface/src/levels.ts) says which packages are GA; a name that starts with `ea_`, `preview_` or `rc_` is below GA in any package. The names in [`kept-level-names.json`](../../packages/9-public/kept-level-names.json) are the exception: treat them as GA.
 
 **Something GA** (an exported name, a command or flag, an error code, a config key, a contract form, a stored file or table):
 
 - Add the new form beside the old one, mark the old one deprecated, and keep a test of it. It goes in the next major version.
-- Move our own code, examples and docs to the new form.
-- The promise covers more than names: code that wraps, mocks or extends what we publish counts too. What our documentation rules out doesn't, so don't preserve it. [What has to keep working](../../docs/oss/versioning.md#what-has-to-keep-working) says how to tell.
+- Move our code, examples and docs to the new form.
 
 **Internal code and anything below GA:**
 
-- Change it, update every reference, and delete the old code, its tests and its fixtures. Add no alias, shim or deprecation warning.
+- Change it, update every reference, and delete the old code, tests and fixtures. Add no alias, shim or deprecation warning.
 - Describe the current design in code and docs, not how it changed. What users of a package below GA must do goes in an [upgrade instruction](../../upgrade-instructions/README.md).

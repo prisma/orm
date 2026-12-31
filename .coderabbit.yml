@@ -57,7 +57,7 @@ reviews:
         criteria in packages/9-public/AGENTS.md: is each addition meant to be supported until the next major,
         at the right maturity (a name starting with ea_, preview_ or rc_, capitalised on a type or class as in
         Ea_Search, may still change); is a new member on an interface that users implement optional; is each removal
-        or change either to a name that carries a level, or recorded as a deliberate break with a reason. Lines that changed only
+        or change either to a name that carries a level, or recorded as a break with a reason that names what permits it. Lines that changed only
         because a non-exported type was renumbered (such as Options_2) or an outside type gained its package
         prefix are not API changes; say so. Check that the pull request description's "API changes" section
         names each changed export with a reason that matches the change.

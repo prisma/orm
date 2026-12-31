@@ -27,12 +27,12 @@ export const KINDS = [
   {
     label: 'Bug fix',
     detail:
-      'the old behaviour was a mistake, against what the reference documentation describes or what was plainly intended.',
+      'the old behaviour was a mistake, against what the reference documentation describes or what was plainly intended. If the fix also breaks a use that has to keep working (docs/oss/versioning.md), tick Breaking change too.',
   },
   {
     label: 'Change to undocumented detail',
     detail:
-      'changes detail the reference documentation does not describe, such as the SQL Prisma sends, the order of rows without `orderBy`, human-readable output, or timing. If it breaks a use that has to keep working (docs/oss/versioning.md), it is a Breaking change instead. Or improves what an error or warning says, what it suggests next or how Prisma handles the failure, even where the reference documentation describes it; if the old one was a mistake, tick Bug fix instead.',
+      'changes detail the reference documentation does not describe, such as the SQL Prisma sends, the order of rows without `orderBy`, human-readable output, or timing. Or improves what an error or warning says, what it suggests next or how Prisma handles the failure, even where the reference documentation describes it; if the old one was a mistake, tick Bug fix instead. If a use that has to keep working (docs/oss/versioning.md) breaks, tick Breaking change instead.',
   },
   {
     label: 'Security fix',

@@ -1171,12 +1171,12 @@ Per-repo stop conditions beyond the canonical ones:
 
 ### F73. A break is reviewed for its description, and not for whether it is permitted
 
-**Symptom.** A minor version makes users of something Generally Available change code that they could rely on, and an upgrade instruction tells them how. Or, after that has been noticed, an agent sets out to preserve everything that ever worked, also what the documentation rules out.
+**Symptom.** A minor version makes users of something Generally Available change code that they could rely on. Or an agent sets out to preserve everything that ever worked, also what the documentation rules out.
 
-**Root cause.** The authors declared a "change to undocumented detail" or a bug fix, and the reviewers then checked only whether the break was described well. The opposite mistake comes from asking only "did it work in the last release?", and not what users were promised.
+**Root cause.** Author and reviewers ask whether the break is described well, or only whether something worked in the last release. Nobody asks what users were promised.
 
-**Detection signal.** An upgrade instruction for something Generally Available that names no exception. "Rare", "not documented" or "comes with the fix" as a reason for a break. A test that pins behaviour which the documentation rules out.
+**Detection signal.** An upgrade instruction for something Generally Available that names no exception. "Rare", "not documented" or "comes with the fix" as a reason for a break.
 
-**Mitigation.** Author and reviewer go through [What has to keep working](../../docs/oss/versioning.md#what-has-to-keep-working) for each use that the change breaks or preserves.
+**Mitigation.** [What has to keep working](../../docs/oss/versioning.md#what-has-to-keep-working), for each use that the change breaks or takes trouble to preserve.
 
-**Reference incident.** 2026-12: prisma/orm#31682, #31691, #31701, #31720 and #31725 were merged with instructions to change code that works on 8.0.1, such as mocks of `count()` and wrappers of `pg`. It was noticed before a stable release. While that was being repaired, work began to keep `commit()` waiting for loops that nobody awaits, and was stopped.
+**Reference incident.** 2026-12: prisma/orm#31682, #31691, #31701, #31720 and #31725 were merged with instructions to change code that works on 8.0.1. It was noticed before a stable release. During the repair, work began to keep `commit()` waiting for loops that nobody awaits, and was stopped.
