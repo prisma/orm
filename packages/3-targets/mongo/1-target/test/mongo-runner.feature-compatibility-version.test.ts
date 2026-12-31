@@ -1,0 +1,174 @@
+import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import { RawDeleteManyCommand } from '@internal/mongo-query-ast/execution';
+import { MongoServerError } from 'mongodb';
+import { describe, expect, it } from 'vitest';
+import {
+  createIndex,
+  dataTransform,
+  rawAggregate,
+  rawUpdateMany,
+} from '../src/core/migrations/migration-factories';
+import {
+  executeFromMigrationDirectory,
+  failureFields,
+  makeHarness,
+  PLAN_META,
+} from './mongo-runner-harness';
+
+/** An operation of its own kind, and the error MongoDB 7.0.50 gives it while the feature compatibility version is 6.0. */
+interface Refusal {
+  readonly use: string;
+  readonly operation: AnyMongoMigrationOperation;
+  readonly code: number;
+  readonly codeName?: string;
+  readonly errmsg: string;
+}
+
+const WHY =
+  "This server's feature compatibility version is below 7.0, and MongoDB refuses this there. A server that was upgraded from MongoDB 6.0 keeps 6.0 until an administrator completes the upgrade by raising it.";
+
+const copy = dataTransform('copy events', {
+  run: () => rawAggregate('events', [{ $match: {} }, { $out: 'measurements' }]),
+});
+const removal = dataTransform('delete old measurements', {
+  run: () => ({
+    collection: 'measurements',
+    command: new RawDeleteManyCommand('measurements', { value: 5 }),
+    meta: PLAN_META,
+  }),
+});
+const update = dataTransform('fill status', {
+  run: () => rawUpdateMany('users', { status: null }, { $set: { status: 'new' } }),
+});
+
+const refusals: readonly Refusal[] = [
+  {
+    use: 'a compound wildcard index',
+    operation: createIndex('events', [
+      { field: 'tenantId', direction: 1 },
+      { field: 'metadata.$**', direction: 1 },
+    ]),
+    code: 67,
+    codeName: 'CannotCreateIndex',
+    errmsg:
+      'Error in specification { key: { tenantId: 1, metadata.$**: 1 }, name: "x" } :: caused by :: wildcard indexes do not allow compounding',
+  },
+  {
+    use: 'a descending wildcard index',
+    operation: createIndex('events', [{ field: '$**', direction: -1 }]),
+    code: 67,
+    codeName: 'CannotCreateIndex',
+    errmsg:
+      'Error in specification { key: { $**: -1 }, name: "x" } :: caused by :: A numeric value in a $** index key pattern must be positive.',
+  },
+  {
+    use: 'a partial expiring index on a time-series collection',
+    operation: createIndex('measurements', [{ field: 'at', direction: 1 }], {
+      expireAfterSeconds: 60,
+      partialFilterExpression: { 'sensor.kind': 'test' },
+    }),
+    code: 72,
+    codeName: 'InvalidOptions',
+    errmsg: 'TTL indexes are not supported on time-series collections',
+  },
+  {
+    use: 'a copy into a time-series collection with $out',
+    operation: copy,
+    code: 7406100,
+    codeName: 'Location7406100',
+    errmsg:
+      'PlanExecutor error during aggregation :: caused by :: $out to time-series collections is only supported on FCV greater than or equal to 7.1',
+  },
+  {
+    use: 'a delete of measurements by a field other than the metaField',
+    operation: removal,
+    code: 72,
+    errmsg:
+      "Cannot perform an update or delete on a time-series collection when querying on a field that is not the metaField 'sensor'",
+  },
+  {
+    use: 'a delete of measurements in a collection without a metaField',
+    operation: removal,
+    code: 72,
+    errmsg:
+      'Cannot perform a delete with a non-empty query on a time-series collection that does not have a metaField',
+  },
+];
+
+/** Runs `operations` where MongoDB refuses the last one, which is the only one of its kind of command. */
+async function runRefused(operations: readonly AnyMongoMigrationOperation[], error: Error) {
+  const last = operations.at(-1);
+  const harness = makeHarness(last === copy || last === removal ? {} : { ddlError: error });
+  if (last === copy) harness.driver.failAggregateWith(error);
+  if (last === removal) harness.driver.failUpdateManyWith(error);
+  const result = await executeFromMigrationDirectory(harness, operations, {
+    dirName: '20261201T0000_change',
+  });
+  return result.assertNotOk();
+}
+
+describe('MongoMigrationRunner, a use that MongoDB refuses below feature compatibility version 7.0', () => {
+  it.each(refusals)('names the setting for $use', async ({ operation, errmsg, code, codeName }) => {
+    const error = new MongoServerError({ code, codeName, errmsg });
+
+    const failure = await runRefused([operation], error);
+
+    const text = (errmsg.split(' :: caused by :: ').at(-1) ?? errmsg).replace(/\.$/, '');
+    expect(failureFields(failure)).toEqual({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      message: `Operation ${operation.id} failed: MongoDB error ${code}${codeName === undefined ? '' : ` (${codeName})`}: ${text}`,
+      why: `${WHY}${operation === copy ? " MongoDB's text names 7.1, but 7.0 is enough." : ''} Then run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
+      meta: {
+        operationId: operation.id,
+        mongoCode: code,
+        ...(codeName === undefined ? {} : { codeName }),
+        databaseUnchanged: true,
+      },
+    });
+    expect(failure.cause).toBe(error);
+  });
+
+  it('says that the operations before it stay applied', async () => {
+    const [{ operation, code, codeName, errmsg }] = refusals as [Refusal];
+
+    const { why } = await runRefused(
+      [update, operation],
+      new MongoServerError({ code, codeName, errmsg }),
+    );
+
+    expect(why).toBe(
+      `${WHY} Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.`,
+    );
+  });
+
+  it.each(refusals)(
+    'does not name it for $use when the error of that code has another text',
+    async ({ operation, code }) => {
+      const error = new MongoServerError({ code, errmsg: 'something else is wrong' });
+
+      const why = await runRefused([operation], error).then(
+        (failure) => failure.why,
+        (thrown: unknown) => (thrown === error ? undefined : String(thrown)),
+      );
+
+      expect(why ?? '').not.toContain('feature compatibility version');
+    },
+  );
+
+  it('does not name it for an update of measurements, which MongoDB refuses with the text of the delete on every version', async () => {
+    const harness = makeHarness();
+    harness.driver.failUpdateManyWith(
+      new MongoServerError({
+        code: 72,
+        errmsg:
+          "Cannot perform an update or delete on a time-series collection when querying on a field that is not the metaField 'sensor'",
+      }),
+    );
+
+    const result = await executeFromMigrationDirectory(harness, [update], {
+      dirName: '20261201T0000_change',
+    });
+
+    expect(result.assertNotOk().why).not.toContain('feature compatibility version');
+  });
+});

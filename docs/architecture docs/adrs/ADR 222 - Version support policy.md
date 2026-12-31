@@ -21,7 +21,7 @@ x-concerns:
 - MySQL, MariaDB and SQLite floors added, and enforced by signing and the migration commands ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)), 2026-12-04.
 - Deno dropped: Prisma 8 does not support it, 2026-12-15.
 - CI also runs the MongoDB tests on MongoDB 9.0, 2026-12-24.
-- MongoDB floor lowered from 8.0 to 7.0, and enforced by signing and the migration commands, 2026-12-31.
+- MongoDB floor lowered from 8.0 to 7.0.3 with the feature compatibility version 7.0, and enforced by signing and the migration commands, 2026-12-31.
 - Node.js range widened from 24 or newer to `^22.18.0 || ^24.11.0 || >=26.0.0`, by a product decision of 2026-10-09 that gives every Prisma 8 tool the same range, 2026-12-22.
 
 **Date:** 2026-05-31
@@ -38,7 +38,7 @@ For example, the PostgreSQL floor does not rise above 15 in 8.x releases, howeve
 Some floors depart from this principle:
 
 - **Node.js:** the range is `^22.18.0 || ^24.11.0 || >=26.0.0`, and CI runs only the version in `.tool-versions`, a Node.js 24. Node.js 22.18 and 26 are not run, and nothing in CI notices when a change uses something Node.js 22 lacks.
-- **MongoDB:** the floor, 7.0, is not the latest GA release, so that a team on Prisma 6 does not have to upgrade its database before it moves to Prisma 8. The tests run it, and a second CI job runs those that `scripts/test-mongodb.mjs` selects on 9.0. Nothing runs on 8.x.
+- **MongoDB:** the floor, 7.0.3, is not the latest GA release, so that a team on Prisma 6 does not have to upgrade its database before it moves to Prisma 8. The tests run a later release of 7.0, and a second CI job runs those that `scripts/test-mongodb.mjs` selects on 9.0. Nothing runs on 8.x.
 - **Bun:** CI does not run it.
 - **SQLite:** the floor is 3.38, the version whose `->` operator [Prisma's own tables](../../design/glossary.md#prisma-contract-space) (the contract signatures and the ledger) use. The tests run a newer SQLite: the repository pins Node 24.22.0 in `.tool-versions`, which bundles SQLite 3.53.4. Earlier releases in the supported Node.js range bundle an older SQLite, which a floor at the tested version would refuse.
 - **MySQL and MariaDB:** the floors, 8.4 and 10.11, are not the latest GA releases. They are the long-term support lines CI runs, and they hold every feature in the capability tables, the same reasoning [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md) gives for PostgreSQL 15. No feature audit like ADR 248's has been done for them.
@@ -61,7 +61,7 @@ The ratified floor table:
 | MySQL (server) | `8.4` | `MYSQL_MIN_SERVER_VERSION` exported by `@internal/target-mysql/server-version-range`; signing and the migration commands refuse an older database; `mysql:8.4` CI service container + `docker-compose.yaml` |
 | MariaDB (server) | `10.11` | `MARIADB_MIN_SERVER_VERSION` exported by `@internal/target-mariadb/server-version-range`; signing and the migration commands refuse an older database; `mariadb:10.11` CI service container + `docker-compose.yaml` |
 | SQLite (library) | `3.38` | `SQLITE_MIN_VERSION` exported by `@internal/target-sqlite/server-version-range`; signing and the migration commands refuse an older SQLite library; the tests run the SQLite bundled with CI's Node |
-| MongoDB (server) | `7.0` | `MONGO_MIN_SERVER_VERSION` exported by `@internal/target-mongo/server-version`; signing and the migration commands refuse an older server; the tests run the version set in the root `package.json` under `config.mongodbMemoryServer`, and the CI job "MongoDB 9.0 Tests" runs them on 9.0 |
+| MongoDB (server) | `7.0.3`, with the feature compatibility version 7.0 | `MONGO_MIN_SERVER_VERSION` exported by `@internal/target-mongo/server-version`; signing and the migration commands refuse an older server, and do not check the feature compatibility version; the tests run the version set in the root `package.json` under `config.mongodbMemoryServer`, and the CI job "MongoDB 9.0 Tests" runs them on 9.0 |
 | Bun | `>=1.2` | documented; runtime detection already exists |
 
 Additional constraints (documented, no enforcement overhead needed):
@@ -91,7 +91,7 @@ The guiding insight: **lowering a floor is backwards-compatible; raising one is 
 
 **PostgreSQL 15**: The floor was ratified at 17 (the latest GA release at the time, superseding our previous floor of 14) and lowered to 15 by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md), which records the feature audit and market context behind the change. The floor is exercised by the `postgres:15` service containers in `.github/workflows/ci.yml`, and by the `postgis/postgis:15-3.5` container of the Package Tests job, so it is directly tied to what CI runs.
 
-**MongoDB 7.0**: The floor was 8.0, the latest GA release when this policy was ratified, and was lowered for teams that move from Prisma 6. MongoDB supports 7.0 until 31 August 2027, and ended its support for 6.0 in July 2025. Our test infra uses `mongodb-memory-server`, which starts the MongoDB version set in the root `package.json` under `config.mongodbMemoryServer`, a release of 7.0. A second CI job runs the MongoDB tests on 9.0, because Atlas, MongoDB's hosted service, moves its Free and Flex clusters to a new major version by itself. MongoDB fully supports server 9.0 from driver 7.6 on, as [Supported versions](../../design/subjects/supported-platforms.md#database-servers) says.
+**MongoDB 7.0.3**: The floor was 8.0, the latest GA release when this policy was ratified, and was lowered for teams that move from Prisma 6. It is not 7.0.0, because `$out` cannot write into a time-series collection before 7.0.3, and `migration plan` writes such copies. The feature compatibility version, a setting of the server, has to be 7.0 too, because a server on which it is 6.0 behaves like 6.0. So every supported server has everything Prisma offers that 8.0 has. MongoDB supports 7.0 until 31 August 2027, and ended its support for 6.0 in July 2025. Our test infra uses `mongodb-memory-server`, which starts the MongoDB version set in the root `package.json` under `config.mongodbMemoryServer`, a release of 7.0. A second CI job runs the MongoDB tests on 9.0, because Atlas, MongoDB's hosted service, moves its Free and Flex clusters to a new major version by itself. MongoDB fully supports server 9.0 from driver 7.6 on, as [Supported versions](../../design/subjects/supported-platforms.md#database-servers) says.
 
 **MySQL 8.4 and MariaDB 10.11**: The long-term support lines that CI's service containers run, not the latest GA releases (see the departures above). Every feature in the capability tables is in them. A server that reports a MySQL 8.0 version is below the MySQL floor and is refused; [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) lists which MySQL-compatible servers that covers.
 
@@ -154,8 +154,8 @@ MongoDB's constant, `MONGO_MIN_SERVER_VERSION`, is in its target's `src/core/ser
 
 ## Consequences
 
-- The `prisma-next init` scaffold's `.env.example` and the "Requirements" section of `prisma-next.md` reflect accurate, tested server floors (PostgreSQL 15 per [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md), MongoDB 7.0) rather than the out-of-date values that preceded this ADR.
-- Consumers running PostgreSQL 14 or older, or MongoDB 6.x or older, are outside our supported range; PostgreSQL 15 and 16 and MongoDB 7.0 are supported. Given that PostgreSQL 14 reaches end of life in November 2026 and MongoDB 6.x is well behind the current release, this is an acceptable trade-off.
+- The `prisma-next init` scaffold's `.env.example` and the "Requirements" section of `prisma-next.md` reflect accurate, tested server floors (PostgreSQL 15 per [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md), MongoDB 7.0.3) rather than the out-of-date values that preceded this ADR.
+- Consumers running PostgreSQL 14 or older, or MongoDB 6.x or older, are outside our supported range; PostgreSQL 15 and 16 and MongoDB 7.0.3 are supported. Given that PostgreSQL 14 reaches end of life in November 2026 and MongoDB 6.x is well behind the current release, this is an acceptable trade-off.
 - Consumers running MySQL 8.0 to 8.3, MariaDB before 10.11, or a MySQL-compatible server that reports a MySQL 8.0 version, such as Aurora MySQL 3 or TiDB, are refused by signing and the migration commands ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) lists the cases and their remedies). These packages are Early Access, and the capability tables are built on what MySQL 8.4 and MariaDB 10.11 provide, so a server below them would have been checked against features it may lack.
 - The TypeScript optional peer declaration allows downstream tooling (IDEs, LSPs, type-checking pipelines) to surface correct minimum version requirements without forcing a hard install dependency.
 - Raising any floor in the future requires updating the corresponding source-of-truth field (see the sequences above). The TypeScript drift check makes silent drift impossible in CI; the server floors have one source each.

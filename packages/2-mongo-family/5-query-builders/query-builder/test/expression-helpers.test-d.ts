@@ -61,12 +61,12 @@ describe('type helpers', () => {
 
 describe('object helpers', () => {
   it('getField accepts optional input', () => {
-    expectTypeOf(fn.getField({ field: s })).toEqualTypeOf<TypedAggExpr<DocField>>();
+    expectTypeOf(fn.getField({ field: 'a.b' })).toEqualTypeOf<TypedAggExpr<DocField>>();
   });
 
   it('rejects wrong type for getField field key', () => {
-    // @ts-expect-error — field requires StringField, not NumericField
-    fn.getField({ field: n });
+    // @ts-expect-error — field requires the name as a string, not an expression
+    fn.getField({ field: s });
   });
   it('rejects wrong type for setField field key', () => {
     // @ts-expect-error — field requires StringField, not BooleanField

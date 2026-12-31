@@ -102,11 +102,15 @@ describe('the Mongo target runner and the version of the server', () => {
 
   it.each([
     {
-      server: 'older than MongoDB 7.0',
+      server: 'older than MongoDB 7.0.3',
       versionText: '6.0.27',
       message:
-        'This release of Prisma requires MongoDB 7.0 or later. This database runs MongoDB 6.0.27. Upgrade the database to MongoDB 7.0 or later.',
-      finding: { kind: 'older-than-supported', databaseVersion: '6.0.27', oldestSupported: '7.0' },
+        'This release of Prisma requires MongoDB 7.0.3 or later. This database runs MongoDB 6.0.27. Upgrade the database to MongoDB 7.0.3 or later.',
+      finding: {
+        kind: 'older-than-supported',
+        databaseVersion: '6.0.27',
+        oldestSupported: '7.0.3',
+      },
     },
     {
       server: 'that does not give its version',
@@ -146,7 +150,7 @@ describe('the Mongo target runner and the version of the server', () => {
     });
 
     expect(result.assertNotOk().why).toBe(
-      'This release of Prisma requires MongoDB 7.0 or later. This database runs MongoDB 6.0.27. Upgrade the database to MongoDB 7.0 or later. The failed apply changed nothing.',
+      'This release of Prisma requires MongoDB 7.0.3 or later. This database runs MongoDB 6.0.27. Upgrade the database to MongoDB 7.0.3 or later. The failed apply changed nothing.',
     );
   });
 });

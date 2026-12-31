@@ -23,8 +23,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "e4bca92148a06e0e",
-    "reason": "The oldest supported MongoDB server is now 7.0, not 8.0. The constant's type is its value, so it changes with it. See upgrade-instructions/pending/mongo-oldest-server."
+    "fingerprint": "014f7061e3a754e4",
+    "reason": "The oldest supported MongoDB server is now 7.0.3, not 8.0. The constant's type is its value, so it changes with it. See upgrade-instructions/pending/mongo-oldest-server."
   },
   {
     "path": "./target",
@@ -33,7 +33,7 @@
     "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "7cd2690b29a51c5e",
-    "reason": "Its dependencies have the new required method `readDatabaseVersionText`. The runner that `mongoTargetDescriptor` creates uses it to refuse a server older than MongoDB 7.0; this class, used by itself, does not check. See upgrade-instructions/pending/mongo-oldest-server."
+    "reason": "Its dependencies have the new required method `readDatabaseVersionText`. The runner that `mongoTargetDescriptor` creates uses it to refuse a server older than MongoDB 7.0.3; this class, used by itself, does not check. See upgrade-instructions/pending/mongo-oldest-server."
   },
   {
     "path": "./target",
@@ -42,7 +42,7 @@
     "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "f5cb1b39f24e7650",
-    "reason": "The family instance it takes returns `MongoRunnerDependencies`, which have the new required method `readDatabaseVersionText`, so that a server older than MongoDB 7.0 can be refused. See upgrade-instructions/pending/mongo-oldest-server."
+    "reason": "The family instance it takes returns `MongoRunnerDependencies`, which have the new required method `readDatabaseVersionText`, so that a server older than MongoDB 7.0.3 can be refused. See upgrade-instructions/pending/mongo-oldest-server."
   },
   {
     "path": "./target/control",
@@ -51,7 +51,7 @@
     "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "7cd2690b29a51c5e",
-    "reason": "Its dependencies have the new required method `readDatabaseVersionText`. The runner that `mongoTargetDescriptor` creates uses it to refuse a server older than MongoDB 7.0; this class, used by itself, does not check. See upgrade-instructions/pending/mongo-oldest-server."
+    "reason": "Its dependencies have the new required method `readDatabaseVersionText`. The runner that `mongoTargetDescriptor` creates uses it to refuse a server older than MongoDB 7.0.3; this class, used by itself, does not check. See upgrade-instructions/pending/mongo-oldest-server."
   },
   {
     "path": "./target/control",
@@ -60,7 +60,7 @@
     "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "f5cb1b39f24e7650",
-    "reason": "The family instance it takes returns `MongoRunnerDependencies`, which have the new required method `readDatabaseVersionText`, so that a server older than MongoDB 7.0 can be refused. See upgrade-instructions/pending/mongo-oldest-server."
+    "reason": "The family instance it takes returns `MongoRunnerDependencies`, which have the new required method `readDatabaseVersionText`, so that a server older than MongoDB 7.0.3 can be refused. See upgrade-instructions/pending/mongo-oldest-server."
   },
   {
     "path": "./target/server-version",
@@ -68,7 +68,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "e4bca92148a06e0e",
-    "reason": "The oldest supported MongoDB server is now 7.0, not 8.0. The constant's type is its value, so it changes with it. See upgrade-instructions/pending/mongo-oldest-server."
+    "fingerprint": "014f7061e3a754e4",
+    "reason": "The oldest supported MongoDB server is now 7.0.3, not 8.0. The constant's type is its value, so it changes with it. See upgrade-instructions/pending/mongo-oldest-server."
   }
 ]

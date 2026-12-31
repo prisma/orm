@@ -2,11 +2,25 @@
 changes:
   - id: mongo-server-older-than-7-refused
     summary: |
-      Commands that sign, verify or change a MongoDB database refuse a server older than MongoDB 7.0, or one whose version they can't read. Check the server of every environment before you upgrade. An application on an older server keeps running.
+      Commands that sign, verify or change a MongoDB database refuse a server older than MongoDB 7.0.3, or one whose version they can't read. Check the server of every environment before you upgrade. An application on an older server keeps running.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs,json}"
       matches:
         - '@prisma/orm-mongo\b'
+  - id: mongo-get-field-takes-a-name
+    summary: |
+      `fn.getField` of the MongoDB query builder takes the field's name as a string, and no longer as an expression: `fn.getField({ field: fn.literal('a.b') })` becomes `fn.getField({ field: 'a.b' })`.
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\bgetField\s*\('
+  - id: mongo-ttl-on-capped-collection-refused
+    summary: |
+      `defineContract` refuses a MongoDB index with `expireAfterSeconds` on a capped collection, with `CONTRACT.INDEX_INVALID`, because not every supported version of MongoDB allows it.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '^(?=[\s\S]*\bcapped\s*:)[\s\S]*\bexpireAfterSeconds\b'
 ---
 
 ## `mongo-server-older-than-7-refused`
@@ -17,9 +31,35 @@ Before the upgrade, ask the user to run this against the MongoDB server of each 
 db.runCommand({ buildInfo: 1 }).version
 ```
 
-- **7.0 or later:** nothing to do.
-- **Older than 7.0:** upgrade the server first, or stay on the Prisma release you have. No setting turns the check off.
+- **7.0.3 or later:** the commands accept the server. If it was upgraded from MongoDB 6.0, read the last paragraph too.
+- **Older than 7.0.3:** upgrade the server first, or stay on the Prisma release you have. No setting turns the check off.
 - **No version:** Prisma refuses this server too. Find out why it doesn't give its version before you upgrade.
 - **An error:** Prisma stops with that error. Fix its cause before you upgrade.
 
 On a server that is refused, `prisma db init`, `prisma db update` and `prisma db sign` fail, and so does `prisma db migrate` when it has something to write. `prisma db verify` fails when it reads the schema, which it doesn't with `--signature-only` or when the contract signature is missing or different. The dry runs don't check the version, so one that passes doesn't show that the server is supported. The application keeps running, because its client doesn't check either.
+
+A server upgraded from MongoDB 6.0 keeps the feature compatibility version 6.0, and behaves like 6.0, until an administrator raises it. Prisma needs 7.0, but doesn't check it, because most users may not read it. Ask an administrator to run `db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 })`. If it is 6.0, the [error reference](https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.EXECUTION_FAILED) says how to raise it, and what that means for going back to 6.0.
+
+## `mongo-get-field-takes-a-name`
+
+Pass the name itself:
+
+```ts
+// Before
+fn.getField({ field: fn.literal('a.b') });
+
+// After
+fn.getField({ field: 'a.b' });
+```
+
+The name is sent as a literal, so `'$price'` names a field called `$price`. If the name was computed from the document, build the expression by hand. MongoDB supports that from 7.2 on:
+
+```ts
+import { MongoAggOperator } from '@prisma/orm-mongo/query-ast/execution';
+
+const value = { ...f.key, node: MongoAggOperator.of('$getField', { field: f.key.node }) };
+```
+
+## `mongo-ttl-on-capped-collection-refused`
+
+A capped collection already removes its oldest documents when it is full. Ask the user which of the two they need: remove `expireAfterSeconds` from the index, or `capped` from the collection's options. MongoDB can't turn a capped collection into another in place, so the second means a new collection and a copy of the documents.

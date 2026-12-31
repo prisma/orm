@@ -148,6 +148,8 @@ const INDEX_SHAPE_MESSAGES: Readonly<Record<IndexShapeRule, string>> = {
     'combines a wildcard key with a hashed, 2d or 2dsphere key, which MongoDB does not allow.',
   'hashed-several-fields': 'is hashed on several fields; a hashed index has exactly one field.',
   'ttl-with-wildcard': 'sets expireAfterSeconds on a wildcard index, which MongoDB does not allow.',
+  'ttl-on-capped-collection':
+    'sets expireAfterSeconds on a capped collection, which not every supported version of MongoDB allows. Use a collection that is not capped.',
   'projection-without-wildcard':
     'sets wildcardProjection but has no wildcard key; a wildcard projection needs a wildcard index.',
   'collation-without-locale': 'sets a collation without a locale; a collation needs a locale.',

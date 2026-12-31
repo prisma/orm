@@ -151,7 +151,6 @@ describe('expression helpers — named-args', () => {
     ['replaceOne', '$replaceOne', { input: s, find: s, replacement: s }],
     ['replaceAll', '$replaceAll', { input: s, find: s, replacement: s }],
     ['convert', '$convert', { input: d, to: s }],
-    ['getField', '$getField', { field: s, input: d }],
     ['setField', '$setField', { field: s, input: d, value: d }],
   ] as const)(
     'fn.%s produces operator %s with record args containing correct keys',
@@ -171,6 +170,15 @@ describe('expression helpers — named-args', () => {
       }
     },
   );
+
+  it('fn.getField sends the name of the field as a literal', () => {
+    expect(fn.getField({ field: '$price', input: d }).node).toEqual(
+      MongoAggOperator.of('$getField', { field: MongoAggLiteral.of('$price'), input: d.node }),
+    );
+    expect(fn.getField({ field: 'a.b' }).node).toEqual(
+      MongoAggOperator.of('$getField', { field: MongoAggLiteral.of('a.b') }),
+    );
+  });
 
   it('fn.zip produces $zip with inputs as array of expressions', () => {
     const result = fn.zip({ inputs: [arr, arr] });

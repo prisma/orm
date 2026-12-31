@@ -178,6 +178,8 @@ const INDEX_SHAPE_MESSAGES: Readonly<
   'unique-wildcard': () => 'Unique indexes cannot use wildcard() fields',
   'hashed-several-fields': () => 'Hashed indexes must have exactly one field',
   'ttl-with-wildcard': () => 'expireAfterSeconds cannot be combined with wildcard() fields',
+  'ttl-on-capped-collection': () =>
+    'expireAfterSeconds cannot be set in a capped collection, because not every supported version of MongoDB allows it',
   'projection-without-wildcard': () =>
     'include/exclude options are only valid when the index contains a wildcard() field',
   'collation-without-locale': () => 'collationLocale is required when using collation options',

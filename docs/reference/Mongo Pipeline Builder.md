@@ -194,6 +194,8 @@ orders
 orders.unionWith('archivedOrders').build();
 ```
 
+Stages and expressions that you build by hand from `query-ast/execution`, such as the pipeline of a `unionWith`, are sent as written, so check yourself that your server supports them.
+
 ### Specialised stages
 
 Geo, window, multi-pipeline, search, and densify/fill stages are also exposed. Their signatures take option objects rather than fluent chains because the underlying MongoDB stage shapes are non-uniform:
@@ -319,10 +321,6 @@ query.rawCommand({ /* full Mongo command */ });
 ```
 
 Prefer `pipe(...)` over `rawCommand(...)` when possible — `pipe` keeps the rest of the chain typed, while `rawCommand` is a complete bypass.
-
-## Server versions
-
-A few uses, such as `fn.getField` with a computed name, need a newer server than MongoDB 7.0, the oldest supported one: [the table in the MongoDB Family page](../architecture%20docs/subsystems/10.%20MongoDB%20Family.md#server-versions) lists them.
 
 ## Limitations
 

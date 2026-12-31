@@ -804,6 +804,26 @@ describeWithMongoDB('Pipeline builder integration (mongoQuery DSL)', (ctx) => {
       expect(results[0]!['trimmed']).toBe('electronics');
     });
 
+    it.each(['a.b', '$price'])('fn.getField reads the field named %s', async (name) => {
+      await seed();
+
+      const plan = products()
+        .match((f) => f.name.eq('Laptop'))
+        .addFields(() => ({
+          found: fn.getField({
+            field: name,
+            input: fn.setField({
+              field: fn.literal(name),
+              input: fn.literal({}),
+              value: fn.literal('stored'),
+            }),
+          }),
+        }))
+        .build();
+
+      expect(await exec(plan)).toMatchObject([{ name: 'Laptop', found: 'stored' }]);
+    });
+
     it('fn.gt in a $cond labels products by price', async () => {
       await seed();
 

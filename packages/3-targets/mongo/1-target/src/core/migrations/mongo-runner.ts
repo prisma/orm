@@ -60,6 +60,7 @@ import {
 } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
+  AnyMongoDdlCommand,
   AnyMongoInspectionCommand,
   AnyMongoMigrationOperation,
   MongoDmlCheck,
@@ -81,6 +82,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import {
   AggregateCommand,
+  type AnyMongoCommand,
   type MongoQueryPlan,
   RawAggregateCommand,
   RawDeleteManyCommand,
@@ -108,6 +110,7 @@ import {
   PRISMA_COLLECTIONS_LOCATIONS,
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
+import { featureCompatibilityVersionWhy } from './feature-compatibility-version';
 import { COMPARE_LISTED, FilterEvaluator } from './filter-evaluator';
 import { IndexFilterEvaluator } from './index-filter-evaluator';
 import {
@@ -450,7 +453,11 @@ function runSkips(checks: MigrationRunnerExecutionChecks | undefined): boolean {
 function runnerFailure(
   code: MongoMigrationRunnerErrorCode,
   summary: string,
-  options?: { readonly why?: string; readonly meta?: MigrationRunnerFailureMeta },
+  options?: {
+    readonly why?: string;
+    readonly meta?: MigrationRunnerFailureMeta;
+    readonly cause?: unknown;
+  },
 ): MongoMigrationRunnerResult {
   return notOk(migrationRunnerFailure(code, summary, options));
 }
@@ -1520,6 +1527,34 @@ function mongoErrorText(error: object): string {
   return (message.split(' :: caused by :: ').at(-1) ?? message).replace(/\.+$/, '');
 }
 
+/** The failure when MongoDB refused `command` because of the server's feature compatibility version. A refused command changes nothing. */
+function featureCompatibilityVersionFailure(
+  op: AnyMongoMigrationOperation,
+  command: AnyMongoDdlCommand | AnyMongoCommand,
+  error: unknown,
+  before: Ran,
+): MongoMigrationRunnerResult | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  const mongoCode: unknown = Reflect.get(error, 'code');
+  const codeName: unknown = Reflect.get(error, 'codeName');
+  const text = mongoErrorText(error);
+  const why = featureCompatibilityVersionWhy(command.kind, mongoCode, text);
+  if (typeof mongoCode !== 'number' || why === undefined) return undefined;
+  return runnerFailure(
+    'MIGRATION.EXECUTION_FAILED',
+    `Operation ${op.id} failed: MongoDB error ${typeof codeName === 'string' ? `${mongoCode} (${codeName})` : mongoCode}: ${text}`,
+    {
+      why: `${why} ${rerunText('Then run the command again', before)}`,
+      meta: {
+        operationId: op.id,
+        mongoCode,
+        ...(typeof codeName === 'string' ? { codeName } : {}),
+      },
+      cause: error,
+    },
+  );
+}
+
 /** The field of the destination contract a collection stores under `storedName`, or the storage name when no model declares it. */
 function fieldStoredAt(
   contract: MongoContract,
@@ -2433,6 +2468,13 @@ export class MongoMigrationRunner {
           } catch (error) {
             if (!refusedByServer(error)) progress.inFlightMayHaveWritten = true;
             const { command } = step;
+            const refused = featureCompatibilityVersionFailure(
+              operation,
+              command,
+              error,
+              ran(operationIndex),
+            );
+            if (refused !== undefined) return refused;
             if (!(command instanceof CreateIndexCommand) || !isDuplicateKeyError(error)) {
               throw error;
             }
@@ -2798,6 +2840,13 @@ export class MongoMigrationRunner {
         if (position.prismaContractSpace) throw error;
         const refusal = bypassValidationRefusal(op, plan, error, before);
         if (refusal !== undefined) return { executed: false, failure: refusal };
+        const refused = featureCompatibilityVersionFailure(
+          op,
+          plan.command,
+          error,
+          ranBefore(position),
+        );
+        if (refused !== undefined) return { executed: false, failure: refused };
         const failure = rewriteFailure(op, plan, error, position);
         if (failure === undefined) throw error;
         wrote();

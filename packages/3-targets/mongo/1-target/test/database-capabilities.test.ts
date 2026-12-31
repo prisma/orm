@@ -10,12 +10,14 @@ function refusalOf(versionText: string | undefined): string {
 
 describe('mongoDatabaseCapabilitiesNotProvided', () => {
   it.each([
-    ['7.0.0', 'supported'],
-    ['7.0', 'supported'],
-    ['7', 'supported'],
+    ['7.0.3', 'supported'],
+    ['7.1', 'supported'],
+    ['8', 'supported'],
     ['8.0.4-rc0', 'supported'],
     ['7.0.14-8', 'supported'],
     ['10.0.1', 'supported'],
+    ['7.0.2', 'older-than-supported'],
+    ['7.0', 'older-than-supported'],
     ['6.0.20', 'older-than-supported'],
     ['6.9', 'older-than-supported'],
     ['4.4.29-28', 'older-than-supported'],
@@ -30,7 +32,7 @@ describe('mongoDatabaseCapabilitiesNotProvided', () => {
     expect(mongoDatabaseCapabilitiesNotProvided('4.4.29-28')).toEqual({
       database: 'MongoDB',
       findings: [
-        { kind: 'older-than-supported', databaseVersion: '4.4.29', oldestSupported: '7.0' },
+        { kind: 'older-than-supported', databaseVersion: '4.4.29', oldestSupported: '7.0.3' },
       ],
     });
   });

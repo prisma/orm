@@ -503,11 +503,14 @@ export const fn = {
   arrayToObject(a: TypedAggExpr<DocField>): TypedAggExpr<DocField> {
     return { _field: DOC, node: MongoAggOperator.of('$arrayToObject', a.node) };
   },
-  getField(args: {
-    field: TypedAggExpr<StringField>;
+  getField({
+    field,
+    input,
+  }: {
+    field: string;
     input?: TypedAggExpr<DocField>;
   }): TypedAggExpr<DocField> {
-    return namedArgsExpr('$getField', args, DOC);
+    return namedArgsExpr('$getField', { field: literal(field), input }, DOC);
   },
   setField(args: {
     field: TypedAggExpr<StringField>;
