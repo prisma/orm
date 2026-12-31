@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`contract emit` must check the contract itself without a database."
+x-serves: [PRI-245748]
 ---
 
 # Scope

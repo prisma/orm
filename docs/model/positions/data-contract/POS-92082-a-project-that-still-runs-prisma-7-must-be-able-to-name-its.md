@@ -2,6 +2,7 @@
 type: Position
 description: "A project that still runs Prisma 7 must be able to name its `schema.prisma` as the source of its contract for Prisma 8, as long as Prisma 7 is supported."
 x-serves: [GOL-700366]
+x-follows-from: [ASM-594194]
 ---
 
 # Scope
