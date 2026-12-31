@@ -218,8 +218,15 @@ export function createInMemoryCacheStore<TMeta = unknown>(
   if (!(ttlMs > 0)) {
     throw invalidOption('ttlMs', ttlMs, 'a positive number of milliseconds, or Infinity');
   }
+  // A read changes recency but not expiry. The shared TTL puts records in expiry order.
   const records = new Map<string, StoredRecord>();
+  const recency = new Set<string>();
   const versions = new Map<string, VersionRecord>();
+
+  function removeRecord(key: string): void {
+    records.delete(key);
+    recency.delete(key);
+  }
 
   function forgetExpiredVersions(): void {
     const now = clock();
@@ -241,11 +248,12 @@ export function createInMemoryCacheStore<TMeta = unknown>(
     if (record === undefined) {
       return undefined;
     }
-    records.delete(key);
     if (clock() >= record.expiresAt) {
+      removeRecord(key);
       return undefined;
     }
-    records.set(key, record);
+    recency.delete(key);
+    recency.add(key);
     return record;
   }
 
@@ -267,13 +275,20 @@ export function createInMemoryCacheStore<TMeta = unknown>(
     if (entry.version !== versionOf(entry.key)) {
       return false;
     }
-    records.delete(entry.key);
-    records.set(entry.key, { value: copyStored(value), expiresAt: clock() + ttlMs });
-    for (const leastRecentlyUsed of records.keys()) {
-      if (records.size <= maxEntries) {
-        break;
+    const copy = copyStored(value);
+    const now = clock();
+    removeRecord(entry.key);
+    records.set(entry.key, { value: copy, expiresAt: now + ttlMs });
+    recency.add(entry.key);
+    if (records.size > maxEntries) {
+      for (const [key, record] of records) {
+        if (now < record.expiresAt) break;
+        removeRecord(key);
       }
-      records.delete(leastRecentlyUsed);
+      if (records.size > maxEntries) {
+        const oldest = recency.values().next();
+        if (!oldest.done) removeRecord(oldest.value);
+      }
     }
     return true;
   }
@@ -286,7 +301,7 @@ export function createInMemoryCacheStore<TMeta = unknown>(
       throw metaUnsupported();
     }
     for (const key of target.keys ?? []) {
-      records.delete(key);
+      removeRecord(key);
       const version = versionOf(key) + 1;
       versions.delete(key);
       versions.set(key, { version, expiresAt: clock() + ttlMs });
