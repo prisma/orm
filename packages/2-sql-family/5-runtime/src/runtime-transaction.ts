@@ -37,13 +37,14 @@ import {
 import type { PreparedExecutionImpl, PreparedStatementImpl } from './prepared/prepared-statement';
 import type { PreparedExecution, PreparedStatement } from './prepared/types';
 import type { ActivityRoute, RuntimeTransaction, RuntimeTransactionOptions } from './sql-runtime';
+import type { EndOnDatabase, PlaceOnDatabase } from './statement-parent';
 import { type StackEntry, TransactionStack } from './transaction-stack';
 import {
   type SettledTransactionTarget,
   type TransactionSettlementState,
   transactionSettlement,
 } from './transaction-state';
-import { UnansweredStatements } from './unanswered-statements';
+import { type TrackedStatement, UnansweredStatements } from './unanswered-statements';
 
 type TransactionRun = TransactionActivityRun<SqlMiddlewareContext>;
 
@@ -53,8 +54,9 @@ export interface OpenTransaction {
   readonly assertOpen: () => void;
   /** Called when the connection is released or destroyed. */
   readonly connectionGivenUp: () => void;
-  /** Records a statement sent at this level; the returned callback records that the database answered it, or that it will not be sent. A savepoint opens only when none is left. */
-  readonly beginStatement: () => () => void;
+  /** Records a statement that a caller has started on this transaction or savepoint. A savepoint that opens in it later waits until the database has answered the statement, unless a middleware hook or codec is still delaying it: see {@link UnansweredStatements.prepareForTransaction}. */
+  readonly beginStatement: () => TrackedStatement;
+  readonly placeOnDatabase: () => PlaceOnDatabase;
   readonly transactionBeneath: (parent: ActivityParent) => Promise<RuntimeTransaction>;
 }
 
@@ -102,6 +104,7 @@ export interface TransactionRuntime {
 class TransactionSettlement implements TransactionSettlementState {
   readonly logDroppedError: TransactionSettlementState['logDroppedError'];
   readonly abandon: TransactionSettlementState['abandon'];
+  readonly openSavepointEndedByCallback: () => Promise<RuntimeTransaction>;
   readonly #entry: StackEntry;
   readonly #isClosed: () => boolean;
 
@@ -109,12 +112,14 @@ class TransactionSettlement implements TransactionSettlementState {
     entry: StackEntry,
     transaction: Pick<TransactionSettlementState, 'logDroppedError' | 'abandon'> & {
       isClosed(): boolean;
+      openSavepointEndedByCallback(): Promise<RuntimeTransaction>;
     },
   ) {
     this.#entry = entry;
     this.#isClosed = transaction.isClosed;
     this.logDroppedError = transaction.logDroppedError;
     this.abandon = transaction.abandon;
+    this.openSavepointEndedByCallback = transaction.openSavepointEndedByCallback;
   }
 
   get closed(): boolean {
@@ -146,7 +151,7 @@ abstract class TransactionBase
   protected readonly activity: TransactionRun;
   protected readonly stack: TransactionStack;
   protected readonly entry: StackEntry;
-  protected readonly openTransaction: OpenTransaction;
+  readonly openTransaction: OpenTransaction;
   private readonly route: ActivityRoute;
   private readonly unanswered = new UnansweredStatements();
 
@@ -166,9 +171,10 @@ abstract class TransactionBase
       activity,
       assertAcceptsStatements: () => this.assertAcceptsStatements(),
       assertOpen: () => this.assertOpen(),
-      connectionGivenUp: () => stack.end.reach(),
+      connectionGivenUp: () => stack.interrupt(),
       beginStatement: () => this.unanswered.begin(),
-      transactionBeneath: (parent) => this.transactionBeneath(parent),
+      placeOnDatabase: () => stack.placeOnDatabase,
+      transactionBeneath: (parent) => this.transactionBeneath(parent, { endedByCallback: true }),
     };
     this.route = runtime.route(driverTx, this.openTransaction);
     this[activitySource] = {
@@ -182,6 +188,8 @@ abstract class TransactionBase
         stack.invalidate();
         await this.rollback().catch(() => undefined);
       },
+      openSavepointEndedByCallback: () =>
+        this.transactionBeneath(activity, { endedByCallback: true }),
     });
   }
 
@@ -237,14 +245,25 @@ abstract class TransactionBase
   }
 
   transaction(): Promise<RuntimeTransaction> {
-    return this.transactionBeneath(this.activity);
+    return this.transactionBeneath(this.activity, { endedByCallback: false });
   }
 
-  private async transactionBeneath(parent: ActivityParent): Promise<RuntimeTransaction> {
+  private async transactionBeneath(
+    parent: ActivityParent,
+    { endedByCallback }: { readonly endedByCallback: boolean },
+  ): Promise<RuntimeTransaction> {
     if (this.isClosed) throw transactionClosedError();
     this.assertAcceptsStatements();
     const name = this.stack.nextSavepointName();
-    const entry: StackEntry = { name, activity: undefined, commitEnding: undefined, state: 'open' };
+    const entry: StackEntry = {
+      name,
+      activity: undefined,
+      commitEnding: undefined,
+      state: 'open',
+      running: false,
+      ending: undefined,
+      startFailed: false,
+    };
     this.stack.push(entry);
     let activity: TransactionRun;
     try {
@@ -257,12 +276,19 @@ abstract class TransactionBase
     let driverSavepoint: SqlTransaction;
     try {
       driverSavepoint = await this.runtime.trackInFlight(async () => {
-        if (this.unanswered.active) await this.stack.end.orElse(this.unanswered.answered());
+        if (this.unanswered.active)
+          await this.stack.interruption.waitUntilDoneOrInterrupted(
+            this.unanswered.prepareForTransaction(
+              endedByCallback ? this.stack.whenEnded(entry) : undefined,
+            ),
+          );
         this.assertOpen();
-        if (this.stack.end.reached) throw transactionClosedError();
+        if (this.stack.interruption.interrupted) throw transactionClosedError();
+        entry.running = true;
         return this.driverTx.savepoint(name);
       });
     } catch (error) {
+      entry.startFailed = true;
       this.stack.pop();
       await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
       throw error;
@@ -277,6 +303,24 @@ abstract class TransactionBase
     );
   }
 
+  /** Sends the `COMMIT`, `RELEASE` or `ROLLBACK`. What the driver gets after it runs outside this transaction, unless it fails. */
+  protected async endOnDatabase(send: () => Promise<void>): Promise<void> {
+    const { entry } = this;
+    entry.running = false;
+    const ending: { outcome: EndOnDatabase['outcome'] } = { outcome: 'pending' };
+    entry.ending = ending;
+    try {
+      await this.runtime.trackInFlight(send);
+      ending.outcome = 'succeeded';
+    } catch (error) {
+      ending.outcome = 'failed';
+      entry.running = true;
+      throw error;
+    } finally {
+      entry.ending = undefined;
+    }
+  }
+
   protected logDroppedError(error: unknown): void {
     try {
       this.activity.ctx.log.error({ event: 'middleware.activityEnded.error', error });
@@ -286,11 +330,18 @@ abstract class TransactionBase
   }
 }
 
+interface TransactionEndListeners {
+  /** Called when the database has ended the transaction, or when a transaction with a timeout has lost its connection. The statements that the transaction holds back are sent then. It comes before the hooks for the end, because one of them may await such a statement. After a failed `COMMIT` or `ROLLBACK`, the transaction may still be open, so it isn't called. */
+  readonly databaseEnded: () => void;
+  /** Called when `close()` needn't wait for the transaction any longer: when the hooks have run, or when the end failed. */
+  readonly finished: () => void;
+}
+
 export class OuterTransaction extends TransactionBase {
   readonly signal: AbortSignal;
   private readonly controller = new AbortController();
   private readonly connection: SqlConnection;
-  private readonly endTransactionWork: () => void;
+  private readonly notify: TransactionEndListeners;
   private readonly timeout: number | undefined;
   private readonly deadline: number;
   private closed = false;
@@ -302,14 +353,22 @@ export class OuterTransaction extends TransactionBase {
     connection: SqlConnection,
     driverTx: SqlTransaction,
     activity: TransactionRun,
-    endTransactionWork: () => void,
+    notify: TransactionEndListeners,
     timeout: number | undefined,
   ) {
-    const entry: StackEntry = { name: undefined, activity, commitEnding: undefined, state: 'open' };
+    const entry: StackEntry = {
+      name: undefined,
+      activity,
+      commitEnding: undefined,
+      state: 'open',
+      running: true,
+      ending: undefined,
+      startFailed: false,
+    };
     super(runtime, driverTx, activity, new TransactionStack(), entry);
     this.stack.push(entry);
     this.signal = this.controller.signal;
-    this.endTransactionWork = endTransactionWork;
+    this.notify = notify;
     this.timeout = timeout;
     this.deadline = performance.now() + (timeout ?? Number.POSITIVE_INFINITY);
     this.connection = connection;
@@ -348,18 +407,19 @@ export class OuterTransaction extends TransactionBase {
     this.commitAttempted = true;
     this.stopAcceptingChildren();
     try {
-      await this.runtime.trackInFlight(() => this.driverTx.commit());
+      await this.endOnDatabase(() => this.driverTx.commit());
     } catch (error) {
-      this.endTransactionWork();
+      this.notify.finished();
       await this.activity.end({ by: 'commit', outcome: 'failed' });
       throw error;
     }
+    this.notify.databaseEnded();
     this.entry.state = 'committed';
     this.entry.commitEnding = this.activity.end({ by: 'commit', outcome: 'succeeded' });
     try {
       await this.entry.commitEnding;
     } finally {
-      this.endTransactionWork();
+      this.notify.finished();
     }
   }
 
@@ -376,9 +436,9 @@ export class OuterTransaction extends TransactionBase {
     }
     if (this.entry.state === 'rolled-back') return;
     try {
-      await this.runtime.trackInFlight(() => this.driverTx.rollback());
+      await this.endOnDatabase(() => this.driverTx.rollback());
     } catch (error) {
-      this.endTransactionWork();
+      this.notify.finished();
       await this.activity.end({
         by: 'rollback',
         outcome: 'failed',
@@ -386,6 +446,7 @@ export class OuterTransaction extends TransactionBase {
       });
       throw error;
     }
+    this.notify.databaseEnded();
     this.entry.state = 'rolled-back';
     try {
       await this.activity.end({
@@ -394,14 +455,14 @@ export class OuterTransaction extends TransactionBase {
         commitAttempted: this.commitAttempted,
       });
     } finally {
-      this.endTransactionWork();
+      this.notify.finished();
     }
   }
 
   private async refuseInvalidatedRollback(): Promise<void> {
     this.stopDeadline();
     this.stopAcceptingChildren();
-    this.endTransactionWork();
+    this.notify.finished();
     await this.activity.end({
       by: 'rollback',
       outcome: 'failed',
@@ -413,6 +474,7 @@ export class OuterTransaction extends TransactionBase {
   private async releaseConnection(): Promise<void> {
     this.stopDeadline();
     this.stopAcceptingChildren();
+    this.notify.databaseEnded();
     try {
       if (this.entry.state !== 'committed' && this.entry.state !== 'rolled-back') {
         this.entry.state = 'rolled-back';
@@ -425,7 +487,7 @@ export class OuterTransaction extends TransactionBase {
     } catch (error) {
       this.logDroppedError(error);
     } finally {
-      this.endTransactionWork();
+      this.notify.finished();
     }
   }
 
@@ -439,7 +501,7 @@ export class OuterTransaction extends TransactionBase {
     if (this.closed) return;
     this.stopDeadline();
     this.activity.stopAcceptingChildren();
-    this.stack.end.reach();
+    this.stack.interrupt();
     this.controller.abort(
       runtimeError('RUNTIME.TRANSACTION_TIMEOUT', 'Transaction callback exceeded its timeout', {
         timeout: this.timeout,
@@ -500,7 +562,7 @@ class Savepoint extends TransactionBase {
     this.assertAcceptsStatements();
     this.ending = true;
     try {
-      await this.runtime.trackInFlight(() => this.driverTx.commit());
+      await this.endOnDatabase(() => this.driverTx.commit());
     } catch (error) {
       this.entry.state = 'commit-failed';
       throw error;
@@ -524,7 +586,7 @@ class Savepoint extends TransactionBase {
     if (this.stack.top !== this.entry) throw transactionSuspendedError(this.stack);
     this.ending = true;
     try {
-      await this.runtime.trackInFlight(() => this.driverTx.rollback());
+      await this.endOnDatabase(() => this.driverTx.rollback());
     } catch (error) {
       this.stack.invalidate();
       await this.activity.end({ by: 'rollback', outcome: 'failed', commitAttempted });
@@ -537,10 +599,31 @@ class Savepoint extends TransactionBase {
 }
 
 export function transactionClosedError(): Error {
-  return runtimeError(
-    'RUNTIME.TRANSACTION_CLOSED',
-    'Cannot use a transaction operation after the transaction has ended. This operation was not sent to the database. Consume query results and await execute calls inside the transaction callback.',
-    {},
+  return Object.assign(
+    runtimeError(
+      'RUNTIME.TRANSACTION_CLOSED',
+      'Cannot use a transaction operation after the transaction has ended. This operation was not sent to the database. Consume query results and await execute calls before the transaction ends.',
+      {},
+    ),
+    {
+      why: 'The transaction had already ended: its callback had returned, commit() or rollback() had been called, it had timed out, its connection had been released or destroyed, or a nested transaction in it could not be rolled back.',
+      nextActions: [
+        {
+          kind: 'edit-file' as const,
+          label:
+            'Await every write, and read every query to its end, before the transaction ends: before the callback of transaction() returns, or before you call commit() or rollback().',
+        },
+        {
+          kind: 'user-choice' as const,
+          label: 'If the transaction timed out, give it a longer timeout or less to do.',
+        },
+        {
+          kind: 'edit-file' as const,
+          label:
+            'If it was commit() or rollback() that failed with this error, an earlier call may have ended the transaction already. Remove the second call.',
+        },
+      ],
+    },
   );
 }
 

@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import type { Readable } from 'node:stream';
+import { CliStructuredError } from '@internal/errors/control';
 import { errorRuntime } from '@internal/errors/execution';
 import type { SessionSettings } from '@internal/framework-components/components';
 import type { RuntimeDriverInstance } from '@internal/framework-components/execution';
@@ -112,19 +113,31 @@ function settle(error: unknown, outcome: Outcome, server: MysqlServer): never {
 }
 
 function cancelNotConfirmed(displayName: string) {
-  return errorRuntime(
+  const release =
+    'If you took the connection yourself with connection(), release it, which closes it, and go on with another one. If you used db.transaction(), you have nothing to release.';
+  return new CliStructuredError(
     'DRIVER.NOT_CONNECTED',
     `A cancel on this ${displayName} connection could not be confirmed, so the connection can no longer be used`,
     {
-      why: `The driver cancelled a stream the caller stopped early, and ${displayName} did not answer the KILL QUERY in time. It may still arrive and would interrupt whatever statement the connection runs then.`,
-      fix: `Release the connection, which closes it; ${displayName} rolls back an open transaction on it. Acquire another connection and run the work again.`,
+      why: `A query on this connection was stopped before all its rows had been read, because your code read no further or because its transaction ended. So the driver cancelled the query with KILL QUERY. ${displayName} did not answer that in time. The cancel may still arrive and would interrupt whatever statement the connection runs then, so the driver sends no more statements on it. If a transaction was open, its commit was not sent, so nothing that it wrote is stored, unless a statement in it commits immediately, such as CREATE TABLE.`,
+      fix: release,
+      nextActions: [{ kind: 'user-choice', label: release }],
     },
   );
 }
 
 function connectionReleased(displayName: string) {
-  return errorRuntime('DRIVER.NOT_CONNECTED', `${displayName} connection was released`, {
-    fix: 'Send statements on a connection only until you release it, and await each one before release().',
+  const awaitFirst =
+    'If you took the connection yourself with connection(), send statements on it only until you release it, and await each one before release().';
+  const allowMoreTime =
+    'If db.transaction() ran out of time, give it a longer timeout or less to do.';
+  return new CliStructuredError('DRIVER.NOT_CONNECTED', `${displayName} connection was released`, {
+    why: 'The connection was already released or closed when this statement was sent, or it was released or closed while the statement waited for its turn or while its rows were still being read. release() and destroy() do that, and so does Prisma when db.transaction() runs out of time or cannot end its transaction. db.transaction() then rejects with an error of its own.',
+    fix: `${awaitFirst} ${allowMoreTime}`,
+    nextActions: [
+      { kind: 'edit-file', label: awaitFirst },
+      { kind: 'user-choice', label: allowMoreTime },
+    ],
   });
 }
 
@@ -220,7 +233,7 @@ abstract class MysqlQueryable implements SqlQueryable {
   }
 
   /**
-   * Streams the rows of `request` as they arrive; the package pauses the socket while the caller is busy. A caller that stops reading early is handled by {@link MysqlQueryable.#stopEarly}. A fatal error, such as a lost connection, destroys the client.
+   * Streams the rows of `request` as they arrive; the package pauses the socket while the caller is busy. When the caller stops reading early, {@link RowStream.stopForReader} ends the statement. A fatal error, such as a lost connection, destroys the client.
    */
   async *#streamRows<Row>(request: SqlExecuteRequest): AsyncGenerator<Row> {
     const client = await this.acquireClient();
@@ -757,7 +770,7 @@ export class MysqlDriver<TargetId extends string = 'mysql'>
   }
 
   /**
-   * Destroys a client only after an error the package marks fatal, or after a cancel that went out without an answer once the rest of its result was read (`cancelUnconfirmed`). The package marks an error fatal when the connection's socket is gone or can no longer be trusted, and it has then already set the connection closed and failed every command on it (`fatalError` in its `connection.js`), so no command is receiving and its `destroy()` sends no `KILL`. A statement the caller stopped early is cancelled and read to its end instead (`#stopEarly`).
+   * Destroys a client in two cases only: after an error the `mariadb` package marks fatal, and when the server did not answer a cancel (`cancelUnconfirmed`), after the rest of the cancelled statement's rows has been read. The package marks an error fatal when the connection's socket is gone or can no longer be trusted, and it has then already set the connection closed and failed every command on it (`fatalError` in its `connection.js`), so no command is receiving and its `destroy()` sends no `KILL`. When a caller stops a statement early and the server confirms the cancel, the client is kept (`RowStream.stopForReader`).
    */
   protected async releaseClient(client: PoolConnection, { destroy }: Outcome): Promise<void> {
     try {

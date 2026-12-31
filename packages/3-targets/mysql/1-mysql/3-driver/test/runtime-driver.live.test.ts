@@ -1404,6 +1404,10 @@ function describeRuntimeDriver(server: DriverServer): void {
                 const refusal = {
                   code: 'DRIVER.NOT_CONNECTED',
                   message: `A cancel on this ${server.displayName} connection could not be confirmed, so the connection can no longer be used`,
+                  why: expect.stringContaining('before all its rows had been read'),
+                  nextActions: [
+                    { kind: 'user-choice', label: expect.stringContaining('connection()') },
+                  ],
                 };
                 expect({
                   next,
@@ -1415,6 +1419,44 @@ function describeRuntimeDriver(server: DriverServer): void {
                   rollback: expect.objectContaining(refusal),
                   quick: true,
                   closed: true,
+                });
+              },
+              { stream: true, poolOptions: { max: 2 } },
+            );
+          }),
+        server.urlVariable,
+      );
+    });
+
+    it('refuses a commit whose half-read stream could not be cancelled for certain, and stores nothing of the transaction', {
+      timeout: 20_000,
+    }, async () => {
+      await withMysqlDatabase(
+        ({ url }) =>
+          withKillDelayingProxy(url, async (proxyUrl) => {
+            await withDriver(
+              proxyUrl.toString(),
+              async (driver) => {
+                await driver.execute({ sql: 'CREATE TABLE t (n INT)' });
+                const connection = await driver.acquireConnection();
+                const transaction = await connection.beginTransaction();
+                await transaction.execute({ sql: 'INSERT INTO t VALUES (1)' });
+                const rows = transaction.query({ sql: manyRows })[Symbol.asyncIterator]();
+                await rows.next();
+                const commit = await transaction.commit().then(
+                  () => undefined,
+                  (error: unknown) => error,
+                );
+                await connection.release();
+                expect({
+                  commit,
+                  stored: await collect(driver.query({ sql: 'SELECT n FROM t' })),
+                }).toEqual({
+                  commit: expect.objectContaining({
+                    code: 'DRIVER.NOT_CONNECTED',
+                    why: expect.stringContaining('its transaction ended'),
+                  }),
+                  stored: [],
                 });
               },
               { stream: true, poolOptions: { max: 2 } },

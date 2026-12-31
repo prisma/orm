@@ -213,6 +213,12 @@ describe('withTransaction when the callback returns', () => {
     expect(await pending).toMatchObject({
       ...transactionClosed,
       message: expect.stringContaining('This operation was not sent to the database.'),
+      why: expect.stringContaining('had already ended'),
+      nextActions: [
+        { kind: 'edit-file', label: expect.stringContaining('commit() or rollback()') },
+        { kind: 'user-choice', label: expect.stringContaining('longer timeout') },
+        { kind: 'edit-file', label: expect.stringContaining('Remove the second call') },
+      ],
     });
     expect(sentSql(setup.driver)).not.toContain('insert held');
   });
@@ -237,8 +243,12 @@ describe('withTransaction when the callback returns', () => {
     expect(await pending).toMatchObject({
       ...transactionClosed,
       message: expect.stringContaining(
-        'The statement may have been sent, so check whether its changes are stored.',
+        'The statement may have been sent. Its changes are stored only if the whole transaction is committed.',
       ),
+      why: expect.stringContaining('still being read'),
+      nextActions: [
+        { kind: 'edit-file', label: expect.stringContaining('commit() or rollback()') },
+      ],
     });
   });
 });

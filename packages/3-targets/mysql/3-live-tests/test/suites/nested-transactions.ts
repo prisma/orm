@@ -250,6 +250,38 @@ export function describeNestedTransactions(server: LiveServer): void {
       });
     });
 
+    it('tells a query that waits when db.transaction() runs out of time that Prisma closed the connection', async () => {
+      await withSeededDatabase(server, exampleDatabase, async (url) => {
+        await using db = server.client({
+          url,
+          verifyContractSignature: false,
+          poolOptions: { max: 1 },
+          stream: true,
+        });
+        let waiting: Promise<unknown> = Promise.resolve();
+        const transaction = db.transaction(
+          async (tx) => {
+            for await (const _ of tx.orm.User.select('id').all()) {
+              waiting = emails(tx).catch((error: unknown) => error);
+              await waiting;
+            }
+          },
+          { timeout: 300 },
+        );
+
+        await expect(transaction).rejects.toMatchObject({ code: 'RUNTIME.TRANSACTION_TIMEOUT' });
+        expect(await waiting).toMatchObject({
+          code: 'DRIVER.NOT_CONNECTED',
+          message: `${server.displayName} connection was released`,
+          why: expect.stringContaining('so does Prisma when db.transaction() runs out of time'),
+          nextActions: [
+            { kind: 'edit-file', label: expect.stringContaining('If you took the connection') },
+            { kind: 'user-choice', label: expect.stringContaining('longer timeout') },
+          ],
+        });
+      });
+    });
+
     it('keeps a statement sent on a held connection before a transaction that rolls back there', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
         await using db = server.client({

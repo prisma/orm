@@ -58,6 +58,7 @@ export interface DriverFailures {
   /** Whether the driver answers a query with all its rows at once, as PostgreSQL's does without a cursor. */
   readonly answersWithWholeResults?: boolean;
   readonly begin?: Error;
+  readonly beginHeldUntil?: Promise<void>;
   readonly query?: Error;
   readonly execute?: Error;
   readonly commit?: Error;
@@ -67,6 +68,7 @@ export interface DriverFailures {
   readonly release?: Error;
   readonly destroy?: Error;
   readonly savepoint?: Error;
+  readonly savepointHeldUntil?: Promise<void>;
   readonly releaseSavepoint?: Error;
   readonly rollbackToSavepoint?: Error;
   readonly savepointEndHeldUntil?: Promise<void>;
@@ -98,6 +100,7 @@ function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver 
     };
   const openSavepoint = async (name: string): Promise<SqlTransaction> => {
     events.push({ name: `SAVEPOINT ${name}` });
+    await failures.savepointHeldUntil;
     if (failures.savepoint) throw failures.savepoint;
     return {
       ...queryable,
@@ -134,6 +137,7 @@ function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver 
     ...queryable,
     beginTransaction: vi.fn().mockImplementation(async () => {
       events.push({ name: 'begin' });
+      await failures.beginHeldUntil;
       if (failures.begin) throw failures.begin;
       return transaction;
     }),
