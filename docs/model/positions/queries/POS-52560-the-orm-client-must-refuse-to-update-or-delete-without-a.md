@@ -2,6 +2,7 @@
 type: Position
 description: "The ORM client must refuse to update or delete without a filter."
 x-serves: [PRI-245748]
+x-follows-from: [POS-585516]
 ---
 
 # Scope

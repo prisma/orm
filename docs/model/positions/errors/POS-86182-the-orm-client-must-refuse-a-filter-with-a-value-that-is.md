@@ -2,6 +2,7 @@
 type: Position
 description: "The ORM client must refuse a filter with a value that is `undefined`: TypeScript reports it where the types show it, and otherwise the call fails before anything is sent."
 x-serves: [PRI-245748]
+x-follows-from: [POS-585516]
 ---
 
 # Scope

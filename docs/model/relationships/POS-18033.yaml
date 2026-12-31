@@ -1,2 +1,4 @@
+follows_from POS-585516:
+  "d8d0a421 b188e682"
 serves PRI-318604:
   "d8d0a421 268f04f2"

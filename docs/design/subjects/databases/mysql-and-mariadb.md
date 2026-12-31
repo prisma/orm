@@ -62,9 +62,10 @@ MariaDB also has `RETURNING` for `INSERT` and `DELETE`, but not for `UPDATE`. Th
 
 [^POS-83633]: **POS-83633.** The key `db.returning` must stand for `RETURNING` on `INSERT`, `UPDATE` and `DELETE` together. *Scope:* Every SQL database. MariaDB has it only for `INSERT` and `DELETE`, so it doesn't provide the capability.
 
-**The code that reads a schema from the database** turns MariaDB's answer into MySQL's form, so all code that works with the schema can be shared.[^POS-41472] MariaDB describes some columns and default values in other words, for example `int(11)` where MySQL says `int`. MySQL also has indexes on expressions, which MariaDB doesn't have.
+**The code that reads a schema from the database** turns MariaDB's answer into MySQL's form, so all code that works with the schema can be shared.[^POS-41472] MariaDB describes some columns and default values in other words, for example `int(11)` where MySQL says `int`. MySQL also has indexes on expressions, which MariaDB doesn't have.[^POS-654737]
 
 [^POS-41472]: **POS-41472.** The code that reads a schema from MariaDB must bring the answer into MySQL's form, so that all code that works with the schema can be shared. *Scope:* MariaDB, for columns and default values that it describes in other words, such as `int(11)` for `int`.
+[^POS-654737]: **POS-654737.** An application on MariaDB has to do without indexes on expressions, which MySQL has. *Scope:* MariaDB, also after a move from MySQL.
 
 MariaDB's target also has an ID and a name of its own[^POS-749646], and tells the driver by which error number MariaDB reports a violated check constraint.
 

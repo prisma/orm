@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`db.transaction` must be available only if the contract lists the capability `conn.interactiveTransactions`."
+x-follows-from: [POS-35885]
 ---
 
 # Scope

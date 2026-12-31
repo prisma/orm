@@ -5,7 +5,7 @@ description: "Prisma ORM must refuse to build a contract in which a model has no
 
 # Scope
 
-Every contract for MongoDB
+Every contract for MongoDB. Otherwise, the ORM client would use a collection without indexes and without a check of its documents, and nobody would notice
 
 # Presented in
 

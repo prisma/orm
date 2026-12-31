@@ -78,7 +78,7 @@ Models that own each other form a tree, and none contains itself.[^POS-64840] Da
 
 A model from which queries can start needs a collection of its own, and so does a model to which a reference leads.[^POS-46800] Otherwise, the ORM client would use a collection that isn't in the contract. This collection would have no indexes and no check of its documents, and nobody would notice if its fields changed. So Prisma ORM refuses to build such a contract.[^POS-46800]
 
-[^POS-46800]: **POS-46800.** Prisma ORM must refuse to build a contract in which a model has no collection of its own, although queries can start from it or a reference leads to it. *Scope:* Every contract for MongoDB.
+[^POS-46800]: **POS-46800.** Prisma ORM must refuse to build a contract in which a model has no collection of its own, although queries can start from it or a reference leads to it. *Scope:* Every contract for MongoDB. Otherwise, the ORM client would use a collection without indexes and without a check of its documents, and nobody would notice.
 
 ## All variants of a model are stored in one collection
 
@@ -114,7 +114,7 @@ A collection gets no validator if its *control policy*, by which a contract says
 Several models can share a collection without being variants of each other. A document then has to match one of them, but nothing says which one it is.[^POS-11293] So if two of the models have the same field, Prisma ORM doesn't plan to rename or remove it in one of them: this would also change the documents of the other.[^POS-50242] It only plans a rename that all these models make at once, to the same new name.[^POS-50242] You can move the models to separate collections, or write the change into the migration by hand, with a filter that finds only the right documents.[^POS-50242]
 
 [^POS-11293]: **POS-11293.** A document in a collection that several models share must match one of these models. *Scope:* MongoDB, for models that aren't variants of each other.
-[^POS-50242]: **POS-50242.** If several models share a collection without being variants of each other, Prisma ORM must not plan to rename or remove a field in one of them if another one has it, too. *Scope:* MongoDB. A rename that all these models make at once, to the same new name, is planned. The author can move the models to separate collections, or write the change into the migration by hand.
+[^POS-50242]: **POS-50242.** If several models share a collection without being variants of each other, Prisma ORM must not plan to rename or remove a field in one of them if another one has it, too. *Scope:* MongoDB. A rename that all these models make at once, to the same new name, is planned. The author can move the models to separate collections, or write the change into the migration by hand, with a filter that finds only the right documents. Without the filter, the change also reaches the documents of the other model.
 
 ## The ORM client works much as on SQL, with MongoDB's own operations
 
@@ -151,10 +151,11 @@ MongoDB can also report changes as they happen, in a *change stream* that never 
 
 ## MongoDB can't roll back a schema change
 
-A run of migrations that fails can't be undone as a whole, because MongoDB can't change collections or indexes in a transaction.[^POS-37762] [^ASM-503312] MySQL and MariaDB can't undo one, either. Migrations are planned, reviewed and run as on SQL, and change collections with their options, indexes and validators ([Migrations](../migrations.md)).[^POS-37762] But no lock keeps two runs apart on MongoDB ([Running a migration](../migrations/running.md#db-migrate-takes-a-lock-against-a-second-run-except-on-mongodb)).[^POS-32592]
+A run of migrations that fails can't be undone as a whole, because MongoDB can't change collections or indexes in a transaction.[^POS-92668] [^ASM-503312] MySQL and MariaDB can't undo one, either. Migrations are planned, reviewed and run as on SQL, and change collections with their options, indexes and validators ([Migrations](../migrations.md)).[^POS-37762] But no lock keeps two runs apart on MongoDB ([Running a migration](../migrations/running.md#db-migrate-takes-a-lock-against-a-second-run-except-on-mongodb)).[^POS-32592]
 
-[^POS-37762]: **POS-37762.** Migrations on MongoDB must be planned, reviewed and run as on SQL databases. *Scope:* Every migration on MongoDB. A run that fails isn't undone as a whole.
+[^POS-92668]: **POS-92668.** All operations of a run, in every contract space, must run in one transaction, which is undone if the run fails. *Scope:* PostgreSQL and SQLite, for `db migrate`, `db init` and `db update`: the migrations of the application and of extensions, and the operations that `db init` and `db update` plan for the application. The Prisma contract space is brought up to date before, and stays so. On MySQL, MariaDB and MongoDB, the operations that ran stay.
 [^ASM-503312]: **ASM-503312.** MongoDB can't change collections or indexes in a transaction.
+[^POS-37762]: **POS-37762.** Migrations on MongoDB must be planned, reviewed and run as on SQL databases. *Scope:* Every migration on MongoDB. A run that fails isn't undone as a whole.
 [^POS-32592]: **POS-32592.** Two runs that change the same database at the same time must not go unnoticed. *Scope:* Every target. Where the database has locks, the second run waits or fails. On MongoDB, a run that finds that another one has changed the signature fails.
 
 Prisma ORM completes one *[contract space](../migrations/contract-spaces.md)* after the other.[^POS-13969] The application and each extension with collections of its own have separate migrations, and each such set, with its contract, is a contract space. When the operations of a migration have run, Prisma ORM writes the *signature* of its contract space, which says which contract the database was checked against.[^POS-13969] After the last one, it first checks the schema.[^POS-13969] If a later contract space fails, the earlier ones stay, and the next run skips them.[^POS-13969] In the one that failed, it also skips each operation whose check shows that its work is done ([Running a migration](../migrations/running.md)).[^POS-99421]

@@ -47,7 +47,7 @@ A command that neither offers can be written as a raw one, with `db.query.rawCom
 
 An *aggregation pipeline* is a list of *stages* through which the documents pass, and Prisma ORM uses it also for a simple read.[^POS-34762] MongoDB has a second way to read, `find()`. It can do nothing that a pipeline can't, and it can't load references. With both, each feature of a query would have to be built twice. A simple `find()` may be a little faster, but not by enough to matter ([ADR 183](../../../architecture%20docs/adrs/ADR%20183%20-%20Aggregation%20pipeline%20only%2C%20never%20find%20API.md)).
 
-[^POS-34762]: **POS-34762.** Prisma ORM must read from MongoDB with an aggregation pipeline, and never with `find()`. *Scope:* Every read in the ORM client and the query builder, also a simple one.
+[^POS-34762]: **POS-34762.** Prisma ORM must read from MongoDB with an aggregation pipeline, and never with `find()`. *Scope:* Every read in the ORM client and the query builder, also a simple one. `find()` can't load references, and with both ways, each feature of a query would have to be built twice.
 
 ## `include` never changes which documents a read returns
 

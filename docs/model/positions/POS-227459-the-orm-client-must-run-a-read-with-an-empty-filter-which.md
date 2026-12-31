@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client must run a read with an empty filter, which returns every record."
+x-follows-from: [POS-585516]
 ---
 
 # Scope

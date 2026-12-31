@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the data of a write has a field that is `undefined`, the ORM client must leave the field out."
+x-follows-from: [POS-585516]
 ---
 
 # Scope

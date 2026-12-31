@@ -208,7 +208,7 @@ await call.transaction(async (tx) => {
 
 If the activity was started in a transaction, this becomes a savepoint of it ([Transactions](transactions.md)).[^POS-10959]
 
-[^POS-10959]: **POS-10959.** A transaction that is started in another one, with `tx.transaction`, must always run in a savepoint, and never join the outer one. *Scope:* SQL databases, to any depth. There is no option to choose otherwise. *Explained in:* [Transactions](transactions.md), [Transactions: A nested transaction is always a savepoint](transactions.md#a-nested-transaction-is-always-a-savepoint)
+[^POS-10959]: **POS-10959.** A transaction that is started in another one, with `tx.transaction`, must always run in a savepoint, and never join the outer one. *Scope:* SQL databases, to any depth. There is no option to choose otherwise. If it joined the outer one, and the caller handled its error, the changes made before the error would stay and be committed. *Explained in:* [Transactions](transactions.md), [Transactions: A nested transaction is always a savepoint](transactions.md#a-nested-transaction-is-always-a-savepoint)
 
 **If middleware has answered the call, you send nothing.** The framework doesn't know what a possible result of your call is, so you check the answer. If it fits, you end the activity as succeeded, without a result of your own, and return the answer. If it doesn't fit, you end the activity as failed, and don't return it.[^POS-50198]
 
