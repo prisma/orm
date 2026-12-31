@@ -39,7 +39,12 @@ A field that a Prisma 6 schema marks `@ignore` is now in the contract too, and t
 
 `prisma db sign` does not look at the documents. If the documents hold a field under another name or type than the schema says, signing and `prisma db verify` still succeed, and the application reads the field as missing or fails to read it. Signing also replaces the saved copy of the contract, which could have shown the difference.
 
-So if a stored name (`@map`) or a type in the schema changed since the database was last signed, or you don't know, look at some documents of each changed collection first. If they don't follow the schema, tell the user which fields differ and let them decide whether to change the documents or the schema. Sign when they agree.
+So see what changed first:
+
+1. **Find the contract that the database is signed with.** `prisma db verify` names its hash. If `contract.json` is committed, `git log --oneline -S <signed hash> -- <contract.json>` lists the commits, and the oldest one holds it: `git show <commit>:<contract.json>`. In a shallow clone, run `git fetch --unshallow` first. The migrations folder may have it, too, in `snapshots/<signed hash>/contract.json`. If you find neither, check the documents of every collection in step 3.
+2. **Compare the two,** with their keys sorted, because the saved copy has another order: `diff <(jq -S . <old>) <(jq -S . <new>)`. A contract that 8.0.1 wrote has no `documentShapes`, so compare the models under `domain`. A name that is gone beside a new one may be a rename. A changed `codecId` is a new type.
+3. **If a collection or field has another name or type, check that the documents already have it.** No Prisma command does that for you. Count the documents that still have the old name, such as `db.posts.countDocuments({ title: { $exists: true } })` in `mongosh`, and look at some for a changed type.
+4. **If the documents fit, run `prisma db sign`.** If they don't, or you can't tell, don't sign, because that would hide the difference. Tell the user which fields differ, and let them decide whether to change the documents or the schema.
 
 ### Branches with a migration of their own
 

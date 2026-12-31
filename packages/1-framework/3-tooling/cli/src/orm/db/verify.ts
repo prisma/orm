@@ -137,10 +137,11 @@ function commandLine(mode: DbVerifyMode, strict: boolean): string {
 /** The signature verdict as a finding, keeping the code the commander raised. */
 function signatureFindingDiagnostic(
   result: VerifyDatabaseResult,
+  contractPath: string,
   invocation: CliInvocation,
 ): Diagnostic {
   const { ok: _ok, ...diagnostic } = normalizeError(
-    signatureFindingError(result, invocation),
+    signatureFindingError(result, contractPath, invocation),
   ).toEnvelope();
   return diagnostic;
 }
@@ -155,7 +156,11 @@ function signatureDriftDiagnostic(drift: unknown): Diagnostic {
   return diagnostic;
 }
 
-function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvocation) {
+function signatureFindingError(
+  result: VerifyDatabaseResult,
+  contractPath: string,
+  invocation: CliInvocation,
+) {
   if (result.code === VERIFY_CODE_SIGNATURE_MISSING) {
     return errorSignatureMissing();
   }
@@ -167,6 +172,7 @@ function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvo
           expected: result.contract.storageHash,
           ...ifDefined('actual', result.signature?.storageHash),
         },
+        contractPath,
         invocation,
       );
     }
@@ -196,19 +202,21 @@ function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvo
 }
 
 /**
- * The database is signed with another contract's storage hash. `db verify` does not read the database's change policy, so each way forward is a choice that says when it applies, not a command to run.
+ * The database is signed with another contract's storage hash. `db verify` knows neither who changes the database nor its change policy, so each way forward is a choice that says when it applies, not a command to run. The error reference has the conditions on the policy.
  */
 function errorStorageHashMismatch(
   hashes: {
     readonly expected: string;
     readonly actual?: string;
   },
+  contractPath: string,
   invocation: CliInvocation,
 ): ActionableCliError {
   const choices = [
-    `If migrations on disk lead from the database's contract to this one and the database's change policy permits migrate, apply them with \`${cliCommand(invocation, 'db migrate')}\`; \`${cliCommand(invocation, 'migration status')}\` shows whether they do.`,
-    `If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with \`${cliCommand(invocation, 'db update')}\`.`,
+    `If only Prisma 8 changes the tables or collections of this database, and it does so by migrations, apply them with \`${cliCommand(invocation, 'db migrate')}\`. If none leads to this contract yet, plan one first with \`${cliCommand(invocation, 'migration plan')}\`. \`${cliCommand(invocation, 'migration status')}\` shows which.`,
     'If this contract is older than the one the database is signed with, deploy the application with the newer contract instead of changing the database.',
+    `If only Prisma 8 changes the tables or collections of this database, and it does so without migrations, run \`${cliCommand(invocation, 'db update')}\`. It can drop what this contract doesn't name.`,
+    `If an earlier Prisma version (the contract comes from \`prisma6Schema\` or \`prisma7Schema\`) or another program changes them, never change them with Prisma 8, also when another error advises that. Let that program make its change first, and check that the stored data fits ${contractPath}. Only then record this contract with \`${cliCommand(invocation, 'db sign')}\`: it doesn't look at MongoDB documents, and signing hides a difference. The error reference has the steps.`,
   ];
   return new ActionableCliError(
     'CONTRACT.SIGNATURE_MISMATCH',
@@ -731,7 +739,9 @@ export function createDbVerifyCommand(
               {
                 data: output,
                 exitCode: FINDINGS_EXIT_CODE,
-                diagnostics: [signatureFindingDiagnostic(verified, invocation)],
+                diagnostics: [
+                  signatureFindingDiagnostic(verified, emitted.value.displayPath, invocation),
+                ],
               },
               verifyPresentations({
                 invocation: cliInvocation(ctx, args.flags.db),

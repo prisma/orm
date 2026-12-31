@@ -112,6 +112,15 @@ withTempDir(({ createTempDir }) => {
         const verifyFail = await runDbVerify(ctx);
         expect(verifyFail.exitCode, 'L.01: db verify reports a finding').toBe(4);
         expect(engineDiagnosticCodes(verifyFail)).toEqual(['CONTRACT.SIGNATURE_MISMATCH']);
+        expect(
+          verifyFail.presented?.diagnostics[0]?.nextActions?.map(({ label }) => label),
+          'L.01: the ways forward',
+        ).toEqual([
+          expect.stringContaining('db migrate'),
+          expect.stringContaining('deploy the application with the newer contract'),
+          expect.stringContaining('db update'),
+          expect.stringMatching(/`prisma7Schema`.* fits \S*contract\.json\. .*db sign/),
+        ]);
 
         // L.02: db verify --schema-only (fails — missing name column)
         const schemaVerifyFail = await runDbVerify(ctx, ['--schema-only']);

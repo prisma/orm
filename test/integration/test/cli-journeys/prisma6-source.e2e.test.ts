@@ -292,6 +292,12 @@ withTempDir(({ createTempDir }) => {
       const verify = await runDbVerify(ctx, ['--json']);
       expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(4);
       expect(engineDiagnosticCodes(verify)).toEqual(['CONTRACT.SIGNATURE_MISMATCH']);
+      expect(verify.presented?.diagnostics[0]?.nextActions?.map(({ label }) => label)).toEqual([
+        expect.stringContaining('db migrate'),
+        expect.stringContaining('deploy the application with the newer contract'),
+        expect.stringContaining('db update'),
+        expect.stringMatching(/`prisma6Schema`.* fits contract\.json\. .*db sign/),
+      ]);
     });
 
     it('leaves the values of a field in the documents when the schema marks it @ignore', async () => {
