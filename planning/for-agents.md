@@ -193,6 +193,8 @@ GitHub can't tell what Will should weigh, so `items.json` is yours to keep. When
 
 ## What Will hears, and when
 
+**Before a question goes to Will, answer it yourself in this order.** Who meets this, doing what, and how often? If you can't name an ordinary user, it is a ticket of low priority and no question. If it is real, do the recorded design, the principles or the bar settle it? Then decide, and he sees it in the pull request. Only what is left is for him: whether we want something, a recorded decision that has to fall, or a step that only he can take. The need for his permission, as for a change in the framework folder, doesn't make a problem real. On 30 and 31 December the coordinator asked him about twenty times for such a permission, for two first deploys at the same moment on a new database. An unanswered question isn't asked again in each message: it stands on the status page.
+
 Something is ready for approval, a question needs Will, or Will asks. No progress reports. When nothing needs Will, keep working and don't wait to be told: on the first day the plan was in Linear and nobody had started the first sessions, although nothing stood in the way.
 
 ## Mistakes already made here
