@@ -33,6 +33,7 @@ Ticket: TML-4483. Pull request: [#31648](https://github.com/prisma/orm/pull/3164
 - A command can wait for hours without a sign of progress.
 - A database user with a custom role that lacks `collStats` is refused. `db migrate --dry-run` doesn't warn of it.
 - On `main`, a run that stops isn't recorded, so the next one starts at the first migration again and repeats operations without a check, such as a `dropCollection`. That is so after every stop today. The waiting adds one: a run that until now signed wrongly can stop instead. #31646 ends the repeating of finished migrations. Operations of the migration that was interrupted can still run again (TML-4578). The coordinator has agreed that no release is cut between the two without need.
+- Because an unfinished index is a difference now, `db verify` and `db sign` print their general steps for it: change the database or the contract, or, where the database's policy permits only migrations, sign an earlier contract. None of them fits. Waiting is right, and the message above the steps says so. Better steps need a change in `packages/1-framework`: TML-4510, before GA.
 - Somebody created the index by hand, with the fields of its filter in another order: while it is unfinished, the run stops with a refusal instead of waiting. It never signs.
 
 ## Done when
