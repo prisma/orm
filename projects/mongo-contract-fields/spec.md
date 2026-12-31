@@ -42,15 +42,15 @@ A collection entry in `storage` gets a `documentShapes` list. Take a `posts` col
   "documentShapes": [
     {
       "fields": {
-        "_id":    { "nullable": false, "type": { "kind": "scalar", "codecId": "mongo/objectId@1" } },
-        "kind":   { "nullable": false, "type": { "kind": "scalar", "codecId": "mongo/string@1" } },
-        "t":      { "nullable": false, "type": { "kind": "scalar", "codecId": "mongo/string@1" } },
+        "_id":    { "nullable": false, "type": { "kind": "scalar", "codecId": "mongo/objectId@1", "dataType": "mongo/objectid" } },
+        "kind":   { "nullable": false, "type": { "kind": "scalar", "codecId": "mongo/string@1", "dataType": "mongo/string" } },
+        "t":      { "nullable": false, "type": { "kind": "scalar", "codecId": "mongo/string@1", "dataType": "mongo/string" } },
         "author": {
           "nullable": true,
           "type": {
             "kind": "document",
             "fields": {
-              "name": { "nullable": false, "type": { "kind": "scalar", "codecId": "mongo/string@1" } }
+              "name": { "nullable": false, "type": { "kind": "scalar", "codecId": "mongo/string@1", "dataType": "mongo/string" } }
             }
           }
         }
@@ -59,24 +59,25 @@ A collection entry in `storage` gets a `documentShapes` list. Take a `posts` col
       "variants": {
         "article": {
           "fields": {
-            "summary": { "nullable": true, "type": { "kind": "scalar", "codecId": "mongo/string@1" } }
+            "summary": { "nullable": true, "type": { "kind": "scalar", "codecId": "mongo/string@1", "dataType": "mongo/string" } }
           }
         }
       }
     }
   ],
-  "validator": { "...": "derived from the same fields" }
+  "validator": { "...": "describes the same fields" }
 }
 ```
 
 - **The key is `documentShapes`,** not `documents`: in a MongoDB collection, documents are the data, as rows are in a table, and this list describes their shape. The code already uses the word (`ValidatorDocumentShape`).
+- **Every scalar records its data type beside its codec.** The codec says how the application sees a value, and the data type what the database stores. `mongo/date@1` and `mongo/date-instant@1` both store `mongo/date`. SQL columns record both for the same reasons (ADR 254): the hash covers what the database stores, and code without the codecs can read it, also when the extension that brought a codec is gone. It stands inside `type`, at every depth and in the members of value objects, because MongoDB stores each of them with a type of its own. Only `storage` has it: a model's fields name the codec alone. It is written from the codec, so the pairs of the built-in codecs are final at GA.
 - **Fields are keyed by stored name.** A field has the shape a value object's field already has in `storage` (`nullable`, `type`, `many`, `dict`, `valueSet`), so storage has one way to describe a field. A field typed by an enum refers to the storage value set, and one that holds a value object refers to its storage entry, as they do inside a value object today.
 - **An entry is one kind of root document.** `discriminator` is the stored name of the discriminator field, and `variants` holds, by discriminator value, the fields each variant adds. The two are written together or not at all. A field a variant only restates from its base is not repeated.
-- **`_id` is always there.** A model that declares none gets the `objectId` field MongoDB adds, as in the validator. An embedded model may be stored as `_id`, and is then not nullable. Two contracts the builder accepts today have no document that fits, and will be refused: a variant that declares an `_id` of another type while its base declares none, where the message says to declare it on the base, and a list of embedded models stored as `_id`, which MongoDB does not allow. The builder also refuses a nullable value object stored as `_id`, as it does a nullable scalar, and a field and an embed relation of one model stored under one name, which today only the reader refuses.
+- **`_id` is always there.** A model that declares none gets the `objectId` field MongoDB adds, as in the validator. An embedded model may be stored as `_id`, and is then not nullable. A list of embedded models or a value object that is a list, stored as `_id`, has no document that fits, and is written as it is. Refusing such schemas is on TML-4709.
 - **The list is a set.** Its entries are sorted by content, and two root models with the same stored shape give one entry. Order and repetition mean nothing to the database, so they do not reach the hash.
-- **No model name appears.** Storage may not refer to the domain plane. Renaming a model that keeps its collection name leaves storage and its hash unchanged, as on SQL.
+- **No model name appears.** Storage may not refer to the domain plane. Renaming a model that keeps its collection name leaves the list unchanged. In a managed collection with several root models it can still change the validator, and so the hash, until slice B3 orders the validator by content.
 
-The builder every source calls (`buildMongoContractFromDefinition`) derives `documentShapes` for every collection, whatever its control policy, and derives the validator from the same source. The normal form sorts the list and leaves out `many: false` and an empty `typeParams`, as for value objects. No existing contract holds the key, so the frozen hash rules still give every existing contract its hash.
+The builder every source calls (`buildMongoContractFromDefinition`) derives `documentShapes` for every collection, whatever its control policy. From slice B3 on, the validator is derived from the list. Until then both are derived from the models, and a test compares their field names. The normal form sorts the list and leaves out `many: false` and an empty `typeParams`, as for value objects. No existing contract holds the key, so the frozen hash rules still give every existing contract its hash.
 
 ### Embedded models are written in place
 
@@ -86,26 +87,22 @@ This works only if an embedded model cannot contain itself, and today it can: Ty
 
 `nullable` is `true`, because the contract cannot say that an embedded model is required and the ORM writes documents without one. In this family `nullable` means "may be absent or null", so the validator now accepts `null` there too. The ORM's type already says such a field is always present; TML-3245 covers that. A required embedded model, added later, would say `false`.
 
-An entry and a `document` type share one definition: `fields`, and optionally `discriminator` with `variants`. The builder refuses the last two on an embedded model today, and allowing them later needs no second way to write them. The `document` type belongs to the MongoDB family. The framework's field type and value object entry do not change.
+An entry and a `document` type share one definition: `fields`, and optionally `discriminator` with `variants`. The builder refuses the last two on an embedded model today, and allowing them later needs no second way to write them. The `document` type belongs to the MongoDB family. The framework's field type and its schema for value objects do not change: MongoDB gets a schema of its own for value objects, as SQL has, which also holds the data type.
 
 ### The normal form and what a reader checks
 
 Both are kept for all of Prisma 8, so they are complete from the start.
 
-**Normal form, in this order:** leave out `many: false` and an empty `typeParams` at every depth, variants included; drop entries equal to another; sort the entries by their compact JSON with sorted keys, compared by UTF-16 code unit, as ADR 010 does for indexes. `nullable` is always written. A collection with no root document writes `"documentShapes": []`, because an absent key means an old file. The validator's branches follow the order of the normal form.
+**Normal form, in this order:** leave out `many: false` and an empty `typeParams` at every depth, variants included; drop entries equal to another; sort the entries by their compact JSON with sorted keys, as ADR 010, step 5, says. `nullable` is always written. A collection with no root document writes `"documentShapes": []`, because an absent key means an old file. From slice B3 on, the validator's branches follow this order.
 
-**A reader checks**, only where `documentShapes` is present, so that files from 8.0.1 still load:
+**What a reader checks** is the structure of the file and what the list can answer by itself. Without the key it checks nothing new, so files from 8.0.1 still load:
 
-1. every value object and value set a field refers to is in storage, at any depth;
-2. `many` and `dict` are well formed and not both present;
-3. every entry has an `_id` that is required and not a list;
-4. `discriminator` names a required scalar field of the entry that is not a list, `variants` is not empty, and no variant repeats a base field. Commands also check that its type is text, when the configuration registers its codec; a client at startup has no codecs to check it with;
-5. every stored field and embedded model of a root model or variant is in one entry of its collection, with the same type, nullability and list setting. An entry may hold more than the models declare, inside embedded models too, because `@ignore` fields are recorded there, and its `_id` may have any type when no model declares one. The check stays inside one contract: it never follows a relation to another contract space, and an extension's contract is checked on its own;
-6. type parameters are ones their type accepts;
-7. no stored name is `__proto__`;
-8. embedded models follow the ownership rule above;
-9. every `kind` Prisma writes on a collection, index, validator or options object is there (TML-4003);
-10. if one collection of the contract has the key, all have it. No release writes a mixed file, and refusing one now spares every later reader from deciding what it means.
+1. if one collection of the contract has the key, all have it;
+2. `discriminator` and `variants` are written together or not at all, the discriminator is one of the entry's fields, and no variant repeats a field of its entry;
+3. each value object and value set that a field names is in storage, at any depth;
+4. every scalar in `storage` has its `dataType`, also in value objects. Commands, which have the codecs, also check that a registered codec stores that type.
+
+The list is not compared with the models. No release writes a list that contradicts them, because the one builder derives it, and nothing reads the list yet that could be misled. `docs/design/subjects/data-contract.md` says that whoever reads a stored contract checks only its structure. A check against the models can be added at any time, for the application's own contract.
 
 A field of a union type is refused for now, because no source writes one and the validator cannot describe it. Allowing it later is an addition.
 
@@ -131,9 +128,9 @@ The commands print no new line. A family can hand the CLI only the path of a fin
 
 ### What a plan does with a field change
 
-**On a managed collection** the planner asks before losing data and rewrites documents, as today. One thing is new: storage now holds a field's codec, not only its BSON type. Changing `BigInt` to `BigInt(as: number)` stores the same values, and now gives a new hash and a migration with no operations. SQL and value objects already behave this way (ADR 309).
+**On a managed collection** the planner asks before losing data and rewrites documents, as today. One thing is new: storage now holds a field's codec and data type, not only its BSON type. Changing `BigInt` to `BigInt(as: number)` stores the same values, and now gives a new hash and a migration with no operations. SQL and value objects already behave this way (ADR 309).
 
-**A field is retyped when its data type changes,** not only when its BSON type does. `BigInt` and `BigInt(as: number)` are two codecs of one data type, so every stored value stays valid. `DateTime` and `Date` are two data types that share the BSON date, and `Date` refuses to read a value that is not at midnight. A plan that changed nothing would leave documents that fail on read. So the planner compares the data types of the two codecs: a changed one goes through the same questions, casts and `--convert` as a changed BSON type, on managed collections, inside embedded documents and value objects, and in the warning for collections Prisma does not manage. For most types the document check cannot find such values, because the validator names BSON types only, and then no message may say that it will. For `Time` and `Duration` it can, by their patterns.
+**A field is retyped when its data type changes,** not only when its BSON type does. `BigInt` and `BigInt(as: number)` are two codecs of one data type, so every stored value stays valid. `DateTime` and `Date` are two data types that share the BSON date, and `Date` refuses to read a value that is not at midnight. A plan that changed nothing would leave documents that fail on read. So the planner compares the data types, which `storage` records: a changed one goes through the same questions, casts and `--convert` as a changed BSON type, on managed collections, inside embedded documents and value objects, and in the warning for collections Prisma does not manage. For most types the document check cannot find such values, because the validator names BSON types only, and then no message may say that it will. For `Time` and `Duration` it can, by their patterns.
 
 **A data type says which values of its BSON type it does not hold,** as a condition on one value that MongoDB can run: a `Date` not at midnight, a binary value that is not a UUID in a `Uuid` field, and any binary subtype but 0 in a `Bytes` field, which stops reading them in the same release. The planner uses it for a field, for the elements of a list and inside a value object. The planner leaves out `null` and missing values itself. A condition may be incomplete, and then its declaration says so: MongoDB 7.0 cannot test the subtype of a binary value of unknown length, so the one for `Bytes` finds 16-byte values only, which covers everything a `Uuid` field can read. A change to a type that declares none, such as `Date` to `DateTime`, needs nothing, because the new type holds every value of the BSON type. What a plan does with a change to a type that declares one:
 
@@ -164,7 +161,7 @@ A write in step 4 can still make two documents equal in a unique index that stay
 **How the planner pairs documents of two contracts**
 
 1. Models pair by statement, then by name, then by where they are stored, as they do today (ADR 324, "The same coordinate is the same object").
-2. A model's entry is the one with exactly the fields it stores. If there is none, because the entry also holds an `@ignore` field, it is the only entry that holds them all and that no other model matches exactly. Otherwise the model has no entry, and rule 3 applies.
+2. A model's entry is the one with exactly the fields it stores. In a collection with one root model it is the only entry, which may also hold `@ignore` fields. Otherwise the model has no entry, and rule 3 applies.
 3. Entries no pair of models accounts for go through the rules for two validators below. This happens when several root models of one collection were renamed in an earlier change that left the hash alone.
 4. In a pair of entries, stored fields that no model maps are compared by stored name. This finds an `@ignore` field.
 5. If entries of an unmanaged collection still do not pair, the plan warns that its fields changed and names the collection.
@@ -178,8 +175,11 @@ A write in step 4 can still make two documents equal in a unique index that stay
 ADR 267 says a SQL table may hold columns its model does not map, and leaves MongoDB out because its storage "declares collections and indexes, not fields". With `documentShapes` that reason is gone, and the decision applies to MongoDB fields:
 
 - The Prisma 6 reader puts an `@ignore` field into `ContractDefinition` as a stored field without a model field, as ADR 267 does for a column, and the shared builder writes it into `documentShapes`. The ORM and its types never see it.
-- The reader still accepts what it accepts today. A default or a generated value on an ignored field says nothing about storage and is not read. A type with no Prisma 8 codec is recorded as `mongo/bson@1`, which holds any value. An ignored relation field stores nothing.
-- Removing `@ignore` from a field whose type has a codec leaves storage unchanged.
+- **Nothing in the list marks such a field.** In a collection with one root model its name needs no record of its own: the unmapped names are those that the list has and the model doesn't map. The planner leaves the values of these fields alone.
+- **In a collection with several root models, or on a variant, the builder refuses an unmapped field,** because nobody could tell whose it is. Only the Prisma 6 reader writes such fields, and Prisma 6.19.3 refuses two models with one `@@map`, so no schema that works today is refused. A later release can lift this by recording the names, which changes no hash.
+- A default or a generated value on an ignored field says nothing about storage and is not read. An ignored relation field stores nothing.
+- **A type that Prisma 8 can't read is recorded as `mongo/bson@1`, any value.** `DateTime @db.Timestamp` is the only one that Prisma 6 accepts. This stays so for the whole of Prisma 8, also once a codec for it exists, because the hash covers it. A test fixes the list of these types. A type that Prisma 6 itself refuses, such as a misspelled one, is refused.
+- Removing `@ignore` from a field leaves storage unchanged, unless the field is recorded as any value. Then the storage can change, without an operation.
 
 At the move to Prisma 8, a schema that leaves the field out gives a question before the migration instead of a stop during it. The question names the field by its stored name (`docs.legacy_key`) and says three answers in full: delete the values from the documents; declare the field, which makes it visible to the application; or, when another program uses the field, make the collection `tolerated`, so that Prisma no longer manages the shape of its documents. On a collection that stays managed the field cannot simply be left, because the validator is closed and Prisma 8's own languages cannot declare a stored field without a model field. ADR 267 records that as an open question for SQL too. When the new schema declares the field, the planner treats it as existing.
 
@@ -262,10 +262,13 @@ A filter is not a value of a field, so no data type decides its form. It is one 
 
 - **Canonical Extended JSON in an index filter,** as `mongo/bson@1` writes it. It would not give the file one form: canonical writes `18` as `{ "$numberInt": "18" }`, so plain numbers, which filters hold today, would need an exception, and `mongo/bson@1` refuses a bare number. What would remain is dates as milliseconds since 1970, which a person has to write in the schema and cannot check in a review, and which would differ from the same filter in `ops.json`.
 
-- **Feed the models' stored names and types into the hash without storing them.** The planner compares storage, so it could not say what changed. ADR 309 rejected the same for value objects.
+- **Feed the models' stored names and types into the hash without storing them.** The hash is computed from `storage` alone, and commands compute it again from the file. So this needs a change to the framework, and nobody could tell a file of 8.0.1 from a new one. ADR 309 rejected the same for value objects.
+- **Store one digest of the fields for each collection.** The derivation and its normal form would be as final as now. The names of `@ignore` fields would be lost, a review would not show what changed, and the pipeline builder could never read fields from storage.
+- **Record the codec alone, without the data type.** Everything works as long as every codec is registered. But a plan could not tell what a removed extension's codec stored, and adding the data type after GA would change every hash. A table from codec to data type in `storage` was the second choice: a change would show at the codec and not at the field.
+- **A key on the model that names its unmapped fields.** It is needed only where several models share a collection, and no source can write that case. It can be added later without a new hash.
 - **Store the validator's JSON Schema for every collection, marked "not enforced".** It records BSON types and not codecs, repeats a nested value object at every place that uses it, and puts a validator in the contract that no database holds.
 - **Replace the saved copy when signing.** A small change with no new hash. It fixes the Prisma 6 case and leaves the shared collection as it is, and a copy filed under a hash would stop being fixed by it (ADR 240).
-- **Write `documentShapes` only where there is no validator.** Most managed collections would keep their hash. The planner and the pipeline builder would have two places to read fields from, changing a collection's policy would move its fields, and a codec change would stay invisible where there is a validator.
+- **Write `documentShapes` only where there is no validator.** Most managed collections would keep their hash. But a change from `DateTime` to `Date` would keep the hash where there is a validator, since both are BSON dates, and `migration plan` stops at equal hashes. Changing a collection's policy would also move its fields.
 - **An embedded model as its own storage entry.** It needs a name, and the only one there is belongs to the domain.
 - **One field map per collection, without the list.** It cannot say which fields appear together when a collection stores several root models or variants, so it could not be the source of the validator.
 - **A storage entry per model, keyed by model name.** Renaming a model would change the hash of a database that did not change.
@@ -273,10 +276,10 @@ A filter is not a value of a field, so no data type decides its form. It is one 
 
 ## Contract, adapter and framework impact
 
-- **Contract:** the MongoDB collection entry gains `documentShapes`; `contract.d.ts` does not print it. No domain entity changes.
+- **Contract:** the MongoDB collection entry gains `documentShapes`, and a scalar in a MongoDB contract's `storage` gains `dataType`; `contract.d.ts` prints neither. No domain entity changes.
 - **Adapters:** MongoDB only. Introspection is unchanged, since a database has no field list to read.
 - **Framework:** no file in `packages/1-framework` changes. If one turns out to be needed, work stops and the coordinator is told.
-- **Decision records:** a new record for this format. ADR 267 gets the MongoDB case in place of its last consequence, ADR 172 its description of MongoDB's storage section, ADR 224 the sentence about fields, ADR 010 its table of defaults and sorted lists, and ADR 309 the managed case in its list of changes without operations. The user promise page says which collections have no validator and what a signature does not cover.
+- **Decision records:** a new record for this format. ADR 267 gets the MongoDB case in place of its last consequence, ADR 172 its description of MongoDB's storage section, ADR 224 the sentence about fields, ADR 010 its table of defaults and sorted lists, and ADR 309 the managed case in its list of changes without operations, and that each family has its own schema for value objects. The user promise page says which collections have no validator and what a signature does not cover.
 
 ## Non-goals
 
@@ -294,16 +297,16 @@ A filter is not a value of a field, so no data type decides its form. It is one 
 
 1. On a `tolerated` collection, adding `@map("t")` to a field changes the storage hash; `migration plan` writes a migration with no operations, and warns, in the output and in `migration.ts`, that existing documents will read as missing the field; `db migrate` applies it; `db verify` then passes. `db update` gives the same warning. The same for a type change. Another codec of the same data type gives no warning.
 2. With a Prisma 6 schema: sign, replace `title` with `headline`, emit, sign, move to Prisma 8. The plan mentions neither `title` nor a rename. Where documents still hold `title`, `db migrate` stops before the validator, names `title`. The script lists it beforehand, and once it is removed, the migration applies.
-3. Renaming a model that keeps its collection name, renaming an embedded model whose field keeps its stored name, and swapping two variants or two models in the schema each leave the storage hash unchanged.
+3. Renaming a model that keeps its collection name, renaming an embedded model whose field keeps its stored name, and swapping two variants or two models in the schema each leave the storage hash unchanged. Slice B1 gives this for `documentShapes`, and B3 for the validators of managed collections.
 4. PSL and TypeScript give byte-identical contracts for what both can write.
-5. A committed fixed-hash test covers every part of `documentShapes`, and every hash in the existing fixed-hash test is unchanged.
-6. A Prisma 6 `@ignore` field: a run on `main` shows documents that hold it stopping the migration; after this work the plan asks about the field first and names the three answers, also when the collection stores several root models, and with it declared in the Prisma 8 schema nothing is lost. Every Prisma 6 schema the reader accepts on `main` is still accepted. `migration plan` never mentions the collection of an `@@ignore` model.
+5. A committed fixed-hash test covers every part of `documentShapes`, a value object with its data types, and names that are numbers, and every hash in the existing fixed-hash test is unchanged.
+6. A Prisma 6 `@ignore` field: a run on `main` shows documents that hold it stopping the migration; after this work the plan asks about the field first and names the three answers, and with it declared in the Prisma 8 schema nothing is lost. From slice B1 on, adding `@ignore` to a field leaves the hash alone, and no plan removes the values of a field that the new contract still lists. Every Prisma 6 schema the reader accepts on `main` is still accepted, except two that Prisma 6 refuses itself: an ignored field in a collection of several models, and an ignored field with a type that Prisma 6 doesn't have. `migration plan` never mentions the collection of an `@@ignore` model.
 7. Documents written by the real Prisma 6 client without a list field, and documents that hold `null` there, at the top level, in a composite, in a list of composites and in a composite that contains itself: the plan shows the operations that write `[]`, and the migration applies. A document Prisma 6 writes between the fill and the check stops the migration, and running it again finishes it. The plan's output and `migration.ts` announce the first validator. A run shows what happens to a Prisma 6 write afterwards, and the guide says it.
 8. A project and database made by 8.0.1-ea.0 upgrade by the steps above, for a project with migrations, one with `db update` only, and a Prisma 6 schema whose saved copy was stale. Files stored by 8.0.1 are still read, and new samples of stored files are saved together with the migration-values project's.
 9. The published 8.0.1-ea.0 refuses a new `contract.json` and a new snapshot with an error, and changes nothing. The same run records what it says about a database the new release has changed.
 10. Two root models in one collection, one of them renamed so that their name order changes: no plan or advice names the wrong model. With no contracts and one root model removed while another is added, no field change is claimed and no cast is planned. With both root models renamed in an earlier change, a later field change on a `tolerated` collection still warns. When one root model's fields are part of another's, a change to either is never read as a change to the other.
 11. A time-series collection is created from a contract.
-12. A contract whose validator would pass MongoDB's document limit is refused at emit, naming the collection. So are a variant whose `_id` differs from its base's and a list of embedded models stored as `_id`.
+12. A contract whose validator would pass MongoDB's document limit is refused at emit, naming the collection. The schemas whose `_id` no document can fit are on TML-4709.
 13. A model that embeds itself, two models that embed each other, a relation that embeds a model with its own collection, a variant with an embed relation, a model with both an owner and a collection, and a reference to a model without a collection are each refused at emit, with the way out. An 8.0.1 file that holds one still loads.
 14. `DateTime` to `Date` on a managed collection: the plan does not pass it off as a change without operations, `--convert` is accepted, and no message says the document check will catch values that do not fit. The same field in an embedded document and in a value object. On a `tolerated` collection the plan warns. `Bytes` to `Uuid` is refused without `--convert`; with it, the migration applies when every value fits, with nothing filled in, and stops when one does not. `Uuid` to `Bytes` behaves the same. `Date` to `DateTime` asks nothing. The same change on `_id` warns and is checked.
 15. On a managed collection, another program can write the driver's `5` to a `Float` and an `int` to a `BigInt` field, and the ORM reads, filters and sorts them. A `decimal` in either, or a `double` in a `BigInt` field, is refused. No plan reads the wider list as a type change.
