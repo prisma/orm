@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client and the query builder must reach Supabase's own tables only through a separate client, `db.asServiceRole().supabase`."
+x-follows-from: [POS-60586]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The extension for Supabase must set the role and the claims on a connection before it runs a query there."
+x-follows-from: [POS-13064]
 ---
 
 # Scope

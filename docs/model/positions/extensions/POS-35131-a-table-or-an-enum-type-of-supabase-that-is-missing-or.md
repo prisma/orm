@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A table or an enum type of Supabase that is missing or differs from the extension's contract must only be a warning."
+x-follows-from: [POS-89758]
 ---
 
 # Scope

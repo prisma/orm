@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a connection can't be reset, the extension must destroy it."
+x-follows-from: [POS-970658]
 ---
 
 # Scope

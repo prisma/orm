@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A connection on which the role and the claims are set must be held until its work has ended, and not beyond."
+x-follows-from: [POS-13064]
 ---
 
 # Scope

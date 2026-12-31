@@ -183,7 +183,7 @@ On a connection of a serverless client, a forgotten `await` can therefore stay h
 
 **`db.close()` never cuts off an open transaction.** This is also true of a *dedicated connection*, which your code or an extension keeps for certain queries[^TRM-598056], as the one for Supabase does for those of one user: work on it isn't refused.[^POS-18690]
 
-[^TRM-598056]: **TRM-598056.** **Dedicated connection** A dedicated connection is one that the application or an extension keeps for certain queries, such as those of one user, until their work is done. *Explained in:* [Glossary](../../glossary.md#dedicated-connection), [Runtime and middleware](../runtime-and-middleware.md#middleware-alone-cant-enforce-a-rule-for-every-query)
+[^TRM-598056]: **TRM-598056.** **Dedicated connection** A dedicated connection is one that the application or an extension keeps for certain queries, such as those of one user, until their work is done. *Explained in:* [Glossary](../../glossary.md#dedicated-connection), [The extension for Supabase](../extensions/supabase.md#the-extension-sets-the-role-and-the-user-on-the-connection), [Runtime and middleware](../runtime-and-middleware.md#middleware-alone-cant-enforce-a-rule-for-every-query)
 [^POS-18690]: **POS-18690.** Closing a client must never cut off an open transaction, nor refuse work on a connection that somebody holds. *Scope:* Every client on a SQL database.
 
 **A client closes only what it has opened.** If the application has passed a pool of its own, this one stays open.[^POS-90221]

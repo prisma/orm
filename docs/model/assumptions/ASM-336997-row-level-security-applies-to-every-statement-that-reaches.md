@@ -6,3 +6,4 @@ description: "Row-level security applies to every statement that reaches Postgre
 # Presented in
 
 * [Row-level security on PostgreSQL](../../design/subjects/databases/row-level-security.md)
+* [The extension for Supabase](../../design/subjects/extensions/supabase.md)

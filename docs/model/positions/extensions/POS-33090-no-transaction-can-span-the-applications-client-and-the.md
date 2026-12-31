@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "No transaction can span the application's client and the client for Supabase's own tables."
+x-follows-from: [POS-60586]
 ---
 
 # Scope

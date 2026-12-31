@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The client for Supabase's own tables must not compare its contract with the contract signature of the application."
+x-follows-from: [POS-60586]
 ---
 
 # Scope

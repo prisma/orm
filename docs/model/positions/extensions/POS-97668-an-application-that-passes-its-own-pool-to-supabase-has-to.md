@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An application that passes its own pool to `supabase()` has to reset the settings that its own code has made on a connection, such as a role, before it gives the connection back."
+x-follows-from: [POS-13756]
 ---
 
 # Scope

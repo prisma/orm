@@ -12,7 +12,7 @@ x-belongs-to: /design/subjects/databases.md
 
 With *row-level security*, PostgreSQL decides for each row whether a user of the database may read or change it. The rules for this are *policies*. They also apply if a query reaches the database past the application's own checks, for example in raw SQL.[^ASM-336997] (PostgreSQL has roles that bypass them, such as `service_role` on Supabase.)
 
-[^ASM-336997]: **ASM-336997.** Row-level security applies to every statement that reaches PostgreSQL, also to raw SQL, unless the role may bypass it.
+[^ASM-336997]: **ASM-336997.** Row-level security applies to every statement that reaches PostgreSQL, also to raw SQL, unless the role may bypass it. *Explained in:* [The extension for Supabase](../extensions/supabase.md#asuser-asanon-and-asservicerole-each-give-a-client-for-one-role)
 
 You can state the policies in the contract, together with your models. Whoever changes or removes one changes who sees which rows.[^ASM-207550] So Prisma ORM never guesses whether two policies are the same[^POS-84921], and never removes one alone from a table that the contract doesn't list.[^POS-33021] But on a table that the contract lists and Prisma ORM manages, it drops every policy that isn't in the contract, and `db update` drops even one that somebody has made by hand.[^POS-436500] This page explains all three. It also shows how a target can add a kind of object for which [the framework](../databases.md) has no word.
 

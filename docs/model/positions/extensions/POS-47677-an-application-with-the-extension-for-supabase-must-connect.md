@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An application with the extension for Supabase must connect directly or through Supabase's session pooler, and never through its transaction pooler."
+x-follows-from: [POS-15984, POS-407759]
 ---
 
 # Scope
