@@ -1,7 +1,8 @@
 import { blindCast } from '@internal/utils/casts';
 import type { CodecCallContext } from '../shared/codec-types';
-import { AsyncIterableResult } from './async-iterable-result';
+import type { AsyncIterableResult } from './async-iterable-result';
 import type { ExecutionPlan, QueryPlan } from './query-plan';
+import { queryStatement } from './query-statement';
 import { checkAborted } from './race-against-abort';
 import { executeStatement } from './run-with-middleware';
 import type {
@@ -13,7 +14,6 @@ import type {
   RuntimeMiddleware,
   RuntimeStatementStats,
 } from './runtime-middleware';
-import { StatementRows } from './statement-rows';
 
 /**
  * Constructor options shared by every concrete `RuntimeCore` subclass. `ctx` holds the context fields every statement's activity context starts from.
@@ -63,25 +63,23 @@ export abstract class RuntimeCore<
   ): AsyncIterableResult<Row> {
     const codecCtx = codecContextOf(options);
     const context = this.contextFieldsFor(codecCtx, options);
-    return new AsyncIterableResult(
-      new StatementRows<TExec, ParamRefMutator, ActivityContext, Row>({
-        begin: () => ({ middleware: this.middleware, plan, context, parent: undefined }),
-        open: async (run) => {
-          checkAborted(codecCtx, 'stream');
-          const exec = await this.lower(await this.runBeforeCompile(plan), codecCtx);
-          await run.beforeEncode(exec);
-          return run.openRows(
-            exec,
-            () => this.runDriver(exec),
-            (row) =>
-              blindCast<
-                Row,
-                'the caller types rows through the plan; the runtime treats them as opaque records'
-              >(row),
-          );
-        },
-      }),
-    );
+    return queryStatement<TExec, ParamRefMutator, ActivityContext, Row>({
+      begin: () => ({ middleware: this.middleware, plan, context, parent: undefined }),
+      open: async (run) => {
+        checkAborted(codecCtx, 'stream');
+        const exec = await this.lower(await this.runBeforeCompile(plan), codecCtx);
+        await run.beforeEncode(exec);
+        return run.openRows(
+          exec,
+          () => this.runDriver(exec),
+          (row) =>
+            blindCast<
+              Row,
+              'the caller types rows through the plan; the runtime treats them as opaque records'
+            >(row),
+        );
+      },
+    });
   }
 
   execute(plan: TPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats> {

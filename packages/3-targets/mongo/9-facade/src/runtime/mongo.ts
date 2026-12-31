@@ -1,10 +1,7 @@
 import mongoRuntimeAdapter from '@internal/adapter-mongo/runtime';
 import mongoRuntimeDriver, { type MongoBinding } from '@internal/driver-mongo/runtime';
-import {
-  AsyncIterableResult,
-  type RuntimeLog,
-  type RuntimeMode,
-} from '@internal/framework-components/runtime';
+import type { RuntimeLog, RuntimeMode } from '@internal/framework-components/runtime';
+import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type {
   AnyMongoTypeMaps,
   MongoContract,
@@ -169,11 +166,10 @@ export default function mongo<
   };
 
   function queryRows<Row>(plan: MongoQueryPlan<Row>): AsyncIterableResult<Row> {
-    async function* iterate(): AsyncGenerator<Row, void, unknown> {
+    return new AsyncIterableResult(async () => {
       const runtime = await getRuntime();
-      yield* runtime.query(plan);
-    }
-    return new AsyncIterableResult(iterate());
+      return { rows: () => runtime.query(plan), close: undefined };
+    });
   }
 
   async function executeStats(plan: MongoQueryPlan<unknown>) {

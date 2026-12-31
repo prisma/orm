@@ -1,13 +1,13 @@
 import { InvariantError } from '@internal/utils/invariant-error';
-import { isThenable } from '@internal/utils/promise';
+import { type AsyncIterableResult, resultOf } from './async-iterable-result';
 import type { ExecutionPlan } from './query-plan';
 import {
-  iteratorConsumedError,
+  isRowPromise,
   noMoreRows,
-  ReadQueue,
+  type OnCloseError,
   type RowResult,
-  RowSource,
-} from './row-source';
+  RowsReader,
+} from './rows-reader';
 import type { ActivityContext, ParamRefMutator, StatementEnded } from './runtime-middleware';
 import {
   type StatementActivityRun,
@@ -16,8 +16,8 @@ import {
 } from './statement-activity-run';
 import type { StatementSteps } from './statement-steps';
 
-/** The running activity of a {@link StatementRows}, handed to its body to send the statement. */
-export interface StatementRowsRun<
+/** The running activity of a query, handed to the body of {@link queryStatement} to send the statement. */
+export interface QueryStatementRun<
   TExec extends ExecutionPlan,
   TMutator extends ParamRefMutator,
   TContext extends ActivityContext,
@@ -39,7 +39,7 @@ export interface StatementRowsRun<
 }
 
 /** What a family runtime does to run one `query()` statement. */
-export interface StatementRowsBody<
+export interface QueryStatementBody<
   TExec extends ExecutionPlan,
   TMutator extends ParamRefMutator,
   TContext extends ActivityContext,
@@ -48,107 +48,80 @@ export interface StatementRowsBody<
   /** Called on the first read. When it throws, the read rejects and no activity starts. */
   begin(): StatementOptions<TExec, TMutator, TContext>;
   /** Prepares and sends the statement, once its activity has started. */
-  open(run: StatementRowsRun<TExec, TMutator, TContext>): Promise<StatementSteps<Row>>;
+  open(run: QueryStatementRun<TExec, TMutator, TContext>): Promise<StatementSteps<Row>>;
   /** Called when the last row was read, reading failed or the caller stopped, before the activity ends. When it throws, the activity ends as `failed`. */
   ended?(outcome: StatementEnded['outcome']): void;
   /** Called last, also when `begin` threw. */
   closed?(): void;
 }
 
-/**
- * The rows of one `query()` statement, run as an activity. The first read starts it: `activityStarted`, then the rows, then `activityEnded` and, unless a transaction holds it, `activityFinalized`. Each fires exactly once, whether every row is read (`succeeded`), reading fails (`failed`) or the caller stops (`stopped`). When the parent no longer accepts work, the first read rejects and no hook runs.
- *
- * When something fails and ending the statement fails too, the caller gets the first error, which is their own when they threw one in.
- */
-export class StatementRows<
+/** What {@link queryStatement} reads. */
+class StatementRows<
   TExec extends ExecutionPlan,
   TMutator extends ParamRefMutator,
   TContext extends ActivityContext,
   Row,
-> implements RowSource<Row>
-{
-  #body: StatementRowsBody<TExec, TMutator, TContext, Row> | undefined;
-  readonly #queue = new ReadQueue<Row>();
+> extends RowsReader<Row> {
+  #body: QueryStatementBody<TExec, TMutator, TContext, Row> | undefined;
   #state: 'idle' | 'running' | 'finished' = 'idle';
-  #readWhole = false;
   #run: StatementActivityRunImpl<TExec, TMutator, TContext> | undefined;
   #steps: StatementSteps<Row> | undefined;
 
-  constructor(body: StatementRowsBody<TExec, TMutator, TContext, Row>) {
+  constructor(body: QueryStatementBody<TExec, TMutator, TContext, Row>) {
+    super();
     this.#body = body;
   }
 
-  async [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]> {
-    if (this.#state !== 'idle') {
-      throw iteratorConsumedError(this.#readWhole ? 'bufferedArray' : 'iterator');
-    }
-    this.#readWhole = true;
-    this.#queue.hold();
+  async readAll<Out>(map: (row: Row) => Out, onCloseError?: OnCloseError): Promise<Out[]> {
     const steps = await this.#open();
     const read: Out[] = [];
     let failedAs: 'failed' | 'stopped' = 'failed';
     try {
       while (true) {
         const step = steps.next();
-        const result = isThenable(step) ? await step : step;
+        const result = isRowPromise(step) ? await step : step;
         if (result.done === true) break;
         failedAs = 'stopped';
         read.push(map(result.value));
         failedAs = 'failed';
       }
     } catch (error) {
-      return this.#endAfter(error, failedAs);
+      return this.#endAndThrow(error, failedAs, onCloseError);
     }
     await this.#end('succeeded');
     return read;
   }
 
-  next(): Promise<IteratorResult<Row, void>> {
-    if (this.#readWhole) return Promise.reject(iteratorConsumedError('bufferedArray'));
-    return this.#queue.run(this.#read);
-  }
-
-  return(): Promise<IteratorResult<Row, void>> {
-    return this.#queue.run(async () => {
-      await this.#stop();
-      return noMoreRows;
-    });
-  }
-
-  throw(error: unknown): Promise<IteratorResult<Row, void>> {
-    return this.#queue.run(async () => {
-      await this.#stop({ error });
-      throw error;
-    });
-  }
-
-  [Symbol.asyncIterator](): this {
-    return this;
-  }
-
-  async [Symbol.asyncDispose](): Promise<void> {
-    await this.return();
-  }
-
-  readonly #read = (): RowResult<Row> | Promise<RowResult<Row>> => {
+  next(): RowResult<Row> | Promise<RowResult<Row>> {
     if (this.#state === 'finished') return noMoreRows;
     return this.#steps === undefined ? this.#open().then(this.#step) : this.#step(this.#steps);
-  };
+  }
+
+  async stop(): Promise<void> {
+    await this.#stop();
+  }
+
+  async throw(error: unknown): Promise<RowResult<Row>> {
+    await this.#stop({ error });
+    throw error;
+  }
 
   readonly #step = (steps: StatementSteps<Row>): RowResult<Row> | Promise<RowResult<Row>> => {
     let step: RowResult<Row> | Promise<RowResult<Row>>;
     try {
       step = steps.next();
     } catch (error) {
-      return this.#endAfter(error, 'failed');
+      return this.#endAndThrow(error, 'failed');
     }
-    return isThenable(step) ? Promise.resolve(step).then(this.#pass, this.#fail) : this.#pass(step);
+    return isRowPromise(step)
+      ? Promise.resolve(step).then(this.#endIfDone, this.#fail)
+      : this.#endIfDone(step);
   };
 
-  readonly #pass = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> =>
+  readonly #endIfDone = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> =>
     result.done === true ? this.#end('succeeded').then(() => noMoreRows) : result;
 
-  readonly #fail = (error: unknown): Promise<never> => this.#endAfter(error, 'failed');
+  readonly #fail = (error: unknown): Promise<never> => this.#endAndThrow(error, 'failed');
 
   async #open(): Promise<StatementSteps<Row>> {
     const body = this.#body;
@@ -166,7 +139,6 @@ export class StatementRows<
       } catch {
         // The caller gets the first error.
       }
-      if (this.#readWhole) this.#queue.release();
       throw error;
     }
     this.#run = run;
@@ -175,7 +147,7 @@ export class StatementRows<
       this.#steps = await body.open(run);
       return this.#steps;
     } catch (error) {
-      return this.#endAfter(error, 'failed');
+      return this.#endAndThrow(error, 'failed');
     }
   }
 
@@ -186,8 +158,12 @@ export class StatementRows<
   }
 
   /** Ends the activity because of `error` and rejects with it, also when closing the rows fails. */
-  async #endAfter(error: unknown, outcome: 'failed' | 'stopped'): Promise<never> {
-    await this.#end(outcome).catch(() => undefined);
+  async #endAndThrow(
+    error: unknown,
+    outcome: 'failed' | 'stopped',
+    onEndError?: OnCloseError,
+  ): Promise<never> {
+    await this.#end(outcome).catch((endError: unknown) => onEndError?.(endError));
     throw error;
   }
 
@@ -227,7 +203,20 @@ export class StatementRows<
     } catch (error) {
       failure ??= thrown ?? { error };
     }
-    if (this.#readWhole) this.#queue.release();
     if (failure !== undefined) throw failure.error;
   }
+}
+
+/**
+ * Runs one `query()` statement as an activity, and gives its rows as a result. The first read starts it: `activityStarted`, then the rows, then `activityEnded` and, unless a transaction holds it, `activityFinalized`. Each fires exactly once, whether every row is read (`succeeded`), reading fails (`failed`) or the caller stops (`stopped`). When the parent no longer accepts work, the first read rejects and no hook runs.
+ *
+ * When something fails and ending the statement fails too, the caller gets the first error, which is their own when they threw one in.
+ */
+export function queryStatement<
+  TExec extends ExecutionPlan,
+  TMutator extends ParamRefMutator,
+  TContext extends ActivityContext,
+  Row,
+>(body: QueryStatementBody<TExec, TMutator, TContext, Row>): AsyncIterableResult<Row> {
+  return resultOf(new StatementRows(body));
 }

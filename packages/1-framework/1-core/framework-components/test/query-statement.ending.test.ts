@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
+import { type AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
+import { queryStatement } from '../src/execution/query-statement';
 import type { ActivityContext, ParamRefMutator } from '../src/execution/runtime-middleware';
-import { StatementRows } from '../src/execution/statement-rows';
 import { collect, contextFields, exec, type MockExec } from './statement-fixtures';
 
 interface Failures {
@@ -15,7 +15,7 @@ interface Failures {
 function failing(failures: Failures) {
   const trace: string[] = [];
   let read = 0;
-  const rows = new StatementRows<MockExec, ParamRefMutator, ActivityContext, unknown>({
+  const result = queryStatement<MockExec, ParamRefMutator, ActivityContext, unknown>({
     begin: () => ({
       middleware: [
         {
@@ -56,7 +56,7 @@ function failing(failures: Failures) {
       if (failures.closed) throw failures.closed;
     },
   });
-  return { rows, trace };
+  return { result, trace };
 }
 
 const ended = new Error('ended failed');
@@ -64,9 +64,13 @@ const closed = new Error('closed failed');
 const closing = new Error('closing failed');
 const reading = new Error('reading failed');
 
+const iteratorOf = <Row>(result: AsyncIterableResult<Row>) =>
+  result[Symbol.asyncIterator]() as AsyncGenerator<Row, void, unknown>;
+
 describe('a statement whose body throws while it ends', () => {
   it('still ends its activity once, as failed, and reports the error', async () => {
-    const { rows, trace } = failing({ ended });
+    const { result, trace } = failing({ ended });
+    const rows = iteratorOf(result);
 
     await expect(collect(rows)).rejects.toBe(ended);
 
@@ -74,7 +78,8 @@ describe('a statement whose body throws while it ends', () => {
   });
 
   it('reports the error when the caller stops', async () => {
-    const { rows, trace } = failing({ ended });
+    const { result, trace } = failing({ ended });
+    const rows = iteratorOf(result);
     await rows.next();
 
     await expect(rows.return()).rejects.toBe(ended);
@@ -83,7 +88,8 @@ describe('a statement whose body throws while it ends', () => {
   });
 
   it('reports the error of `closed` after the activity ended', async () => {
-    const { rows, trace } = failing({ closed });
+    const { result, trace } = failing({ closed });
+    const rows = iteratorOf(result);
 
     await expect(collect(rows)).rejects.toBe(closed);
 
@@ -95,7 +101,8 @@ describe('a statement whose body throws while it ends', () => {
     ['closing the rows', { closing, ended, closed }, closing],
     ['ended', { ended, closed }, ended],
   ])('reports the first error, which came from %s', async (_name, failures, first) => {
-    const { rows, trace } = failing(failures);
+    const { result, trace } = failing(failures);
+    const rows = iteratorOf(result);
     const read = async () => {
       await rows.next();
       if ('reading' in failures) await rows.next();
@@ -115,10 +122,8 @@ describe('an error that the caller throws into the rows', () => {
     ['mapped', true],
     ['not mapped', false],
   ])('comes back when ending them fails too: %s', async (_name, mapped) => {
-    const { rows, trace } = failing({ closing, ended, closed });
-    const iterator = mapped
-      ? mapRows(new AsyncIterableResult(rows), (row) => row)[Symbol.asyncIterator]()
-      : rows;
+    const { result, trace } = failing({ closing, ended, closed });
+    const iterator = iteratorOf(mapped ? mapRows(result, (row) => row) : result);
     await iterator.next();
 
     await expect(iterator.throw?.(thrown)).rejects.toBe(thrown);
