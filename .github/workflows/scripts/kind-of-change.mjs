@@ -47,7 +47,7 @@ export const KINDS = [
   {
     label: 'Breaking change',
     detail:
-      "breaks the structure of errors (their codes, fields, payload, JSON envelope or exit codes), even while improving an error; or changes or removes behaviour the reference documentation describes, or breaks another use that has to keep working (docs/oss/versioning.md), and is not an improved error or warning, a security fix or dropped support. Allowed only in a new major version, to something below GA, or if a maintainer permits it because a bug can't be fixed otherwise.",
+      'breaks the structure of errors (their codes, fields, payload, JSON envelope or exit codes), even while improving an error; or changes or removes behaviour the reference documentation describes, or breaks another use that has to keep working (docs/oss/versioning.md), and is not an improved error or warning, a security fix or dropped support. Allowed only in a new major version, to something below GA, or where "What has to keep working" in docs/oss/versioning.md permits it.',
   },
 ];
 

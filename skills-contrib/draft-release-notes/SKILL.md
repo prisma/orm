@@ -122,7 +122,7 @@ Apart from security fixes, a pull request with several kinds goes in the section
 
 Write the entries under the fixed section order from [`docs/releases/README.md`](../../docs/releases/README.md), **omitting any section with no entries**:
 
-1. **Breaking changes** — kind "Breaking change", and the second entry of a security fix that changes described behaviour. Say what the reader must *do*, not just what changed. Name the package or API and its maturity level: within a major only something below GA may break, apart from a security fix, whose entry says so and links its Security fixes entry, and a break that a maintainer has permitted because a bug can't be fixed otherwise.
+1. **Breaking changes** — kind "Breaking change", and the second entry of a security fix. Say what the reader must *do*, not just what changed. Name the package or API and its maturity level: within a major only something below GA may break, apart from a security fix, whose entry says so and links its Security fixes entry, and a break that [What has to keep working](../../docs/oss/versioning.md#what-has-to-keep-working) permits.
 2. **Security fixes** — kind "Security fix".
 3. **Features** — kind "New feature".
 4. **Bug fixes** — kind "Bug fix".
