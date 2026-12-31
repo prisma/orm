@@ -7,14 +7,15 @@ import {
   type ResolvedFieldConvertStatement,
 } from '@internal/framework-components/control';
 import {
+  canonicalize,
   collectionOfModel,
   type MongoContract,
   ownStoredNameOf,
   propertyBsonTypesOf,
   type SelectedVariant,
   selectedVariantOf,
-  type ValidatorDocumentShape,
   validatorDocumentShapesOf,
+  validatorRootShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import { bsonTypesOfCodec } from '@internal/mongo-contract/data-type';
@@ -178,21 +179,16 @@ export function planFieldTypeChanges(
   });
 }
 
-/** The types that the kinds of document give a field, whatever the order of the kinds. */
-function typesGivenTo(field: string, shapes: readonly ValidatorDocumentShape[]): string {
-  const given = shapes.flatMap(({ properties }) =>
-    Object.hasOwn(properties, field)
-      ? [JSON.stringify(propertyShapeOf(properties[field]) ?? 'object')]
-      : [],
-  );
-  return JSON.stringify([...new Set(given)].sort());
+/** Whether two validators describe the same root models, whatever their order: it follows the models' names, so a rename changes it. */
+function sameRootModels(before: unknown, after: unknown): boolean {
+  const rootModels = (jsonSchema: unknown) =>
+    JSON.stringify(validatorRootShapesOf(jsonSchema).map(canonicalize).sort());
+  return rootModels(before) === rootModels(after);
 }
 
 /**
  * Without an origin contract, each field a root model of both validators declares whose new
- * property schema does not take every value the old one does, named by its storage name. Several root
- * models are compared by their position, which changes with their names, so there a field counts only
- * when the types that the models give it have changed.
+ * property schema does not take every value the old one does, named by its storage name.
  */
 export function planValidatorTypeChanges(input: {
   readonly origin: MongoSchemaIR;
@@ -204,10 +200,11 @@ export function planValidatorTypeChanges(input: {
     if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
     const destination = input.destination.collection(collection);
     if (destination?.validator === undefined || originCollection.validator === undefined) return [];
+    if (sameRootModels(originCollection.validator.jsonSchema, destination.validator.jsonSchema)) {
+      return [];
+    }
     const before = validatorDocumentShapesOf(originCollection.validator.jsonSchema);
-    const shapesAfter = validatorDocumentShapesOf(destination.validator.jsonSchema);
-    const severalRoots = before.some(({ rootIndex }) => rootIndex > 0);
-    const changes = shapesAfter.flatMap((after) => {
+    const changes = validatorDocumentShapesOf(destination.validator.jsonSchema).flatMap((after) => {
       const matched = before.find(({ key }) => key === after.key);
       if (matched === undefined) return [];
       return Object.keys(after.properties)
@@ -216,9 +213,6 @@ export function planValidatorTypeChanges(input: {
           const from = propertyShapeOf(matched.properties[field]);
           const to = propertyShapeOf(after.properties[field]);
           if (from === undefined || to === undefined || takesEveryValue(from, to)) return [];
-          if (severalRoots && typesGivenTo(field, before) === typesGivenTo(field, shapesAfter)) {
-            return [];
-          }
           return [{ shape: after, field, from, to }];
         });
     });

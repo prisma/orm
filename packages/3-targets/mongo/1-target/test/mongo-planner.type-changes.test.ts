@@ -514,61 +514,76 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
 
     describe('in a collection several root models share', () => {
       type Fields = Readonly<Record<string, string>>;
-      const Member: Fields = { name: 'string', level: 'int' };
-      const Ticket: Fields = { title: 'string', level: 'string' };
-      const schemaOf = (models: Readonly<Record<string, Fields>>) => ({
+      type Models = Readonly<Record<string, Record<string, unknown>>>;
+      const model = (fields: Fields) =>
+        closedSchema(
+          Object.fromEntries(
+            Object.entries(fields).map(([field, bsonType]) => [field, { bsonType }]),
+          ),
+        );
+      const Member = model({ name: 'string', level: 'int' });
+      const Ticket = model({ title: 'string', level: 'string' });
+      const REFUSED =
+        'Cannot cast field "level" in collection "items": the collection stores several root models';
+      const schemaOf = (models: Models) => ({
         bsonType: 'object',
         anyOf: Object.keys(models)
           .sort()
-          .map((name) =>
-            closedSchema(
-              Object.fromEntries(
-                Object.entries(models[name] ?? {}).map(([field, bsonType]) => [
-                  field,
-                  { bsonType },
-                ]),
-              ),
-            ),
-          ),
+          .map((name) => models[name]),
       });
-      const change = (
-        from: Readonly<Record<string, Fields>>,
-        to: Readonly<Record<string, Fields>>,
-      ) =>
+      const change = (from: Models, to: Models) =>
         plan({
           from: null,
           to: contract(
             'to',
             Object.fromEntries(
-              Object.entries(to).map(([name, fields]) => [
+              Object.keys(to).map((name) => [
                 name,
-                {
-                  collection: 'items',
-                  fields: ['_id', ...Object.keys(fields)],
-                  types: { _id: OBJECT_ID },
-                },
+                { collection: 'items', fields: ['_id'], types: { _id: OBJECT_ID } },
               ]),
             ),
             { items: { jsonSchema: schemaOf(to) } },
           ),
           schema: [schemaCollection('items', { jsonSchema: schemaOf(from) })],
         });
+      const refusals = (from: Models, to: Models) =>
+        new Set(refusal(change(from, to)).map(({ summary }) => summary));
 
       it('finds no type change when a renamed model sorts before another', () => {
-        expect(planned(change({ Member, Ticket }, { Member, Issue: Ticket })).labels).toEqual([
-          'Update validator on items',
-        ]);
+        const Task = {
+          ...model({ type: 'string', level: 'string' }),
+          oneOf: ['bug', 'story'].map((value) => ({
+            required: ['type', 'points'],
+            properties: { type: { enum: [value] }, points: { bsonType: 'int' } },
+            additionalProperties: false,
+          })),
+        };
+
+        expect(
+          [
+            change({ Member, Ticket }, { Member, Issue: Ticket }),
+            change({ Member, Task }, { Member, Item: Task }),
+          ].map((result) => planned(result).labels),
+        ).toEqual([['Update validator on items'], ['Update validator on items']]);
       });
 
-      it('refuses a change to a type that no model gave the field, also beside a rename', () => {
-        const changed = { ...Member, level: 'long' };
-        const summaries = (to: Readonly<Record<string, Fields>>) =>
-          refusal(change({ Member, Ticket }, to)).map(({ summary }) => summary);
-        const refused =
-          'Cannot cast field "level" in collection "items": the collection stores several root models';
+      it('refuses a type change that leaves the types of the collection as they are', () => {
+        const TextMember = model({ name: 'string', level: 'string' });
+        const User = model({ mail: 'string', level: 'int' });
 
-        expect(summaries({ Member: changed, Ticket })).toEqual([refused]);
-        expect(new Set(summaries({ Member: changed, Issue: Ticket }))).toEqual(new Set([refused]));
+        expect({
+          swapped: refusals(
+            { Member, Ticket },
+            { Member: TextMember, Ticket: model({ title: 'string', level: 'int' }) },
+          ),
+          oneOfThree: refusals({ Member, Ticket, User }, { Member: TextMember, Ticket, User }),
+        }).toEqual({ swapped: new Set([REFUSED]), oneOfThree: new Set([REFUSED]) });
+      });
+
+      it('refuses a rename together with another change of the models', () => {
+        const Issue = model({ title: 'string', level: 'string', note: 'string' });
+
+        expect(refusals({ Member, Ticket }, { Member, Issue })).toEqual(new Set([REFUSED]));
       });
     });
 

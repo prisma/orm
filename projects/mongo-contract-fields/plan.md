@@ -47,7 +47,7 @@ This is part of B1, its only user, and no slice of its own.
 
 ### A3. A rename in a shared collection is no change of type
 
-- **Outcome:** without a saved contract, `db update` no longer refuses the rename of a model in a collection that several root models share. There, a field counts as retyped only when the set of types that the models give it has changed. Where it has, everything stays as it was.
+- **Outcome:** without a saved contract, `db update` no longer refuses the rename of a model in a collection that several root models share. If the old and the new validator describe the same root models in another order, no field has changed its type. Otherwise everything stays as it was.
 - **Criteria:** 10, the part about a rename without a saved contract.
 - **Where:** `mongo-type-changes.ts`, ADR 324.
 - **Not part of it:** rules that pair the root models of two validators, `documentFitOf`, and the check by shape in `validateMongoStorage`. They are built, and saved on two branches: `wmadden-electric/mongo-model-matching` has the pairing and the check by shape, and `wmadden-electric/mongo-document-check-steps` has `documentFitOf`, which says why a document does not fit a validator, and the steps of the error that use it. Project 1.6's script waits for `documentFitOf`, so that nobody writes a second one. If it gets there before the later pull request on what an error says after a stop, the function becomes a small slice of its own.
