@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 10:40 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655) and [#31620](https://github.com/prisma/orm/pull/31620) are the first.
+Updated 2026-12-31 10:43 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655) and [#31620](https://github.com/prisma/orm/pull/31620) are the first.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 2 other things.
 
@@ -95,7 +95,7 @@ Nothing to approve.
 | [#31696](https://github.com/prisma/orm/pull/31696) | An interrupted migration that replaces an index under its name can go on, where today every further run stops at its first operation | Reduced to this one fault, which ordinary users can meet. Follows [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31640](https://github.com/prisma/orm/pull/31640) | A Prisma 7 schema with `relationMode = "prisma"` can be read, on PostgreSQL. Our #31631 waits for it | Not ours: the session fionn-56 has it and asks you itself |
 | [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Is reduced to the names: `db.orm.User`, `db.mql`, `db.query(plan)`. Four other parts leave it |
-| [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | Rebuilt on `main` with one purpose. Somebody new reads the whole now, and a local review and CodeRabbit run beside it. Then Steward and you |
+| [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | Read as a whole. Its author is asked whether a much simpler rule does it: compare no models at all when Prisma can't know which is which |
 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | Read as a whole: needed and small. Its author corrects one fault in how it compares indexes, and some sentences. Then CodeRabbit, Steward and you. Merges before [#31700](https://github.com/prisma/orm/pull/31700) |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | Goes into [#31695](https://github.com/prisma/orm/pull/31695) |
 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Is reduced to one point, about half its size: 7.0 is the oldest server, tested and enforced |
