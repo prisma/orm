@@ -6,3 +6,7 @@ description: "An extension must follow semantic versioning, say with which versi
 # Scope
 
 Every published extension. What it has not declared Generally Available may change earlier
+
+# Presented in
+
+* [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)

@@ -11,3 +11,4 @@ Query functions on SQL databases, if the first argument is a plain value, or has
 # Presented in
 
 * [Extensions](../../design/subjects/extensions.md)
+* [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)

@@ -10,4 +10,5 @@ Names in packages that are Generally Available. The list is `packages/9-public/k
 # Presented in
 
 * [Extensions](../../../design/subjects/extensions.md)
+* [Publishing an extension](../../../design/subjects/extensions/publishing-an-extension.md)
 * [What a published package contains](../../../design/subjects/packages-and-layering/published-packages.md)

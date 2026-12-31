@@ -11,3 +11,4 @@ Calls through `fns` whose first argument is a plain value, on SQL databases. So 
 # Presented in
 
 * [Extensions](../../design/subjects/extensions.md)
+* [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)

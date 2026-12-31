@@ -6,3 +6,7 @@ description: "Prisma is meant to publish a set of tests, the conformance kit, wi
 # Scope
 
 Extensions, adapters and other packages. For extensions, it is meant to check that they describe their part of the contract correctly and always in the same form, and, if they have codecs, that a value survives the way to the database and back
+
+# Presented in
+
+* [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)

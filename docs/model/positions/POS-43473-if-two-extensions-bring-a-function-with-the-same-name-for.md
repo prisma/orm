@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "If two extensions bring a function with the same name for the same type, Prisma ORM must refuse the combination and name both."
-x-follows-from: [POS-37567]
+x-follows-from: [POS-37567, POS-389454]
 ---
 
 # Scope
@@ -11,3 +11,4 @@ Query functions and aggregates, when a command loads the config and when the cli
 # Presented in
 
 * [Extensions](../../design/subjects/extensions.md)
+* [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)
