@@ -12,4 +12,5 @@ Finding a path and running migrations, on every target. The ledger may explain a
 
 * [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)
+* [The files of a migration](../../../design/subjects/migrations/migration-files.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)

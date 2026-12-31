@@ -7,3 +7,4 @@ description: "A contract space is a contract with its migrations and its signatu
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Migrations](../../design/subjects/migrations.md)

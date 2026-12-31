@@ -6,3 +6,7 @@ description: "The operations and the `migration.ts` that `migration plan` writes
 # Scope
 
 Every target
+
+# Presented in
+
+* [The files of a migration](../../design/subjects/migrations/migration-files.md)

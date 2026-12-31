@@ -9,4 +9,5 @@ Every contract space, on every target
 
 # Presented in
 
+* [Migrations](../../design/subjects/migrations.md)
 * [Running a migration](../../design/subjects/migrations/running.md)

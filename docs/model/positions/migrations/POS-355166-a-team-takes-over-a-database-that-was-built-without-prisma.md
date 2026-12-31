@@ -6,7 +6,7 @@ x-follows-from: [POS-60521, POS-69583]
 
 # Scope
 
-Every target. The team needs a contract that the database satisfies, and this may leave out tables that the application doesn't need. On PostgreSQL, `contract infer` writes the models from the tables. If the change policy permits only migrations, `db sign` is refused
+Every target. The team needs a contract that the database satisfies. On PostgreSQL, `contract infer` writes the models from the tables. The contract may leave out tables that the application doesn't need, but a later `db update` plans to drop these (POS-499537). If the change policy permits only migrations, `db sign` is refused
 
 # Presented in
 

@@ -6,3 +6,4 @@ description: "What a program such as a TypeScript file gives can depend on the i
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [The files of a migration](../../../design/subjects/migrations/migration-files.md)

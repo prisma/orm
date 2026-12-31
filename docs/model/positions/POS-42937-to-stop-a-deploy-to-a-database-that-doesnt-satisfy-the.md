@@ -1,12 +1,13 @@
 ---
 type: Position
-description: "To stop a deploy to a database that doesn't satisfy the contract, a team must run `db verify`, because the runtime only warns."
+description: "To stop a deploy to a database that doesn't satisfy the contract, a team must run `db verify` after `db migrate`, because the runtime only warns."
 x-follows-from: [POS-35519]
+x-serves: [PRI-245748]
 ---
 
 # Scope
 
-Every team that wants a deploy to stop in this case. The runtime has no strict mode for it
+Every team that wants a deploy to stop in this case, also if `db migrate` has succeeded. If somebody has forgotten to change the ref, `db migrate --to <ref>` finds nothing to run, and only `db verify` notices that the database isn't at the contract of the code. The runtime has no strict mode for it
 
 # Presented in
 

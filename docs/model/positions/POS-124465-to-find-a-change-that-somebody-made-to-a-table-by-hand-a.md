@@ -10,3 +10,4 @@ Every target. The client compares only the contract signature, which such a chan
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Migrations](../../design/subjects/migrations.md)

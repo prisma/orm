@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "A team should run `migration check` in CI on every pull request, and merge none while it fails."
-x-follows-from: [POS-87424, POS-331453]
+x-follows-from: [POS-74183, POS-331453]
 x-serves: [PRI-245748]
 ---
 

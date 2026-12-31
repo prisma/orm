@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "One command, `db migrate`, must run migrations in every environment, without a variant for development or for deploys, such as `migrate dev` or `migrate deploy`."
+x-follows-from: [ASM-727160]
 ---
 
 # Scope

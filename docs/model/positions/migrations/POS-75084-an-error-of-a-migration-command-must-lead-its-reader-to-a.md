@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An error of a migration command must lead its reader to a concrete remedy."
+x-follows-from: [ASM-930728]
 ---
 
 # Scope

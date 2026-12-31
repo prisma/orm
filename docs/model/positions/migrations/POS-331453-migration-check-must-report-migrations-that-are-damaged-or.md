@@ -2,6 +2,7 @@
 type: Position
 description: "`migration check` must report migrations that are damaged or incomplete, gaps in the migration graph, and refs to a contract at which no migration starts or ends."
 x-follows-from: [POS-74183]
+x-serves: [PRI-245748]
 ---
 
 # Scope
@@ -11,3 +12,4 @@ All migrations of the project. It doesn't report a placeholder in `migration.ts`
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [The files of a migration](../../../design/subjects/migrations/migration-files.md)
