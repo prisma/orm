@@ -30,8 +30,23 @@ function allowingMissing(shape: MongoFieldShape): MongoFieldShape {
 }
 
 /**
- * The shape of a field after `$addFields` wrote `written` to `path` inside it. MongoDB changes only that part of a document, or of each document in a list, and creates one document where nothing is stored. So what is stored beside the path keeps its shape. In a document that may be missing, the other fields may be missing too. A list keeps its shape, also when it may be missing: the read then refuses the one document in its place, because the row type says that it is a list. ADR 356.
+ * The shape of a field before `$addFields` writes to `path` inside it, for a document that the stage can create on the way: in a document that may be missing, the other fields may be missing too. A list keeps its shape, also when it may be missing: the read then refuses the one document that MongoDB creates in its place, because the row type says that it is a list. ADR 356.
  */
+function shapeBeforePartialWrite(shape: MongoFieldShape, path: readonly string[]): MongoFieldShape {
+  const [key, ...rest] = path;
+  if (key === undefined) return shape;
+  if (shape.kind === 'array') {
+    return { ...shape, element: shapeBeforePartialWrite(shape.element, path) };
+  }
+  if (shape.kind !== 'document') return shape;
+  const fields = Object.entries(shape.fields).map(([name, stored]) => {
+    const field = shape.nullable ? allowingMissing(stored) : stored;
+    return [name, name === key ? shapeBeforePartialWrite(field, rest) : field] as const;
+  });
+  return { ...shape, fields: Object.fromEntries(fields) };
+}
+
+/** The shape of a field after `$addFields` wrote `written` to `path` inside it. MongoDB changes only that part of a document, or of each document in a list, so what is stored beside the path keeps its shape. */
 function shapeAfterPartialWrite(
   shape: MongoFieldShape,
   path: readonly string[],
@@ -43,15 +58,13 @@ function shapeAfterPartialWrite(
     return { ...shape, element: shapeAfterPartialWrite(shape.element, path, written) };
   }
   if (shape.kind !== 'document') return shape;
-  const fields = shape.nullable
-    ? Object.fromEntries(
-        Object.entries(shape.fields).map(([name, field]) => [name, allowingMissing(field)]),
-      )
-    : shape.fields;
-  const field = Object.hasOwn(fields, key) ? fields[key] : undefined;
+  const field = Object.hasOwn(shape.fields, key) ? shape.fields[key] : undefined;
   return {
     ...shape,
-    fields: { ...fields, [key]: shapeAfterPartialWrite(field ?? unknownShape, rest, written) },
+    fields: {
+      ...shape.fields,
+      [key]: shapeAfterPartialWrite(field ?? unknownShape, rest, written),
+    },
   };
 }
 
@@ -97,13 +110,16 @@ function resultShapeAfterAddFields(
     return { kind: 'unknown' as const };
   }
   const fields: Record<string, MongoFieldShape> = { ...currentShape.fields };
-  for (const [key, expr] of Object.entries(stage.fields)) {
+  const writes = Object.entries(stage.fields).map(([key, expr]) => {
     const [name = key, ...path] = key.split('.');
-    fields[name] = shapeAfterPartialWrite(
-      fields[name] ?? unknownShape,
-      path,
-      shapeForExpr(currentShape, expr),
-    );
+    return { name, path, written: shapeForExpr(currentShape, expr) };
+  });
+  // First for all writes, so that no write changes the shape of a value that the same stage wrote.
+  for (const { name, path } of writes) {
+    fields[name] = shapeBeforePartialWrite(fields[name] ?? unknownShape, path);
+  }
+  for (const { name, path, written } of writes) {
+    fields[name] = shapeAfterPartialWrite(fields[name] ?? unknownShape, path, written);
   }
   return freezeMongoResultShape({ kind: 'document' as const, fields });
 }

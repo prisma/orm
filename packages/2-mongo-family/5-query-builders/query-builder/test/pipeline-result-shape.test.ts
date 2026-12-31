@@ -166,6 +166,27 @@ describe('computePipelineResultShape', () => {
       });
     });
 
+    it('of $addFields keeps the shape of each value that the same stage writes, in either order', () => {
+      const optional = { ...text, nullable: true };
+      const fields = { at: place(true), name: text, nick: optional };
+      const name = MongoAggFieldRef.of('name');
+      const nick = MongoAggFieldRef.of('nick');
+      for (const stage of [
+        { 'at.city': name, 'at.label': nick },
+        { 'at.label': nick, 'at.city': name },
+      ]) {
+        expect(
+          computePipelineResultShape([new MongoAddFieldsStage(stage)], {
+            kind: 'document',
+            fields,
+          }),
+        ).toEqual({
+          kind: 'document',
+          fields: { ...fields, at: { ...place(true), fields: { city: text, label: optional } } },
+        });
+      }
+    });
+
     it.each([{ nullable: true }, { whenMissing: { kind: 'empty-list' } }])(
       'of $addFields keeps the shape of a list that may be missing: %j',
       (missing) => {
