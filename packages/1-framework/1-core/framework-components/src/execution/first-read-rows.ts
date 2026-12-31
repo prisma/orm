@@ -1,4 +1,3 @@
-import { isThenable } from '@internal/utils/promise';
 import type { NonExhaustive } from '@internal/utils/types';
 import type { AsyncIterableResult } from './async-iterable-result';
 import {
@@ -70,6 +69,16 @@ function isOpened(given: unknown): given is Opened {
   return typeof given === 'object' && given !== null && 'rows' in given;
 }
 
+/** The same test as `isThenable`, which also runs for each row. V8 makes that one slower for all rows once it has seen more than four shapes of objects, and what layers return here adds some. */
+function isPromise(given: unknown): given is PromiseLike<unknown> {
+  return (
+    typeof given === 'object' &&
+    given !== null &&
+    'then' in given &&
+    typeof given.then === 'function'
+  );
+}
+
 /** Calls a function on the first read, reads the rows that it gives, and closes what it opened. */
 export class FirstReadRows<Row> extends RowsReader<Row> {
   readonly #readerOf: ReaderOf;
@@ -89,10 +98,10 @@ export class FirstReadRows<Row> extends RowsReader<Row> {
     const given = this.#callGetRows();
     let rows = this.#readerOf<Row>(given);
     if (rows === undefined) {
-      const isPromise = isThenable(given);
-      const opened = isPromise ? await given : given;
+      const fromPromise = isPromise(given);
+      const opened = fromPromise ? await given : given;
       try {
-        rows = this.#accept(opened, isPromise);
+        rows = this.#accept(opened, fromPromise);
       } catch (error) {
         return this.#endAndThrow(error);
       }
@@ -169,7 +178,7 @@ export class FirstReadRows<Row> extends RowsReader<Row> {
       this.#rows = rows;
       return this.#nextOf(rows);
     }
-    return isThenable(given)
+    return isPromise(given)
       ? Promise.resolve(given).then((opened) => this.#startReading(opened, true))
       : this.#startReading(given, false);
   }
