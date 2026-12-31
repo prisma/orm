@@ -2,7 +2,7 @@
 changes:
   - id: mongo-document-shapes
     summary: |
-      `contract emit` now lists the documents each MongoDB collection holds, under `documentShapes` in `contract.json`, and names the data type of each stored value. Every MongoDB contract gets a new storage hash with it. Emit the contract, then bring each database to it: with a migration, with `db update`, or, for a Prisma 6 schema without migrations, with `db sign`. Until then `db verify` fails.
+      `contract emit` now lists the documents each MongoDB collection holds, under `documentShapes` in `contract.json`, and names the data type of each stored value. Every MongoDB contract that has a collection gets a new storage hash with it. Emit the contract, then bring each database to it: with a migration, with `db update`, or, for a Prisma 6 schema without migrations, with `db sign`. Until then `db verify` fails.
     detection:
       glob: "**/contract.json"
       matches:
@@ -11,7 +11,7 @@ changes:
 
 ## `mongo-document-shapes`
 
-A change to a stored field now always changes the storage hash. Before, a field that got another stored name went unnoticed in a collection without a validator, and existing documents read as missing it.
+A change to a stored field now changes the storage hash, unless a collection stores several root models and a rename or a replaced model in the same step hides the change. Before, a field that got another stored name went unnoticed in a collection without a validator, and existing documents read as missing it.
 
 Files that are already in the project stay as they are: do not edit or rewrite old migrations and snapshots. Follow these steps in order.
 
@@ -33,7 +33,7 @@ Operations in the plan come from a change to the schema that was not noticed whe
 
 In a collection that is not `managed`, the plan never changes documents, and it does not say that they differ. If a stored name or a type changed there, look at some of its documents, as described under "Before you sign".
 
-A field that a Prisma 6 schema marks `@ignore` is now in the contract too, and the plan leaves its values alone, also when `@ignore` was added after the last migration. `contract emit` refuses such a field where two models share a collection (`PSL.PRISMA6_MONGO_IGNORED_FIELD_UNOWNED`) or where its type is misspelled. Prisma 6 refuses both, too, so correct the schema.
+A field that a Prisma 6 schema marks `@ignore` is now in the contract too, and the plan leaves its values alone, also when `@ignore` was added after the last migration. `contract emit` refuses such a field where two models share a collection (`PSL.PRISMA6_MONGO_IGNORED_FIELD_IN_SHARED_COLLECTION`) or where its type is misspelled. Prisma 6 refuses both, too, so correct the schema.
 
 ### Before you sign
 

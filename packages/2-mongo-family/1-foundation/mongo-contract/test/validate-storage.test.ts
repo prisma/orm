@@ -69,6 +69,19 @@ function makeMinimalContract(overrides: MongoContractTestOverrides = {}): MongoC
 }
 
 describe('validateMongoStorage()', () => {
+  it('says how to replace a contract whose documentShapes do not fit together', () => {
+    const contract = makeMinimalContract({
+      storage: storageWithItemsCollections({
+        items: new MongoCollection({ documentShapes: [] }),
+        others: new MongoCollection(),
+      }),
+    });
+
+    expect(() => validateMongoStorage(contract)).toThrow(
+      'Contract storage validation failed:\n- Collection "others" has no documentShapes, but other collections of the contract do\ncontract.json is generated: run `contract emit` to write it again. If this is a saved copy in a migration, restore it from version control.',
+    );
+  });
+
   it('accepts a valid contract', () => {
     expect(() => validateMongoStorage(makeMinimalContract())).not.toThrow();
   });

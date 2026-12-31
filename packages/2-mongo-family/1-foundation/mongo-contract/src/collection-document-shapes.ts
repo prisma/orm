@@ -11,7 +11,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { collectionRootModelsOf, type StoredModel } from './collection-root-models';
 import type { MongoModelStorage } from './contract-types';
 import { MONGO_OBJECTID_CODEC_ID } from './document-id-refusal';
-import { normalMongoDocumentShapes } from './normal-form';
+import { normalizeMongoDocumentShapes } from './normal-form';
 import { isEmbedRelation } from './relation-fields';
 import {
   DOCUMENT_ID,
@@ -27,7 +27,7 @@ export type MongoDocumentFields = Readonly<Record<string, MongoDocumentField>>;
 /** The fields a variant adds to those of its base. */
 export type MongoDocumentVariant = { readonly fields: MongoDocumentFields };
 
-/** One kind of document. `discriminator` is the stored name of the field that tells its variants apart, and `variants` is keyed by that field's value. */
+/** The documents of one root model, with those of its variants. (`ValidatorDocumentShape` stands for the documents of one variant.) `discriminator` is the stored name of the field that tells its variants apart, and `variants` is keyed by that field's value. */
 export type MongoDocumentShape = { readonly fields: MongoDocumentFields } & (
   | {
       readonly discriminator: string;
@@ -37,11 +37,11 @@ export type MongoDocumentShape = { readonly fields: MongoDocumentFields } & (
 );
 
 /** The type of a field that holds an embedded model, written in place. */
-export type MongoDocumentType = { readonly kind: 'document' } & MongoDocumentShape;
+export type MongoEmbeddedDocumentType = { readonly kind: 'document' } & MongoDocumentShape;
 
-/** A field of a stored document: like a value object's field in storage, or an embedded model. */
+/** A field of a stored document. It has the settings of a value object's field, but its type can also be an embedded model. */
 export type MongoDocumentField = Omit<ContractValueObjectField, 'type'> & {
-  readonly type: MongoStoredFieldType | MongoDocumentType;
+  readonly type: MongoStoredFieldType | MongoEmbeddedDocumentType;
 };
 
 type DocumentModel = StoredModel &
@@ -52,9 +52,14 @@ type DocumentModel = StoredModel &
 
 type DocumentModels = Readonly<Record<string, DocumentModel>>;
 
-function modelIn(models: DocumentModels, name: string): DocumentModel {
+function modelIn(models: DocumentModels, name: string, container?: string): DocumentModel {
   const model = Object.hasOwn(models, name) ? models[name] : undefined;
-  assertDefined(model, `Model "${name}" is missing`);
+  assertDefined(
+    model,
+    container === undefined
+      ? `The contract has no model "${name}"`
+      : `Model "${container}" embeds model "${name}", which the contract does not have`,
+  );
   return model;
 }
 
@@ -77,6 +82,9 @@ function storedFieldOf(
   { type, nullable, many, dict, valueSet }: ContractField,
   dataTypeOf: DataTypeOfCodec,
 ): MongoDocumentField {
+  if (type.kind === 'union') {
+    throw new InvariantError('A document cannot list a field of a union type (ADR 360)');
+  }
   return {
     type: storedTypeOf(type, dataTypeOf),
     nullable,
@@ -87,18 +95,19 @@ function storedFieldOf(
 }
 
 /** The own fields and embedded models of `modelName`. `containers` are the models it is embedded in, outermost first. */
-function storedFieldsOf(
+function ownDocumentFieldsOf(
   modelName: string,
   models: DocumentModels,
   dataTypeOf: DataTypeOfCodec,
   containers: readonly string[] = [],
 ): MongoDocumentFields {
   if (containers.includes(modelName)) {
+    const path = [...containers.slice(containers.indexOf(modelName)), modelName].join(' → ');
     throw new InvariantError(
-      `Model "${modelName}" is embedded inside itself, so its documents have no end`,
+      `Model "${modelName}" embeds itself (${path}), which a contract cannot describe`,
     );
   }
-  const model = modelIn(models, modelName);
+  const model = modelIn(models, modelName, containers.at(-1));
   const storedNames = ownStoredNamesOf(model);
   const embedStoredNames = ownEmbedStoredNamesOf(model);
   const fields = Object.entries(model.fields).map(
@@ -106,7 +115,7 @@ function storedFieldsOf(
   );
   const embedded = Object.entries(model.relations).flatMap(([name, relation]) => {
     if (!isEmbedRelation(relation)) return [];
-    const embeddedFields = storedFieldsOf(relation.to.model, models, dataTypeOf, [
+    const embeddedFields = ownDocumentFieldsOf(relation.to.model, models, dataTypeOf, [
       ...containers,
       modelName,
     ]);
@@ -120,7 +129,7 @@ function storedFieldsOf(
   return Object.fromEntries([...fields, ...embedded]);
 }
 
-/** `fields` with the `_id` every document has: the one MongoDB adds when `model` declares none, and never absent when an embedded model is stored there. */
+/** Makes sure that `fields` has an `_id`. If the model stores nothing as `_id`, this adds the ObjectId that MongoDB generates. If it stores an embedded model as `_id`, that field becomes non-nullable, because every document has an `_id`. */
 function withDocumentId(
   model: DocumentModel,
   fields: MongoDocumentFields,
@@ -140,7 +149,7 @@ export type UnmappedStoredFields = Readonly<
   Record<string, Readonly<Record<string, ContractField>>>
 >;
 
-/** The documents of root model `modelName`. A variant leaves out the fields of its base that it restates, which the contract builder lets it do only exactly. */
+/** The documents of root model `modelName`. A variant's entry leaves out the fields that it repeats from its base. Nothing is lost, because the contract builder refuses a repeated field that differs from the base's. */
 function documentShapeOf(
   modelName: string,
   models: DocumentModels,
@@ -158,14 +167,14 @@ function documentShapeOf(
           storedFieldOf(field, dataTypeOf),
         ]),
       ),
-      ...storedFieldsOf(modelName, models, dataTypeOf),
+      ...ownDocumentFieldsOf(modelName, models, dataTypeOf),
     },
     dataTypeOf,
   );
   if (model.discriminator === undefined || model.variants === undefined) return { fields };
   const baseNames = new Set(Object.values(ownStoredNamesOf(model)));
   const variants = Object.entries(model.variants).map(([value, { model: variantName }]) => {
-    const added = Object.entries(storedFieldsOf(variantName, models, dataTypeOf)).filter(
+    const added = Object.entries(ownDocumentFieldsOf(variantName, models, dataTypeOf)).filter(
       ([storedName]) => !baseNames.has(storedName),
     );
     return [value, { fields: Object.fromEntries(added) }] as const;
@@ -178,7 +187,7 @@ function documentShapeOf(
 }
 
 /**
- * The shapes of the documents each collection holds, keyed by collection name, as storage records them: one entry per kind of root document, whatever the collection's control policy. Two root models stored alike give one entry, and the order of models and variants does not matter. A collection that stores no root model is absent. A field in `unmappedFields` is recorded like any other, unless the model maps the same stored name.
+ * The shapes of the documents each collection holds, keyed by collection name, as storage records them: one entry for each root model, in the order of the models' names, also when two are equal, whatever the collection's control policy. The order is part of the contract, because no name is written: it shows a change of one model that another model hides (ADR 360). A collection that stores no root model is absent. A field in `unmappedFields` is recorded like any other, unless the model maps the same stored name.
  */
 export function collectionDocumentShapesOf(
   models: DocumentModels,
@@ -188,11 +197,8 @@ export function collectionDocumentShapesOf(
   return Object.fromEntries(
     Object.entries(collectionRootModelsOf(models)).map(([collection, modelNames]) => [
       collection,
-      blindCast<
-        readonly MongoDocumentShape[],
-        'the normal form only leaves out optional keys and repeated entries'
-      >(
-        normalMongoDocumentShapes(
+      blindCast<readonly MongoDocumentShape[], 'the normal form only leaves out optional keys'>(
+        normalizeMongoDocumentShapes(
           modelNames.map((name) => documentShapeOf(name, models, dataTypeOf, unmappedFields)),
         ),
       ),

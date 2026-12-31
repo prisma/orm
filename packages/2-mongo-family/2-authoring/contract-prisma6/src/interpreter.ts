@@ -461,6 +461,7 @@ export function interpretPrisma6Documents(
   const collections = new Map<string, Site>();
   const sites: Prisma6Sites = {
     fields: new Map(),
+    ignoredFields: new Map(),
     indexes: new Map(),
     enums: enumSites,
     declarations,
@@ -495,10 +496,8 @@ export function interpretPrisma6Documents(
     }
     for (const [fieldName, { storedName }] of build.unmappedFields) {
       const span = build.located.symbol.fields[fieldName]?.span;
-      const key = fieldSiteKey(modelName, storedName);
-      if (span !== undefined && !sites.fields.has(key)) {
-        sites.fields.set(key, { sourceId, span, storedName });
-      }
+      if (span === undefined) continue;
+      sites.ignoredFields.set(fieldSiteKey(modelName, storedName), { sourceId, span, fieldName });
     }
     modelNodes.push({
       modelName,
@@ -566,7 +565,7 @@ function fieldNodeOf(fieldName: string, field: ContractField): FieldNode {
 }
 
 /**
- * An `@ignore` field as documents store it, or `undefined` after reporting why it cannot be read. Its type is read as for any other field, so removing `@ignore` changes nothing in storage. One that Prisma 6 accepts and no codec of Prisma 8 reads is recorded as any value, in every release of Prisma 8 (ADR 360). Its default and `@updatedAt` say nothing about storage.
+ * An `@ignore` field as documents store it, or `undefined` after reporting why it cannot be read. Its type is read as for any other field, so removing `@ignore` changes nothing in storage. If Prisma 6 accepts the field's native type but Prisma 8 has no codec for it, the field is recorded with the codec for any BSON value. This must stay so even if a later release adds a codec, because the storage hash covers it (ADR 360). Its default and `@updatedAt` say nothing about storage.
  */
 function unmappedFieldNodeOf(
   field: FieldSymbol,

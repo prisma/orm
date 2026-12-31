@@ -22,6 +22,26 @@
                         "dataType": "mongo/objectid"
                       }
                     },
+                    "body": {
+                      "nullable": false,
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string"
+                      }
+                    }
+                  }
+                },
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid"
+                      }
+                    },
                     "kind": {
                       "nullable": false,
                       "type": {
@@ -226,15 +246,7 @@
                         "dataType": "mongo/objectid"
                       }
                     },
-                    "a": {
-                      "nullable": false,
-                      "type": {
-                        "kind": "scalar",
-                        "codecId": "mongo/string@1",
-                        "dataType": "mongo/string"
-                      }
-                    },
-                    "10": {
+                    "body": {
                       "nullable": false,
                       "type": {
                         "kind": "scalar",
@@ -282,7 +294,15 @@
                         "dataType": "mongo/objectid"
                       }
                     },
-                    "body": {
+                    "a": {
+                      "nullable": false,
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string"
+                      }
+                    },
+                    "10": {
                       "nullable": false,
                       "type": {
                         "kind": "scalar",

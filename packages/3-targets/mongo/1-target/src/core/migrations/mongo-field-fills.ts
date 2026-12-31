@@ -34,7 +34,7 @@ import {
   modelAt,
   originFieldOf,
   originModelOf,
-  storedFieldsKeptOf,
+  storedNamesNotRenamedOf,
 } from './mongo-statement-planning';
 import { FillFieldCall } from './op-factory-call';
 
@@ -126,7 +126,7 @@ function inOrigin(
   return (
     !movedAway &&
     (Object.hasOwn(model.fields, originField) ||
-      storedFieldsKeptOf(input.match, origin).has(storedName))
+      storedNamesNotRenamedOf(input.match, origin).has(storedName))
   );
 }
 

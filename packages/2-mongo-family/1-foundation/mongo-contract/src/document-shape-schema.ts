@@ -40,7 +40,7 @@ const documentKeys = {
   'variants?': { '[string]': { '+': 'reject', fields: 'fields' } },
 } as const;
 
-/** One entry of a collection's `documentShapes`: the fields of one kind of root document, with embedded models written in place. No field is a union of types. */
+/** One entry of a collection's `documentShapes`: the fields that the documents of one root model hold, with embedded models written in place. No field is a union of types. */
 export const DocumentShapeSchema = scope({
   storedType: StoredScalarTypeSchema.or(ValueObjectReferenceSchema),
   valueSetReference: {

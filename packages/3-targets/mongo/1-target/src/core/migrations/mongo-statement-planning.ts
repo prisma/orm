@@ -1435,8 +1435,10 @@ function planFieldRename(
   if (unmappedNamesOf(input.contract, rename.to).has(fromStored)) {
     const kept = JSON.stringify(fromStored);
     return refuse(
-      `the destination still stores ${kept}, a field the contract source marks @ignore`,
-      `${changed === undefined ? 'The rename' : `${changed}, and that`} would take the values of the ignored field out of the documents. ${thenEmit(`To move the values, remove the ignored field from the contract source; to keep them under ${kept}, give the other field another stored name`)}; then run the command again.`,
+      `the new contract also stores ${kept}, in a field marked @ignore`,
+      changed === undefined
+        ? `The rename would take the values out of the ignored field. To keep them there, leave out this statement. ${thenEmit('To move them, remove the ignored field from the contract source')}; then run the command again.`
+        : `${changed}, and that would take the values out of the ignored field. ${thenEmit(`To keep them there, give field ${JSON.stringify(rename.to.field)} another name in the model (such as ${JSON.stringify(`${rename.to.field}New`)} with @map(${JSON.stringify(toStored)})), so that it becomes a new field; to move them, remove the ignored field from the contract source`)}; then run the command again.`,
     );
   }
   if (statement !== undefined && collection !== destinationCollection) {
@@ -1785,7 +1787,7 @@ interface DocumentsSelected {
 /**
  * The documents of a root model that lose `field`: all of them, or, when some of its destination
  * variants now store the field themselves, those whose discriminator value is none of theirs.
- * `undefined` when the documents of the root model itself still hold it, also when none of its fields maps it.
+ * `undefined` when the root model's own documents still hold the field, whether one of its fields maps it or it is an unmapped field, such as one marked `@ignore`.
  */
 function rootDocumentsLosing(
   contract: ContractWithDomain,
@@ -1896,8 +1898,11 @@ export function movingModelOf(
   };
 }
 
-/** The stored names of the documents of the origin model at `origin`, those that none of its fields maps included, without those a rename of one of its own fields moves to another stored name. */
-export function storedFieldsKeptOf(input: ModelMatchInput, origin: ModelCoordinate): Set<string> {
+/** The stored names in the documents of the model at `origin`, including names that no field maps. Names that a field rename moves away are left out. */
+export function storedNamesNotRenamedOf(
+  input: ModelMatchInput,
+  origin: ModelCoordinate,
+): Set<string> {
   const movedAway = new Set(storedNameMoves(input, origin).map(({ from }) => from));
   return new Set(
     [

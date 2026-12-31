@@ -6,7 +6,7 @@ import type {
 } from './collection-document-shapes';
 import type { MongoContract } from './contract-types';
 
-/** A document shape, a collection's entry or an embedded model below it, and where it is, such as `documentShapes[0].fields.author.type`. */
+/** A document shape and its path, such as `documentShapes[0].fields.author.type`. The shape is an entry of a collection's `documentShapes` or a model embedded in one. */
 export interface PlacedDocumentShape {
   readonly path: string;
   readonly shape: MongoDocumentShape;
@@ -28,7 +28,7 @@ export function fieldsOfDocumentShape({
 }
 
 /** `documentShapes` and every document shape embedded in them, at any depth. */
-export function documentShapesWithin(
+export function withEmbeddedDocumentShapes(
   documentShapes: readonly MongoDocumentShape[],
 ): readonly PlacedDocumentShape[] {
   const withEmbedded = (placed: PlacedDocumentShape): readonly PlacedDocumentShape[] => [
@@ -42,7 +42,7 @@ export function documentShapesWithin(
   );
 }
 
-/** A scalar that storage records, with its place in the contract. Only one of a value object in a contract that 8.0.1 wrote has no data type. */
+/** A scalar that storage records, with its place in the contract. `dataType` is undefined only for a scalar in a value object of a contract that 8.0.1 wrote. */
 export interface PlacedStoredScalar {
   readonly path: string;
   readonly codecId: string;
@@ -53,7 +53,7 @@ export interface PlacedStoredScalar {
 export function storedScalarsOf(storage: MongoContract['storage']): readonly PlacedStoredScalar[] {
   const documentFields = Object.entries(storage.namespaces).flatMap(([namespaceId, { entries }]) =>
     Object.entries(entries.collection ?? {}).flatMap(([name, { documentShapes = [] }]) =>
-      documentShapesWithin(documentShapes)
+      withEmbeddedDocumentShapes(documentShapes)
         .flatMap(fieldsOfDocumentShape)
         .map(({ path, field: { type } }) => ({
           path: `storage.namespaces.${namespaceId}.entries.collection.${name}.${path}.type`,

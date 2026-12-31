@@ -34,6 +34,10 @@ export interface FieldSite extends Site {
   readonly storedName: string;
 }
 
+export interface IgnoredFieldSite extends Site {
+  readonly fieldName: string;
+}
+
 type WordedKind =
   | 'relationNullability'
   | 'generatedList'
@@ -49,6 +53,8 @@ export function refusalWordsKey(kind: WordedKind, owner: string, field: string):
 
 export interface Prisma6Sites {
   readonly fields: Map<string, FieldSite>;
+  /** Each model's `@ignore` fields, by stored name. */
+  readonly ignoredFields: Map<string, IgnoredFieldSite>;
   /** Each model's indexes, in the order the definition lists them. */
   readonly indexes: Map<string, readonly IndexSite[]>;
   readonly enums: ReadonlyMap<string, EnumBlockSite>;
@@ -238,12 +244,13 @@ export function refusalDiagnostic(
       if (worded === undefined) break;
       return worded();
     }
-    case 'unmappedFieldUnsupported': {
-      const site = fieldSiteOf(sites, refusal.key);
-      if (site === undefined || refusal.problem !== 'notOnlyRootModel') break;
+    case 'unmappedFieldInSharedCollection': {
+      const { owner, field } = refusal.key;
+      const site = sites.ignoredFields.get(fieldSiteKey(owner.name, field));
+      if (site === undefined) break;
       return prisma6Diagnostic(
-        'PSL.PRISMA6_MONGO_IGNORED_FIELD_UNOWNED',
-        `Field "${site.storedName}" of model "${refusal.key.owner.name}" is marked @ignore, but another model is stored in the same collection, so nothing tells whose documents hold the field. ${SHARED_COLLECTION_EDIT}`,
+        'PSL.PRISMA6_MONGO_IGNORED_FIELD_IN_SHARED_COLLECTION',
+        `Field "${owner.name}.${site.fieldName}" is marked @ignore, but model "${refusal.otherModel}" is stored in the same collection, "${refusal.collection}", so Prisma 8 can't tell which documents hold the field. ${SHARED_COLLECTION_EDIT}`,
         site.sourceId,
         site.span,
       );

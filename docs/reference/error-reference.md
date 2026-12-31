@@ -1099,9 +1099,9 @@ Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contr
 
 An `@ignore`d field is used by `@unique`, `@@unique`, `@@index`, `@@fulltext`, or a relation's `fields:` or `references:`, and Prisma 6 still creates that index or reads that key. Remove `@ignore` from the field, which adds it to the Prisma 6 client, or remove what uses it: removing an index makes Prisma 6 `db push` drop it, and removing both fields of a relation removes the relation from the Prisma 6 client. A `@unique` that a relation needs can't be removed alone, because Prisma 6 refuses the relation without it. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
-### PSL.PRISMA6_MONGO_IGNORED_FIELD_UNOWNED
+### PSL.PRISMA6_MONGO_IGNORED_FIELD_IN_SHARED_COLLECTION
 
-A field is marked `@ignore` in a model that shares its collection with another model. The contract lists the field with the documents of the collection, and nothing would say which model's documents hold it. Prisma 6 refuses two models stored in one collection. Give each model its own collection with `@@map`.
+A field is marked `@ignore` in a model that shares its collection with another model. The contract lists the field with the documents of the collection, and Prisma 8 can't tell which documents hold it. Prisma 6 refuses two models stored in one collection. Give each model its own collection with `@@map`.
 
 ### PSL.PRISMA6_MONGO_INDEX_ALREADY_EXISTS
 

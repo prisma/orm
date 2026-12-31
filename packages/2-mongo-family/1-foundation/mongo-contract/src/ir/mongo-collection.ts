@@ -47,7 +47,7 @@ export interface MongoCollectionInput {
  */
 export class MongoCollection extends IRNodeBase {
   readonly kind = 'mongo-collection' as const;
-  /** The shapes of the documents the collection holds, one entry per kind of root document (ADR 360). Absent only in a contract that 8.0.1 wrote. */
+  /** The shapes of the documents the collection holds, one entry for each root model in the order of the models' names (ADR 360). Absent only in a contract that 8.0.1 wrote. */
   declare readonly documentShapes?: ReadonlyArray<MongoDocumentShape>;
   declare readonly indexes?: ReadonlyArray<MongoIndex>;
   declare readonly validator?: MongoValidator;

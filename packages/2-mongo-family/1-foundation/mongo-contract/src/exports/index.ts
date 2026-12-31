@@ -10,8 +10,8 @@ export type {
   MongoDocumentField,
   MongoDocumentFields,
   MongoDocumentShape,
-  MongoDocumentType,
   MongoDocumentVariant,
+  MongoEmbeddedDocumentType,
   UnmappedStoredFields,
 } from '../collection-document-shapes';
 export { collectionDocumentShapesOf } from '../collection-document-shapes';
@@ -162,7 +162,7 @@ export type {
   DataTypeOfCodec,
   MongoStoredFieldType,
   MongoStoredScalarType,
-  MongoValueObjectField,
+  MongoStoredValueObjectField,
 } from '../stored-types';
 export { storedValueObjectsOf } from '../stored-types';
 export { validateMongoStorage } from '../validate-storage';

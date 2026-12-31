@@ -1,9 +1,9 @@
 import { freezeNode, IRNodeBase } from '@internal/framework-components/ir';
-import type { MongoValueObjectField } from '../stored-types';
+import type { MongoStoredValueObjectField } from '../stored-types';
 
 /** Hydration / construction input shape for {@link MongoValueObject}; mirrors the stored JSON, where a field may leave out `many`. */
 export interface MongoValueObjectInput {
-  readonly fields: Readonly<Record<string, MongoValueObjectField>>;
+  readonly fields: Readonly<Record<string, MongoStoredValueObjectField>>;
 }
 
 /**
@@ -11,7 +11,7 @@ export interface MongoValueObjectInput {
  */
 export class MongoValueObject extends IRNodeBase {
   declare readonly kind: 'mongo-value-object';
-  readonly fields: Readonly<Record<string, MongoValueObjectField>>;
+  readonly fields: Readonly<Record<string, MongoStoredValueObjectField>>;
 
   constructor(input: MongoValueObjectInput) {
     super();

@@ -99,12 +99,7 @@ function shapesOf(contract: MongoContract) {
 
 const hashOf = ({ storage }: MongoContract) => storage.storageHash;
 
-/** Type changes are found only with `CODECS`. */
-async function plan(
-  fromContract: MongoContract,
-  contract: MongoContract,
-  frameworkComponents: typeof CODECS | readonly [] = [],
-) {
+async function plan(fromContract: MongoContract, contract: MongoContract) {
   const result = new MongoMigrationPlanner().plan({
     spaceId: 'app',
     contract,
@@ -113,7 +108,7 @@ async function plan(
     fromContract,
     origin: planOriginOf(fromContract),
     statements: [],
-    frameworkComponents,
+    frameworkComponents: CODECS,
     snapshotsImportPath: '../../snapshots',
   });
   return result.kind === 'success'
@@ -210,9 +205,9 @@ describe('a field a Prisma 6 schema marks @ignore', () => {
     );
     expect(loaded.ok ? [] : loaded.failure.diagnostics).toEqual([
       expect.objectContaining({
-        code: 'PSL.PRISMA6_MONGO_IGNORED_FIELD_UNOWNED',
+        code: 'PSL.PRISMA6_MONGO_IGNORED_FIELD_IN_SHARED_COLLECTION',
         message:
-          'Field "v" of model "Post" is marked @ignore, but another model is stored in the same collection, so nothing tells whose documents hold the field. Prisma 6 refuses two models stored in one collection. Give each model its own collection with @@map.',
+          'Field "Post.views" is marked @ignore, but model "Note" is stored in the same collection, "posts", so Prisma 8 can\'t tell which documents hold the field. Prisma 6 refuses two models stored in one collection. Give each model its own collection with @@map.',
         span: expect.anything(),
       }),
     ]);
@@ -318,9 +313,21 @@ describe('a plan after @ignore was added', () => {
       expect(await plan(origin, contract)).toEqual({
         refused: [
           expect.stringContaining(
-            'the destination still stores "views", a field the contract source marks @ignore',
+            'the new contract also stores "views", in a field marked @ignore',
           ),
         ],
+      });
+    });
+
+    it('keeps or moves the values in the two ways that the refusal names', async () => {
+      const origin = asOrigin(await post('views Int'));
+      const keeps = await post('count Int? @map("v")', 'old Int @map("views") @ignore');
+      const moves = await post('views Int @map("v")');
+
+      expect(await plan(origin, keeps)).toEqual(NOTHING);
+      expect(await plan(origin, moves)).toEqual({
+        operations: ['Rename field views to v in collection posts'],
+        warnings: [],
       });
     });
   });

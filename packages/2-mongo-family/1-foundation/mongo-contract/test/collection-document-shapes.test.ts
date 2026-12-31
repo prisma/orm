@@ -312,18 +312,18 @@ describe('collectionDocumentShapesOf', () => {
   });
 
   describe('several root models in one collection', () => {
-    const user = root({ _id: objectId(), email: string() });
-
-    it('gives one entry for two models stored alike, whatever order their fields have', () => {
+    it('gives an entry for each, in the order of their names, also when two are equal', () => {
       expect(
         itemsOf({
-          User: user,
-          Person: root(
-            { mail: string(), id: objectId() },
-            { storage: { fields: { mail: { field: 'email' }, id: { field: '_id' } } } },
-          ),
+          b: root({ _id: objectId(), size: scalarField('mongo/int32@1') }),
+          a: root({ _id: objectId(), email: string() }),
+          B: root({ _id: objectId(), email: string() }),
         }),
-      ).toStrictEqual([{ fields: { _id, email: text } }]);
+      ).toStrictEqual([
+        { fields: { _id, email: text } },
+        { fields: { _id, email: text } },
+        { fields: { _id, size: scalar('mongo/int32@1') } },
+      ]);
     });
   });
 
@@ -342,6 +342,14 @@ describe('collectionDocumentShapesOf', () => {
         },
       },
     ]);
+  });
+
+  it('refuses a field of a union type, which no reader accepts', () => {
+    const either = {
+      nullable: false,
+      type: { kind: 'union', members: [{ kind: 'scalar', codecId: 'mongo/string@1' }] },
+    } as const;
+    expect(() => itemsOf({ Item: root({ _id: objectId(), either }) })).toThrow(/union type/);
   });
 
   it('keeps a declared _id of another type', () => {
@@ -383,7 +391,7 @@ describe('collectionDocumentShapesOf', () => {
       models: {
         Node: root({ label: string() }, { relations: { children: embedMany('Node') } }),
       },
-      message: 'Model "Node" is embedded inside itself',
+      message: 'Model "Node" embeds itself (Node → Node), which a contract cannot describe',
     },
     {
       name: 'two models that embed each other',
@@ -391,7 +399,7 @@ describe('collectionDocumentShapesOf', () => {
         Folder: root({ name: string() }, { relations: { files: embedMany('File') } }),
         File: modelWith({}, { owner: 'Folder', relations: { folder: embedOne('Folder') } }),
       },
-      message: 'Model "Folder" is embedded inside itself',
+      message: 'Model "Folder" embeds itself (Folder → File → Folder)',
     },
   ])('refuses $name instead of running for ever', ({ models, message }) => {
     expect(() => collectionDocumentShapesOf(models, dataTypeOf)).toThrow(message);

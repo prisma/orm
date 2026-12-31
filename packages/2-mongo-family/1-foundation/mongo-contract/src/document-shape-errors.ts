@@ -1,10 +1,10 @@
 import { valueObjectAt } from '@internal/contract/types';
 import type { MongoContract } from './contract-types';
 import {
-  documentShapesWithin,
   fieldsOfDocumentShape,
   type PlacedDocumentShape,
   storedScalarsOf,
+  withEmbeddedDocumentShapes,
 } from './document-shape-walk';
 
 type Storage = MongoContract['storage'];
@@ -26,7 +26,10 @@ function discriminatorErrors({
     ...Object.entries(variants).flatMap(([value, variant]) =>
       Object.keys(variant.fields)
         .filter((name) => Object.hasOwn(fields, name))
-        .map((name) => `${path} variant "${value}" repeats field "${name}" of its entry`),
+        .map(
+          (name) =>
+            `${path} lists field "${name}" both in its own fields and in those of variant "${value}"`,
+        ),
     ),
   ];
 }
@@ -58,6 +61,10 @@ function fieldErrors(storage: Storage, placed: PlacedDocumentShape): readonly st
   );
 }
 
+/** What to do about a contract whose parts contradict each other. */
+export const DAMAGED_CONTRACT_ADVICE =
+  'contract.json is generated: run `contract emit` to write it again. If this is a saved copy in a migration, restore it from version control.';
+
 /**
  * What is wrong with the `documentShapes` a contract records, as far as its storage alone can tell: they are not compared with the models (ADR 360). Empty for a contract that records none, such as one that 8.0.1 wrote.
  */
@@ -70,13 +77,15 @@ export function documentShapeErrors(storage: Storage): readonly string[] {
     ...collections.flatMap(([name, { documentShapes }]) =>
       documentShapes === undefined
         ? [`Collection "${name}" has no documentShapes, but other collections of the contract do`]
-        : documentShapesWithin(documentShapes)
+        : withEmbeddedDocumentShapes(documentShapes)
             .flatMap((placed) => [...discriminatorErrors(placed), ...fieldErrors(storage, placed)])
             .map((error) => `Collection "${name}" ${error}`),
     ),
     ...storedScalarsOf(storage).flatMap(({ path, dataType }) =>
       dataType === undefined
-        ? [`${path} has no "dataType", although the collections have documentShapes`]
+        ? [
+            `${path} has no "dataType". A contract that records documentShapes must record the data type of every scalar`,
+          ]
         : [],
     ),
   ];

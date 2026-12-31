@@ -82,26 +82,25 @@ function normalDocumentField(field: JsonRecord): JsonRecord {
     : kept;
 }
 
-function normalDocumentShape(document: JsonRecord): JsonRecord {
+function normalDocumentShape(shape: JsonRecord): JsonRecord {
   return {
-    ...document,
-    ...(document['fields'] !== undefined
-      ? { fields: mapValues(document['fields'], normalDocumentField) }
+    ...shape,
+    ...(shape['fields'] !== undefined
+      ? { fields: mapValues(shape['fields'], normalDocumentField) }
       : {}),
-    ...(document['variants'] !== undefined
-      ? { variants: mapValues(document['variants'], normalDocumentShape) }
+    ...(shape['variants'] !== undefined
+      ? { variants: mapValues(shape['variants'], normalDocumentShape) }
       : {}),
   };
 }
 
 /**
- * The normal form of the shapes of the documents a collection holds, which are a set: `many: false` and an empty `typeParams` are left out at every depth, equal entries are written once, and the entries are ordered by content.
+ * The normal form of the shapes of the documents a collection holds: `many: false` and an empty `typeParams` are left out at every depth. The entries keep their order and are never merged, because entry n belongs to the collection's nth root model by name (ADR 360).
  */
-export function normalMongoDocumentShapes(documents: readonly JsonRecord[]): readonly JsonRecord[] {
-  const byContent = new Map(
-    documents.map(normalDocumentShape).map((document) => [contentOf(document), document]),
-  );
-  return [...byContent].sort(([a], [b]) => compareCodeUnits(a, b)).map(([, document]) => document);
+export function normalizeMongoDocumentShapes(
+  documentShapes: readonly JsonRecord[],
+): readonly JsonRecord[] {
+  return documentShapes.map(normalDocumentShape);
 }
 
 const normalCollation = (collation: JsonRecord): JsonRecord =>
@@ -153,7 +152,7 @@ function normalCollection(collection: JsonRecord): JsonRecord {
   return {
     ...kept,
     ...(Array.isArray(documentShapes)
-      ? { documentShapes: normalMongoDocumentShapes(documentShapes) }
+      ? { documentShapes: normalizeMongoDocumentShapes(documentShapes) }
       : {}),
     ...(kept['indexes'] !== undefined ? { indexes: mapList(kept['indexes'], normalIndex) } : {}),
     ...(isPlainRecord(kept['validator']) ? { validator: normalValidator(kept['validator']) } : {}),
@@ -187,7 +186,7 @@ function normalNamespace(namespace: JsonRecord): JsonRecord {
 }
 
 /**
- * The MongoDB family's normal form of `storage`. It leaves out the fields the family defines as equal to their absence, each named here: a collection's empty `indexes`, an index's `unique` and `sparse` of `false`, the collation flags `caseLevel` and `numericOrdering` of `false` (on an index and in a collection's options; `false` is their default for every locale), the empty `required` and `properties` of a validator's schema at any level, `many: false` on a value-object field, an empty `typeParams` on a value-object field's type, both of these on a field of a collection's `documentShapes` at any depth, and a namespace's empty entity-kind slot other than `collection`. Every other value, including the collation flags `backwards` and `normalization` (whose default depends on the locale), partial filter expressions, clustered index, storage engine and change stream options, and the values of a value set, is kept as given. A collection's empty `documentShapes` is kept, because an absent one means that the contract was written before collections recorded them. It then writes equal entries of `documentShapes` once and orders them by content, and orders each collection's `indexes` by name, then by content.
+ * The MongoDB family's normal form of `storage`. It leaves out the fields the family defines as equal to their absence, each named here: a collection's empty `indexes`, an index's `unique` and `sparse` of `false`, the collation flags `caseLevel` and `numericOrdering` of `false` (on an index and in a collection's options; `false` is their default for every locale), the empty `required` and `properties` of a validator's schema at any level, `many: false` on a value-object field, an empty `typeParams` on a value-object field's type, both of these on a field of a collection's `documentShapes` at any depth, and a namespace's empty entity-kind slot other than `collection`. Every other value, including the collation flags `backwards` and `normalization` (whose default depends on the locale), partial filter expressions, clustered index, storage engine and change stream options, and the values of a value set, is kept as given. A collection's empty `documentShapes` is kept, because an absent one means that the contract was written before collections recorded them. The entries of `documentShapes` keep their order, which has a meaning. Each collection's `indexes` are ordered by name, then by content.
  */
 export const normalizeMongoStorage: NormalizeStorage = (storage) => {
   const plain: unknown = storage === undefined ? storage : JSON.parse(JSON.stringify(storage));

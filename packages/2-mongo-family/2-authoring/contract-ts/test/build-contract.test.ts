@@ -886,22 +886,33 @@ describe('stored fields that no model maps', () => {
     [
       'where another root model shares the collection',
       { models: [{ ...task, unmappedFields: [legacy] }, bug, note], ...withoutValidators },
-      { key: modelField('Task', 'legacy'), problem: 'notOnlyRootModel' },
+      {
+        kind: 'unmappedFieldInSharedCollection',
+        key: modelField('Task', 'legacy'),
+        collection: 'tasks',
+        otherModel: 'Note',
+      },
     ],
     [
       'on a variant',
       { models: [task, { ...bug, unmappedFields: [legacy] }], ...withoutValidators },
-      { key: modelField('Bug', 'legacy'), problem: 'notOnlyRootModel' },
+      {
+        kind: 'unmappedFieldUnsupported',
+        key: modelField('Bug', 'legacy'),
+        problem: 'notRootModel',
+      },
     ],
     [
       'where collections get validators, which would refuse the documents',
       { models: [{ ...task, unmappedFields: [legacy] }, bug] },
-      { key: modelField('Task', 'legacy'), problem: 'writesValidators' },
+      {
+        kind: 'unmappedFieldUnsupported',
+        key: modelField('Task', 'legacy'),
+        problem: 'writesValidators',
+      },
     ],
   ])('are refused %s', (_label, overrides, refusal) => {
     const built = build(overrides);
-    expect(built.ok ? [] : built.failure.refusals).toEqual([
-      { kind: 'unmappedFieldUnsupported', ...refusal },
-    ]);
+    expect(built.ok ? [] : built.failure.refusals).toEqual([refusal]);
   });
 });

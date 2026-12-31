@@ -279,6 +279,21 @@ withTempDir(({ createTempDir }) => {
       });
     });
 
+    it('db verify fails after a field got another stored name with @map', async () => {
+      const ctx = await emitAndSign();
+      const schemaPath = join(ctx.testDir, 'schema.prisma');
+      const schema = readFileSync(schemaPath, 'utf-8');
+      const renamed = schema.replace(/^(\s*title\s.*)$/m, '$1 @map("t")');
+      expect(renamed).not.toBe(schema);
+      writeFileSync(schemaPath, renamed, 'utf-8');
+      const emit = await runContractEmit(ctx, ['--json']);
+      expect(emit.exitCode, `contract emit\n${output(emit)}`).toBe(0);
+
+      const verify = await runDbVerify(ctx, ['--json']);
+      expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(4);
+      expect(engineDiagnosticCodes(verify)).toEqual(['CONTRACT.SIGNATURE_MISMATCH']);
+    });
+
     it('leaves the values of a field in the documents when the schema marks it @ignore', async () => {
       const ctx = await emitAndSign();
       const posts = client.db(dbName).collection('Post');

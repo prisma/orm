@@ -20,7 +20,7 @@ function mongoNamespaceSerializedKind(ns: Namespace): string {
   return `readonly kind: "${MONGO_NAMESPACE_KIND_FALLBACK}"`;
 }
 
-/** Leaves out `documentShapes`: in a contract of 500 models its literal types make type-checking a quarter slower, and no type reads them yet (ADR 360). */
+/** Leaves out `documentShapes`: in a contract of 500 models its literal types raise the time to check the types from 0.60 s to 0.89 s, and no type reads them yet (ADR 360). */
 function generateMongoCollectionEntryType({ documentShapes: _, ...coll }: MongoCollection): string {
   const entries = Object.entries(coll).filter(([key, v]) => v !== undefined && key !== 'kind');
   if (entries.length === 0) {

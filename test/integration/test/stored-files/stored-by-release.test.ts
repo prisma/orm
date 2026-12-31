@@ -29,6 +29,12 @@ interface Target {
     readonly normalizeStorage: NormalizeStorage;
   };
   readonly readsAgainAs: (ops: MigrationOps) => unknown;
+  /** What this release should emit for a contract that `release` saved. */
+  readonly emittedNow: (
+    release: string,
+    saved: EmittedContent | undefined,
+    emitted: EmittedContent | undefined,
+  ) => EmittedContent | undefined;
   readonly emptyDatabase: (sample: Sample) => Promise<TestDatabase>;
   /** Starts a database that holds what the release left in it. */
   readonly restoredDatabase: (databaseJson: string, sample: Sample) => Promise<RestoredDatabase>;
@@ -38,12 +44,15 @@ const targets: Readonly<Record<string, Target>> = {
   postgres: {
     contracts: new PostgresContractSerializer(),
     readsAgainAs: (ops) => postgresTarget.readOperations(ops),
+    emittedNow: (_release, saved) => saved,
     emptyDatabase: emptyPostgres,
     restoredDatabase: restoredPostgres,
   },
   mongo: {
     contracts: new MongoContractSerializer(),
     readsAgainAs: (ops) => JSON.parse(serializeMongoOps(deserializeMongoOps(ops))),
+    emittedNow: (release, saved, emitted) =>
+      release === '8.0.1' && saved !== undefined ? withDocumentShapesOf(saved, emitted) : saved,
     emptyDatabase: emptyMongo,
     restoredDatabase: restoredMongo,
   },
@@ -275,13 +284,10 @@ describe.each(samples)('what $release stored in the project $name', ({ release, 
       const [emitted, saved] = [project.testDir, dir].map((folder) =>
         emittedContent(json(join(folder, 'contract.json'))),
       );
-      expect(emitted).toEqual(
-        release === '8.0.1' && saved?.target === 'mongo'
-          ? withDocumentShapesOf(saved, emitted)
-          : saved,
-      );
+      const expected = target.emittedNow(release, saved, emitted);
+      expect(emitted).toEqual(expected);
 
-      if (release === '8.0.1' && saved?.target === 'mongo' && migrations.length > 0) {
+      if (expected !== saved && migrations.length > 0) {
         const planned = await succeeds(
           project,
           'migration',
@@ -398,7 +404,7 @@ function withoutDataTypes(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value), (key, each) => (key === 'dataType' ? undefined : each));
 }
 
-/** MongoDB was Early Access in 8.0.1, which stored no `documentShapes` and no data types in value objects (ADR 360): `saved` with those of `emitted`, and the storage hash that covers them. No other release or difference is allowed for. */
+/** What this release should emit for a MongoDB contract that 8.0.1 saved: `saved`, with the `documentShapes` and value object data types of `emitted`, and any other storage hash. 8.0.1 stored neither, and MongoDB was Early Access then (ADR 360). Every other difference fails the test. No other release or difference is allowed for. */
 function withDocumentShapesOf(saved: EmittedContent, emitted: EmittedContent | undefined) {
   const expected = structuredClone(saved);
   expected.storage.storageHash = expect.not.stringMatching(saved.storage.storageHash);

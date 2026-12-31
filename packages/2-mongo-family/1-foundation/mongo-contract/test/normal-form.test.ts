@@ -4,9 +4,9 @@ import { blindCast } from '@internal/utils/casts';
 import type { JsonObject } from '@internal/utils/json';
 import { describe, expect, it } from 'vitest';
 import {
+  normalizeMongoDocumentShapes,
   normalizeMongoDomain,
   normalizeMongoStorage,
-  normalMongoDocumentShapes,
 } from '../src/normal-form';
 
 const storageWith = (
@@ -385,7 +385,7 @@ describe('normalizeMongoDomain', () => {
   });
 });
 
-describe('normalMongoDocumentShapes', () => {
+describe('normalizeMongoDocumentShapes', () => {
   const string = { kind: 'scalar', codecId: 'mongo/string@1' };
   const loose = { nullable: false, type: { ...string, typeParams: {} }, many: false };
   const normal = { nullable: false, type: string };
@@ -405,7 +405,7 @@ describe('normalMongoDocumentShapes', () => {
       variants: { long: { fields: { body: field, place: embedded({ city: field }) } } },
     });
 
-    expect(normalMongoDocumentShapes([documentWith(loose, loose.type)])).toStrictEqual([
+    expect(normalizeMongoDocumentShapes([documentWith(loose, loose.type)])).toStrictEqual([
       documentWith(normal, string),
     ]);
   });
@@ -424,41 +424,14 @@ describe('normalMongoDocumentShapes', () => {
       },
     ];
 
-    expect(normalMongoDocumentShapes(documents)).toStrictEqual(documents);
+    expect(normalizeMongoDocumentShapes(documents)).toStrictEqual(documents);
   });
 
-  describe('the order of entries', () => {
-    const documents = [
-      { fields: { b: normal } },
-      { fields: { '2': normal, '10': normal } },
-      { fields: { a: normal, c: normal } },
-      { fields: { '10': normal, x: normal } },
-      { fields: { B: normal } },
-      { fields: { c: loose, a: loose } },
-    ];
+  it('keeps the order of entries, and entries that are equal', () => {
+    const entry = (name: string, field: unknown) => ({ fields: { [name]: field } });
 
-    it('is by content, with names that are array indexes first in numeric order, and equal entries are written once', () => {
-      const text = '{"nullable":false,"type":{"kind":"scalar","codecId":"mongo/string@1"}}';
-
-      expect(JSON.stringify(normalMongoDocumentShapes(documents.slice(0, 5)))).toBe(
-        `[${[
-          `{"fields":{"10":${text},"x":${text}}}`,
-          `{"fields":{"2":${text},"10":${text}}}`,
-          `{"fields":{"B":${text}}}`,
-          `{"fields":{"a":${text},"c":${text}}}`,
-          `{"fields":{"b":${text}}}`,
-        ].join(',')}]`,
-      );
-      expect(normalMongoDocumentShapes(documents)).toStrictEqual(
-        normalMongoDocumentShapes(documents.slice(0, 5)),
-      );
-    });
-
-    it('does not depend on the order given, and a second pass changes nothing', () => {
-      const once = normalMongoDocumentShapes(documents);
-
-      expect(normalMongoDocumentShapes([...documents].reverse())).toStrictEqual(once);
-      expect(JSON.stringify(normalMongoDocumentShapes(once))).toBe(JSON.stringify(once));
-    });
+    expect(
+      normalizeMongoDocumentShapes([entry('b', loose), entry('a', normal), entry('b', normal)]),
+    ).toStrictEqual([entry('b', normal), entry('a', normal), entry('b', normal)]);
   });
 });

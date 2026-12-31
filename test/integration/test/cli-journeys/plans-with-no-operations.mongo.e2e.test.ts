@@ -3,7 +3,7 @@
  *
  * `auth_users` is a collection the application does not manage (`controlPolicy: 'external'`): the planner plans nothing for it, but its indexes are part of the contract's storage. Adding an index the collection already has changes the storage hash and needs no operation.
  *
- * Journey N1 plans the change: `migration plan` writes a migration with no operations, names the collection that changed, and `migrate` moves the signature to the new hash. Journey N2 applies the same change with `db update`.
+ * Journey N1 plans the change: `migration plan` writes a migration with no operations, names the collection that changed, and `migrate` moves the signature to the new hash. Journey N2 applies the same change with `db update`. Journey N3 gives a field of `auth_users` another stored name: `db verify` fails until the database is signed with the new contract.
  */
 
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,6 +15,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { fixtureAppDir } from '../utils/cli-test-helpers';
 import {
+  engineDiagnosticCodes,
   type JourneyContext,
   latestMigrationDirName,
   parseJsonOutput,
@@ -161,5 +162,21 @@ describe('Journeys (MongoDB): a plan with no operations', {
     );
     const verify = await runDbVerify(ctx);
     expect(verify.exitCode, `N2.05: db verify: ${verify.stderr}`).toBe(0);
+  });
+
+  it('N3: db verify fails after a field of the collection got another stored name', async () => {
+    const dbName = 'mongo_no_operations_renamed_field';
+    const db = client.db(dbName);
+    await seedAuthUsers(db);
+    const ctx = setupProject(withDatabase(replSet.getUri(), dbName));
+    created.add(ctx.testDir);
+    await emitContract(ctx, 'contract-external-auth-users.ts', 'N3.01');
+    const initial = await runDbUpdate(ctx);
+    expect(initial.exitCode, `N3.02: db update initial: ${initial.stderr}`).toBe(0);
+    await emitContract(ctx, 'contract-external-auth-users-renamed-field.ts', 'N3.03');
+
+    const verify = await runDbVerify(ctx, ['--json']);
+    expect(verify.exitCode, `N3.04: db verify: ${verify.stderr}`).toBe(4);
+    expect(engineDiagnosticCodes(verify)).toEqual(['CONTRACT.SIGNATURE_MISMATCH']);
   });
 });

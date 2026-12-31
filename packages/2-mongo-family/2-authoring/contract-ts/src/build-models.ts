@@ -112,20 +112,18 @@ export function buildUnmappedFields(input: {
   return Object.fromEntries(
     models.map((model) => {
       const { modelName, collection, base, owner, unmappedFields = [] } = model;
-      const isOnlyRoot =
-        base === undefined &&
-        owner === undefined &&
-        collection !== undefined &&
-        !models.some(
-          (other) => other !== model && other.base === undefined && other.collection === collection,
-        );
-      if (!isOnlyRoot || writesCollectionValidators) {
-        for (const { storedName } of unmappedFields) {
-          refusals.push({
-            kind: 'unmappedFieldUnsupported',
-            key: modelFieldKey(modelName, storedName),
-            problem: isOnlyRoot ? 'writesValidators' : 'notOnlyRootModel',
-          });
+      const otherRoot = models.find(
+        (other) => other !== model && other.base === undefined && other.collection === collection,
+      );
+      for (const { storedName } of unmappedFields) {
+        const key = modelFieldKey(modelName, storedName);
+        if (base !== undefined || owner !== undefined || collection === undefined) {
+          refusals.push({ kind: 'unmappedFieldUnsupported', key, problem: 'notRootModel' });
+        } else if (otherRoot !== undefined) {
+          const otherModel = otherRoot.modelName;
+          refusals.push({ kind: 'unmappedFieldInSharedCollection', key, collection, otherModel });
+        } else if (writesCollectionValidators) {
+          refusals.push({ kind: 'unmappedFieldUnsupported', key, problem: 'writesValidators' });
         }
       }
       return [

@@ -40,7 +40,7 @@ function embeddedProperties(schema: unknown): Properties {
   return items === undefined ? (properties ?? {}) : embeddedProperties(items);
 }
 
-/** The names of `fields` and, as `author.name`, those of the models embedded in them, as the list and as the validator have them. */
+/** All field names, once from `documentShapes` (`listed`) and once from the validator (`validated`). A field of an embedded model is written as a path, such as `author.name`. */
 function namesOf(
   fields: MongoDocumentFields,
   properties: Properties,
@@ -64,26 +64,31 @@ describe('documentShapes and the validator of a collection', () => {
     expect(collections.length).toBeGreaterThan(10);
   });
 
-  it.each(collections)('name the same fields: $name', ({ documentShapes, schema }) => {
-    const listed = new Map(
-      documentShapes
-        .flatMap(({ fields, variants = {} }) =>
-          Object.keys(variants).length === 0
-            ? [fields]
-            : Object.values(variants).map((variant) => ({ ...fields, ...variant.fields })),
-        )
-        .map((fields) => [keyOf(fields), fields] as const),
-    );
-    const validated = new Map(
-      validatorDocumentShapesOf(schema).map(
-        ({ properties }) => [keyOf(properties), properties] as const,
-      ),
-    );
+  it.each(collections)(
+    'name the same fields, root model by root model: $name',
+    ({ documentShapes, schema }) => {
+      const branches = validatorDocumentShapesOf(schema);
+      expect(new Set(branches.map(({ rootIndex }) => rootIndex)).size).toBe(documentShapes.length);
 
-    expect([...listed.keys()].sort()).toEqual([...validated.keys()].sort());
-    for (const [key, fields] of listed) {
-      const names = namesOf(fields, validated.get(key) ?? {});
-      expect(names.listed).toEqual(names.validated);
-    }
-  });
+      documentShapes.forEach(({ fields, variants = {} }, index) => {
+        const listed = new Map(
+          (Object.keys(variants).length === 0
+            ? [fields]
+            : Object.values(variants).map((variant) => ({ ...fields, ...variant.fields }))
+          ).map((each) => [keyOf(each), each] as const),
+        );
+        const validated = new Map(
+          branches
+            .filter(({ rootIndex }) => rootIndex === index)
+            .map(({ properties }) => [keyOf(properties), properties] as const),
+        );
+
+        expect([...listed.keys()].sort()).toEqual([...validated.keys()].sort());
+        for (const [key, each] of listed) {
+          const names = namesOf(each, validated.get(key) ?? {});
+          expect(names.listed).toEqual(names.validated);
+        }
+      });
+    },
+  );
 });

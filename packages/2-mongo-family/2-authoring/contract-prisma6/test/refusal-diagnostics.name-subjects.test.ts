@@ -3,6 +3,7 @@ import { refusalDiagnostic } from '../src/refusal-diagnostics';
 
 const sites = {
   fields: new Map(),
+  ignoredFields: new Map(),
   indexes: new Map(),
   enums: new Map(),
   declarations: new Map(),

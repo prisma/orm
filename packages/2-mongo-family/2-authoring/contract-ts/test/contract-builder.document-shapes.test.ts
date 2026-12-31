@@ -66,15 +66,9 @@ describe('documentShapes in a built contract', () => {
       readonly model?: string;
       readonly embedded?: string;
       readonly title?: typeof text;
-      readonly variants?: readonly ('Article' | 'Note')[];
     }
 
-    function hash({
-      model: Post = 'Post',
-      embedded = 'Author',
-      title = text,
-      variants = ['Article', 'Note'],
-    }: Names = {}) {
+    function hash({ model: Post = 'Post', embedded = 'Author', title = text }: Names = {}) {
       const base = model(Post, {
         collection: 'posts',
         controlPolicy,
@@ -82,14 +76,13 @@ describe('documentShapes in a built contract', () => {
         relations: { author: rel.hasOne(embedded) },
         discriminator: {
           field: 'kind',
-          variants: Object.fromEntries(
-            variants.map((variant) => [variant, { value: variant.toLowerCase() }]),
-          ),
+          variants: { Article: { value: 'article' }, Note: { value: 'note' } },
         },
       });
       return hashOf(
         base,
-        ...variants.map((variant) => model(variant, { base, fields: { [variant]: text } })),
+        model('Article', { base, fields: { summary: text } }),
+        model('Note', { base, fields: { color: text } }),
         model(embedded, { owner: Post, fields: { name: text } }),
       );
     }

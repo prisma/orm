@@ -91,7 +91,7 @@ describe('documentShapeErrors', () => {
 
   it('refuses a value object without data types beside a list', () => {
     expect(errorsOf({ posts: { documentShapes: [] } }, withoutDataType)).toEqual([
-      'storage.namespaces.unbound.entries.valueObject.Address.fields.city.type has no "dataType", although the collections have documentShapes',
+      'storage.namespaces.unbound.entries.valueObject.Address.fields.city.type has no "dataType". A contract that records documentShapes must record the data type of every scalar',
     ]);
   });
 
@@ -114,7 +114,7 @@ describe('documentShapeErrors', () => {
     [
       'a variant that repeats a field of its entry',
       { fields: { _id, kind: text }, discriminator: 'kind', variants: { a: { fields: { _id } } } },
-      'variant "a" repeats field "_id" of its entry',
+      'lists field "_id" both in its own fields and in those of variant "a"',
     ],
     [
       'a field that is both a list and a dictionary',

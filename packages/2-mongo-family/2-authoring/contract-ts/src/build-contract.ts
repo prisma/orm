@@ -151,7 +151,10 @@ export function buildMongoContractFromDefinition(
     : {};
   const dataTypeOf = (codecId: string): string => {
     const descriptor = codecLookup.descriptorFor(codecId);
-    assertDefined(descriptor, `Codec "${codecId}" of a field the builder accepted is registered`);
+    assertDefined(
+      descriptor,
+      `Codec "${codecId}" is not registered, although a field that the builder accepted uses it`,
+    );
     return descriptor.dataType;
   };
   const documentShapes = collectionDocumentShapesOf(builtModels, dataTypeOf, unmappedFields);

@@ -10,7 +10,7 @@ import {
 import { blindCast } from '@internal/utils/casts';
 
 /**
- * The stored names that the documents of a root model hold and none of its fields maps, such as those of `@ignore` fields: what the collection's one document shape lists beyond the model. Empty where several root models share the collection, because the contract builder lets none of them have such a field, and in a contract that lists no documents.
+ * The stored names that the documents of a root model hold and none of its fields maps, such as those of `@ignore` fields: what the collection's one document shape lists beyond the model, and an `_id` that the model does not declare. Empty where several root models share the collection, because the contract builder lets none of them have such a field, and in a contract that lists no documents.
  */
 export function unmappedNamesOf(
   contract: ContractWithDomain,

@@ -8,7 +8,7 @@ import {
 import { type TypeLookups, validateCodecTypeParams } from '@internal/framework-components/codec';
 import type { MongoContract } from '@internal/mongo-contract';
 import { codecTypeParamsProblem } from '@internal/mongo-contract/data-type';
-import { storedScalarsOf } from '@internal/mongo-contract/stored-names';
+import { DAMAGED_CONTRACT_ADVICE, storedScalarsOf } from '@internal/mongo-contract/stored-names';
 import { blindCast } from '@internal/utils/casts';
 import { isStructuredError } from '@internal/utils/structured-error';
 
@@ -94,7 +94,7 @@ export function assertFieldTypeParams(contract: MongoContract, lookups: TypeLook
 }
 
 /**
- * Refuses a contract whose storage gives a scalar another data type than its codec stores, as the SQL family does for a column. Neither a codec that the stack does not register is checked, nor a scalar without a data type, which only a contract that 8.0.1 wrote has.
+ * Refuses a contract whose storage gives a scalar another data type than its codec stores, as the SQL family does for a column. It skips scalars whose codec the stack does not register, and scalars without a data type, which occur only in contracts that 8.0.1 wrote.
  */
 export function assertStoredDataTypes(
   contract: MongoContract,
@@ -104,9 +104,14 @@ export function assertStoredDataTypes(
     const represented = codecLookup.descriptorFor(codecId)?.dataType;
     return represented === undefined || dataType === undefined || dataType === represented
       ? []
-      : [`${path}: codec ${codecId} represents ${represented}, not ${dataType}`];
+      : [
+          `${path}: the contract records data type ${dataType}, but codec ${codecId} stores ${represented}`,
+        ];
   });
   if (problems.length > 0) {
-    throw new ContractValidationError(problems.join('; '), 'storage');
+    throw new ContractValidationError(
+      `${problems.join('; ')}. ${DAMAGED_CONTRACT_ADVICE}`,
+      'storage',
+    );
   }
 }

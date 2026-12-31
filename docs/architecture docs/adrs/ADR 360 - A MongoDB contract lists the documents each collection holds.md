@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "A MongoDB contract lists the documents each collection holds"
-description: "Every collection in the storage part of a MongoDB contract lists the fields that its documents hold, by stored name, under `documentShapes`. So a renamed or retyped field changes the storage hash, also in a collection without a validator. Each scalar records its codec and the data type that the database stores. The list also holds `@ignore` fields of a Prisma 6 schema."
+description: "Every collection in the storage part of a MongoDB contract lists the fields that its documents hold, by stored name, under `documentShapes`. So a renamed or retyped field changes the storage hash, also in a collection without a validator. In a collection of several models, only a rename or replacement of a model in the same step can hide it. Each scalar records its codec and the data type that the database stores. The list also holds `@ignore` fields of a Prisma 6 schema."
 x-presents: [POS-95842, POS-94680, POS-81723]
 x-belongs-to: "/design/subjects/data-contract.md"
 x-concerns:
@@ -90,18 +90,25 @@ The storage hash tells the migration system which contract a database matches. A
 
 ## The format
 
-- **An entry is one kind of root document.** A collection that stores several root models has an entry for each, and one that stores none has an empty list.
+- **An entry describes the documents of one root model.** A collection that stores several root models has one for each, in the order of the models' names, also when two are equal. One that stores none has an empty list.
 - **Fields are keyed by stored name,** and a field has the form that a value object's field has in storage. In this family `nullable` means that a value may be absent or null.
 - **An embedded model is written in place,** as a field of type `document`. It is `nullable`, since the contract cannot say that an embedded model is required. One stored as `_id` is not.
 - **`discriminator` is the stored name of the field that tells variants apart,** a plain text and not the object that a model has. `variants` holds the fields each variant adds, by discriminator value. A field that a variant only restates from its base is not repeated.
 - **`_id` is always there.** A model that declares none gets the ObjectId that MongoDB adds.
 - **A field that a Prisma 6 schema marks `@ignore` is listed like any other** ([ADR 267](ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md#mongodb)). One whose type Prisma 8 can't read is recorded as `mongo/bson@1`, any value, in every release of Prisma 8.[^POS-81723]
-- **No model name appears.** So renaming a model that keeps its collection leaves the list as it is. It can still change the hash of a collection that Prisma manages and that stores several root models, because the validator is in the hash too, and its branches follow the names of the models. The order of the branches is settled before MongoDB is Generally Available.
-- **The list doesn't say which model has which entry.** If two models of one collection differ only in the type of a field, and they exchange these types, the list stays the same. In a collection that Prisma doesn't manage, the storage hash then stays the same, too. In one that it manages, the hash changes if the validator tells the two types apart, because the validator keeps the order of the models' names. We accept this, because `storage` says what the database holds, and with names in the list, each rename of a model would change the hash.
 
 [^POS-81723]: **POS-81723.** A field that a Prisma 6 schema marks `@ignore` must be listed in `documentShapes` like any other, and as `mongo/bson@1` if Prisma 8 cannot read its type. *Applies to:* Every release of Prisma 8, also after a codec for the type exists. `DateTime @db.Timestamp` is the only such type. The model must be the one root model of its collection, otherwise the contract builder refuses the field. A type that Prisma 6 does not have is refused, too, and an ignored relation field stores nothing.
 
-**The list is a set,** brought into the normal form of [ADR 010](ADR%20010%20-%20Canonicalization%20Rules.md): entries equal to another are written once, and the rest are sorted by their compact JSON. The keys in it stand in the order of step 5 there, so an entry with the fields `9` and `10` has them in this order. An empty list is kept, because an absent key means that 8.0.1 wrote the contract.
+**The order of the entries has a meaning, so nobody may sort them or write equal ones once.** Entry *n* belongs to the collection's *n*th root model, with the names sorted by UTF-16 code unit, as keys are. The names themselves aren't written. Take three models of one collection: `A` and `B` store `x` as an `Int`, and `C` stores it as a `String`. If `B` becomes a `String`, too, the documents of `B` no longer fit. A sorted set would stay the same, and with it the hash. In the order of the names, the second entry changes. As long as the root models keep their names, and none is added or removed, every change to what one of them stores changes the list.[^POS-84266]
+
+[^POS-84266]: **POS-84266.** A collection's `documentShapes` must have one entry for each root model, in the order of the models' names, also when entries are equal. *Applies to:* Every MongoDB contract that has `documentShapes`. The names are sorted by UTF-16 code unit and not written. No normal form sorts the entries or merges equal ones, and the branches of the validator have the same order.
+
+- **What it costs:** in a collection of several root models, a rename that changes the order of the names changes the hash if the entries that move differ. So does adding or removing a model that stores the same as another. No document changes, but each database needs a migration, which at most updates the validator, or a new signature. In a collection with one root model, no rename changes the hash.
+- **What stays hidden:** a change that is made together with a rename, or with one model replaced by another. If `A` with an `Int` and `B` with a `String` exchange their types and `A` becomes `Z` in the same step, the list is the same as before.
+- **A reader can't see that the order is wrong.** The contract builder is responsible for it. Whoever writes a contract in another way gets it from `collectionDocumentShapesOf`.
+- **The branches of a collection's validator have the same order,** so branch *n* describes entry *n*.
+
+**The rest of the normal form is that of [ADR 010](ADR%20010%20-%20Canonicalization%20Rules.md).** `many: false` and an empty `typeParams` are left out. Keys stand in the order of step 5 there, so an entry with the fields `9` and `10` has them in this order. An empty list is kept, because an absent key means that 8.0.1 wrote the contract.
 
 ## What a reader checks
 
@@ -130,6 +137,8 @@ A reader accepts forms that no release writes, such as an embedded model with `"
 - **Store one digest of the fields for each collection.** The derivation and its normal form would be just as final. A review would not show what changed, and nothing could read the fields from storage.
 - **Write the list only where there is no validator.** Fewer hashes would change. But a validator names BSON types, so a change from `DateTime` to `Date` would keep the hash where there is one, and `migration plan` stops at equal hashes. A validator for every collection, marked as not enforced, has the same gap.
 - **Record the codec alone.** It works as long as every codec is registered. But no plan could tell what the codec of a removed extension stored, and adding the data type after GA would change every hash.
-- **Put the models' names into the list.** An exchange of types between two models would then always change the hash. But so would each rename of a model, and every database would need a migration and a new signature although nothing in it changed.
+- **A sorted set of entries.** The hash would never depend on the names of models. But the list hides a change of one model if another model already stores the same, as in the example above, and two models that exchange types or stored names.
+- **One entry for each root model, sorted by content.** It shows the change of one model, and no rename changes it. But it still hides an exchange between two models.
+- **Write the models' names into the list.** It would show every change, also one together with a rename. But each rename of a model would change the hash, in every collection, although nothing in the database changed.
 - **One map of fields per collection.** It cannot say which fields appear together when a collection stores several root models or variants.
 - **Name a model's unmapped fields in the domain plane.** It is needed only where several models share a collection, and can be added without changing a hash.

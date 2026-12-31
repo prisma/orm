@@ -45,7 +45,7 @@ describe('Mongo contract hashes', () => {
           ...['mongo-document-shapes-written', 'mongo-document-shapes-absent'].map((name) => ({
             name: `${name}, with a value object and names that are numbers`,
             contract: savedContract(name),
-            storageHash: '5434419a55d8cce4fef68e540f46567a395f5764a61f0269d6fc897f07728511',
+            storageHash: '50caa9466a7b599249f7907b53e9b589e30582ab1434e37dd6c52a99216b43c3',
             profileHash: '67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589',
           })),
         ],
@@ -76,7 +76,7 @@ describe('Mongo contract hashes', () => {
     );
   });
 
-  it('write documentShapes out of order, repeated and with every default written out as one ordered list without them', () => {
+  it('write documentShapes without the defaults that are written out, and keep the order of entries and equal ones', () => {
     expect(normalizeMongoStorage(savedContract('mongo-document-shapes-written').storage)).toEqual(
       savedContract('mongo-document-shapes-absent').storage,
     );
