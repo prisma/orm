@@ -133,5 +133,32 @@
     "lastRelease": "8.0.1",
     "fingerprint": "272b51785c7b81d4",
     "reason": "`collection` takes the name of a collection of the contract, where it took a name from the contract's `roots`. The two were the same unless the author of the contract had set `roots`; then pass the collection's name. See upgrade-instructions/pending/mongo-query-builder-names."
+  },
+  {
+    "path": "./query-builder",
+    "export": "LookupBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "75957e279761b365",
+    "reason": "The property `_root` of a `LookupResult` is now `_foreignCollection`, because it holds the name of a collection and no longer a name from the contract's `roots`. Code that passes the result on to `lookup` doesn't read it. See upgrade-instructions/pending/mongo-query-builder-names."
+  },
+  {
+    "path": "./query-builder",
+    "export": "LookupBuilderWithKey",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "b88b4611cabffd8c",
+    "reason": "The property `_root` of a `LookupResult` is now `_foreignCollection`, because it holds the name of a collection and no longer a name from the contract's `roots`. Code that passes the result on to `lookup` doesn't read it. See upgrade-instructions/pending/mongo-query-builder-names."
+  },
+  {
+    "path": "./query-builder",
+    "export": "LookupResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "7e1bcde4977ad103",
+    "reason": "The property `_root` of a `LookupResult` is now `_foreignCollection`, because it holds the name of a collection and no longer a name from the contract's `roots`. Code that passes the result on to `lookup` doesn't read it. See upgrade-instructions/pending/mongo-query-builder-names."
   }
 ]
