@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`orm init` must write the lines in `package.json` for the facade, for all packages that the facade needs, and for `prisma`."
+x-follows-from: [POS-13140]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ Every run that sets up a project, except with `--skip-install`, where the facade
 
 # Presented in
 
+* [Setting up a project](../../design/subjects/command-line/setting-up-a-project.md)
 * [Prisma ORM's npm packages](../../design/subjects/packages-and-layering/npm-packages.md)

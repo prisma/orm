@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`orm init` must contain nothing that differs by database, and get it from the facade of the database."
+x-follows-from: [POS-11368, POS-651776]
 ---
 
 # Scope
@@ -10,3 +11,4 @@ The contract source to begin with, `db.ts`, the example of an environment file, 
 # Presented in
 
 * [Command line](../../../design/subjects/command-line.md)
+* [Setting up a project](../../../design/subjects/command-line/setting-up-a-project.md)

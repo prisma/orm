@@ -45,7 +45,7 @@ When other docs or code conflict with this page, treat this page as the project'
 
 [^ASM-149556]: **ASM-149556.** Software agents need a tool that behaves predictably, has a structure that programs can read, and gives feedback fast.
 [^GOL-700366]: **GOL-700366.** **From Prisma 7 one step at a time** A team that uses Prisma 7 can move to Prisma 8 one step at a time.
-[^POS-92082]: **POS-92082.** A project that still runs Prisma 7 must be able to name its `schema.prisma` as the source of its contract for Prisma 8, as long as Prisma 7 is supported. *Scope:* Projects on PostgreSQL, for the transition only. On MongoDB, the same applies to the schema of a Prisma 6 project. When the project stops running Prisma 7, it converts its schema. *Explained in:* [Glossary](glossary.md#contract-provider), [Emitting the contract](subjects/data-contract/emitting.md#you-can-start-from-an-existing-database-or-an-earlier-prisma-schema)
+[^POS-92082]: **POS-92082.** A project that still runs Prisma 7 must be able to name its `schema.prisma` as the source of its contract for Prisma 8, as long as Prisma 7 is supported. *Scope:* Projects on PostgreSQL, for the transition only. On MongoDB, the same applies to the schema of a Prisma 6 project. When the project stops running Prisma 7, it converts its schema. *Explained in:* [Glossary](glossary.md#contract-provider), [Setting up a project](subjects/command-line/setting-up-a-project.md#orm-init-can-keep-your-prisma-7-schema), [Emitting the contract](subjects/data-contract/emitting.md#you-can-start-from-an-existing-database-or-an-earlier-prisma-schema)
 
 Optimise for:
 

@@ -12,4 +12,5 @@ Projects on PostgreSQL, for the transition only. On MongoDB, the same applies to
 
 * [Purpose](../../../design/purpose.md)
 * [Glossary](../../../design/glossary.md)
+* [Setting up a project](../../../design/subjects/command-line/setting-up-a-project.md)
 * [Emitting the contract](../../../design/subjects/data-contract/emitting.md)
