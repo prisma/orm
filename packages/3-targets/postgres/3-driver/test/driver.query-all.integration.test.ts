@@ -200,9 +200,9 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
           code: 'DRIVER.MULTIPLE_STATEMENTS',
           category: 'DRIVER',
           message: expect.stringContaining('PostgreSQL has run them'),
-          why: 'A query returns the rows of one statement, and its text holds several.',
-          fix: expect.stringContaining('one statement'),
-          nextActions: [{ kind: 'user-choice' }, { kind: 'edit-file' }],
+          why: 'A query returns the rows of one statement, and its text holds several. What the statements wrote is stored, unless the transaction they ran in is rolled back.',
+          fix: 'Send one statement with each raw query, inside db.transaction() when they belong together.',
+          nextActions: [{ kind: 'edit-file' }],
           details: { results: 2 },
         });
         expect(await stored(driver)).toEqual([{ id: '1' }, { id: '2' }]);

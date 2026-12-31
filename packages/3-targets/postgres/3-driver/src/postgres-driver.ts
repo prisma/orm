@@ -30,14 +30,13 @@ import type {
 import Cursor from 'pg-cursor';
 import { callbackToPromise } from './callback-to-promise';
 import {
-  CHECK_WHAT_THE_STATEMENT_STORED,
-  CHECK_WHAT_THE_TRANSACTION_STORED,
   CREATE_A_NEW_CLIENT,
   type DriverRuntimeError,
   describeQueryTimeout,
   driverError,
   notConnectedError,
   TAKE_ANOTHER_CONNECTION,
+  WHAT_MAY_BE_STORED,
 } from './driver-error';
 import { closeHalfReadQueries, HalfReadQuery, isTransactionClosedError } from './half-read-queries';
 import { livenessCheckLimits, type PoolLastUse, poolLastUse } from './liveness-check';
@@ -261,7 +260,7 @@ function unansweredTransactionClosure(): SqlConnectionError {
   );
 }
 
-/** Says why no statement can be sent on a client, and what to do instead, with `next` as the last step. */
+/** Says why no statement can be sent on a client, and with `next` what to do instead. */
 function clientRefusedError(
   client: ClientBase,
   message: string,
@@ -270,8 +269,8 @@ function clientRefusedError(
   return mayHoldTransaction.has(client)
     ? notConnectedError(
         message,
-        'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open. If it was a COMMIT that got no answer, its work may be stored.',
-        [CHECK_WHAT_THE_TRANSACTION_STORED, next],
+        'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open. If it was a COMMIT that got no answer, its work may be stored or not, and neither this error nor Prisma can tell which.',
+        [next],
       )
     : notConnectedError(message, 'The connection was lost, closed or given up by a driver.', [
         next,
@@ -1424,7 +1423,7 @@ type PgAnswer = Pick<PgQueryResult, 'fields' | 'rows'>;
 
 /** pg answers a text with several statements with a list of results, once the server has run them all. */
 function multipleStatementsError(results: number): DriverRuntimeError {
-  const advice =
+  const fix =
     'Send one statement with each raw query, inside db.transaction() when they belong together.';
   return Object.assign(
     driverError(
@@ -1433,15 +1432,9 @@ function multipleStatementsError(results: number): DriverRuntimeError {
       { results },
     ),
     {
-      why: 'A query returns the rows of one statement, and its text holds several.',
-      fix: `${advice} What the statements wrote is stored, unless the transaction they ran in is rolled back, so check that before you send them again.`,
-      nextActions: [
-        {
-          kind: 'user-choice' as const,
-          label: 'Check what the statements have stored before you send them again',
-        },
-        { kind: 'edit-file' as const, label: advice },
-      ],
+      why: 'A query returns the rows of one statement, and its text holds several. What the statements wrote is stored, unless the transaction they ran in is rolled back.',
+      fix,
+      nextActions: [{ kind: 'edit-file' as const, label: fix }],
     },
   );
 }
@@ -1563,13 +1556,12 @@ function cursorNotReturnedError(): DriverRuntimeError {
       'The pg client was given a cursor, and its query() returned neither the cursor nor a result. The statement may have run.',
     ),
     {
-      why: 'Something that wraps the query() method of the pg client, such as a tracing library, does not return what pg returned.',
+      why: `Something that wraps the query() method of the pg client, such as a tracing library, does not return what pg returned. ${WHAT_MAY_BE_STORED}`,
       nextActions: [
-        CHECK_WHAT_THE_STATEMENT_STORED,
         {
           kind: 'edit-file' as const,
           label:
-            "Let the wrapper return what pg's query() returned, or create the Prisma client without the cursor option.",
+            "Let the wrapper return what pg's query() returned. If it is in a package that you installed, update the package or switch off what it does with pg. Or create the Prisma client without the cursor option.",
         },
       ],
     },
@@ -1605,13 +1597,13 @@ function prepareFailedError(retryError: unknown, handle: string): DriverRuntimeE
       { handle },
     ),
     {
-      why: 'The server refused the prepared statement with a code that usually means that it is out of date (SQLSTATE 26000 or 0A000). The driver prepared it again, and the second attempt failed, too.',
+      why: 'The server refused the prepared statement with a code that usually means that it is out of date (SQLSTATE 26000 or 0A000). The driver prepared it again, and the second attempt failed, too. The cause says why. In a transaction, it is usually SQLSTATE 25P02, because the first failure had aborted the transaction, and nothing of it is stored. Outside a transaction, and if the cause is a timeout or a lost connection, what the statement writes may be stored or not, and neither this error nor Prisma can tell which. Sent again, it may be stored twice.',
       nextActions: [
         {
           kind: 'user-choice' as const,
-          label: 'Read the cause, which is the error of the second attempt.',
+          label:
+            'If this happened in a transaction, run the whole transaction again. Nothing of it is stored, and the driver prepares the statement anew.',
         },
-        CHECK_WHAT_THE_STATEMENT_STORED,
       ],
       cause,
     },

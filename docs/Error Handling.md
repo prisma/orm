@@ -16,7 +16,7 @@ See [ADR 239 — Errors are structural envelopes with dotted namespace codes](ar
 ## Goals
 
 - **Make error handling composable** across modular packages (domain/layer/plane).
-- **Keep failures actionable** (clear “why / fix / docs”) without turning every API into “Result plumbing”.
+- **Keep failures actionable** (a clear “why”, docs, and a fix if there is one that the reader would apply there) without turning every API into “Result plumbing”.
 - **Preserve stack traces for bugs** and unexpected faults.
 - **Ensure boundaries are predictable** (stable codes, deterministic output, consistent exit codes).
 

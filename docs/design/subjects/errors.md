@@ -13,7 +13,7 @@ This section explains how Prisma ORM treats what goes wrong. The rules in full s
 
 ## The design
 
-**The goals:** errors work the same across all packages and planes. They are actionable: they say why something happened and what to do. Bugs keep their stack traces. And boundaries are predictable, with stable codes, deterministic output and consistent exit codes.
+**The goals:** errors work the same across all packages and planes. They are actionable: they say why something happened and, if there is something that the reader would do there, what. Bugs keep their stack traces. And boundaries are predictable, with stable codes, deterministic output and consistent exit codes.
 
 ### Four things are kept apart
 
@@ -34,7 +34,7 @@ This section explains how Prisma ORM treats what goes wrong. The rules in full s
 - **An error is recognized by its form, and not by its class,** because it has to survive a network, two copies of a library, and the boundary between planes.
 - **What to do next is data, not prose.** Agents would otherwise have to take a sentence apart to find a command in it.
 - **What an error carries is safe to pass on.** Its data must be redaction-safe, and secrets are excluded ([ADR 239](../../architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)). When a value from the database can't be decoded, the message of the error and its preview of the value are redacted ([ADR 030](../../architecture%20docs/adrs/ADR%20030%20-%20Result%20decoding%20%26%20codecs%20registry.md)).
-- **Advice follows the principle [Advice the user can follow](../principles.md#advice-the-user-can-follow-a-warning-advises-only-what-its-reader-can-do).**
+- **An error advises only what fits who gets it, where, and how often** ([Advice the user can follow](../principles.md#advice-the-user-can-follow-it-fits-who-gets-it-where-and-how-often)). If there is nothing, `nextActions` is empty, and `why` says what happened, what is uncertain, and that Prisma can't tell more. An invented step is worse than none.
 
 ### Warnings while a contract is built
 
@@ -52,7 +52,7 @@ So the code that notices something passes on a complete warning, and doesn't for
 
 Every error for users has a code such as `MIGRATION.HASH_MISMATCH` ([ADR 239](../../architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)). Whoever handles a result looks at `ok`, and at this code if it is an error ([ADR 245](../../architecture%20docs/adrs/ADR%20245%20-%20Errors%20are%20structured%20at%20origin%3B%20results%20carry%20one%20ok%20discriminator.md)).
 
-- **The code that detects a failure builds the whole error,** with its cause and what to do next ([ADR 245](../../architecture%20docs/adrs/ADR%20245%20-%20Errors%20are%20structured%20at%20origin%3B%20results%20carry%20one%20ok%20discriminator.md)).
+- **The code that detects a failure builds the whole error,** with its cause and, if there is something to do, the next steps ([ADR 245](../../architecture%20docs/adrs/ADR%20245%20-%20Errors%20are%20structured%20at%20origin%3B%20results%20carry%20one%20ok%20discriminator.md)).
 - **No error advises resetting or dropping a database** ([ADR 307](../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)), or changing the policies of a database or a ref ([Changing a database](migrations/changing-a-database.md#how-the-policies-change)).
 - **There are no numbered codes such as `P2002`** ([ADR 305](../../architecture%20docs/adrs/ADR%20305%20-%20Prisma%208%20has%20no%20P2002-style%20error%20codes.md)).
 

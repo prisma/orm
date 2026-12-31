@@ -27,7 +27,7 @@ The command line is the entry point for users to the tools of Prisma ORM. It wra
 
 - **Human-first in a terminal, and parseable for programs.** Output is made for people first. CI and agents get output that is deterministic and that they can parse, whenever they ask for it.
 - **Behavior is deterministic:** stable exit codes, structured error codes, and schemas for JSON.
-- **Every error is actionable.** It tells the user why it happened and what to do next.
+- **Every error is actionable.** It tells the user why it happened and what to do next, if there is something that they would do there.
 - **No question without an equivalent flag.** A command that needs an input which only a prompt can give is broken wherever nobody can answer it.
 - **Consent to a loss is given by name,** and never by accepting defaults. Agents and scripts routinely pass `--yes`, so skipping questions must not mean agreeing to destroy something. Naming the thing also avoids agreeing to the right operation on the wrong database.
 - **Boundaries are respected:** between the migration plane and the runtime plane, and between what all databases share and what one of them needs.

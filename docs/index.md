@@ -9,7 +9,7 @@ okf_version: "0.3"
 
 # Principles
 
-* [Principles](design/principles.md) - The ideas on which Prisma ORM is built, each with its reason and, for some, its price: it works from a contract and from plans, tells users what it does and what is wrong, lets them work with models across databases, and is extended by packages. For example: every part works from one contract, and a warning advises only what its reader can do. How the parts work together is on Overview.
+* [Principles](design/principles.md) - The ideas on which Prisma ORM is built, each with its reason and, for some, its price: it works from a contract and from plans, tells users what it does and what is wrong, lets them work with models across databases, and is extended by packages. For example: every part works from one contract, and advice fits who gets it, where, and how often. How the parts work together is on Overview.
 
 # Glossary
 

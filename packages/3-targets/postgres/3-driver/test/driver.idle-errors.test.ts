@@ -109,13 +109,8 @@ describe('idle connection errors', () => {
     await expect(driver.acquireConnection()).rejects.toMatchObject({
       code: 'DRIVER.NOT_CONNECTED',
       message: 'Postgres connection lost or closed. Call connect(binding) to reconnect.',
-      why: 'The driver had only one connection, and it was lost, destroyed or given up. If its last transaction got no answer to its COMMIT, that transaction may have been stored.',
+      why: 'The driver had only one connection, and it was lost, destroyed or given up. If its last transaction got no answer to its COMMIT, that transaction may be stored or not, and neither this error nor Prisma can tell which.',
       nextActions: [
-        {
-          kind: 'user-choice',
-          label:
-            'If the last transaction on the connection wrote something, wait until the server has finished it, and check what was stored, before you run its work again.',
-        },
         {
           kind: 'user-choice',
           label: 'Create a new client, with a new pg.Client if you pass one.',

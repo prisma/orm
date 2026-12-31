@@ -54,7 +54,7 @@ Throughout this skill, `<target>` is the target branch (`main` unless stacked), 
 
    **Name only published packages in prose.** Follow the rule in [`upgrade-instructions/README.md`](../../upgrade-instructions/README.md#checks): prose names `@prisma/orm-*` entries, never `@internal/*` packages; `detection` patterns and codemod scripts may name workspace names.
 
-   **Only describe consumer action.** Omit narrative about internal renames, dev-only dependency bumps, and incidental generated churn. Changes to `@internal/*` APIs that no published `@prisma/*` package re-exports are not consumer action either: a PR that only changes those declares `changes: []`, even when extension tests had to be updated. If this PR's audience needs no action, use only:
+   **Only describe consumer action,** and only steps that somebody would follow on a whole project ([Advice the user can follow](../../docs/design/principles.md#advice-the-user-can-follow-it-fits-who-gets-it-where-and-how-often)). Omit narrative about internal renames, dev-only dependency bumps, and incidental generated churn. Changes to `@internal/*` APIs that no published `@prisma/*` package re-exports are not consumer action either: a PR that only changes those declares `changes: []`, even when extension tests had to be updated. If this PR's audience needs no action, use only:
 
    ```md
    ---

@@ -35,6 +35,8 @@ These are bypass-the-seam patterns that look fine in isolation but encode a clas
 
   Say what you expected and what it is. It is no finding that you would have chosen another word, or that you don't know the subject, such as the format in which a database stores a number. Names that are exported, stored or shown to users weigh most. Originally surfaced by PR #31728 (maintainer review: *"a lot of the names here are nonsensical"*).
 
+- **Advice that nobody follows where it arrives.** For each piece of advice in the diff, in an error, a warning, the output of a command, the documentation, an upgrade instruction or a skill, first write down who gets it, where, and how often: the code in a `catch` while a request waits, a developer with a thousand such errors in a log, a CI job. Then go through it in their place. If they wouldn't do it there, it is a must-fix finding, although the text is true. It comes out, and the text says what happened and what is uncertain. Don't have advice widened until it is right in every case, because then it helps in none. The principle is [Advice the user can follow](../../docs/design/principles.md#advice-the-user-can-follow-it-fits-who-gets-it-where-and-how-often). See [F46](../calibration/failure-modes.md#f46-advice-that-a-refusal-or-error-prints-is-checked-by-reading-it-and-following-it-loses-data-or-does-not-work). Originally surfaced by PR #31726 and PR #31771.
+
 ## When this file should change
 
 Append (rather than overwrite) when any of the following surface during a code review:

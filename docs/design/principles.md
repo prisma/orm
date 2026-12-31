@@ -1,7 +1,7 @@
 ---
 type: Principles
 title: "Principles"
-description: "The ideas on which Prisma ORM is built, each with its reason and, for some, its price: it works from a contract and from plans, tells users what it does and what is wrong, lets them work with models across databases, and is extended by packages. For example: every part works from one contract, and a warning advises only what its reader can do. How the parts work together is on Overview."
+description: "The ideas on which Prisma ORM is built, each with its reason and, for some, its price: it works from a contract and from plans, tells users what it does and what is wrong, lets them work with models across databases, and is extended by packages. For example: every part works from one contract, and advice fits who gets it, where, and how often. How the parts work together is on Overview."
 x-belongs-to: /README.md
 ---
 
@@ -57,11 +57,18 @@ Prisma ORM therefore shows the operations before they run, and checks afterwards
 
 How strict the guardrails are depends on the database. Development databases are meant to be changed automatically, and staging and production only with strict guardrails and the approval of a person. The place for the approval is the review of a migration. The guardrails are two policies, which the team records in the database itself. The *change policy* says whether only migrations may change the schema. The *data protection policy* says whether a change may lose data, or widen who can read or write rows: never, only with consent, or freely. If a team records nothing, a production database is treated like any other: `db update` may change it, and a loss of data needs consent ([Changing a database](subjects/migrations/changing-a-database.md#which-changes-a-database-allows)).
 
-### Advice the user can follow: a warning advises only what its reader can do
+### Advice the user can follow: it fits who gets it, where, and how often
 
-If a warning advises something that its reader can't do, it comes back whatever they do. It teaches them to ignore warnings, also those that matter. So Prisma ORM gives no such advice.
+Prisma ORM gives advice in errors, warnings and the output of commands, and in its documentation, upgrade instructions and skills. For each piece of advice, first work out who gets it, where, and how often. Then ask whether they would do it there:
 
-This limits advice, and not information. Prisma ORM still reports every error. If the user can deal with a fault in another way, the warning names that way. Prisma ORM also says what it has left out or couldn't check, because the user would otherwise take the result for complete. And a warning that only states a fact, and advises nothing, is still given ([ADR 224](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20%E2%80%94%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md)).
+- **An error while an application runs** reaches the code that catches it, while a request waits for an answer, perhaps a thousand times a day. The developer sees it later, in a log. Suppose that a write timed out. "Wait until the server has finished, check what was stored, and run again what is missing" is possible for a developer with a database console and time for one failure. But the code can't do it, and nobody does it for each of a thousand.
+- **An error or a warning of a command** reaches somebody at a terminal, an agent, or the log of a CI job, once for each run. "Pass `--db`" is good advice for all of them. "Open this page in a browser" is none for a CI job.
+- **A page about an error,** such as an entry of the error reference, is judged by the situation in which the error arrives, and not by that of somebody who has time to read.
+- **A step of an upgrade instruction or a skill** is done once for each project, by a person or an agent, on all its code and data.
+
+That each step is possible for somebody isn't enough. Advice that nobody follows where it arrives hides that nothing can be done. And a warning that comes back whatever its readers do teaches them to ignore warnings, also those that matter. So Prisma ORM leaves such advice out. It says what happened and what is uncertain, for example that the write may be stored or not, and that Prisma can't tell which. If advice suits only some of its readers, it says whom it is for. What a reader can change once to prevent the next case, such as a setting or a mistake in the code, is good advice.
+
+This limits advice, and not information. Prisma ORM still reports every error. If the user can deal with a fault in another way, the text names that way. Prisma ORM also says what it has left out or couldn't check, because the user would otherwise take the result for complete. And a warning that only states a fact, and advises nothing, is still given ([ADR 224](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20%E2%80%94%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md)).
 
 ## Users work with models, across databases and JavaScript platforms
 
