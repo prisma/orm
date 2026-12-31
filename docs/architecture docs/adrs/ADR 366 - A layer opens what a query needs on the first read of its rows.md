@@ -49,14 +49,17 @@ return new AsyncIterableResult(async () => {
 - **If nobody reads the result, the function never runs,** so a forgotten query takes no connection.[^POS-80833]
 - **What has to be closed is closed once, when the reading has ended.** `close` always has to be there. If other queries use what was opened, too, as with the connection of the MongoDB client, it is `undefined`. If opening fails, there is nothing to close. When nothing failed before, the caller gets the error of `close`.[^POS-68106] [^POS-97172]
 - **A layer that has to refuse rows while they are read returns `{ rows, assertCanRead }`.** `db.transaction()` does: once the transaction has closed, the rows of its queries can't be read any more. The check comes before anything is opened, so it can't come in a promise, or beside `close`.[^POS-14432]
-- **Rows that are made one after the other are the special case,** and have a method of their own, `AsyncIterableResult.fromGenerator(generator)`. It is for a layer that has to wait for each row and still wants to hand it over at once, for example to decrypt it. Awaiting such a result reads it row by row. `new AsyncIterableResult(generator)`, the only form of release 8.0, goes on working and is deprecated.
+- **Rows that are made one after the other are the special case,** and have a method of their own, `AsyncIterableResult.fromGenerator(generator)`. It is for a layer that has to wait for each row and still wants to hand it over at once, for example to decrypt it. Awaiting such a result reads it row by row. `new AsyncIterableResult(generator)`, the only form of release 8.0, goes on working and is deprecated.[^POS-59020]
 
 [^POS-80833]: **POS-80833.** A result is made with a function that gets its rows on the first read, and a layer opens what the rows need in that function. *Applies to:* every result that Prisma ORM makes, on every database, except one whose rows are made one after the other by a generator.
 [^POS-68106]: **POS-68106.** If what a layer opened for the rows has to be closed, it is closed once, when the reading has ended, and the layer learns how it ended. *Applies to:* every result made with `new AsyncIterableResult` and a function that gives `close`, on every database.
 [^POS-97172]: **POS-97172.** The caller gets the first error, and the error of closing only when nothing failed before. *Applies to:* every result made with `new AsyncIterableResult` and a function that gives `close`, on every database.
 [^POS-14432]: **POS-14432.** A layer that has to refuse rows while they are read gives `assertCanRead` with them, and not `close`. *Applies to:* every layer of Prisma ORM that passes on the rows of another result and opens nothing for them, on every database.
+[^POS-59020]: **POS-59020.** Rows that a layer makes one after the other come from `AsyncIterableResult.fromGenerator`, and the constructor form that takes a generator goes on working and is deprecated. *Applies to:* every result whose rows a generator gives, on every database, also in extensions.
 
-**A runtime that sends a statement** uses `queryStatement(body)`, which runs the statement as an activity with its middleware and gives the result.
+**A runtime that sends a statement** uses `queryStatement(body)`, which runs the statement as an activity with its middleware and gives the result.[^POS-46689]
+
+[^POS-46689]: **POS-46689.** A runtime runs a statement that returns rows with `queryStatement`, which runs its middleware and gives the result. *Applies to:* the runtime of every database family, and runtimes that extensions write.
 
 **How `close` learns the outcome.** It gets `succeeded` after the last row. It gets `stopped` when the caller stopped, or a function that the caller gave to `mapRows` threw.[^POS-72353] Otherwise it gets `failed` with the error, also when closing the query fails after such a stop.
 
@@ -66,7 +69,9 @@ return new AsyncIterableResult(async () => {
 
 [^POS-88296]: **POS-88296.** A layer that closes what it opened for the rows, and gets an outcome that it does not know, does the same as after a failure. *Applies to:* every `close` that a layer of Prisma ORM gives to `new AsyncIterableResult`, on every database.
 
-**A result whose iterator somebody replaced is read by that iterator.** A class that extends `AsyncIterableResult` may have its own, for example to mask a value. A layer around such a result gets only what this iterator gives, row by row.
+**A result whose iterator somebody replaced is read by that iterator.** A class that extends `AsyncIterableResult` may have its own, for example to mask a value. A layer around such a result gets only what this iterator gives, row by row.[^POS-38780]
+
+[^POS-38780]: **POS-38780.** A result whose iterator was replaced is read only through that iterator, also by a layer around it and when it is awaited. *Applies to:* every class that extends `AsyncIterableResult`, and every object of it, on every database.
 
 ## Why
 
