@@ -285,7 +285,7 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       await expect(tx[end]()).rejects.toMatchObject(timedOut);
 
       const refused = refusal(
-        'Release this connection if you took it yourself, which closes it, and take another one. When the client has only one connection, create a new client.',
+        'Release this connection if you took it yourself. The driver does not use it again. Then take another one. When the client has only one connection, create a new client.',
       );
       await expect(write(connection, 'refused')).rejects.toMatchObject(refused);
       await expect(tx.rollback()).rejects.toMatchObject(refused);

@@ -58,7 +58,7 @@ export const WHAT_MAY_BE_STORED =
 export const TAKE_ANOTHER_CONNECTION: NextAction = {
   kind: 'user-choice',
   label:
-    'Release this connection if you took it yourself, which closes it, and take another one. When the client has only one connection, create a new client.',
+    'Release this connection if you took it yourself. The driver does not use it again. Then take another one. When the client has only one connection, create a new client.',
 };
 
 export const CREATE_A_NEW_CLIENT: NextAction = {
