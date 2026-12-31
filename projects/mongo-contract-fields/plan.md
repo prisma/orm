@@ -16,18 +16,18 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | 0 | [Reproductions](spikes/2026-12-24-reproductions.md) and the riskiest assumptions | | | Done |
 | A1 | An embedded model belongs to the model that embeds it | TML-4391 | | Merged, #31628 |
 | A2 | A collection's documents are derived in one place | TML-2961 | A1 | Part of B1, #31647 |
-| A3 | Two validators are compared by shape, not by position | TML-4155 | A2 | In review, #31652 |
+| A3 | Two validators are compared by shape, not by position | TML-4155 | | Dropped, #31652 closed |
 | A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
 | A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | Not started |
 | B1 | `storage` lists each collection's documents | TML-2961 | A1 | In review, #31647 |
 | B2 | Prisma's own collections move to the new format | TML-2961 | B1, B3, B5 | Not started |
-| B3 | The validator in its final form, before GA | TML-3821, TML-4003 | B1, A3 | Not started |
-| B4 | A field change on a collection Prisma does not manage is planned and announced | TML-3641 | B1, A3, A4, A5 | Not started |
+| B3 | The validator in its final form, before GA | TML-3821, TML-4003 | B1 | Not started |
+| B4 | A field change on a collection Prisma does not manage is planned and announced | TML-3641 | B1, A4, A5 | Not started |
 | B5 | A plan asks about an `@ignore` field before it is lost | TML-4393 | B4 | Not started |
 | B6 | The upgrade, proved together with the migration-values project | TML-4394 | all | Not started |
 
-One implementer works at a time, because the machine is shared. Order: A1, A3, B1 (with A2), A4, B3, A5, B4, B5, A6, B2, B6. A6 needs nothing and fills any wait. The format comes early because it carries the most risk and other projects wait for it. B2 comes after everything that can change how a contract is written, because its migration runs on every user's database and should be written once.
+One implementer works at a time, because the machine is shared. Order: A1, B1 (with A2), A4, B3, A5, B4, B5, A6, B2, B6. A6 needs nothing and fills any wait. The format comes early because it carries the most risk and other projects wait for it. B2 comes after everything that can change how a contract is written, because its migration runs on every user's database and should be written once.
 
 ### A1. An embedded model belongs to the model that embeds it
 
@@ -38,15 +38,16 @@ One implementer works at a time, because the machine is shared. Order: A1, A3, B
 
 ### A2. A collection's documents are derived in one place
 
-This is part of B1, its only user, and no slice of its own. Deriving the validator from the same list moved to B3.
+This is part of B1, its only user, and no slice of its own. Deriving the validator from the same entries moved to B3.
 
-### A3. Two validators are compared by shape, not by position
+### A3. Two validators are compared by shape, not by position (dropped)
 
-- **Outcome:** the spec's rules for comparing two validators without contracts hold in the planner, the runner's advice and `db verify`, and the order of branches never counts as a difference. `validateMongoStorage` names a model only when its shape says which it is.
-- **Criteria:** 10, the parts about comparing without contracts. One test per row of the spec's `db verify` table.
-- **Where:** `validator-shapes.ts`, `validate-storage.ts`, `mongo-type-changes.ts`, `mongo-collection-plan.ts`, `mongo-runner.ts`, `schema-diff.ts`.
-- **Also:** the code that says why a document does not fit a validator (`problemsAgainst` and `shapeOfDocument` in `mongo-runner.ts`) becomes a function in `mongo-contract`, which the runner and project 1.6's script both call, so that they cannot disagree.
-- **Notes:** starts with a failing test for the wrong cast.
+On `main`, `db update` without the saved contract refuses when the branches of a shared collection's validator change places and a field that they share differs in type. A3 was to accept this as a rename. But two models that exchange their types look exactly the same, so the refusal is right. Only its advice is wrong, and TML-4155 is about that.
+
+The work stays on two branches:
+
+- `wmadden-electric/mongo-model-matching`;
+- `wmadden-electric/mongo-document-check-steps`, which has `documentFitOf`, the function that says why a document doesn't fit a validator. The script of project 1.6 waits for it.
 
 ### A4. Moving from Prisma 6 fills missing lists and announces the first validator
 
@@ -82,7 +83,7 @@ This is part of B1, its only user, and no slice of its own. Deriving the validat
   - the data type of every scalar in `storage`: fields of documents and of embedded models, and members of value objects. MongoDB gets a schema of its own for value objects, as SQL has, so no file in `packages/1-framework` changes;
   - the checks that the spec lists under "What a reader checks";
   - fields marked `@ignore` in the list, and a planner that leaves their values alone.
-- **Not in it:** checks of the list against the models, a key that names a model's unmapped fields, and new refusals of schemas. The `_id` cases that no document can fit are on TML-4709. The `kind` checks (TML-4003) and the derivation of the validator from the list are in B3.
+- **Not in it:** checks of the list against the models, a key that names a model's unmapped fields, and new refusals of schemas. The `_id` cases that no document can fit are on TML-4709. The `kind` checks (TML-4003) and the derivation of the validator from the same entries are in B3.
 - **Criteria:** 3 (renames, with the limit it names), 4, 5, 6 (the part about B1), 8 (stored files).
 - **Proof:** `hash-rules.fixed-answers.test.ts` gets cases and changes none. New tests fix the pairs of codec and data type of all built-in codecs, what moves the hash of a Prisma 6 schema and what doesn't, and that the list and the validator have the same field names, for every contract in the repository that has both.
 - **Where:** `mongo-contract`, `contract-ts`, `contract-prisma6`, the emitter, the family's checks in commands, the planner's removals, every MongoDB fixture and example, a new decision record (ADR 360), ADRs 010, 172, 267 and 309, "10. MongoDB Family". Regenerated files go in a commit of their own.
@@ -95,9 +96,24 @@ This is part of B1, its only user, and no slice of its own. Deriving the validat
 
 ### B3. The validator in its final form
 
-- **Outcome:** the validator is derived from `documentShapes`, so the two can't disagree. Branches and variants follow the normal form's order, so neither the names of models nor the order in which variants are written reaches the hash. `null` is accepted for an embedded model, `int` where the type holds it exactly, a pattern for `Time` and `Duration`, none on a time series. With `documentShapes`, a reader requires the keys Prisma writes as `kind` (TML-4003).
+- **Outcome:** the validator is derived from the same entries as `documentShapes`. Variants follow the order of their discriminator values, so the order in which they are written doesn't reach the hash. The branches of root models keep the order of the models' names. `null` is accepted for an embedded model, `int` where the type holds it exactly, a pattern for `Time` and `Duration`, none on a time series. With `documentShapes`, a reader requires the keys Prisma writes as `kind` (TML-4003).
 - **When:** before MongoDB is Generally Available. The validator is in the storage hash of every managed collection, so no default and no order in it can change after that.
-- **Criteria:** 3 (order of variants and models), 11, 15, 17.
+- **Condition:** if two models of one collection exchange the types of a field, `migration plan` and `db update` refuse or ask, with and without the saved contract. Without it, the order of the branches is the only sign of the exchange that the database holds. So in a managed collection with several root models:
+  - the validator has one branch for each root model, in the order of the models' names, also when two branches are equal. The list writes equal entries once, but the validator must not: if the models have `Int`, `String` and `Int` and the last two exchange their types, branches without repetition would be `Int`, `String` both times;
+  - the order of root branches counts as a difference in the planner (`validatorsEqual`) and in `db verify` (`schema-diff.ts`), as today. Only variants may be compared without their order, because their discriminator values pair them.
+- **What it costs:** renaming a root model changes the hash if it changes the order of the names. The migration then has one operation, which updates the validator. Without the saved contract, `db update` refuses such a rename if a field that both models have differs in type, because it looks like an exchange. The message has to say so and name the way that works (TML-4155).
+- **Tests for the condition:**
+  - an exchange, with and without the saved contract;
+  - three root models of which two are equal;
+  - a rename that changes the order of the names, and one that doesn't;
+  - the first `db update` from a validator that 8.0.1 wrote, with and without the saved contract: a changed order of variants and wider number types are no change of type, and an exchange made in the same step is refused;
+  - the branches of a validator describe the same fields as the entries of the list.
+- **What the condition doesn't reach:**
+  - Two types that the validator can't tell apart, such as `DateTime` and `Date`: the hash stays the same. After A5, `db update` finds such an exchange with the saved contract.
+  - An exchange together with a rename that turns the order of the names round: the branches stay the same. `db update` finds it with the saved contract.
+  - In both cases `migration plan` reports no change, because it stops at equal hashes before it asks the planner. Changing that is work in `packages/1-framework` and not part of this project. It moves no hash, so it can come after GA.
+- **Open question:** without the saved contract, `main` doesn't notice an exchange if a root model is added or removed in the same update, because it compares nothing when the numbers of branches differ. B3 decides whether to refuse there if a field that the models share differs in type.
+- **Criteria:** 3 (order of variants, and the exception for root models), 10 (managed collections), 11, 15, 17.
 - **Where:** also the decision record, which gets the validator defaults, and "10. MongoDB Family".
 - **Notes:** carries over from #31278 only that a time series has no validator and that an old contract's one is ignored. The rest belongs to project 1.9.
 - **Also:** once a `Float` accepts `double` and `int`, a plan without contracts finds no cast from `String` to `Float` and refuses; it has to go by the type Prisma writes.
@@ -105,7 +121,8 @@ This is part of B1, its only user, and no slice of its own. Deriving the validat
 ### B4. A field change on a collection Prisma does not manage is planned and announced
 
 - **Outcome:** the case that opens the spec: a new hash, a migration without operations, and a warning that says what the application will read. Fields of value objects and embedded models too.
-- **Criteria:** 1, 2, 10 where contracts are known, and 14 on a `tolerated` collection.
+- **An exchange of types between two models of one collection is warned of, too.** `documentShapes` is the same before and after it, so the planner compares the models and not only the lists. The hash is the same as well, so only `db update` with the saved contract can warn: `migration plan` stops at equal hashes, as B3 explains.
+- **Criteria:** 1, 2, 10 for collections that Prisma doesn't manage, and 14 on a `tolerated` collection.
 - **Where:** `mongo-planner.ts` and the planning files that return early on a policy other than `managed`; `mongo-suppressed-calls.ts`; pairing of `documentShapes` entries; ADRs 224 and 324; the reference text of `db sign`.
 
 ### B5. A plan asks about an `@ignore` field before it is lost
@@ -156,3 +173,4 @@ Move what lasts to `docs/`, close the tickets, delete `projects/mongo-contract-f
 - 2026-12-24: B2 moved behind B3 and B5. The CI of B1 did not need it, and B3 can change the validators of Prisma's own collections again.
 - 2026-12-24: QA of B1 showed that a field marked `@ignore` in a Prisma 6 schema after the last migration is planned as a removal once `documentShapes` is recorded. So B1 records these fields, and a plan removes nothing the new contract still records. The question at the move to Prisma 8 stays in B5.
 - 2026-12-31: B1 was cut down to its purpose, after a reader held it against that purpose. It lost the checks against the models, `unmappedFields`, the new refusals, the `kind` checks and the derivation of the validator, and it took in A2. An architect judged the stored form alone, and every scalar in `storage` now records its data type, because that can't be added after GA.
+- 2026-12-31: A3 was dropped. Without the saved contract, two models of one collection that exchange their types can't be told from a rename, so the refusal on `main` is right. For the same reason B3 keeps one branch for each root model in the order of the models' names, and only variants are ordered by value. Branches in the order of the list would have removed the only sign of an exchange that the database holds, and it could not have come back after GA.

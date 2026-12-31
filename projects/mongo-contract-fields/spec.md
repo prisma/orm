@@ -75,9 +75,10 @@ A collection entry in `storage` gets a `documentShapes` list. Take a `posts` col
 - **An entry is one kind of root document.** `discriminator` is the stored name of the discriminator field, and `variants` holds, by discriminator value, the fields each variant adds. The two are written together or not at all. A field a variant only restates from its base is not repeated.
 - **`_id` is always there.** A model that declares none gets the `objectId` field MongoDB adds, as in the validator. An embedded model may be stored as `_id`, and is then not nullable. A list of embedded models or a value object that is a list, stored as `_id`, has no document that fits, and is written as it is. Refusing such schemas is on TML-4709.
 - **The list is a set.** Its entries are sorted by content, and two root models with the same stored shape give one entry. Order and repetition mean nothing to the database, so they do not reach the hash.
-- **No model name appears.** Storage may not refer to the domain plane. Renaming a model that keeps its collection name leaves the list unchanged. In a managed collection with several root models it can still change the validator, and so the hash, until slice B3 orders the validator by content.
+- **No model name appears.** Storage may not refer to the domain plane. Renaming a model that keeps its collection name leaves the list unchanged. In a managed collection with several root models it still changes the validator, and so the hash, if it changes the order of the models' names.
+- **The list doesn't say which model has which entry.** If two models of one collection differ only in the type of a field, and they exchange these types, the list stays the same. In a managed collection the validator shows the exchange if it tells the two types apart. In any other collection the hash stays the same.
 
-The builder every source calls (`buildMongoContractFromDefinition`) derives `documentShapes` for every collection, whatever its control policy. From slice B3 on, the validator is derived from the list. Until then both are derived from the models, and a test compares their field names. The normal form sorts the list and leaves out `many: false` and an empty `typeParams`, as for value objects. No existing contract holds the key, so the frozen hash rules still give every existing contract its hash.
+The builder every source calls (`buildMongoContractFromDefinition`) derives `documentShapes` for every collection, whatever its control policy. From slice B3 on, the validator is derived from the same entries as the list: the builder works out the entry of each root model once, and makes both from it. The order and the number of the validator's branches come from the models. Until then the two are derived separately, and a test compares their field names. The normal form sorts the list and leaves out `many: false` and an empty `typeParams`, as for value objects. No existing contract holds the key, so the frozen hash rules still give every existing contract its hash.
 
 ### Embedded models are written in place
 
@@ -93,7 +94,7 @@ An entry and a `document` type share one definition: `fields`, and optionally `d
 
 Both are kept for all of Prisma 8, so they are complete from the start.
 
-**Normal form, in this order:** leave out `many: false` and an empty `typeParams` at every depth, variants included; drop entries equal to another; sort the entries by their compact JSON with sorted keys, as ADR 010, step 5, says. `nullable` is always written. A collection with no root document writes `"documentShapes": []`, because an absent key means an old file. From slice B3 on, the validator's branches follow this order.
+**Normal form, in this order:** leave out `many: false` and an empty `typeParams` at every depth, variants included; drop entries equal to another; sort the entries by their compact JSON with sorted keys, as ADR 010, step 5, says. `nullable` is always written. A collection with no root document writes `"documentShapes": []`, because an absent key means an old file. The validator's branches don't follow this order.
 
 **What a reader checks** is the structure of the file and what the list can answer by itself. Without the key it checks nothing new, so files from 8.0.1 still load:
 
@@ -163,13 +164,15 @@ A write in step 4 can still make two documents equal in a unique index that stay
 
 1. Models pair by statement, then by name, then by where they are stored, as they do today (ADR 324, "The same coordinate is the same object").
 2. A model's entry is the one with exactly the fields it stores. In a collection with one root model it is the only entry, which may also hold `@ignore` fields. Otherwise the model has no entry, and rule 3 applies.
-3. Entries no pair of models accounts for go through the rules for two validators below. This happens when several root models of one collection were renamed in an earlier change that left the hash alone.
+3. Several root models of one collection may have been renamed in an earlier change that left the hash alone, so that the saved contract still has their old names. Entries that no pair of models accounts for then pair if they are equal.
 4. In a pair of entries, stored fields that no model maps are compared by stored name. This finds an `@ignore` field.
 5. If entries of an unmanaged collection still do not pair, the plan warns that its fields changed and names the collection.
 
-**How two validators are compared without their contracts,** as `db update` does when the saved contract is missing, and the advice after a failed document check. Today several root models pair by position, so a rename can compare the wrong two (TML-4155). Instead, equal shapes pair. A collection with one shape on each side pairs those. Otherwise a leftover pair counts only when it is the only one with the same stored field names and the same discriminator. Anything else stays unpaired: the validator change is still planned and the documents are still checked, but the plan makes no claim about a field and plans no cast.
+**How two validators are compared without their contracts,** as `db update` does when the saved contract is missing. A validator names no model, so branches of root models pair by position, which is the order of the models' names, and variants pair by their discriminator value. If the branches of a collection with several root models then differ in the type of a field that they share, the plan is refused. Either two models have exchanged their types, or a rename has changed the order of the names, and nothing in the database says which. The refusal on `main` is right, but its advice is not (TML-4155).
 
-`validateMongoStorage` also names a model by the position of its branch. It will match by shape, or name only the collection.
+If the numbers of branches differ, because a root model was added or removed in the same update, `main` compares nothing. Whether that is refused is open, and slice B3 decides it.
+
+`validateMongoStorage` names a model by the position of its branch. That stays right, because the branches keep the order of the names.
 
 ### Fields marked `@ignore`
 
@@ -199,7 +202,7 @@ The defaults are in the hash of every managed collection, so each is final at GA
 | `Duration` | A `pattern` for every ISO 8601 duration Prisma reads | As above. A duration keeps the spelling it was written in, so there is no one form to require | Only documents that already fail on read stop the migration |
 | An embedded model | May now be `null` | `nullable` has one meaning | None known |
 | Variants | Written in order of discriminator value | Swapping two variants changes nothing in the database (TML-4003) | |
-| Several root models | One branch per `documentShapes` entry, in that order | Renaming a model no longer reorders them. Writing model names into the validator, as TML-4155 suggests, would make a rename change the database | |
+| Several root models | One branch for each root model, in the order of the models' names, also when two are equal | Without the saved contract, the order is the only sign that two models have exchanged their types. Model names in the validator, as TML-4155 suggests, would show it too, but then every rename would change the database | Renaming a model changes the hash if it changes the order of the names |
 | Time series | No validator | MongoDB refuses one (TML-4131). The fields are still in `documentShapes` | |
 | Too large for MongoDB | `contract emit` refuses the contract and names the collection and the cause | Today the migration fails on the server (TML-3597) | |
 
@@ -207,7 +210,7 @@ The defaults are in the hash of every managed collection, so each is final at GA
 
 **Patterns.** A data type stored as a string may declare the pattern of its stored form, and the validator writes it for a field, for the elements of a list and inside a value object. The text of a pattern is in the hash, so it is written out as a fixed value with a test, and does not follow later changes to the code that reads such text. In MongoDB `$` also matches before a final line break, so each pattern excludes one. A calendar `Date` and a binary subtype cannot be described: JSON Schema in MongoDB has no keyword for them, so a wrong one still fails on read.
 
-Comparing two validators ignores the order of their branches, whether the other one comes from a database or from a contract. So a database or a saved contract with the old order is not reported as different. A validator that an old contract gives a time-series collection is ignored, since no database can hold it.
+Comparing two validators ignores the order of variants, whether the other validator comes from a database or from a contract. So a database or a saved contract with the old order of variants is not reported as different. The order of root models' branches counts as a difference, in a plan and in `db verify`. A validator that an old contract gives a time-series collection is ignored, since no database can hold it.
 
 **The first validator on an existing collection is announced.** The plan warns, and `migration.ts` says in a comment, that once it is applied MongoDB refuses writes that do not fit, from any program, and to go on only when Prisma 6 has stopped writing.
 
@@ -298,14 +301,14 @@ A filter is not a value of a field, so no data type decides its form. It is one 
 
 1. On a `tolerated` collection, adding `@map("t")` to a field changes the storage hash; `migration plan` writes a migration with no operations, and warns, in the output and in `migration.ts`, that existing documents will read as missing the field; `db migrate` applies it; `db verify` then passes. `db update` gives the same warning. The same for a type change. Another codec of the same data type gives no warning.
 2. With a Prisma 6 schema: sign, replace `title` with `headline`, emit, sign, move to Prisma 8. The plan mentions neither `title` nor a rename. Where documents still hold `title`, `db migrate` stops before the validator, names `title`. The script lists it beforehand, and once it is removed, the migration applies.
-3. Renaming a model that keeps its collection name, renaming an embedded model whose field keeps its stored name, and swapping two variants or two models in the schema each leave the storage hash unchanged. Slice B1 gives this for `documentShapes`, and B3 for the validators of managed collections.
+3. Renaming a model that keeps its collection name, renaming an embedded model whose field keeps its stored name, and swapping two variants or two models in the schema each leave the storage hash unchanged. One exception: in a managed collection with several root models, a rename that changes the order of their names changes the hash. Slice B1 gives this for `documentShapes`, and B3 for the validators of managed collections.
 4. PSL and TypeScript give byte-identical contracts for what both can write.
 5. A committed fixed-hash test covers every part of `documentShapes`, a value object with its data types, and names that are numbers, and every hash in the existing fixed-hash test is unchanged.
 6. A Prisma 6 `@ignore` field: a run on `main` shows documents that hold it stopping the migration; after this work the plan asks about the field first and names the three answers, and with it declared in the Prisma 8 schema nothing is lost. From slice B1 on, adding `@ignore` to a field leaves the hash alone, and no plan removes the values of a field that the new contract still lists. Every Prisma 6 schema the reader accepts on `main` is still accepted, except two that Prisma 6 refuses itself: an ignored field in a collection of several models, and an ignored field with a type that Prisma 6 doesn't have. `migration plan` never mentions the collection of an `@@ignore` model.
 7. Documents written by the real Prisma 6 client without a list field, and documents that hold `null` there, at the top level, in a composite, in a list of composites and in a composite that contains itself: the plan shows the operations that write `[]`, and the migration applies. A document Prisma 6 writes between the fill and the check stops the migration, and running it again finishes it. The plan's output and `migration.ts` announce the first validator. A run shows what happens to a Prisma 6 write afterwards, and the guide says it.
 8. A project and database made by 8.0.1-ea.0 upgrade by the steps above, for a project with migrations, one with `db update` only, and a Prisma 6 schema whose saved copy was stale. Files stored by 8.0.1 are still read, and new samples of stored files are saved together with the migration-values project's.
 9. The published 8.0.1-ea.0 refuses a new `contract.json` and a new snapshot with an error, and changes nothing. The same run records what it says about a database the new release has changed.
-10. Two root models in one collection, one of them renamed so that their name order changes: no plan or advice names the wrong model. With no contracts and one root model removed while another is added, no field change is claimed and no cast is planned. With both root models renamed in an earlier change, a later field change on a `tolerated` collection still warns. When one root model's fields are part of another's, a change to either is never read as a change to the other.
+10. Two root models in one collection, one of them renamed so that their name order changes: no plan or advice names the wrong model. If two root models exchange the types of a field in a managed collection, and the validator tells these types apart, `migration plan` and `db update` refuse or ask, with and without the saved contract. Without it, whatever looks the same is refused too, such as a rename, or one root model removed while another is added, and the message names the collection and the field, not a model. In a collection that Prisma doesn't manage, `db update` with the saved contract warns of the exchange. With both root models renamed in an earlier change, a later field change on a `tolerated` collection still warns. When one root model's fields are part of another's, a change to either is never read as a change to the other.
 11. A time-series collection is created from a contract.
 12. A contract whose validator would pass MongoDB's document limit is refused at emit, naming the collection. The schemas whose `_id` no document can fit are on TML-4709.
 13. A model that embeds itself, two models that embed each other, a relation that embeds a model with its own collection, a variant with an embed relation, a model with both an owner and a collection, and a reference to a model without a collection are each refused at emit, with the way out. An 8.0.1 file that holds one still loads.
@@ -325,4 +328,4 @@ A filter is not a value of a field, so no data type decides its form. It is one 
 
 ## Open questions
 
-None that block the work.
+None that block slice B1. Slice B3 decides whether `db update` without the saved contract refuses when a root model is added or removed in a collection of several and a field that the models share differs in type.
