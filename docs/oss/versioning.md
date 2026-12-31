@@ -1,7 +1,7 @@
 ---
 type: Policy
 title: "Versions and support"
-description: "What a version number and a maturity level say, what stays compatible, how long a version is supported, and which version ranges applications and extensions use. For example, an application built on what is Generally Available upgrades to any later 8.x release without changes, with five exceptions. How a version is published belongs to \"Releases\". Which versions of databases and runtimes are supported today belongs to \"Supported platforms\"."
+description: "What a version number and a maturity level say, what stays compatible, how long a version is supported, and which version ranges applications and extensions use. For example, an application built on what is Generally Available upgrades to any later 8.x release without changes, with five exceptions. It also says how to tell which uses a change has to keep working. How a version is published belongs to \"Releases\". Which versions of databases and runtimes are supported today belongs to \"Supported platforms\"."
 x-belongs-to: "/README.md"
 ---
 
@@ -11,7 +11,7 @@ x-belongs-to: "/README.md"
 
 This page is for people who work on Prisma ORM's repository. It says which versions are supported, what a version number tells you, what will not break when you upgrade, and how an application and an extension list Prisma's packages. Maintainers will find the release procedures in [Releasing](./releasing.md).
 
-Users read the Prisma [versioning and support policy](https://www.prisma.io/docs/versioning-and-support) on prisma.io. This page summarises it and adds what the repository's own work relies on, such as the `v7` branch and the decision records. Where the two disagree, the published policy is right, and this page is corrected to match.
+Users read the Prisma [versioning and support policy](https://www.prisma.io/docs/versioning-and-support) on prisma.io. This page summarises it and adds what the repository's own work relies on, such as the `v7` branch and the decision records. Where the two disagree on what users are promised, the published policy is right, and this page is corrected to match. [What has to keep working](#what-has-to-keep-working) deliberately asks more of our own changes than the policy promises.
 
 ## Supported versions
 
@@ -100,6 +100,16 @@ Within a major version, the promise covers:
 Nothing that is GA is removed within a major. When something is replaced, the replacement arrives beside it, and the old form is marked deprecated and keeps working until the next major.
 
 A later release may still change five kinds of thing: a bug, an error or warning (its message, the next steps it suggests and how Prisma handles the failure, even when documented, but not the structure of errors), detail the reference documentation does not describe (such as the text of the SQL Prisma sends or the order of rows when you gave no `orderBy`), a security fix, even when it changes described behaviour, and support for a version of something Prisma runs on whose maker no longer supports it. The policy's section [What may still change](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) describes each one. No setting keeps the old behaviour after a fix, so a fix that changes the SQL Prisma sends reaches every application that upgrades. Every release's notes list each change to behaviour, under its kind, as [Release notes](../releases/README.md#kinds-of-change) describes.
+
+### What has to keep working
+
+This is for whoever writes or reviews a change. Take each use of something GA that the change breaks, or that it takes trouble to preserve, and ask in this order:
+
+1. **What were users promised?** Read what the documentation and the types that we have released say about this use. If they plainly rule it out, don't preserve it, even if it worked: that would bind us to it for the whole major version. If they are silent, assume that somebody relies on it. That includes wrapping, mocking or extending what we publish. A deprecated form stays promised until the next major version.
+2. **Does the use depend on the very thing that one of the five exceptions lets us change?** Then it may break. A bug fix may break what relied on the bug, and nothing else. Of undocumented detail, only what the exception names is free: the text of the SQL, the order of rows without `orderBy`, and the like, such as timing or output meant for people. "It isn't documented" is no reason by itself.
+3. **Otherwise it keeps working until the next major version.** An upgrade instruction doesn't make the break acceptable, and neither does it matter that few users are affected or that keeping it costs us something.
+
+For example, an application wraps `query()` of its `pg` client to mask e-mail addresses. A faster way to read rows that goes past the wrapper would return the real addresses, without an error. Our documentation is silent about such wrappers, so this has to keep working. Another application calls `commit()` while a loop that it doesn't await is still reading rows. The [error reference](../reference/error-reference.md#runtimetransaction_closed) says to await every statement first, so we don't preserve this.
 
 ## What an application writes
 

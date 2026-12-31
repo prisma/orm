@@ -12,6 +12,7 @@ Users rely on what is Generally Available (GA): [What stays compatible](../../do
 
 - Add the new form beside the old one, mark the old one deprecated, and keep a test of it. It goes in the next major version.
 - Move our own code, examples and docs to the new form.
+- The promise covers more than names: code that wraps, mocks or extends what we publish counts too. What our documentation rules out doesn't, so don't preserve it. [What has to keep working](../../docs/oss/versioning.md#what-has-to-keep-working) says how to tell.
 
 **Internal code and anything below GA:**
 

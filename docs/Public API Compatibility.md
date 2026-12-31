@@ -89,7 +89,7 @@ The `API compatibility` job installs the last release of each package beside you
     the fingerprint is taken from the package’s api.txt as it is on disk: run pnpm build and pnpm api:update first, or it will not match
 ```
 
-The break line names the package and import path, the export, the test that failed in brackets, and TypeScript's message. The package in this example is Generally Available, so the fix is to keep the options optional, and not to record the break.
+The break line names the package and import path, the export, the test that failed in brackets, and TypeScript's message.
 
 Each export gets one or more of these tests:
 
@@ -234,15 +234,15 @@ Give the export a name that says what it is, such as `InvariantError` for the er
 
 ## Recording a break you mean
 
-A minor version must not break what is Generally Available, unless the code that breaks relied on a defect that we correct ([What stays compatible](./oss/versioning.md#what-stays-compatible)). So a record of kind `break` is only for something below Generally Available, for a new major version, or for such a defect, which its reason names. The release notes must name the break.
+A record lets a break pass CI. It doesn't permit it. Record a break of kind `break` only for something below Generally Available, for a new major version, or where [What has to keep working](oss/versioning.md#what-has-to-keep-working) lets the use break. The reason says which of these it is, and the release notes must name the break. Otherwise, keep the old form working.
 
 1. Run `pnpm build` and `pnpm api:update`, so that the fingerprint in the printed record is taken from the lists you will commit.
 2. Copy the record the job prints under the break (`to record it: …`) into the package's `api-breaks.json`, which is a JSON array beside its `api.txt`.
-3. Replace the `…` in `reason` with one line that says why. In the two cases below, change `kind` to `allowed`. When two changes break the same export in the same way (the record's `test`), as after merging a branch that changed it too, write one record whose reason names both: the release notes list each record as one break, and the check refuses a second record of the same break. Breaks of one export under different tests each keep their own record.
+3. Replace the `…` in `reason` with one line that says why. If the policy permits the change, change `kind` to `allowed`. When two changes break the same export in the same way (the record's `test`), as after merging a branch that changed it too, write one record whose reason names both: the release notes list each record as one break, and the check refuses a second record of the same break. Breaks of one export under different tests each keep their own record.
 4. Name the package in your description's `## API changes` section. The `API changes named` job treats a changed record as an API change.
 
 ```json
-[{"path":".","export":"createExampleMiddleware","test":"value","kind":"break","lastRelease":"8.1.0","fingerprint":"b0e322358c4a297e","reason":"It always needs a store; the package is at Early Access. See the release notes."}]
+[{"path":".","export":"createExampleMiddleware","test":"value","kind":"break","lastRelease":"8.1.0","fingerprint":"b0e322358c4a297e","reason":"It always needs a store. The package is at Early Access; see the release notes."}]
 ```
 
 `kind` is `break` for a deliberate break. It is `allowed` for a change the policy permits and the check reports anyway. There are two such cases:
@@ -271,7 +271,7 @@ prisma-8-demo: 1 error in 1 file (recorded: 0 allowed, 0 breaks); 3.3 s — FAIL
 
 To check one app yourself, run `pnpm api:compat:examples --only prisma-8-demo`.
 
-The apps' type tests assert exact types, so they also fail on a change that is safe for users, such as a new optional property on a result row. To accept an error, copy the printed record into `examples/last-release-errors.json`, write the reason, and set `kind` to `allowed` for a change that is safe for users or `break` for a real break, which has to be permitted, as above. Name it in the description as `examples/<app>`.
+The apps' type tests assert exact types, so they also fail on a change that is safe for users, such as a new optional property on a result row. To accept an error, copy the printed record into `examples/last-release-errors.json`, write the reason, and set `kind` to `allowed` for a change that is safe for users or `break` for a real break. Name it in the description as `examples/<app>`.
 
 A record matches errors by app, file, line, code and message, and covers exactly `count` of them, or one when it has no `count`. When several errors share all five, the job prints one record for them with their `count`. Unlike a break record it has no fingerprint, so it keeps matching while the error's place and text stay the same. If the message changes, the record matches nothing, which fails the job, and the job prints a new record to replace it.
 

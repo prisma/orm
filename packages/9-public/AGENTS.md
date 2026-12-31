@@ -25,7 +25,7 @@ For each removed or changed line:
 
 - Does the name of the export or member carry a level? Then the change is allowed, unless `kept-level-names.json` lists it. Say so.
 - Is it an old name left by a promotion, such as a deprecated `ea_search` beside `search`? That name must be kept until the next major version, and removing it is a break.
-- Otherwise, is the break recorded with a reason in the package's `api-breaks.json`, and will the release notes name it? In a package that is Generally Available, it is a must-fix finding, except in a new major version or where the code relied on a defect that we correct.
+- Otherwise, is the break recorded in the package's `api-breaks.json`, does its reason hold as described under [A change to a record](#a-change-to-a-record), and will the release notes name it?
 - Did the line change only because a `(not exported)` type was renumbered (`Options_2`), or a third-party type gained its package prefix? That is not an API change. Say so, so nobody spends time on it.
 
 The description's `## API changes` section must name each changed export and say why. If a reason does not match the change, say so.
@@ -34,11 +34,11 @@ The description's `## API changes` section must name each changed export and say
 
 Four files hold records: a package's `api-breaks.json`, `packages/9-public/removed-packages.json`, `examples/last-release-errors.json`, and `packages/9-public/removed-error-codes.json`. Each record accepts one thing CI would otherwise fail on. A new record is a decision to let it through, so review it as one.
 
-- **`kind: break`** breaks users' code. Is the reason one a user would accept, and is the break in the release notes? In a package that is Generally Available, it is a must-fix finding, except in a new major version or where the code relied on a defect that we correct.
+- **`kind: break`** breaks users' code. Does the reason name what permits it: a package below Generally Available, a new major version, or an exception under [What has to keep working](../../docs/oss/versioning.md#what-has-to-keep-working)? If not, it is a must-fix finding, however good the reason sounds. Is the break in the release notes?
 - **`kind: allowed`** claims the promise permits the change. Either it is safe for users: a new optional property that fails an example app's exact type assertion, or a wider return type on a method of an interface that users only implement. Or it breaks only an API with a level that CI cannot recognise as one, such as a member named `preview_run`. Check which, and that it is true. A member that [`kept-level-names.json`](kept-level-names.json) lists is promised for the major version, so its break is never `allowed`. A name leaves that list only in a new major version, also when no extension uses it any more: earlier releases of the extension still do. A record that calls a real break allowed hides it from users.
 - **A record replaced with a new `fingerprint`** means the export, or a type it uses, changed again. The new record covers whatever the job reports now, which may be a different break behind the same message. Look at the break the job reports for the current code, not only at the reason, which is often copied unchanged.
 - **A record in `examples/last-release-errors.json` replaced with a new `message`** means the app's error changed. Compare the new message with the old one, and check that the reason still fits.
-- **A record in `removed-error-codes.json`** removes an error code users may match on. Within a major version the policy does not allow that for a code something GA raises, so the record must be for a deliberate break in a new major, or for a code that only something below GA raises. Is the reason one a user would accept? If `replacedBy` names a code, is that the code now raised for the same failure? Do the release notes name the removal?
+- **A record in `removed-error-codes.json`** removes an error code users may match on. Within a major version the policy does not allow that for a code something GA raises, so the record must be for a deliberate break in a new major, or for a code that only something below GA raises. If `replacedBy` names a code, is that the code now raised for the same failure? Do the release notes name the removal?
 - **A removed record** means the break it covered is gone, or a newer release has become the last release. Both are fine.
 
 When you cannot tell whether users implement a type or only receive it, ask. Do not guess.
