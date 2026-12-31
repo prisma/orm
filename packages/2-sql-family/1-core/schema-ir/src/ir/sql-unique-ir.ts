@@ -22,11 +22,12 @@ export interface SqlUniqueIRInput {
  * introspection.
  *
  * Implements `DiffableNode` so a unique constraint is directly a table's
- * diff-tree child. Unique constraints are frequently unnamed, so `id` is
- * derived from the column tuple rather than `name` — the column tuple is
- * also what makes two unique constraints the same constraint, so it doubles
- * as the pairing key. There are no further attributes to compare once
- * columns are equal (the differ pairs on `id`), so `isEqualTo` is identity.
+ * diff-tree child. `id` is derived from the column tuple rather than `name` —
+ * the column tuple is what makes two unique constraints the same constraint,
+ * so it doubles as the pairing key (including on targets like SQLite whose
+ * introspected uniques carry no user constraint name). `isEqualTo` also
+ * compares the constraint name when both sides carry one, so name drift is
+ * surfaced and can be planned as a rename.
  */
 export class SqlUniqueIR extends SqlSchemaIRNode implements DiffableNode {
   override readonly nodeKind = RelationalSchemaNodeKind.unique;
@@ -64,6 +65,10 @@ export class SqlUniqueIR extends SqlSchemaIRNode implements DiffableNode {
       'every diff-tree node the differ pairs is a SqlSchemaIRNode'
     >(other);
     assertNode(node, 'SqlUniqueIR', SqlUniqueIR.is);
-    return this.id === node.id;
+    if (this.id !== node.id) return false;
+    if (this.name !== undefined && node.name !== undefined && this.name !== node.name) {
+      return false;
+    }
+    return true;
   }
 }

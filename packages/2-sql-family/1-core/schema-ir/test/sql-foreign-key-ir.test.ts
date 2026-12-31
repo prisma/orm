@@ -187,6 +187,54 @@ describe('SqlForeignKeyIR', () => {
       });
       expect(a.isEqualTo(b)).toBe(false);
     });
+
+    it('false when both sides carry names that differ', () => {
+      const a = new SqlForeignKeyIR({
+        columns: ['user_id'],
+        referencedTable: 'users',
+        referencedColumns: ['id'],
+        name: 'post_user_id_fkey',
+      });
+      const b = new SqlForeignKeyIR({
+        columns: ['user_id'],
+        referencedTable: 'users',
+        referencedColumns: ['id'],
+        name: 'post_author_ref_fkey',
+      });
+      expect(a.isEqualTo(b)).toBe(false);
+    });
+
+    it('true when both sides carry the same name', () => {
+      const a = new SqlForeignKeyIR({
+        columns: ['user_id'],
+        referencedTable: 'users',
+        referencedColumns: ['id'],
+        name: 'post_user_id_fkey',
+      });
+      const b = new SqlForeignKeyIR({
+        columns: ['user_id'],
+        referencedTable: 'users',
+        referencedColumns: ['id'],
+        name: 'post_user_id_fkey',
+      });
+      expect(a.isEqualTo(b)).toBe(true);
+    });
+
+    it('true when either side has no name', () => {
+      const named = new SqlForeignKeyIR({
+        columns: ['user_id'],
+        referencedTable: 'users',
+        referencedColumns: ['id'],
+        name: 'post_user_id_fkey',
+      });
+      const unnamed = new SqlForeignKeyIR({
+        columns: ['user_id'],
+        referencedTable: 'users',
+        referencedColumns: ['id'],
+      });
+      expect(named.isEqualTo(unnamed)).toBe(true);
+      expect(unnamed.isEqualTo(named)).toBe(true);
+    });
   });
 
   describe('dependsOn', () => {
