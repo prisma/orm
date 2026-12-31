@@ -115,17 +115,29 @@ function withSentence(why: string | undefined, text: string): string {
   return `${/[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`} ${text}`;
 }
 
+/** `changed`, made from `failure`, with the stack of `failure`, which shows where the run stopped. */
+function withStackOf(
+  failure: MigrationRunnerFailure,
+  changed: MigrationRunnerFailure,
+): MigrationRunnerFailure {
+  if (failure.stack !== undefined) changed.stack = failure.stack;
+  return changed;
+}
+
 /** The failure, saying at the end of its why which migrations are recorded. */
 function withRecordedText(
   failure: MigrationRunnerFailure,
   text: string | undefined,
 ): MigrationRunnerFailure {
   if (text === undefined) return failure;
-  return migrationRunnerFailure(failure.code, failure.message, {
-    why: withSentence(failure.why, text),
-    meta: failure.meta,
-    ...ifDefined('cause', failure.cause),
-  });
+  return withStackOf(
+    failure,
+    migrationRunnerFailure(failure.code, failure.message, {
+      why: withSentence(failure.why, text),
+      meta: failure.meta,
+      ...ifDefined('cause', failure.cause),
+    }),
+  );
 }
 
 /** `failure` with the `operationId` in place of its `failedCheck` when the run began without a signature and has written one since. From a failed check of a plan without an origin, the command line says that the database has no signature, and offers `db sign`. */
@@ -137,10 +149,14 @@ function withoutUnsignedStart(
   if (recorded === 0 || plan.origin != null) return failure;
   if (failure.meta.failedCheck?.phase !== 'precheck') return failure;
   const { failedCheck, ...meta } = failure.meta;
-  return migrationRunnerFailure(failure.code, failure.message, {
-    ...ifDefined('why', failure.why),
-    meta: { ...meta, operationId: failedCheck.operationId },
-  });
+  return withStackOf(
+    failure,
+    migrationRunnerFailure(failure.code, failure.message, {
+      ...ifDefined('why', failure.why),
+      meta: { ...meta, operationId: failedCheck.operationId },
+      ...ifDefined('cause', failure.cause),
+    }),
+  );
 }
 
 function contractText(storageHash: string | null): string {

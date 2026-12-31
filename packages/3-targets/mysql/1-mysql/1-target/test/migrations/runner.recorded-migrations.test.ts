@@ -238,6 +238,7 @@ describe('the MySQL runner, with several migrations in one run', () => {
       why: 'The server refused it. Migrations "one" and "two" finished and are recorded, so the next run starts at migration "three". The operations that ran before the failure stay applied.',
       meta: { databaseUnchanged: false },
     });
+    expect(stopped.failure?.stack).toContain('runSteps');
   });
 
   it('leaves the ones before the last recorded when the schema differs at the end', async () => {
@@ -390,6 +391,7 @@ describe('the MySQL runner, on a database without a signature', () => {
       meta: { operationId: 'unmet' },
     });
     expect(failure?.meta).not.toHaveProperty('failedCheck');
+    expect(failure?.stack).toContain('runChecks');
   });
 
   it("signs Prisma's own tables after each migration, also one it found done", async () => {
