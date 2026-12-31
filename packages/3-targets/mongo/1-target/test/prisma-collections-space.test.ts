@@ -15,7 +15,12 @@ import ops from '../migrations/20261214T1200_create_prisma_collections/ops.json'
 };
 import contractJson from '../src/contract.json' with { type: 'json' };
 import { deserializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
-import { PRISMA_COLLECTION_NAMES } from '../src/core/prisma-collections';
+import {
+  holdsPrismaRecords,
+  isPrismaCollection,
+  PRISMA_COLLECTION_MARK,
+  PRISMA_COLLECTION_NAMES,
+} from '../src/core/prisma-collections';
 import { mongoTargetDescriptor } from '../src/exports/control';
 
 function prismaCollectionsSpace() {
@@ -47,11 +52,18 @@ function collectionsOf(contract: unknown): SpaceCollections {
   ).storage.namespaces.unbound.entries.collection;
 }
 
-/** The kinds of command a migration of the space after the first may run: a `collMod` that changes a validator, and an index's creation. */
+/** The kinds of command a migration of the space after the first may run: a `collMod` that changes a validator, and an index's creation. It may also create a collection the space didn't have. */
 const LATER_COMMAND_KINDS = new Set(['collMod', 'createIndex']);
 
+/** Whether the validator a command sets lists the mark among the properties every document must have. */
+function requiresMark(validator: unknown): boolean {
+  const schema = (validator as { readonly $jsonSchema?: { readonly required?: readonly string[] } })
+    ?.$jsonSchema;
+  return schema?.required?.includes(PRISMA_COLLECTION_MARK) ?? false;
+}
+
 /**
- * What a migration of the space after the first does beyond what Prisma 8 allows within the major: it may add indexes, and add properties to a collection's validator that no document must hold, since an earlier release still writes documents without them; it changes nothing else, and runs no data operation and provides no invariant.
+ * What a migration of the space after the first does beyond what Prisma 8 allows within the major: it may add indexes, and add properties to a collection's validator that no document must hold, since an earlier release still writes documents without them; and it may add a collection that the releases before it leave alone. It changes nothing else, and runs no data operation and provides no invariant.
  */
 function beyondAdditions(
   start: SpaceCollections,
@@ -59,21 +71,52 @@ function beyondAdditions(
   pkg: MigrationPackage,
 ): readonly string[] {
   const problems: string[] = [];
+  const created = new Set<string>();
   if (pkg.metadata.providedInvariants.length > 0) problems.push('provides an invariant');
   for (const op of pkg.ops) {
     const steps = (
-      op as { readonly execute?: readonly { readonly command: { readonly kind: string } }[] }
+      op as {
+        readonly execute?: readonly {
+          readonly command: {
+            readonly kind: string;
+            readonly collection?: string;
+            readonly validator?: unknown;
+          };
+        }[];
+      }
     ).execute;
     if (steps === undefined) {
       problems.push(`${op.id} is a data operation`);
       continue;
     }
     for (const { command } of steps) {
-      if (!LATER_COMMAND_KINDS.has(command.kind)) problems.push(`${op.id} runs ${command.kind}`);
+      const { kind, collection, validator } = command;
+      const isNew = collection !== undefined && start[collection] === undefined;
+      const creates = kind === 'createCollection' && isNew;
+      if (!creates && !LATER_COMMAND_KINDS.has(kind)) problems.push(`${op.id} runs ${kind}`);
+      const mustHaveMark =
+        creates || (validator !== undefined && !holdsPrismaRecords(collection ?? ''));
+      if (mustHaveMark && !isPrismaCollection({ name: collection, options: { validator } })) {
+        problems.push(`${op.id} gives ${collection} a validator without the mark`);
+      }
+      if (requiresMark(validator)) {
+        problems.push(
+          `${op.id} requires ${PRISMA_COLLECTION_MARK} in the documents of ${collection}`,
+        );
+      }
+      if (creates) created.add(collection);
     }
   }
-  for (const name of Object.keys(end)) {
-    if (start[name] === undefined) problems.push(`adds collection ${name}`);
+  for (const [name, { validator }] of Object.entries(end)) {
+    if (start[name] !== undefined) continue;
+    if (!created.has(name)) problems.push(`has no operation that creates ${name}`);
+    const listed = { name, options: { validator: { $jsonSchema: validator?.jsonSchema } } };
+    if (!isPrismaCollection(listed)) {
+      problems.push(`adds collection ${name}, which the releases before it would drop`);
+    }
+    if (validator?.jsonSchema.required?.includes(PRISMA_COLLECTION_MARK)) {
+      problems.push(`requires ${PRISMA_COLLECTION_MARK} in the documents of ${name}`);
+    }
   }
   for (const [name, before] of Object.entries(start)) {
     const after = end[name];
@@ -212,7 +255,7 @@ describe("the MongoDB target's contract space for Prisma's own collections", () 
     expect(outcome.kind).toBe('ok');
   });
 
-  it('only adds indexes and optional properties in every migration after the first', () => {
+  it('only adds indexes, optional properties and marked collections in every migration after the first', () => {
     expect(prismaCollectionsSpace().migrations[0]?.metadata.from).toBeNull();
     expect(migrationsBeyondAdditions(prismaCollectionsSpace().migrations)).toEqual([]);
   });
@@ -262,6 +305,101 @@ describe("the MongoDB target's contract space for Prisma's own collections", () 
           name: 'storageHash_1',
         },
       ],
+    });
+
+    const marked: SpaceCollection = {
+      ...signatures,
+      validator: {
+        ...signatures.validator,
+        jsonSchema: {
+          ...schema,
+          properties: {
+            ...schema.properties,
+            [PRISMA_COLLECTION_MARK]: { bsonType: ['null', 'bool'] },
+          },
+        },
+      },
+    };
+    const onLocks = (kind: string, collection?: SpaceCollection) =>
+      ({
+        id: `op.${kind}`,
+        label: kind,
+        operationClass: 'additive',
+        precheck: [],
+        execute: [
+          {
+            description: kind,
+            command: {
+              kind,
+              collection: 'prisma_locks',
+              ...(collection === undefined
+                ? {}
+                : { validator: { $jsonSchema: collection.validator?.jsonSchema } }),
+            },
+          },
+        ],
+        postcheck: [],
+      }) as unknown as MigrationPackage['ops'][number];
+    const withLocks = { ...start, prisma_locks: marked };
+
+    it('adds a collection with the mark', () => {
+      expect(
+        beyondAdditions(start, withLocks, later([onLocks('createCollection', marked)])),
+      ).toEqual([]);
+      expect(beyondAdditions(withLocks, withLocks, later([onLocks('collMod', marked)]))).toEqual(
+        [],
+      );
+    });
+
+    it.each([
+      ['no validator', undefined],
+      ['a validator without the mark', signatures],
+    ])('refuses a create with %s, although the contract declares the mark', (_name, collection) => {
+      expect(
+        beyondAdditions(start, withLocks, later([onLocks('createCollection', collection)])),
+      ).toEqual(['op.createCollection gives prisma_locks a validator without the mark']);
+    });
+
+    it.each(['createCollection', 'collMod'])(
+      'refuses a %s that requires the mark, although the contract does not',
+      (kind) => {
+        const requiring: SpaceCollection = {
+          ...marked,
+          validator: {
+            ...marked.validator,
+            jsonSchema: {
+              ...marked.validator?.jsonSchema,
+              required: [...(schema.required ?? []), PRISMA_COLLECTION_MARK],
+            },
+          },
+        };
+        const from = kind === 'createCollection' ? start : withLocks;
+        expect(beyondAdditions(from, withLocks, later([onLocks(kind, requiring)]))).toEqual([
+          `op.${kind} requires _prisma in the documents of prisma_locks`,
+        ]);
+      },
+    );
+
+    it('refuses a new collection that no operation creates', () => {
+      expect(beyondAdditions(start, withLocks, later([]))).toEqual([
+        'has no operation that creates prisma_locks',
+      ]);
+    });
+
+    it('refuses a later validator without the mark, although the contract declares it', () => {
+      expect(
+        beyondAdditions(withLocks, withLocks, later([onLocks('collMod', signatures)])),
+      ).toEqual(['op.collMod gives prisma_locks a validator without the mark']);
+    });
+
+    it('keeps the mark of a collection it changes', () => {
+      expect(
+        beyondAdditions(
+          { ...start, prisma_locks: marked },
+          { ...start, prisma_locks: signatures },
+          later([ddl('collMod')]),
+        ),
+      ).toEqual([`changes or removes property ${PRISMA_COLLECTION_MARK} of prisma_locks`]);
     });
 
     it('adds an optional property and an index', () => {
@@ -318,7 +456,9 @@ describe("the MongoDB target's contract space for Prisma's own collections", () 
           },
         }),
       ],
-      ['a new collection', { ...start, prisma_extra: signatures }],
+      ['a new collection without the mark', { ...start, prisma_locks: signatures }],
+      ['a new collection whose name lacks the prefix', { ...start, locks: marked }],
+      ['a new collection with a name of the planner', { ...start, prisma_swap_locks: marked }],
     ])('refuses %s', (_name, end) => {
       expect(beyondAdditions(start, end, later([ddl('collMod')]))).not.toEqual([]);
     });

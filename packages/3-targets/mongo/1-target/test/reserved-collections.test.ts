@@ -17,6 +17,7 @@ import { mongoTargetDescriptor } from '../src/core/migrations/control-target';
 import { createCollection } from '../src/core/migrations/migration-factories';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
+import { isPrismaCollection } from '../src/core/prisma-collections';
 
 function contractWith(collection: string): MongoContract {
   return {
@@ -73,6 +74,45 @@ describe("collections of Prisma's names in a contract", () => {
     },
   );
 
+  const PREFIX_WHY =
+    'Collection names that begin with "prisma_" are Prisma\'s, except those that begin with "prisma_swap_", so that a later release can add a collection of its own. This command has changed none of the project\'s collections.';
+  const STOP =
+    /^ If a database has a collection "prisma_locks" with documents of the project, stop here, and do not run a command that changes the database before you have followed the upgrade instructions at https:\S+, which say how to rename it and keep the documents\.$/;
+
+  it.each([
+    ['app', ''],
+    [
+      'audit',
+      ' Only the author of extension "audit" can change this contract, so ask them for a version that uses another name.',
+    ],
+  ])(
+    'the planner refuses a name that only a later release may use, in space %s',
+    (space, author) => {
+      const result = plan('prisma_locks', space);
+
+      expect(result).toMatchObject({
+        kind: 'failure',
+        conflicts: [
+          {
+            kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+            summary:
+              'Collection "prisma_locks" of this contract takes a name reserved for Prisma\'s own collections.',
+          },
+        ],
+      });
+      const why = (result.kind === 'failure' && result.conflicts[0]?.why) || '';
+      expect(why.startsWith(`${PREFIX_WHY}${author} If`)).toBe(true);
+      expect(why.slice(`${PREFIX_WHY}${author}`.length)).toMatch(STOP);
+    },
+  );
+
+  it.each(['prisma_swap_locks', 'prismaLocks', 'my_prisma_locks'])(
+    'the planner accepts %s',
+    (collection) => {
+      expect(plan(collection, 'app').kind).toBe('success');
+    },
+  );
+
   it('the planner sends a collection the starting contract already maps through a migration with the earlier release, and not by hand', () => {
     const result = plan('prisma_config', 'app', contractWith('prisma_config'));
 
@@ -97,39 +137,62 @@ describe("collections of Prisma's names in a contract", () => {
     expect(plan('prisma_config', PRISMA_CONTRACT_SPACE_ID).kind).toBe('success');
   });
 
-  it('the runner refuses, before any space runs, a migration that declares one in another space', async () => {
-    const commands: unknown[] = [];
-    const family = {
-      createRunnerDependencies: () => ({
-        executeDdl: async (command: unknown) => {
-          commands.push(command);
-        },
-      }),
-    } as unknown as MongoControlFamilyInstance;
-    const migrationPlan: MigrationPlan = {
-      targetId: 'mongo',
-      spaceId: 'audit',
-      destination: { storageHash: 'dest' },
-      operations: JSON.parse(serializeMongoOps([createCollection('prisma_config')])),
-    };
-    const perSpace = {
-      space: 'audit',
-      plan: migrationPlan,
-      driver: {},
-      destinationContract: contractWith('prisma_config'),
-      policy: { allowedOperationClasses: ['additive'] },
-      frameworkComponents: [],
-      migrationEdges: [],
-    } as unknown as MigrationRunnerPerSpaceOptions<'mongo', 'mongo'>;
+  it.each(['prisma_config', 'prisma_locks'])(
+    'the runner refuses, before any space runs, a migration that declares %s in another space',
+    async (collection) => {
+      const commands: unknown[] = [];
+      const family = {
+        createRunnerDependencies: () => ({
+          executeDdl: async (command: unknown) => {
+            commands.push(command);
+          },
+        }),
+      } as unknown as MongoControlFamilyInstance;
+      const migrationPlan: MigrationPlan = {
+        targetId: 'mongo',
+        spaceId: 'audit',
+        destination: { storageHash: 'dest' },
+        operations: JSON.parse(serializeMongoOps([createCollection(collection)])),
+      };
+      const perSpace = {
+        space: 'audit',
+        plan: migrationPlan,
+        driver: {},
+        destinationContract: contractWith(collection),
+        policy: { allowedOperationClasses: ['additive'] },
+        frameworkComponents: [],
+        migrationEdges: [],
+      } as unknown as MigrationRunnerPerSpaceOptions<'mongo', 'mongo'>;
 
-    await expect(
-      mongoTargetDescriptor.migrations
-        .createRunner(family)
-        .execute({ driver: {} as never, perSpaceOptions: [perSpace] }),
-    ).rejects.toMatchObject({
-      code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-      meta: { spaceId: 'audit', collection: 'prisma_config' },
-    });
-    expect(commands).toEqual([]);
+      await expect(
+        mongoTargetDescriptor.migrations
+          .createRunner(family)
+          .execute({ driver: {} as never, perSpaceOptions: [perSpace] }),
+      ).rejects.toMatchObject({
+        code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+        meta: { spaceId: 'audit', collection },
+      });
+      expect(commands).toEqual([]);
+    },
+  );
+});
+
+describe("a collection of the database is Prisma's own", () => {
+  const listed = (name: string, properties?: Record<string, unknown>) => ({
+    name,
+    options: properties === undefined ? {} : { validator: { $jsonSchema: { properties } } },
+  });
+  const marked = { _id: {}, _prisma: { bsonType: ['null', 'bool'] } };
+
+  it.each([
+    ['one of this release, by its name', listed('prisma_ledger'), true],
+    ["the release candidates' own, by its name", listed('_prisma_migrations'), true],
+    ['one of a later release, by its mark', listed('prisma_locks', marked), true],
+    ["a project's own of such a name", listed('prisma_locks', { _id: {} }), false],
+    ['one without a validator', listed('prisma_locks'), false],
+    ['a marked one of another name', listed('locks', marked), false],
+    ['a marked one with a name of the planner', listed('prisma_swap_locks', marked), false],
+  ])('%s', (_name, collection, expected) => {
+    expect(isPrismaCollection(collection)).toBe(expected);
   });
 });

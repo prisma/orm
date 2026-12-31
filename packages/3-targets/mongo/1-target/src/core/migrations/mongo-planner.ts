@@ -305,6 +305,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           summary: reservedCollectionSummary(collection),
           why: reservedCollectionWhy(
             collection,
+            spaceId,
             reservedCollectionMappedBy(spaceId, collection, options.fromContract),
           ),
         })),

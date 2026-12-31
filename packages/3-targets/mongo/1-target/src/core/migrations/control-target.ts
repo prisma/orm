@@ -161,7 +161,10 @@ function ensureNoSpaceDeclaresReservedCollection(
     throw mongoTargetError(
       'MIGRATION.CONTRACT_SPACE_VIOLATION',
       reservedCollectionSummary(collection),
-      { why: reservedCollectionWhy(collection, undefined), meta: { spaceId: space, collection } },
+      {
+        why: reservedCollectionWhy(collection, space, undefined),
+        meta: { spaceId: space, collection },
+      },
     );
   }
 }

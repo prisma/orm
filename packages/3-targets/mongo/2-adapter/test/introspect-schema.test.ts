@@ -207,6 +207,27 @@ describe('introspectSchema', () => {
     expect(ir.collectionNames).toEqual(['users']);
   });
 
+  it('skips a collection a later release added for Prisma, and reads one of the project with such a name', async () => {
+    await db.createCollection('prisma_later', {
+      validator: {
+        $jsonSchema: {
+          bsonType: 'object',
+          properties: { _id: {}, _prisma: { bsonType: ['null', 'bool'] } },
+        },
+      },
+    });
+    await db.createCollection('prisma_locks', {
+      validator: { $jsonSchema: { bsonType: 'object', properties: { _id: {} } } },
+    });
+    await db.createCollection('locks', {
+      validator: { $jsonSchema: { bsonType: 'object', properties: { _prisma: {} } } },
+    });
+
+    const ir = await introspectSchema(db);
+
+    expect(ir.collectionNames).toEqual(['locks', 'prisma_locks']);
+  });
+
   it('skips views', async () => {
     await db.createCollection('users');
     await db.createCollection('active_users', {});
