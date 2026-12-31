@@ -249,6 +249,113 @@ describe('a late statement that is sent in a transaction which was opened by han
   });
 });
 
+describe('a statement on a connection where a start was refused although a transaction may be open', () => {
+  const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
+  const statements = (events: Parameters<typeof finalized>[0]) =>
+    finalized(events)
+      .split(', ')
+      .filter((event) => event.startsWith('statement'));
+
+  /** A transaction whose `COMMIT` fails, and a second `BEGIN` that the database refuses, because the first transaction is still open. `commit` and `begin` answer when they are resolved. */
+  async function failedCommit() {
+    const [commit, begin] = [deferred(), deferred()];
+    const setup = await hold({ commit: new Error('busy'), commitHeldUntil: commit.promise });
+    const transaction = await setup.connection.transaction();
+    vi.mocked((await setup.driver.acquireConnection()).beginTransaction).mockImplementation(
+      async () => {
+        await begin.promise;
+        throw new Error('within a transaction');
+      },
+    );
+    const committing = expect(transaction.commit()).rejects.toThrow('busy');
+    const beginAgain = () =>
+      expect(setup.connection.transaction()).rejects.toThrow('within a transaction');
+    return { ...setup, transaction, commit, begin, committing, beginAgain };
+  }
+
+  it('is finalized unknown when it starts after the refused BEGIN, until the transaction is rolled back', async () => {
+    const setup = await failedCommit();
+    setup.resume();
+    setup.commit.resolve();
+    setup.begin.resolve();
+    await setup.committing;
+    await setup.beginAgain();
+
+    await setup.connection.execute(plan);
+    await setup.transaction.rollback();
+    await setup.connection.execute(plan);
+
+    expect(statements(setup.events)).toEqual(['statement:unknown', 'statement:committed']);
+  });
+
+  it('is finalized unknown when it started before and is sent after the refused BEGIN', async () => {
+    const setup = await failedCommit();
+    setup.commit.resolve();
+    setup.begin.resolve();
+    await setup.committing;
+    const late = setup.connection.execute(plan);
+    await setup.entered;
+    await setup.beginAgain();
+    setup.resume();
+    await late;
+
+    expect(statements(setup.events)).toEqual(['statement:unknown']);
+  });
+
+  it.each([
+    ['the BEGIN is under way', true],
+    ['the COMMIT and the BEGIN are under way', false],
+  ])('is finalized unknown when it is sent while %s', async (_when, commitFailedBefore) => {
+    const setup = await failedCommit();
+    if (commitFailedBefore) {
+      setup.commit.resolve();
+      await setup.committing;
+    }
+    // The database answers in order, so the statement is answered last.
+    vi.mocked((await setup.driver.acquireConnection()).execute).mockImplementation(async () => {
+      await setup.begin.promise;
+      await nextTurn();
+      return { affectedRows: 1 };
+    });
+    const refused = setup.beginAgain();
+    await nextTurn();
+    setup.resume();
+    const sent = setup.connection.execute(plan);
+    await nextTurn();
+    setup.commit.resolve();
+    await setup.committing;
+    setup.begin.resolve();
+    await Promise.all([refused, sent]);
+
+    expect(statements(setup.events)).toEqual(['statement:unknown']);
+  });
+
+  it('is finalized unknown when a SAVEPOINT is refused in a transaction that was opened after it', async () => {
+    const opening = deferred();
+    const { driver, connection, entered, resume, events } = await hold({
+      savepoint: new Error('refused'),
+      savepointHeldUntil: opening.promise,
+    });
+    vi.mocked((await driver.acquireConnection()).execute).mockImplementation(async () => {
+      await opening.promise;
+      await nextTurn();
+      return { affectedRows: 1 };
+    });
+    const written = connection.execute(plan);
+    await entered;
+    const transaction = await connection.transaction();
+    const savepoint = expect(transaction.transaction()).rejects.toThrow('refused');
+    await vi.waitFor(() => expect(names(events)).toContain('SAVEPOINT sp_1'));
+    resume();
+    await nextTurn();
+    opening.resolve();
+    await Promise.all([savepoint, written]);
+    await transaction.rollback();
+
+    expect(statements(events)).toEqual(['statement:unknown']);
+  });
+});
+
 describe('a statement that is refused because its transaction has ended', () => {
   /** Keeps each statement whose SQL contains `late` back after its parameters were encoded. */
   const slowIntercept = (resume: Promise<void>): SqlMiddleware => ({

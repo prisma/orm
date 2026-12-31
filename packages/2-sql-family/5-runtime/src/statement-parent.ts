@@ -27,8 +27,26 @@ export interface EndOnDatabase {
 export interface PlaceOnDatabase {
   /** The innermost transaction that runs, apart from one whose end the driver has already got. */
   readonly running: RunningTransaction | undefined;
+  /** The transaction around `running`, in which the database runs the statement if the `BEGIN` or `SAVEPOINT` of `running` is refused. For a `BEGIN`, that is an earlier transaction on the connection that may still be open, because its `COMMIT` failed and nobody rolled it back. Read it only when the statement has ended. */
+  readonly around: RunningTransaction | undefined;
   /** Set while the driver has got the end of a transaction and hasn't answered it. If the end fails, that transaction still runs. */
   readonly ending: EndOnDatabase | undefined;
+}
+
+/** The place while a `BEGIN` is under way. `placeBefore` tells which earlier transaction on the connection may still be open then. */
+export class PlaceDuringBegin implements PlaceOnDatabase {
+  readonly running: RunningTransaction;
+  readonly ending = undefined;
+  readonly #placeBefore: (() => PlaceOnDatabase) | undefined;
+
+  constructor(running: RunningTransaction, placeBefore: (() => PlaceOnDatabase) | undefined) {
+    this.running = running;
+    this.#placeBefore = placeBefore;
+  }
+
+  get around(): RunningTransaction | undefined {
+    return this.#placeBefore?.().running;
+  }
 }
 
 /**
@@ -45,9 +63,9 @@ export class StatementParent implements ActivityParent {
   readonly #startedBeneath: ActivityParent | undefined;
   readonly #transactionAtStart: ActivityParent | undefined;
   #child: ActivityChild | undefined;
+  #place: PlaceOnDatabase | undefined;
   #sentIn: RunningTransaction | undefined;
   #slotInLater: ActivityChildSlot | undefined;
-  #sentDuringEnd: EndOnDatabase | undefined;
   #finalizedWith: ActivityFinalizedResult | undefined;
 
   constructor(
@@ -82,8 +100,7 @@ export class StatementParent implements ActivityParent {
         (this.#ranInLater ? (this.#slotInLater ?? slot) : slot)?.statementFailed(),
       transactionAcceptsChildren: () => slot?.transactionAcceptsChildren() ?? true,
       ended: async (own) => {
-        // Databases answer in order, so the end has its outcome by now. If not, don't wait for it.
-        if (this.#sentDuringEnd !== undefined && this.#sentDuringEnd.outcome !== 'succeeded') {
+        if (this.#cannotTell()) {
           await child.finalize({ outcome: 'unknown' });
           await slot?.ended({ outcome: 'unknown' });
           return;
@@ -101,8 +118,9 @@ export class StatementParent implements ActivityParent {
   }
 
   /** Call this directly before the driver gets the statement, and only if it does. */
-  sentIn({ running, ending }: PlaceOnDatabase): void {
-    this.#sentDuringEnd = ending;
+  sentIn(place: PlaceOnDatabase): void {
+    this.#place = place;
+    const { running } = place;
     const later = running?.activity;
     if (later === undefined || later === this.#transactionAtStart) return;
     this.#sentIn = running;
@@ -114,6 +132,17 @@ export class StatementParent implements ActivityParent {
         if (this.#ranInLater) await child.finalize(result);
       },
     });
+  }
+
+  /** Whether the statement may have run in a transaction that this one doesn't report to. */
+  #cannotTell(): boolean {
+    if (this.#place === undefined) return false;
+    const { running, ending } = this.#place;
+    // Databases answer in order, so the end has its outcome by now. If not, don't wait for it.
+    if (ending !== undefined && ending.outcome !== 'succeeded') return true;
+    if (running?.startFailed !== true) return false;
+    const { around } = this.#place;
+    return around !== undefined && around.activity !== this.#transactionAtStart;
   }
 
   /** Whether the database ran the statement in a transaction that was opened after it. */

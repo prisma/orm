@@ -139,7 +139,7 @@ import {
 import type { ExecutionContext } from './sql-context';
 import { SqlFamilyAdapter } from './sql-family-adapter';
 import { warnOfCapabilitiesNotProvided } from './stack-capabilities';
-import { type PlaceOnDatabase, StatementParent } from './statement-parent';
+import { PlaceDuringBegin, type PlaceOnDatabase, StatementParent } from './statement-parent';
 import { validateTransactionTimeout } from './transaction-deadline';
 import {
   createTransactionStart,
@@ -338,6 +338,9 @@ function releasedInTransactionError(cause?: unknown): StructuredError {
     },
   );
 }
+
+/** The place of a statement on a connection without a transaction. */
+const nowhere: PlaceOnDatabase = { running: undefined, around: undefined, ending: undefined };
 
 /** An operation in the runtime, from its call on. */
 interface OperationRecord {
@@ -1240,7 +1243,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   #placeOf(queryable: SqlQueryable): PlaceOnDatabase {
     return queryable instanceof TransactionQueryable
       ? queryable.transaction.placeOnDatabase()
-      : (this.#placeOnDatabase.get(queryable)?.() ?? { running: undefined, ending: undefined });
+      : (this.#placeOnDatabase.get(queryable)?.() ?? nowhere);
   }
 
   private createQueryContexts(options: RuntimeExecuteOptions | undefined): {
@@ -1756,6 +1759,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       throw error;
     }
     const start = { activity, startFailed: false };
+    const placeBefore = this.#placeOnDatabase.get(connection);
     let driverTx: SqlTransaction;
     try {
       // After the hooks for the start, because one of them may await an earlier statement.
@@ -1764,7 +1768,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
           unanswered.prepareForTransaction(endedByCallback ? ended : undefined, earlier),
         );
       if (interruption.interrupted) throw releasedInTransactionError();
-      place = () => ({ running: start, ending: undefined });
+      const placeDuringBegin = new PlaceDuringBegin(start, placeBefore);
+      place = () => placeDuringBegin;
       this.#placeOnDatabase.set(connection, place);
       try {
         driverTx = await connection.beginTransaction(
@@ -1777,6 +1782,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       if (interruption.interrupted) throw releasedInTransactionError();
     } catch (error) {
       endTransactionWork();
+      // An earlier transaction whose `COMMIT` failed may still be open.
+      if (placeBefore?.().running !== undefined) this.#placeOnDatabase.set(connection, placeBefore);
       this.#startingTransactions.delete(connection);
       await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
       throw interruption.interrupted && !isStructuredError(error)

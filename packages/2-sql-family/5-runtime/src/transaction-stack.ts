@@ -42,8 +42,10 @@ export class TransactionStack {
   }
 
   get placeOnDatabase(): PlaceOnDatabase {
+    const running = this.#entries.filter((entry) => entry.running);
     return {
-      running: this.#entries.filter((entry) => entry.running).at(-1),
+      running: running.at(-1),
+      around: running.at(-2),
       ending: this.#entries.at(-1)?.ending,
     };
   }
