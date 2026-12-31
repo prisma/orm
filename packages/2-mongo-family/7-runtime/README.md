@@ -68,7 +68,7 @@ Before it composes anything, `createMongoExecutionContext` checks the contract a
 - `runDriver(exec)` — dispatches the wire command to the Mongo driver via `driver.execute(exec.command)`.
 - `close()` — closes the underlying driver.
 
-`MongoRuntimeImpl` **overrides `query` and `execute`**. `query` reads its rows through the framework's `StatementRows`, and `execute` runs through `executeStatement`. Both lower the plan and run the `beforeEncode` hooks and the encoding of the parameters first.
+`MongoRuntimeImpl` **overrides `query` and `execute`**. `query` reads its rows through the framework's `queryStatement`, and `execute` runs through `executeStatement`. Both lower the plan and run the `beforeEncode` hooks and the encoding of the parameters first.
 
 A row takes these steps: the driver → the middleware's `onRow` hook, which sees the raw driver row → **`decodeMongoRow`, when the plan has a `resultShape`** → the caller. A row that a middleware supplies in place of the driver goes to the decoding directly. Lowering copies `resultShape` from the query plan onto the `MongoExecutionPlan`.
 

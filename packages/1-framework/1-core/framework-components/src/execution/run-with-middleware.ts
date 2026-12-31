@@ -1,4 +1,5 @@
 import type { ExecutionPlan } from './query-plan';
+import { queryStatement } from './query-statement';
 import type {
   ActivityContext,
   ParamRefMutator,
@@ -10,13 +11,12 @@ import {
   StatementActivityRunImpl,
   type StatementOptions,
 } from './statement-activity-run';
-import { StatementRows } from './statement-rows';
 import { BodySteps } from './statement-steps';
 
 /**
  * Runs one `query()` statement as an activity. The activity starts on the first `next()`: `activityStarted`, then `body`'s rows, then `activityEnded` and, unless a transaction holds it, `activityFinalized`. Each fires exactly once, whether the body succeeds, throws (`failed`) or the caller stops reading (`stopped`). When the parent no longer accepts work, the first `next()` rejects and no hook runs.
  *
- * @deprecated Use {@link StatementRows}, which an awaited result can read in one call.
+ * @deprecated Use {@link queryStatement}, whose rows an awaited result takes at once.
  */
 export function streamStatement<
   TExec extends ExecutionPlan,
@@ -29,10 +29,10 @@ export function streamStatement<
 ): AsyncIterable<Row> {
   return {
     [Symbol.asyncIterator]: () =>
-      new StatementRows<TExec, TMutator, TContext, Row>({
+      queryStatement<TExec, TMutator, TContext, Row>({
         begin: () => options,
         open: async (run) => new BodySteps(body(run)),
-      }),
+      })[Symbol.asyncIterator](),
   };
 }
 

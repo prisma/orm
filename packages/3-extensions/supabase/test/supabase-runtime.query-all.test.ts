@@ -1,3 +1,4 @@
+import { queryStatement } from '@internal/framework-components/runtime';
 import type { SqlQueryResult } from '@internal/sql-relational-core/ast';
 import { activitySource, withTransaction } from '@internal/sql-runtime';
 import { describe, expect, it, vi } from 'vitest';
@@ -47,7 +48,7 @@ const ways: ReadonlyArray<
   ],
 ];
 
-const readers: ReadonlyArray<readonly [string, Read]> = [
+const readers: readonly [awaited: readonly [string, Read], loop: readonly [string, Read]] = [
   ['awaited', async (rows) => await rows],
   [
     'looped over',
@@ -56,6 +57,17 @@ const readers: ReadonlyArray<readonly [string, Read]> = [
     },
   ],
 ];
+
+/** What a result reads the rows of a statement with. The framework doesn't export its class. */
+const statementRows: { next(): unknown } = Object.getPrototypeOf(
+  Reflect.get(
+    queryStatement({
+      begin: () => Promise.reject(new Error('not read')) as never,
+      open: () => Promise.reject(new Error('not read')),
+    }),
+    'rows',
+  ),
+);
 
 describe.each(readers)('rows that are %s', (_reader, read) => {
   it.each(ways)('come from queryAll() through %s', async (_way, way) => {
@@ -72,3 +84,22 @@ describe.each(readers)('rows that are %s', (_reader, read) => {
     expect([connection.queryCalls, connection.transaction.queryCalls]).toEqual([[], []]);
   });
 });
+
+it.each(ways)(
+  'rows that are awaited are never asked for one by one through %s',
+  async (_way, way) => {
+    const readOne = vi.spyOn(statementRows, 'next');
+    try {
+      const { runtime } = createTestSetup();
+      const role = runtime.forRole({ role: 'authenticated' });
+      await way(role, async (rows) => await rows, runtime);
+      expect(readOne).not.toHaveBeenCalled();
+
+      const [, loop] = readers[1];
+      await way(role, loop, runtime);
+      expect(readOne).toHaveBeenCalled();
+    } finally {
+      readOne.mockRestore();
+    }
+  },
+);

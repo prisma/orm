@@ -1,5 +1,5 @@
-import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { ProjectionItem, SelectAst } from '@internal/sql-relational-core/ast';
+import { allRowsOnFirstRead } from '../collection-runtime';
 import { ormError } from '../orm-errors';
 import type { WrittenRowOwner } from '../written-keys';
 import type { StorageRow } from './edge';
@@ -54,14 +54,14 @@ export class ExistingRowCheck extends StatementNode<Inputs> {
     if (requirementUnmet(inputs.requires)) {
       return rowsResult([]);
     }
-    return new AsyncIterableResult(this.#checkedRows(run));
+    return allRowsOnFirstRead(() => this.#checkedRows(run));
   }
 
-  async *#checkedRows(run: Run): AsyncGenerator<StorageRow, void, unknown> {
+  async #checkedRows(run: Run): Promise<readonly StorageRow[]> {
     const { existing, inside, owner, ofVariant } = this;
     const found = await run.query(existing).toArray();
     if (found.length === 0) {
-      return;
+      return found;
     }
     if ((await run.query(inside).toArray()).length < found.length) {
       if (
@@ -84,7 +84,7 @@ export class ExistingRowCheck extends StatementNode<Inputs> {
         },
       );
     }
-    yield* found;
+    return found;
   }
 
   override withReturning(_columns: readonly ProjectionItem[]): ExistingRowCheck {

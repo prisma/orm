@@ -1,5 +1,5 @@
-import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { ProjectionItem, SelectAst } from '@internal/sql-relational-core/ast';
+import { allRowsOnFirstRead } from '../collection-runtime';
 import { ormError } from '../orm-errors';
 import { combineWhereExprs } from '../where-utils';
 import type { WrittenRowOwner } from '../written-keys';
@@ -54,14 +54,15 @@ export class FindByKeys extends StatementNode<Keyed> {
       parameters: KEYS_PER_STATEMENT * this.keyColumns.length,
       bytes: Number.POSITIVE_INFINITY,
     });
-    return new AsyncIterableResult(this.#rowsOf(chunks, run));
+    return allRowsOnFirstRead(() => this.#rowsOf(chunks, run));
   }
 
-  async *#rowsOf(
+  async #rowsOf(
     chunks: readonly (readonly StorageRow[])[],
     run: Run,
-  ): AsyncGenerator<StorageRow, void, unknown> {
+  ): Promise<readonly StorageRow[]> {
     const { owner } = this;
+    const read: (readonly StorageRow[])[] = [];
     for (const chunk of chunks) {
       const rows = await run.query(this.#statementFor(chunk)).toArray();
       if (rows.length < chunk.length) {
@@ -71,8 +72,9 @@ export class FindByKeys extends StatementNode<Keyed> {
           { meta: { operation: owner.operation, model: owner.modelName, phase: 'read-back' } },
         );
       }
-      yield* rows;
+      read.push(rows);
     }
+    return read.flat();
   }
 
   #statementFor(keys: readonly StorageRow[]): SelectAst {

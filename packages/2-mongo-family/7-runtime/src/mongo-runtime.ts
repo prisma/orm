@@ -1,11 +1,13 @@
 import type { CodecCallContext } from '@internal/framework-components/codec';
 import {
   type ActivityContextFields,
-  AsyncIterableResult,
+  type AsyncIterableResult,
   checkAborted,
   checkMiddlewareCompatibility,
   executeStatement,
   type QueryPlan,
+  type QueryStatementRun,
+  queryStatement,
   RuntimeCore,
   type RuntimeExecuteOptions,
   type RuntimeLog,
@@ -14,8 +16,6 @@ import {
   runtimeError,
   type StatementActivityRun,
   type StatementOptions,
-  StatementRows,
-  type StatementRowsRun,
   type StatementSteps,
 } from '@internal/framework-components/runtime';
 import type { MongoCodecTypesBase } from '@internal/mongo-contract';
@@ -386,16 +386,14 @@ class MongoRuntimeImpl
     codecCtx: CodecCallContext,
     prepare: (run: MongoStatementActivityRun) => Promise<MongoExecutionPlan>,
   ): AsyncIterableResult<Row> {
-    return new AsyncIterableResult(
-      new StatementRows<MongoExecutionPlan, MongoParamRefMutator, MongoMiddlewareContext, Row>({
-        begin,
-        open: async (run) => this.#decodedRows<Row>(run, await prepare(run), codecCtx),
-      }),
-    );
+    return queryStatement<MongoExecutionPlan, MongoParamRefMutator, MongoMiddlewareContext, Row>({
+      begin,
+      open: async (run) => this.#decodedRows<Row>(run, await prepare(run), codecCtx),
+    });
   }
 
   #decodedRows<Row>(
-    run: StatementRowsRun<MongoExecutionPlan, MongoParamRefMutator, MongoMiddlewareContext>,
+    run: QueryStatementRun<MongoExecutionPlan, MongoParamRefMutator, MongoMiddlewareContext>,
     exec: MongoExecutionPlan,
     codecCtx: CodecCallContext,
   ): Promise<StatementSteps<Row>> {

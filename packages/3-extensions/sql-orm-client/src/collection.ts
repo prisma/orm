@@ -80,7 +80,7 @@ import {
   collectionMethodTable,
   createCollectionMethods,
 } from './collection-methods';
-import { assertModelFieldNames, rowsOnFirstRead } from './collection-runtime';
+import { assertModelFieldNames } from './collection-runtime';
 import {
   type CollectionTables,
   createCollectionTables,
@@ -2497,7 +2497,7 @@ export class CollectionBase<
     conflictSkip?: InsertConflictSkip,
   ): (queryable: CollectionQueryable) => AsyncIterableResult<Row> {
     if (data.length === 0) {
-      return () => new AsyncIterableResult(rowsOnFirstRead<Row>(() => []));
+      return () => new AsyncIterableResult<Row>(() => []);
     }
 
     const rows = blindCast<

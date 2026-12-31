@@ -1,4 +1,8 @@
-import { AsyncIterableResult, defineAnnotation } from '@internal/framework-components/runtime';
+import {
+  AsyncIterableResult,
+  defineAnnotation,
+  mapRows,
+} from '@internal/framework-components/runtime';
 import { describe, expect, it } from 'vitest';
 import {
   modelHashInput,
@@ -168,6 +172,16 @@ describe('runOrmCall', () => {
   });
 });
 
+const readers = [
+  ['awaited', async (rows: AsyncIterableResult<unknown>) => await rows],
+  [
+    'looped over',
+    async (rows: AsyncIterableResult<unknown>) => {
+      for await (const _row of rows);
+    },
+  ],
+] as const;
+
 describe('streamOrmCall', () => {
   it('throws on a queryable without an activity source', () => {
     const bare = { query: createMockRuntime().query, execute: createMockRuntime().execute };
@@ -231,6 +245,87 @@ describe('streamOrmCall', () => {
       streamOrmCall(runtime, rowsCall(), () => stream([{ id: 1 }], failure)).toArray(),
     ).rejects.toBe(failure);
     expect(calls.map(({ ended }) => ended)).toEqual([{ outcome: 'failed' }]);
+  });
+
+  it.each(readers)(
+    'ends the call stopped when a function that maps its rows throws, %s',
+    async (_name, read) => {
+      const failure = new Error('mapping failed');
+      for (const endRejects of [undefined, new Error('children open')]) {
+        const { runtime, calls } = createActivityRuntime(endRejects ? { endRejects } : {});
+        const seen: number[] = [];
+        const rows = streamOrmCall(runtime, rowsCall(), () =>
+          stream([{ id: 1 }, { id: 2 }, { id: 3 }]),
+        );
+
+        await expect(
+          read(
+            mapRows(rows, ({ id }) => {
+              seen.push(id);
+              if (id === 2) throw failure;
+            }),
+          ),
+        ).rejects.toBe(failure);
+
+        expect({ seen, ended: calls.map(({ ended }) => ended) }).toEqual({
+          seen: [1, 2],
+          ended: [{ outcome: 'stopped' }],
+        });
+      }
+    },
+  );
+
+  it.each(readers)(
+    'ends the call failed when a function that maps its rows throws and closing them fails too, %s',
+    async (_name, read) => {
+      const closing = new Error('close failed');
+      const close = async () => {
+        throw closing;
+      };
+      const closingFails = () =>
+        new AsyncIterableResult(
+          (async function* () {
+            try {
+              yield { id: 1 };
+            } finally {
+              await close();
+            }
+          })(),
+        );
+      for (const annotations of [undefined, annotated]) {
+        const { runtime, calls } = createActivityRuntime();
+        const ends: unknown[] = [];
+        const call = streamOrmCall(runtime, rowsCall(annotations), closingFails);
+        const held = new AsyncIterableResult(() => ({
+          rows: () => call,
+          close: async (end) => {
+            ends.push(end);
+          },
+        }));
+
+        await expect(
+          read(
+            mapRows(held, () => {
+              throw new Error('mapping failed');
+            }),
+          ),
+        ).rejects.toThrow('mapping failed');
+
+        expect({ ends, ended: calls.map(({ ended }) => ended) }).toEqual({
+          ends: [{ outcome: 'failed', error: closing }],
+          ended: [{ outcome: 'failed' }],
+        });
+      }
+    },
+  );
+
+  it('gives middleware an array of its own', async () => {
+    const { runtime, calls } = createActivityRuntime();
+    const rows = await streamOrmCall(runtime, rowsCall(), () => stream([{ id: 1 }]));
+
+    rows.push({ id: 2 });
+
+    expect(calls[0]?.ended).toEqual({ outcome: 'succeeded', result: [{ id: 1 }] });
   });
 
   it('streams intercepted rows without running and ends the call with no result', async () => {

@@ -1,14 +1,21 @@
 ---
 changes:
-  - id: stream-statement-replaced-by-statement-rows
-    summary: Optional, except for a body that catches errors. `streamStatement` is deprecated. A runtime of your own can run a query with `StatementRows`, whose rows an awaited result reads in one call.
+  - id: stream-statement-replaced-by-query-statement
+    summary: Optional, except for a body that catches errors. `streamStatement` is deprecated. A runtime of your own can run a query with `queryStatement`, whose rows an awaited result takes at once.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
         - "\\bstreamStatement\\b"
+  - id: result-from-generator-deprecated
+    summary: Optional. `new AsyncIterableResult(generator)` is deprecated. Pass a function that gets the rows, which an awaited result then takes at once, or keep the generator with `AsyncIterableResult.fromGenerator`.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - "\\bnew AsyncIterableResult\\b"
+        - "\\bextends AsyncIterableResult\\b"
 ---
 
-## `stream-statement-replaced-by-statement-rows`
+## `stream-statement-replaced-by-query-statement`
 
 This concerns only a package that has a runtime of its own and calls `streamStatement` from `@prisma/orm-framework/components/runtime`. The function keeps working, but three rare cases changed. Check them first, whether or not you replace it:
 
@@ -26,16 +33,44 @@ const rows = streamStatement({ middleware, plan, context, parent }, async functi
 });
 
 // After
-const rows = new StatementRows({
+return queryStatement({
   begin: () => ({ middleware, plan, context, parent }),
   open: async (run) => {
     const exec = await lowerAndEncode(plan, run);
     return run.openRows(exec, () => driver.query(exec), (row) => decode(row));
   },
 });
-return new AsyncIterableResult(rows);
 ```
 
-A `StatementRows` can be read once. An object from `streamStatement` ran the statement again for each loop over it, so where you loop over one twice, make a new `StatementRows` for each. `begin` is called on the first read. Work that belongs after the last row goes into the optional `ended`, and work that has to run in any case, also when `begin` threw, into the optional `closed`.
+`queryStatement` returns an `AsyncIterableResult`, which can be read once. An object from `streamStatement` ran the statement again for each loop over it, so where you loop over one twice, call `queryStatement` for each. `begin` is called on the first read. Work that belongs after the last row goes into the optional `ended`, and work that has to run in any case, also when `begin` threw, into the optional `closed`.
 
-Releases before this one have no `StatementRows`, so a package that uses it no longer accepts them.
+Releases before this one have no `queryStatement`, so a package that uses it no longer accepts them.
+
+## `result-from-generator-deprecated`
+
+`new AsyncIterableResult(generator)` keeps working, with the same types, and is deprecated. A result that is made from a generator is read row by row, also when somebody awaits it. Pass a function that gets the rows, and an awaited result takes them all at once:
+
+```ts
+// Before
+async function* rows() {
+  const session = await openSession();
+  try {
+    yield* session.query(plan);
+  } finally {
+    await session.release();
+  }
+}
+return new AsyncIterableResult(rows());
+
+// After
+return new AsyncIterableResult(async () => {
+  const session = await openSession();
+  return { rows: () => session.query(plan), close: () => session.release() };
+});
+```
+
+- When you only pass on the rows of another result, return it: `new AsyncIterableResult(() => runtime.query(plan))`.
+- When you have to wait for each row, for example to decrypt it, keep the generator: `AsyncIterableResult.fromGenerator(rows())`.
+- A class that extends `AsyncIterableResult` calls `super(() => AsyncIterableResult.fromGenerator(generator))`, or goes on passing the generator.
+
+`close` gets how the reading ended, which a `finally` can't tell: `(end) => end.outcome === 'failed' ? session.destroy(end.error) : session.release()`. Releases before this one take only a generator.

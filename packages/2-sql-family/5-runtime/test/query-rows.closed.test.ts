@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { startActivityOn } from '../src/activity-handle';
 import { withTransaction } from '../src/sql-runtime';
 import { deferred, outcomeWithin } from './closed-runtime-stub';
 import { answers, iteratorOf, queryRowsSetup, readers, traceFor } from './query-rows-fixtures';
@@ -147,6 +148,25 @@ describe.each(answers)(
       });
 
       expect(await iterator.next()).toEqual(done);
+    });
+
+    it('are done when the first read was refused by an activity that had ended', async () => {
+      const setup = queryRowsSetup({ answer });
+      const iterator = await withTransaction(setup.runtime, async (tx) => {
+        const handle = await startActivityOn(tx, {
+          kind: 'test-call',
+          contentHash: async () => 'hash',
+        });
+        await handle.end({ outcome: 'succeeded' });
+        const refused = iteratorOf(handle.query(setup.plan));
+        await expect(refused.next()).rejects.toMatchObject({
+          code: 'RUNTIME.ACTIVITY_NOT_ACCEPTING_CHILDREN',
+        });
+        return refused;
+      });
+
+      expect(await iterator.next()).toEqual(done);
+      expect(setup.trace).toEqual([]);
     });
 
     it.each(readers)(

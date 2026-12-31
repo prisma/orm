@@ -1,11 +1,9 @@
-import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import { RawQueryAst, type SqlDriver } from '@internal/sql-relational-core/ast';
 import type { AffectedCount } from '@internal/sql-relational-core/expression';
 import { planFromAst, type SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startActivityOn } from '../src/activity-handle';
 import type { SqlMiddleware } from '../src/middleware/sql-middleware';
-import { TransactionRows } from '../src/rows-on-first-read';
 import { type TransactionContext, withTransaction } from '../src/sql-runtime';
 import { testCall } from './client-activity-kinds';
 import { deferred } from './closed-runtime-stub';
@@ -171,28 +169,6 @@ describe('withTransaction when the callback throws', () => {
     secondRow.resolve();
     expect(await pending).toMatchObject(transactionClosed);
     expect(reads).toBe(2);
-  });
-});
-
-describe('two overlapping reads of rows in a transaction', () => {
-  it('ask for no second row when the transaction closes once the first was handed over', async () => {
-    let asked = 0;
-    let checks = 0;
-    const numbers = async function* () {
-      while (true) yield ++asked;
-    };
-    // Checked before the rows and when row 1 arrives, and closed from then on.
-    const rows = new TransactionRows(
-      () => ++checks > 2,
-      () => new AsyncIterableResult(numbers()),
-    );
-
-    const [first, second] = await Promise.all([rows.next(), settled(rows.next())]);
-
-    expect(first).toEqual({ done: false, value: 1 });
-    expect(second).toMatchObject(transactionClosed);
-    expect(asked).toBe(1);
-    expect(await rows.next()).toEqual({ done: true, value: undefined });
   });
 });
 

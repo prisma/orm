@@ -1,5 +1,7 @@
+import { AsyncIterableResult, queryStatement } from '@internal/framework-components/runtime';
+import type { SqlMiddleware } from '@internal/sql-runtime';
 import pg from 'pg';
-import { describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import postgres, { type PostgresClient } from '../src/runtime/postgres';
 import { contractFromJson } from '../src/static/contract-from-json';
 import type { Contract } from './fixtures/generated/contract';
@@ -25,9 +27,15 @@ interface ClientInside {
   _handleReadyForQuery(message: object): void;
 }
 
-function setup() {
+function setup(middleware: SqlMiddleware[] = [], ids: readonly string[] = ['1']) {
   const sent: Sent[] = [];
-  const row = { id: '1', title: 'Hello', user_id: '1', views: '0', comments: '[]' };
+  const stored = ids.map((id) => ({
+    id,
+    title: 'Hello',
+    user_id: '1',
+    views: '0',
+    comments: '[]',
+  }));
   const client = Object.assign(new pg.Client(), { release() {} });
   const inside = client as unknown as ClientInside;
   const answer = () => {
@@ -35,11 +43,12 @@ function setup() {
     sent.push(statement);
     queueMicrotask(() => {
       if (statement.types !== undefined) {
-        const fields = Object.keys(row).map((name) => ({ name, dataTypeID: 25, format: 'text' }));
+        const names = Object.keys(stored[0] ?? {});
+        const fields = names.map((name) => ({ name, dataTypeID: 25, format: 'text' }));
         inside._handleRowDescription({ fields });
-        inside._handleDataRow({ fields: Object.values(row) });
+        for (const row of stored) inside._handleDataRow({ fields: Object.values(row) });
       }
-      inside._handleCommandComplete({ text: 'SELECT 1' });
+      inside._handleCommandComplete({ text: `SELECT ${stored.length}` });
       inside._handleReadyForQuery({ status: 'I' });
     });
   };
@@ -57,7 +66,8 @@ function setup() {
   };
   inside.readyForQuery = true;
   const pool = Object.assign(new pg.Pool(), { connect: async () => client });
-  return { sent, db: postgres({ contract, pg: pool, verifyContractSignature: false }) };
+  const db = postgres({ contract, pg: pool, verifyContractSignature: false, middleware });
+  return { sent, db };
 }
 
 type Db = PostgresClient<Contract>;
@@ -99,6 +109,14 @@ const ways: Record<string, (db: Db, read: (rows: Read) => Promise<unknown>) => P
   'an ORM read with a relation': (db, read) => read(db.orm.public.Post.include('comments').all()),
   'an ORM read in a transaction': (db, read) =>
     db.transaction((tx) => read(tx.orm.public.Post.all())),
+  'a prepared ORM read': async (db, read) => {
+    const statement = await db.prepare({}, () => db.orm.public.Post.prepared.all());
+    return read(statement.query(db.runtime(), {}));
+  },
+  'an ORM write that returns its rows': (db, read) =>
+    read(db.orm.public.Post.where({ userId: 1 }).updateAll({ views: 0 })),
+  'an ORM write that returns its rows with a relation': (db, read) =>
+    read(db.orm.public.Post.where({ id: 1 }).include('comments').updateAll({ views: 0 })),
 };
 
 const readers: ReadonlyArray<readonly [string, (rows: Read) => Promise<unknown>]> = [
@@ -118,8 +136,137 @@ describe.each(readers)('rows that are %s', (_reader, read) => {
     await way(db, read);
 
     const reads = sent.filter(({ types }) => types !== undefined);
-    expect(reads.map(({ _rowMode }) => _rowMode)).toEqual(['array']);
+    expect(new Set(reads.map(({ _rowMode }) => _rowMode))).toEqual(new Set(['array']));
   });
+});
+
+describe('when a library has replaced the global Promise and a hook waits for each row', () => {
+  const collectors: typeof readers = [
+    ['awaited', async (rows) => await rows],
+    [
+      'looped over',
+      async (rows) => {
+        const read: unknown[] = [];
+        for await (const row of rows) {
+          read.push(row);
+          if (read.length > 3) break;
+        }
+        return read;
+      },
+    ],
+  ];
+  const waits: SqlMiddleware = { name: 'waits', familyId: 'sql', async onRow() {} };
+
+  async function rowsOf(way: (typeof ways)[string], read: (rows: Read) => Promise<unknown>) {
+    let rows: unknown;
+    await way(setup([waits]).db, async (result) => {
+      rows = await read(result);
+    });
+    return rows;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  describe.each(collectors)('rows that are %s', (_reader, read) => {
+    it.each(Object.entries(ways))('are rows through %s', async (_way, way) => {
+      const expected = await rowsOf(way, read);
+      // The promises of bluebird have a method `done`.
+      vi.stubGlobal(
+        'Promise',
+        class extends Promise<unknown> {
+          done() {}
+        },
+      );
+
+      expect(expected).toEqual([expect.objectContaining({ id: 1 })]);
+      expect(await rowsOf(way, read)).toEqual(expected);
+    });
+  });
+});
+
+describe('four reads at once, one of which fails', () => {
+  const refuses: SqlMiddleware = {
+    name: 'refuses',
+    familyId: 'sql',
+    async onRow(row) {
+      if (Number(Object.values(row)[0]) === 2) throw new Error('refused');
+    },
+  };
+
+  it.each(Object.entries(ways))(
+    'settle in the order they were asked for, through %s',
+    async (_name, way) => {
+      const settled: string[] = [];
+      await way(setup([refuses], ['1', '2', '3']).db, async (rows) => {
+        const iterator = rows[Symbol.asyncIterator]();
+        const reads = [1, 2, 3, 4].map((read) =>
+          iterator.next().then(
+            () => settled.push(`${read}`),
+            () => settled.push(`${read} failed`),
+          ),
+        );
+        await Promise.all(reads);
+      });
+
+      expect(settled.map((read) => read.slice(0, 1))).toEqual(['1', '2', '3', '4']);
+      expect(settled.filter((read) => read.endsWith('failed'))).toHaveLength(1);
+    },
+  );
+});
+
+describe('rows that are awaited', () => {
+  /** What a result reads its rows with. The framework doesn't export these classes. */
+  const readerOf = (result: AsyncIterableResult<unknown>): { next(): unknown } =>
+    Object.getPrototypeOf(Reflect.get(result, 'rows'));
+  const statementRows = vi.spyOn(
+    readerOf(
+      queryStatement({
+        begin: () => Promise.reject(new Error('not read')) as never,
+        open: () => Promise.reject(new Error('not read')),
+      }),
+    ),
+    'next',
+  );
+  async function* generated() {}
+  const iteratorRows = vi.spyOn(readerOf(AsyncIterableResult.fromGenerator(generated())), 'next');
+  afterEach(() => {
+    statementRows.mockClear();
+    iteratorRows.mockClear();
+  });
+  afterAll(() => {
+    statementRows.mockRestore();
+    iteratorRows.mockRestore();
+  });
+
+  it.each(Object.entries(ways))('are never asked for one by one through %s', async (_way, way) => {
+    await way(setup().db, async (rows) => await rows);
+
+    expect(statementRows).not.toHaveBeenCalled();
+    expect(iteratorRows).not.toHaveBeenCalled();
+  });
+
+  // Through these ways, the ORM reads all rows at once, to put the related rows into them.
+  const takenWhole = [
+    'an ORM read with a relation',
+    'an ORM write that returns its rows with a relation',
+  ];
+
+  // This guards speed, which no other test here would notice: a layer that loops over the result beneath it costs a promise for each row.
+  it.each(Object.entries(ways))(
+    'reach a loop without another loop, through %s',
+    async (name, way) => {
+      await way(setup().db, async (rows) => {
+        for await (const _row of rows);
+      });
+
+      expect({
+        oneByOne: statementRows.mock.calls.length !== 0,
+        throughAnotherLoop: iteratorRows.mock.calls.length !== 0,
+      }).toEqual({ oneByOne: !takenWhole.includes(name), throughAnotherLoop: false });
+    },
+  );
 });
 
 it('the rows of an ORM write are fetched as lists of values', async () => {
