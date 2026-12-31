@@ -1674,6 +1674,34 @@ function unfinishedIndexFailure(
   );
 }
 
+interface GoneIndex {
+  readonly index: string;
+  readonly collection: string;
+}
+
+function goneIndexText({ index, collection }: GoneIndex, too = ''): string {
+  return `Index ${index} on collection ${collection} is missing${too}: MongoDB was still creating it when this run waited for it, and it is gone now`;
+}
+
+/** The failure when indexes for which the run waited at its end are gone, and no other index or collection differs. */
+function goneIndexFailure(
+  first: GoneIndex,
+  others: readonly GoneIndex[],
+  ran: Ran,
+): MongoMigrationRunnerResult {
+  return runnerFailure('MIGRATION.EXECUTION_FAILED', goneIndexText(first), {
+    ...ifDefined(
+      'why',
+      withFacts(
+        'MongoDB removes an index if a document does not fit, for example if two hold the same value of a unique index. No op of this run creates it.',
+        ...others.map((other) => `${goneIndexText(other, ', too')}.`),
+        nextRunText(ran),
+      ),
+    ),
+    meta: { ...first },
+  });
+}
+
 /** The index that a schema issue is about, if the contract has it under this name and the database has not finished it. */
 function unfinishedIndexOf({ expected, actual }: SchemaDiffIssue): MongoSchemaIndex | undefined {
   return expected instanceof MongoSchemaIndex &&
@@ -2740,7 +2768,7 @@ export class MongoMigrationRunner {
   /**
    * Checks the space's schema after its operations ran, against the full live database, with the `extra` findings for collections a sibling space owns dropped by the `scopeVerifyResult` the target descriptor's `execute` injects.
    *
-   * If the only differences are indexes of the contract that MongoDB is still creating, it reads the schema again until they are finished or removed. No operation of the run creates them, or it would have waited for them before. A run that stopped here would have run its operations without being recorded, so the next one would repeat those without a check.
+   * If the only differences are indexes of the contract that MongoDB is still creating, it reads the schema again until they are finished or gone. No operation of the run creates them, or it would have waited for them before. A run that stopped here would have run its operations without being recorded, so the next one would repeat those without a check.
    */
   private async verifySpaceSchema(
     options: MongoMigrationRunnerExecuteOptions,
@@ -2756,20 +2784,23 @@ export class MongoMigrationRunner {
         await new Promise((resolve) => setTimeout(resolve, pause));
         continue;
       }
-      const why = schemaCheckWhy(issues);
-      const warns =
-        waitedFor.size > 0 || issues.some((issue) => unfinishedIndexOf(issue) !== undefined);
-      const removed = issues.flatMap(({ path, expected, actual }) =>
+      const gone = issues.flatMap(({ path, expected, actual }): readonly GoneIndex[] =>
         expected instanceof MongoSchemaIndex &&
         actual === undefined &&
         waitedFor.has(path.join('/'))
-          ? [
-              `MongoDB was still creating index ${expected.name} on collection ${path[0]} when this run waited for it, and has removed it, for example because two documents hold the same value.`,
-            ]
+          ? [{ index: expected.name, collection: String(path[0]) }]
           : [],
       );
+      const unfinished = issues.filter((issue) => unfinishedIndexOf(issue) !== undefined);
+      const [first, ...others] = gone;
+      if (first !== undefined && gone.length + unfinished.length === issues.length) {
+        return goneIndexFailure(first, others, ran);
+      }
+      const why = schemaCheckWhy(issues);
+      const warns = waitedFor.size > 0 || unfinished.length > 0;
+      const facts = gone.map((index) => `${goneIndexText(index)}.`);
       return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', summary, {
-        ...ifDefined('why', warns ? withFacts(why, ...removed, nextRunText(ran)) : why),
+        ...ifDefined('why', warns ? withFacts(why, ...facts, nextRunText(ran)) : why),
         meta: { schemaIssues: issues },
       });
     }

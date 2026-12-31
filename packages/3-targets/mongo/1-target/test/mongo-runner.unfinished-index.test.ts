@@ -542,7 +542,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
   const contract = contractWithIndexes({ email_1: 'email' });
 
   /** Runs a drop, which has no check, and lets the schema be each of `schemas` in turn when it is compared. */
-  async function run(schemas: readonly MongoSchemaIR[]) {
+  async function run(schemas: readonly MongoSchemaIR[], destinationContract = contract) {
     const harness = makeHarness();
     harness.inspectionExecutor.collections = [{ name: 'old' }];
     const left = [...schemas];
@@ -558,7 +558,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
     const running = harness.runner.execute({
       plan,
       migrationEdges: synthEdges(plan),
-      destinationContract: contract,
+      destinationContract,
       policy: ALL_POLICY,
       frameworkComponents: [],
     });
@@ -579,24 +579,95 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
     expect(rest).toEqual({ reads: 4, ddl: ['ddl:dropCollection:old'], signed: 1 });
   });
 
-  it('stops the run when MongoDB removes it, and the error says so and what runs again', async () => {
+  const staysApplied = 'The operations that ran before the failure stay applied.';
+  const goneFact = 'MongoDB was still creating it when this run waited for it, and it is gone now';
+  const removesIndexes =
+    'MongoDB removes an index if a document does not fit, for example if two hold the same value of a unique index. No op of this run creates it.';
+
+  it('stops the run as a failed wait when it is gone and nothing else differs', async () => {
     const { result, signed } = await run([building, building, without]);
 
     const failure = result.assertNotOk();
-    expect({ code: failure.code, signed }).toEqual({
-      code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
-      signed: 0,
+    expect(signed).toBe(0);
+    expect(failure).toMatchObject({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      message: `Index email_1 on collection users is missing: ${goneFact}`,
+      why: `${removesIndexes} ${repeats} ${staysApplied}`,
+      meta: { index: 'email_1', collection: 'users' },
     });
-    expect(failure.why).toContain(
-      `missing: users/index:email_1. MongoDB was still creating index email_1 on collection users when this run waited for it, and has removed it, for example because two documents hold the same value. ${repeats}`,
-    );
+    expect(failure.meta).not.toHaveProperty('schemaIssues');
   });
 
-  it('does not say that MongoDB removed an index that was missing from the start', async () => {
+  const usersWith = (indexes: readonly { readonly field: string; readonly building?: true }[]) =>
+    new MongoSchemaIR(
+      [
+        new MongoSchemaCollection({
+          name: 'users',
+          indexes: indexes.map(
+            ({ field, ...state }) =>
+              new MongoSchemaIndex({
+                name: `${field}_1`,
+                keys: [{ field, direction: 1 }],
+                ...state,
+              }),
+          ),
+        }),
+      ],
+      { fromDatabase: true },
+    );
+  const two = contractWithIndexes({ email_1: 'email', name_1: 'name' });
+  const bothBuilding = usersWith([
+    { field: 'email', building: true },
+    { field: 'name', building: true },
+  ]);
+
+  it.each([
+    { others: 'finished', after: usersWith([{ field: 'name' }]) },
+    { others: 'still unfinished', after: usersWith([{ field: 'name', building: true }]) },
+  ])(
+    'names the one of several indexes that is gone while the other is $others',
+    async ({ after }) => {
+      const { result } = await run([bothBuilding, after], two);
+
+      expect(result.assertNotOk()).toMatchObject({
+        code: 'MIGRATION.EXECUTION_FAILED',
+        message: `Index email_1 on collection users is missing: ${goneFact}`,
+        meta: { index: 'email_1', collection: 'users' },
+      });
+    },
+  );
+
+  it('names every index that is gone', async () => {
+    const { result } = await run([bothBuilding, usersWith([])], two);
+
+    expect(result.assertNotOk()).toMatchObject({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      message: `Index email_1 on collection users is missing: ${goneFact}`,
+      why: `${removesIndexes} Index name_1 on collection users is missing, too: ${goneFact}. ${repeats} ${staysApplied}`,
+      meta: { index: 'email_1', collection: 'users' },
+    });
+  });
+
+  it('stops the run as a schema that differs when it is gone and something else differs', async () => {
+    const { result } = await run([building, usersWith([{ field: 'extra' }])]);
+
+    const failure = result.assertNotOk();
+    expect(failure.code).toBe('MIGRATION.SCHEMA_VERIFY_FAILED');
+    expect(failure.why).toContain(
+      `Index email_1 on collection users is missing: ${goneFact}. ${repeats}`,
+    );
+    expect(failure.meta.schemaIssues).toHaveLength(2);
+  });
+
+  it('is an ordinary difference when it was missing from the start', async () => {
     const { result, reads } = await run([without]);
 
-    expect(reads).toBe(1);
-    expect(result.assertNotOk().why).not.toContain('has removed it');
+    const failure = result.assertNotOk();
+    expect({ code: failure.code, reads }).toEqual({
+      code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
+      reads: 1,
+    });
+    expect(failure.why).not.toContain('it is gone now');
   });
 
   it('is not waited for under another name, which the wait would not correct', async () => {

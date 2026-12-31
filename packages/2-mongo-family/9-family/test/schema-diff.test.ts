@@ -143,8 +143,8 @@ describe('diffMongoSchemas', () => {
           expected: wanted,
           actual: unfinished,
           explanation: {
-            text: 'MongoDB is still creating this index, and removes it again if a document does not fit. It counts as there once MongoDB has finished it. Nothing has to change in the database or the contract.',
-            cause: 'differs',
+            text: 'MongoDB is still creating this index, and removes it again if a document does not fit. It counts as there once MongoDB has finished it.',
+            cause: 'in-progress',
           },
         },
       ]);

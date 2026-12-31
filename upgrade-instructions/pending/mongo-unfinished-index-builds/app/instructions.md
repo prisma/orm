@@ -18,7 +18,7 @@ changes:
 
 ## `mongo-missing-indexes`
 
-MongoDB lists an index while it still reads the documents to fill it, and removes it again if one doesn't fit, for example because two documents repeat a value of a unique index. 8.0.1 took every listed index as finished. So if a `prisma db migrate` was interrupted meanwhile, the next one could record the database as up to date, and the index disappeared a moment later. The new release waits for the index, so a `prisma db migrate` that is repeated after an interruption now takes as long as MongoDB needs for it, as the first run does. It doesn't repair a database that has lost an index.
+MongoDB lists an index while it still reads the documents to fill it, and removes it again if one doesn't fit, for example because two documents repeat a value of a unique index. 8.0.1 took every listed index as finished. So if a `prisma db migrate` was interrupted meanwhile, the next one could record the database as up to date, and the index disappeared a moment later. The new release waits for the index, so a `prisma db migrate` that is repeated after an interruption now takes as long as MongoDB needs for it, as the first run does. Check that the time limit of the job that runs it allows for that. It doesn't repair a database that has lost an index.
 
 Check every database after you have installed the new release and before you run `prisma contract emit` or plan a migration. **Tell the user first that nobody should deploy to a database, or run `prisma db migrate` or `db update` on it, before step 3 is done.** Otherwise a run can stop after its operations have run, and the next one repeats some of them.
 

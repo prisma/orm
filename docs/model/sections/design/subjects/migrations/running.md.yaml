@@ -14,7 +14,7 @@
   hash: "8eb40d46"
   entries: "POS-26110 95f2b137, POS-71244 b2f853ff, POS-76109 f78c5a8f"
 - heading: "Every operation is checked before and after"
-  hash: "b1d126a7"
+  hash: "e3db41b0"
   entries: "POS-14148 eadf2f29, POS-21626 ea126a74, POS-30481 664693c1, POS-49675 e872f9c0, POS-51217 cda3e341, POS-61871 c86cc1b4, POS-79929 d5bb9650, POS-95331 b1107233"
 - heading: "The signature is updated after each migration"
   hash: "66e82508"
