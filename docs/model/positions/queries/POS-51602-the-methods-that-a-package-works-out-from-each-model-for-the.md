@@ -9,4 +9,5 @@ Methods that a package adds to collections on SQL databases, such as a search fo
 
 # Presented in
 
+* [Extensions](../../../design/subjects/extensions.md)
 * [The ORM client](../../../design/subjects/queries/orm-client.md)

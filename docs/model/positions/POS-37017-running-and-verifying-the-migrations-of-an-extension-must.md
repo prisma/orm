@@ -6,3 +6,7 @@ description: "Running and verifying the migrations of an extension must work fro
 # Scope
 
 Every extension with a contract space, in CI and in production
+
+# Presented in
+
+* [Extensions](../../design/subjects/extensions.md)

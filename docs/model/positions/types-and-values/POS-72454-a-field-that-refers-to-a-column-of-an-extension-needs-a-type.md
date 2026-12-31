@@ -9,4 +9,5 @@ Foreign keys to tables of an extension. Whoever writes the model is responsible 
 
 # Presented in
 
+* [Extensions](../../../design/subjects/extensions.md)
 * [Generated values](../../../design/subjects/types-and-values/generated-values.md)

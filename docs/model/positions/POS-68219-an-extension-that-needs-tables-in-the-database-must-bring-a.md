@@ -11,3 +11,4 @@ Extensions whose package installs something in the database. If a service create
 
 * [Principles](../../design/principles.md)
 * [Data contract](../../design/subjects/data-contract.md)
+* [Extensions](../../design/subjects/extensions.md)

@@ -10,3 +10,4 @@ The arguments of types and blocks, and the options of index types. A name that n
 # Presented in
 
 * [Emitting the contract](../../../design/subjects/data-contract/emitting.md)
+* [Extensions](../../../design/subjects/extensions.md)

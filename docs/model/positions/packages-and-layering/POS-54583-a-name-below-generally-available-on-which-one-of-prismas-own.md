@@ -9,4 +9,5 @@ Names in packages that are Generally Available. The list is `packages/9-public/k
 
 # Presented in
 
+* [Extensions](../../../design/subjects/extensions.md)
 * [What a published package contains](../../../design/subjects/packages-and-layering/published-packages.md)

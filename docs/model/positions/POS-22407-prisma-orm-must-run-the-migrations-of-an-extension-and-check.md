@@ -6,3 +6,7 @@ description: "Prisma ORM must run the migrations of an extension and check its t
 # Scope
 
 Every extension with a contract of its own. On PostgreSQL and SQLite, one run applies all of them in one transaction, so a failure undoes all. On MySQL, MariaDB and MongoDB, they are completed one after the other
+
+# Presented in
+
+* [Extensions](../../design/subjects/extensions.md)

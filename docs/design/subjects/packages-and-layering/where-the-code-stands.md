@@ -145,7 +145,7 @@ MariaDB's packages build on MySQL's, so both are in one folder, MySQL as `1-mysq
 Extensions are in `3-extensions`, even if they work with only one database, as the one for pgvector does.[^POS-90260] They use the same interfaces as an extension from somebody else, and a place of their own keeps this visible[^POS-99283] ([ADR 278](../../../architecture%20docs/adrs/ADR%20278%20-%20Each%20database%27s%20packages%20live%20in%20one%20folder.md)).
 
 [^POS-90260]: **POS-90260.** Extensions must stand in `packages/3-extensions`, even if they work with only one database. *Scope:* Every extension in this repository.
-[^POS-99283]: **POS-99283.** Prisma's own extensions must use the same interfaces as an extension from somebody else. *Scope:* Every extension in this repository. The one for Supabase also uses names below Generally Available that are kept for Prisma's own extensions.
+[^POS-99283]: **POS-99283.** Prisma's own extensions must use the same interfaces as an extension from somebody else. *Scope:* Every extension in this repository. The one for Supabase also uses names below Generally Available that are kept for Prisma's own extensions. *Explained in:* [Extensions](../extensions.md#extensions)
 
 ## `3-targets/0-shared` has code that targets of any family can use
 

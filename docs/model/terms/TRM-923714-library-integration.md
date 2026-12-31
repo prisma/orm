@@ -8,3 +8,4 @@ x-aliases: ["POS-55046"]
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Extensions](../../design/subjects/extensions.md)

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A function of an extension must exist in queries only if the team has added the extension to the client."
+x-follows-from: [POS-74716]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ Every function that an extension brings for queries on SQL databases. Installing
 
 # Presented in
 
+* [Extensions](../../../design/subjects/extensions.md)
 * [Queries](../../../design/subjects/queries.md)

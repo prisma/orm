@@ -6,3 +6,7 @@ description: "If the models name a type or a model of an extension that the conf
 # Scope
 
 Names with the extension in front, such as `pgvector.Vector(1536)` or `supabase:auth.AuthUser`. A kind of index has no such prefix, and is refused as unknown. A PostgreSQL extension that a Prisma 7 schema lists needs no extension of Prisma ORM, unless a column is to have its type
+
+# Presented in
+
+* [Extensions](../../design/subjects/extensions.md)

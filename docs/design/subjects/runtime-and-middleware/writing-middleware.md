@@ -153,7 +153,7 @@ A middleware that keeps results neither answers such a read from them nor keeps 
 
 If you put a value from outside into the SQL itself, SQL injection is possible. You are also responsible for a valid query, because Prisma ORM doesn't check the one that you return. A rewritten query is a new tree that a middleware returns from `beforeCompile`. The middleware below leaves out deleted users. It is the example only because it is short. For soft delete, Prisma ORM recommends another way: a function that hides deleted rows, which a query of the ORM client applies with [`with`](../queries/orm-client.md#you-can-share-part-of-a-query-as-a-method-or-function) ([ADR 293](../../../architecture%20docs/adrs/ADR%20293%20-%20Validations,%20soft%20delete%20and%20lifecycle%20hooks%20are%20not%20in%20the%20core.md)).[^POS-71901]
 
-[^POS-71901]: **POS-71901.** For soft delete, an application should use a nullable column such as `deletedAt` and a function that hides the deleted rows, which its queries apply with `with`. *Scope:* The ORM client on every database. Prisma ORM has nothing of its own for it. On SQL databases, a middleware that rewrites queries is possible, too.
+[^POS-71901]: **POS-71901.** For soft delete, an application should use a nullable column such as `deletedAt` and a function that hides the deleted rows, which its queries apply with `with`. *Scope:* The ORM client on every database. Prisma ORM has nothing of its own for it. On SQL databases, a middleware that rewrites queries is possible, too. *Explained in:* [Extensions](../extensions.md#often-raw-sql-middleware-or-your-own-function-is-enough)
 
 ```ts
 async beforeCompile(draft) {

@@ -104,7 +104,7 @@ So the support for a database has three levels:
 2. A family is for one data model and one query language.
 3. A target is for one database.
 
-[^POS-19607]: **POS-19607.** The framework must know no database and no query language. *Scope:* All code of the framework, in `packages/1-framework`, which serves every database. Only two lists there name databases or their packages: the one from which `orm init` offers a choice, and the one with the version of each package in a release. *Explained in:* [Glossary](../glossary.md#framework-component), [Principles](../principles.md#thin-core-fat-targets-what-can-be-built-outside-the-core-isnt-built-into-it)
+[^POS-19607]: **POS-19607.** The framework must know no database and no query language. *Scope:* All code of the framework, in `packages/1-framework`, which serves every database. Only two lists there name databases or their packages: the one from which `orm init` offers a choice, and the one with the version of each package in a release. *Explained in:* [Glossary](../glossary.md#framework-component), [Principles](../principles.md#thin-core-fat-targets-what-can-be-built-outside-the-core-isnt-built-into-it), [Extensions](extensions.md#extensions)
 
 A target can use its family and the framework, and a family the framework, but never the other way round.[^POS-24250] A family doesn't use another family.[^POS-13727] A target can use another target of its family, as MariaDB's does with MySQL's.[^POS-64716]
 

@@ -10,3 +10,4 @@ Every target and every extension. The exception is the text of a literal with a 
 # Presented in
 
 * [Prisma Schema Language](../../../design/subjects/data-contract/prisma-schema-language.md)
+* [Extensions](../../../design/subjects/extensions.md)

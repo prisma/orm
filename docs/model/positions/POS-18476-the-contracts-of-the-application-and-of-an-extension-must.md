@@ -6,3 +6,7 @@ description: "The contracts of the application and of an extension must remain s
 # Scope
 
 Every extension with a contract of its own
+
+# Presented in
+
+* [Extensions](../../design/subjects/extensions.md)

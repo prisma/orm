@@ -9,4 +9,5 @@ description: "A foreign key of the application to a table of an extension must b
 
 # Presented in
 
+* [Extensions](../../../design/subjects/extensions.md)
 * [The extension for Supabase](../../../design/subjects/extensions/supabase.md)

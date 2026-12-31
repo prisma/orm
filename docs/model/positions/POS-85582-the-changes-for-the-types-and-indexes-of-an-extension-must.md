@@ -6,3 +6,7 @@ description: "The changes for the types and indexes of an extension must stand i
 # Scope
 
 Migrations on SQL databases that `migration plan` writes
+
+# Presented in
+
+* [Extensions](../../design/subjects/extensions.md)

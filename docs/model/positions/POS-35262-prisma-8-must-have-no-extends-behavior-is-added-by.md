@@ -6,3 +6,7 @@ description: "Prisma 8 must have no `$extends`: behavior is added by middleware,
 # Scope
 
 Every client
+
+# Presented in
+
+* [Extensions](../../design/subjects/extensions.md)

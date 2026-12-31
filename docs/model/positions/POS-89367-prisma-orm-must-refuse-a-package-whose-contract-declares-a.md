@@ -10,3 +10,4 @@ Every extension of Prisma ORM for PostgreSQL. A database can have the PostgreSQL
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Extensions](../../design/subjects/extensions.md)

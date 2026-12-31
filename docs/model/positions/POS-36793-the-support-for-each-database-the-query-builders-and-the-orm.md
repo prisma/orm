@@ -13,3 +13,4 @@ Prisma's own packages
 * [Purpose](../../design/purpose.md)
 * [Principles](../../design/principles.md)
 * [Glossary](../../design/glossary.md)
+* [Extensions](../../design/subjects/extensions.md)

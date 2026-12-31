@@ -6,3 +6,7 @@ description: "What is Generally Available in Prisma ORM's packages must stay com
 # Scope
 
 Every extension, apart from the exceptions that the versioning policy lists
+
+# Presented in
+
+* [Extensions](../../design/subjects/extensions.md)

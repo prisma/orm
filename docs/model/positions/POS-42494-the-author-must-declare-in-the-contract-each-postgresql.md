@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The author must declare in the contract each PostgreSQL extension that the database must have, such as `extension postgis {}`."
+x-follows-from: [POS-89367]
 ---
 
 # Scope
@@ -10,3 +11,4 @@ PostgreSQL. A Prisma extension that brings types for it is added to the config, 
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Extensions](../../design/subjects/extensions.md)

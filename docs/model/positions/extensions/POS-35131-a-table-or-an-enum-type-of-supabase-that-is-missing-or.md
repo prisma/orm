@@ -9,4 +9,5 @@ description: "A table or an enum type of Supabase that is missing or differs fro
 
 # Presented in
 
+* [Extensions](../../../design/subjects/extensions.md)
 * [The extension for Supabase](../../../design/subjects/extensions/supabase.md)

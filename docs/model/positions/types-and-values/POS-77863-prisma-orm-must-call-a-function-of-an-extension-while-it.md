@@ -9,4 +9,5 @@ PostgreSQL and SQLite, for codecs that have the function `onFieldEvent`, in the 
 
 # Presented in
 
+* [Extensions](../../../design/subjects/extensions.md)
 * [Adding a type](../../../design/subjects/types-and-values/adding-a-type.md)

@@ -6,3 +6,7 @@ description: "A relation of the application to a model of an extension must crea
 # Scope
 
 SQL databases, unless the author declines the foreign key with `constraint: false`, as for any other relation
+
+# Presented in
+
+* [Extensions](../../design/subjects/extensions.md)
