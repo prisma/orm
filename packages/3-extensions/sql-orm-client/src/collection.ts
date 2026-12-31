@@ -443,11 +443,6 @@ export class CollectionBase<
     modelName: ModelName,
     options: CollectionInit<TContract>,
   ) {
-    // First, because V8 then builds the fields on an object that already has its final prototype, which costs less than half as much.
-    Object.setPrototypeOf(
-      this,
-      aggregateReducers.prototypeFor(new.target.prototype, ctx.context.aggregateDescriptors),
-    );
     this.ctx = ctx;
     this.contract = ctx.context.contract;
     this.modelName = modelName;
@@ -461,13 +456,7 @@ export class CollectionBase<
       );
     this.registry = options.registry ?? new Map<string, CollectionConstructor<TContract>>();
     this.includeRefinementMode = options.includeRefinementMode ?? false;
-    if (this.includeRefinementMode) {
-      aggregateReducers.defineOwnReducers(
-        this,
-        new.target.prototype,
-        ctx.context.aggregateDescriptors,
-      );
-    }
+    aggregateReducers.addTo(this, ctx.context.aggregateDescriptors, this.includeRefinementMode);
   }
 
   /**

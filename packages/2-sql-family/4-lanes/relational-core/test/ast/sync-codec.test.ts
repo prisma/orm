@@ -4,7 +4,7 @@ import {
   type DataTypeValue,
   dataType,
 } from '@internal/framework-components/codec';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Codec, SqlCodecCallContext } from '../../src/exports/ast';
 import { SqlTextCodec, SyncCodecImpl } from '../../src/exports/ast';
 import { readsDirectly, writesDirectly } from '../../src/exports/family-wiring';
@@ -155,6 +155,35 @@ describe('an asynchronous method away from its codec', () => {
     expect(upper().fromWire).toBe(upper().fromWire);
     expect(lower().fromWire).not.toBe(upper().fromWire);
     expect(ways(lower())).toEqual({ reads: true, writes: true });
+  });
+
+  it('runs a direct method that was replaced on its own codec, as by a spy', async () => {
+    const codec = new UpperCodec(descriptor, text);
+    const read = vi.spyOn(codec, 'fromWireSync').mockReturnValue('mocked');
+    const written = vi.spyOn(codec, 'toWireSync');
+
+    expect(ways(codec)).toEqual({ reads: false, writes: false });
+    expect([await codec.fromWire('a', ctx), await codec.toWire('A', ctx)]).toEqual([
+      'mocked',
+      'a:email',
+    ]);
+    expect([read, written].map((spy) => spy.mock.calls.length)).toEqual([1, 1]);
+    expect(await codec.fromWire.call(new UpperCodec(descriptor, text), 'a', ctx)).toBe('A:email');
+  });
+
+  it('runs the one of its own class for a subclass that calls super, also when a spy is on the codec', async () => {
+    class Sub extends UpperCodec {
+      override async fromWire(wire: string, ctx: SqlCodecCallContext): Promise<string> {
+        return super.fromWire(wire, ctx);
+      }
+      override fromWireSync(): string {
+        return 'of the subclass';
+      }
+    }
+    const codec = new Sub(descriptor, text);
+    vi.spyOn(codec, 'fromWireSync').mockReturnValue('mocked');
+
+    expect(await codec.fromWire('a', ctx)).toBe('A:email');
   });
 
   it('that somebody replaced on the class is used', async () => {

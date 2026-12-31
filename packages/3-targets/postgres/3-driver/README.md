@@ -92,22 +92,25 @@ The policies are scoped to each driver query; caller-owned clients and the globa
 
 - **When somebody replaced `query`, the rows stay.** It makes no difference whether a function was set on the client or, as tracing tools do, on `Client.prototype`, or whether a subclass or a `Proxy` stands before the client. Such code may keep results and read them later. [How the driver tells](#how-the-driver-knows-that-only-pg-handles-a-result) is below.
 - **A result that `pg` didn't make keeps its rows,** which the driver knows by `addRow`, a method of `pg`'s `Result` class. A stand-in for `pg` in a test may give one object for every statement. The results of `pg`'s native client have no such method either.
-- **Otherwise, what stands in the place of the rows throws** `DRIVER.RESULT_ROWS_TAKEN` when somebody reads it, and doesn't look like an empty list. No code that we know of still gets there.
+- **Otherwise, what stands in the place of the rows throws** `DRIVER.RESULT_ROWS_TAKEN` when somebody reads it, and doesn't look like an empty list. Only code that reaches a result past the methods of `pg` can get there, such as a listener on `client.connection`.
 
 ### How the driver knows that only pg handles a result
 
 Code around `query` may read a row by column name, or change it, for example to mask a value. So the driver may ask for rows as arrays, and take rows out of a result, only when it is certain that no such code is there. If it were wrong about that, a mask would have no effect, and nobody would get an error. Otherwise it does what everybody does with `pg`, which costs more time.
 
-It is certain when we have read the source of every method of `pg` that handles a statement and its result: those of `Client` that send a statement and get its answer, and all of `Query` and `Result`. [`known-pg-code.ts`](./src/known-pg-code.ts) lists them, with a hash of each source. It isn't certain, and the rows stay as `pg` gives them, when
+It is certain when we have read the source of every method of `pg` that handles a statement and its result: those of `Client` that send a statement and get its answer, and all of `Query` and `Result`. `emit`, to which `pg` gives each row, has to be the one of Node. [`known-pg-code.ts`](./src/known-pg-code.ts) lists them, with a hash of each source. It isn't certain, and the rows stay as `pg` gives them, when
 
 - code wraps `query`, wherever it does so, as tracing tools do;
 - a tool rewrote `pg` while it was loaded, as New Relic and Sentry do, or an application patched it;
-- the version of `pg` is newer than those we have read, or a bundler minified it. A bundle that isn't minified is recognised;
+- the version of `pg` is newer than those we have read;
+- a bundler changed the code of `pg`. We test that esbuild with its default settings is recognised. Rolldown, which Vite 8 uses, minifiers and compilers to an older JavaScript are not. So leave `pg` out of the bundle, as an external package;
 - the runtime doesn't show the source of functions, or a tool changed what it shows.
 
-**When `pg` is updated in this repository,** a test fails if a method changed. Read the change, and add the new hash if the rows still go only to whoever called `query()`. Until a release has it, applications with that version of `pg` need more CPU for large reads.
+Large reads then need more CPU, and the rows of a finished statement stay in memory longer, both as in release 8.0.
 
-The driver asks when it sends the statement, not earlier, because a method can be replaced while a statement waits for its turn. It doesn't look at the parts of `pg` that read from the socket.
+**For a new version of `pg`,** the workflow [`pg-newest-nightly.yml`](../../../../.github/workflows/pg-newest-nightly.yml) fails if a method changed. Read the change, and add the new hash if the rows still go only to whoever called `query()`. Until a release has it, applications with that version of `pg` get rows the slower way.
+
+The driver asks when it sends the statement, not earlier, because a method can be replaced while a statement waits for its turn. It doesn't see listeners on `client.connection`, a replaced member that `pg` marks as its own with `_` and that isn't on the list, such as `_connect`, or an `emit` that was replaced for all of Node before the driver was loaded.
 
 ### A statement is sent once
 

@@ -1,3 +1,6 @@
+import { EventEmitter } from 'node:events';
+import { createRequire } from 'node:module';
+import { buildSync } from 'esbuild';
 import pg from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isKnownUnchangedPg, knownSourceHashes, sourceHash } from '../src/known-pg-code';
@@ -11,26 +14,85 @@ afterEach(() => {
   prototype.query = ofPg;
 });
 
+type Pg = Pick<typeof pg, 'Client'>;
+type QueryClass = new (config: object) => object;
+
+const load = createRequire(import.meta.url);
+
+/** pg as esbuild puts it into a bundle, with its defaults. */
+function bundled(name: string): Pg {
+  const { outputFiles } = buildSync({
+    stdin: { contents: `module.exports = require('${name}')`, resolveDir: import.meta.dirname },
+    bundle: true,
+    platform: 'node',
+    external: ['pg-native'],
+    write: false,
+  });
+  const loaded = { exports: {} };
+  const run = new Function('require', 'module', 'exports', outputFiles[0]?.text ?? '');
+  run(load, loaded, loaded.exports);
+  return loaded.exports as Pg;
+}
+
+const versions: Record<string, () => Pg> = Object.fromEntries(
+  ['pg-8.22.0', 'pg-8.23.0', 'pg-8.23.1'].flatMap((name) => [
+    [name, () => load(name)],
+    [`${name} in a bundle`, () => bundled(name)],
+  ]),
+);
+
+/** The hashes that a pg has, by class and method. */
+function hashesOf({ Client }: Pg): Record<string, string | undefined> {
+  const { Query } = Client as unknown as { Query: QueryClass };
+  const query = new Query({ text: '' });
+  const owners = { client: new Client(), query, result: Reflect.get(query, '_result') };
+  return Object.fromEntries(
+    Object.entries(knownSourceHashes).flatMap(([owner, methods]) =>
+      Object.keys(methods).map((name) => [
+        `${owner}.${name}`,
+        sourceHash(Reflect.get(owners[owner as keyof typeof owners], name)),
+      ]),
+    ),
+  );
+}
+
+const listed: Record<string, readonly string[]> = Object.fromEntries(
+  Object.entries(knownSourceHashes).flatMap(([owner, methods]) =>
+    Object.entries(methods).map(([name, hashes]) => [`${owner}.${name}`, hashes]),
+  ),
+);
+
+describe('the versions of pg that are listed', () => {
+  it.each(Object.entries(versions))('%s is known', (_name, version) => {
+    const loaded = version();
+
+    expect(isKnownUnchangedPg(new loaded.Client())).toBe(true);
+  });
+
+  it('have every hash in the list', () => {
+    const found = Object.values(versions).map((version) => hashesOf(version()));
+    const used = Object.keys(listed).map((method) => [
+      method,
+      new Set(found.map((hashes) => hashes[method])),
+    ]);
+
+    expect(Object.fromEntries(used)).toEqual(
+      Object.fromEntries(Object.entries(listed).map(([method, own]) => [method, new Set(own)])),
+    );
+  });
+});
+
 describe('the pg that is installed', () => {
   it('is one whose source we have read: if not, see known-pg-code.ts', () => {
-    const { Query } = pg as unknown as { Query: new (config: object) => object };
-    const owners = {
-      client: pg.Client.prototype,
-      query: Query.prototype,
-      result: Object.getPrototypeOf(Reflect.get(new Query({ text: '' }), '_result')),
-    };
-    const unknownMethods = Object.entries(knownSourceHashes).flatMap(([owner, methods]) =>
-      Object.entries(methods).flatMap(([name, hashes]) => {
-        const hash = sourceHash(Reflect.get(owners[owner as keyof typeof owners], name)) ?? '';
-        return (hashes as readonly string[]).includes(hash) ? [] : [`${owner}.${name}: ${hash}`];
-      }),
+    const unknown = Object.entries(hashesOf(pg)).filter(
+      ([method, hash]) => !listed[method]?.includes(hash ?? ''),
     );
 
-    expect(unknownMethods).toEqual([]);
+    expect(unknown).toEqual([]);
   });
 
   it('has no method on Query and Result that the list lacks', () => {
-    const { Query } = pg as unknown as { Query: new (config: object) => object };
+    const { Query } = pg as unknown as { Query: QueryClass };
     const result: object = Reflect.get(new Query({ text: '' }), '_result');
 
     expect(Object.getOwnPropertyNames(Query.prototype).sort()).toEqual(
@@ -117,6 +179,65 @@ it('the query of a class that passes calls on to a client of pg is not that of p
   }
 
   expect(isKnownUnchangedPg(new Masking() as unknown as pg.Client)).toBe(false);
+});
+
+it.each([
+  ['has no prototype', Object.create(null)],
+  ['has no constructor', new Proxy({ query() {} }, { get: () => undefined })],
+])('a stand-in that %s is not pg, and asking it throws nothing', (_what, standIn) => {
+  expect(isKnownUnchangedPg(standIn)).toBe(false);
+});
+
+describe('emit(), to which pg gives each row', () => {
+  const { Query } = pg as unknown as { Query: { prototype: EventEmitter } };
+  const ofNode = EventEmitter.prototype.emit;
+  const masking = function (this: EventEmitter, name: string, ...args: unknown[]) {
+    return ofNode.call(this, name, ...args);
+  };
+
+  afterEach(() => {
+    Reflect.deleteProperty(Query.prototype, 'emit');
+    EventEmitter.prototype.emit = ofNode;
+  });
+
+  it.each([
+    ['pg.Query', Query.prototype],
+    ['every EventEmitter', EventEmitter.prototype],
+  ])('is noticed when somebody replaced it on %s', (_owner, prototype) => {
+    prototype.emit = masking;
+    const known = isKnownUnchangedPg(new pg.Client());
+    prototype.emit = ofNode;
+
+    expect(known).toBe(false);
+  });
+});
+
+describe('something in the place of a class inside pg', () => {
+  const inPlaceOf = (file: string, wrap: (own: QueryClass) => unknown) =>
+    clientClassFromSource((source) => source, { [file]: wrap });
+  const wrappers: Record<string, (own: QueryClass) => unknown> = {
+    'a function that shares its prototype': (own) => {
+      function made(...args: [object]) {
+        return Object.assign(new own(...args), { addRow() {}, handleDataRow() {} });
+      }
+      return Object.assign(made, { prototype: own.prototype });
+    },
+    'a Proxy': (own) =>
+      new Proxy(own, {
+        construct: (target, args) =>
+          Object.assign(Reflect.construct(target, args), { addRow() {}, handleDataRow() {} }),
+      }),
+  };
+
+  it.each(
+    ['./query', './result'].flatMap((file) =>
+      Object.entries(wrappers).map(([what, wrap]) => [what, file, wrap] as const),
+    ),
+  )('%s in the place of %s is noticed', (_what, file, wrap) => {
+    const Changed = inPlaceOf(file, wrap);
+
+    expect(isKnownUnchangedPg(new Changed())).toBe(false);
+  });
 });
 
 describe('a method inside pg that somebody replaced', () => {

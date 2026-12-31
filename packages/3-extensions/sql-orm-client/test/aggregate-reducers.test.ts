@@ -162,13 +162,12 @@ describe.each(['constructed', 'derived'] as const)('the reducers of a %s collect
   });
 
   it('are those of its own client', () => {
-    const other = contextWith('median');
-    const here = collectionsOf(Collection, context)[which];
-    const there = collectionsOf(Collection, other)[which];
+    const here = members(collectionsOf(Collection, context)[which]);
+    const there = members(collectionsOf(Collection, contextWith('median'))[which]);
 
-    expect(['tally', 'median'].map((name) => [name in here, name in there])).toEqual([
-      [true, false],
-      [false, true],
+    expect([here['tally']?.(), there['median']?.()]).toMatchObject([
+      { fn: 'tally' },
+      { fn: 'median' },
     ]);
   });
 });
@@ -248,16 +247,83 @@ describe.each(Object.entries(places))('a mock of a reducer %s', (place, collecti
   });
 });
 
-it('a mock on the prototype of a collection reaches every client with the same aggregates, as on release 8.0', () => {
-  const ofClient = (own: Context) =>
-    new Collection({ runtime: createMockRuntime(), context: own }, 'Post', {
-      namespaceId: 'public',
-    });
-  const first = ofClient(contextWith('tally', 'headcount'));
-  const spy = vi
-    .spyOn(Object.getPrototypeOf(first) as Collection<TestContract, 'Post'>, 'all')
-    .mockReturnValue('mocked' as never);
+describe('a change to the class of a collection', () => {
+  const ofClient = (Class: typeof Collection, own: Context, includeRefinementMode = false) =>
+    members(
+      new Class({ runtime: createMockRuntime(), context: own }, 'Post', {
+        namespaceId: 'public',
+        includeRefinementMode,
+      }),
+    );
+  /** A class of its own for each test, because each one changes it. */
+  const freshClass = () =>
+    class extends Collection<TestContract, 'Post'> {} as unknown as typeof Collection;
+  const sameNames = () => contextWith('headcount', 'tally');
 
-  expect(ofClient(contextWith('headcount', 'tally')).all()).toBe('mocked');
-  spy.mockRestore();
+  afterEach(() => {
+    vi.restoreAllMocks();
+    mock.restoreAll();
+  });
+
+  it('through one collection reaches those of every client', () => {
+    const Class = freshClass();
+    const prototype = Object.getPrototypeOf(ofClient(Class, context)) as Members;
+    vi.spyOn(prototype, 'all').mockReturnValue('mocked');
+
+    expect(ofClient(Class, sameNames())['all']?.()).toBe('mocked');
+  });
+
+  it.each(['all', 'tally'])('mocks %s again after node:test took a mock back', (name) => {
+    const Class = freshClass();
+    const posts = ofClient(Class, context);
+    mock.method(Object.getPrototypeOf(posts) as Members, name, () => 'first');
+    expect(posts[name]?.()).toBe('first');
+    mock.restoreAll();
+
+    mock.method(members(Class.prototype), name, () => 'second');
+
+    expect([posts, ofClient(Class, sameNames())].map((own) => own[name]?.())).toEqual([
+      'second',
+      'second',
+    ]);
+  });
+
+  it('leaves the reducers of an include callback whole when node:test took a mock back', () => {
+    const Class = freshClass();
+    ofClient(Class, context);
+    mock.method(members(Class.prototype), 'tally', () => 'mocked');
+    mock.restoreAll();
+    const { tally } = ofClient(Class, context, true);
+
+    expect(tally?.()).toMatchObject({ fn: 'tally' });
+  });
+
+  it.each([
+    ['on db.orm', false],
+    ['in an include callback', true],
+  ])('adds a method with the name of a reducer at any time, %s', (_place, inCallback) => {
+    const Class = freshClass();
+    ofClient(Class, context, inCallback);
+    members(Class.prototype)['tally'] = () => 'added late';
+
+    expect(
+      [context, sameNames()].map((own) => ofClient(Class, own, inCallback)['tally']?.()),
+    ).toEqual(['added late', 'added late']);
+  });
+});
+
+it('a reducer keeps its name when the base class has a method of that name', () => {
+  const base = Object.getPrototypeOf(Posts.prototype) as Members;
+  base['later'] = () => 'a method that a later release added';
+  try {
+    const own = contextWith('later');
+    const reads = [own, context].map((of) => members(collectionsOf(Collection, of).derived));
+
+    expect(reads.map((posts) => posts['later']?.())).toEqual([
+      expect.objectContaining({ fn: 'later' }),
+      'a method that a later release added',
+    ]);
+  } finally {
+    delete base['later'];
+  }
 });

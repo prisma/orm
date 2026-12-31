@@ -12,8 +12,21 @@ function hasDerivedMethod(codec: SyncCodecImpl, direction: Direction): boolean {
   return method === SyncCodecImpl.prototype[direction] || prototypeByDerivedMethod.has(method);
 }
 
+/** The direct method that a derived one runs for `codec`: that of the class, or what somebody put in its place on this one codec, such as a spy. */
+function directMethod<K extends `${Direction}Sync`>(
+  prototype: SyncCodecImpl,
+  codec: unknown,
+  name: K,
+): SyncCodecImpl[K] {
+  const replacesIt =
+    codec instanceof SyncCodecImpl &&
+    Object.hasOwn(codec, name) &&
+    Object.getPrototypeOf(codec)[name] === prototype[name];
+  return replacesIt ? codec[name] : prototype[name];
+}
+
 /**
- * Gives a class that has a `fromWireSync` or `toWireSync` of its own the asynchronous method that runs it. The method knows its class and doesn't look at `this` to find it. So it converts the same when it is taken off its codec, as in `const { fromWire } = codec`, or borrowed for another one, as in `codec.fromWire.call(other, …)`. A method that a class wrote itself stays.
+ * Gives a class that has a `fromWireSync` or `toWireSync` of its own the asynchronous method that runs it. The method knows its class and doesn't need `this` to find it. So it converts the same when it is taken off its codec, as in `const { fromWire } = codec`, or borrowed for another one, as in `codec.fromWire.call(other, …)`. A method that a class wrote itself stays.
  */
 function deriveMethods(prototype: SyncCodecImpl): void {
   const define = (direction: Direction, derived: (...args: never[]) => Promise<unknown>) => {
@@ -30,13 +43,13 @@ function deriveMethods(prototype: SyncCodecImpl): void {
   define(
     'fromWire',
     async function fromWire(this: SyncCodecImpl, wire: unknown, ctx: SqlCodecCallContext) {
-      return prototype.fromWireSync.call(this, wire, ctx);
+      return directMethod(prototype, this, 'fromWireSync').call(this, wire, ctx);
     },
   );
   define(
     'toWire',
     async function toWire(this: SyncCodecImpl, input: unknown, ctx: SqlCodecCallContext) {
-      return prototype.toWireSync.call(this, input, ctx);
+      return directMethod(prototype, this, 'toWireSync').call(this, input, ctx);
     },
   );
 }

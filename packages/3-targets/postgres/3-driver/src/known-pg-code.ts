@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import type { ClientBase } from 'pg';
 
 /** Stands in the list for a method that a known version doesn't have. */
 const absent = 'absent';
 
 /**
- * A hash of the source of each method of pg that handles a statement and its result: those of `Client` that send a statement and get its answer, and every method of `Query` and `Result`. `constructor` stands for the source of the whole class. We have read these sources, and none of them gives a result or a row to other code before the driver gets it.
+ * A hash of the source of each method of pg that handles a statement and its result: those of `Client` that send a statement and get its answer, and every method of `Query` and `Result`. `constructor` stands for the source of the whole class. We have read these sources. They give a result or a row to no other code before the driver gets it, except to `emit`, which is checked, too.
  *
  * They are those of pg 8.22.0 to 8.23.1. When the test of this file fails after an update of pg, read what changed in the method. If the rows still go only to whoever called `query()`, add the hash that the test prints. Until then the driver still works correctly with that version, only slower.
  */
@@ -128,23 +129,34 @@ function allMethodsKnown(owner: object, methodChecks: readonly MethodCheck[]): b
   return true;
 }
 
-const resultPrototypes = new WeakMap<object, object>();
+type QueryClass = new (config: { text: string }) => object;
 
-/** The prototype of the results that pg makes. pg doesn't export the class, so this takes it from the result inside a new `Query`, which is never sent. */
-function resultPrototypeOf(Query: new (config: { text: string }) => object): object | undefined {
-  let prototype = resultPrototypes.get(Query);
-  if (prototype === undefined) {
-    const result: unknown = Reflect.get(new Query({ text: '' }), '_result');
-    if (typeof result !== 'object' || result === null) return undefined;
-    prototype = Object.getPrototypeOf(result);
-    if (prototype === undefined) return undefined;
-    resultPrototypes.set(Query, prototype);
-  }
-  return prototype;
+/** Whether this is a class and not something in its place, such as a function or a `Proxy` that shares its prototype. */
+function isQueryClass(value: unknown): value is QueryClass {
+  return typeof value === 'function' && value.prototype?.constructor === value;
 }
 
-function isQueryClass(value: unknown): value is new (config: { text: string }) => object {
-  return typeof value === 'function' && typeof value.prototype === 'object';
+/** pg gives each row to `emit('row', …)`, which its `Query` inherits from Node. */
+const emitOfNode = EventEmitter.prototype.emit;
+
+interface Sample {
+  readonly query: object;
+  readonly result: object;
+}
+
+const samples = new WeakMap<QueryClass, Sample>();
+
+/** A query that is never sent, and its empty result. pg doesn't export the class of its results, and something in the place of that class may give each result methods of its own. */
+function sampleOf(Query: QueryClass): Sample | undefined {
+  let sample = samples.get(Query);
+  if (sample === undefined) {
+    const query = new Query({ text: '' });
+    const result: unknown = Reflect.get(query, '_result');
+    if (typeof result !== 'object' || result === null) return undefined;
+    sample = { query, result };
+    samples.set(Query, sample);
+  }
+  return sample;
 }
 
 /**
@@ -152,13 +164,20 @@ function isQueryClass(value: unknown): value is new (config: { text: string }) =
  *
  * It isn't certain when code wraps `query`, wherever it does so, when a tool rewrote pg while it was loaded, as New Relic and Sentry do, when an application patched pg, or when this version of pg or the minified form of it isn't known. Such code may read rows by column name, change them, for example to mask a value, or keep the result. The caller must then ask for rows as objects and leave them in the result.
  *
+ * It doesn't see code that goes past the methods of pg: a listener on `client.connection`, code that replaces a member that pg marks as its own with `_` and that isn't listed above, and code that replaced `emit` for all of Node before this module was loaded.
+ *
  * Ask at the moment the statement is sent, because a method can be replaced at any time.
  */
 export function isKnownUnchangedPg(client: ClientBase): boolean {
+  if (typeof client.constructor !== 'function') return false;
   const Query: unknown = Reflect.get(client.constructor, 'Query');
   if (!isQueryClass(Query) || Reflect.get(client, '_Promise') !== Promise) return false;
   if (!allMethodsKnown(client, checks.client)) return false;
-  if (!allMethodsKnown(Query.prototype, checks.query)) return false;
-  const resultPrototype = resultPrototypeOf(Query);
-  return resultPrototype !== undefined && allMethodsKnown(resultPrototype, checks.result);
+  const sample = sampleOf(Query);
+  return (
+    sample !== undefined &&
+    Reflect.get(sample.query, 'emit') === emitOfNode &&
+    allMethodsKnown(sample.query, checks.query) &&
+    allMethodsKnown(sample.result, checks.result)
+  );
 }
