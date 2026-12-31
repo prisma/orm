@@ -194,7 +194,7 @@ So a pull request check without access to production has no preview.[^POS-66222]
 
 **The dry run doesn't check whether the server has the capabilities that the contract requires.**[^POS-79473] The run does, and refuses with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`. This check is part of each target's runner, and to make it without a run would take a new interface on every target.
 
-**On MongoDB, the dry run doesn't check whether the user of the database has the permission `collStats`,**[^POS-79473] because it has to work for a role that may read only Prisma's own tables.[^POS-35483] The run does, and refuses with `CONTRACT.INDEX_STATE_READ_FAILED`.
+**On MongoDB, the dry run doesn't check whether the user of the database has the permission `collStats`,**[^POS-79473] because it has to work for a role that may read only Prisma's own tables.[^POS-35483] The run does, and refuses with `CONTRACT.INDEX_STATE_READ_FAILED`. The output of the dry run says that missing permissions can still stop the run.
 
 **On a database of a release candidate, the dry run refuses although the run would succeed.**[^POS-79473] Release candidates kept Prisma's own tables in another place. The run moves them before it plans. The dry run may write nothing, so it refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, until the first command that changes the database has moved them.
 

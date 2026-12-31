@@ -447,6 +447,37 @@ describe('migrate --dry-run', () => {
       });
     });
 
+    const LIMITS = {
+      kind: 'summary',
+      status: 'info',
+      text: "From the database, a dry run reads only Prisma's own records. The run can still stop, for example because of the database's version, missing permissions or the data.",
+    };
+
+    it('says after the list what it cannot know', async () => {
+      const cwd = await buildProject();
+
+      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run'], {
+        cwd,
+        isTty: { stdout: true },
+      });
+
+      expect(run.presented?.presentation.human.at(-1)).toEqual(LIMITS);
+    });
+
+    it('says nothing of it when no migration would run', async () => {
+      const cwd = await buildProject();
+      mocks.readAllSignatures.mockResolvedValue(
+        new Map([['app', { storageHash: C2, invariants: [], meta: {} }]]),
+      );
+
+      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run'], {
+        cwd,
+        isTty: { stdout: true },
+      });
+
+      expect(run.presented?.presentation.human).not.toContainEqual(LIMITS);
+    });
+
     it('prints one data line per migration that will run: space, name, from and to', async () => {
       const cwd = await buildProject();
 
