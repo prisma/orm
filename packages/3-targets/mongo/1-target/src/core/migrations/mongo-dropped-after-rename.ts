@@ -309,7 +309,7 @@ export async function dropOfRenamedCollection(
     dropping === renaming
       ? sameMigrationSteps(renames, ofApplication, condition, inTheWay)
       : [followStep(condition)];
-  const mayHold = `Nothing was dropped: migration ${JSON.stringify(dropping)} would drop collection ${name}, which may hold the documents of collection ${from}`;
+  const mayHold = `Nothing was dropped in this contract space: migration ${JSON.stringify(dropping)} would drop collection ${name}, which may hold the documents of collection ${from}`;
   const stop: Stop =
     made !== undefined
       ? {
@@ -341,7 +341,7 @@ export async function dropOfRenamedCollection(
             ],
           }
         : {
-            summary: `Nothing was dropped: collections ${from} and ${name} are both missing, and their documents may be gone`,
+            summary: `Nothing was dropped in this contract space: collections ${from} and ${name} are both missing, and their documents may be gone`,
             safeToRun: 'no db migrate has stopped on this database',
             why: `${sourceMissing(from)} An earlier db migrate may have renamed it, and a later one may have dropped it under the name ${name}, as can happen after a stop of Prisma 8.0.1. db sign compares only the schema, so it can record data changes that never ran.`,
             steps: [
@@ -441,6 +441,7 @@ function madeByWriteStop(stop: {
   const { stillToRename, name, from, made, counts, undo } = stop;
   /** Neither the collections nor the renames show what `made` was copied from. */
   const bringUpToDate = `${stopWrites(`${name} and the collection that ${made} was copied from`, 'the run has finished')}. Then compare ${made} with the collection it was copied from, which is often ${name}, and bring into ${made} what changed there after the copy, deletions included, because pending migrations can change those documents, too. If you don't know which collection that is, or a difference is unclear, stop here`;
+  const copyIsKept = `Only if ${made} was filled on purpose, no pending migration reads or changes ${name} before the drop, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database`;
   const counted = counts.dropped !== undefined && counts.made !== undefined;
   const numbers =
     counts.dropped === undefined || counts.made === undefined
@@ -479,8 +480,12 @@ function madeByWriteStop(stop: {
         label: `Only if ${made} was filled on purpose, and a pending migration reads or changes ${name} before the drop, don't rename ${name}, and follow "A MongoDB collection whose documents a drop would delete"`,
         url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PRECHECK_FAILED',
       },
+      choice(`${copyIsKept}: ${bringUpToDate}`),
       choice(
-        `Only if ${made} was filled on purpose, no pending migration reads or changes ${name} before the drop, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database: ${bringUpToDate}. Then rename ${name} to an unused name, and run the command again, which then drops nothing. Don't run db update while somebody still needs the one set aside, because it drops that one`,
+        `${copyIsKept}, and only once the writes are stopped and ${made} is up to date: rename ${name} to an unused name. Don't run db update while somebody still needs the renamed collection, because it drops that one`,
+      ),
+      choice(
+        `${copyIsKept}, and only once ${name} has an unused name and the writes are still stopped: run the command again, which then drops nothing`,
       ),
       ...undo,
     ],
@@ -502,10 +507,8 @@ function sameMigrationSteps(
         `db.getCollection(${JSON.stringify(rename.to)}).renameCollection(${JSON.stringify(rename.from)})`,
     )
     .join(', then ');
-  const aside =
-    madeByWrite === undefined
-      ? ''
-      : `rename ${madeByWrite} to an unused name, and copy the documents of it that you need back at the end; then `;
+  const mayUndo = `Only if ${condition}, no db migrate of Prisma 8.0.1 has stopped on this database, and no data transform of this migration still needs a check or a filter`;
+  const undone = renames.length === 1 ? 'the rename is undone' : 'the renames are undone';
   const moved = [
     ...new Set([
       ...renames.flatMap((rename) => [rename.to, rename.from]),
@@ -533,8 +536,26 @@ function sameMigrationSteps(
             `${repeats}. ${EXTENSION_MIGRATION_TEXT}: stop here until you have a version that adds these`,
           ),
         ]),
+    choice(`${mayUndo}: ${stopWrites(joinedList(moved), 'the run has finished')}`),
+    ...(madeByWrite === undefined
+      ? []
+      : [
+          choice(
+            `${mayUndo}, and only once the writes are stopped: rename ${madeByWrite} to an unused name. Don't run db update while somebody still needs the renamed collection, because it drops that one`,
+          ),
+        ]),
     choice(
-      `Only if ${condition}, no db migrate of Prisma 8.0.1 has stopped on this database, and no data transform of this migration still needs a check or a filter: ${stopWrites(joinedList(moved), 'the run has finished')}. Then ${aside}undo the ${renames.length === 1 ? 'rename' : 'renames'} in mongosh with ${back}, and run the command again`,
+      `${mayUndo}, and only once the writes are stopped${madeByWrite === undefined ? '' : ` and ${madeByWrite} has an unused name`}: undo the ${renames.length === 1 ? 'rename' : 'renames'} in mongosh with ${back}`,
     ),
+    choice(
+      `${mayUndo}, and only once ${undone} and the writes are still stopped: run the command again`,
+    ),
+    ...(madeByWrite === undefined
+      ? []
+      : [
+          choice(
+            `${mayUndo}, and only once that run has finished: copy the documents that you need back from the collection that was ${madeByWrite}, before the application writes again`,
+          ),
+        ]),
   ];
 }

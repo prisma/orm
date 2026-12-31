@@ -63,7 +63,9 @@ const REFUSED: readonly Refused[] = [
     operation: renameCollection('events', 'occasions'),
     collections: ['events', 'occasions'],
     steps: [
-      /^first stop the application's writes to events and occasions, and keep them stopped until the run has finished and the two are compared\. Then look at occasions\. If it holds the documents that were in events, .*If it does not, rename occasions to an unused name\. Then run the command again\. Don't run db update before /,
+      /^first stop the application's writes to events and occasions, and keep them stopped until the run has finished and the two are compared\. Then look at occasions\. If it holds the documents that were in events, copy what you need of events into it$/,
+      /^only once the application's writes to events and occasions are stopped: if occasions holds .* rename events to an unused name\. If occasions does not hold them, rename occasions to an unused name\. Don't run db update before /,
+      /^only once events or occasions has an unused name and the writes are still stopped: run the command again$/,
       /^if an earlier op .*occasions holds no documents, and no database has finished the migration, change its migration\.ts: put renameCollection.* before every other operation$/,
       /^after you moved the rename in migration\.ts, run the file/,
       /^once the file with the moved rename has run, drop occasions only if it holds no documents, and run the command again$/,
@@ -71,7 +73,7 @@ const REFUSED: readonly Refused[] = [
       /^after you gave the collection another temporary name, run contract emit, with the --config of this command if it had one$/,
       /^once the contract with the other temporary name is emitted, and if no database has finished this migration or a later one, plan a new migration in its place, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out, above all if that one has renamed documents into a collection that the new migration would drop$/,
     ],
-    ofExtension: 1,
+    ofExtension: 3,
   },
   {
     check: 'a collection with other options',
@@ -361,7 +363,7 @@ describe('MongoMigrationRunner, on a database with a signature and one pending m
       'a drop of a collection that may hold renamed documents',
       [dropCollection('notes'), rename],
       ['notes'],
-      /^Nothing was dropped: /,
+      /^Nothing was dropped in this contract space: /,
     ],
     [
       'a drop when both collections are missing',

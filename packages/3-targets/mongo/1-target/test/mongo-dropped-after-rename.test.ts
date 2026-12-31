@@ -260,6 +260,8 @@ describe('dropOfRenamedCollection', () => {
         'user-choice',
         'open-url',
         'user-choice',
+        'user-choice',
+        'user-choice',
         'open-url',
         'user-choice',
       ],
@@ -330,9 +332,15 @@ describe('dropOfRenamedCollection', () => {
         /^Only if b was filled on purpose, and a pending migration reads or changes a before the drop, don't rename a, /,
       );
       expect(steps[3]).toMatch(
-        /^Only if b was filled on purpose, no pending migration reads .*: stop the application's writes to a and .*, and keep them stopped until the run has finished\. Then compare b .*\. Then rename a to an unused name, and run the command again, which then drops nothing\. Don't run db update while /,
+        /^Only if b was filled on purpose, no pending migration reads .*: stop the application's writes to a and .*, and keep them stopped until the run has finished\. Then compare b .* is unclear, stop here$/,
       );
       expect(steps[4]).toMatch(
+        /^Only if b was filled on purpose, no pending migration reads .*, and only once the writes are stopped and b is up to date: rename a to an unused name\. Don't run db update while /,
+      );
+      expect(steps[5]).toMatch(
+        /^Only if b was filled on purpose, no pending migration reads .*, and only once a has an unused name and the writes are still stopped: run the command again, which then drops nothing$/,
+      );
+      expect(steps[6]).toMatch(
         /^If an earlier run renamed the real b.* follow "mongo-recorded-migrations"/,
       );
     });
@@ -373,9 +381,15 @@ describe('dropOfRenamedCollection', () => {
     it('says to move the new collection aside before the rename back in one migration', async () => {
       const stop = await stopOn([[DROP, RENAME]], { a: MANAGED, b: BARE });
 
-      expect(stepsOf(stop).at(-1)).toMatch(
-        /^Only if an earlier run renamed the real b, no db migrate of Prisma 8\.0\.1 .* still needs a check or a filter: stop the application's writes to a and b, and keep them stopped until the run has finished\. Then rename b to an unused name, .*; then undo the rename in mongosh with db\.getCollection\("a"\)\.renameCollection\("b"\)/,
-      );
+      const may =
+        'Only if an earlier run renamed the real b, no db migrate of Prisma 8.0.1 has stopped on this database, and no data transform of this migration still needs a check or a filter';
+      expect(stepsOf(stop).slice(-5)).toEqual([
+        `${may}: stop the application's writes to a and b, and keep them stopped until the run has finished`,
+        `${may}, and only once the writes are stopped: rename b to an unused name. Don't run db update while somebody still needs the renamed collection, because it drops that one`,
+        `${may}, and only once the writes are stopped and b has an unused name: undo the rename in mongosh with db.getCollection("a").renameCollection("b")`,
+        `${may}, and only once the rename is undone and the writes are still stopped: run the command again`,
+        `${may}, and only once that run has finished: copy the documents that you need back from the collection that was b, before the application writes again`,
+      ]);
     });
   });
 
@@ -419,7 +433,7 @@ describe('dropOfRenamedCollection', () => {
         `Then compare ${made} with the collection it was copied from, which is often a, and bring into ${made} what changed there after the copy, `,
       );
       expect(step).toContain(
-        "If you don't know which collection that is, or a difference is unclear, stop here. Then rename a to an unused name, ",
+        "If you don't know which collection that is, or a difference is unclear, stop here",
       );
     },
   );
@@ -521,10 +535,8 @@ describe('dropOfRenamedCollection', () => {
 
         expect(again.length).toBeGreaterThan(0);
         expect(stop?.why?.includes('could not read the name of this one')).toBe(!known);
-        for (const step of stepsOf(stop).filter((text) =>
-          /renameCollection|: rename|[Tt]hen rename/.test(text),
-        )) {
-          expect(step).toContain("stop the application's writes to");
+        for (const step of stepsOf(stop).filter((text) => /renameCollection|: rename/.test(text))) {
+          expect(step).toContain('only once the writes are stopped');
         }
         for (const step of again.filter((text) => !text.startsWith('After you added the checks'))) {
           expect(step).toMatch(CONDITION);

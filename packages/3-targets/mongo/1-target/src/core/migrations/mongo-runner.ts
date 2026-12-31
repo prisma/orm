@@ -741,7 +741,12 @@ function renameTargetExistsRefusal(
     ASIDE_TEXT,
   ].join(' ');
   const stopped = stopWrites(`${from} and ${to}`, 'the run has finished and the two are compared');
-  const look = `${transformsRan ? `Only once no data transform that ran before the rename reads ${from} without a check that ${STILL_DONE}: ${stopped}` : `First ${stopped}`}. Then look at ${to}. If it holds the documents that were in ${from}`;
+  const safeToRename = transformsRan
+    ? `no data transform that ran before the rename reads ${from} without a check that ${STILL_DONE}`
+    : undefined;
+  /** The start of a step, with `more` that has to be true. */
+  const onlyOnce = (more: string) =>
+    `Only once ${safeToRename === undefined ? '' : `${safeToRename}, and `}${more}`;
   const temporary = `If ${to} is a temporary name that a refused rename suggested`;
   const emitted = emitContract('After you gave the collection another temporary name');
   const steps: readonly NextAction[] =
@@ -765,7 +770,13 @@ function renameTargetExistsRefusal(
       : [
           ...(transformsRan ? checkBeforeRenameSteps(from, kind) : []),
           choice(
-            `${look}, copy what you need of ${from} into ${to}, and rename ${from} to an unused name. If it does not, rename ${to} to an unused name. Then run the command again. Don't run db update before you have what you need of the renamed collection, because it drops a collection that no contract has`,
+            `${safeToRename === undefined ? 'First' : `Only once ${safeToRename}:`} ${stopped}. Then look at ${to}. If it holds the documents that were in ${from}, copy what you need of ${from} into it`,
+          ),
+          choice(
+            `${onlyOnce(`the application's writes to ${from} and ${to} are stopped`)}: if ${to} holds the documents that were in ${from}, and what you need of ${from} is copied into it, rename ${from} to an unused name. If ${to} does not hold them, rename ${to} to an unused name. Don't run db update before you have what you need of the renamed collection, because it drops a collection that no contract has`,
+          ),
+          choice(
+            `${onlyOnce(`${from} or ${to} has an unused name and the writes are still stopped`)}: run the command again`,
           ),
           ...(kind === 'appMigration'
             ? [

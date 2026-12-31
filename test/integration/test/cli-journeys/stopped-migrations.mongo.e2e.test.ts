@@ -228,7 +228,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
 
     expect(json).toMatchObject({
       code: 'MIGRATION.PRECHECK_FAILED',
-      summary: `Nothing was dropped: migration "${drop}" would drop collection old, which may hold the documents of collection new`,
+      summary: `Nothing was dropped in this contract space: migration "${drop}" would drop collection old, which may hold the documents of collection new`,
       why: expect.stringMatching(
         /Then old holds the only copy of the documents that were in new\. db sign compares .*db update can drop old\./,
       ),

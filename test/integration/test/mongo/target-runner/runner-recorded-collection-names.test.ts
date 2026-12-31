@@ -199,7 +199,7 @@ describe('two pending migrations, the first dropping a collection and the second
       expect({ code, message, meta }).toMatchObject({
         code: 'MIGRATION.PRECHECK_FAILED',
         message:
-          'Nothing was dropped: migration "001_drop" would drop collection notes, which may hold the documents of collection memos',
+          'Nothing was dropped in this contract space: migration "001_drop" would drop collection notes, which may hold the documents of collection memos',
         meta: {
           databaseUnchanged: true,
           droppedCollection: 'notes',
@@ -274,7 +274,7 @@ describe('two pending migrations, the first dropping a collection and the second
 
         const { message, why } = (await run(operations)).assertNotOk();
 
-        expect(message).toMatch(/^Nothing was dropped: /);
+        expect(message).toMatch(/^Nothing was dropped in this contract space: /);
         expect(why).toMatch(/^notes holds 2 documents, and memos holds 1 document\. /);
         expect(why).toContain('MongoDB made memos again for a write');
         expect(await database()).toEqual(before);
@@ -320,7 +320,7 @@ describe('two pending migrations, the first dropping a collection and the second
 
       const { message } = (await run(chain)).assertNotOk();
 
-      expect(message).toMatch(/^Nothing was dropped: /);
+      expect(message).toMatch(/^Nothing was dropped in this contract space: /);
       expect(await database()).toEqual(before);
     });
 
@@ -331,7 +331,7 @@ describe('two pending migrations, the first dropping a collection and the second
       const { message, nextActions } = (await run(second)).assertNotOk();
 
       expect(message).toBe(
-        'Nothing was dropped: collections memos and notes are both missing, and their documents may be gone',
+        'Nothing was dropped in this contract space: collections memos and notes are both missing, and their documents may be gone',
       );
       expect(nextActions?.[0]?.label).toMatch(/^Look for memos in a backup/);
     });
@@ -361,8 +361,10 @@ describe('two pending migrations, the first dropping a collection and the second
 
     const { message, nextActions } = (await run(second, true)).assertNotOk();
 
-    expect(message).toMatch(/^Nothing was dropped: migration "001_both"/);
-    expect(nextActions?.at(-1)?.label).toContain('rename memos to an unused name');
+    expect(message).toMatch(/^Nothing was dropped in this contract space: migration "001_both"/);
+    expect(nextActions?.map(({ label }) => label).join('\n')).toContain(
+      'the writes are stopped: rename memos to an unused name',
+    );
     expect(await database()).toEqual(before);
 
     await db().collection('memos').rename('set_aside');
@@ -413,7 +415,7 @@ describe('two pending migrations, the first dropping a collection and the second
 
         const { message, why } = (await run(takeCopy)).assertNotOk();
 
-        expect(message).toMatch(/^Nothing was dropped: /);
+        expect(message).toMatch(/^Nothing was dropped in this contract space: /);
         expect(why).toContain('notes holds 1 document, and notes_new holds 1 document.');
         expect((await database()).notes).toEqual(['old note']);
 
