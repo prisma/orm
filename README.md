@@ -1,8 +1,8 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 12:35 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 12:38 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
-**[Needs you](#what-needs-you):** 0 pull requests to approve, and 2 other things.
+**[Needs you](#what-needs-you):** 0 pull requests to approve, and 3 other things.
 
 ## How far from GA
 
@@ -82,6 +82,7 @@ Nothing to approve.
 
 | What | When |
 | --- | --- |
+| **Should `db init` warn about a contract that has changed until Prisma 9, or refuse it now?** It is for the first contract only, and ignores on every database that another one is signed. Refusing breaks what the 8.0.1 docs say, so on PostgreSQL the compatibility policy allows only the warning. I would warn | Now: [#31695](https://github.com/prisma/orm/pull/31695) and [#31700](https://github.com/prisma/orm/pull/31700) wait |
 | **Nested transactions on MongoDB.** [#31627](https://github.com/prisma/orm/pull/31627) said that there are none, and you rejected that. The session vader-75 discusses it with you in its own chat (workspace `mongo-transactions`) | Soon: [#31627](https://github.com/prisma/orm/pull/31627) and [#31643](https://github.com/prisma/orm/pull/31643) wait |
 | **A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it | Soon: it holds up each review |
 
@@ -100,7 +101,7 @@ Nothing to approve.
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says correctly what it takes away, also the tables of an extension that the project has removed | Built and approved by its engineer. Follows [#31700](https://github.com/prisma/orm/pull/31700) |
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Is being rebuilt on `main`, about half its size: the list of stored fields in the contract |
 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Corrected by taking code out. The new reader looks at the last version, then Steward and you |
-| [#31641](https://github.com/prisma/orm/pull/31641) | Safer advice when a migration's copy loses its connection | Is reduced to one thing: the query that shows whether an interrupted copy still runs has to find it |
+| [#31641](https://github.com/prisma/orm/pull/31641) | Safer advice when a migration's copy loses its connection | Rebuilt, a third of its size, and through its own reviews. Somebody new reads the whole now, and a local review runs beside it |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | On hold with [#31695](https://github.com/prisma/orm/pull/31695), until you have decided what `db init` is for |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Is reduced to the read itself. The script and the long repair instructions leave it |
 
