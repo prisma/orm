@@ -126,7 +126,6 @@ import {
 } from './mongo-copy-reports';
 import { deserializeMongoOps } from './mongo-ops-serializer';
 import {
-  emptiesSourceOfMove,
   movesPendingRemoval,
   pendingRemovals,
   type UnionCopy,
@@ -247,7 +246,7 @@ export type MongoMigrationRunnerResult = Result<
   MongoMigrationRunnerFailure
 >;
 
-/** The same failure, with the summary of `report` and where the steps are in front of its message, and the why of `report` in front of its why. */
+/** The same failure, with the summary of `report` and where the steps are in front of its message, and the why of `report` after its why: another operation's advice may end with a new run, so what speaks against one comes last. */
 function withReport(
   failure: MongoMigrationRunnerFailure,
   { summary, why, meta }: CopyReport,
@@ -256,7 +255,7 @@ function withReport(
     failure.code,
     `${summary}. ${STEPS_REFERENCE}: ${failure.message}`,
     {
-      why: failure.why === undefined ? why : `${why} ${failure.why}`,
+      why: withSentence(failure.why, why),
       meta: { ...meta, ...failure.meta },
       ...ifDefined('cause', failure.cause),
     },
@@ -2211,9 +2210,7 @@ function rewriteFailure(
       'MIGRATION.EXECUTION_FAILED',
       `Operation ${op.id} failed: MongoDB error ${mongoError}: ${reason}`,
       {
-        why: emptiesSourceOfMove(position.plan, position.operationIndex)
-          ? 'Documents the delete removed before the error stay removed.'
-          : `Documents the delete removed before the error stay removed. ${rerunText('Fix what MongoDB names, then run the command again', ranBefore(position))}`,
+        why: `Documents the delete removed before the error stay removed. ${rerunText('Fix what MongoDB names, then run the command again', ranBefore(position))}`,
         meta: {
           operationId: op.id,
           mongoCode,

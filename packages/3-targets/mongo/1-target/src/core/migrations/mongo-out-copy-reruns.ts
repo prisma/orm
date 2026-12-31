@@ -197,14 +197,3 @@ export function movesPendingRemoval(
     ];
   });
 }
-
-/** Whether the operation at `index` removes from its source what a move before it copied. */
-export function emptiesSourceOfMove(
-  operations: readonly AnyMongoMigrationOperation[],
-  index: number,
-): boolean {
-  return operations.slice(0, index).some((operation, copyIndex) => {
-    const copy = unionCopyOf(operation);
-    return copy !== undefined && removalsOf(operations, copyIndex, copy)?.includes(index);
-  });
-}

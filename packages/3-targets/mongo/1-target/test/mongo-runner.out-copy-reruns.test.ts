@@ -4,6 +4,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
+  createIndex,
   dataTransform,
   deleteDocuments,
   dropCollection,
@@ -66,6 +67,9 @@ const REPEATED = (id: string, source: string, into = 'measurements') =>
 const DELETION = `Operation ${deletion.id}, which deletes the copied documents from collection events,`;
 const STAY = 'The operations that ran before the failure stay applied.';
 
+const endsWith = (result: Awaited<ReturnType<typeof execute>>, end: string) =>
+  String(failureFields(result.assertNotOk()).why).endsWith(end);
+
 describe('MongoMigrationRunner, a stop after a move into a time-series collection finished its copy', () => {
   it('reports the delete that has not run when the apply stops between the copy and the delete', async () => {
     const harness = makeHarness();
@@ -76,7 +80,6 @@ describe('MongoMigrationRunner, a stop after a move into a time-series collectio
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
       message: `${SUMMARY}: Operation ${failingUpdate.id} failed: MongoDB error 2 (BadValue): bad value`,
-      why: expect.stringMatching(/^Operation .* stay applied\.$/),
       meta: {
         operationId: failingUpdate.id,
         databaseUnchanged: false,
@@ -91,9 +94,45 @@ describe('MongoMigrationRunner, a stop after a move into a time-series collectio
         ],
       },
     });
-    expect(failureFields(result.assertNotOk()).why).toContain(
-      `${REPEATED(unionCopy.id, 'events')} ${DELETION} has not run. ${STEPS}. Documents the update`,
+    expect(failureFields(result.assertNotOk()).why).toMatch(
+      /^Documents the update .* run the command again\. /,
     );
+    expect(
+      endsWith(
+        result,
+        `${REPEATED(unionCopy.id, 'events')} ${DELETION} has not run. ${STEPS}. ${STAY}`,
+      ),
+    ).toBe(true);
+  });
+
+  it('ends with the way to the steps when an index cannot be built between the copy and the drop', async () => {
+    const harness = makeHarness({
+      ddlError: new MongoServerError({
+        ok: 0,
+        code: 11000,
+        codeName: 'DuplicateKey',
+        errmsg: 'E11000 index: code_1 dup key: { code: 1 }',
+        keyPattern: { code: 1 },
+        keyValue: { code: 1 },
+      }),
+    });
+    const drop = dropCollection('readings');
+
+    const result = await execute(harness, [
+      renameCopy,
+      createIndex('users', [{ field: 'code', direction: 1 }], { unique: true }),
+      drop,
+    ]);
+
+    const { message, why } = failureFields(result.assertNotOk());
+    expect(message).toContain(`${STEPS}: `);
+    expect(why).toContain('run the command again');
+    expect(
+      endsWith(
+        result,
+        `${REPEATED(renameCopy.id, 'readings')} Operation ${drop.id}, which drops collection readings, has not run. ${STEPS}. ${STAY}`,
+      ),
+    ).toBe(true);
   });
 
   it('says that the delete may not have finished when it fails itself', async () => {
@@ -106,7 +145,7 @@ describe('MongoMigrationRunner, a stop after a move into a time-series collectio
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
       message: `${SUMMARY}: Operation ${deletion.id} failed: MongoDB error 2 (BadValue): bad value`,
-      why: `${REPEATED(unionCopy.id, 'events')} ${DELETION} may not have finished. ${STEPS}. Documents the delete removed before the error stay removed. ${STAY}`,
+      why: `Documents the delete removed before the error stay removed. Fix what MongoDB names, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. ${REPEATED(unionCopy.id, 'events')} ${DELETION} may not have finished. ${STEPS}. ${STAY}`,
     });
   });
 
