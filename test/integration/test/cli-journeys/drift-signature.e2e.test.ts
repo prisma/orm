@@ -116,8 +116,8 @@ withTempDir(({ createTempDir }) => {
           verifyFail.presented?.diagnostics[0]?.nextActions?.map(({ label }) => label),
           'L.01: the ways forward',
         ).toEqual([
-          expect.stringContaining('db migrate'),
-          expect.stringContaining('db update'),
+          expect.stringMatching(/db migrate.* migration plan/),
+          expect.stringMatching(/uses no migrations.* db update/),
           expect.stringContaining('deploy the application with the newer contract'),
           expect.stringMatching(/an earlier Prisma version .* fits \S*contract\.json, .*db sign/),
         ]);

@@ -377,12 +377,12 @@ describe('db verify', () => {
           {
             kind: 'user-choice',
             label:
-              "If migrations of Prisma 8 lead from the database's contract to this one and the database's change policy permits migrate, apply them with `prisma-test db migrate`; `prisma-test migration status` shows whether they do.",
+              "If migrations of Prisma 8 lead from the database's contract to this one and the database's change policy permits migrate, apply them with `prisma-test db migrate`; `prisma-test migration status` shows whether they do. If the project uses migrations and none leads to this contract yet, plan one first with `prisma-test migration plan`.",
           },
           {
             kind: 'user-choice',
             label:
-              "If only Prisma 8 changes this database, this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with `prisma-test db update`.",
+              "If only Prisma 8 changes this database, the project uses no migrations, this contract is the one the database should be at, and the database's change policy permits reconcile, change the database to it with `prisma-test db update`.",
           },
           {
             kind: 'user-choice',
