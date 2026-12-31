@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 18:35 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 18:40 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 3 pull requests to approve, and 4 other things.
 
@@ -82,7 +82,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | --- | --- | --- | --- | --- | --- |
 | 1 | [#31648](https://github.com/prisma/orm/pull/31648) | On MongoDB, Prisma waits until an index is finished before it signs the database. Until now it could sign one whose unique index MongoDB then removed | A repeated run takes as long as MongoDB still needs for the index, without a time limit. The error for repeated values no longer says how to go on; the error reference does. A database user with a custom role needs the permission `collStats`. It merges once the CI check for API compatibility is dealt with, see the question below | ❌ A check fails. Please wait |  |
 | 2 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0.3 is the oldest server that Prisma supports, and the commands refuse an older one | Teams on MongoDB 6.0 or older can no longer change their database with Prisma 8. Services that imitate MongoDB aren't supported, and one that reports an older version is refused. Once the packages are GA, we have to support 7.0 until August 2027. A computed field name in `fn.getField` and an expiring index on a capped collection go | ✅ Ready |  |
-| 3 | [#31620](https://github.com/prisma/orm/pull/31620) | A MongoDB read fails when a stored value doesn't match its type. Until now it returned the wrong value | One document that doesn't fit makes the whole query fail, and no setting turns this off. If models share a collection without a discriminator, a read of one fails on documents of the others and needs a filter. A new enum value has to be deployed everywhere before it is first written. If a delete returns its document and that can't be read, the document is gone | ✅ Ready |  |
+| 3 | [#31620](https://github.com/prisma/orm/pull/31620) | A MongoDB read fails when a stored value doesn't match its type. Until now it returned the wrong value | One document that doesn't fit makes the whole query fail, and no setting turns this off. If models share a collection without a discriminator, a read of one fails on documents of the others and needs a filter. A new enum value has to be deployed everywhere before it is first written. If a delete returns its document and that can't be read, the document is gone | 🔄 Checks running. You can approve |  |
 
 ### Other things
 
