@@ -65,6 +65,11 @@ function unwrapNumber(wire: unknown): unknown {
   }
 }
 
+/** Whether the driver read `wire` as binary data. A stored document with a `_bsontype` key is not that. */
+function isStoredBinary(wire: unknown): wire is Binary {
+  return typeof wire === 'object' && wire !== null && bsonClassTag(wire) === 'Binary';
+}
+
 /** `RUNTIME.DECODE_FAILED` for binary data of a subtype the codec does not read. */
 function binaryDecodeFailed(
   codecId: string,
@@ -631,7 +636,7 @@ function refuseBinarySubtype(codecId: string, wire: Binary): never {
  * Copies the bytes of a `Binary` of subtype 0 into a plain `Uint8Array`, which cannot hold a subtype, so any other subtype is refused, and so is a bare `Uint8Array`, whose subtype is unknown.
  */
 export function binaryDecode(codecId: string, wire: Binary): Uint8Array {
-  if (!isBinary(wire)) {
+  if (!isStoredBinary(wire)) {
     return decodeFailed(
       codecId,
       `wire value must be a Binary; received ${describeReceived(wire)}`,
@@ -681,7 +686,7 @@ export function uuidEncode(codecId: string, value: string): UUID {
 }
 
 export function uuidDecode(codecId: string, wire: Binary): string {
-  if (!isBinary(wire)) {
+  if (!isStoredBinary(wire)) {
     return decodeFailed(
       codecId,
       `wire value must be a UUID, binary data of subtype 4; received ${describeReceived(wire)}`,

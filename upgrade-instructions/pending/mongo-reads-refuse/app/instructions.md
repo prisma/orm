@@ -15,7 +15,7 @@ MongoDB doesn't enforce the contract, so a stored document can lack a required v
 
 ### 1. Find the documents
 
-After you have installed this release, and before you deploy it, read each document once through the client of the application. Save this beside the application's code, import its own `db`, and write one `check` for each model that `db.orm` reads. A model with variants needs one for each variant.
+After you have installed this release, and before you deploy it, read each document once through the client of the application. Save this beside the application's code, import its own `db`, and run it as you run the application's other scripts. Write one `check` for each model that `db.orm` reads. A model with variants needs one for itself, which finds a missing discriminator, and one for each variant.
 
 ```ts
 import {
@@ -54,6 +54,7 @@ async function check(
 }
 
 await check('users', (byId) => db.orm.users.where(byId).all());
+await check('posts', (byId) => db.orm.posts.where(byId).all());
 await check('posts', (byId) => db.orm.posts.variant('article').where(byId).all());
 await check('posts', (byId) => db.orm.posts.variant('tutorial').where(byId).all());
 
@@ -65,7 +66,7 @@ await db.close();
 - **If it reads 0 documents,** the URL names another database than the application uses, or the collection has another name.
 - **It prints the first problem of each document.** So run it again after a repair.
 
-It doesn't show two things. A missing list that reads as `[]` isn't refused; see [With a Prisma 6 schema](#with-a-prisma-6-schema). And the fields of a variant are checked only when it is read through `variant(...)`.
+It doesn't show what a read accepts: a missing list that reads as `[]`, see [With a Prisma 6 schema](#with-a-prisma-6-schema), and a discriminator value that no variant declares.
 
 ### 2. Repair them
 
@@ -73,13 +74,59 @@ It doesn't show two things. A missing list that reads as `[]` isn't refused; see
 
 Then show the user what is stored, and let them choose: write another value, or change the contract, for example to an optional field. Don't make up a value. These rules keep a repair from losing data:
 
-- **Copy the documents first,** in the database, because a JSON file loses the BSON types: `db.users.aggregate([{ $match: <filter> }, { $merge: { into: { db: 'shop_before_repair', coll: 'users' }, whenMatched: 'keepExisting' } }])`. Drop the copy when the user has confirmed the repair, because it can hold personal data.
+- **Copy the documents first,** with the filter that you will repair them by, such as `{ _id: { $in: [ObjectId('…')] } }`. Copy them in the database, because JSON and the driver can change the BSON types. The second command puts a document back as it was, and overwrites what was written to it since then. Drop the copy when the user has confirmed the repair, because it can hold personal data.
+
+  ```js
+  db.users.aggregate([
+    { $match: <filter> },
+    { $merge: { into: { db: 'shop_before_repair', coll: 'users' }, whenMatched: 'keepExisting' } },
+  ])
+
+  db.getSiblingDB('shop_before_repair').users.aggregate(
+    [{ $match: <filter> }, { $merge: { into: { db: 'shop', coll: 'users' }, whenMatched: 'replace' } }],
+    { bypassDocumentValidation: true },
+  )
+  ```
+
 - **Write with `updateAndCount`,** which returns no document, or with an update of the MongoDB driver. Of an embedded document, set only the path, as in `updateAndCount((u) => [u('home.city').set('Rome')])`. An object replaces the whole embedded document.
-- **If the collection has a validator, repair all fields of a document in one update,** or MongoDB refuses it with error 121. A key that the contract doesn't name causes this error, too. Ask the user whether to add it to the contract or to remove it.
+- **If the collection has a validator, repair all fields of a document in one update,** or MongoDB refuses it with error 121, whose `errInfo` lists what doesn't fit. A key that the contract doesn't name causes this error, too. Ask the user whether to add it to the contract or to remove it.
 - **For many documents, filter on the stored type,** such as `{ age: { $type: 'string' } }`, and compare the number that the filter finds with the number that was refused.
-- **Don't filter with `{ tags: null }`.** It also matches a list that holds a `null`, and `$set: { tags: [] }` would empty that list. Write `{ tags: { $eq: null, $not: { $type: 'array' } } }`.
+- **To write missing lists, filter for the list and for the document that directly holds it.** `{ tags: null }` alone also matches a list that holds a `null`, and would empty it. Without the filter for `address`, the second command would give an address to each document that has none. Each list on the way, such as `homes`, needs an array filter of its own. Write the outer lists first.
+
+  ```js
+  const missing = { $eq: null, $not: { $type: 'array' } };
+  db.users.updateMany({ tags: missing }, { $set: { tags: [] } });
+  db.users.updateMany(
+    { address: { $type: 'object' }, 'address.tags': missing },
+    { $set: { 'address.tags': [] } },
+  );
+  db.users.updateMany(
+    { homes: { $elemMatch: { tags: missing } } },
+    { $set: { 'homes.$[home].tags': [] } },
+    { arrayFilters: [{ home: { $type: 'object' }, 'home.tags': missing }] },
+  );
+  ```
+
 - **Convert with `$convert`, and give the field itself as `onError`:** `[{ $set: { age: { $convert: { input: '$age', to: 'int', onError: '$age' } } } }]`. A value that can't be converted then stays. `to: 'int'` cuts off a fraction without an error.
-- **MongoDB can't change an `_id`.** A repair means a new document in place of the old one, and other collections can refer to the old id. Ask the user first.
+- **MongoDB can't change an `_id`,** so a repair is a new document in place of the old one. Ask the user first, because other collections can refer to the old id. After the copy above, prepare the new document in the other database, which has no validator, and repair its other fields there. Only then delete the old one, because a unique index can refuse the two together:
+
+  ```js
+  const newId = ObjectId('…');
+  const prepared = db.getSiblingDB('shop_before_repair').users_new_id;
+  db.users.aggregate([
+    { $match: { _id: '…' } },
+    { $set: { _id: newId } },
+    { $merge: { into: { db: 'shop_before_repair', coll: 'users_new_id' } } },
+  ]);
+  db.users.countDocuments({ _id: newId }); // must be 0
+  db.users.deleteOne({ _id: '…' });
+  prepared.aggregate([
+    { $match: { _id: newId } },
+    { $merge: { into: { db: 'shop', coll: 'users' }, whenMatched: 'fail' } },
+  ]);
+  ```
+
+  If the last command is refused, the document is still in `users_new_id`: repair it there, and run that command again.
 
 ### 3. Check the code
 
@@ -90,7 +137,7 @@ Then show the user what is stored, and let them choose: write another value, or 
 
 ### With a Prisma 6 schema
 
-**A list that Prisma 6 left out reads as `[]`,** as in Prisma 6. Inside a composite value, Prisma 6.19.3 returns `null` for it, and Prisma 8 returns `[]`, so change code that checks such a list for `null`. The list isn't stored, so `where({ tags: [] })` doesn't find the document. With a Prisma 8 schema, a read fails on a document that lacks a required list. So before you move to one, write the missing lists, with the filter above, or make them optional.
+**A list that Prisma 6 left out reads as `[]`,** as in Prisma 6. Inside a composite value, Prisma 6.19.3 returns `null` for it, and Prisma 8 returns `[]`, so change code that checks such a list for `null`. The list isn't stored, so `where({ tags: [] })` doesn't find the document. With a Prisma 8 schema, a read fails on a document that lacks a required list. So before you move to one, write the missing lists, with the commands under [Repair them](#2-repair-them), or make them optional.
 
 **Prisma 6 also fails on most documents that don't fit its schema.** These it reads, and Prisma 8 refuses:
 

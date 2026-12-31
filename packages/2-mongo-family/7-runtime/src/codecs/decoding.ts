@@ -158,21 +158,14 @@ function typeHoldsNull({ dataType }: MongoCodec<string>): boolean {
   return bsonTypes.length === 0 || bsonTypes.includes('null');
 }
 
-/** Whether `value` is one of `members` by the equality of its data type, which can count `1.5` and `1.50` as one value. */
+/** Whether `value` is one of `members` by the equality of its data type, which can count `1.5` and `1.50` as one value. Throws when the data type does not hold `value`. */
 function isMember(
   value: unknown,
   members: readonly JsonValue[],
   codec: MongoCodec<string>,
 ): boolean {
   const { dataType } = codec;
-  let stored: JsonValue;
-  try {
-    stored = dataType.toContract(codec.toDataTypeValue(value));
-  } catch (error) {
-    if (isInvariantError(error)) throw error;
-    // The data type holds every member, so a value that it refuses is none.
-    return false;
-  }
+  const stored = dataType.toContract(codec.toDataTypeValue(value));
   if (members.includes(stored)) return true;
   const keyOf = (json: JsonValue) => dataType.equalityKey?.(json) ?? canonicalStringify(json);
   const key = keyOf(stored);
@@ -235,6 +228,32 @@ export async function decodeMongoRow(
     return codec;
   }
 
+  function assertMember(
+    value: unknown,
+    members: readonly JsonValue[],
+    codec: MongoCodec<string>,
+    path: string,
+    location: DocumentLocation,
+  ): void {
+    let refusal: unknown;
+    try {
+      if (isMember(value, members, codec)) return;
+    } catch (error) {
+      if (isInvariantError(error)) throw error;
+      // The data type holds every member, so a value that it refuses is none.
+      refusal = error;
+    }
+    const list = members.map((member) => JSON.stringify(member)).join(', ');
+    const failure = decodeFailure(
+      location,
+      path,
+      `: the stored value is not a member of the enum that types the field, whose members are ${list}`,
+      { codec: codec.id },
+    );
+    if (refusal !== undefined) failure.cause = refusal;
+    throw failure;
+  }
+
   async function decodeLeaf(
     wire: unknown,
     { codecId, members }: Extract<MongoFieldShape, { kind: 'leaf' }>,
@@ -249,15 +268,7 @@ export async function decodeMongoRow(
     } catch (error) {
       throw codecFailure(error, location, path, codecId, wire);
     }
-    if (members !== undefined && !isMember(value, members, codec)) {
-      const list = members.map((member) => JSON.stringify(member)).join(', ');
-      throw decodeFailure(
-        location,
-        path,
-        `: the stored value is not a member of the enum that types the field, whose members are ${list}`,
-        { codec: codecId },
-      );
-    }
+    if (members !== undefined) assertMember(value, members, codec, path, location);
     assign(value);
   }
 

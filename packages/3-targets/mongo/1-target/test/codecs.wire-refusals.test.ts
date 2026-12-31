@@ -3,6 +3,7 @@ import { ObjectId as OtherObjectId } from 'bson';
 import { Binary, BSON, Code, Decimal128, Double, Int32, Long, ObjectId, Timestamp } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
+  mongoBinaryCodec,
   mongoBooleanCodec,
   mongoBsonCodec,
   mongoDateCodec,
@@ -14,6 +15,7 @@ import {
   mongoInt64NumberCodec,
   mongoObjectIdCodec,
   mongoStringCodec,
+  mongoUuidCodec,
   mongoVectorCodec,
 } from '../src/core/codecs';
 
@@ -138,9 +140,13 @@ describe('codecs read a value the driver made', () => {
     ['ObjectId', mongoObjectIdCodec, 'ObjectId'],
     ['Decimal', mongoDecimal128BigNumberCodec, 'Decimal128'],
     ['Decimal(as: string)', mongoDecimal128Codec, 'Decimal128'],
+    ['Bytes', mongoBinaryCodec, 'Binary'],
+    ['Uuid', mongoUuidCodec, 'Binary'],
   ])('%s refuses a stored document with a _bsontype key', async (_type, codec, _bsontype) => {
-    await expect(codec.fromWire({ _bsontype } as never, {})).rejects.toMatchObject({
+    const stored = { _bsontype, sub_type: 0 } as never;
+    await expect(codec.fromWire(stored, {})).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
+      message: expect.stringContaining('wire value must be '),
     });
   });
 });

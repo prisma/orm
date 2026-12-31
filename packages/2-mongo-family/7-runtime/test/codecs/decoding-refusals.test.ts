@@ -230,6 +230,7 @@ describe('decodeMongoRow checks a field typed by an enum', () => {
     expect(failure).toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
       details: { collection: 'users', documentId: '1', path: 'color', codec: 'test/color@1' },
+      cause: { message: 'no color: "secret"' },
     });
     expect(failure.message).not.toContain('secret');
     await expect(decode({ color: 'broken' }, { color })).rejects.toBeInstanceOf(InvariantError);
