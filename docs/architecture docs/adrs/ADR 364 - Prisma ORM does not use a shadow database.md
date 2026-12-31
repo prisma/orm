@@ -40,7 +40,7 @@ A Prisma 8 migration names the contract it starts from and the contract it leads
 
 ## Consequences
 
-- Before a migration is applied, Prisma ORM can't tell whether an operation will fail on the real data. `db migrate` finds that out as it runs: it checks before and after each operation, and compares the result with the contract.[^POS-49675]
+- Before a migration runs, Prisma ORM can't tell whether an operation will fail on the real data. `db migrate` finds that out as it runs: it checks before and after each operation, and compares the result with the contract.[^POS-49675]
 - To try a migration earlier, run `db migrate` against a copy of the database that you made yourself.[^POS-46342] A preflight service would do this for users ([ADR 365](ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)).
 - No condition for reopening this decision is recorded.
 

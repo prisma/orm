@@ -360,7 +360,6 @@ not_in_model:
   - "docs/design/subjects/command-line/telemetry.md"
   - "docs/design/subjects/errors.md"
   - "docs/design/subjects/extensions.md"
-  - "docs/design/subjects/migrations/drawing-the-graph.md"
   - "docs/design/subjects/packages-and-layering.md"
   - "docs/design/subjects/runtime-and-middleware.md"
   - "docs/design/subjects/supported-platforms.md"

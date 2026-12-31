@@ -38,5 +38,5 @@
   hash: "52e2fed1"
   entries: "POS-21181 1a593ada, POS-26265 5809d486, POS-26767 6aeaed0b, POS-33714 d73db3c6, POS-48846 d16163bb, POS-58086 72430ef9, POS-62686 b214017c, POS-69119 4004fdf0, POS-74545 09ae2eca, POS-85905 5598f6e5"
 - heading: "`migration plan` accepts a stored contract that breaks a newer rule"
-  hash: "5349593f"
-  entries: "POS-21192 775f44b0, POS-24030 1be3eb84, POS-86210 ae2a376f"
+  hash: "eeb5e114"
+  entries: "POS-21192 775f44b0, POS-24030 376037f4, POS-86210 ae2a376f"

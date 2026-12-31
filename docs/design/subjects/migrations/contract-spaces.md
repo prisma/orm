@@ -24,9 +24,9 @@ What belongs to the database as a whole isn't divided: its [change policy and da
 
 ## An extension is changed only by its own migrations
 
-Whoever writes an extension also writes its migrations, and ships both. An extension can also bring operations of its own, which any migration may contain, the application's included. They follow the same rules as all others: they have checks and a class, and are written to `ops.json` ([ADR 116](../../../architecture%20docs/adrs/ADR%20116%20-%20Extension-aware%20migration%20ops.md)).[^POS-28812]
+Whoever writes an extension also writes its migrations, and ships both. An extension can also bring operations of its own, which any migration may contain, the application's included. They follow the same rules as all others, with the same exceptions: they have a class and checks, and are written to `ops.json` ([ADR 116](../../../architecture%20docs/adrs/ADR%20116%20-%20Extension-aware%20migration%20ops.md)).[^POS-28812]
 
-[^POS-28812]: **POS-28812.** A migration may contain operations that an extension brings, under the same rules as all others. *Applies to:* Every migration, the application's included, and every extension. The operations have checks before and after, a class, and are written to `ops.json`.
+[^POS-28812]: **POS-28812.** A migration may contain operations that an extension brings, under the same rules as all others. *Applies to:* Every migration, the application's included, and every extension. The operations have a class and are written to `ops.json`. They have checks before and after, with the same exceptions as other operations: where the effect can't be checked reliably, the check afterwards can be weaker or missing, and a change of data whose author leaves out the query `check` has no checks at all.
 
 `db init` and `db update` run these migrations as well, although they plan the application's change directly. An extension may create functions, for example, which no contract describes, so nobody could plan them from the contract. They refuse a migration with operations that they don't allow, and then `db migrate` has to run it ([Changing a database](changing-a-database.md)).[^POS-25785]
 

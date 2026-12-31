@@ -58,7 +58,7 @@ A database can have a table `users` in two schemas. In `db.sql.public.users`, th
 On PostgreSQL, a query always names the schema, even if the contract has only one.[^POS-66817] Whether it has to depends on the database, and never on the contract.[^POS-17899] On a database with a single namespace, such as SQLite, it is left out: `db.sql.users` ([ADR 238](../../../architecture%20docs/adrs/ADR%20238%20-%20Always-qualified%20builder%20surface%20with%20per-facade%20default-namespace%20projection.md)).[^POS-17899]
 
 [^POS-66817]: **POS-66817.** On PostgreSQL, a query must always name the schema of a table, even if the contract has only one. *Applies to:* Every query in the ORM client and the query builder on PostgreSQL, such as `db.sql.public.users`. *Why:* [Data contract](../data-contract.md#two-models-can-have-the-same-name-in-different-namespaces), [Databases](../databases.md#databases)
-[^POS-17899]: **POS-17899.** Whether a query has to name the schema must depend on the database, and never on the contract. *Applies to:* Every SQL database. On one with a single namespace, such as SQLite, the schema is left out: `db.sql.users`. *Why:* [Data contract](../data-contract.md#two-models-can-have-the-same-name-in-different-namespaces)
+[^POS-17899]: **POS-17899.** Whether a query has to name the schema must depend on the database, and never on the contract. *Applies to:* Every database. On one with a single namespace, such as SQLite or MongoDB, the schema is left out, as in `db.sql.users` on SQLite. *Why:* [Data contract](../data-contract.md#two-models-can-have-the-same-name-in-different-namespaces)
 
 ## SQL and MongoDB each have their own kind of plan
 
@@ -97,9 +97,11 @@ Its queries then pass the same checks and the same middleware as all others, and
 [^POS-99678]: **POS-99678.** Nothing else in Prisma ORM may have to know that a package has added a way to write queries. *Applies to:* Every way to write queries that a package adds.
 [^POS-38878]: **POS-38878.** The hash of a statement must be computed from the contract's storage hash, the text and the parameters, and not show in which way the query was written. *Applies to:* The hash that can serve as the key of a cached result. On MongoDB, the command takes the place of the text and the parameters. SQL that differs only in spaces or in upper and lower case has another hash.
 
-Somebody can also write another *runtime*, the part that runs plans.[^POS-54252] Such a runtime has to check the hash of the contract in each plan, leave plans unchanged, and document when it calls middleware and what for.[^POS-90397][^POS-11784][^POS-59186]
+Somebody can also write another *runtime*, the part that runs plans.[^POS-54252] Such a runtime has to check the hash of the contract in each plan, refuse a plan for another target, and leave plans unchanged.[^POS-11784][^POS-18454][^POS-90397] It has to run the lifecycle events and interceptors of the middleware, in the order in which the middleware is registered, and document when it calls middleware and what for ([ADR 017](../../../architecture%20docs/adrs/ADR%20017%20-%20Extension%20Compatibility%20Policy.md)).[^POS-48236][^POS-59186]
 
 [^POS-54252]: **POS-54252.** Somebody else may write a runtime, the part that runs plans. *Applies to:* Every runtime that isn't Prisma ORM's own.
+[^POS-18454]: **POS-18454.** A runtime that somebody else has written must refuse a plan that was built for another target than its own. *Applies to:* Every runtime that isn't Prisma ORM's own.
+[^POS-48236]: **POS-48236.** A runtime that somebody else has written must run the lifecycle events and interceptors of the application's middleware, and call the middleware in the order in which it is registered. *Applies to:* Every runtime that isn't Prisma ORM's own. ADR 271 has the events and the interceptors.
 [^POS-59186]: **POS-59186.** A runtime that somebody else has written must document when it calls middleware and what for. *Applies to:* Every runtime that isn't Prisma ORM's own.
 
 ## TypedSQL is the design of a tool that would turn `.sql` files into plans
