@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A facade must take over single entry points of the platform packages, and never a whole package."
+x-follows-from: [POS-43790]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the config doesn't name the module that a command needs for a generated file, the command must stop and write nothing."
+x-follows-from: [POS-74674]
 ---
 
 # Scope

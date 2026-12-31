@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An extension that Prisma publishes must be called `@prisma/orm-extension-<name>`."
+x-follows-from: [POS-31891]
 ---
 
 # Scope

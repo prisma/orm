@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Code should not have barrel files, which only gather exports of other files."
+x-serves: [PRI-522734]
 ---
 
 # Scope

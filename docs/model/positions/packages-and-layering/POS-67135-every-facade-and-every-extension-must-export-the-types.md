@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Every facade and every extension must export the types `NonExhaustive` and `FutureCase` of the framework from each of its entry points."
+x-follows-from: [POS-45406]
 ---
 
 # Scope

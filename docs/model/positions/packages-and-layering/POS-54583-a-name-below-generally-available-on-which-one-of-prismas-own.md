@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A name below Generally Available on which one of Prisma's own extensions or library integrations relies must be on a list, and stay there and keep working until the next major version, also if that extension or integration stops using it."
+x-follows-from: [POS-32022]
 ---
 
 # Scope

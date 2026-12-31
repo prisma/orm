@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The commands must take the names of the modules from which generated files import only from the config."
+x-follows-from: [POS-37223]
 ---
 
 # Scope

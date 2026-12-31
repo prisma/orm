@@ -12,3 +12,4 @@ Every application. A test that calls the planner or the runner for migrations by
 
 * [Glossary](../../design/glossary.md)
 * [Prisma ORM's npm packages](../../design/subjects/packages-and-layering/npm-packages.md)
+* [What a published package contains](../../design/subjects/packages-and-layering/published-packages.md)

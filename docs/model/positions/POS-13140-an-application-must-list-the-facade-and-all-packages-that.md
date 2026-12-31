@@ -12,3 +12,4 @@ Every application with a facade, also for the library of its database. One that 
 
 * [Glossary](../../design/glossary.md)
 * [Prisma ORM's npm packages](../../design/subjects/packages-and-layering/npm-packages.md)
+* [What a published package contains](../../design/subjects/packages-and-layering/published-packages.md)

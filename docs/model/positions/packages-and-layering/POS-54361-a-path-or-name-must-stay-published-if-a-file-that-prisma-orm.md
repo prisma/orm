@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A path or name must stay published if a file that Prisma ORM has written imports it, also one from an earlier release."
+x-follows-from: [POS-51697]
 ---
 
 # Scope
