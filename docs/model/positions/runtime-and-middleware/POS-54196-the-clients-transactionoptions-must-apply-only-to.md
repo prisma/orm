@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The client's `transactionOptions` must apply only to transactions that the application starts with a function."
+x-follows-from: [POS-548551]
 ---
 
 # Scope

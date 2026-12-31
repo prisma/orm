@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "While a savepoint is open, a statement on the outer `tx` and a second savepoint beside the first one must be refused with an error, and not made to wait."
+x-follows-from: [ASM-138878]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the function of a nested transaction throws, only its own changes must be undone, the caller must get the error, and the outer transaction can go on."
+x-follows-from: [POS-10959]
 ---
 
 # Scope

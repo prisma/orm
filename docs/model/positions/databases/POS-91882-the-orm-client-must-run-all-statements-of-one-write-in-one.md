@@ -13,3 +13,4 @@ Every write of the ORM client that takes several statements, on SQL databases. I
 * [Queries](../../../design/subjects/queries.md)
 * [The ORM client](../../../design/subjects/queries/orm-client.md)
 * [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
+* [Transactions](../../../design/subjects/runtime-and-middleware/transactions.md)

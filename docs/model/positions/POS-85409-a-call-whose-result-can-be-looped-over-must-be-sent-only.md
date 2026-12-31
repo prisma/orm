@@ -10,3 +10,4 @@ Every such call on every database: `all()`, `query` with a plan, and the writes 
 # Presented in
 
 * [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)
+* [Transactions](../../design/subjects/runtime-and-middleware/transactions.md)

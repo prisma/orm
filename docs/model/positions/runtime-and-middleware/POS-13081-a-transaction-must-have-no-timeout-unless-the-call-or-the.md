@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A transaction must have no timeout unless the call or the client names one."
+x-follows-from: [POS-548551]
 ---
 
 # Scope

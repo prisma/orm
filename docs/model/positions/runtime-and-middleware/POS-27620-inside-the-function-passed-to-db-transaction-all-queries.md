@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Inside the function passed to `db.transaction`, all queries have to go through `tx`."
+x-follows-from: [ASM-138878]
 ---
 
 # Scope

@@ -115,7 +115,7 @@ A read that takes several statements also differs in these ways:
 
 The ORM client runs all statements of one write in one transaction, together with the reads for its result.[^POS-91882] If somebody signs up and writes a first post on the same form, for example, one call can store both, and return the new user with the post:
 
-[^POS-91882]: **POS-91882.** The ORM client must run all statements of one write in one transaction, together with the reads for its result. *Scope:* Every write of the ORM client that takes several statements, on SQL databases. If one fails, nothing of the write is left. *Explained in:* [Databases](../databases.md#the-driver-manages-connections-and-transactions), [Queries](../queries.md#one-call-of-the-orm-client-can-run-several-plans), [Runtime and middleware](../runtime-and-middleware.md#the-runtime-opens-no-transaction-and-runs-no-migration-by-itself)
+[^POS-91882]: **POS-91882.** The ORM client must run all statements of one write in one transaction, together with the reads for its result. *Scope:* Every write of the ORM client that takes several statements, on SQL databases. If one fails, nothing of the write is left. *Explained in:* [Databases](../databases.md#the-driver-manages-connections-and-transactions), [Queries](../queries.md#one-call-of-the-orm-client-can-run-several-plans), [Runtime and middleware](../runtime-and-middleware.md#the-runtime-opens-no-transaction-and-runs-no-migration-by-itself), [Transactions](../runtime-and-middleware/transactions.md#a-nested-transaction-is-always-a-savepoint)
 
 ```ts
 const user = await db.orm.public.User.include('posts').create({

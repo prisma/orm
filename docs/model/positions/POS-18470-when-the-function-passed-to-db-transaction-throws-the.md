@@ -10,3 +10,4 @@ SQL databases. If the rollback fails, or can't be sent because a savepoint is st
 # Presented in
 
 * [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)
+* [Transactions](../../design/subjects/runtime-and-middleware/transactions.md)

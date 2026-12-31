@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A nested transaction must take no isolation level and no timeout."
+x-follows-from: [POS-10959]
 ---
 
 # Scope

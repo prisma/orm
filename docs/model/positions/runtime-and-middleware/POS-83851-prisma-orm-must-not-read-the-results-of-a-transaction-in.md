@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Prisma ORM must not read the results of a transaction in advance so that they can be read after its end."
+x-serves: [PRI-318604]
 ---
 
 # Scope
