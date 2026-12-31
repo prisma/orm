@@ -1,8 +1,8 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 18:15 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 18:20 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
-**[Needs you](#what-needs-you):** 2 pull requests to approve, and 5 other things.
+**[Needs you](#what-needs-you):** 2 pull requests to approve, and 4 other things.
 
 ## How far from GA
 
@@ -88,7 +88,6 @@ Best from the top: those hold up the most other work. You can approve one before
 | What | When |
 | --- | --- |
 | **May one new pull request correct the CI check for API compatibility before [#31648](https://github.com/prisma/orm/pull/31648) merges?** The check reports the reason `in-progress`, which you allowed, as 361 breaking changes, although it breaks nobody. The other way is to record all 361 as allowed, and others would then have to renew them until the next release. I would correct the check | Now: [#31648](https://github.com/prisma/orm/pull/31648) waits, and [#31646](https://github.com/prisma/orm/pull/31646) after it |
-| **May a runner tell the command line that running a migration again can store data twice or overwrite it?** Then the command line points to the right steps first, where today it says to fix the cause and run it again. One optional field and the step for it in `packages/1-framework`, tied to no database. I would allow it | Now: [#31641](https://github.com/prisma/orm/pull/31641) waits |
 | **Should `db init` warn about a contract that has changed until Prisma 9, or refuse it now?** It is for the first contract only, and ignores on every database that another one is signed. Refusing breaks what the 8.0.1 docs say, so on PostgreSQL the compatibility policy allows only the warning. I would warn | Now: [#31695](https://github.com/prisma/orm/pull/31695) and [#31700](https://github.com/prisma/orm/pull/31700) wait |
 | **Nested transactions on MongoDB.** [#31627](https://github.com/prisma/orm/pull/31627) said that there are none, and you rejected that. The session vader-75 discusses it with you in its own chat (workspace `mongo-transactions`) | Soon: [#31627](https://github.com/prisma/orm/pull/31627) and [#31643](https://github.com/prisma/orm/pull/31643) wait |
 | **A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it | Soon: it holds up each review |
@@ -106,7 +105,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` on MongoDB leaves alone collections, indexes and validators that no contract declares, as on the other databases. Until now it refused to run | On hold: you first decide what `db init` is for, and whether every database should refuse it once the database is signed. That is being researched |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says correctly what it takes away, also the tables of an extension that the project has removed | Built and approved by its engineer. Follows [#31700](https://github.com/prisma/orm/pull/31700) |
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Everything that its reviews found is corrected, and is being read. Then an owner has to ask Steward, because it has more than 100 files, and then you |
-| [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | The steps that help most users today stay, in the error reference, with checks that rule out the loss of documents. They are tried on real servers before they go in. Then its reviews, Steward, and you |
+| [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | Rests until [#31655](https://github.com/prisma/orm/pull/31655), [#31648](https://github.com/prisma/orm/pull/31648), [#31647](https://github.com/prisma/orm/pull/31647), [#31620](https://github.com/prisma/orm/pull/31620) and [#31784](https://github.com/prisma/orm/pull/31784) have merged. Few users can meet its largest part, so it is cut down before it goes on |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | On hold with [#31695](https://github.com/prisma/orm/pull/31695), until you have decided what `db init` is for |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Everything that its reviews found is corrected. The fixes are being read and evaluated, then Steward on GitHub, then you |
 
