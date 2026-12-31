@@ -40,6 +40,7 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
           rawAggregate('items', [{ $merge: { into, whenMatched: [{ $set: { copied: true } }] } }]),
       });
 
+      const heldWrite = { op: 'update', ns: `${database}.items_copy` };
       let writesHeld = false;
       const proxy = await outInterruptingClient(live.uri(), 'whileRunning', async () => {
         await admin.command({ fsync: 1, lock: true });
@@ -52,15 +53,19 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
           .runOperations([operation], from, to, { policy, client: proxy.client })
           .finally(() => proxy.close());
         advice = result.ok ? undefined : result.failure.why;
-        while (polls.length < POLLS) {
-          const listed = await runPrintedQuery(advice, live.db());
-          polls.push(listed.map(({ op, ns }) => ({ op, ns })));
-        }
+        const listed = async () =>
+          (await runPrintedQuery(advice, live.db())).map(({ op, ns }) => ({ op, ns }));
+        await vi.waitFor(async () => {
+          expect(await listed(), `The query did not list the update of ${heldWrite.ns}`).toEqual([
+            heldWrite,
+          ]);
+        }, timeouts.databaseOperation);
+        while (polls.length < POLLS) polls.push(await listed());
       } finally {
         if (writesHeld) await admin.command({ fsyncUnlock: 1 });
       }
 
-      expect(polls).toEqual(Array(POLLS).fill([{ op: 'update', ns: `${database}.items_copy` }]));
+      expect(polls).toEqual(Array(POLLS).fill([heldWrite]));
       await vi.waitFor(async () => {
         expect({
           copied: await target.countDocuments({ copied: true }),

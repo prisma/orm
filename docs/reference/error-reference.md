@@ -2858,7 +2858,7 @@ It lists every operation on that database that it does not know to be a read, an
 
 **With `readPreference` or `directConnection` in the connection string, the copy can run on a secondary.** Then run the query on each member of the replica set, connected to it with `directConnection=true`.
 
-**Where the server refuses the query, as on Atlas Free and Flex clusters, nobody can see whether the copy still runs.** Keep a copy of both collections first, and wait far longer than the copy can take. If it refuses only because you lack the `inprog` privilege, connect as a user who has it.
+**Where the server refuses the query, as on Atlas Free and Flex clusters, nobody can see whether the copy still runs.** Keep a copy of both collections first, and wait far longer than the copy can take. No wait proves that it has ended: a late `$out` replaces the whole collection, with everything written since, and a late `$merge` can undo changes to the documents it copies. If the server refuses only because you lack the `inprog` privilege, connect as a user who has it.
 
 ### MIGRATION.PRISMA_TABLES_MISSING
 
