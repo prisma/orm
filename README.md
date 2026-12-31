@@ -1,8 +1,8 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 08:53 UTC. You halted the work on 28 December. It goes on for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
+Updated 2026-12-31 08:54 UTC. You halted the work on 28 December. It goes on for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
 
-**[Needs you](#what-needs-you):** 0 pull requests to approve, and 6 other things.
+**[Needs you](#what-needs-you):** 0 pull requests to approve, and 7 other things.
 
 ## How far from GA
 
@@ -82,6 +82,7 @@ Nothing to approve.
 
 | What | When |
 | --- | --- |
+| **May [#31686](https://github.com/prisma/orm/pull/31686) be dropped?** It is for databases on which a run of 8.0.1 was interrupted: nothing there says which migrations have finished. It recognizes only one case. I recommend a note in the upgrade instructions in place of code, because MongoDB is Early Access | Now: [#31646](https://github.com/prisma/orm/pull/31646) then carries the note |
 | **May [#31769](https://github.com/prisma/orm/pull/31769) make a small change in the framework folder?** About 110 to 130 lines in two files of the CLI, half of them to split a function: when another replica was faster, `db migrate` looks at the database once more, and says "Already up to date" if nothing is left to do. Without that, the later replica stops with an error. I recommend yes | Now: the fix for the loss of rows on PostgreSQL needs it |
 | **May the halted pull requests go on?** Eight could: [#31620](https://github.com/prisma/orm/pull/31620), [#31625](https://github.com/prisma/orm/pull/31625), [#31633](https://github.com/prisma/orm/pull/31633), [#31641](https://github.com/prisma/orm/pull/31641), [#31651](https://github.com/prisma/orm/pull/31651), [#31655](https://github.com/prisma/orm/pull/31655), [#31657](https://github.com/prisma/orm/pull/31657) and [#31658](https://github.com/prisma/orm/pull/31658). The other seven wait for a pull request before them, or for your answer below. I recommend yes for all. They would go through review a few at a time, after the fix for the loss of documents. No new pull request starts | Now: nothing else moves these |
 | **Nested transactions on MongoDB.** [#31627](https://github.com/prisma/orm/pull/31627) said that there are none, and you rejected that. The session vader-75 discusses it with you in its own chat (workspace `mongo-transactions`) | Soon: [#31627](https://github.com/prisma/orm/pull/31627) and [#31643](https://github.com/prisma/orm/pull/31643) wait |
