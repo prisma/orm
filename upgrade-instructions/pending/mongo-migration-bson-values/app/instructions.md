@@ -77,7 +77,7 @@ If the author repaired a migration that 8.0.1 refused (group 1), so that no data
 
 ### Queries made with the typed query builder
 
-A data transform whose `check` reads with the typed query builder, such as `query.from('users').match(…).build()`, works as before and needs no change, when the query holds only values JSON holds. (With a date or an ObjectId it belongs to group 1.) But running its unchanged `migration.ts` with the new release writes a different hash once, because `ops.json` no longer stores the query's `resultShape`. So do not run the `migration.ts` of such a migration again when a database has applied it. If its `migration.json` or `ops.json` is damaged, restore it from version control.
+A data transform whose `check` reads with the typed query builder, such as `query.from('users').match(…).build()`, applies as before, when the query holds only values JSON holds. Its `migration.ts` can need the new names of the entry `mongo-query-builder-names`, so that it compiles. (With a date or an ObjectId it belongs to group 1.) But running its unchanged `migration.ts` with the new release writes a different hash once, because `ops.json` no longer stores the query's `resultShape`. So do not run the `migration.ts` of such a migration again when a database has applied it. If its `migration.json` or `ops.json` is damaged, restore it from version control.
 
 A write made with that builder, such as `updateMany`, is still refused by `db migrate`. Use `rawUpdateMany` for the `run`.
 

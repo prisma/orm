@@ -310,28 +310,6 @@ describe('PipelineChain', () => {
       expect(builderStage).toEqual(referenceStage);
     });
 
-    it('throws for a name that is no root at runtime', () => {
-      expect(() =>
-        createOrdersBuilder().lookup((from) =>
-          // The cast is needed because Contract.roots: Record<string, string>
-          // does not preserve literal keys under intersection (see
-          // TML-2400); the runtime guard catches the bad root regardless.
-          from('nonexistent' as 'users')
-            .on((local, foreign) => ({
-              local: local.customerId,
-              foreign: foreign._id,
-            }))
-            .as('items'),
-        ),
-      ).toThrow(
-        expect.objectContaining({
-          message:
-            'lookup() from(): the contract has no root "nonexistent". A root is a model\'s name on the ORM client, such as "users" in db.orm.users. Roots: orders, users, customers, accounts',
-          meta: { root: 'nonexistent' },
-        }),
-      );
-    });
-
     // AC-2 runtime backstop: compile-time gating via LookupOnResult's
     // LeafExpression already rejects non-leaf returns at the type level
     // (covered in builder.test-d.ts), but a defensive runtime guard
@@ -393,22 +371,10 @@ describe('PipelineChain', () => {
 });
 
 describe('mongoQuery()', () => {
-  it('from() creates builder for known root', () => {
+  it('from() starts a pipeline on a collection', () => {
     const p = mongoQuery({ context: contextOf(testContract) });
     const builder = p.from('orders');
     const plan = builder.build();
     expect(plan.collection).toBe('orders');
-  });
-
-  it('from() throws for a name that is no root, naming the roots', () => {
-    const p = mongoQuery({ context: contextOf(testContract) });
-    expect(() => p.from('nonexistent' as 'orders')).toThrow(
-      expect.objectContaining({
-        code: 'ORM.MODEL_UNKNOWN',
-        message:
-          'from(): the contract has no root "nonexistent". A root is a model\'s name on the ORM client, such as "users" in db.orm.users. Roots: orders, users, customers, accounts',
-        meta: { root: 'nonexistent' },
-      }),
-    );
   });
 });

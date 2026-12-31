@@ -1,0 +1,64 @@
+import type { MongoContract } from '@internal/mongo-contract';
+import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
+import { expectTypeOf } from 'vitest';
+import type { QueryRoot } from '../src/query';
+import type { SharedCollectionContract } from './fixtures/shared-collection-contract';
+import type { TContract } from './fixtures/test-contract';
+
+type PlanRow<P extends MongoQueryPlan> = P extends MongoQueryPlan<infer R> ? R : never;
+
+declare const query: QueryRoot<SharedCollectionContract>;
+declare const testQuery: QueryRoot<TContract>;
+declare const plainQuery: QueryRoot<MongoContract>;
+
+describe('from()', () => {
+  it('has the fields of the model stored in the collection, whatever the roots name', () => {
+    const plan = query.from('owners').build();
+    expectTypeOf<PlanRow<typeof plan>>().toEqualTypeOf<{
+      readonly _id: string;
+      readonly name: string;
+    }>();
+  });
+
+  it('has the fields of the base model on a polymorphic collection', () => {
+    expectTypeOf(query.from('tasks')._modelName).toEqualTypeOf<'Task'>();
+  });
+
+  it('refuses a misspelt collection, a model name and a root name', () => {
+    // @ts-expect-error -- no such collection
+    testQuery.from('order');
+    // @ts-expect-error -- a model's name
+    testQuery.from('Order');
+    // @ts-expect-error -- a root's name
+    query.from('bugs');
+  });
+
+  it('leaves a collection that stores several root models to the check at run time', () => {
+    expectTypeOf(query.from('animals')._modelName).toEqualTypeOf<'Cat' | 'Dog'>();
+  });
+
+  it('takes any string for a plain MongoContract', () => {
+    plainQuery.from('anything');
+    plainQuery.from('anything' as string);
+  });
+});
+
+describe('from() inside lookup()', () => {
+  it('refuses a misspelt collection', () => {
+    query.from('owners').lookup((from) => {
+      // @ts-expect-error -- no such collection
+      from('owner');
+      return from('tasks')
+        .on((local, foreign) => ({ local: local.name, foreign: foreign.title }))
+        .as('tasks');
+    });
+  });
+
+  it('takes any string for a plain MongoContract', () => {
+    plainQuery.from('anything').lookup((from) =>
+      from('other')
+        .on((local, foreign) => ({ local: local.rawPath('_id'), foreign: foreign.rawPath('_id') }))
+        .as('joined'),
+    );
+  });
+});

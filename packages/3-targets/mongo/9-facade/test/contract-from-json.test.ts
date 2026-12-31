@@ -104,10 +104,9 @@ describe('the query builder of a static context', () => {
   });
 
   it('builds queries over the contract of its context', () => {
-    const { query, contract } = mongoStatic({ contract: authoredContract() });
-    const root = Object.keys(contract.roots)[0] as keyof typeof contract.roots & string;
+    const { mql, contract } = mongoStatic({ contract: authoredContract() });
 
-    expect(query.from(root).build()).toMatchObject({
+    expect(mql.from('accounts').build()).toMatchObject({
       collection: 'accounts',
       meta: { storageHash: contract.storage.storageHash, lane: 'mongo-query' },
     });

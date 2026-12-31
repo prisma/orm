@@ -1,8 +1,12 @@
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import mongoControlDriver from '@internal/driver-mongo/control';
+import { defineContract, field, model, type } from '@internal/mongo/contract-builder';
+import mongoStatic from '@internal/mongo/static';
 import type { MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import { RawDeleteManyCommand, RawInsertManyCommand } from '@internal/mongo-query-ast/execution';
+import { mongoQuery } from '@internal/mongo-query-builder';
 import {
   deserializeMongoOps,
   MongoMigrationRunner,
@@ -11,8 +15,12 @@ import {
 import {
   createCollection,
   createIndex,
+  dataTransform,
+  deleteDocuments,
   dropCollection,
   dropIndex,
+  rawAggregate,
+  rawUpdateMany,
   setValidation,
   validatedCollection,
 } from '@internal/target-mongo/migration';
@@ -297,6 +305,55 @@ describe('Migration authoring round-trip (factory → serialize → deserialize 
 
       const collections = await db.listCollections({ name: 'posts' }).toArray();
       expect(collections).toHaveLength(1);
+    });
+  });
+
+  describe('dataTransform', () => {
+    it('changes the documents of a collection that stores two models, as the error of from() says', async () => {
+      const fields = { _id: field.scalar(type.ObjectId()), name: field.scalar(type.String()) };
+      const { context } = mongoStatic({
+        contract: defineContract({
+          models: {
+            Cat: model('Cat', { collection: 'animals', fields }),
+            Dog: model('Dog', { collection: 'animals', fields }),
+          },
+        }),
+      });
+      const query = mongoQuery({ context });
+      await db
+        .collection('animals')
+        .insertMany([
+          { name: 'Tom' },
+          { name: 'Rex', legs: 3 },
+          { name: 'Old', legs: 0 },
+          { name: 'Gone', legs: 1 },
+        ]);
+
+      expect(() => query.from('animals')).toThrow(
+        'In a migration, use rawAggregate(...), rawUpdateMany(...) or deleteDocuments(...), or rawCommand(...) with a raw command, such as RawInsertManyCommand.',
+      );
+      await runOps([
+        dataTransform('fill-legs', {
+          check: {
+            source: () => rawAggregate('animals', [{ $match: { legs: { $exists: false } } }]),
+          },
+          run: () => rawUpdateMany('animals', { legs: { $exists: false } }, { $set: { legs: 4 } }),
+        }),
+        deleteDocuments({ collection: 'animals', filter: { legs: 0 } }),
+        dataTransform('delete', {
+          run: () => query.rawCommand(new RawDeleteManyCommand('animals', { legs: 1 })),
+        }),
+        dataTransform('insert', {
+          run: () =>
+            query.rawCommand(new RawInsertManyCommand('animals', [{ name: 'New', legs: 4 }])),
+        }),
+      ]);
+
+      expect(await db.collection('animals').find().project({ _id: 0 }).toArray()).toEqual([
+        { name: 'Tom', legs: 4 },
+        { name: 'Rex', legs: 3 },
+        { name: 'New', legs: 4 },
+      ]);
     });
   });
 

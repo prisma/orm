@@ -28,6 +28,8 @@ MongoDB's data model is fundamentally different from SQL: documents instead of r
 - **The contract describes what is intended, and the database can be made to enforce it.** MongoDB enforces no types by default. Migrations give each managed collection a validator that is derived from the contract. Validators are *closed*: a document with a field that no model declares is refused, and a document of a model with variants has to match exactly one of them. What a field may contain follows from its codec, so the types of an extension work without any change to the derivation. Where a value object contains itself, the validator describes the first level and accepts any object below it, so that no valid document is refused. Collections that Prisma doesn't own get no validator, because the shape of their documents isn't Prisma's to decide, and neither do those of a Prisma 6 schema, because a Prisma 6 database has none. If several models share a collection, nothing tells their documents apart, so renaming or removing a field that another of them also stores is refused, unless all of them rename it in the same way.
 - **Prisma adds no guarantee that MongoDB doesn't have.** There is no emulated referential integrity: deleting a document leaves alone the documents that refer to it.
 - **Every read is an aggregation pipeline,** also a simple one. MongoDB's `find()` can do nothing that a pipeline can't, and a second way would double the work for each feature of queries ([ADR 183](../../../architecture%20docs/adrs/ADR%20183%20-%20Aggregation%20pipeline%20only%2C%20never%20find%20API.md)).
+- **The client builds and runs plans as the client for PostgreSQL does.** `db.mql` builds plans, as `db.sql` does, and `db.query(plan)` and `db.execute(plan)` run them. `db.mql.from(...)`, `from(...)` inside `lookup(...)` and `db.raw.collection(...)` take the collection's name in the database, as `$lookup` and the driver do. The builder starts with `from('users')` and not with a property such as `db.mql.users`, because a collection could otherwise have the name of a method beside it, such as `rawCommand`. Elsewhere a clash like this is avoided by keeping our names out: raw SQL is on `db.raw`, and not on `db.sql`. Here that isn't enough, because a migration has no `db`, and needs `rawCommand` of `mongoQuery(...)` for a command without a helper, such as an insert. So `rawCommand` stands beside the collections. `from` is also the word inside `lookup(...)` ([ADR 342](../../../architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md)).
+- **Two models can share a collection, and nothing in a document says to which of them it belongs.** A query of the ORM on one of them also finds, updates and deletes the documents of the other. `from(...)` refuses such a collection, because its documents have no one type. Which collection each model is stored in decides this, and not the names in `roots`. The refusal can be loosened later without breaking anybody. The ways around it are the ORM client, a raw command, and a `$lookup` stage given to `.pipe(stage)`.
 - **Mutations keep MongoDB's operators,** such as `$inc` and `$push`, because they are atomic changes that an assignment can't express. One update takes one operation for each field. Two aren't combined, because only some pairs have a combined form: two additions make a sum, but adding to a list and removing from it make nothing.
 - **Names say how far a write reaches.** The query builder has `updateAll` and `deleteAll` for writes without a condition, so that they are easy to find in the code. There is no `upsertMany`, because MongoDB inserts at most one document then, and the name would mislead.
 - **The ORM client and the query builder divide the work.** The ORM client thinks in models and can span collections. The query builder works on one collection with one command, for reads as well as for writes, and migrations use it, too, instead of building commands by hand. In the query builder, a method exists only where MongoDB can carry it out after the calls before it, so an illegal chain doesn't compile ([ADR 201](../../../architecture%20docs/adrs/ADR%20201%20-%20State-machine%20pattern%20for%20typed%20DSL%20builders.md)). It addresses a field in the same way in a filter and in an update ([ADR 180](../../../architecture%20docs/adrs/ADR%20180%20-%20Dot-path%20field%20accessor.md)).
@@ -126,7 +128,7 @@ A Prisma 6 MongoDB schema can be the contract source as it is (`prisma6Schema`),
 
 **The problem without Prisma 8**: The `mongodb` driver's TypeScript support is shallow: dot-notation for nested fields is untyped, aggregation pipelines are `Document[]`, and update operators are not checked against your schema. Mongoose relaxes `FilterQuery` to `any` for generic functions to compile.
 
-**What Prisma 8 gives you**: two query surfaces on one `db` value. The ORM (`db.orm.<collection>`) covers CRUD and references. The query builder (`db.query.from('<collection>')`) covers aggregation, and also writes on one collection.
+**What Prisma 8 gives you**: two query surfaces on one `db` value. The ORM (`db.orm.<collection>`) covers CRUD and references. The query builder (`db.mql.from('<collection>')`) covers aggregation, and also writes on one collection.
 
 #### Reading data
 
@@ -162,13 +164,13 @@ The key behaviors:
 ```typescript
 import { acc } from '@prisma/orm-mongo/query-builder';
 
-const plan = db.query
+const plan = db.mql
   .from('posts')
   .match((f) => f.authorId.eq(authorId))
   .group((f) => ({ _id: f.kind, postCount: acc.count() }))
   .sort({ postCount: -1 })
   .build();
-const byKind = await (await db.runtime()).query(plan);
+const byKind = await db.query(plan);
 ```
 
 The pipeline builder is typed against the contract: stage by stage, it knows the shape of the documents flowing through it. It also has `lookup`, `geoNear`, `search` and `vectorSearch` stages.
@@ -246,7 +248,7 @@ Prisma ORM 6 had transactions on MongoDB. Until Prisma 8 has them, an applicatio
 | Embedded documents | ✅ Native | ✅ Native | 🟡 Composite types | ✅ Value objects |
 | Polymorphism / unions | 🟡 Native (untyped) | 🟡 Discriminator plugin | ❌ Json fallback | ✅ Discriminator and variants |
 | Schema validation | 🟡 Manual $jsonSchema | 🟡 Plugin-based | ❌ None | ✅ `$jsonSchema` validators kept in step with the contract by migrations |
-| Aggregation pipelines | 🟡 Untyped arrays | 🟡 Untyped arrays | 🟡 `aggregateRaw` | ✅ Typed pipeline builder (`db.query`) |
+| Aggregation pipelines | 🟡 Untyped arrays | 🟡 Untyped arrays | 🟡 `aggregateRaw` | ✅ Typed pipeline builder (`db.mql`) |
 | Vector / Atlas Search | 🟡 Raw pipeline stages | 🟡 Raw pipeline stages | 🟡 Raw queries | 🟡 `vectorSearch` and `search` stages on the pipeline builder |
 | Change streams | ✅ Native | ✅ Native | ❌ Not supported | ❌ Not supported |
 | Schema evolution | ❌ Manual scripts | 🟡 Manual (middleware) | ❌ No Mongo migrations | ✅ Planned migrations with data transforms |

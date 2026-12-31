@@ -23,9 +23,9 @@ import { acc } from '@prisma/orm-mongo/query-builder';
 import type { Contract } from './contract';
 import contractJson from './contract.json' with { type: 'json' };
 
-const { query } = mongoStatic({ contract: contractFromJson<Contract>(contractJson) });
+const { mql } = mongoStatic({ contract: contractFromJson<Contract>(contractJson) });
 
-const plan = query
+const plan = mql
   .from('orders')
   .match((f) => f.status.eq('active'))
   .group((f, acc) => ({
@@ -53,7 +53,11 @@ If you need a single document, it's a pipeline ending in `.limit(1)`. If you wan
 
 ## Building a query
 
-Every query starts at `query.from(collectionName)` and walks through up to three states:
+`mql` is the same builder as `db.mql` on a client. `db.query(plan)` runs a plan and returns its rows, and `db.execute(plan)` resolves to `{ affectedRows }`: the documents that an update changed or a delete removed.
+
+`from` takes the collection's name in the database, not the model's, and gives the fields of the model stored in it. For a collection that stores several root models, it throws `ORM.OPERATION_UNSUPPORTED`, because nothing in its documents tells the models apart: use the ORM or `db.raw` for it. The ORM doesn't separate them either: a query on one of the models also finds, updates and deletes the documents of the others. On a polymorphic collection, the fields are those of the base model.
+
+Every query starts at `mql.from(collectionName)` and walks through up to three states:
 
 ```text
 CollectionHandle  →  FilteredCollection  →  PipelineChain  →  Terminal
@@ -81,7 +85,7 @@ What goes in between is the pipeline. The stages below are organised by what the
 Examples in the rest of this page assume:
 
 ```ts
-const orders = query.from('orders');
+const orders = mql.from('orders');
 import { acc, fn } from '@prisma/orm-mongo/query-builder';
 ```
 
@@ -164,7 +168,7 @@ orders.bucketAuto({ groupBy: MongoAggFieldRef.of('amount'), buckets: 5 }).build(
 
 ### Join
 
-`lookup` is a typed equi-join. The callback grounds the foreign root, then `on(...)` selects the matching fields and `as(...)` names the sidecar array:
+`lookup` is a typed equi-join. The callback names the foreign collection, then `on(...)` selects the matching fields and `as(...)` names the sidecar array:
 
 ```ts
 orders
@@ -217,11 +221,11 @@ Writes branch by where in the chain they live:
 **Unqualified writes** are valid only on the root `CollectionHandle`:
 
 ```ts
-query.from('orders').insertOne({ customerId: '…', amount: 99, status: 'active' });
-query.from('orders').insertMany([ /* … */ ]);
-query.from('orders').updateAll((f) => [f.status.set('archived')]);
-query.from('orders').deleteAll();
-query.from('orders').upsertOne((f) => f._id.eq('o-1'), (f) => [f.amount.set(0)]);
+mql.from('orders').insertOne({ customerId: '…', amount: 99, status: 'active' });
+mql.from('orders').insertMany([ /* … */ ]);
+mql.from('orders').updateAll((f) => [f.status.set('archived')]);
+mql.from('orders').deleteAll();
+mql.from('orders').upsertOne((f) => f._id.eq('o-1'), (f) => [f.amount.set(0)]);
 ```
 
 **Filtered writes** are valid after `.match(...)`:
@@ -315,7 +319,7 @@ import { MongoLimitStage } from '@prisma/orm-mongo/query-ast/execution';
 orders.pipe(new MongoLimitStage(5)).build();
 
 // Drop entirely below the pipeline builder for arbitrary commands.
-query.rawCommand({ /* full Mongo command */ });
+mql.rawCommand({ /* full Mongo command */ });
 ```
 
 Prefer `pipe(...)` over `rawCommand(...)` when possible — `pipe` keeps the rest of the chain typed, while `rawCommand` is a complete bypass.
@@ -329,7 +333,7 @@ A few corners of the API are intentionally not yet typed:
 - **`$facet` branches** are arrays of raw `MongoPipelineStage`, not chained typed builders. Branch results do not propagate per-branch shapes.
 - **Polymorphic-variant filtering** has known gaps in the Mongo migration planner that may surface as runtime mismatches against the generated `$jsonSchema` validators. See [Subsystem 10 — MongoDB Family § Migration authoring](../architecture%20docs/subsystems/10.%20MongoDB%20Family.md#migration-authoring) for the current state.
 
-For unknown stages on a known shape, use `pipe(...)`. For commands the typed surface cannot express at all (`createIndex`, `runCommand`, …), use `query.rawCommand(...)`.
+For unknown stages on a known shape, use `pipe(...)`. For commands the typed surface cannot express at all (`createIndex`, `runCommand`, …), use `mql.rawCommand(...)`.
 
 ## Alternatives considered
 

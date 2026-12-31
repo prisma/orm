@@ -124,5 +124,14 @@
     "lastRelease": "8.0.1",
     "fingerprint": "c4afdbfeaa1d8207",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+  },
+  {
+    "path": "./orm",
+    "export": "mongoRaw",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "272b51785c7b81d4",
+    "reason": "`collection` takes the name of a collection of the contract, where it took a name from the contract's `roots`. The two were the same unless the author of the contract had set `roots`; then pass the collection's name. See upgrade-instructions/pending/mongo-query-builder-names."
   }
 ]

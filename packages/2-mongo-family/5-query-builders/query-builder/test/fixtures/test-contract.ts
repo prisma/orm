@@ -260,7 +260,7 @@ type TestStorage = {
   };
 };
 
-export type TestContract = Omit<MongoContract<TestStorage>, 'domain'> & {
+export type TestContract = Omit<MongoContract<TestStorage>, 'domain' | 'roots'> & {
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {

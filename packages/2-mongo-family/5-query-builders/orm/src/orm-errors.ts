@@ -6,6 +6,7 @@ import {
 
 type OrmSubcode =
   | 'ARGUMENT_INVALID'
+  | 'COLLECTION_UNKNOWN'
   | 'MODEL_UNKNOWN'
   | 'RELATION_UNKNOWN'
   | 'WHERE_MISSING'

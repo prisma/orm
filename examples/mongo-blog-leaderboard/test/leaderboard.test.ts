@@ -32,8 +32,7 @@ describe('mongo-blog-leaderboard', { timeout: mongoMemoryServerTimeoutMs }, () =
   it('ranks authors by post count and embeds the user via $lookup', async () => {
     await seed(db.orm);
 
-    const runtime = await db.runtime();
-    const rows = await getAuthorLeaderboard(db, runtime);
+    const rows = await getAuthorLeaderboard(db);
 
     expect(rows).toHaveLength(3);
 
@@ -54,8 +53,7 @@ describe('mongo-blog-leaderboard', { timeout: mongoMemoryServerTimeoutMs }, () =
   });
 
   it('returns an empty leaderboard when there are no posts', async () => {
-    const runtime = await db.runtime();
-    const rows = await getAuthorLeaderboard(db, runtime);
+    const rows = await getAuthorLeaderboard(db);
     expect(rows).toEqual([]);
   });
 });

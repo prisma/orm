@@ -150,11 +150,6 @@ describe('builder shape tests', () => {
     );
   });
 
-  // Bad-from(name) typo rejection is intentionally not tested here — it is
-  // deferred to TML-2400 (Contract.roots: Record<string, string> widens
-  // keyof under intersection, identical to today's mongoQuery.from('bad')
-  // behaviour). See spec § Open Questions / Resolved decisions.
-
   it('replaceRoot() replaces entire shape', () => {
     const p = mongoQuery({ context: contextOf(contract) });
     type NewShape = {

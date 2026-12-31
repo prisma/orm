@@ -205,11 +205,13 @@ const id = new ObjectId();
 
 Exports: `BigNumber`, `Binary`, `BSONRegExp`, `BSONSymbol`, `Code`, `Decimal128`, `Double`, `Int32`, `Long`, `MaxKey`, `MinKey`, `MongoClient`, `ObjectId`, `Timestamp`, `UUID`.
 
-The query builder (`db.query`) and `db.raw` send values as given, so compare a `Uuid` field there with `new UUID(text)`, as an `ObjectId` field with `new ObjectId(hex)`. Text matches nothing, without an error. The ORM takes the text.
+The query builder (`db.mql`) and `db.raw` send values as given, so compare a `Uuid` field there with `new UUID(text)`, as an `ObjectId` field with `new ObjectId(hex)`. Text matches nothing, without an error. The ORM takes the text.
 
 ### `@internal/mongo/runtime`
 
 The default export is `mongo({ contract, ... })`, a lazy MongoDB client. It builds an execution stack from the MongoDB target, adapter and runtime driver descriptor (`@internal/driver-mongo/runtime`), as `postgres()` does. On the first query or `connect()` it creates the driver with `stack.driver.create()` and connects it to the binding resolved from `url`, `uri` + `dbName`, `mongoClient` + `dbName` or `binding`. `close()` closes the driver: a `MongoClient` the driver created from a URL is closed, and a `mongoClient` the caller passed stays open. Of the options of a `mongoClient` the caller passed, Prisma overrides two for its own commands. `forceServerObjectId`: the driver makes the `_id` of each document that `create()`, `createAll()` or another insert sends without one, so that the insert can return it. `promoteBuffers`: binary data always arrives as the driver's `Binary`, never as a `Buffer`, which has lost the subtype that tells a UUID from plain bytes, so rows of `db.raw`, and of the query builder after a stage such as `group` or `lookup`, hold a `Binary`. Prisma overrides both also when they are set in the connection URL. The caller's own use of the client is unchanged.
+
+`db.mql` and `db.raw` build plans. They take a collection's name in the database, as in `db.mql.from('users')`. `db.query(plan)` runs one and returns its rows; `db.execute(plan)` runs an update or delete and returns `{ affectedRows }`, the number of documents it changed or deleted.
 
 Options besides the binding:
 
@@ -222,7 +224,7 @@ Options besides the binding:
 
   Without `log`, the runtime logs to the console: errors to `console.error` and warnings to `console.warn`, which in Node write to standard error, info events to `console.info`, and debug events nowhere. To silence it, pass `log: { info() {}, warn() {}, error() {} }`.
 
-`db.prepare(declaration, callback)` builds a prepared statement: the callback runs once with one placeholder per declared parameter and returns a query-builder plan or an ORM read (`db.orm.users.where({ email: p.email }).prepared.first()`), whose plan is lowered once. It opens no connection, so a client with no binding can prepare; a closed client rejects with `DRIVER.NOT_CONNECTED`. Run the handle against the runtime: `await ps.query(await db.runtime(), params).toArray()`, or `ps.execute(...)` for an update or delete. A prepared ORM read's `query` returns what the ad-hoc read returns: a row stream for `.prepared.all()`, a promise for `.prepared.first()` and `.prepared.firstOrThrow()`. Declarations are checked against the contract's codec ids. See [ADR 318](../../../../docs/architecture%20docs/adrs/ADR%20318%20-%20MongoDB%20prepared%20statements.md).
+`db.prepare(declaration, callback)` builds a prepared statement: the callback runs once with one placeholder per declared parameter and returns a query-builder plan or an ORM read (`db.orm.users.where({ email: p.email }).prepared.first()`), whose plan is lowered once. It opens no connection, so a client with no binding can prepare; a closed client rejects with `DRIVER.NOT_CONNECTED`. Run the handle against the runtime, not against `db`: `await ps.query(await db.runtime(), params).toArray()`, or `ps.execute(...)` for an update or delete. A prepared ORM read's `query` returns what the ad-hoc read returns: a row stream for `.prepared.all()`, a promise for `.prepared.first()` and `.prepared.firstOrThrow()`. Declarations are checked against the contract's codec ids. See [ADR 318](../../../../docs/architecture%20docs/adrs/ADR%20318%20-%20MongoDB%20prepared%20statements.md).
 
 #### Writing a MongoDB extension
 
