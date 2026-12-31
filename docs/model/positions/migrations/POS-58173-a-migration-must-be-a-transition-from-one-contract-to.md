@@ -12,3 +12,4 @@ Every migration on every target. The `from`-contract and the `to`-contract of a 
 
 * [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)
+* [Checking a migration before the deploy](../../../design/subjects/migrations/previewing.md)

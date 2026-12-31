@@ -12,3 +12,4 @@ Every project with migrations, also for pull requests from forks, because the co
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [Checking a migration before the deploy](../../../design/subjects/migrations/previewing.md)

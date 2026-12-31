@@ -10,3 +10,4 @@ description: "Every command that changes a database must first bring Prisma's ow
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Checking a migration before the deploy](../../design/subjects/migrations/previewing.md)

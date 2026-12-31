@@ -11,3 +11,4 @@ Every ref of the application except `db`. `db init`, `db update`, `db migrate` a
 
 * [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)
+* [Checking a migration before the deploy](../../../design/subjects/migrations/previewing.md)

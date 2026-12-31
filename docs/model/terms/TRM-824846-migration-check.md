@@ -7,3 +7,4 @@ description: "`migration check` is the command that checks whether the migration
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Checking a migration before the deploy](../../design/subjects/migrations/previewing.md)

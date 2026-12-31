@@ -9,5 +9,6 @@ description: "The comparison of the schema at the end of a run must be the one t
 
 # Presented in
 
+* [Checking a migration before the deploy](../../design/subjects/migrations/previewing.md)
 * [Running a migration](../../design/subjects/migrations/running.md)
 * [Verifying and signing a database](../../design/subjects/migrations/verifying.md)

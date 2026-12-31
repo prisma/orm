@@ -6,4 +6,5 @@ description: "A real database can differ from what the files in the repository s
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [Checking a migration before the deploy](../../../design/subjects/migrations/previewing.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)

@@ -9,4 +9,5 @@ Every target. It does not rest on a history of what was once run, or on trying t
 
 # Presented in
 
+* [Checking a migration before the deploy](../../design/subjects/migrations/previewing.md)
 * [Running a migration](../../design/subjects/migrations/running.md)
