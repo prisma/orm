@@ -2008,7 +2008,7 @@ Using a driver, a client, or the CLI control client before `connect(...)` has be
 
 ### DRIVER.CURSOR_NOT_RETURNED
 
-A query on a PostgreSQL client created with the `cursor` option got no rows, because something that wraps the `query()` method of the `pg` client, such as a tracing library or your own code, returned neither the cursor that `pg` returned nor a result. The statement may have run. Nothing of a transaction is stored before its `COMMIT` is sent. If the statement was the `COMMIT`, or ran outside a transaction, what it writes or commits may be stored or not, and neither the error nor Prisma can tell which. Sent again, it may be stored twice.
+A query on a PostgreSQL client created with the `cursor` option got no rows, because something that wraps the `query()` method of the `pg` client, such as a tracing library or your own code, returned neither the cursor that `pg` returned nor a result. The statement may have run. Nothing of a transaction is stored before its `COMMIT` is sent. If the statement was the `COMMIT`, or ran outside a transaction, what it writes or commits may be stored or not, and neither the error nor Prisma can tell which. In these two cases, if you send the statement or run the transaction again, its work may be stored twice.
 
 Let the wrapper return what `query()` returned. If it is in a package that you installed, update the package or switch off what it does with `pg`. Or create the client without `cursor`.
 
@@ -2016,13 +2016,13 @@ Let the wrapper return what `query()` returned. If it is in a package that you i
 
 A prepared statement failed again after the PostgreSQL driver discarded a stale handle and retried with a fresh handle. The normalized PostgreSQL error is attached as `cause`, and says why. Payload: `handle`.
 
-In a transaction, the cause is usually SQLSTATE `25P02`, because the first failure had aborted the transaction. Run the whole transaction again: nothing of it is stored, and the driver prepares the statement anew. If this happens often, look for what makes prepared statements go out of date, such as a migration while the application runs, or a connection pooler. Outside a transaction, and if the cause is a timeout or a lost connection, what the statement writes may be stored or not, and neither the error nor Prisma can tell which. Sent again, it may be stored twice.
+In a transaction, the cause is usually SQLSTATE `25P02`, because the first failure had aborted the transaction. Run the whole transaction again: nothing of it is stored, and the driver prepares the statement anew. If this happens often, look for what makes prepared statements go out of date, such as a migration while the application runs, or a connection pooler. Outside a transaction, if the cause is a timeout or a lost connection, what the statement writes may be stored or not, and neither the error nor Prisma can tell which. If you send it again, it may be stored twice.
 
 ### DRIVER.QUERY_TIMEOUT
 
 The `query_timeout` of the `pg` client passed before a statement on PostgreSQL was done. You set this option on your `pg.Pool` or `pg.Client`, or in the connection URL. The error is the one of `pg`, with its message `Query read timeout`; the runtime driver adds the code. It is the same with and without the `cursor` option. `db.transaction()` reports a `COMMIT` that timed out as [`RUNTIME.TRANSACTION_COMMIT_FAILED`](#runtimetransaction_commit_failed), with this error as `cause`.
 
-The timeout doesn't stop a statement on the server. Nothing of a transaction is stored before its `COMMIT` is sent. If the statement was the `COMMIT`, or ran outside a transaction, what it writes or commits may be stored or not, and neither the error nor Prisma can tell which. Sent again, it may be stored twice. With `cursor`, the time also runs while your code works on the rows.
+The timeout doesn't stop a statement on the server. Nothing of a transaction is stored before its `COMMIT` is sent. If the statement was the `COMMIT`, or ran outside a transaction, what it writes or commits may be stored or not, and neither the error nor Prisma can tell which. In these two cases, if you send the statement or run the transaction again, its work may be stored twice. With `cursor`, the time also runs while your code works on the rows.
 
 To get this error less often, set PostgreSQL's `statement_timeout` below `query_timeout`, for example in the options of your `pg.Pool`. The server then stops a slow statement itself, and you get PostgreSQL's error with SQLSTATE `57014`. Nothing of the statement is stored then, except what a procedure has committed before. It doesn't stop a slow `COMMIT`. Or set a longer `query_timeout`.
 

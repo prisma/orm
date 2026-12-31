@@ -323,7 +323,7 @@ describe('postgres prepared statements', () => {
       expect(envelope.severity).toBe('error');
       expect(envelope.details).toEqual({ handle: 'pn_2' });
       expect(envelope).toMatchObject({
-        why: 'The server refused the prepared statement with a code that usually means that it is out of date (SQLSTATE 26000 or 0A000). The driver prepared it again, and the second attempt failed, too. The cause says why. In a transaction, it is usually SQLSTATE 25P02, because the first failure had aborted the transaction, and nothing of it is stored. Outside a transaction, and if the cause is a timeout or a lost connection, what the statement writes may be stored or not, and neither this error nor Prisma can tell which. Sent again, it may be stored twice.',
+        why: 'The server refused the prepared statement with a code that usually means that it is out of date (SQLSTATE 26000 or 0A000). The driver prepared it again, and the second attempt failed, too. The cause says why. In a transaction, it is usually SQLSTATE 25P02, because the first failure had aborted the transaction, and nothing of it is stored. Outside a transaction, if the cause is a timeout or a lost connection, what the statement writes may be stored or not, and neither this error nor Prisma can tell which. If you send it again, it may be stored twice.',
         nextActions: [
           {
             kind: 'user-choice',

@@ -59,16 +59,18 @@ How strict the guardrails are depends on the database. Development databases are
 
 ### Advice the user can follow: it fits who gets it, where, and how often
 
-Prisma ORM gives advice in errors, warnings and the output of commands, and in its documentation, upgrade instructions and skills. For each piece of advice, first work out who gets it, where, and how often. Then ask whether they would do it there:
+Prisma ORM advises only what the one who gets the advice would do where it reaches them. Otherwise, it says what happened and what is uncertain. This holds for errors, warnings and the output of commands, and for documentation, upgrade instructions and skills. So whoever writes advice first works out who gets it, where, and how often:
 
 - **An error while an application runs** reaches the code that catches it, while a request waits for an answer, perhaps a thousand times a day. The developer sees it later, in a log. Suppose that a write timed out. "Wait until the server has finished, check what was stored, and run again what is missing" is possible for a developer with a database console and time for one failure. But the code can't do it, and nobody does it for each of a thousand.
 - **An error or a warning of a command** reaches somebody at a terminal, an agent, or the log of a CI job, once for each run. "Pass `--db`" is good advice for all of them. "Open this page in a browser" is none for a CI job.
 - **A page about an error,** such as an entry of the error reference, is judged by the situation in which the error arrives, and not by that of somebody who has time to read.
 - **A step of an upgrade instruction or a skill** is done once for each project, by a person or an agent, on all its code and data.
 
-That each step is possible for somebody isn't enough. Advice that nobody follows where it arrives hides that nothing can be done. And a warning that comes back whatever its readers do teaches them to ignore warnings, also those that matter. So Prisma ORM leaves such advice out. It says what happened and what is uncertain, for example that the write may be stored or not, and that Prisma can't tell which. If advice suits only some of its readers, it says whom it is for. What a reader can change once to prevent the next case, such as a setting or a mistake in the code, is good advice.
+That each step is possible for somebody isn't enough. Advice that nobody follows where it arrives hides that nothing can be done. And a warning that comes back whatever its readers do teaches them to ignore warnings, also those that matter. So Prisma ORM leaves such advice out, and says, for example, that the write may be stored or not, and that Prisma can't tell which. What a reader can change once to prevent the next case, such as a setting or a mistake in the code, is good advice.
 
-This limits advice, and not information. Prisma ORM still reports every error. If the user can deal with a fault in another way, the text names that way. Prisma ORM also says what it has left out or couldn't check, because the user would otherwise take the result for complete. And a warning that only states a fact, and advises nothing, is still given ([ADR 224](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20%E2%80%94%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md)).
+Some advice reaches different readers and suits only some of them, such as "open this page in a browser" at a terminal and in a CI job. Then it says whom it is for. But naming a reader isn't enough: the text has to reach this reader there regularly, and they have to be willing to do it as often as it comes. "If you have a database console and only one such failure" names a reader whom the error hardly ever reaches.
+
+This limits advice, and not information. Prisma ORM still reports every error. If there is another way to deal with a fault that its reader would take there, the text names it. Prisma ORM also says what it has left out or couldn't check, because the user would otherwise take the result for complete. And a warning that only states a fact, and advises nothing, is still given ([ADR 224](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20%E2%80%94%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md)).
 
 ## Users work with models, across databases and JavaScript platforms
 

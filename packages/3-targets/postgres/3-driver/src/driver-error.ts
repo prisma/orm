@@ -53,7 +53,7 @@ export function notConnectedError(
 
 /** For a statement that may have run although nobody got its answer. */
 export const WHAT_MAY_BE_STORED =
-  'Nothing of a transaction is stored before its COMMIT is sent. If the statement was the COMMIT, or ran outside a transaction, what it writes or commits may be stored or not, and neither this error nor Prisma can tell which. Sent again, it may be stored twice.';
+  'Nothing of a transaction is stored before its COMMIT is sent. If the statement was the COMMIT, or ran outside a transaction, what it writes or commits may be stored or not, and neither this error nor Prisma can tell which. In these two cases, if you send the statement or run the transaction again, its work may be stored twice.';
 
 export const TAKE_ANOTHER_CONNECTION: NextAction = {
   kind: 'user-choice',

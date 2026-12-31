@@ -114,7 +114,7 @@ export const timedOut = {
   code: 'DRIVER.QUERY_TIMEOUT',
   category: 'DRIVER',
   severity: 'error',
-  why: 'The query_timeout of the pg client passed before the statement was done. That does not stop a statement on the server. Nothing of a transaction is stored before its COMMIT is sent. If the statement was the COMMIT, or ran outside a transaction, what it writes or commits may be stored or not, and neither this error nor Prisma can tell which. Sent again, it may be stored twice.',
+  why: 'The query_timeout of the pg client passed before the statement was done. That does not stop a statement on the server. Nothing of a transaction is stored before its COMMIT is sent. If the statement was the COMMIT, or ran outside a transaction, what it writes or commits may be stored or not, and neither this error nor Prisma can tell which. In these two cases, if you send the statement or run the transaction again, its work may be stored twice.',
   nextActions: [
     {
       kind: 'user-choice',

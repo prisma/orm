@@ -486,7 +486,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
           code: 'DRIVER.CURSOR_NOT_RETURNED',
           message:
             'The pg client was given a cursor, and its query() returned neither the cursor nor a result. The statement may have run.',
-          why: 'Something that wraps the query() method of the pg client, such as a tracing library, does not return what pg returned. Nothing of a transaction is stored before its COMMIT is sent. If the statement was the COMMIT, or ran outside a transaction, what it writes or commits may be stored or not, and neither this error nor Prisma can tell which. Sent again, it may be stored twice.',
+          why: 'Something that wraps the query() method of the pg client, such as a tracing library, does not return what pg returned. Nothing of a transaction is stored before its COMMIT is sent. If the statement was the COMMIT, or ran outside a transaction, what it writes or commits may be stored or not, and neither this error nor Prisma can tell which. In these two cases, if you send the statement or run the transaction again, its work may be stored twice.',
           nextActions: [
             {
               kind: 'edit-file',
