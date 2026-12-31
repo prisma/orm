@@ -204,7 +204,7 @@ await db.transaction((tx) => currentTx.run(tx, async () => {
 }));
 ```
 
-The hook's statement is sent after the nested transaction has ended. Statements sent at once, as in `Promise.all`, need a lock around the audit, because a second nested transaction is refused while one is open. In the callback of a nested transaction, do not await a statement that was sent before it, nor the outcome of the hook's own statement: when a hook still keeps that statement back, both wait for ever, or until the transaction's `timeout`. The log then gets the warning `runtime.statement.waiting-for-nested-transaction`.
+The hook's statement is sent after the nested transaction has ended. Statements sent at once, as in `Promise.all`, need a lock around the audit, because a second nested transaction is refused while one is open. In the callback of a nested transaction, do not await a statement that was sent before it, nor the outcome of the hook's own statement: when a hook still keeps that statement back, both wait for ever, or until the transaction's `timeout`. The log then gets the warning `runtime.statement.waiting-for-transaction`.
 
 To write the row only after the statement, use `activityEnded`. There, the `activity.plan` of a statement from the query builder or the ORM has no `sql`, unless it was prepared. So keep `plan.sql` in `ctx.state(key)` in `beforeEncode`, as below.
 

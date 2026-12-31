@@ -160,7 +160,7 @@ The runtime doesn't ask who opens the nested transaction. So two uses wait for e
 - **A callback that awaits an earlier statement which a slow hook still keeps back.** Await each statement before you open a nested transaction.
 - **A callback, started by a hook, that waits for the outcome of the hook's own statement while the hook goes on.**
 
-When a statement has waited for five seconds, the runtime logs the warning `runtime.statement.waiting-for-nested-transaction`.
+When a statement has waited for five seconds, the runtime logs the warning `runtime.statement.waiting-for-transaction`.
 
 The outermost transaction follows the same rule on a connection the caller holds: `connection.transaction()` sends `BEGIN` only after the statements sent on that connection before the call have been answered or have failed. Statements sent after the call don't hold it up. One that is sent on the connection before `transaction()` has resolved may run inside the new transaction, and a rollback then undoes it although its caller was told that it succeeded: await `transaction()` first. No timeout covers this wait, because a transaction's timeout starts after `BEGIN`; releasing or destroying the connection ends it.
 

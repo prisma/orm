@@ -147,7 +147,7 @@ import {
   transactionStart,
   wasRefusedBeforeBegin,
 } from './transaction-state';
-import { type UnansweredStatement, UnansweredStatements } from './unanswered-statements';
+import { type TrackedStatement, UnansweredStatements } from './unanswered-statements';
 
 export type Log = RuntimeLog;
 
@@ -340,8 +340,8 @@ function releasedInTransactionError(cause?: unknown): StructuredError {
 
 /** An operation in the runtime, from its call on. */
 interface OperationRecord {
-  /** The statement, while the database has not answered it. Absent for work that no transaction or savepoint waits for. */
-  readonly statement: UnansweredStatement | undefined;
+  /** Tracks whether the database has answered the statement. Absent for work that no transaction or savepoint waits for. */
+  readonly statement: TrackedStatement | undefined;
   /** Ends the operation, and records it as answered. */
   readonly end: () => void;
 }
@@ -780,7 +780,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         {
           [transactionStart]: owner[transactionStart],
           transaction: (start) =>
-            this.ea_beginTransactionOn(connection, owner, parent, start, { hasCallback: true }),
+            this.#beginTransactionOn(connection, owner, parent, start, { endedByCallback: true }),
         },
         fn,
         options,
@@ -1042,7 +1042,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     };
   }
 
-  private beginStatementOnConnection(connection: SqlQueryable): UnansweredStatement {
+  private beginStatementOnConnection(connection: SqlQueryable): TrackedStatement {
     let unanswered = this.#unansweredOnConnection.get(connection);
     if (unanswered === undefined) {
       unanswered = new UnansweredStatements();
@@ -1121,30 +1121,34 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
               | undefined;
             const steps = await run.openRows(
               exec,
-              this.#sending(operation?.statement, (): DriverAnswer | Promise<DriverAnswer> => {
-                transaction?.assertOpen();
-                fromDriver = true;
-                const statement = operation?.statement;
-                const result = queryable.queryAll?.(request);
-                if (result === undefined) {
-                  const rows = queryable.query<SqlRecord>(request);
-                  return statement === undefined
-                    ? rows
-                    : onFirstAnswer(rows, () => statement.recordAnswer());
-                }
-                return result.then((all) => {
-                  statement?.recordAnswer();
-                  const { columns, rows } = all;
-                  const decode = valuesDecoder(
-                    columns,
-                    decodeContext,
-                    codecCtx,
-                    this.getListDecoder(),
-                  );
-                  whole = { columns, decode };
-                  return rows;
-                });
-              }),
+              this.#wrapSend(
+                operation?.statement,
+                exec,
+                (): DriverAnswer | Promise<DriverAnswer> => {
+                  transaction?.assertOpen();
+                  fromDriver = true;
+                  const statement = operation?.statement;
+                  const result = queryable.queryAll?.(request);
+                  if (result === undefined) {
+                    const rows = queryable.query<SqlRecord>(request);
+                    return statement === undefined
+                      ? rows
+                      : onFirstAnswer(rows, () => statement.recordAnswer());
+                  }
+                  return result.then((all) => {
+                    statement?.recordAnswer();
+                    const { columns, rows } = all;
+                    const decode = valuesDecoder(
+                      columns,
+                      decodeContext,
+                      codecCtx,
+                      this.getListDecoder(),
+                    );
+                    whole = { columns, decode };
+                    return rows;
+                  });
+                },
+              ),
               (row) => {
                 // The first row is here, so close() no longer waits for the statement.
                 operation?.end();
@@ -1194,12 +1198,14 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     );
   }
 
-  /** `send`, which hands `statement` to the driver, but not while a nested transaction holds it back. */
-  #sending<Answer>(
-    statement: UnansweredStatement | undefined,
+  /** Returns a function that calls `send`, which hands the statement to the driver. If a transaction holds the statement back, it waits for the end of that transaction first. */
+  #wrapSend<Answer>(
+    statement: TrackedStatement | undefined,
+    { sql }: SqlExecutionPlan,
     send: () => Answer,
   ): () => Answer | Promise<Awaited<Answer>> {
-    return statement === undefined ? send : () => statement.send(send, this.sqlCtx.log);
+    if (statement === undefined) return send;
+    return () => statement.sendWhenNotHeldBack(send, { sql, log: this.sqlCtx.log });
   }
 
   private createQueryContexts(options: RuntimeExecuteOptions | undefined): {
@@ -1347,7 +1353,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     exec: SqlExecutionPlan,
     transaction: OpenTransaction | undefined,
     codecCtx: SqlCodecCallContext,
-    statement: UnansweredStatement | undefined,
+    statement: TrackedStatement | undefined,
     driverCall: () => Promise<SqlStatementStats>,
   ): Promise<SqlStatementStats> {
     transaction?.assertOpen();
@@ -1359,7 +1365,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     try {
       return await run.runExecute(
         exec,
-        this.#sending(statement, () => {
+        this.#wrapSend(statement, exec, () => {
           transaction?.assertOpen();
           return driverCall();
         }),
@@ -1543,7 +1549,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     queryable: SqlQueryable,
     transaction: OpenTransaction | undefined,
     codecCtx: SqlCodecCallContext,
-    statement: UnansweredStatement | undefined,
+    statement: TrackedStatement | undefined,
   ): Promise<SqlStatementStats> {
     checkAborted(codecCtx, 'stream');
 
@@ -1668,14 +1674,23 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /**
-   * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`, and `BEGIN` waits until the database has answered the statements sent on `connection` before it, because a statement that reached the database after `BEGIN` would be undone by a rollback. {@link UnansweredStatements.settleBefore} has the exception. Set `hasCallback` when a callback ends the transaction. Every statement sent on the transaction, or on `connection`, from the end of `BEGIN` until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link ea_acquireRawConnection}.
+   * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`, and `BEGIN` waits until the database has answered the statements sent on `connection` before it, because a statement that reached the database after `BEGIN` would be undone by a rollback. `BEGIN` doesn't wait for a statement that a middleware hook is still delaying: see {@link UnansweredStatements.prepareForTransaction}. Every statement sent on the transaction, or on `connection`, from the end of `BEGIN` until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link ea_acquireRawConnection}.
    */
-  protected async ea_beginTransactionOn(
+  protected ea_beginTransactionOn(
     connection: SqlConnection,
     owner: TransactionStartTarget,
     parent: ActivityParent | undefined,
     options?: RuntimeTransactionOptions,
-    { hasCallback }: { readonly hasCallback: boolean } = { hasCallback: false },
+  ): Promise<RuntimeTransaction> {
+    return this.#beginTransactionOn(connection, owner, parent, options, { endedByCallback: false });
+  }
+
+  async #beginTransactionOn(
+    connection: SqlConnection,
+    owner: TransactionStartTarget,
+    parent: ActivityParent | undefined,
+    options: RuntimeTransactionOptions | undefined,
+    { endedByCallback }: { readonly endedByCallback: boolean },
   ): Promise<RuntimeTransaction> {
     owner[transactionStart].refusedBeforeBegin = true;
     const timeout = validateTransactionTimeout(options?.timeout);
@@ -1694,8 +1709,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     const interruption = new InterruptionSignal();
     this.#startingTransactions.set(connection, interruption);
     const unanswered = this.#unansweredOnConnection.get(connection);
-    const earlierSettled = unanswered?.active
-      ? unanswered.settleBefore(hasCallback ? ended : undefined)
+    const prepared = unanswered?.active
+      ? unanswered.prepareForTransaction(endedByCallback ? ended : undefined)
       : undefined;
     let activity: TransactionActivityRun<SqlMiddlewareContext>;
     try {
@@ -1713,8 +1728,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     }
     let driverTx: SqlTransaction;
     try {
-      if (earlierSettled !== undefined)
-        await interruption.waitUntilDoneOrInterrupted(earlierSettled);
+      if (prepared !== undefined) await interruption.waitUntilDoneOrInterrupted(prepared);
       if (interruption.interrupted) throw releasedInTransactionError();
       driverTx = await connection.beginTransaction(
         options === undefined ? undefined : driverOptions,
@@ -2189,7 +2203,7 @@ function guardedTransactionContext(
         if (isClosed()) throw transactionClosedError();
         const settlement = settlementOf(transaction);
         return runInSavepoint(
-          () => settlement?.openSavepointForCallback?.() ?? transaction.transaction(),
+          () => settlement?.openSavepointEndedByCallback?.() ?? transaction.transaction(),
           fn,
         );
       },

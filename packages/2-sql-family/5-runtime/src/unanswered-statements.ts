@@ -6,13 +6,13 @@ const WARN_AFTER_MS = 5000;
 const scheduleNextTurn: (run: () => void) => unknown =
   globalThis.setImmediate ?? ((run: () => void) => setTimeout(run, 0));
 
-/** One statement sent on a connection or transaction, from its start until the database has answered it. */
-export class UnansweredStatement {
-  readonly #onAnswer: (statement: UnansweredStatement) => void;
+/** Tracks one statement on a connection or transaction, from its start until the database has answered it. */
+export class TrackedStatement {
+  readonly #onAnswer: (statement: TrackedStatement) => void;
   readonly #heldBackBy = new Set<Promise<void>>();
   #reachedDriver = false;
 
-  constructor(onAnswer: (statement: UnansweredStatement) => void) {
+  constructor(onAnswer: (statement: TrackedStatement) => void) {
     this.#onAnswer = onAnswer;
   }
 
@@ -26,27 +26,24 @@ export class UnansweredStatement {
     return this.#reachedDriver;
   }
 
-  /** Has the statement wait, when it wants to be sent, until `ended` resolves. */
+  /** Makes `sendWhenNotHeldBack` wait until `ended` resolves, which is when the transaction that holds the statement back has ended. */
   holdBackUntil(ended: Promise<void>): void {
     this.#heldBackBy.add(ended);
     void ended.then(() => this.#heldBackBy.delete(ended));
   }
 
-  /** Calls `send`, which hands the statement to the driver, as soon as no transaction holds the statement back. */
-  send<Answer>(send: () => Answer, log: RuntimeLog): Answer | Promise<Awaited<Answer>> {
-    if (this.#heldBackBy.size > 0) return this.#sendLater(send, log);
+  /** Calls `send`, which hands the statement to the driver, as soon as no transaction holds the statement back. Logs a warning with `sql` if that takes longer than five seconds. */
+  sendWhenNotHeldBack<Answer>(
+    send: () => Answer,
+    { sql, log }: { readonly sql: string; readonly log: RuntimeLog },
+  ): Answer | Promise<Awaited<Answer>> {
+    if (this.#heldBackBy.size > 0) return this.#sendLater(send, () => warnOfWait(sql, log));
     this.#reachedDriver = true;
     return send();
   }
 
-  async #sendLater<Answer>(send: () => Answer, log: RuntimeLog): Promise<Awaited<Answer>> {
-    const warning = setTimeout(() => {
-      log.warn({
-        event: 'runtime.statement.waiting-for-nested-transaction',
-        message:
-          'A statement has waited 5 seconds for a nested transaction to end that began before the statement was sent. If the code in the nested transaction awaits this statement, neither goes on. Await the statement before you begin the nested transaction.',
-      });
-    }, WARN_AFTER_MS);
+  async #sendLater<Answer>(send: () => Answer, warn: () => void): Promise<Awaited<Answer>> {
+    const warning = setTimeout(warn, WARN_AFTER_MS);
     try {
       while (this.#heldBackBy.size > 0) await Promise.all(this.#heldBackBy);
     } finally {
@@ -57,28 +54,40 @@ export class UnansweredStatement {
   }
 }
 
+function warnOfWait(sql: string, log: RuntimeLog): void {
+  log.warn({
+    event: 'runtime.statement.waiting-for-transaction',
+    message:
+      'A statement has waited 5 seconds, because a transaction began before the statement could be sent to the database. Prisma sends it when that transaction has ended. If the callback of that transaction awaits this statement, both wait for each other for ever: await the statement before you call transaction(). If the transaction only takes long, there is nothing to do.',
+    sql,
+  });
+}
+
 /** The statements sent on one connection or transaction that the database has not answered. */
 export class UnansweredStatements {
-  readonly #statements = new Set<UnansweredStatement>();
+  readonly #statements = new Set<TrackedStatement>();
   readonly #waits = new Set<{
-    readonly statements: Set<UnansweredStatement>;
+    readonly statements: Set<TrackedStatement>;
     readonly wake: () => void;
   }>();
 
-  begin(): UnansweredStatement {
-    const statement = new UnansweredStatement(this.#recordAnswer);
+  begin(): TrackedStatement {
+    const statement = new TrackedStatement(this.#recordAnswer);
     this.#statements.add(statement);
     return statement;
   }
 
   /**
-   * Keeps the statements that are unanswered now out of a transaction that is about to begin, where a rollback would undo them although their callers were told that they are done. Call it when the transaction is asked for, and tell the driver to begin only when it has resolved.
+   * Call this when a transaction is asked for, and tell the driver to begin only when it has resolved. It keeps the statements that were started earlier out of the transaction, where a rollback would undo them although their callers were told that they are done. The exception is a late statement in a transaction that the caller ends by hand.
    *
-   * The transaction waits until these statements are answered. But it can't wait for one that something else keeps from the driver, because that may be a middleware hook which waits for this transaction. A statement normally reaches the driver within one turn of the event loop. One that hasn't is sent after the transaction has ended.
+   * It waits for the answer to each earlier statement that reaches the driver within one turn of the event loop, as statements normally do. It doesn't wait for one that takes longer, a late one: a middleware hook may be delaying that statement until this transaction ends, and both would wait for ever.
    *
-   * `ended` resolves when a transaction with a callback has ended. It is `undefined` for one that the caller ends with `commit()` or `rollback()`. There, a statement that is late runs inside the transaction. A middleware may have opened it in a hook to put its statement into it, and ends it only after the statement.
+   * `ended` decides what happens to a late statement:
+   *
+   * - For a transaction that ends when its callback returns, pass a promise that resolves at that end. The late statement is sent after it.
+   * - For a transaction that the caller ends with `commit()` or `rollback()`, pass `undefined`. The late statement may run inside the transaction. It can't be held back, because a middleware may have opened the transaction for that very statement, and may end the transaction only when the statement is done.
    */
-  async settleBefore(ended: Promise<void> | undefined): Promise<void> {
+  async prepareForTransaction(ended: Promise<void> | undefined): Promise<void> {
     const earlier = [...this.#statements];
     const unanswered = () => earlier.filter((statement) => this.#statements.has(statement));
     if (earlier.some((statement) => !statement.reachedDriver))
@@ -95,7 +104,7 @@ export class UnansweredStatements {
     return this.#statements.size > 0;
   }
 
-  readonly #recordAnswer = (statement: UnansweredStatement): void => {
+  readonly #recordAnswer = (statement: TrackedStatement): void => {
     this.#statements.delete(statement);
     for (const wait of this.#waits) {
       if (!wait.statements.delete(statement) || wait.statements.size > 0) continue;

@@ -15,7 +15,7 @@ export interface TransactionSettlementState {
   logDroppedError(error: unknown): void;
   abandon(): Promise<void>;
   /** Opens a savepoint in the transaction for `transaction(fn)`, which ends it when the callback has returned. */
-  openSavepointForCallback?(): Promise<RuntimeTransaction>;
+  openSavepointEndedByCallback?(): Promise<RuntimeTransaction>;
 }
 
 export interface SettledTransactionTarget {

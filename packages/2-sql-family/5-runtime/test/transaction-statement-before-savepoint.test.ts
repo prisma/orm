@@ -231,8 +231,8 @@ describe('a statement that a slow hook still keeps from the driver when a transa
     return { ...setup, held, connection: await setup.runtime.connection() };
   }
 
-  /** Has the hook return while the transaction is open, and then the transaction fail. */
-  const failAfter = (held: { readonly resume: { resolve(): void } }) => async () => {
+  /** A transaction callback that lets the held hook return, and then throws, so that the transaction rolls back. */
+  const resumeThenFail = (held: { readonly resume: { resolve(): void } }) => async () => {
     await nextTurns();
     held.resume.resolve();
     await nextTurns();
@@ -244,7 +244,7 @@ describe('a statement that a slow hook still keeps from the driver when a transa
     await withTransaction(runtime, async (tx) => {
       const written = tx.execute(rawPlan('insert outer'));
       await held.entered.promise;
-      await expect(tx.transaction(failAfter(held))).rejects.toBe(failure);
+      await expect(tx.transaction(resumeThenFail(held))).rejects.toBe(failure);
       await written;
     });
     expect(trace(events)).toMatch(
@@ -260,7 +260,7 @@ describe('a statement that a slow hook still keeps from the driver when a transa
       kind: 'test-call',
       contentHash: async () => 'hash',
     });
-    await expect(call.transaction(failAfter(held))).rejects.toBe(failure);
+    await expect(call.transaction(resumeThenFail(held))).rejects.toBe(failure);
     await call.end({ outcome: 'failed' });
     await written;
     expect(trace(events)).toMatch(/begin, rollback, insert outer sent$/);
