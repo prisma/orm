@@ -1,4 +1,10 @@
 export { buildSqlAggregateDescriptorRegistry } from '../aggregate-descriptor-registry';
+export {
+  fetchWholeResult,
+  recordOf,
+  trackFirstRead,
+  trackWholeResult,
+} from '../ast/buffered-rows';
 export type { SqlCodecInstanceContext } from '../ast/codec-types';
 export type { PreparedExecuteRequest } from '../ast/driver-types';
 export type { LockConflict, LockWaitRequest } from '../ast/locking';

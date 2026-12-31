@@ -5,6 +5,7 @@ import type {
 } from '@internal/framework-components/runtime';
 import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import {
+  BufferedRows,
   type ContractSignatureReadResult,
   RawQueryAst,
   type SqlDriver,
@@ -74,20 +75,22 @@ export interface DriverFailures {
 
 function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver {
   const queryable = {
-    query: vi.fn().mockImplementation(async function* () {
-      yield { id: 1 };
-      if (failures.query) throw failures.query;
-      yield { id: 2 };
-    }),
+    query: vi.fn().mockImplementation(
+      failures.answersWithWholeResults === true
+        ? () =>
+            new BufferedRows(async () => {
+              if (failures.query) throw failures.query;
+              return { columns: ['id'], rows: [[1], [2]] };
+            })
+        : async function* () {
+            yield { id: 1 };
+            if (failures.query) throw failures.query;
+            yield { id: 2 };
+          },
+    ),
     execute: vi.fn().mockImplementation(async () => {
       if (failures.execute) throw failures.execute;
       return { affectedRows: 1 };
-    }),
-    ...(failures.answersWithWholeResults === true && {
-      queryAll: vi.fn().mockImplementation(async () => {
-        if (failures.query) throw failures.query;
-        return { columns: ['id'], rows: [[1], [2]] };
-      }),
     }),
   };
   const settle =

@@ -108,7 +108,6 @@ const cases = {
     Post.groupBy('userId')
       .having((having) => having.count().gt(1))
       .aggregate((a) => ({ id: a.count() })),
-  driverQueryAll: (id) => driverFor(id).queryAll(statement(id)),
   driverQuery: async (id) => {
     for await (const row of driverFor(id).query(statement(id))) row.column0.length;
   },

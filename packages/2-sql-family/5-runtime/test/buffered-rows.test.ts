@@ -1,6 +1,6 @@
 import type { SqlQueryResult } from '@internal/sql-relational-core/ast';
+import { isOnCallStack } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
-import { recordOf } from '../src/codecs/decoding';
 import {
   type Query,
   type QueryRowsOptions,
@@ -10,7 +10,15 @@ import {
 } from './query-rows-fixtures';
 
 const answer = (rows: SqlQueryResult['rows'], columns = ['id']) => ({
-  queryAll: () => Promise.resolve({ columns, rows }),
+  fetchAll: () => Promise.resolve({ columns, rows }),
+});
+
+/** Like `answer`, and adds to `readAs` whether the runtime took the rows as a whole or one by one. */
+const watchedAnswer = (rows: SqlQueryResult['rows'], readAs: string[]) => ({
+  fetchAll: () => {
+    readAs.push(isOnCallStack('fetchWholeResult') ? 'as a whole' : 'one by one');
+    return Promise.resolve({ columns: ['id'], rows });
+  },
 });
 
 const collect = async (query: Query): Promise<Row[]> => {
@@ -26,13 +34,14 @@ const readers: ReadonlyArray<readonly [string, (query: Query) => PromiseLike<Row
 
 describe.each(ways)('rows of %s', (_way, way) => {
   describe.each(readers)('%s', (_reader, read) => {
-    it('come from queryAll(), in the same steps as from query()', async () => {
-      const setup = queryRowsSetup(answer([[1], [2]]));
+    it('are taken as a whole from a driver that has them all at once, in the same steps as one by one', async () => {
+      const readAs: string[] = [];
+      const setup = queryRowsSetup(watchedAnswer([[1], [2]], readAs));
 
       expect(await way(setup, async (query) => read(query))).toEqual([{ id: 1 }, { id: 2 }]);
 
-      expect(setup.queryAll).toHaveBeenCalledOnce();
-      expect(setup.query).not.toHaveBeenCalled();
+      expect(readAs).toEqual(['as a whole']);
+      expect(setup.query).toHaveBeenCalledOnce();
       expect(setup.trace).toEqual([
         'onRow 1',
         'decode 1',
@@ -42,13 +51,16 @@ describe.each(ways)('rows of %s', (_way, way) => {
       ]);
     });
 
-    it('come from query() when queryAll() declines', async () => {
-      const setup = queryRowsSetup({ ids: [1], queryAll: () => undefined });
+    it('are the ones that code around query() of the driver yields', async () => {
+      const readAs: string[] = [];
+      const setup = queryRowsSetup(watchedAnswer([[1], [2]], readAs));
+      const own = setup.query.getMockImplementation() as () => AsyncIterable<Row>;
+      setup.query.mockImplementation(async function* () {
+        for await (const { id } of own()) yield { id: Number(id) * 10 };
+      });
 
-      expect(await way(setup, async (query) => read(query))).toEqual([{ id: 1 }]);
-
-      expect(setup.queryAll).toHaveBeenCalledOnce();
-      expect(setup.query).toHaveBeenCalledOnce();
+      expect(await way(setup, async (query) => read(query))).toEqual([{ id: 10 }, { id: 20 }]);
+      expect(readAs).toEqual(['one by one']);
     });
   });
 });
@@ -82,7 +94,7 @@ describe('a driver that answers with every row at once', () => {
     ['with an onRow middleware', false],
     ['without one', true],
   ])(
-    'may give records, which are read as those of query() are: %s',
+    'may give records, which are read as rows that come one by one: %s',
     async (_case, withoutOnRow) => {
       const { rows } = await first({
         ...answer([{ id: 1, other: 'x' }, { id: 2 }], []),
@@ -105,7 +117,7 @@ describe('a driver that answers with every row at once', () => {
 
   it('fails the statement when it rejects', async () => {
     const failure = new Error('driver failed');
-    const setup = queryRowsSetup({ queryAll: () => Promise.reject(failure) });
+    const setup = queryRowsSetup({ fetchAll: () => Promise.reject(failure) });
 
     await expect(setup.runtime.query(setup.plan).toArray()).rejects.toBe(failure);
 
@@ -113,13 +125,13 @@ describe('a driver that answers with every row at once', () => {
   });
 
   it('is not asked when middleware supplies the rows', async () => {
-    const { rows, queryAll } = await first({
+    const { rows, fetchAll } = await first({
       ...answer([[1]]),
       onQuery: async () => ({ rows: [{ id: 7 }] }),
     });
 
     expect(rows).toEqual([{ id: 7 }]);
-    expect(queryAll).not.toHaveBeenCalled();
+    expect(fetchAll).not.toHaveBeenCalled();
   });
 
   it('counts the rows up to one that cannot be decoded', async () => {
@@ -147,17 +159,7 @@ describe('a driver that answers with every row at once', () => {
   });
 });
 
-it('the record that an onRow hook gets for a list has a column named __proto__, too', () => {
-  const record = recordOf(['id', '__proto__'], [1, 'x']);
-
-  expect(Object.entries(record)).toEqual([
-    ['id', 1],
-    ['__proto__', 'x'],
-  ]);
-  expect(Object.getPrototypeOf(record)).toBe(Object.prototype);
-});
-
-describe('a row that is a list but did not come from queryAll()', () => {
+describe('a row that is a list but did not come in a whole result', () => {
   const rows = [[1]] as unknown as Record<string, unknown>[];
   const listRow = {
     code: 'RUNTIME.RAW_ROW_COLUMN_MISSING',

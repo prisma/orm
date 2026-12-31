@@ -6,6 +6,7 @@ import type {
   SqlQueryResult,
   SqlStatementStats,
 } from '@internal/sql-relational-core/ast';
+import { fetchWholeResult } from '@internal/sql-relational-core/family-wiring';
 import { createDevDatabase } from '@repo/test-utils';
 import pg from 'pg';
 import { createBoundDriverFromBinding, type PostgresBinding } from '../src/postgres-driver';
@@ -34,7 +35,7 @@ export async function queryRows<Row>(
   return rows;
 }
 
-/** The rows of a `queryAll()` answer as `query()` gives them. */
+/** The records that a loop over `query()` gives for a whole result. */
 export function recordsOf({ columns, rows }: SqlQueryResult): Record<string, unknown>[] {
   return rows.map((row) =>
     Array.isArray(row)
@@ -45,7 +46,7 @@ export function recordsOf({ columns, rows }: SqlQueryResult): Record<string, unk
 
 export type DriverBindingKind = 'pgClient' | 'pgPool';
 
-/** `'whole result'` reads through `queryAll()`, and the others through `query()`. */
+/** `'whole result'` takes it as the SQL runtime does, and the others loop over the rows. */
 export type DriverReadMode = 'whole result' | 'buffered' | 'cursor' | 'named cursor';
 
 export async function openDevDriver(
@@ -93,8 +94,11 @@ export async function queryRowsInMode<Row>(
   params?: readonly unknown[],
 ): Promise<Row[]> {
   if (mode === 'whole result') {
-    const answer = await queryable.queryAll?.(request(sql, params));
-    if (answer === undefined) throw new Error('queryAll() declined');
+    const answer = await fetchWholeResult(queryable.query(request(sql, params)));
+    if (answer === undefined)
+      throw new Error(
+        'Expected query() to give the whole result at once, but its rows come one by one',
+      );
     return recordsOf(answer) as Row[];
   }
   const rows: Row[] = [];

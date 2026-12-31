@@ -1,4 +1,5 @@
 export * from '../ast/adapter-types';
+export { BufferedRows } from '../ast/buffered-rows';
 export type {
   AnyCodecDescriptor,
   AnyCodecDescriptorTemplate,

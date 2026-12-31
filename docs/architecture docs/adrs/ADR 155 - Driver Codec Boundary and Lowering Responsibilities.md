@@ -173,7 +173,11 @@ Drivers (Prisma Next wrappers around DB libraries) are responsible for:
 - streaming row results
 - normalizing the underlying library’s parameter/row representations to a canonical boundary
 
-A driver can also hand over a whole result at once, through the optional method `queryAll()`: the column names, and the rows, either all as lists of their values in that order or all as objects, as `query()` gives them. When they are objects, the keys of each row count, and the list of column names may be empty. The values are the canonical ones that `query()` gives; only the container differs. The method exists because the decoder takes each row apart again, so an object built for it is wasted work. A driver that lacks it works unchanged. One that has it returns `undefined`, having sent nothing, when it can't answer that way, as the PostgreSQL driver does when it reads through a cursor; the runtime then calls `query()`. An object that wraps a connection has to pass the method on, or its queries lose the gain without any error, so our wrappers have a type that requires it.
+A driver that has every row at once can return a `BufferedRows` from `query()`. It gets a function that sends the statement and gives the column names, and the rows, either all as lists of their values in that order or all as objects. When they are objects, the keys of each row count, and the list of column names may be empty. The values are the canonical ones; only the container differs.
+
+Whoever loops over a `BufferedRows` gets a record for each row. The SQL runtime takes the whole result instead, because its decoder takes each row apart again, so an object built for it is wasted work. A driver that gets one row after another, as through a cursor, returns an async generator, which the runtime reads row by row.
+
+`query()` is the only method for rows, so code around it, such as a spy, a wrapper that logs statements or a `Proxy`, sees every query that is sent through that object. A transaction, a held connection and a Supabase role each have a `query()` of their own. When the code returns what it got, the query stays fast. When it loops over the rows and yields its own, or puts an iterator of its own on them, the runtime reads what that code gives.
 
 A result can have two columns of one name. A row that is an object keeps only the last value under that name. A row that is a list has both values, and whoever reads it takes the last one, as the SQL runtime does.
 

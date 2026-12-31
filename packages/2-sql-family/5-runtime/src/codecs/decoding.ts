@@ -493,27 +493,6 @@ export function recordDecoder(
   };
 }
 
-/** The record that a driver would build from the values of `columns`. When a name repeats, its last value counts. */
-export function recordOf(
-  columns: readonly string[],
-  values: readonly unknown[],
-): Record<string, unknown> {
-  const record: Record<string, unknown> = {};
-  columns.forEach((column, index) => {
-    const value = values[index];
-    // Assigning it would set the prototype of the record, and the column would be missing.
-    if (column === '__proto__') {
-      Object.defineProperty(record, column, {
-        value,
-        configurable: true,
-        enumerable: true,
-        writable: true,
-      });
-    } else record[column] = value;
-  });
-  return record;
-}
-
 /** Decodes rows that arrive as the values of `columns`, in order. When a column name repeats, its last value counts, as in a record built from the row. */
 export function valuesDecoder(
   columns: readonly string[],

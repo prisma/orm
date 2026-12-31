@@ -47,8 +47,12 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
 import {
+  fetchWholeResult,
   type PreparedExecuteRequest,
+  recordOf,
   sharedGetter,
+  trackFirstRead,
+  trackWholeResult,
 } from '@internal/sql-relational-core/family-wiring';
 import {
   createSqlParamRefMutator,
@@ -84,7 +88,6 @@ import {
   type ListDecoder,
   type RowDecoder,
   recordDecoder,
-  recordOf,
   sqlNativeArrayListDecoder,
   valuesDecoder,
 } from './codecs/decoding';
@@ -339,27 +342,6 @@ interface OperationRecord {
   readonly answered: (() => void) | undefined;
   /** Ends the operation, and records it as answered. */
   readonly end: () => void;
-}
-
-/** Calls `onAnswer` as soon as the driver answers, before a middleware sees the first row. */
-function onFirstAnswer<Row>(rows: AsyncIterable<Row>, onAnswer: () => void): AsyncIterable<Row> {
-  return {
-    [Symbol.asyncIterator]() {
-      const iterator = rows[Symbol.asyncIterator]();
-      let answered = false;
-      return {
-        next: () => {
-          if (answered) return iterator.next();
-          answered = true;
-          return iterator.next().finally(onAnswer);
-        },
-        return: async () => {
-          await iterator.return?.();
-          return { done: true, value: undefined };
-        },
-      };
-    },
-  };
 }
 
 /**
@@ -937,11 +919,10 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         if (ending !== undefined) await ending;
       }
     };
-    const held: SqlConnection & Pick<Required<SqlQueryable>, 'queryAll'> = {
-      query: (request) => this.trackRows(connection.query(request)),
-      queryAll: (request) => {
-        const result = connection.queryAll?.(request);
-        return result && this.#inFlight.track(() => result);
+    const held: SqlConnection = {
+      query: <Row>(request: SqlExecuteRequest) => {
+        const rows = connection.query<Row>(request);
+        return trackWholeResult(rows, () => this.#inFlight.begin()) ?? this.trackRows(rows);
       },
       execute: (request) => this.#inFlight.track(() => connection.execute(request)),
       beginTransaction: (options) => connection.beginTransaction(options),
@@ -1118,14 +1099,13 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
               transaction?.assertOpen();
               fromDriver = true;
               const answered = operation?.answered;
-              const result = queryable.queryAll?.(request);
-              if (result === undefined) {
-                const rows = queryable.query<SqlRecord>(request);
-                return answered === undefined ? rows : onFirstAnswer(rows, answered);
-              }
-              return result.then((all) => {
-                answered?.();
-                const { columns, rows } = all;
+              const driverRows = queryable.query<SqlRecord>(request);
+              // The statement counts as answered before a middleware sees its first row, because an `onRow` hook may open a savepoint, which waits until every statement is answered.
+              const answer =
+                answered === undefined ? driverRows : trackFirstRead(driverRows, () => answered);
+              const result = fetchWholeResult(answer);
+              if (result === undefined) return answer;
+              return result.then(({ columns, rows }) => {
                 const decode = valuesDecoder(
                   columns,
                   decodeContext,
@@ -1874,14 +1854,13 @@ type Writable<T> = { -readonly [Member in keyof T]: T[Member] };
 
 type SqlRecord = Record<string, unknown>;
 
-/** What a driver answers a query with: records from `query()`, or lists of values or records from `queryAll()`. */
 type DriverAnswer = AsyncIterable<SqlRecord> | ReadonlyArray<SqlRecord | readonly unknown[]>;
 
 function isValues(row: SqlRecord | readonly unknown[]): row is readonly unknown[] {
   return Array.isArray(row);
 }
 
-/** A list that `queryAll()` did not give is read like any other row, so that its missing columns are reported. */
+/** Lists of values are valid only in a whole result, which has their columns. One from elsewhere, such as a middleware, is read as a record, so that its missing columns are reported. */
 function asRecord(row: SqlRecord | readonly unknown[]): SqlRecord {
   return blindCast<SqlRecord, 'a driver row that is not a list of values is a record'>(row);
 }
