@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/migrations.md"
 
 # `prisma db init` and `prisma db update`
 
-> **This page isn't binding.** It belongs to [Migrations](../design/subjects/migrations.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Migrations](../design/subjects/migrations.md). <!-- recall -->
 
 Two complementary commands for managing database schema lifecycle.
 

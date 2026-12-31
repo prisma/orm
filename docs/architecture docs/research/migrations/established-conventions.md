@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/migrations.md"
 
 # Established Conventions in Migration Systems
 
-> **This page isn't binding.** It belongs to [Migrations](../../../design/subjects/migrations.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Migrations](../../../design/subjects/migrations.md). <!-- recall -->
 
 > Synthesis of six reference systems — ActiveRecord, Liquibase, Django, Sqitch, Atlas, Prisma 5/6 — identifying accepted convention, the points where reference systems genuinely disagree, and how each maps to a graph-based migration model.
 >

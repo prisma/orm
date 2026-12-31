@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/queries.md"
 
 # Aggregate descriptor guide
 
-> **This page isn't binding.** It belongs to [Queries](../design/subjects/queries.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Queries](../design/subjects/queries.md). <!-- recall -->
 
 A codec says how one value converts. An aggregate is a *new* value the database computes from many, and what it returns is a property of the operation, the target, and sometimes the input — `sum` over PostgreSQL's `int4` is an `int8`, over its `int8` a `numeric`, and over SQLite's integers an integer that only the bigint codec carries. None of that is derivable from the input codec, so it is declared separately, as `SqlAggregateDescriptor` contributions on `types.aggregateDescriptors`, a sibling of `codecTypes`.
 

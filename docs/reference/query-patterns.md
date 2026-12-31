@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/queries.md"
 
 # Query Patterns
 
-> **This page isn't binding.** It belongs to [Queries](../design/subjects/queries.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Queries](../design/subjects/queries.md). <!-- recall -->
 
 This document covers standard patterns for working with Prisma 8 queries, including table access, type inference, and common usage patterns.
 

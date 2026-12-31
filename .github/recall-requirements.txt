@@ -7,8 +7,8 @@ mdurl==0.1.2 \
     --hash=sha256:84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8 \
     --hash=sha256:bb413d29f5eea38f31dd4754dd7377d4465116fb207585f97bf925588687c1ba
     # via markdown-it-py
-prisma-recall==0.10.0 \
-    --hash=sha256:38133dfb1ed0aa7f98dd557cb4f2aa756c5f70082328bca0e4aa0e2f33e17513
+prisma-recall==0.11.1 \
+    --hash=sha256:b42f3f6f1e91214c9fdecc593d33150c1c699503a29862929deee9b791e48612
 pyyaml==6.0.5 \
     --hash=sha256:00c1e74dbc5ce2b78be70ec547d311b31b7598f8eb5b0375a5925431f7e6e71b \
     --hash=sha256:01bc28a0460b74fb5125d953cb8fcbccb5ecf56e8d8774d9f0f9e9e366181fb5 \

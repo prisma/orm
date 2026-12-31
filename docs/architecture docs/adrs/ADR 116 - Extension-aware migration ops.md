@@ -30,7 +30,7 @@ A Postgres extension that these operations need is a contract entity: the planne
 
 ## Decision
 
-Introduce an extension-aware operation taxonomy and execution contract. Extension ops are declared in migrations as JSON with pre/post checks and deterministic naming. Execution is provided by adapter profiles and extension packs. No network access is required at runtime and ops must be idempotent or declare compensation paths.
+Introduce an extension-aware operation taxonomy and execution contract. Extension ops are declared in migrations as JSON with pre/post checks and deterministic naming. An extension pack provides the ops when a migration is written. The runner executes only the finished statements in `ops.json`, and needs no code of the pack for this. If `migration.ts` is there, `db migrate` evaluates it before the run, which can load the pack, but only to compare the result with `ops.json` ([ADR 192](ADR%20192%20-%20ops.json%20is%20the%20migration%20contract.md)). No network access is required at runtime. Whether an op is already applied follows from its post checks ([ADR 038](ADR%20038%20-%20Operation%20idempotency%20classification%20&%20enforcement.md)).
 
 ## Scope
 
@@ -42,7 +42,7 @@ Introduce an extension-aware operation taxonomy and execution contract. Extensio
 
 ### Op schema
 
-Every extension op serialized in a migration edge must follow this shape:
+The example shows what an extension op describes, and how its checks are written. It isn't the form in `ops.json`: there, an op has a class and the three phases `precheck`, `execute` and `postcheck`, with finished statements ([ADR 191](ADR%20191%20-%20Generic%20three-phase%20migration%20operation%20envelope.md), [Running a migration](../../design/subjects/migrations/running.md#db-migrate-checks-the-database-before-and-after-each-operation)).
 
 ```json
 {
@@ -63,10 +63,8 @@ Every extension op serialized in a migration edge must follow this shape:
     { "description": "extension \"vector\" is installed", "sql": "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')" }
   ],
   "post": [
-    { "description": "index \"embedding_vec_ivfflat_cosine_idx\" exists with the operator class vector_cosine_ops", "sql": "SELECT EXISTS (SELECT 1 FROM pg_index i JOIN pg_opclass o ON o.oid = ANY (i.indclass) WHERE i.indexrelid = to_regclass('public.embedding_vec_ivfflat_cosine_idx') AND o.opcname = 'vector_cosine_ops')" }
-  ],
-  "idempotency": "createIfMissing",
-  "requiresTx": "adapterDefault"
+    { "description": "index \"embedding_vec_ivfflat_cosine_idx\" exists on \"embedding\" (\"vec\"), is not unique, has no predicate, and uses ivfflat with the operator class vector_cosine_ops", "sql": "SELECT EXISTS (SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_am am ON am.oid = c.relam JOIN pg_opclass o ON o.oid = i.indclass[0] JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] WHERE i.indexrelid = to_regclass('public.embedding_vec_ivfflat_cosine_idx') AND i.indrelid = to_regclass('public.embedding') AND i.indnkeyatts = 1 AND NOT i.indisunique AND i.indpred IS NULL AND a.attname = 'vec' AND am.amname = 'ivfflat' AND o.opcname = 'vector_cosine_ops')" }
+  ]
 }
 ```
 
@@ -74,7 +72,7 @@ Every extension op serialized in a migration edge must follow this shape:
 - `op` is a stable identifier defined by the pack
 - `args` are canonicalized and deterministically named per ADR 009 and ADR 106
 - `pre` and `post` use the family's form of a check: a SQL statement that returns one boolean, or a filter on MongoDB ([ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md) for SQL, [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md) for Mongo)
-- `idempotency` and `requiresTx` follow ADR 038 and ADR 037
+- An op has no field for transactions: whether a migration runs in one depends on the database
 
 ### Required capabilities
 
@@ -85,11 +83,10 @@ Every extension op serialized in a migration edge must follow this shape:
 - All extension artifacts must have deterministic names derived from table, column, algorithm, and parameters per ADR 009
 - Planners must propose names and embed them in `args.name` to avoid runtime divergence
 
-### Idempotency and compensation
+### Idempotency
 
-- Each op declares idempotency as one of `pureNoop | createIfMissing | replaceIfDifferent | cannotReplay`
-- For `replaceIfDifferent`, the pack must define safe compensation or fail with a stable error before mutating
-- Ops that cannot be replayed must include clear precondition guards and rollback advice
+- An op has no field that says whether it can be run again. If it has post checks and all of them hold before it runs, the runner takes it as already applied and skips it. An op without post checks is never skipped ([ADR 038](ADR%20038%20-%20Operation%20idempotency%20classification%20&%20enforcement.md))
+- Ops that cannot be replayed must include pre checks that guard them. After a failure, Prisma goes forward from the state the database is in ([ADR 037](ADR%20037%20-%20Transactional%20DDL%20Fallback.md))
 
 ### Canonicalization
 
@@ -119,17 +116,17 @@ Each op lives in its pack and comes with JSON schemas for args and pre/post reci
 ## Planner responsibilities
 
 - Detect extension diffs from old→new contract
-- Emit extension ops with deterministic names and complete pre/post checks
+- Emit extension ops with deterministic names and with pre and post checks. Where the full effect of an op can't be checked reliably, its post check is weaker or missing ([ADR 038](ADR%20038%20-%20Operation%20idempotency%20classification%20&%20enforcement.md#where-a-postcheck-is-weaker-than-the-full-effect))
 - Refuse to emit destructive modifications without hints
 - Attach advisory nodeTasks when data rewrites are implied
 
 ## Runner responsibilities
 
-- Evaluate pre checks atomically before scheduling any extension ops
+- For each op, run the post checks first, and skip the op if there are any and all hold. Otherwise run its pre checks, and halt if one fails ([ADR 038](ADR%20038%20-%20Operation%20idempotency%20classification%20&%20enforcement.md))
 - Acquire advisory lock per ADR 043 with a domain including `extId` to reduce contention
-- Execute ops respecting `requiresTx`, committing between groups if transactional DDL is not supported
-- Evaluate post checks, writing ledger events per ADR 028
-- Abort on first non-idempotent failure and surface stable errors per ADR 239
+- On Postgres and SQLite, run all migrations of a run in one transaction, so a halt rolls back every op. MySQL, MariaDB and MongoDB have no transaction for DDL: the ops that have run stay applied, and the next run skips those whose post checks all hold ([Running a migration](../../design/subjects/migrations/running.md#after-a-failed-run-correct-the-cause-and-run-the-same-command-again))
+- Run the post checks again after the op, and halt if one fails. The ledger records the migration, not the single op
+- Halt on the first failure and surface stable errors per ADR 239
 
 ## Before the apply
 
@@ -144,7 +141,7 @@ Each op lives in its pack and comes with JSON schemas for args and pre/post reci
 ## Performance
 
 - Pre/post checks must be O(1) catalog lookups or bounded list scans
-- Index builds can be concurrent where the adapter supports it, exposed as `args.concurrent: true`
+- An index can't be built with `CREATE INDEX CONCURRENTLY`, because PostgreSQL doesn't allow this in a transaction, and a migration runs in one
 - Planner should batch ops by table to minimize lock churn
 
 ## Testing
@@ -176,5 +173,5 @@ Each op lives in its pack and comes with JSON schemas for args and pre/post reci
 ## Open questions
 
 - Should we support extension version bumps as a first-class op with safe rollout guidance
-- How do we stage index algorithm migrations with minimal downtime beyond concurrent flags
+- How do we stage index algorithm migrations with minimal downtime, although a migration runs in one transaction on PostgreSQL
 - Do we expose advisor suggestions that propose extension indexes automatically

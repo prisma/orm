@@ -19,7 +19,9 @@ x-concerns:
 
 ## Decision
 
-Never. Prisma 8 has no fluent relation API such as `findUnique(...).posts()`. Use instead: load the related rows with `.include(...)`, and the database joins them ([ADR 296](ADR%20296%20-%20Prisma%208%20has%20no%20relationLoadStrategy.md)).
+Never. Prisma 8 has no fluent relation API such as `findUnique(...).posts()`.[^POS-17227] Use instead: load the related rows with `.include(...)`, and the database joins them ([ADR 296](ADR%20296%20-%20Prisma%208%20has%20no%20relationLoadStrategy.md)).
+
+[^POS-17227]: **POS-17227.** The ORM client must not load relations by a call on a query, as `findUnique(...).posts()` does in Prisma 7. *Scope:* Every query in the ORM client, because this belongs to the query style of Prisma 7. Related records are loaded with `include`.
 
 ## Context
 

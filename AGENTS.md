@@ -12,17 +12,17 @@ Welcome. This is a contract‑first, agent‑friendly data layer.
 
 ## The design of Prisma ORM
 
-**Before you design, build, review or debug something, read the page of its [subject](docs/README.md#contents).** Its principles also decide what no rule mentions. **Then search for decisions:**
+**Before you design, build, review or debug, read the page of its [subject](docs/README.md#contents).** Its principles also decide what no rule mentions. **Then search for decisions:**
 
-1. `recall search 'transaction'`, then in other words: it finds only what you type. Each line is a decision, an *Entry*, and its cases. Read them all: one for "every database" also applies to MongoDB.
-2. If the first line says `not in the model:`, also read the pages named last that concern your task.
+1. `recall search 'transaction' 'commit' 'savepoint'`: name every likely word. Each line is an *Entry*. Read all, in parts if long (`| sed -n '1,30p'`): one for "every database" also applies to MongoDB. An Entry says how the product is meant to be, so check the code before you rely on it.
+2. Also read the pages named last that concern your task.
 3. If nothing applies, decide from the principles, and say so.
 
 **If your task conflicts with a decision, stop and tell your user.** To review a pull request, search on `main`.
 
-If `recall` is missing: `uv tool install prisma-recall==0.10.0`. If that fails, search `docs/` as text, and say so.
+If `recall` is missing or refuses the `format`, run `uv tool install prisma-recall==0.11.1`. If that fails, search `docs/`.
 
-**Before you change a page in `docs/` or record a decision,** read [how to do it](docs/onboarding/Knowledge-Base.md). A new binding page, such as an ADR, needs an Entry for each decision.
+**Before you change a page in `docs/` or record a decision,** read [how](docs/onboarding/Knowledge-Base.md).
 
 ## Project Overview
 

@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
 
 # ADR 268 — Raw SQL is a value of the data type `sql/expression`
 
-> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma Schema Language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 **Status:** Accepted. Built: the data type, the `sql` tag, the six PSL places, the TypeScript builder's `sql` values and `sql` values in generated migration files.
 **Date:** 2026-09-30

@@ -7,7 +7,7 @@ x-belongs-to: "/design/overview.md"
 
 # Modular Refactoring Patterns
 
-> **This page isn't binding.** It belongs to [Overview](../design/overview.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Overview](../design/overview.md). <!-- recall -->
 
 This document covers patterns for refactoring large monolithic files into modular, maintainable structures while maintaining API stability.
 

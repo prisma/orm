@@ -34,9 +34,9 @@ These ADRs weren't about architecture, so the page of their subject states their
 
 | Merged | Stands now in |
 | --- | --- |
-| 287 | Its rule was dropped, because no command knows whether a database is production. When to use migrations: [Changing a database: The two strategies](../../design/subjects/migrations/changing-a-database.md#the-two-strategies) |
-| 327 | [Refs: Which commands move a ref](../../design/subjects/migrations/refs.md#which-commands-move-a-ref) |
-| 334 | [Changing a database: How the policies change](../../design/subjects/migrations/changing-a-database.md#how-the-policies-change), and [Refs: Who changes what a ref declares](../../design/subjects/migrations/refs.md#who-changes-what-a-ref-declares) |
-| 343 | [Refs: Which commands move a ref](../../design/subjects/migrations/refs.md#which-commands-move-a-ref) |
-| 349 | [Changing a database: What a dry run shows](../../design/subjects/migrations/changing-a-database.md#what-a-dry-run-shows) |
-| 350 | [Refs: `migration ref set`](../../design/subjects/migrations/refs.md#migration-ref-set), and [Refs: Invariants](../../design/subjects/migrations/refs.md#invariants) |
+| 287 | Its rule was dropped, because no command knows whether a database is production. When to use migrations: [Changing a database](../../design/subjects/migrations/changing-a-database.md#use-migrations-where-changes-must-be-controlled-and-db-update-elsewhere) |
+| 327 | [Refs](../../design/subjects/migrations/refs.md#by-default-db-migrate-and-db-update-change-only-the-ref-db) |
+| 334 | [The change policy and the data protection policy](../../design/subjects/migrations/policies.md#a-changed-policy-takes-effect-in-a-database-only-with---permit-policy-change), and [Refs](../../design/subjects/migrations/refs.md#you-add-the-required-data-changes-and-policies-to-a-ref-yourself) |
+| 343 | [Refs](../../design/subjects/migrations/refs.md#by-default-db-migrate-and-db-update-change-only-the-ref-db) |
+| 349 | [Checking a migration before the deploy](../../design/subjects/migrations/previewing.md#db-migrate---dry-run-lists-the-migrations-that-the-deploy-will-run) |
+| 350 | [Refs](../../design/subjects/migrations/refs.md#migration-ref-set-production-staging-points-production-to-the-contract-of-staging) |

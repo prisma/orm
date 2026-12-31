@@ -57,7 +57,7 @@ Teams can tune or disable these defaults
 
 ### Suggested actions
 
-- A command in the namespace `migration` invokes the squash mechanics defined in ADR 028. A baseline is an ordinary migration from the empty contract, so it needs no noun or command of its own ([Migrations](../../design/subjects/migrations/commands.md#git-is-the-model)). The advisor recommends when to run this command based on policy thresholds (age, edge count, etc.)
+- A command in the namespace `migration` invokes the squash mechanics defined in ADR 028. A baseline is an ordinary migration from the empty contract, so it needs no noun or command of its own ([Migrations](../../design/subjects/migrations/commands.md#a-migration-is-kept-as-files-and-to-migrate-is-to-run-it)). The advisor recommends when to run this command based on policy thresholds (age, edge count, etc.)
 - In PPg, a "Generate baseline PR" action opens a PR with the proposed baseline and a summary of migrations to be collapsed
 
 ### Safety rules

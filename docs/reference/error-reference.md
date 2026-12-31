@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/errors.md"
 
 # Error reference
 
-> **This page isn't binding.** It belongs to [Errors](../design/subjects/errors.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Errors](../design/subjects/errors.md). <!-- recall -->
 
 Every user-facing Prisma 8 error is a structured envelope identified by a dotted `NAMESPACE.SUBCODE` code (see [ADR 239](../architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md) and [Error Handling](../Error%20Handling.md)). This page lists every published code. It is the canonical source for the hosted reference at `https://www.prisma.io/docs/orm/reference/error-reference` (each code has the address `<base>/<CODE>`, which the docs site redirects to the code's `#<CODE>` anchor), and CI verifies completeness on every PR: `pnpm check:error-reference` fails if any code in production source is missing from this page.
 

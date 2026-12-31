@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/migrations.md"
 
 # ActiveRecord (Ruby on Rails)
 
-> **This page isn't binding.** It belongs to [Migrations](../../../design/subjects/migrations.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Migrations](../../../design/subjects/migrations.md). <!-- recall -->
 
 > One-line description: timestamp-ordered, file-backed Ruby classes that describe schema (and sometimes data) transformations, applied forward or backward against a database while a separate schema dump tracks the resulting shape.
 

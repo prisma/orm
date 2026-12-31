@@ -7,7 +7,7 @@ x-belongs-to: "/design/overview.md"
 
 # Test Import Patterns
 
-> **This page isn't binding.** It belongs to [Overview](../design/overview.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Overview](../design/overview.md). <!-- recall -->
 
 ## Core Principle
 

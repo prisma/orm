@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/command-line.md"
 
 # Commander.js friction points in `@internal/cli`
 
-> **This page isn't binding.** It belongs to [Command line](../../design/subjects/command-line.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Command line](../../design/subjects/command-line.md). <!-- recall -->
 
 Snapshot: 2026-04-30. This is a durable artifact intended to guide a later
 replacement of CommanderJS in `@internal/cli`. It catalogues the concrete

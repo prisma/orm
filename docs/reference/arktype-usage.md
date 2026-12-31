@@ -7,7 +7,7 @@ x-belongs-to: "/design/overview.md"
 
 # Arktype Usage Guidelines
 
-> **This page isn't binding.** It belongs to [Overview](../design/overview.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Overview](../design/overview.md). <!-- recall -->
 
 This document covers common patterns and pitfalls when using Arktype for schema validation in this codebase.
 

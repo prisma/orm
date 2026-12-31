@@ -74,7 +74,7 @@ The gate (`resolveGating` in `cli-telemetry/src/gating.ts`) resolves to **enable
 2. the stored `enableTelemetry` is explicitly `false`; or
 3. the process is in CI (resolved one layer up, in the CLI's `resolveTelemetryGate`, via `ci-info`).
 
-> Note 2026-12-01: CI is now resolved in the CLI's `resolveTelemetryHooks`, with the CLI engine's `detectCI` applied to the environment the CLI was given, the rules its commands use ([Refs](../../design/subjects/migrations/refs.md#db-init-db-update-and-db-migrate)); the CLI no longer imports `ci-info`. The decision is unchanged.
+> Note 2026-12-01: CI is now resolved in the CLI's `resolveTelemetryHooks`, with the CLI engine's `detectCI` applied to the environment the CLI was given, the rules its commands use ([Refs](../../design/subjects/migrations/refs.md#by-default-db-migrate-and-db-update-change-only-the-ref-db)); the CLI no longer imports `ci-info`. The decision is unchanged.
 
 Absence of a stored choice (`undefined`) is the load-bearing branch: it means *on*.
 

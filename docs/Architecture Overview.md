@@ -25,17 +25,17 @@ Prisma 8 also addresses the largest weakness in Prisma 7: a monolithic, tightly 
 
 The guiding principles stand in [Principles](design/principles.md), whole and with their reasons, together with the values from the [vision](design/00-purpose/vision.md#values):
 
-- <a id="contract-first"></a>[Contract-first](design/principles.md#contract-first-every-part-works-from-one-description-of-the-data)
-- <a id="plans-are-the-product"></a>[Plans are the product](design/principles.md#plans-are-the-product-each-query-and-each-migration-is-written-out-before-it-runs)
-- <a id="thin-core-fat-targets"></a>[Thin core, fat targets](design/principles.md#thin-core-fat-targets-the-core-stays-small-and-what-is-specific-to-a-database-is-in-its-target)
-- <a id="the-framework-provides-affordances-targets-implement-specifics"></a>[The framework provides affordances; targets implement specifics](design/principles.md#the-framework-provides-affordances-targets-implement-specifics-the-shared-code-asks-and-each-target-answers)
-- <a id="familiar-with-one-target-fluent-in-another"></a>[Familiar with one target, fluent in another](design/principles.md#familiar-with-one-target-fluent-in-another-whoever-builds-targets-finds-them-all-in-the-same-form)
-- <a id="modular-composable-packages"></a>[Modular, composable packages](design/principles.md#modular-composable-packages-only-what-an-application-imports-ends-up-in-it)
-- <a id="compose-dont-configure"></a>[Compose, don’t configure](design/principles.md#compose-dont-configure-users-add-behavior-by-adding-a-part-and-not-by-setting-a-switch)
-- <a id="domain-first-surfaces"></a>[Domain-first surfaces](design/principles.md#domain-first-surfaces-users-write-about-models-fields-and-relations-and-not-about-tables)
-- <a id="explicit-over-implicit"></a>[Explicit over implicit](design/principles.md#explicit-over-implicit-no-hidden-queries-no-fallbacks-no-guesses)
-- <a id="feedback-before-execution"></a>[Feedback before execution](design/principles.md#feedback-before-execution-a-mistake-is-found-as-early-as-possible)
-- <a id="advice-the-user-can-follow"></a>[Advice the user can follow](design/principles.md#advice-the-user-can-follow-a-warning-advises-only-what-its-reader-can-do)
+- <a id="contract-first"></a>[Contract-first](design/principles.md#contract-first-a-contract-binds-application-and-database-and-prisma-orm-enforces-it)
+- <a id="plans-are-the-product"></a>[Plans are the product](design/principles.md#prisma-orm-writes-down-what-it-will-do-and-does-only-that)
+- <a id="thin-core-fat-targets"></a>[Thin core, fat targets](design/principles.md#thin-core-fat-targets-what-can-be-built-outside-the-core-isnt-built-into-it)
+- <a id="the-framework-provides-affordances-targets-implement-specifics"></a>[The framework provides affordances; targets implement specifics](design/principles.md#the-framework-defines-interfaces-and-each-databases-code-implements-them)
+- <a id="familiar-with-one-target-fluent-in-another"></a>[Familiar with one target, fluent in another](design/principles.md#familiar-with-one-target-fluent-in-another-all-are-built-alike)
+- <a id="modular-composable-packages"></a>[Modular, composable packages](design/principles.md#your-application-carries-only-what-it-imports)
+- <a id="compose-dont-configure"></a>[Compose, don’t configure](design/principles.md#compose-dont-configure-you-add-parts-and-set-no-global-flags)
+- <a id="domain-first-surfaces"></a>[Domain-first surfaces](design/principles.md#prisma-orm-must-speak-in-your-applications-terms-not-the-databases)
+- <a id="explicit-over-implicit"></a>[Explicit over implicit](design/principles.md#explicit-over-implicit-no-hidden-queries-no-silent-fallbacks-no-guesses)
+- <a id="feedback-before-execution"></a>[Feedback before execution](design/principles.md#feedback-before-execution-a-mistake-is-reported-as-early-as-possible)
+- <a id="advice-the-user-can-follow"></a>[Advice the user can follow](design/principles.md#no-warning-may-give-advice-that-the-user-cant-follow)
 
 ## Architecture at a Glance
 

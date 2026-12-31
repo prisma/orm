@@ -35,7 +35,7 @@ If `key` alone has a unique index, MongoDB inserts one page and can refuse the o
 
 **The MongoDB ORM does not send an `upsert` again after a duplicate-key error.** It sends one command, and the error reaches the caller. This record does not decide the error's class.[^POS-79672]
 
-[^POS-79672]: **POS-79672.** The MongoDB ORM must not send an `upsert` again after a duplicate-key error: the error reaches the caller. *Applies to:* every `upsert` of the MongoDB ORM client.
+[^POS-79672]: **POS-79672.** The MongoDB ORM must not send an `upsert` again after a duplicate-key error: the error reaches the caller. *Scope:* every `upsert` of the MongoDB ORM client.
 
 What to use instead:
 
@@ -44,7 +44,7 @@ What to use instead:
 
 The `upsert` of this ORM is not MongoDB's own. A new document holds what `create` says, as in our SQL client, while MongoDB applies its update operators to a new document, too.[^POS-31059]
 
-[^POS-31059]: **POS-31059.** When an `upsert` inserts a document, it must store nothing from `update`. *Applies to:* every `upsert` of the MongoDB ORM client.
+[^POS-31059]: **POS-31059.** When an `upsert` inserts a document, it must store nothing from `update`. *Scope:* every `upsert` of the MongoDB ORM client.
 
 ## Why
 

@@ -108,3 +108,6 @@ projects/*/learnings.md
 
 # What an interrupted run of test/integration/scripts/save-stored-samples.ts leaves.
 **/fixtures/stored-by-release/.being-written/
+
+# Where authors answer Recall's questions, and the answers for the commit message (docs/onboarding/Knowledge-Base.md).
+/recall-*

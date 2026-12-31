@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/types-and-values.md"
 
 # Why Prisma 8 only supports externally-managed native Postgres enums
 
-> **This page isn't binding.** It belongs to [Types and values](../design/subjects/types-and-values.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Types and values](../design/subjects/types-and-values.md). <!-- recall -->
 
 Postgres lets you define an enum as its own database type (`CREATE TYPE mood AS ENUM ('sad', 'happy')`). It looks tidy, but the type is a standalone object, separate from the tables that use it, and that makes it surprisingly painful to change later. Here's why.
 

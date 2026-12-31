@@ -1,13 +1,13 @@
 ---
 type: Policy
 title: "Versions and support"
-description: "What a version number and a maturity level say, what stays compatible, how long a version is supported, and which version ranges applications and extensions use. For example, an application built on what is Generally Available upgrades to any later 8.x release without changes, with five exceptions. How a version is published belongs to \"Releases\". Which versions of databases and runtimes are supported today belongs to \"Supported platforms\"."
+description: "What a version number and a maturity level say, what stays compatible, how long a version is supported, and which version ranges applications and extensions use. For example, an application built on what is Generally Available upgrades to any later 8.x release without changes, with five exceptions. How a version is published belongs to \"Releases\". How we decide which versions of databases and runtimes are supported belongs to \"Supported platforms\"."
 x-belongs-to: "/README.md"
 ---
 
 # Versions and support
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
 
 This page is for people who work on Prisma ORM's repository. It says which versions are supported, what a version number tells you, what will not break when you upgrade, and how an application and an extension list Prisma's packages. Maintainers will find the release procedures in [Releasing](./releasing.md).
 
@@ -29,7 +29,7 @@ From Prisma 8 on, these rules apply to every major version:
 - **When a new major is published, the previous one receives critical fixes and security fixes for 12 more months.** Prisma 7 is the one exception, with 18 months.
 - **We aim for one new major a year.** That is an aim, not a promise.
 
-[`SECURITY.md`](../../SECURITY.md#supported-versions) says how to report a vulnerability and which versions receive security fixes. The supported versions of Node.js, TypeScript and each database are on [their own page](../design/subjects/supported-platforms.md). Release notes are published as [GitHub Releases](https://github.com/prisma/orm/releases) and kept in [`docs/releases/`](../releases/README.md).
+[`SECURITY.md`](../../SECURITY.md#supported-versions) says how to report a vulnerability and which versions receive security fixes. The supported versions of Node.js, TypeScript and each database are listed in the user documentation, under [Supported versions](https://www.prisma.io/docs/orm/supported-versions), and how we decide on them is on [Supported platforms](../design/subjects/supported-platforms.md). Release notes are published as [GitHub Releases](https://github.com/prisma/orm/releases) and kept in [`docs/releases/`](../releases/README.md).
 
 ## Version numbers
 
@@ -103,7 +103,7 @@ A later release may still change five kinds of thing: a bug, an error or warning
 
 ## What an application writes
 
-`prisma orm init` writes the Prisma lines in your `package.json`. You do not have to work them out. It writes one line for the package you import from, one for each platform package that one is built from, and one for the `prisma` command-line tool. The platform packages are listed so that your application has exactly one copy of each; with two copies, Prisma fails with an error that is hard to trace ([ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)). You never import them.
+`prisma orm init` writes the Prisma lines in your `package.json`. You do not have to work them out. It writes one line for the package you import from, one for each platform package that one is built from, and one for the `prisma` command-line tool. The platform packages are listed so that your application has exactly one copy of each; with two copies, Prisma fails with an error that is hard to trace ([ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)). Your code normally doesn't import from them.
 
 The number in each line is a range. `^8.3.0`, with a caret, accepts `8.3.0` and any later 8.x version. `~8.3.0`, with a tilde, accepts `8.3.0` and later fixes within 8.3, and nothing from 8.4.
 
@@ -165,7 +165,7 @@ A PostgreSQL application can use an extension that is still below GA, such as `@
 "@prisma/orm-extension-supabase": "~8.3.0-ea.0"
 ```
 
-Your other lines keep their carets, and you update as usual. This works where the SQLite case above does not, because an extension accepts every later release of the GA packages it is built on. After an update to 8.4 you still have the extension's 8.3 version, and it still works: everything our own extensions use of the GA packages keeps working for the whole major version, even a function whose name says it is below GA. To get its 8.4 version, edit that one line.
+Your other lines keep their carets, and you update as usual. This works where the SQLite case above does not, because our own extensions accept every later release of the GA packages they are built on. After an update to 8.4 you still have the extension's 8.3 version, and it still works: everything our own extensions use of the GA packages keeps working for the whole major version, even a function whose name says it is below GA. To get its 8.4 version, edit that one line.
 
 ### The `prisma` command-line tool
 
@@ -208,7 +208,7 @@ To try the change in one pull request, install its preview from [pkg.pr.new](htt
 
 Build your extension on the platform packages: `@prisma/orm-framework`, `@prisma/orm-toolchain`, `@prisma/orm-family-*` and `@prisma/orm-target-*`. List each one your code uses as a peer dependency, and again as a development dependency for your own build. Never depend on an `@internal/*` package; those are not published.
 
-Which range to write on each:
+Which range we recommend on each:
 
 | Situation | Range | Example |
 | --- | --- | --- |
@@ -246,7 +246,7 @@ If an upgrade within Prisma 8 breaks something that is GA, and it is not one of 
 - [ADR 332: A hash covers what a contract means, by rules that do not change within a major](../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md) (Data contract): Each hash covers one section of the contract: the storage hash `storage`, the profile hash `requiredCapabilities`, the execution hash `execution`. Target, family and format version are in none. The rules for computing them don't change within a major version, also for families and targets built elsewhere. A mistake in them waits for the next major version.
 - [ADR 345: A package publishes what someone outside it uses, and only a facade passes on another package's names](../architecture%20docs/adrs/ADR%20345%20-%20A%20package%20publishes%20what%20someone%20outside%20it%20uses%2C%20and%20only%20a%20facade%20passes%20on%20another%20package%27s%20names.md) (Packages and layering): A package at General Availability publishes a path or name only if generated files, applications, our documentation or another package or product of ours use it, or a published signature names it. Only a facade re-exports names of our other packages. Exceptions need a listed reason, and `pnpm lint:deps` checks this. No published name contains "internal".
 
-**Pages that aren't binding**
+**Other pages**
 
 - [Public API compatibility checks](../Public%20API%20Compatibility.md): What to do when CI reports a change to the public API: which check failed, how to update `api.txt`, name a change in the description, record a deliberate break, promote an API to a higher maturity level, declare a set of values as open or closed, and record a removed error code. It also says what the checks don't see.
 

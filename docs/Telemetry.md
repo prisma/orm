@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/command-line/telemetry.md"
 
 # Telemetry
 
-> **This page isn't binding.** It belongs to [Telemetry](design/subjects/command-line/telemetry.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Telemetry](design/subjects/command-line/telemetry.md). <!-- recall -->
 
 The ORM's CLI commands (`prisma orm ...`) send a small, anonymous usage event each time you run one. The team uses this data to answer adoption questions — how many people are actively using Prisma 8, which databases they target, which extensions get adopted, and how often the CLI is invoked by AI coding agents versus humans.
 

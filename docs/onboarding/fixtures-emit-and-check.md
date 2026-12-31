@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/data-contract.md"
 
 # `fixtures:emit` and `fixtures:check` — what they gate (and what they don't)
 
-> **This page isn't binding.** It belongs to [Data contract](../design/subjects/data-contract.md), where you find what has been decided. <!-- recall -->
+> This page isn't binding. It belongs to [Data contract](../design/subjects/data-contract.md). <!-- recall -->
 
 `fixtures:check` is the repo's guard that generated **contract artifacts** on disk still match what the pipeline produces. It is easy to over-read it as "the migration planner still produces the same operations." **It does not check that.** This page states exactly what each command does so that mistake stops recurring.
 

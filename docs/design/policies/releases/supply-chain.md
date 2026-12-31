@@ -6,7 +6,7 @@ description: "How the way from the source to a published package is protected. F
 
 # Supply chain
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Releases](../releases.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Releases](../releases.md). <!-- recall -->
 
 This page documents the supply-chain hygiene practices that protect Prisma 8's published packages and the consumers who install them. Most of these are enforced in CI or in workflow configuration; this page captures the *why* alongside pointers to the *what*.
 

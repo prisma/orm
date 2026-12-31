@@ -7,7 +7,7 @@ x-belongs-to: "/design/purpose.md"
 
 # Vision
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Purpose](../purpose.md). <!-- recall -->
+> This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Purpose](../purpose.md). <!-- recall -->
 
 This page says where Prisma 8 is going, in two parts. **Values** do not change. **Durable themes** are the parts of the product the maintainers invest in across many releases. [Project intent](../purpose.md) says who Prisma 8 is for and what not to assume. Before you judge a feature request or a pull request, or propose a feature, read the project intent and the page [Declined features](../subjects/declined-features.md) too, and then judge it by [direction fit](../../oss/pr-triage.md#step-5--direction-fit).
 

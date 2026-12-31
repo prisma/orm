@@ -1,30 +1,64 @@
 # The configuration of Recall, which keeps the documents in docs/ consistent. docs/README.md says how they are arranged.
-format: 1
+format: 2
 documents: docs
 model: docs/model
 main: main
 entry_types:
-  Position: POS
+  Goal:
+    prefix: GOL
+    folder: goals
+    named: true
+    description: "What Prisma ORM is for: for whom it is, and what they are to be able to do with it."
+  Principle:
+    prefix: PRI
+    folder: principles
+    named: true
+    serves: [Goal, Principle]
+    description: "What Prisma ORM insists on in every design. Each heading of Principles states one."
+  Assumption:
+    prefix: ASM
+    folder: assumptions
+    description: "What we take as given about agents, users, databases, JavaScript or other software, and can't decide. Only if an Entry follows from it."
+  Term:
+    prefix: TRM
+    folder: terms
+    named: true
+    description: "A word that the glossary defines, and what it means. What Prisma ORM must do about it is a Position."
+  Position:
+    prefix: POS
+    folder: positions
+    serves: [Goal, Principle]
+    description: "What Prisma ORM must, may or won't do, what users and contributors can rely on, and what they have to do themselves."
+    fields:
+      Scope: "The cases to which it applies, with their exceptions. If it doesn't apply to every database, say to which."
 
-# Binding pages, in the order in which lists show them.
-governing_types:
+# An Entry stands in the folder of the subject whose page, or a page below it, stated it first.
+areas: docs/design/subjects/*.md
+
+# Pages whose statements belong in the model, in the order in which lists show them. All of them are binding.
+source_types:
   Purpose:
+    first_line: "This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either."
     at:
       - docs/design/purpose.md
       # Many pages link to the vision.
       - docs/design/00-purpose/vision.md
     has_pages_below: true
   Principles:
+    first_line: "This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either."
     at: docs/design/principles.md
     has_pages_below: true
   Glossary:
+    first_line: "This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either."
     at: docs/design/glossary.md
   Subject Page:
+    first_line: "This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either."
     at:
       - docs/design/overview.md
       - docs/design/subjects/**
     has_pages_below: true
   Policy:
+    first_line: "This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either."
     at:
       - docs/design/policies/**
       # Published packages link to this page.
@@ -35,7 +69,7 @@ governing_types:
     at:
       - docs/architecture docs/adrs/**
       - docs/design/subjects/**
-    gives_reasons: true
+    explains_one_entry: true
   # The design docs from before this structure. The design in them moves to the pages of their subjects.
   Design Doc:
     first_line: "This page is binding as the design of its subject. A detail of the code in it can be out of date. If the product differs from the design, one of the two is wrong: find out which before you change either."
@@ -50,12 +84,14 @@ governing_types:
 # Pages that aren't binding. None of them stands in docs/design/.
 other_types:
   Guide:
+    first_line: "This page isn't binding."
     at:
       - docs/*
       - docs/onboarding/**
       - docs/oss/**
       - docs/reference/**
   Reference:
+    first_line: "This page isn't binding."
     at:
       - docs/*
       - docs/architecture docs/subsystems/**
@@ -63,10 +99,14 @@ other_types:
       - docs/onboarding/**
       - docs/reference/**
   Research:
+    first_line: "This page isn't binding."
     at:
       - docs/architecture docs/perf/**
       - docs/architecture docs/research/**
       - docs/reference/**
+
+# If a page that isn't binding says one of these, Recall asks whether it states something that belongs on a binding one.
+remark_on_words: [must, never, may not, not supported, intentionally, deliberately, forbidden, not allowed]
 
 short_names: 'ADR ###'
 
@@ -88,7 +128,7 @@ not_documents:
   - "docs/architecture docs/ADR-INDEX.md"
   - "docs/architecture docs/adrs/ADR 068 - Error mapping to RuntimeError.md"
 
-# Binding pages whose decisions Recall doesn't have yet, so a search only names the page. No page can be added.
+# Binding pages whose statements aren't in the model yet, so a search only names the page. No page can be added.
 not_in_model:
   - "docs/Architecture Overview.md"
   - "docs/CLI Style Guide.md"
@@ -286,9 +326,7 @@ not_in_model:
   - "docs/architecture docs/adrs/ADR 293 - Validations, soft delete and lifecycle hooks are not in the core.md"
   - "docs/architecture docs/adrs/ADR 295 - New features do not land on Prisma 7.md"
   - "docs/architecture docs/adrs/ADR 296 - Prisma 8 has no relationLoadStrategy.md"
-  - "docs/architecture docs/adrs/ADR 298 - Prisma 8 has no fluent relation API.md"
   - "docs/architecture docs/adrs/ADR 299 - Prisma 8 has no Prisma.skip.md"
-  - "docs/architecture docs/adrs/ADR 300 - Prisma 8 has no omit under that name.md"
   - "docs/architecture docs/adrs/ADR 301 - Prisma 8 has no relationMode prisma.md"
   - "docs/architecture docs/adrs/ADR 302 - Prisma 8 does not split large IN lists.md"
   - "docs/architecture docs/adrs/ADR 303 - Prisma 8 has no read replicas in the core.md"
@@ -349,30 +387,10 @@ not_in_model:
   - "docs/architecture docs/subsystems/8. CI Integration.md"
   - "docs/design/00-purpose/vision.md"
   - "docs/design/10-domains/migration/README.md"
-  - "docs/design/glossary.md"
   - "docs/design/overview.md"
   - "docs/design/policies/governance.md"
   - "docs/design/policies/releases.md"
   - "docs/design/policies/releases/supply-chain.md"
-  - "docs/design/principles.md"
-  - "docs/design/purpose.md"
-  - "docs/design/subjects/command-line.md"
-  - "docs/design/subjects/command-line/telemetry.md"
-  - "docs/design/subjects/data-contract.md"
-  - "docs/design/subjects/data-contract/prisma-schema-language.md"
-  - "docs/design/subjects/databases.md"
-  - "docs/design/subjects/databases/mongodb.md"
-  - "docs/design/subjects/databases/mysql-and-mariadb.md"
-  - "docs/design/subjects/databases/postgresql.md"
-  - "docs/design/subjects/databases/sqlite.md"
-  - "docs/design/subjects/errors.md"
-  - "docs/design/subjects/extensions.md"
-  - "docs/design/subjects/migrations/drawing-the-graph.md"
-  - "docs/design/subjects/packages-and-layering.md"
-  - "docs/design/subjects/queries.md"
-  - "docs/design/subjects/runtime-and-middleware.md"
-  - "docs/design/subjects/supported-platforms.md"
-  - "docs/design/subjects/types-and-values.md"
   - "docs/onboarding/Repo-Map-and-Layering.md"
   - "docs/oss/ci-pipeline.md"
   - "docs/oss/pr-triage.md"
