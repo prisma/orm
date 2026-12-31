@@ -10,3 +10,4 @@ Every convenience type on every database, because no column type exists in all o
 # Presented in
 
 * [Types and values](../../../design/subjects/types-and-values.md)
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

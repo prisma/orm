@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Prisma ORM must refuse the text in `Raw` if it doesn't have the form of a single type name."
+x-follows-from: [POS-38374]
 ---
 
 # Scope
@@ -10,3 +11,4 @@ Every contract source, also the schema of a Prisma 7 project with `Unsupported`.
 # Presented in
 
 * [Adding a type](../../../design/subjects/types-and-values/adding-a-type.md)
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

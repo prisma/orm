@@ -11,3 +11,4 @@ Every enum. On PostgreSQL, this is a native enum type, or a check constraint in 
 
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Types and values](../../../design/subjects/types-and-values.md)
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

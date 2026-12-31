@@ -6,3 +6,7 @@ description: "A type whose explicit name already says what kind of value it has 
 # Scope
 
 For example `Uuid`, `Inet` and `Money` on PostgreSQL
+
+# Presented in
+
+* [Choosing a type](../../design/subjects/types-and-values/choosing-a-type.md)
