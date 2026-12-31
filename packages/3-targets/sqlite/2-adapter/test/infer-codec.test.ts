@@ -43,13 +43,13 @@ describe('inferCodec', () => {
     });
   });
 
-  describe('boolean → sqlite/integer@1', () => {
-    it('maps true to sqlite/integer@1', () => {
-      expect(adapter.inferCodec(true)).toBe('sqlite/integer@1');
+  describe('boolean → sqlite/boolean@1', () => {
+    it('maps true to sqlite/boolean@1', () => {
+      expect(adapter.inferCodec(true)).toBe('sqlite/boolean@1');
     });
 
-    it('maps false to sqlite/integer@1', () => {
-      expect(adapter.inferCodec(false)).toBe('sqlite/integer@1');
+    it('maps false to sqlite/boolean@1', () => {
+      expect(adapter.inferCodec(false)).toBe('sqlite/boolean@1');
     });
   });
 
@@ -78,6 +78,23 @@ describe('inferCodec', () => {
       const codecId = adapter.inferCodec(value);
 
       expect(sqliteCodecDescriptorRegistry.descriptorFor(codecId)).toBeDefined();
+    });
+  });
+
+  describe('the codec of an inferred id writes the value', () => {
+    it.each([
+      ['safe integer', 42, 42],
+      ['fractional number', 1.5, 1.5],
+      ['bigint', 1n, 1n],
+      ['string', 'hello', 'hello'],
+      ['true', true, 1],
+      ['false', false, 0],
+      ['Uint8Array', new Uint8Array([1, 2, 3]), new Uint8Array([1, 2, 3])],
+    ] as const)('writes a %s', async (_label, value, wire) => {
+      const descriptor = sqliteCodecDescriptorRegistry.descriptorFor(adapter.inferCodec(value));
+      const codec = descriptor?.factory(undefined)({ name: 'raw' });
+
+      expect(await codec?.toWire(value, {})).toEqual(wire);
     });
   });
 
