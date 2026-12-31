@@ -146,7 +146,7 @@ The runtime therefore keeps, per transaction, a stack of the open levels: the ou
 
 **Earlier statements.** A statement that a level accepted before `transaction()` was called belongs in front of the savepoint, although it may not have reached the database yet. If it ran inside, a `ROLLBACK TO` would undo a write whose caller was told that it is done. `transaction()` therefore closes the level to new statements at once. It gives each earlier statement one turn of the event loop to reach the driver, waits until those that did have been answered or have failed, and only then sends `SAVEPOINT`.
 
-Statements normally reach the driver within that turn. One that hasn't is called *late* here. A middleware hook or a codec keeps it back, for example while it asks a key service. The nested transaction doesn't wait for a late statement, because the hook that keeps the statement back may be waiting for the nested transaction: a middleware that writes an audit row opens a nested transaction in a hook, on the transaction of the statement that it audits, and that statement is sent only when the hook has returned.
+Statements normally reach the driver within that turn. One that hasn't is called *late* here. A middleware hook or a codec keeps it back, and it needn't be slow by the clock: a `setTimeout` of 0 ms or a local encryption with WebCrypto already takes about a turn or longer, while a hook that awaits only promises that have already settled doesn't. The nested transaction doesn't wait for a late statement, because the hook that keeps the statement back may be waiting for the nested transaction: a middleware that writes an audit row opens a nested transaction in a hook, on the transaction of the statement that it audits, and that statement is sent only when the hook has returned.
 
 What happens to a late statement depends on what ends the nested transaction:
 
@@ -157,10 +157,13 @@ What happens to a late statement depends on what ends the nested transaction:
 
 So a write that isn't awaited can still be undone although its caller was told that it is done: when it is late, and a transaction that is ended by hand is opened after it on the same transaction or connection, and rolled back. A transaction nested in that one can undo it, too, even with a callback, because each level holds back only the statements that were started on it. Awaiting each statement before the next call avoids this.
 
-**Waiting for ever.** The runtime doesn't know who opens a nested transaction, or what its callback waits for. In two uses, a late statement and a callback wait for each other, until the transaction's timeout if it has one:
+A late statement that is sent after the nested transaction also runs in another order than the calls. If the callback updates the row that the late statement stores, it finds no row. A statement whose caller aborts it while it is held back is not sent, and rejects with `RUNTIME.ABORTED` without waiting for the nested transaction.
+
+**Waiting for ever.** The runtime doesn't know who opens a nested transaction, or what its callback waits for. In these uses, a late statement and a callback wait for each other, until the transaction's timeout if it has one:
 
 - The callback awaits the late statement: the application started a write without awaiting it, and awaits it inside `tx.transaction(fn)`.
-- A hook starts `tx.transaction(fn)` without awaiting it, and goes on with something else. `fn` waits for the result of the hook's own statement, which is sent only after `fn` has returned.
+- A hook starts `tx.transaction(fn)` without awaiting it, and `fn` waits for the result of the hook's own statement. That statement is late when this hook, or one of another middleware, goes on with something else, and then it is sent only after `fn` has returned.
+- A middleware lets only one statement, or a limited number, through at a time: it takes a turn in `beforeEncode` and gives it back in `activityEnded`. The application sends a write and `tx.transaction(fn)` together, as in `Promise.all`. When late writes have all the turns, they are sent only after `fn` has returned, and the statement in `fn` waits for a turn.
 
 When a late statement is ready to be sent and has then waited for five seconds, the runtime logs the warning `runtime.statement.waiting-for-transaction` with its SQL.
 

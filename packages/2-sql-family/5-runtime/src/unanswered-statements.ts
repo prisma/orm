@@ -1,10 +1,20 @@
-import type { RuntimeLog } from '@internal/framework-components/runtime';
+import {
+  checkAborted,
+  type RuntimeLog,
+  raceAgainstAbort,
+} from '@internal/framework-components/runtime';
 
 const WARN_AFTER_MS = 5000;
 
 // Taken when the module loads, so that a test which installs fake timers later doesn't stop a transaction from beginning. `setImmediate` takes microseconds; a runtime that lacks it waits a millisecond.
 const scheduleNextTurn: (run: () => void) => unknown =
   globalThis.setImmediate ?? ((run: () => void) => setTimeout(run, 0));
+
+interface SendOptions {
+  readonly sql: string;
+  readonly log: RuntimeLog;
+  readonly ctx: { readonly signal?: AbortSignal };
+}
 
 /** Tracks one statement on a connection or transaction, from its start until the database has answered it. */
 export class TrackedStatement {
@@ -32,23 +42,29 @@ export class TrackedStatement {
     void ended.then(() => this.#heldBackBy.delete(ended));
   }
 
-  /** Calls `send`, which hands the statement to the driver, as soon as no transaction holds the statement back. Logs a warning with `sql` if that takes longer than five seconds. */
+  /** Calls `send`, which hands the statement to the driver, as soon as no transaction holds the statement back. Logs a warning with `sql` if that takes longer than five seconds. If the caller aborts `ctx.signal` meanwhile, it rejects with `RUNTIME.ABORTED` at once and never calls `send`. */
   sendWhenNotHeldBack<Answer>(
     send: () => Answer,
-    { sql, log }: { readonly sql: string; readonly log: RuntimeLog },
+    { sql, log, ctx }: SendOptions,
   ): Answer | Promise<Awaited<Answer>> {
-    if (this.#heldBackBy.size > 0) return this.#sendLater(send, () => warnOfWait(sql, log));
+    if (this.#heldBackBy.size > 0) return this.#sendLater(send, ctx, () => warnOfWait(sql, log));
     this.#reachedDriver = true;
     return send();
   }
 
-  async #sendLater<Answer>(send: () => Answer, warn: () => void): Promise<Awaited<Answer>> {
+  async #sendLater<Answer>(
+    send: () => Answer,
+    ctx: SendOptions['ctx'],
+    warn: () => void,
+  ): Promise<Awaited<Answer>> {
     const warning = setTimeout(warn, WARN_AFTER_MS);
     try {
-      while (this.#heldBackBy.size > 0) await Promise.all(this.#heldBackBy);
+      while (this.#heldBackBy.size > 0)
+        await raceAgainstAbort(Promise.all(this.#heldBackBy), ctx.signal, 'stream');
     } finally {
       clearTimeout(warning);
     }
+    checkAborted(ctx, 'stream');
     this.#reachedDriver = true;
     return await send();
   }
@@ -59,7 +75,7 @@ function warnOfWait(sql: string, log: RuntimeLog): void {
     log.warn({
       event: 'runtime.statement.waiting-for-transaction',
       message:
-        'A statement has waited 5 seconds, because a transaction began before the statement could be sent to the database. Prisma sends it when that transaction has ended. If the callback of that transaction awaits this statement, both wait for each other for ever: await the statement before you call transaction(). If the transaction only takes long, there is nothing to do.',
+        'A statement has waited 5 seconds, because a transaction began before the statement could be sent to the database. Prisma sends it when that transaction has ended. If the callback of that transaction awaits this statement, or something that waits for it, both wait for each other for ever: do not wait for it there, and await each earlier statement before you call transaction(). If the transaction only takes long, there is nothing to do.',
       sql,
     });
   } catch {
@@ -84,7 +100,7 @@ export class UnansweredStatements {
   /**
    * Call this when a transaction is asked for, and tell the driver to begin only when it has resolved. It keeps the statements that were started earlier out of the transaction, where a rollback would undo them although their callers were told that they are done. The exception is a late statement in a transaction that the caller ends by hand.
    *
-   * It waits for the answer to each earlier statement that reaches the driver within one turn of the event loop, as statements normally do. It doesn't wait for one that takes longer, a late one: a middleware hook may be delaying that statement until this transaction ends, and both would wait for ever. A slow codec makes a statement late, too.
+   * It waits for the answer to each earlier statement that reaches the driver within one turn of the event loop, as statements normally do. It doesn't wait for one that takes longer, a late one: a middleware hook may be delaying that statement until this transaction ends, and both would wait for ever. A codec can make a statement late, too. Anything that a hook or codec awaits outside the queue of microtasks, such as a timer or WebCrypto, can take longer than that turn.
    *
    * `ended` decides what happens to a late statement:
    *

@@ -1940,7 +1940,7 @@ A statement, `commit()`, `rollback()` or `transaction()` was sent on a transacti
 
 A statement that was started before the savepoint is not refused. `transaction()` waits until it has been answered or has failed, unless a middleware hook or a codec still keeps it from the driver after one turn of the event loop. Such a late statement is sent when `transaction(fn)` has ended. If you end the savepoint yourself, with `commit()` or `rollback()`, as a transaction from `connection.transaction()` allows, the late statement may instead run inside it. A rollback then undoes it without an error, although its caller was told that it is done. So await each statement before you call `transaction()`.
 
-A middleware hook may open a nested transaction and await it. But `fn` must not await a statement that was started before it: if that statement is late, both wait, without an error, until the transaction's timeout, or for ever when there is none. When the hook or codec has let the statement go, and it has then waited for five seconds, the client's `log` gets the warning `runtime.statement.waiting-for-transaction`.
+A middleware hook may open a nested transaction and await it. But `fn` must not await a statement that was started before it, or anything that waits for that statement, such as a turn in a middleware that lets one statement at a time through. If the earlier statement is late, both wait, without an error, until the transaction's timeout, or for ever when there is none. When the hook or codec has let the statement go, and it has then waited for five seconds, the client's `log` gets the warning `runtime.statement.waiting-for-transaction`.
 
 ### RUNTIME.TRANSACTION_TIMEOUT
 

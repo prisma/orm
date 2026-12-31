@@ -1124,6 +1124,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
               this.#wrapSend(
                 operation?.statement,
                 exec,
+                codecCtx,
                 (): DriverAnswer | Promise<DriverAnswer> => {
                   transaction?.assertOpen();
                   fromDriver = true;
@@ -1198,14 +1199,15 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     );
   }
 
-  /** Returns a function that calls `send`, which hands the statement to the driver. If a transaction holds the statement back, it waits for the end of that transaction first. */
+  /** Returns a function that calls `send`, which hands the statement to the driver. If a transaction holds the statement back, it waits for the end of that transaction first, or until the caller aborts. */
   #wrapSend<Answer>(
     statement: TrackedStatement | undefined,
     { sql }: SqlExecutionPlan,
+    ctx: SqlCodecCallContext,
     send: () => Answer,
   ): () => Answer | Promise<Awaited<Answer>> {
     if (statement === undefined) return send;
-    return () => statement.sendWhenNotHeldBack(send, { sql, log: this.sqlCtx.log });
+    return () => statement.sendWhenNotHeldBack(send, { sql, log: this.sqlCtx.log, ctx });
   }
 
   private createQueryContexts(options: RuntimeExecuteOptions | undefined): {
@@ -1365,7 +1367,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     try {
       return await run.runExecute(
         exec,
-        this.#wrapSend(statement, exec, () => {
+        this.#wrapSend(statement, exec, codecCtx, () => {
           transaction?.assertOpen();
           return driverCall();
         }),

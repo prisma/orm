@@ -20,6 +20,8 @@ function holdInMiddleware(sql: string) {
   return { middleware, entered, resume };
 }
 
+type Transaction = Parameters<Parameters<typeof withTransaction>[1]>[0];
+
 const failure = new Error('undo');
 const turns = async (count: number) => {
   for (let turn = 0; turn < count; turn++) await undefined;
@@ -227,6 +229,10 @@ describe('a statement that a slow hook still keeps from the driver when a transa
         setup.events.push({ name: `${sql} sent` });
         return { affectedRows: 1 };
       });
+      vi.mocked(queryable.query).mockImplementation(async function* ({ sql }) {
+        setup.events.push({ name: `${sql} sent` });
+        yield { id: 1 };
+      });
     }
     return { ...setup, held, connection: await setup.runtime.connection() };
   }
@@ -250,6 +256,36 @@ describe('a statement that a slow hook still keeps from the driver when a transa
     expect(trace(events)).toMatch(
       /SAVEPOINT sp_1, ROLLBACK TO SAVEPOINT sp_1, insert outer sent, commit, release$/,
     );
+  });
+
+  it.each([
+    {
+      call: 'execute()',
+      write: async (tx: Transaction, signal: AbortSignal) =>
+        tx.execute(rawPlan('insert outer'), { signal }),
+    },
+    {
+      call: 'query()',
+      write: async (tx: Transaction, signal: AbortSignal) =>
+        tx.query(rawPlan('insert outer'), { signal }).toArray(),
+    },
+  ])('is not sent when its caller aborts $call while it is held back', async ({ write }) => {
+    const { held, events, runtime } = await hold();
+    const controller = new AbortController();
+    await withTransaction(runtime, async (tx) => {
+      const written = write(tx, controller.signal);
+      const outcome = expect(written).rejects.toMatchObject({ code: 'RUNTIME.ABORTED' });
+      await held.entered.promise;
+      await tx.transaction(async () => {
+        await nextTurns();
+        held.resume.resolve();
+        await nextTurns();
+        controller.abort();
+        await outcome;
+      });
+    });
+    expect(trace(events)).not.toContain('insert outer sent');
+    expect(trace(events)).toMatch(/SAVEPOINT sp_1, RELEASE SAVEPOINT sp_1, commit, release$/);
   });
 
   it('is sent after a transaction that a client, such as the ORM, runs on a held connection', async () => {
