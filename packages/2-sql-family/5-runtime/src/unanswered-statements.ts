@@ -107,7 +107,7 @@ export class UnansweredStatements {
    * `ended` decides what happens to a late statement:
    *
    * - For a transaction that ends when its callback returns, pass a promise that resolves at that end. The late statement is sent after it.
-   * - For a transaction that the caller ends with `commit()` or `rollback()`, pass `undefined`. The late statement may run inside the transaction, and is then finalized with it: see {@link StatementParent}. It can't be held back, because a middleware may have opened the transaction for that very statement, and may end the transaction only when the statement is done.
+   * - For a transaction that the caller ends with `commit()` or `rollback()`, pass `undefined`. The late statement may run inside the transaction. For how it is finalized then, see {@link StatementParent}. It can't be held back, because a middleware may have opened the transaction for that very statement, and may end the transaction only when the statement is done.
    */
   async prepareForTransaction(
     ended: Promise<void> | undefined,
