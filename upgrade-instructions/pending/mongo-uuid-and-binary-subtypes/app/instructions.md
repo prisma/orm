@@ -53,7 +53,7 @@ If the contract comes from `prisma6Schema(...)`, go to "The contract comes from 
 
 ### Only UUIDs of subtype 4
 
-Declare the fields `Uuid` (`type.Uuid()` in TypeScript) in the same change as the upgrade, emit the contract, and plan and apply a migration. It has no operations for these fields.
+Declare the fields `Uuid` (`type.Uuid()` in TypeScript) in the same change as the upgrade, emit the contract, and bring the database to it as step 3 of `mongo-document-shapes` says. A migration has no operations for these fields.
 
 For a field of a model, `migration plan` writes a migration without operations, and says that it compared the contracts and not stored data. It doesn't warn that stored values may not fit the new type. For a field of a composite type (`valueObject` in TypeScript) it prints the warning `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, but it doesn't check the stored values. The validator can't tell them apart either. So go by `count`, for every one of these fields and against each database. If it shows plain bytes, follow "Rewrite the stored values" before the application reads them. A document that still holds plain bytes makes the read fail with `RUNTIME.DECODE_FAILED`.
 

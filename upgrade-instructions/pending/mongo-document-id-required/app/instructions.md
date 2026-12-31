@@ -44,7 +44,7 @@ await db.orm.countries.create({ id: 'nl', name: 'Netherlands' });
 - Give the id the value the application means it to have. Do the same in code TypeScript does not check, which now gets `ORM.FIELD_REQUIRED`.
 - In an upsert, give the id in `create` too, also when the filter names it: `where({ id: 'nl' }).upsert({ create: { id: 'nl', name }, update: { name } })`. The two must be equal: MongoDB refuses an upsert whose `create` gives another id than the filter.
 - An id the contract generates, such as `id DateTime @id @map("_id") @onCreate(now())`, can still be left out. `now()` gives every document of one `createAll` or `createAndCount` the same id, so give the ids there.
-- Change the type of the id to `ObjectId` only when the ids were meant to be ObjectIds and every stored `_id` is one. Then emit the contract again and migrate the database.
+- Change the type of the id to `ObjectId` only when the ids were meant to be ObjectIds and every stored `_id` is one. Then emit the contract again and bring the database to it as step 3 of `mongo-document-shapes` says.
 
 ### Documents already stored without their id
 
@@ -111,7 +111,7 @@ model Circle {
 }
 ```
 
-- Emit the contract again and migrate the database, because the collection's validator changes.
+- Emit the contract again and bring the database to it as step 3 of `mongo-document-shapes` says, because the collection's validator changes.
 - First repair the documents that were stored under an ObjectId by mistake, as [Documents already stored without their id](#documents-already-stored-without-their-id) describes. Until then a collection of `Int` ids, for example, can hold an ObjectId too, and no type seems to fit.
 - When the variants declare ids of different types, or some declare none, the base has to have one type that fits every stored `_id`. If there is none, give a variant a model and a collection of its own, and move its documents there. Ask the user before you move data.
 
