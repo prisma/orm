@@ -1,6 +1,4 @@
-import type { Contract } from '@internal/contract/types';
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
-import type { SqlStorage } from '@internal/sql-contract/types';
 import type { ActivitySource } from '@internal/sql-runtime';
 import { isToOneCardinality } from '../collection-contract';
 import {
@@ -11,6 +9,7 @@ import {
 import { rowsOnFirstRead } from '../collection-runtime';
 import { combineBranchEntries } from '../combine-branches';
 import { loadsIncludesPerRelation } from '../include-strategy';
+import { withJoinedOrderByCounts } from '../order-by-count';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
 import { collectionSelectAst } from '../query-plan-select';
 import type { CollectionState, IncludeExpr, IncludeScalar } from '../types';
@@ -39,7 +38,7 @@ export function describeGraphRead<Row>(
   };
   return {
     hashInput: async (source) => ({
-      statements: await statementHashes(graphOf(), options.context.contract, source),
+      statements: await statementHashes(graphOf(), options.context, source),
       selection: options.state.selectedFields,
       includes: includeTree(options.state.includes),
     }),
@@ -67,7 +66,7 @@ export function readGraph(options: DescribeCollectionRowsOptions): Graph {
 
 async function statementHashes(
   graph: Graph,
-  contract: Contract<SqlStorage>,
+  context: DescribeCollectionRowsOptions['context'],
   source: ActivitySource,
 ): Promise<readonly string[]> {
   const statements = graph
@@ -75,7 +74,12 @@ async function statementHashes(
     .flatMap(([, node]) => (node instanceof StatementNode ? node.statements : []));
   return Promise.all(
     statements.map((ast) =>
-      source.planContentHash(buildOrmQueryPlan(contract, ast, deriveParamsFromAst(ast).params)),
+      source.planContentHash(
+        withJoinedOrderByCounts(
+          context,
+          buildOrmQueryPlan(context.contract, ast, deriveParamsFromAst(ast).params),
+        ),
+      ),
     ),
   );
 }

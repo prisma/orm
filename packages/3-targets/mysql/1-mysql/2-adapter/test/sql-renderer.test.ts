@@ -622,6 +622,25 @@ describe('MySQL lowering of JSON for includes', () => {
     );
   });
 
+  it('raises the length limit on the select that follows common table expressions', () => {
+    const counts = SelectAst.from(TableSource.named('posts')).withProjection([
+      ProjectionItem.of('id', ColumnRef.of('posts', 'id')),
+    ]);
+    const ordered = JsonArrayAggExpr.of(new NativeJsonValueProjection(rows('title')), 'null', [
+      OrderByItem.asc(rows('title')),
+    ]);
+    const from = TableSource.named('rows');
+    const named = new SelectAst({
+      ...SelectAst.from(from).withProjection([ProjectionItem.of('v', ordered)]),
+      from,
+      commonTableExpressions: [{ name: 'counts', query: counts }],
+    });
+
+    expect(sqlOf(named)).toMatch(
+      /^WITH `counts` AS \(SELECT .* FROM `posts`\) SELECT \/\*\+ SET_VAR\(group_concat_max_len/,
+    );
+  });
+
   it('refuses an ordered array in a statement whose outermost SELECT cannot carry the length hint', () => {
     const ordered = JsonArrayAggExpr.of(new NativeJsonValueProjection(rows('title')), 'null', [
       OrderByItem.asc(rows('title')),

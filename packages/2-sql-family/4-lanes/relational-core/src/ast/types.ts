@@ -1676,7 +1676,16 @@ export class LockingClause extends AstNode {
   }
 }
 
+/**
+ * A query in the `WITH` clause of a select, which reads it as an unqualified table: `TableSource.named(name)`. An adapter writes `AS MATERIALIZED` where the database has it, so that the query runs once.
+ */
+export interface CommonTableExpression {
+  readonly name: string;
+  readonly query: SelectAst;
+}
+
 export interface SelectAstOptions {
+  readonly commonTableExpressions?: ReadonlyArray<CommonTableExpression> | undefined;
   readonly from?: AnyFromSource;
   readonly joins: ReadonlyArray<JoinAst> | undefined;
   readonly projection: ReadonlyArray<ProjectionItem>;
@@ -1693,6 +1702,7 @@ export interface SelectAstOptions {
 
 export class SelectAst extends QueryAst {
   readonly kind = 'select' as const;
+  declare readonly commonTableExpressions?: ReadonlyArray<CommonTableExpression>;
   readonly from: AnyFromSource | undefined;
   readonly joins: ReadonlyArray<JoinAst> | undefined;
   readonly projection: ReadonlyArray<ProjectionItem>;
@@ -1710,6 +1720,11 @@ export class SelectAst extends QueryAst {
     super();
     checkLimitOffset('limit', options.limit);
     checkLimitOffset('offset', options.offset);
+    if (options.commonTableExpressions && options.commonTableExpressions.length > 0) {
+      this.commonTableExpressions = frozenArrayCopy(
+        options.commonTableExpressions.map(({ name, query }) => Object.freeze({ name, query })),
+      );
+    }
     this.from = options.from;
     this.joins =
       options.joins && options.joins.length > 0 ? frozenArrayCopy(options.joins) : undefined;
@@ -1767,6 +1782,7 @@ export class SelectAst extends QueryAst {
 
   private toOptions(): SelectAstOptions {
     return {
+      commonTableExpressions: this.commonTableExpressions,
       ...(this.from !== undefined ? { from: this.from } : {}),
       joins: this.joins,
       projection: this.projection,
@@ -1856,8 +1872,13 @@ export class SelectAst extends QueryAst {
   }
 
   rewrite(rewriter: AstRewriter): SelectAst {
+    const commonTableExpressions = this.commonTableExpressions?.map(({ name, query }) => ({
+      name,
+      query: query.rewrite(rewriter),
+    }));
     const rewrittenFrom = this.from?.rewrite(rewriter);
     const rewritten = new SelectAst({
+      commonTableExpressions,
       ...(rewrittenFrom !== undefined ? { from: rewrittenFrom } : {}),
       joins: this.joins?.map((join) => join.rewrite(rewriter)),
       projection: this.projection.map(
@@ -1892,6 +1913,9 @@ export class SelectAst extends QueryAst {
       refs.push(...columns);
     };
 
+    for (const { query } of this.commonTableExpressions ?? []) {
+      pushRefs(query.collectColumnRefs());
+    }
     if (this.from?.kind === 'derived-table-source') {
       pushRefs(this.from.query.collectColumnRefs());
     } else if (this.from?.kind === 'function-source') {
@@ -1951,6 +1975,9 @@ export class SelectAst extends QueryAst {
       refs.push(...params);
     };
 
+    for (const { query } of this.commonTableExpressions ?? []) {
+      pushRefs(query.collectParamRefs());
+    }
     if (this.from?.kind === 'derived-table-source') {
       pushRefs(this.from.query.collectParamRefs());
     } else if (this.from?.kind === 'function-source') {

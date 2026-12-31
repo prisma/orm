@@ -275,6 +275,10 @@ function bindSelectAst(
     ...(ast.joins ?? []).map((join) => join.source),
   ]);
   return new SelectAst({
+    commonTableExpressions: ast.commonTableExpressions?.map(({ name, query }) => ({
+      name,
+      query: bindSelectAst(contract, query, outer),
+    })),
     ...(ast.from !== undefined ? { from: bindFromSource(contract, ast.from, outer) } : {}),
     joins: ast.joins?.map((join) => bindJoin(contract, join, aliases)),
     projection: ast.projection.map(

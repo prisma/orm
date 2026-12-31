@@ -206,7 +206,7 @@ export class MysqlSqlRenderer {
       uses: { groupConcat: false },
     };
     const rendered = this.renderStatement(ast, ctx);
-    const sql = ctx.uses.groupConcat ? this.withGroupConcatHint(ast, rendered) : rendered;
+    const sql = ctx.uses.groupConcat ? this.withGroupConcatHint(ast, rendered, ctx) : rendered;
     assertPlaceholdersMatchParams(sql, params.length);
     return Object.freeze({ sql, params });
   }
@@ -232,14 +232,28 @@ export class MysqlSqlRenderer {
   }
 
   /** Puts `GROUP_CONCAT_HINT` on the outermost `SELECT`; a statement without one would leave `GROUP_CONCAT` at the session's limit, which can cut an array after an element and still read as JSON, so it is refused. */
-  private withGroupConcatHint(ast: AnyQueryAst, rendered: string): string {
-    if (ast.kind !== 'select' || !rendered.startsWith('SELECT ')) {
+  private withGroupConcatHint(ast: AnyQueryAst, rendered: string, ctx: RenderContext): string {
+    const commonTableExpressions =
+      ast.kind === 'select' ? this.renderCommonTableExpressions(ast, ctx) : '';
+    const beforeSelect = commonTableExpressions === '' ? '' : `${commonTableExpressions} `;
+    if (ast.kind !== 'select' || !rendered.startsWith(`${beforeSelect}SELECT `)) {
       throw this.unsupported(
         'ordered-array-outside-select',
         `${this.target.displayName} can build an ordered JSON array only in a SELECT statement, whose outermost SELECT carries the hint that raises group_concat_max_len`,
       );
     }
-    return `SELECT ${GROUP_CONCAT_HINT} ${rendered.slice('SELECT '.length)}`;
+    return `${beforeSelect}SELECT ${GROUP_CONCAT_HINT} ${rendered.slice(`${beforeSelect}SELECT `.length)}`;
+  }
+
+  private renderCommonTableExpressions(
+    { commonTableExpressions: queries }: SelectAst,
+    ctx: RenderContext,
+  ): string {
+    if (queries === undefined) return '';
+    const rendered = queries.map(
+      ({ name, query }) => `${quoteIdentifier(name)} AS (${this.renderSelect(query, ctx)})`,
+    );
+    return `WITH ${rendered.join(', ')}`;
   }
 
   private renderStatement(ast: AnyQueryAst, ctx: RenderContext): string {
@@ -389,6 +403,7 @@ export class MysqlSqlRenderer {
       throw this.unsupported('distinct-on', `${this.target.displayName} has no DISTINCT ON`);
     }
     return [
+      this.renderCommonTableExpressions(ast, ctx),
       `SELECT ${ast.distinct ? 'DISTINCT ' : ''}${this.renderProjection(ast.projection, ctx)}`,
       ast.from === undefined ? '' : `FROM ${this.renderSource(ast.from, ctx)}`,
       ast.joins?.length ? ast.joins.map((join) => this.renderJoin(join, ctx)).join(' ') : '',

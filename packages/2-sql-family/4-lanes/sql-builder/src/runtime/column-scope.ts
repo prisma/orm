@@ -49,6 +49,7 @@ function assertSelectReads(select: SelectAst, outer: ReadonlySet<string>): void 
     ...outer,
     ...sources.map(aliasOf).filter((alias) => alias !== undefined),
   ]);
+  for (const { query } of select.commonTableExpressions ?? []) assertSelectReads(query, outer);
   for (const source of sources) {
     if (source.kind === 'derived-table-source') assertSelectReads(source.query, visible);
     if (source.kind === 'function-source') assertReadsIn(source.args, visible);

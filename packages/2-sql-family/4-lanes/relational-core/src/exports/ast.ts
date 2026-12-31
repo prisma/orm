@@ -114,6 +114,7 @@ export {
   CaseExpr,
   CastExpr,
   ColumnRef,
+  type CommonTableExpression,
   DefaultValueExpr,
   DeleteAst,
   DerivedTableSource,

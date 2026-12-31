@@ -126,6 +126,17 @@ The statement interceptors receive the plan at their stage: `beforeEncode(draft,
 
 `onQuery` and `onExecute` run for statements, named after the runtime method that sent them. `onActivity` runs for activities a client started; its result type belongs to the client, so the framework types it `unknown` and the client checks what it receives. A handler checks `activity.kind` to decide whether it handles the activity; the check does not type the result. Middleware run in registration order and the first handler that returns a result wins. A transaction has no handler: it has no result to supply, and its statements are run by its actor, not the runtime.
 
+#### The tree that is sent
+
+The SQL that is sent can differ from the query tree that the last `beforeCompile` returned. The database can run some queries much faster if they are written in another way. For example, the ORM can join the counts for `orderBy((user) => user.posts.count().desc())` instead of counting in a subquery for each user ([ADR 255](ADR%20255%20-%20Relation%20ordering%20lowers%20to%20correlated%20subqueries.md)). Middleware doesn't have to know the joined form:
+
+- **`beforeCompile` gets the query as the ORM builds it, with the subquery.** The ORM puts a function, `optimizeAst`, on the plan. After the last `beforeCompile`, the runtime calls this function with the query tree and sends the tree that it returns. So if a middleware adds a condition to every select from `posts`, such as one for a tenant or for deleted rows, the joined counts have it, too. If it adds something that the ORM can't rewrite, such as raw SQL, the subquery is sent.
+- **The subquery is sent if any middleware of the runtime has `beforeEncode`, `intercept.onQuery`, `intercept.onExecute` or `onRow`.** These hooks get the plan that is sent, and could look for a table or a condition in its tree. For example, one that blocks a sort by a subquery wouldn't find it in the joined form. This holds for the cache middleware, and also for a middleware that only logs `plan.sql` in `beforeEncode`. One such middleware keeps every sort of this kind in its subquery form, which is slow without an index on the foreign key.
+
+`ctx.contentHash(exec)` and `planContentHash` ([Content hash](#content-hash)) hash the same form that is sent.
+
+If no middleware has one of the four hooks, the database's log can show a statement that differs from the tree that `beforeCompile` returned. It asks for the same result, except for what the query leaves open, such as the order of two users with the same number of posts.
+
 ### Starting activities
 
 `query()` and `execute()` start a statement activity for the call's duration. `transaction()` starts a transaction activity that `commit()` and `rollback()` end. A statement sent on a transaction's connection while the transaction is open is a child of that transaction, because the database runs it inside the transaction's session.

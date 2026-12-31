@@ -561,6 +561,17 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     return this.driver.execute({ sql: exec.sql, params: exec.params });
   }
 
+  /** Whether a middleware has a hook that receives the plan that is sent. It may look for a table or a filter in the tree, so `optimizeAst`, which can move them, isn't applied. */
+  get #middlewareReceivesSentPlan(): boolean {
+    return this.middleware.some(
+      ({ beforeEncode, intercept, onRow }) =>
+        beforeEncode !== undefined ||
+        intercept?.onQuery !== undefined ||
+        intercept?.onExecute !== undefined ||
+        onRow !== undefined,
+    );
+  }
+
   /**
    * Runs the registered middleware `beforeCompile` chain over the plan's draft (AST + meta). Returns the original plan unchanged when no middleware rewrote the AST; otherwise returns a new plan carrying the rewritten AST and meta. The lowering adapter and the encoder both walk the rewritten AST directly.
    */
@@ -573,9 +584,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       { ast: plan.ast, meta: plan.meta },
       middlewareCtx,
     );
-    return rewrittenDraft.ast === plan.ast
-      ? plan
-      : { ...plan, ast: rewrittenDraft.ast, meta: rewrittenDraft.meta };
+    const ast =
+      plan.optimizeAst === undefined || this.#middlewareReceivesSentPlan
+        ? rewrittenDraft.ast
+        : plan.optimizeAst(rewrittenDraft.ast);
+    return ast === plan.ast ? plan : { ...plan, ast, meta: rewrittenDraft.meta };
   }
 
   override query<Row>(

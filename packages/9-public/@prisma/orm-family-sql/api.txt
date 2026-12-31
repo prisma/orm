@@ -3597,6 +3597,7 @@
 ./relational-core/ast: class RawQueryAst, static required method rows(parts: ReadonlyArray<RawPart>, columns: Readonly<Record<string, RawQueryColumn>>): RawQueryAst
 ./relational-core/ast: class SelectAst extends QueryAst
 ./relational-core/ast: class SelectAst, constructor(options: SelectAstOptions)
+./relational-core/ast: class SelectAst, readonly optional property commonTableExpressions?: ReadonlyArray<CommonTableExpression>
 ./relational-core/ast: class SelectAst, readonly required property distinct: true | undefined
 ./relational-core/ast: class SelectAst, readonly required property distinctOn: ReadonlyArray<AnyExpression> | undefined
 ./relational-core/ast: class SelectAst, readonly required property from: AnyFromSource | undefined
@@ -3786,6 +3787,9 @@
 ./relational-core/ast: interface Codec, required method fromWire(wire: TWire, ctx: SqlCodecCallContext): Promise<TInput>
 ./relational-core/ast: interface Codec, required method toWire(value: TInput, ctx: SqlCodecCallContext): Promise<TWire>
 ./relational-core/ast: interface Codec<Id extends string = string, TTraits extends readonly CodecTrait[] = readonly CodecTrait[], TWire = unknown, TInput = unknown> extends @prisma/orm-framework.Codec<Id, TTraits, TWire, TInput>
+./relational-core/ast: interface CommonTableExpression
+./relational-core/ast: interface CommonTableExpression, readonly required property name: string
+./relational-core/ast: interface CommonTableExpression, readonly required property query: SelectAst
 ./relational-core/ast: interface ContractCodecRegistry
 ./relational-core/ast: interface ContractCodecRegistry, required method forCodecRef(ref: CodecRef): Codec
 ./relational-core/ast: interface ContractCodecRegistry, required method forColumn(namespaceId: string, table: string, column: string): Codec | undefined
@@ -3865,6 +3869,7 @@
 ./relational-core/ast: interface RawQueryColumn, readonly required property codecId: string
 ./relational-core/ast: interface RawQueryColumn, readonly required property nullable: boolean
 ./relational-core/ast: interface SelectAstOptions
+./relational-core/ast: interface SelectAstOptions, readonly optional property commonTableExpressions?: ReadonlyArray<CommonTableExpression> | undefined
 ./relational-core/ast: interface SelectAstOptions, readonly optional property from?: AnyFromSource
 ./relational-core/ast: interface SelectAstOptions, readonly required property distinct: true | undefined
 ./relational-core/ast: interface SelectAstOptions, readonly required property distinctOn: ReadonlyArray<AnyExpression> | undefined
@@ -4143,6 +4148,7 @@
 ./relational-core/plan: interface SqlExecutionPlan, readonly required property params: readonly unknown[]
 ./relational-core/plan: interface SqlExecutionPlan, readonly required property sql: string
 ./relational-core/plan: interface SqlExecutionPlan<Row = unknown> extends ExecutionPlan<Row>
+./relational-core/plan: interface SqlQueryPlan, readonly optional property optimizeAst?: (ast: AnyQueryAst) => AnyQueryAst
 ./relational-core/plan: interface SqlQueryPlan, readonly required property ast: AnyQueryAst
 ./relational-core/plan: interface SqlQueryPlan, readonly required property params: readonly unknown[]
 ./relational-core/plan: interface SqlQueryPlan<Row = unknown> extends QueryPlan<Row>
@@ -4549,6 +4555,7 @@
 ./relational-core: class RawQueryAst, static required method rows(parts: ReadonlyArray<RawPart>, columns: Readonly<Record<string, RawQueryColumn>>): RawQueryAst
 ./relational-core: class SelectAst extends QueryAst
 ./relational-core: class SelectAst, constructor(options: SelectAstOptions)
+./relational-core: class SelectAst, readonly optional property commonTableExpressions?: ReadonlyArray<CommonTableExpression>
 ./relational-core: class SelectAst, readonly required property distinct: true | undefined
 ./relational-core: class SelectAst, readonly required property distinctOn: ReadonlyArray<AnyExpression> | undefined
 ./relational-core: class SelectAst, readonly required property from: AnyFromSource | undefined
@@ -4758,6 +4765,9 @@
 ./relational-core: interface CodecDescriptorRegistry, required method codecRefForColumn(namespaceId: string, table: string, column: string): CodecRef | undefined
 ./relational-core: interface CodecDescriptorRegistry, required method descriptorFor(codecId: string): CodecDescriptor<unknown> | undefined
 ./relational-core: interface CodecDescriptorRegistry, required method values(): IterableIterator<CodecDescriptor<unknown>>
+./relational-core: interface CommonTableExpression
+./relational-core: interface CommonTableExpression, readonly required property name: string
+./relational-core: interface CommonTableExpression, readonly required property query: SelectAst
 ./relational-core: interface ContractCodecRegistry
 ./relational-core: interface ContractCodecRegistry, required method forCodecRef(ref: CodecRef): Codec
 ./relational-core: interface ContractCodecRegistry, required method forColumn(namespaceId: string, table: string, column: string): Codec | undefined
@@ -4865,6 +4875,7 @@
 ./relational-core: interface RuntimeScope, required method execute(plan: SqlOrmPlan, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
 ./relational-core: interface RuntimeScope, required method query<Row>(plan: SqlOrmPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./relational-core: interface SelectAstOptions
+./relational-core: interface SelectAstOptions, readonly optional property commonTableExpressions?: ReadonlyArray<CommonTableExpression> | undefined
 ./relational-core: interface SelectAstOptions, readonly optional property from?: AnyFromSource
 ./relational-core: interface SelectAstOptions, readonly required property distinct: true | undefined
 ./relational-core: interface SelectAstOptions, readonly required property distinctOn: ReadonlyArray<AnyExpression> | undefined
@@ -4910,6 +4921,7 @@
 ./relational-core: interface SqlParamRefMutator, required method replaceValue<TCodecId extends keyof TCodecMap & string>(ref: ParamRefHandle<TCodecId>, newValue: TCodecMap[TCodecId]): void
 ./relational-core: interface SqlParamRefMutator, required method replaceValues(updates: Iterable<{ readonly ref: ParamRefHandle<(keyof TCodecMap & string) | undefined>; readonly newValue: unknown; }>): void
 ./relational-core: interface SqlParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>> extends ParamRefMutator
+./relational-core: interface SqlQueryPlan, readonly optional property optimizeAst?: (ast: AnyQueryAst) => AnyQueryAst
 ./relational-core: interface SqlQueryPlan, readonly required property ast: AnyQueryAst
 ./relational-core: interface SqlQueryPlan, readonly required property params: readonly unknown[]
 ./relational-core: interface SqlQueryPlan<Row = unknown> extends QueryPlan<Row>
@@ -5096,6 +5108,7 @@
 ./runtime: interface Ea_TransactionStartTarget
 ./runtime: interface Ea_TransactionStartTarget, readonly required property [ea_transactionStart]: TransactionStart
 ./runtime: interface ExecutionContext, readonly optional property collectionMethods?: ReadonlyArray<CollectionMethodContribution>
+./runtime: interface ExecutionContext, readonly optional property databaseIndexesForeignKeys?: boolean
 ./runtime: interface ExecutionContext, readonly optional property rawCodecInferer?: RawCodecInferer
 ./runtime: interface ExecutionContext, readonly required property aggregateDescriptors: SqlAggregateDescriptorRegistry
 ./runtime: interface ExecutionContext, readonly required property codecDescriptors: CodecDescriptorRegistry
@@ -5184,6 +5197,7 @@
 ./runtime: interface SqlRuntimeExtensionDescriptor, required method create(): SqlRuntimeExtensionInstance<TTargetId>
 ./runtime: interface SqlRuntimeExtensionDescriptor<TTargetId extends string = string> extends RuntimeExtensionDescriptor<'sql', TTargetId, SqlRuntimeExtensionInstance<TTargetId>>, SqlStaticContributions
 ./runtime: interface SqlRuntimeExtensionInstance<TTargetId extends string> extends RuntimeExtensionInstance<'sql', TTargetId>
+./runtime: interface SqlRuntimeTargetDescriptor, readonly optional property databaseIndexesForeignKeys?: boolean
 ./runtime: interface SqlRuntimeTargetDescriptor<TTargetId extends string = string, TTargetInstance extends RuntimeTargetInstance<'sql', TTargetId> = RuntimeTargetInstance<'sql', TTargetId>> extends RuntimeTargetDescriptor<'sql', TTargetId, TTargetInstance>, SqlStaticContributions
 ./runtime: interface SqlStaticContributions extends Pick<MutationDefaultGeneratorContributor, 'mutationDefaultGenerators'>
 ./runtime: interface SqlStaticContributions, readonly optional property collectionMethods?: () => ReadonlyArray<CollectionMethodContribution>
