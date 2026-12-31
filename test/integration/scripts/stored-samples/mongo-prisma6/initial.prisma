@@ -1,0 +1,13 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Note {
+  id       String    @id @default(auto()) @map("_id") @db.ObjectId
+  title    String
+  views    Int?
+  syncedAt DateTime? @map("synced_at") @db.Timestamp @ignore
+
+  @@map("notes")
+}

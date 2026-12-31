@@ -43,7 +43,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
-import { assertFieldTypeParams } from './contract-type-params';
+import { assertFieldTypeParams, assertStoredDataTypes } from './contract-type-params';
 import type {
   MongoControlAdapter,
   MongoControlAdapterDescriptor,
@@ -367,6 +367,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         codecLookup: controlStack.codecLookup,
         dataTypeLookup: controlStack.dataTypes.lookup,
       });
+      assertStoredDataTypes(contract, controlStack);
       return blindCast<
         Contract,
         'a deserialized Mongo contract is a framework Contract whose storage is Mongo storage'

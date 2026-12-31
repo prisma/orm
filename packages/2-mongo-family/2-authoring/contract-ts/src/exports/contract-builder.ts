@@ -35,6 +35,7 @@ export type {
   ModelNode,
   ReferenceRelationNode,
   RelationNode,
+  UnmappedFieldNode,
   ValueObjectNode,
   VariantBaseNode,
 } from '../contract-definition';

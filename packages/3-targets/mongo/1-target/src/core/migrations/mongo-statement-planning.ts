@@ -103,6 +103,7 @@ import {
   renameRefused,
   type SharedCollection,
 } from './mongo-storage-renames';
+import { unmappedNamesOf } from './mongo-unmapped-fields';
 import {
   type OpFactoryCall,
   RenameCollectionCall,
@@ -1431,6 +1432,13 @@ function planFieldRename(
         : `${changed}. ${unsafeTo}. ${thenEmit('Give the field a stored name without "." that does not start with "$", with @map in the contract source')}; then run the command again.`,
     );
   }
+  if (unmappedNamesOf(input.contract, rename.to).has(fromStored)) {
+    const kept = JSON.stringify(fromStored);
+    return refuse(
+      `the destination still stores ${kept}, a field the contract source marks @ignore`,
+      `${changed === undefined ? 'The rename' : `${changed}, and that`} would take the values of the ignored field out of the documents. ${thenEmit(`To move the values, remove the ignored field from the contract source; to keep them under ${kept}, give the other field another stored name`)}; then run the command again.`,
+    );
+  }
   if (statement !== undefined && collection !== destinationCollection) {
     return refuse(
       `the model's collection changes from "${originCollection}" to "${destinationCollection}", and the plan does not rename it`,
@@ -1777,7 +1785,7 @@ interface DocumentsSelected {
 /**
  * The documents of a root model that lose `field`: all of them, or, when some of its destination
  * variants now store the field themselves, those whose discriminator value is none of theirs.
- * `undefined` when the root model itself still stores it.
+ * `undefined` when the documents of the root model itself still hold it, also when none of its fields maps it.
  */
 function rootDocumentsLosing(
   contract: ContractWithDomain,
@@ -1785,7 +1793,13 @@ function rootDocumentsLosing(
   storedName: string,
 ): DocumentsSelected | undefined {
   const model = modelAt(contract, root);
-  if (model === undefined || ownStores(model, storedName)) return undefined;
+  if (
+    model === undefined ||
+    ownStores(model, storedName) ||
+    unmappedNamesOf(contract, root).has(storedName)
+  ) {
+    return undefined;
+  }
   const discriminator = model.discriminator?.field;
   const keeping = Object.entries(model.variants ?? {})
     .filter(([, variant]) => {
@@ -1870,6 +1884,7 @@ export function movingModelOf(
   const accounted = new Set([
     ...storedNameMoves.flatMap(({ from, to }) => [from, to]),
     ...storedFieldsOf(input.contract, destination),
+    ...unmappedNamesOf(input.contract, destination),
   ]);
   return {
     name,
@@ -1881,11 +1896,14 @@ export function movingModelOf(
   };
 }
 
-/** The stored names of the documents of the origin model at `origin`, without those a rename of one of its own fields moves to another stored name. */
+/** The stored names of the documents of the origin model at `origin`, those that none of its fields maps included, without those a rename of one of its own fields moves to another stored name. */
 export function storedFieldsKeptOf(input: ModelMatchInput, origin: ModelCoordinate): Set<string> {
   const movedAway = new Set(storedNameMoves(input, origin).map(({ from }) => from));
   return new Set(
-    [...storedFieldsOf(input.fromContract, origin)].filter((name) => !movedAway.has(name)),
+    [
+      ...storedFieldsOf(input.fromContract, origin),
+      ...unmappedNamesOf(input.fromContract, origin),
+    ].filter((name) => !movedAway.has(name)),
   );
 }
 

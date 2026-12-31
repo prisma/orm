@@ -845,3 +845,32 @@ describe('mongoEmission.getFamilyImports', () => {
     );
   });
 });
+
+describe('mongoEmission and documentShapes', () => {
+  const documentShapes = [
+    {
+      fields: {
+        _id: {
+          nullable: false,
+          type: { kind: 'scalar', codecId: 'mongo/objectId@1', dataType: 'mongo/objectid' },
+        },
+      },
+    },
+  ];
+
+  it('leaves them out of the types of a collection', () => {
+    const contract = createMongoContract({
+      storage: namespacedMongoStorageFromCollections({
+        plain: { kind: 'mongo-collection', documentShapes },
+        shared: { kind: 'mongo-collection', control: 'tolerated', documentShapes },
+      }),
+    });
+    const types = generateContractDts(contract, mongoEmission, [], testHashes, TYPES_MODULE);
+
+    expect(types).not.toContain('documentShapes');
+    expect(types).toContain('readonly plain: MongoCollection');
+    expect(types).toContain(
+      'readonly shared: { readonly control: "tolerated"; readonly kind: "mongo-collection" }',
+    );
+  });
+});

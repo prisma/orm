@@ -174,7 +174,7 @@ model Item {
     ).toEqual({
       fields: {
         target: {
-          type: { kind: 'scalar', codecId: 'mongo/objectId@1' },
+          type: { kind: 'scalar', codecId: 'mongo/objectId@1', dataType: 'mongo/objectid' },
           nullable: false,
           many: false,
         },

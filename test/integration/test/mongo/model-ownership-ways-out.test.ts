@@ -316,7 +316,7 @@ describe.each(cases)('the refusal $reason', ({ reason, refused, waysOut }) => {
   });
 });
 
-it('keeps the storage hash 8.0.1 wrote when only the missing owner is added', () => {
+it('changes nothing in the storage 8.0.1 wrote but the list of documents when only the missing owner is added', () => {
   const stored = JSON.parse(
     readFileSync(
       new URL(
@@ -327,7 +327,11 @@ it('keeps the storage hash 8.0.1 wrote when only the missing owner is added', ()
     ),
   );
   const Comment = model('Comment', { owner: 'Post', fields: { text } });
-  expect(emitted(defineContract({ models: { Post, Comment } })).storage.storageHash).toBe(
-    stored.storage.storageHash,
+  const collectionsWithoutShapes = ({ storage }: MongoContract) =>
+    Object.values(JSON.parse(JSON.stringify(storage.namespaces)))
+      .flatMap((namespace) => Object.entries(Object(namespace).entries.collection))
+      .map(([name, collection]) => [name, { ...Object(collection), documentShapes: undefined }]);
+  expect(collectionsWithoutShapes(emitted(defineContract({ models: { Post, Comment } })))).toEqual(
+    collectionsWithoutShapes(stored),
   );
 });

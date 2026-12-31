@@ -12,6 +12,7 @@ import { resolveToOneRelationNullable } from '@internal/contract-authoring';
 import {
   DOCUMENT_ID,
   type MongoModelStorage,
+  type UnmappedStoredFields,
   unsupportedStoredNameReason,
 } from '@internal/mongo-contract';
 import { isUnusableAsKey } from '@internal/mongo-contract/stored-names';
@@ -97,6 +98,41 @@ function buildValueObjectMembers(
         ),
       },
     ]),
+  );
+}
+
+/** The stored fields that no field of their model maps, refused unless the model is the one root model of its collection. */
+export function buildUnmappedFields(
+  models: readonly ModelNode[],
+  namespaceId: string,
+  refusals: BuildRefusal[],
+): UnmappedStoredFields {
+  return Object.fromEntries(
+    models.map((model) => {
+      const { modelName, collection, base, owner, unmappedFields = [] } = model;
+      const isOnlyRoot =
+        base === undefined &&
+        owner === undefined &&
+        collection !== undefined &&
+        !models.some(
+          (other) => other !== model && other.base === undefined && other.collection === collection,
+        );
+      if (!isOnlyRoot) {
+        for (const { storedName } of unmappedFields) {
+          refusals.push({
+            kind: 'unmappedFieldWithoutOwner',
+            key: modelFieldKey(modelName, storedName),
+          });
+        }
+      }
+      return [
+        modelName,
+        buildFields(
+          unmappedFields.map(({ storedName, ...field }) => ({ ...field, fieldName: storedName })),
+          namespaceId,
+        ),
+      ] as const;
+    }),
   );
 }
 

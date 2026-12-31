@@ -1,0 +1,85 @@
+import { globSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import type { MongoDocumentFields, MongoDocumentShape } from '../src/collection-document-shapes';
+import { validatorDocumentShapesOf } from '../src/validator-shapes';
+
+interface StoredCollection {
+  readonly documentShapes?: readonly MongoDocumentShape[];
+  readonly validator?: { readonly jsonSchema: Record<string, unknown> };
+}
+
+const root = fileURLToPath(new URL('../../../../../', import.meta.url));
+
+const collections = globSync('{examples,packages,apps,test}/**/*contract*.json', {
+  cwd: root,
+  exclude: (path) => /(^|\/)(node_modules|dist)$/.test(path),
+}).flatMap((path) => {
+  const contract = JSON.parse(readFileSync(`${root}${path}`, 'utf8'));
+  if (contract?.targetFamily !== 'mongo') return [];
+  return Object.values<{ entries?: { collection?: Record<string, StoredCollection> } }>(
+    contract.storage?.namespaces ?? {},
+  ).flatMap(({ entries }) =>
+    Object.entries(entries?.collection ?? {}).flatMap(([name, { documentShapes, validator }]) =>
+      documentShapes === undefined || validator === undefined
+        ? []
+        : [{ name: `${name} in ${path}`, documentShapes, schema: validator.jsonSchema }],
+    ),
+  );
+});
+
+type Properties = Readonly<Record<string, unknown>>;
+
+/** The names a validator gives an embedded model, which it describes in place or as the items of a list. */
+function embeddedProperties(schema: unknown): Properties {
+  const { items, properties } = schema as { items?: unknown; properties?: Properties };
+  return items === undefined ? (properties ?? {}) : embeddedProperties(items);
+}
+
+/** The names of `fields` and, as `author.name`, those of the models embedded in them, as the list and as the validator have them. */
+function namesOf(
+  fields: MongoDocumentFields,
+  properties: Properties,
+): { readonly listed: readonly string[]; readonly validated: readonly string[] } {
+  const nested = Object.entries(fields).flatMap(([name, { type }]) => {
+    if (type.kind !== 'document') return [];
+    const { listed, validated } = namesOf(type.fields, embeddedProperties(properties[name]));
+    const placed = (names: readonly string[]) => names.map((each) => `${name}.${each}`);
+    return [{ listed: placed(listed), validated: placed(validated) }];
+  });
+  return {
+    listed: [...Object.keys(fields), ...nested.flatMap(({ listed }) => listed)].sort(),
+    validated: [...Object.keys(properties), ...nested.flatMap(({ validated }) => validated)].sort(),
+  };
+}
+
+const keyOf = (fields: object) => Object.keys(fields).sort().join(', ');
+
+describe('documentShapes and the validator of a collection', () => {
+  it('are both in contracts of the repository', () => {
+    expect(collections.length).toBeGreaterThan(10);
+  });
+
+  it.each(collections)('name the same fields: $name', ({ documentShapes, schema }) => {
+    const listed = new Map(
+      documentShapes
+        .flatMap(({ fields, variants = {} }) =>
+          Object.keys(variants).length === 0
+            ? [fields]
+            : Object.values(variants).map((variant) => ({ ...fields, ...variant.fields })),
+        )
+        .map((fields) => [keyOf(fields), fields] as const),
+    );
+    const validated = new Map(
+      validatorDocumentShapesOf(schema).map(
+        ({ properties }) => [keyOf(properties), properties] as const,
+      ),
+    );
+
+    expect([...listed.keys()].sort()).toEqual([...validated.keys()].sort());
+    for (const [key, fields] of listed) {
+      const names = namesOf(fields, validated.get(key) ?? {});
+      expect(names.listed).toEqual(names.validated);
+    }
+  });
+});

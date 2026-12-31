@@ -1308,17 +1308,17 @@ model Item {
         Address: {
           fields: {
             street: {
-              type: { kind: 'scalar', codecId: 'mongo/string@1' },
+              type: { kind: 'scalar', codecId: 'mongo/string@1', dataType: 'mongo/string' },
               nullable: false,
               many: false,
             },
             city: {
-              type: { kind: 'scalar', codecId: 'mongo/string@1' },
+              type: { kind: 'scalar', codecId: 'mongo/string@1', dataType: 'mongo/string' },
               nullable: false,
               many: false,
             },
             zip: {
-              type: { kind: 'scalar', codecId: 'mongo/string@1' },
+              type: { kind: 'scalar', codecId: 'mongo/string@1', dataType: 'mongo/string' },
               nullable: false,
               many: false,
             },
@@ -1415,12 +1415,12 @@ model Item {
         GeoPoint: {
           fields: {
             lat: {
-              type: { kind: 'scalar', codecId: 'mongo/double@1' },
+              type: { kind: 'scalar', codecId: 'mongo/double@1', dataType: 'mongo/double' },
               nullable: false,
               many: false,
             },
             lng: {
-              type: { kind: 'scalar', codecId: 'mongo/double@1' },
+              type: { kind: 'scalar', codecId: 'mongo/double@1', dataType: 'mongo/double' },
               nullable: false,
               many: false,
             },
@@ -1429,12 +1429,12 @@ model Item {
         Address: {
           fields: {
             street: {
-              type: { kind: 'scalar', codecId: 'mongo/string@1' },
+              type: { kind: 'scalar', codecId: 'mongo/string@1', dataType: 'mongo/string' },
               nullable: false,
               many: false,
             },
             city: {
-              type: { kind: 'scalar', codecId: 'mongo/string@1' },
+              type: { kind: 'scalar', codecId: 'mongo/string@1', dataType: 'mongo/string' },
               nullable: false,
               many: false,
             },
@@ -1601,6 +1601,44 @@ model Item {
               entries: {
                 collection: {
                   users: new MongoCollection({
+                    documentShapes: [
+                      {
+                        fields: {
+                          _id: {
+                            nullable: false,
+                            type: {
+                              kind: 'scalar',
+                              codecId: 'mongo/objectId@1',
+                              dataType: 'mongo/objectid',
+                            },
+                          },
+                          name: {
+                            nullable: false,
+                            type: {
+                              kind: 'scalar',
+                              codecId: 'mongo/string@1',
+                              dataType: 'mongo/string',
+                            },
+                          },
+                          email: {
+                            nullable: false,
+                            type: {
+                              kind: 'scalar',
+                              codecId: 'mongo/string@1',
+                              dataType: 'mongo/string',
+                            },
+                          },
+                          bio: {
+                            nullable: true,
+                            type: {
+                              kind: 'scalar',
+                              codecId: 'mongo/string@1',
+                              dataType: 'mongo/string',
+                            },
+                          },
+                        },
+                      },
+                    ],
                     validator: new MongoValidator({
                       jsonSchema: {
                         bsonType: 'object',
@@ -1618,6 +1656,52 @@ model Item {
                     }),
                   }),
                   posts: new MongoCollection({
+                    documentShapes: [
+                      {
+                        fields: {
+                          _id: {
+                            nullable: false,
+                            type: {
+                              kind: 'scalar',
+                              codecId: 'mongo/objectId@1',
+                              dataType: 'mongo/objectid',
+                            },
+                          },
+                          title: {
+                            nullable: false,
+                            type: {
+                              kind: 'scalar',
+                              codecId: 'mongo/string@1',
+                              dataType: 'mongo/string',
+                            },
+                          },
+                          content: {
+                            nullable: false,
+                            type: {
+                              kind: 'scalar',
+                              codecId: 'mongo/string@1',
+                              dataType: 'mongo/string',
+                            },
+                          },
+                          authorId: {
+                            nullable: false,
+                            type: {
+                              kind: 'scalar',
+                              codecId: 'mongo/objectId@1',
+                              dataType: 'mongo/objectid',
+                            },
+                          },
+                          createdAt: {
+                            nullable: false,
+                            type: {
+                              kind: 'scalar',
+                              codecId: 'mongo/date@1',
+                              dataType: 'mongo/date',
+                            },
+                          },
+                        },
+                      },
+                    ],
                     validator: new MongoValidator({
                       jsonSchema: {
                         bsonType: 'object',

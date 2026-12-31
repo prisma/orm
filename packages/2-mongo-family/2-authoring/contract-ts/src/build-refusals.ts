@@ -109,6 +109,8 @@ export type BuildRefusal = NonExhaustive<
   /** A variant's own field stored as `_id`, which its base does not declare. */
   | { readonly kind: 'documentIdOnVariant'; readonly key: FieldKey; readonly baseModel: string }
   | { readonly kind: 'valueObjectFieldStoredName'; readonly key: FieldKey }
+  /** A stored field that its model does not map, where the model is not the one root model of its collection, so nothing could tell whose field it is. The key names the field by its stored name. */
+  | { readonly kind: 'unmappedFieldWithoutOwner'; readonly key: FieldKey }
   | {
       readonly kind: 'relationLocalFieldUnknown';
       readonly key: RelationKey;

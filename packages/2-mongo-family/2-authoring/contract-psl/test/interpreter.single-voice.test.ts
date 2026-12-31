@@ -137,7 +137,7 @@ model Item {
       String: {
         fields: {
           length: {
-            type: { kind: 'scalar', codecId: 'mongo/int32@1' },
+            type: { kind: 'scalar', codecId: 'mongo/int32@1', dataType: 'mongo/int32' },
             nullable: false,
             many: false,
           },

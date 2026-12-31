@@ -5,6 +5,7 @@ import { collectionRootModelsOf } from './collection-root-models';
 import { lookupFreeRefusalsOf } from './contract-refusals';
 import type { MongoContract, MongoModelStorage } from './contract-types';
 import { documentIdRefusalOf } from './document-id-refusal';
+import { documentShapeErrors } from './document-shape-errors';
 import { modelAndBasesOf, mongoModelsOf } from './mongo-models';
 import { resolveMongoToOneRelationFields } from './relation-fields';
 import {
@@ -255,6 +256,7 @@ export function validateMongoStorage(contract: MongoContract): void {
     }
   }
   if (fieldStorageComplete) errors.push(...documentIdErrors(contract));
+  errors.push(...documentShapeErrors(contract.storage));
 
   if (errors.length > 0) {
     throw structuredError(
