@@ -52,6 +52,7 @@ import {
   recordOf,
   sharedGetter,
   trackFirstRead,
+  trackWholeResult,
 } from '@internal/sql-relational-core/family-wiring';
 import {
   createSqlParamRefMutator,
@@ -919,8 +920,10 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       }
     };
     const held: SqlConnection = {
-      // `close()` waits for a query that is sent directly on a raw connection, from its first read until the driver answers, as it does for the runtime's own statements. It doesn't wait for one that nobody reads.
-      query: (request) => trackFirstRead(connection.query(request), () => this.#inFlight.begin()),
+      query: <Row>(request: SqlExecuteRequest) => {
+        const rows = connection.query<Row>(request);
+        return trackWholeResult(rows, () => this.#inFlight.begin()) ?? this.trackRows(rows);
+      },
       execute: (request) => this.#inFlight.track(() => connection.execute(request)),
       beginTransaction: (options) => connection.beginTransaction(options),
       ...ifDefined('explain', connection.explain?.bind(connection)),
@@ -932,6 +935,20 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       destroy: (reason) => dispose(() => connection.destroy(reason)),
     };
     return held;
+  }
+
+  // A stream sent directly on a raw connection is work in flight from its first read until the driver answers it, as a statement the runtime streams is; one never read is not.
+  private async *trackRows<Row>(rows: AsyncIterable<Row>): AsyncGenerator<Row, void, unknown> {
+    const iterator = rows[Symbol.asyncIterator]();
+    try {
+      let next = await this.#inFlight.track(() => iterator.next());
+      while (!next.done) {
+        yield next.value;
+        next = await iterator.next();
+      }
+    } finally {
+      await iterator.return?.();
+    }
   }
 
   private async setupDriverExecution(exec: SqlExecutionPlan): Promise<void> {

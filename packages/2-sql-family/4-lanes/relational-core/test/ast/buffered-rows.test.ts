@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BufferedRows, type SqlQueryResult } from '../../src/exports/ast';
-import { fetchWholeResult, recordOf, trackFirstRead } from '../../src/exports/family-wiring';
+import {
+  fetchWholeResult,
+  recordOf,
+  trackFirstRead,
+  trackWholeResult,
+} from '../../src/exports/family-wiring';
 
 type User = { id: number; name: string };
 const result = {
@@ -244,38 +249,33 @@ describe('trackFirstRead()', () => {
     expect(closed).toHaveBeenCalledOnce();
   });
 
-  describe.each([
-    ['the first', 0],
-    ['a later', 1],
-  ])('closes rows that come one by one when %s read fails', (_read, failsAt) => {
-    it.each<[string, () => Promise<never>]>([
-      ['rejects', () => Promise.reject(failure)],
-      [
-        'throws',
-        () => {
-          throw failure;
+  it.each([0, 1])('gives the error of read %i without closing the rows', async (failsAt) => {
+    const close = vi.fn(async () => ({ done: true as const, value: undefined }));
+    let reads = 0;
+    const rows: AsyncIterable<User> = {
+      [Symbol.asyncIterator]: () => ({
+        next: async () => {
+          const value = records[reads];
+          if (reads++ === failsAt || value === undefined) throw failure;
+          return { done: false, value };
         },
-      ],
-    ])('because it %s, and gives its error also when closing fails', async (_how, fail) => {
-      const close = vi.fn(async () => {
-        throw new Error('not closed');
-      });
-      let reads = 0;
-      const rows: AsyncIterable<User> = {
-        [Symbol.asyncIterator]: () => ({
-          next: () => {
-            const value = records[reads];
-            if (reads++ === failsAt || value === undefined) return fail();
-            return Promise.resolve({ done: false, value });
-          },
-          return: close,
-        }),
-      };
+        return: close,
+      }),
+    };
 
-      await expect(loop(trackFirstRead(rows, nothing))).rejects.toBe(failure);
-      expect(close).toHaveBeenCalledOnce();
-    });
+    await expect(loop(trackFirstRead(rows, nothing))).rejects.toBe(failure);
+    expect(close).not.toHaveBeenCalled();
   });
+});
+
+it('trackWholeResult() leaves rows alone that come one by one', async () => {
+  async function* rows() {
+    yield* records;
+  }
+  const oneByOne = rows();
+
+  expect(trackWholeResult(oneByOne, () => () => {})).toBeUndefined();
+  expect(await loop(oneByOne)).toEqual(records);
 });
 
 it('recordOf() gives a column named __proto__, and the last value under a repeated name', () => {

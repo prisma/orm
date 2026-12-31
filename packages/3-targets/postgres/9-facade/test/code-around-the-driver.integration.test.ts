@@ -167,6 +167,49 @@ describe('code around the query() of the driver', () => {
     });
   });
 
+  it('that gives up on a statement in a transaction, whose reader hears of it before the statement has ended', async () => {
+    const timeout = new Error('took too long');
+    let freeLock = () => {};
+    const create = postgresDriver.create.bind(postgresDriver);
+    vi.spyOn(postgresDriver, 'create').mockImplementation((...args) => {
+      const driver = create(...args);
+      const acquire = driver.acquireConnection.bind(driver);
+      const acquireConnection = async () => {
+        const connection = await acquire();
+        const begin = connection.beginTransaction.bind(connection);
+        const beginTransaction: typeof begin = async (...options) => {
+          const transaction = await begin(...options);
+          const locked = new Promise<void>((resolve) => {
+            freeLock = resolve;
+          });
+          const query: SqlQueryable['query'] = () => ({
+            [Symbol.asyncIterator]: () => ({
+              next: () => Promise.reject(timeout),
+              return: async () => {
+                await locked;
+                return { done: true, value: undefined };
+              },
+            }),
+          });
+          return Object.assign(transaction, { query });
+        };
+        return Object.assign(connection, { beginTransaction });
+      };
+      return Object.assign(driver, { acquireConnection });
+    });
+
+    const read = client().transaction(async (tx) => {
+      try {
+        return await tx.query(users(tx));
+      } catch (error) {
+        freeLock();
+        return error;
+      }
+    });
+
+    expect(await read).toBe(timeout);
+  });
+
   it('changes the rows, for example to mask a value', async () => {
     const create = postgresDriver.create.bind(postgresDriver);
     vi.spyOn(postgresDriver, 'create').mockImplementation((...args) => {
