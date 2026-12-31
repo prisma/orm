@@ -303,7 +303,7 @@ describe('Extended JSON in the documents a factory is given', () => {
           {
             kind: 'user-choice',
             label: expect.stringMatching(
-              /with migration new, .* with the --config of this command/,
+              /with migration new and --from <the contract that still has the index>, with the --config of this command/,
             ),
           },
           { kind: 'edit-file', label: expect.stringContaining('precheck: []') },

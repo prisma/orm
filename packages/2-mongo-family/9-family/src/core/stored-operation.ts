@@ -279,14 +279,14 @@ const DROP_BY_NAME =
 function dropByHand(change: string): Advice {
   const inMigration = changeMigrationTs(change);
   return {
-    fix: `${DROP_IN_MONGOSH}. Otherwise write the drop of this index by hand. ${ONLY_THIS_INDEX}. Run migration new, from the contract that still has the index. ${DROP_BY_NAME}, run the file, and then run db migrate. If you wrote this dropIndex in migration.ts yourself: ${inMigration.fix}`,
+    fix: `${DROP_IN_MONGOSH}. Otherwise write the drop of this index by hand. ${ONLY_THIS_INDEX}. Run migration new, with --from <the contract that still has the index>. ${DROP_BY_NAME}, run the file, and then run db migrate. If you wrote this dropIndex in migration.ts yourself: ${inMigration.fix}`,
     nextActions: [
       { kind: 'user-choice', label: DROP_IN_MONGOSH },
       { kind: 'edit-file', label: `Otherwise write the drop by hand. ${ONLY_THIS_INDEX}` },
       {
         kind: 'user-choice',
         label:
-          'Once the contract without the index is emitted, write an empty migration with migration new, from the contract that still has the index, with the --config of this command if it had one',
+          'Once the contract without the index is emitted, write an empty migration with migration new and --from <the contract that still has the index>, with the --config of this command if it had one',
       },
       { kind: 'edit-file', label: DROP_BY_NAME },
       {
