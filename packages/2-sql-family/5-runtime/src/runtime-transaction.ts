@@ -11,7 +11,6 @@ import type {
   SqlConnection,
   SqlExecuteRequest,
   SqlQueryable,
-  SqlQueryResult,
   SqlStatementStats,
   SqlTransaction,
 } from '@internal/sql-relational-core/ast';
@@ -59,9 +58,7 @@ export interface OpenTransaction {
 }
 
 /** A driver transaction together with the transaction the runtime began on it, whose children its statements are. A type test checks that it has every member of `SqlQueryable`, the optional ones included. */
-export class TransactionQueryable
-  implements SqlQueryable, Pick<Required<SqlQueryable>, 'queryAll'>
-{
+export class TransactionQueryable implements SqlQueryable {
   readonly transaction: OpenTransaction;
   declare readonly explain?: NonNullable<SqlQueryable['explain']>;
   readonly #driverTx: SqlTransaction;
@@ -74,10 +71,6 @@ export class TransactionQueryable
 
   query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row> {
     return this.#driverTx.query<Row>(request);
-  }
-
-  queryAll(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined {
-    return this.#driverTx.queryAll?.(request);
   }
 
   execute(request: SqlExecuteRequest): Promise<SqlStatementStats> {

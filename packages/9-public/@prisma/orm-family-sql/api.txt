@@ -3255,6 +3255,9 @@
 ./relational-core/ast: class BinaryExpr, static required method lte(left: AnyExpression, right: AnyExpression): BinaryExpr
 ./relational-core/ast: class BinaryExpr, static required method neq(left: AnyExpression, right: AnyExpression): BinaryExpr
 ./relational-core/ast: class BinaryExpr, static required method notIn(left: AnyExpression, right: AnyExpression): BinaryExpr
+./relational-core/ast: class BufferedRows, constructor(fetchAll: () => Promise<SqlQueryResult>)
+./relational-core/ast: class BufferedRows, required method [Symbol.asyncIterator](): AsyncGenerator<Row, void, unknown>
+./relational-core/ast: class BufferedRows<Row = Record<string, unknown>> implements AsyncIterable<Row>
 ./relational-core/ast: class CaseExpr extends Expression_2
 ./relational-core/ast: class CaseExpr, constructor(branches: ReadonlyArray<CaseBranch>, elseExpr?: AnyExpression)
 ./relational-core/ast: class CaseExpr, readonly required property branches: ReadonlyArray<Readonly<CaseBranch>>
@@ -3904,7 +3907,6 @@
 ./relational-core/ast: interface SqlQueryResult, readonly required property rows: ReadonlyArray<Readonly<Record<string, unknown>>> | ReadonlyArray<readonly unknown[]>
 ./relational-core/ast: interface SqlQueryable
 ./relational-core/ast: interface SqlQueryable, optional method explain?(request: SqlExecuteRequest): Promise<SqlExplainResult>
-./relational-core/ast: interface SqlQueryable, optional method queryAll?(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined
 ./relational-core/ast: interface SqlQueryable, required method execute(request: SqlExecuteRequest): Promise<SqlStatementStats>
 ./relational-core/ast: interface SqlQueryable, required method query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row>
 ./relational-core/ast: interface SqlStatementStats
@@ -4208,6 +4210,9 @@
 ./relational-core: class BinaryExpr, static required method lte(left: AnyExpression, right: AnyExpression): BinaryExpr
 ./relational-core: class BinaryExpr, static required method neq(left: AnyExpression, right: AnyExpression): BinaryExpr
 ./relational-core: class BinaryExpr, static required method notIn(left: AnyExpression, right: AnyExpression): BinaryExpr
+./relational-core: class BufferedRows, constructor(fetchAll: () => Promise<SqlQueryResult>)
+./relational-core: class BufferedRows, required method [Symbol.asyncIterator](): AsyncGenerator<Row, void, unknown>
+./relational-core: class BufferedRows<Row = Record<string, unknown>> implements AsyncIterable<Row>
 ./relational-core: class CaseExpr extends Expression_2
 ./relational-core: class CaseExpr, constructor(branches: ReadonlyArray<CaseBranch>, elseExpr?: AnyExpression)
 ./relational-core: class CaseExpr, readonly required property branches: ReadonlyArray<Readonly<CaseBranch>>
@@ -4920,7 +4925,6 @@
 ./relational-core: interface SqlQueryResult, readonly required property rows: ReadonlyArray<Readonly<Record<string, unknown>>> | ReadonlyArray<readonly unknown[]>
 ./relational-core: interface SqlQueryable
 ./relational-core: interface SqlQueryable, optional method explain?(request: SqlExecuteRequest): Promise<SqlExplainResult>
-./relational-core: interface SqlQueryable, optional method queryAll?(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined
 ./relational-core: interface SqlQueryable, required method execute(request: SqlExecuteRequest): Promise<SqlStatementStats>
 ./relational-core: interface SqlQueryable, required method query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row>
 ./relational-core: interface SqlStatementStats

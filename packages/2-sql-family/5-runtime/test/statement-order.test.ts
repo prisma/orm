@@ -1,5 +1,5 @@
 import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
-import { RawQueryAst, type SqlQueryable } from '@internal/sql-relational-core/ast';
+import { BufferedRows, RawQueryAst, type SqlQueryable } from '@internal/sql-relational-core/ast';
 import type { AffectedCount } from '@internal/sql-relational-core/expression';
 import { planFromAst } from '@internal/sql-relational-core/plan';
 import { describe, expect, it, vi } from 'vitest';
@@ -29,13 +29,12 @@ async function setup(middleware: readonly SqlMiddleware[], answersAtOnce: boolea
     sent.push('query');
     yield { id: 1 };
   };
+  const answerAll = () => {
+    sent.push('query');
+    return Promise.resolve({ columns: ['id'], rows: [[1]] });
+  };
   const queryable: SqlQueryable = {
-    query: vi.fn().mockImplementation(answer),
-    queryAll: () => {
-      if (!answersAtOnce) return undefined;
-      sent.push('query');
-      return Promise.resolve({ columns: ['id'], rows: [[1]] });
-    },
+    query: vi.fn().mockImplementation(answersAtOnce ? () => new BufferedRows(answerAll) : answer),
     async execute() {
       sent.push('execute');
       return { affectedRows: 0 };

@@ -1,4 +1,5 @@
 import type { SqlExecuteRequest, SqlQueryable } from '@internal/sql-relational-core/ast';
+import { fetchWholeResult } from '@internal/sql-relational-core/family-wiring';
 import { createDevDatabase, type DevDatabase, timeouts } from '@repo/test-utils';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,13 +17,17 @@ const outcome = async (run: () => Promise<unknown>): Promise<unknown> => {
   }
 };
 
+/** The whole result, as the SQL runtime takes it. */
 const all = async (queryable: SqlQueryable, request: SqlExecuteRequest) => {
-  const answer = queryable.queryAll?.(request);
-  if (answer === undefined) throw new Error('queryAll() declined');
+  const answer = fetchWholeResult(queryable.query(request));
+  if (answer === undefined)
+    throw new Error(
+      'Expected query() to give the whole result at once, but its rows come one by one',
+    );
   return answer;
 };
 
-describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
+describe('the whole result of query()', { timeout: timeouts.databaseOperation }, () => {
   let database: DevDatabase;
 
   beforeAll(async () => {
@@ -69,12 +74,12 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
       ['an error of the server', 'select 1 / 0'],
       ['a table that is missing', 'select * from missing'],
     ])('gives what query() gives: %s', async (_name, sql) => {
-      const [fromQuery, fromQueryAll] = await withDriver(kind, async (driver) => [
+      const [looped, asAWhole] = await withDriver(kind, async (driver) => [
         await outcome(() => queryRows(driver, sql)),
         await outcome(async () => recordsOf(await all(driver, { sql }))),
       ]);
 
-      expect(fromQueryAll).toEqual(fromQuery);
+      expect(asAWhole).toEqual(looped);
     });
 
     it('passes parameters', async () => {
@@ -150,13 +155,13 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
       });
     });
 
-    it('declines and sends nothing when the driver uses a cursor', async () => {
+    it('is not to be had when the driver uses a cursor, and asking for it sends nothing', async () => {
       const answers = await withDriver(
         kind,
         async (driver) => {
           const connection = await driver.acquireConnection();
           const request = { sql: 'this is not sql' };
-          const declined = [driver.queryAll?.(request), connection.queryAll?.(request)];
+          const declined = [driver, connection].map((on) => fetchWholeResult(on.query(request)));
           await connection.release();
           return declined;
         },
@@ -193,7 +198,7 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
 
     it.each([
       ['query()', (driver: SqlQueryable) => queryRows(driver, sql)],
-      ['queryAll()', (driver: SqlQueryable) => all(driver, { sql })],
+      ['the whole result', (driver: SqlQueryable) => all(driver, { sql })],
     ])('are run and then refused by %s, with an error that says both', async (_name, read) => {
       await onPool(async (driver) => {
         await expect(read(driver)).rejects.toMatchObject({
@@ -226,10 +231,13 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
     });
   });
 
-  it('declines before the driver is connected, so that query() reports it', () => {
-    expect(
-      postgresRuntimeDriverDescriptor.create().queryAll?.({ sql: 'select 1' }),
-    ).toBeUndefined();
+  it('is not to be had before the driver is connected, and reading the rows reports it', async () => {
+    const rows = postgresRuntimeDriverDescriptor.create().query({ sql: 'select 1' });
+
+    expect(fetchWholeResult(rows)).toBeUndefined();
+    await expect(rows[Symbol.asyncIterator]().next()).rejects.toMatchObject({
+      code: 'DRIVER.NOT_CONNECTED',
+    });
   });
 
   describe('gives rows as objects, as query() does, from', () => {

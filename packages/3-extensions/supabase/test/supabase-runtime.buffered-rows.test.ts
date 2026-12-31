@@ -1,13 +1,14 @@
 import { queryStatement } from '@internal/framework-components/runtime';
-import type { SqlQueryResult } from '@internal/sql-relational-core/ast';
+import { BufferedRows, type SqlQueryResult } from '@internal/sql-relational-core/ast';
 import { activitySource, withTransaction } from '@internal/sql-runtime';
+import { isOnCallStack } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseRuntimeImpl } from '../src/runtime/supabase-runtime';
 import { createRecordingDriver, createTestSetup, stubPlan } from './supabase-runtime-fixtures';
 
 declare module '@internal/framework-components/runtime' {
   interface ClientActivityRegistry {
-    'query-all-call': { result: unknown };
+    'buffered-rows-call': { result: unknown };
   }
 }
 
@@ -39,7 +40,7 @@ const ways: ReadonlyArray<
     async (role, read) => {
       const contentHash = async () => 'hash';
       const handle = await role[activitySource].startActivity({
-        kind: 'query-all-call',
+        kind: 'buffered-rows-call',
         contentHash,
       });
       await read(handle.query(stubPlan()));
@@ -70,18 +71,22 @@ const statementRows: { next(): unknown } = Object.getPrototypeOf(
 );
 
 describe.each(readers)('rows that are %s', (_reader, read) => {
-  it.each(ways)('come from queryAll() through %s', async (_way, way) => {
+  it.each(ways)('are taken from the driver as a whole through %s', async (_way, way) => {
     const driver = createRecordingDriver();
     const { connection } = driver;
-    const queryAll = vi.fn(async (): Promise<SqlQueryResult> => ({ columns: ['id'], rows: [[1]] }));
-    Object.assign(connection, { queryAll });
-    Object.assign(connection.transaction, { queryAll });
+    const readAs: string[] = [];
+    const fetchAll = async (): Promise<SqlQueryResult> => {
+      readAs.push(isOnCallStack('fetchWholeResult') ? 'as a whole' : 'one by one');
+      return { columns: ['id'], rows: [[1]] };
+    };
+    const query = () => new BufferedRows(fetchAll);
+    Object.assign(connection, { query });
+    Object.assign(connection.transaction, { query });
     const { runtime } = createTestSetup({ driver });
 
     await way(runtime.forRole({ role: 'authenticated' }), read, runtime);
 
-    expect(queryAll).toHaveBeenCalledOnce();
-    expect([connection.queryCalls, connection.transaction.queryCalls]).toEqual([[], []]);
+    expect(readAs).toEqual(['as a whole']);
   });
 });
 

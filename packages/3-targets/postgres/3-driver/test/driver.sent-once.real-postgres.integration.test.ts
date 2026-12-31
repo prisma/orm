@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { PreparedStatementHandle, SqlQueryable } from '@internal/sql-relational-core/ast';
+import { fetchWholeResult } from '@internal/sql-relational-core/family-wiring';
 import { timeouts } from '@repo/test-utils';
 import { inCi } from '@repo/test-utils/ci';
 import pg from 'pg';
@@ -547,8 +548,8 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
   it.each([
     ['0A000', 'execute'],
     ['26000', 'execute'],
-    ['0A000', 'queryAll'],
-    ['26000', 'queryAll'],
+    ['0A000', 'query'],
+    ['26000', 'query'],
   ] as const)(
     'when a prepared CALL commits its work and then fails with %s inside the procedure, sent with %s()',
     async (code, method) => {
@@ -558,11 +559,13 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
       cleanups.push(() => ask(`DROP PROCEDURE ${table}_commits()`));
       const driver = open('pool', { disabled: true });
 
+      const request = {
+        sql: `CALL ${table}_commits()`,
+        preparedStatementHandle: preparedHandle(),
+      };
+
       await expect(
-        driver[method]?.({
-          sql: `CALL ${table}_commits()`,
-          preparedStatementHandle: preparedHandle(),
-        }),
+        method === 'execute' ? driver.execute(request) : fetchWholeResult(driver.query(request)),
       ).rejects.toMatchObject({ message: 'refused', sqlState: code });
 
       expect(await storedInTheEnd()).toEqual(['committed']);

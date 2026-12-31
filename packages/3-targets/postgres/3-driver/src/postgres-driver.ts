@@ -1,17 +1,18 @@
 import type { SessionSettings } from '@internal/framework-components/components';
 import { SqlConnectionError, SqlQueryError } from '@internal/sql-errors';
-import type {
-  PreparedStatementHandle,
-  SqlConnection,
-  SqlDriver,
-  SqlDriverState,
-  SqlExecuteRequest,
-  SqlExplainResult,
-  SqlQueryable,
-  SqlQueryResult,
-  SqlStatementStats,
-  SqlTransaction,
-  SqlTransactionOptions,
+import {
+  BufferedRows,
+  type PreparedStatementHandle,
+  type SqlConnection,
+  type SqlDriver,
+  type SqlDriverState,
+  type SqlExecuteRequest,
+  type SqlExplainResult,
+  type SqlQueryable,
+  type SqlQueryResult,
+  type SqlStatementStats,
+  type SqlTransaction,
+  type SqlTransactionOptions,
 } from '@internal/sql-relational-core/ast';
 import { validatePostgresIsolationLevel } from '@internal/target-postgres/transaction-isolation';
 import { blindCast } from '@internal/utils/casts';
@@ -157,7 +158,7 @@ function buildConnectionOptions(options: PostgresDriverOptions): ConnectionOptio
   };
 }
 
-/** Reads the normalized error that runExecute and runQuery throw; a raw pg error is never stale. */
+/** Reads the normalized error that runWholeResult, runThroughCursor and runExecute throw; a raw pg error is never stale. */
 function isStalePreparedStatementError(error: unknown): boolean {
   if (!SqlQueryError.is(error)) {
     return false;
@@ -328,7 +329,7 @@ async function endTransactionOn(
 }
 
 abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Client>
-  implements SqlQueryable, Pick<Required<SqlQueryable>, 'queryAll'>
+  implements SqlQueryable
 {
   abstract acquireClient(): Promise<C>;
   abstract releaseClient(client: C): Promise<void>;
@@ -344,12 +345,22 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     return undefined;
   }
 
-  // runQuery and runExecute normalize every error from the client, and acquireClient throws only
+  // runWholeResult, runThroughCursor and runExecute normalize every error from the client, and acquireClient throws only
   // normalized or driver errors, so nothing here normalizes again.
-  async *query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row> {
+  query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row> {
+    const { options } = this;
+    return options.cursorDisabled
+      ? new BufferedRows<Row>(() => this.queryWholeResult(request))
+      : this.queryThroughCursor<Row>(request, options.cursorBatchSize);
+  }
+
+  private async *queryThroughCursor<Row>(
+    request: SqlExecuteRequest,
+    cursorBatchSize: number,
+  ): AsyncIterable<Row> {
     const preparedStatementHandle = request.preparedStatementHandle;
     if (preparedStatementHandle === undefined || !this.options.preparedStatementsEnabled) {
-      yield* this.runQuery<Row>(request);
+      yield* this.runThroughCursor<Row>(request, cursorBatchSize);
       return;
     }
     const name = this.preparedStatementName(preparedStatementHandle);
@@ -357,28 +368,27 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       request.sql,
       preparedStatementHandle,
       name,
-      (name) => this.runQuery<Row>(request, name),
+      (name) => this.runThroughCursor<Row>(request, cursorBatchSize, name),
     );
   }
 
-  /** Answers with every row unless cursors are on. It waits as often as `execute()` does before it reaches the client, so that statements that start together are sent in the order they start. */
-  queryAll(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined {
-    if (!this.options.cursorDisabled) return undefined;
+  /** It has as many `await`s as `execute()` before it reaches the client. Otherwise statements that start together could be sent in another order. */
+  private queryWholeResult(request: SqlExecuteRequest): Promise<SqlQueryResult> {
     const preparedStatementHandle = request.preparedStatementHandle;
     if (preparedStatementHandle === undefined || !this.options.preparedStatementsEnabled) {
-      return this.runQueryAll(request);
+      return this.runWholeResult(request);
     }
     const name = this.preparedStatementName(preparedStatementHandle);
     return this.withStaleHandleRetry(request.sql, preparedStatementHandle, name, (name) =>
-      this.runQueryAll(request, name),
+      this.runWholeResult(request, name),
     );
   }
 
-  private async runQueryAll(request: SqlExecuteRequest, name?: string): Promise<SqlQueryResult> {
+  private async runWholeResult(request: SqlExecuteRequest, name?: string): Promise<SqlQueryResult> {
     const client = this.heldClient() ?? (await this.acquireClient());
     let answer: PgAnswer;
     try {
-      answer = await this.fetchBuffered(client, request.sql, request.params, name, 'array');
+      answer = await this.fetchBuffered(client, request.sql, request.params, name);
     } catch (error) {
       throw normalizeStatementError(client, error);
     } finally {
@@ -514,30 +524,6 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     return false;
   }
 
-  private runQuery<Row>(request: SqlExecuteRequest, name?: string): AsyncIterable<Row> {
-    return this.options.cursorDisabled
-      ? this.runBuffered<Row>(request, name)
-      : this.runThroughCursor<Row>(request, this.options.cursorBatchSize, name);
-  }
-
-  private async *runBuffered<Row>(request: SqlExecuteRequest, name?: string): AsyncIterable<Row> {
-    const client = this.heldClient() ?? (await this.acquireClient());
-    let rows: ReadonlyArray<Record<string, unknown>>;
-    try {
-      const answer = await this.fetchBuffered(client, request.sql, request.params, name);
-      rows = blindCast<ReadonlyArray<Record<string, unknown>>, 'pg does not type query rows'>(
-        answer.rows,
-      );
-    } catch (error) {
-      throw normalizeStatementError(client, error);
-    } finally {
-      await this.releaseClient(client);
-    }
-    for (const row of rows) {
-      yield blindCast<Row, 'postgres query rows are dynamically shaped'>(row);
-    }
-  }
-
   private async *runThroughCursor<Row>(
     request: SqlExecuteRequest,
     cursorBatchSize: number,
@@ -666,7 +652,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       return;
     }
 
-    // The caller (runQuery) already holds the per-client query lock for the
+    // The caller (runThroughCursor) already holds the per-client query lock for the
     // whole stream span, so the BEGIN…COMMIT wrap cannot interleave with any
     // other query on this client.
     await sendTransactionStatement(client, 'BEGIN');
@@ -772,7 +758,6 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     sql: string,
     params: readonly unknown[] | undefined,
     name?: string,
-    preferredRowMode: 'array' | 'object' = 'object',
   ): Promise<PgAnswer> {
     const config: QueryConfig & { rowMode?: 'array' } = {
       name,
@@ -787,10 +772,8 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     try {
       assertClientUsable(client);
       const onlyDriverSeesResult = isKnownUnchangedPg(client);
-      // Ask for arrays only if nobody but the driver sees the result: a client that isn't pg's may not support `rowMode`, and other code may read rows by column name. Don't ask for them in binary mode either, because pg then converts binary values to strings, while in rows as objects it leaves them as Buffers, as `query()` gives them.
-      if (preferredRowMode === 'array' && onlyDriverSeesResult && !readsBinary(client)) {
-        config.rowMode = 'array';
-      }
+      // Ask for arrays only if nobody but the driver sees the result: a client that isn't pg's may not support `rowMode`, and other code may read rows by column name. Don't ask for them in binary mode either, because pg then converts binary values to strings, while in rows as objects it leaves them as Buffers, as release 8.0 did.
+      if (onlyDriverSeesResult && !readsBinary(client)) config.rowMode = 'array';
       const result = await client.query(config);
       clearFailureUnlessEmptyStatement(client, result);
       if (Array.isArray(result)) throw multipleStatementsError(result.length);

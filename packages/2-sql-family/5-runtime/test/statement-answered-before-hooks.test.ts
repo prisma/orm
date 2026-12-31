@@ -1,4 +1,4 @@
-import { RawQueryAst } from '@internal/sql-relational-core/ast';
+import { BufferedRows, RawQueryAst } from '@internal/sql-relational-core/ast';
 import type { AffectedCount } from '@internal/sql-relational-core/expression';
 import { planFromAst, type SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { describe, expect, it, vi } from 'vitest';
@@ -115,7 +115,9 @@ describe('a savepoint opened from a hook that runs after the statement was answe
       (openSavepoint) => ({ onRow: openSavepoint }),
       async ({ driver }, tx) => {
         await tx.query(rawPlan('insert outer')).toArray();
-        readAll = driver.queryAll === undefined ? 0 : vi.mocked(driver.queryAll).mock.calls.length;
+        readAll = vi
+          .mocked(driver.query)
+          .mock.results.filter(({ value }) => value instanceof BufferedRows).length;
       },
       whole,
     );

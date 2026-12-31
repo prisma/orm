@@ -4,10 +4,10 @@ import type {
 } from '@internal/framework-components/runtime';
 import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import {
+  BufferedRows,
   RawQueryAst,
   type SqlDriver,
   type SqlExecuteRequest,
-  type SqlQueryable,
   type SqlQueryResult,
 } from '@internal/sql-relational-core/ast';
 import { planFromAst, type SqlQueryPlan } from '@internal/sql-relational-core/plan';
@@ -29,7 +29,7 @@ import {
 
 const contract = createTestContract({ storageHash: 'query-rows' });
 
-/** How the driver hands over its rows: one by one from `query()`, or all of them from `queryAll()`. */
+/** How the driver hands over its rows: one by one, or all of them in a `BufferedRows`. */
 export type Answer = 'one by one' | 'all at once';
 
 export const answers: readonly Answer[] = ['one by one', 'all at once'];
@@ -56,8 +56,8 @@ export interface QueryRowsOptions {
   readonly onRow?: (id: unknown) => Promise<void> | void;
   readonly onEnded?: () => Promise<void>;
   readonly onQuery?: NonNullable<SqlMiddleware['intercept']>['onQuery'];
-  /** Replaces the driver's `queryAll()`. Without it, only a driver that answers `'all at once'` has one. */
-  readonly queryAll?: SqlQueryable['queryAll'];
+  /** Makes the driver return a `BufferedRows` that fetches with this function. Without it, the driver returns one only when `answer` is `'all at once'`. */
+  readonly fetchAll?: () => Promise<SqlQueryResult>;
   /** Leaves `onRow` out of the middleware, so that no record has to be made. */
   readonly withoutOnRow?: boolean;
 }
@@ -124,11 +124,10 @@ export function queryRowsSetup(options: QueryRowsOptions = {}) {
     return { columns: ['id'], rows: ids.map((id) => [id]) };
   };
   const implementation =
-    options.queryAll ?? (options.answer === 'all at once' ? answerAll : undefined);
-  const queryAll = implementation && vi.fn(implementation);
+    options.fetchAll ?? (options.answer === 'all at once' ? answerAll : undefined);
+  const fetchAll = implementation && vi.fn(implementation);
   const queryable = {
-    query: vi.fn().mockImplementation(answer),
-    ...(queryAll ? { queryAll } : {}),
+    query: vi.fn().mockImplementation(fetchAll ? () => new BufferedRows(fetchAll) : answer),
     execute: vi.fn().mockResolvedValue({ affectedRows: 0 }),
   };
   const transaction = {
@@ -210,7 +209,7 @@ export function queryRowsSetup(options: QueryRowsOptions = {}) {
     contract,
   );
   const query: Mock = queryable.query;
-  return { runtime, plan, trace, query, queryAll: queryAll as Mock | undefined };
+  return { runtime, plan, trace, query, fetchAll: fetchAll as Mock | undefined };
 }
 
 export type QueryRowsSetup = ReturnType<typeof queryRowsSetup>;

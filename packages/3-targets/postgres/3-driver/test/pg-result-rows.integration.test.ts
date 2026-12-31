@@ -1,4 +1,5 @@
 import type { SqlQueryable } from '@internal/sql-relational-core/ast';
+import { fetchWholeResult } from '@internal/sql-relational-core/family-wiring';
 import { createDevDatabase, type DevDatabase, timeouts } from '@repo/test-utils';
 import pg, { type QueryResult } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -12,14 +13,14 @@ type Around = (query: Query) => Query;
 const request = { sql: 'select $1::int4 as id', params: [7] };
 const isRequest = (statement: unknown) => JSON.stringify(statement).includes(request.sql);
 
-const queryAll = (driver: SqlQueryable) => Promise.resolve(driver.queryAll?.(request));
+const wholeResult = async (driver: SqlQueryable) => fetchWholeResult(driver.query(request));
 const query = (driver: SqlQueryable) => queryRows(driver, request.sql, request.params);
 const execute = (driver: SqlQueryable) => driver.execute(request);
 
 const answers = { columns: ['id'], rows: [['7']] };
 const answersAsRecords = { columns: ['id'], rows: [{ id: '7' }] };
 const reads: readonly [string, (driver: SqlQueryable) => Promise<unknown>, unknown][] = [
-  ['queryAll()', queryAll, answers],
+  ['the whole result', wholeResult, answers],
   ['query()', query, [{ id: '7' }]],
   ['execute()', execute, { affectedRows: 1 }],
 ];
@@ -173,11 +174,11 @@ describe('the rows in the result of pg', { timeout: timeouts.databaseOperation }
         return result;
       });
 
-      expect(await withPool(Client, queryAll)).toEqual(answersAsRecords);
+      expect(await withPool(Client, wholeResult)).toEqual(answersAsRecords);
       expect(seen).toEqual([{ id: '7' }]);
     });
 
-    it.each([['queryAll()', queryAll, answersAsRecords], ...reads.slice(1)] as const)(
+    it.each([['the whole result', wholeResult, answersAsRecords], ...reads.slice(1)] as const)(
       '%s leaves them there',
       async (_name, read, answer) => {
         const results: QueryResult[] = [];
@@ -194,8 +195,8 @@ describe('the rows in the result of pg', { timeout: timeouts.databaseOperation }
 
     it.each(caches)('a cache that gives %s answers as before', async (_name, cache) => {
       const twice = await withPool(clientWith(cache), async (driver) => [
-        await queryAll(driver),
-        await queryAll(driver),
+        await wholeResult(driver),
+        await wholeResult(driver),
       ]);
 
       expect(twice).toEqual([answersAsRecords, answersAsRecords]);
@@ -225,7 +226,7 @@ describe('the rows in the result of pg', { timeout: timeouts.databaseOperation }
     const answer = await withPool(pg.Client, async (driver) => {
       const connection = await driver.acquireConnection();
       const first = connection.execute({ sql: 'select pg_sleep(0.05)' });
-      const waiting = connection.queryAll?.(request);
+      const waiting = fetchWholeResult(connection.query(request));
       await new Promise((resolve) => setTimeout(resolve, 10));
       const own = pg.Client.prototype.query;
       const spy = vi.spyOn(pg.Client.prototype, 'query').mockImplementation(async function (

@@ -3,6 +3,7 @@ import { type ServerOptions, startPrismaDevServer } from '@prisma/dev';
 import { Client } from 'pg';
 
 export * from '../application-domain-of';
+export * from '../call-stack';
 export * from '../column-descriptors';
 export * from '../contract-factories';
 export * from '../contract-types-modules';

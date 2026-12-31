@@ -5,6 +5,7 @@ import type {
   SqlQueryable,
   SqlTransaction,
 } from '@internal/sql-relational-core/ast';
+import { fetchWholeResult } from '@internal/sql-relational-core/family-wiring';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import pg from 'pg';
 import Cursor from 'pg-cursor';
@@ -25,23 +26,26 @@ function preparedHandle(): PreparedStatementHandle {
 }
 
 async function all(on: SqlQueryable, request: SqlExecuteRequest) {
-  const answer = on.queryAll?.(request);
-  if (answer === undefined) throw new Error('queryAll() declined');
+  const answer = fetchWholeResult(on.query(request));
+  if (answer === undefined)
+    throw new Error(
+      'Expected query() to give the whole result at once, but its rows come one by one',
+    );
   return answer;
 }
 
 const sends = {
   execute: (on: SqlQueryable) => executeSql(on, INSERT),
   query: (on: SqlQueryable) => queryRows(on, `${INSERT} RETURNING value`),
-  queryAll: (on: SqlQueryable) => all(on, { sql: `${INSERT} RETURNING value` }),
+  'query, as a whole': (on: SqlQueryable) => all(on, { sql: `${INSERT} RETURNING value` }),
 };
 
 describe.each(['buffered', 'cursor'] as const)(
   'a statement sent before its transaction ends, %s',
   (mode) => {
     // The driver answers with every row at once only without a cursor.
-    const methods = (['execute', 'query', 'queryAll'] as const).filter(
-      (method) => mode === 'buffered' || method !== 'queryAll',
+    const methods = (['execute', 'query', 'query, as a whole'] as const).filter(
+      (method) => mode === 'buffered' || method !== 'query, as a whole',
     );
     let database: Awaited<ReturnType<typeof createDevDatabase>>;
     let client: pg.Client;
@@ -129,7 +133,7 @@ describe.each(['buffered', 'cursor'] as const)(
         };
         const send = async (on: SqlTransaction | SqlConnection) => {
           if (method === 'execute') return on.execute(request);
-          if (method === 'queryAll') {
+          if (method === 'query, as a whole') {
             return expect(await all(on, request)).toEqual({ columns: ['value'], rows: [['1']] });
           }
           for await (const row of on.query(request)) expect(row).toEqual({ value: '1' });
