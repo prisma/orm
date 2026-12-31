@@ -6,7 +6,7 @@ x-follows-from: [POS-81167]
 
 # Scope
 
-SQLite, which has no column types for them. A `DateTime` is stored in UTC
+SQLite, which has no column types for them. A `DateTime` is stored in UTC, and a `Duration` as the application has written it (POS-54770)
 
 # Presented in
 

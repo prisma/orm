@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Of the parts of an error, only `meta` is promised to contain no secrets."
+x-follows-from: [POS-31760]
 ---
 
 # Scope

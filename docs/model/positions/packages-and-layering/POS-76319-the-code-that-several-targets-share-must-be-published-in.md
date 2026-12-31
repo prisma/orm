@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "The code that several targets share must be published in `@prisma/orm-framework`."
-x-follows-from: [POS-42555]
+x-follows-from: [POS-42555, POS-45810]
 ---
 
 # Scope
