@@ -752,7 +752,6 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     let size = batchSizer.first;
     try {
       while (true) {
-        const requestedAt = performance.now();
         const rows = await (inTransaction === undefined
           ? read(size)
           : inTransaction.read(size, read));
@@ -760,13 +759,11 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
           break;
         }
 
-        const arrivedAt = performance.now();
         // Whoever gets the rows may change them, for example an `onRow` hook of a middleware.
-        batchSizer.batchArrived(rows, arrivedAt - requestedAt);
+        size = batchSizer.next(rows);
         for (const row of rows) {
           yield row;
         }
-        size = batchSizer.next(performance.now() - arrivedAt);
       }
     } finally {
       if (inTransaction?.closedByEnd) await inTransaction.closed();

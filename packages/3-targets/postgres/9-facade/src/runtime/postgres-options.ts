@@ -32,7 +32,7 @@ export interface PostgresPoolOptions {
  * rows in batches of `batchSize`, 100 when omitted or `undefined`.
  */
 export interface PostgresCursorOptions {
-  /** How many rows to ask the database for at once: a positive integer, or `'auto'`, which suits most loops over many rows. `'auto'` starts with 100 rows, and then asks for as many as the loop has received so far, up to 5,000 rows, about 4 MB, or about a second with the work of your loop. It estimates size and time from the batch before, so when much wider rows follow narrow ones, one batch can be far larger. Set a number if 5,000 of your widest rows don't fit in memory. When the database fails on a row, the loop gets the error in place of the whole batch. When a loop stops early, the database may have read, and with `FOR UPDATE` locked, more rows than the loop received: up to 100 rows or twice as many as the loop received, whichever is more. */
+  /** How many rows to ask the database for at once: a positive integer, or `'auto'`, which suits most loops over many rows. `'auto'` starts with 100 rows, and then asks for as many as the loop has received so far, up to 1,000 rows or about 4 MB. It estimates the 4 MB from the batch before, so when much wider rows follow narrow ones, one batch can be far larger. Set a number if 1,000 of your widest rows don't fit in memory, or if your loop works so long on each row that 1,000 of them take more than a minute. When the database fails on a row, the loop gets the error in place of the whole batch. When a loop stops early, the database may have read, and with `FOR UPDATE` locked, more rows than the loop received: up to 100 rows or twice as many as the loop received, whichever is more. */
   readonly batchSize?: number | 'auto' | undefined;
 }
 

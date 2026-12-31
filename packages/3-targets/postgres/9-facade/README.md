@@ -315,13 +315,14 @@ for await (const post of db.orm.public.Post.all()) {
 }
 ```
 
-The first batch has 100 rows. Each later one has as many as the loop has received so far, but at most 5,000. It has fewer when it would be larger than about 4 MB. It also has fewer, but not fewer than 100, when it would take longer than about a second: the work of your loop, and what the database needs for the rows, but not the round trip. So a slow loop doesn't leave the connection silent for minutes, which some load balancers answer by closing it. The driver estimates size and time from the batch before. A later release may choose other sizes for `'auto'`. Set a number instead in these cases:
+The first batch has 100 rows. Each later one has as many as the loop has received so far, but at most 1,000, and fewer when it would be larger than about 4 MB. A later release may choose other sizes for `'auto'`. Set a number instead in these cases:
 
-- **5,000 of your widest rows don't fit in memory.** The driver knows how wide rows are only once they have arrived. So when wide rows follow narrow ones, one batch can be far larger than 4 MB: 5,000 rows of 100 KB are 500 MB.
+- **Your loop is fast and has very many rows.** A number such as 5,000 then makes it faster still.
+- **1,000 of your widest rows don't fit in memory.** The driver knows how wide rows are only once they have arrived. So when wide rows follow narrow ones, one batch can be far larger than 4 MB: 1,000 rows of 100 KB are 100 MB.
 - **You stop early, and each row costs the database much,** or is locked, as with `SELECT … FOR UPDATE`. When the loop stops, the database may have read and locked more rows than the loop received: up to 100 rows or twice as many as the loop received, whichever is more.
-- **Your loop is fast for most rows and slow for some.** When slow rows follow fast ones, one batch can keep the loop busy for long: 5,000 rows with 50 ms of work each take four minutes, and nothing goes over the connection meanwhile.
+- **Your loop works long on each row.** Nothing goes over the connection until it has used up a batch, and some load balancers close a silent connection after a minute. With 50 ms of work for each row, 1,000 rows take 50 seconds.
 
-When the database fails on a row, the loop gets the error in place of the whole batch with that row. So with `'auto'`, up to 4,999 good rows before it may not arrive.
+When the database fails on a row, the loop gets the error in place of the whole batch with that row, and when the connection is lost, in place of the rest of the batch. So with `'auto'`, it can miss up to 999 good rows, and with batches of 100 up to 99.
 
 Read the rows of a query inside its transaction. When `db.transaction()` ends first, reading on fails with `RUNTIME.TRANSACTION_CLOSED`. A transaction from `connection.transaction()` lets you read the rows that had arrived before it ended. Without `cursor` those are all rows of a query that has been answered; with `cursor`, reading on fails with the same error when rows were still at the server. A query that you start to read only after the end is refused in both cases:
 

@@ -1,48 +1,28 @@
 const FIRST_AUTO_BATCH_SIZE = 100;
-const MAX_AUTO_BATCH_SIZE = 5000;
+const MAX_AUTO_BATCH_SIZE = 1000;
 const TARGET_AUTO_BATCH_BYTES = 4 * 1024 * 1024;
-const TARGET_AUTO_BATCH_MILLISECONDS = 1000;
 
 type Rows = readonly Readonly<Record<string, unknown>>[];
 
 /** Decides how many rows one cursor asks for with each request. */
 export interface BatchSizer {
   readonly first: number;
-  /** Takes note of a batch and of how long it took to arrive. Call it before the caller gets the rows, because it may change them. */
-  readonly batchArrived: (batch: Rows, waitedMilliseconds: number) => void;
-  /** The size of the batch that follows, once the caller has used up the last one. `workedMilliseconds` is how long that took. */
-  readonly next: (workedMilliseconds: number) => number;
+  /** The size of the batch that follows `batch`. Call it once for each batch, in order. */
+  readonly next: (batch: Rows) => number;
 }
 
-/** With a number, every batch has that many rows. With `'auto'`, the first batch has 100 rows, and each later one at most as many as have already arrived. So when a loop stops early, the database has sent at most 100 rows or twice as many as the loop received, whichever is more. A batch of more than 100 rows also aims to take no longer than a second, because nothing goes over the connection while the loop works on it, and a load balancer may close a connection that is silent for minutes. The shortest wait so far counts as the round trip, and not as time that the rows took, because smaller batches would only repeat it. The time alone never asks for fewer than 100 rows. */
+/** With a number, every batch has that many rows. With `'auto'`, the first batch has 100 rows, and each later one at most as many as have already arrived. So when a loop stops early, the database has sent at most 100 rows or twice as many as the loop received, whichever is more. The maximum also limits how long a slow loop leaves the connection silent: a load balancer may close one after a minute, and 1,000 rows with 50 ms of work each take 50 seconds. */
 export function createBatchSizer(batchSize: number | 'auto'): BatchSizer {
-  if (batchSize !== 'auto') {
-    return { first: batchSize, batchArrived: () => {}, next: () => batchSize };
-  }
+  if (batchSize !== 'auto') return { first: batchSize, next: () => batchSize };
   let arrived = 0;
-  let shortestWait = Number.POSITIVE_INFINITY;
-  let last = { rows: 0, bytes: 0, waited: 0 };
   return {
     first: FIRST_AUTO_BATCH_SIZE,
-    batchArrived: (batch, waited) => {
+    next: (batch) => {
       arrived += batch.length;
-      shortestWait = Math.min(shortestWait, waited);
-      last = { rows: batch.length, bytes: approximateBytes(batch), waited };
-    },
-    next: (worked) => {
-      const rowsInBytes = Math.floor((TARGET_AUTO_BATCH_BYTES * last.rows) / last.bytes);
-      const rowsInTime = Math.floor(
-        (TARGET_AUTO_BATCH_MILLISECONDS * last.rows) / (last.waited - shortestWait + worked),
+      const rowsInTarget = Math.floor(
+        (TARGET_AUTO_BATCH_BYTES * batch.length) / approximateBytes(batch),
       );
-      return Math.max(
-        1,
-        Math.min(
-          arrived,
-          MAX_AUTO_BATCH_SIZE,
-          rowsInBytes,
-          Math.max(FIRST_AUTO_BATCH_SIZE, rowsInTime),
-        ),
-      );
+      return Math.max(1, Math.min(arrived, MAX_AUTO_BATCH_SIZE, rowsInTarget));
     },
   };
 }
