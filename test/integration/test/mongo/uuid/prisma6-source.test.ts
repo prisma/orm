@@ -124,9 +124,11 @@ describe('a Bytes id of a Prisma 6 schema that holds a UUID', {
 
       await expect(
         db.Reading.select('value').include('device').all().toArray(),
-      ).rejects.toMatchObject({ details: { path: 'device._id', subtype: 4 } });
+      ).rejects.toMatchObject({ details: { collection: 'Device', path: '_id', subtype: 4 } });
       await expect(
         db.Device.select('label').include('readings').all().toArray(),
-      ).rejects.toMatchObject({ details: { path: 'readings.0.deviceId', subtype: 4 } });
+      ).rejects.toMatchObject({
+        details: { collection: 'Reading', path: 'deviceId', subtype: 4 },
+      });
     }));
 });
