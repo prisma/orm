@@ -66,7 +66,7 @@ describe('deserializeContract checks the data types in storage against the codec
       expect.objectContaining({
         code: 'CONTRACT.VALIDATION_FAILED',
         message: expect.stringContaining(
-          `${path}: the contract records data type mongo/int32, but codec mongo/string@1 stores mongo/string. contract.json is generated: run`,
+          `${path}: the contract records data type mongo/int32, but codec mongo/string@1 stores mongo/string. Another version of the extension`,
         ),
       }),
     );

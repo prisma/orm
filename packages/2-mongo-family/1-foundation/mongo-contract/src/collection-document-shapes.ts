@@ -81,9 +81,12 @@ function storageValueSetOf({
 function storedFieldOf(
   { type, nullable, many, dict, valueSet }: ContractField,
   dataTypeOf: DataTypeOfCodec,
+  place: { readonly modelName: string; readonly fieldName: string },
 ): MongoDocumentField {
   if (type.kind === 'union') {
-    throw new InvariantError('A document cannot list a field of a union type (ADR 360)');
+    throw new InvariantError(
+      `Model "${place.modelName}" field "${place.fieldName}" has a union type, which documentShapes cannot record`,
+    );
   }
   return {
     type: storedTypeOf(type, dataTypeOf),
@@ -111,7 +114,11 @@ function ownDocumentFieldsOf(
   const storedNames = ownStoredNamesOf(model);
   const embedStoredNames = ownEmbedStoredNamesOf(model);
   const fields = Object.entries(model.fields).map(
-    ([name, field]) => [storedNames[name] ?? name, storedFieldOf(field, dataTypeOf)] as const,
+    ([name, field]) =>
+      [
+        storedNames[name] ?? name,
+        storedFieldOf(field, dataTypeOf, { modelName, fieldName: name }),
+      ] as const,
   );
   const embedded = Object.entries(model.relations).flatMap(([name, relation]) => {
     if (!isEmbedRelation(relation)) return [];
@@ -131,6 +138,7 @@ function ownDocumentFieldsOf(
 
 /** Makes sure that `fields` has an `_id`. If the model stores nothing as `_id`, this adds the ObjectId that MongoDB generates. If it stores an embedded model as `_id`, that field becomes non-nullable, because every document has an `_id`. */
 function withDocumentId(
+  modelName: string,
   model: DocumentModel,
   fields: MongoDocumentFields,
   dataTypeOf: DataTypeOfCodec,
@@ -140,7 +148,8 @@ function withDocumentId(
     type: { kind: 'scalar', codecId: MONGO_OBJECTID_CODEC_ID },
     nullable: false,
   };
-  const { [DOCUMENT_ID]: id = storedFieldOf(added, dataTypeOf), ...others } = fields;
+  const place = { modelName, fieldName: DOCUMENT_ID };
+  const { [DOCUMENT_ID]: id = storedFieldOf(added, dataTypeOf, place), ...others } = fields;
   return { [DOCUMENT_ID]: { ...id, nullable: false }, ...others };
 }
 
@@ -159,12 +168,13 @@ function documentShapeOf(
   const model = modelIn(models, modelName);
   const unmapped = Object.hasOwn(unmappedFields, modelName) ? unmappedFields[modelName] : {};
   const fields = withDocumentId(
+    modelName,
     model,
     {
       ...Object.fromEntries(
         Object.entries(unmapped ?? {}).map(([name, field]) => [
           name,
-          storedFieldOf(field, dataTypeOf),
+          storedFieldOf(field, dataTypeOf, { modelName, fieldName: name }),
         ]),
       ),
       ...ownDocumentFieldsOf(modelName, models, dataTypeOf),

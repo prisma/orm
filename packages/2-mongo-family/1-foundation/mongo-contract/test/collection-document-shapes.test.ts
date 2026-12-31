@@ -349,7 +349,9 @@ describe('collectionDocumentShapesOf', () => {
       nullable: false,
       type: { kind: 'union', members: [{ kind: 'scalar', codecId: 'mongo/string@1' }] },
     } as const;
-    expect(() => itemsOf({ Item: root({ _id: objectId(), either }) })).toThrow(/union type/);
+    expect(() => itemsOf({ Item: root({ _id: objectId(), either }) })).toThrow(
+      'Model "Item" field "either" has a union type',
+    );
   });
 
   it('keeps a declared _id of another type', () => {

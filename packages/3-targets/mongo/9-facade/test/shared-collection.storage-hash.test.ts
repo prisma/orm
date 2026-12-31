@@ -87,6 +87,11 @@ describe.each<ControlPolicy>(['managed', 'tolerated'])(
         { A: 'intAsX', B: 'textAsX' },
         { B: 'textAsX', A: 'intAsX' },
       ],
+      [
+        'two models exchange types and a rename changes the order of the names, which is a known gap',
+        { A: 'intAsX', B: 'textAsX' },
+        { B: 'intAsX', C: 'textAsX' },
+      ],
     ])('stays the same when %s', (_label, before, after) => {
       expect(storageHashOf(after, controlPolicy)).toBe(storageHashOf(before, controlPolicy));
     });

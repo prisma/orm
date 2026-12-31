@@ -8,7 +8,7 @@ import {
 import { type TypeLookups, validateCodecTypeParams } from '@internal/framework-components/codec';
 import type { MongoContract } from '@internal/mongo-contract';
 import { codecTypeParamsProblem } from '@internal/mongo-contract/data-type';
-import { DAMAGED_CONTRACT_ADVICE, storedScalarsOf } from '@internal/mongo-contract/stored-names';
+import { storedScalarsOf } from '@internal/mongo-contract/stored-names';
 import { blindCast } from '@internal/utils/casts';
 import { isStructuredError } from '@internal/utils/structured-error';
 
@@ -110,7 +110,7 @@ export function assertStoredDataTypes(
   });
   if (problems.length > 0) {
     throw new ContractValidationError(
-      `${problems.join('; ')}. ${DAMAGED_CONTRACT_ADVICE}`,
+      `${problems.join('; ')}. Another version of the extension that provides the codec may have written the contract, or contract.json is damaged. Install the version that wrote it, or run \`contract emit\` to write contract.json again with the installed one.`,
       'storage',
     );
   }
