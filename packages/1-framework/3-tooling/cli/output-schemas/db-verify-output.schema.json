@@ -112,7 +112,7 @@
                   "properties": {
                     "cause": {
                       "type": "string",
-                      "description": "An open set: a later release may add values. Known values: differs, possibly-equivalent, database-capabilities-not-provided"
+                      "description": "An open set: a later release may add values. Known values: differs, possibly-equivalent, in-progress, database-capabilities-not-provided"
                     },
                     "notProvided": {
                       "type": "object"
@@ -160,7 +160,7 @@
                   "properties": {
                     "cause": {
                       "type": "string",
-                      "description": "An open set: a later release may add values. Known values: differs, possibly-equivalent, database-capabilities-not-provided"
+                      "description": "An open set: a later release may add values. Known values: differs, possibly-equivalent, in-progress, database-capabilities-not-provided"
                     },
                     "notProvided": {
                       "type": "object"

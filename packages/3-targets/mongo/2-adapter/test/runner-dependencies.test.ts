@@ -2,6 +2,7 @@ import type { ControlDriverInstance } from '@internal/framework-components/contr
 import { ListCollectionsCommand } from '@internal/mongo-query-ast/control';
 import { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { isStructuredError } from '@internal/utils/structured-error';
+import { MongoServerError } from 'mongodb';
 import { describe, expect, it, vi } from 'vitest';
 import { MongoControlAdapterImpl } from '../src/core/migrations/mongo-control-adapter';
 import { extractDb } from '../src/core/migrations/mongo-control-driver';
@@ -91,6 +92,20 @@ describe('MongoControlAdapterImpl.createRunnerDependencies', () => {
 
     expect(await adapter.createRunnerDependencies(driver).introspectSchema()).toBe(schema);
     expect(introspectSchema).toHaveBeenCalledWith(driver);
+  });
+
+  it('refuses a run whose user may not read whether indexes are finished', async () => {
+    const unauthorized = new MongoServerError({ ok: 0, code: 13, errmsg: 'not authorized' });
+    const db = {
+      databaseName: 'shop',
+      collection: () => ({ aggregate: () => ({ toArray: () => Promise.reject(unauthorized) }) }),
+    };
+    const deps = new MongoControlAdapterImpl().createRunnerDependencies(fakeControlDriver(db));
+
+    await expect(deps.assertIndexStateReadable?.()).rejects.toMatchObject({
+      code: 'CONTRACT.INDEX_STATE_READ_FAILED',
+      meta: { database: 'shop', permission: 'collStats' },
+    });
   });
 
   it('builds the inspection executor over the control driver db', async () => {

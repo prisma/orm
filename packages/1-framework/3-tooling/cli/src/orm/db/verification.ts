@@ -306,7 +306,8 @@ export type SchemaDriftRecovery =
  * changed by the one recovery its change policy permits: `db update` where `reconcile` is permitted,
  * else signing the earlier contract it is at or authoring migrations, then `db migrate`. Changing the
  * contract to describe the database is offered when some issue is not one the database may only
- * have stored in its own form, or there is none.
+ * have stored in its own form, or there is none. An issue whose cause is
+ * `in-progress` adds only the advice to wait; other issues still add their own actions.
  * A run in which the database is refused gets no action for any space: `db update`, `db init` and
  * `db migrate` refuse the database until the database or a contract changes as its refusal says.
  */
@@ -321,7 +322,17 @@ export function schemaDriftNextActions(inputs: {
 }): readonly NextAction[] {
   const { verb, contractRef, recovery } = inputs;
   if (inputs.databaseRefused) return [];
-  const issues = driftIssues(inputs.issues);
+  const drift = driftIssues(inputs.issues);
+  const issues = drift.filter((issue) => issue.explanation?.cause !== 'in-progress');
+  const inProgress = issues.length < drift.length;
+  const wait = inProgress
+    ? [
+        chooseAction(
+          `Wait until the database has finished what is still in progress, then ${verb} again`,
+        ),
+      ]
+    : [];
+  if (inProgress && issues.length === 0) return wait;
   const retryAfterEmit =
     contractRef === undefined
       ? `${verb} again`
@@ -331,6 +342,7 @@ export function schemaDriftNextActions(inputs: {
     issues.length === 0 ||
     issues.some((issue) => issue.explanation?.cause !== 'possibly-equivalent');
   return [
+    ...wait,
     ...(storedForm
       ? [
           chooseAction(
@@ -361,7 +373,7 @@ export function schemaDriftNextActions(inputs: {
     ...(other
       ? [
           chooseAction(
-            storedForm
+            storedForm || inProgress
               ? `Or, for the other issues, change the contract source to describe the database as it is, re-run contract emit, then ${retryAfterEmit}`
               : `Or change the contract source to describe the database as it is, re-run contract emit, then ${retryAfterEmit}`,
           ),

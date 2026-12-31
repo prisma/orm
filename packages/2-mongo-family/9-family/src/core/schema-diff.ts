@@ -1,6 +1,7 @@
 import type { ControlPolicy } from '@internal/contract/types';
 import type {
   DiffSubjectGranularity,
+  NodeMismatchExplanation,
   SchemaDiffIssue,
   VerifierOutcome,
 } from '@internal/framework-components/control';
@@ -137,6 +138,11 @@ export function diffMongoSchemas(
   return { failures, warnings };
 }
 
+const UNFINISHED_INDEX_EXPLANATION: NodeMismatchExplanation = {
+  text: 'MongoDB is still creating this index, and removes it again if a document violates it, for example by repeating a value of a unique index. Prisma treats it as missing until MongoDB has finished it.',
+  cause: 'in-progress',
+};
+
 function diffIndexes(
   collName: string,
   live: MongoSchemaCollection,
@@ -154,13 +160,16 @@ function diffIndexes(
 
   for (const [key, idx] of expectedLookup) {
     const liveIdx = liveLookup.get(key);
-    if (liveIdx === undefined || liveIdx.name !== idx.name) {
+    const unfinished =
+      liveIdx?.name === idx.name && liveIdx.building ? UNFINISHED_INDEX_EXPLANATION : undefined;
+    if (liveIdx?.name !== idx.name || unfinished !== undefined) {
       emitMongoIssueUnderControlPolicy(
         collectionControlPolicy,
         {
           path: [collName, `index:${idx.name}`],
           expected: idx,
           ...ifDefined('actual', liveIdx),
+          ...ifDefined('explanation', unfinished),
         },
         'fail',
         failures,

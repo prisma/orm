@@ -283,6 +283,7 @@ export function executeFromMigrationDirectory(
 
 export interface Harness {
   readonly runner: MongoMigrationRunner;
+  readonly deps: MongoRunnerDependencies;
   readonly driver: StubMongoDriver;
   readonly adapter: StubMongoAdapter;
   readonly inspectionExecutor: StubInspectionExecutor;
@@ -294,6 +295,8 @@ export function makeHarness(
   options: {
     readonly ddlError?: unknown;
     readonly prismaCollectionOps?: PrismaCollectionOperations;
+    readonly liveSchema?: MongoSchemaIR;
+    readonly assertIndexStateReadable?: () => Promise<void>;
   } = {},
 ): Harness {
   const log = new EventLog();
@@ -311,10 +314,13 @@ export function makeHarness(
       if (options.ddlError !== undefined) throw options.ddlError;
     },
     prismaCollectionOps: options.prismaCollectionOps ?? NOOP_SIGNATURE_OPS,
-    introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
+    introspectSchema: async () =>
+      options.liveSchema ?? new MongoSchemaIR([], { fromDatabase: false }),
+    ...ifDefined('assertIndexStateReadable', options.assertIndexStateReadable),
   };
   return {
     runner: new MongoMigrationRunner(deps),
+    deps,
     driver,
     adapter,
     inspectionExecutor,

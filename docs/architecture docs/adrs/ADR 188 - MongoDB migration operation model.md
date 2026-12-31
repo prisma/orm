@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "MongoDB migration operation model: data-driven commands and checks"
-description: "A MongoDB migration operation is data with a precheck, a step to run and a postcheck, built from serializable commands and filters, not a class with behavior. A BSON value that JSON cannot hold is stored as Extended JSON, and the operation says so. A validator that the planner adds or changes first checks the documents. Rewrites of documents are classed by their effect. MongoDB has no transaction for a migration, so the planner refuses swaps and chains, and asks for two changes."
+description: "A MongoDB migration operation is data with a precheck, a step to run and a postcheck, built from serializable commands and filters, not a class with behavior. A BSON value that JSON cannot hold is stored as Extended JSON, and the operation says so. A validator that the planner adds or changes first checks the documents. Rewrites of documents are classed by their effect. MongoDB has no transaction for a migration, so the planner refuses swaps and chains, and asks for two changes. Before the runner skips an operation, it waits until the listed indexes that it creates are finished."
 x-belongs-to: "/design/subjects/migrations.md"
 ---
 
@@ -21,7 +21,7 @@ But the operation isn't just "create this index." Three things must happen:
 2. **Execute**: create the index
 3. **After** mutating: verify the unique index now exists (to confirm success)
 
-These three concerns — precheck, execute, postcheck — must be captured as data that can be persisted to a JSON file (`ops.json`), loaded later by a generic runner, and executed without the runner knowing anything about indexes specifically, apart from [how MongoDB reports their collation](#checks).
+These three concerns — precheck, execute, postcheck — must be captured as data that can be persisted to a JSON file (`ops.json`), loaded later by a generic runner, and executed without the runner knowing anything about indexes specifically, apart from [how MongoDB reports their collation](#checks) and that it [lists them before they are finished](#an-index-is-in-the-list-before-it-is-finished).
 
 Here is what the operation looks like:
 
@@ -62,7 +62,7 @@ const op: MongoMigrationPlanOperation = {
 };
 ```
 
-Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner doesn't need to know this is an index operation; only a check on `listIndexes` gets [a reading of its own](#checks). It runs the same three-phase loop for every operation: evaluate prechecks, dispatch execute commands, evaluate postchecks.
+Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner doesn't need to know this is an index operation, with two exceptions: a check on `listIndexes` gets [a reading of its own](#checks), and an index [has to be finished](#an-index-is-in-the-list-before-it-is-finished) before its operation is skipped. It runs the same three-phase loop for every operation: evaluate prechecks, dispatch execute commands, evaluate postchecks.
 
 ## Decision
 
@@ -166,6 +166,23 @@ It passes when nothing matches. When a document matches, the runner counts them 
 `createCollection` has a precheck that the collection does not exist and a postcheck that it exists with the options the call sets: the whole validator, so one that adds a predicate to the `$jsonSchema` is not taken as created, validation level and action, cap, size and maximum, and the fields the call gives of its time-series spec, collation, clustered index and change stream images, since MongoDB completes those with defaults. The entry's `type` must be `collection`, or `timeseries` for a time-series create, so a view of that name is not taken as created. An option the call does not set, or sets to a default MongoDB does not report (`capped: false`, the `simple` collation, change stream images turned off, an empty validator), must be absent, and so must the options a create never sets, such as `viewOn` and `expireAfterSeconds`. Values MongoDB rewrites are compared as it reports them: a `max` of zero or less as its own limit, and a fractional `size` as the whole number. That rule lives in the MongoDB family (`reported-collection-options.ts`), and the schema verifier reads the contract's options through it too. When the precheck stops a create, the failure says to drop the collection if it holds nothing to keep, or to give it the create's options so the creation is skipped. The runner reads the postcheck first, so a re-run after a later operation stops skips the creation it made, while a collection made another way, such as one with no validator, still stops at the precheck instead of being taken as created. The postcheck compares the collection's current options, not a record that the create ran, so a migration that changes those options after creating the collection cannot skip the create on a re-run. Planned migrations never do this; a hand-written `migration.ts` should give the final options in the `createCollection` call.
 
 Each operation of a migration is self-contained: its precheck, execute and postcheck are about that operation only. The document check belongs to the operation that adds or changes the validator, and no other operation carries it. It runs after the plan's rewrites, so it checks the documents those rewrites produced. A migration that stops at it leaves its earlier operations applied, as any MongoDB migration that stops part way does: an index drop stays dropped, and documents a rewrite changed stay changed, so they may fail their updates under the validator still in place until the migration finishes. Their postchecks let a re-run skip them, and the re-run finishes the migration once the documents fit. To apply a validator over documents that do not fit, under `db migrate`, set `checkDocuments: false` on its validator change in `migration.ts`.
+
+### An index is in the list before it is finished
+
+To create an index, MongoDB reads every document of the collection. It calls this the build of the index. `listIndexes` lists the index from the beginning. If a document doesn't fit, for example because two hold the same value of a unique index, MongoDB removes the index again. It also goes on when the client that asked for the index is gone.
+
+So when a run of `db migrate` is interrupted while MongoDB creates an index, the next run finds the index in the list, and the postcheck of `createIndex` holds. If the run then skipped the operation, it would sign a database whose index can still disappear. Yet [the postchecks of an operation may all pass beforehand only if its full effect is there](../../design/subjects/migrations/running.md#every-operation-is-checked-before-and-after). Therefore an index counts as there only once MongoDB has finished it. A sharded cluster spreads a collection over several servers, the shards: there, no shard may still be creating it.
+
+**The runner waits.** When all postchecks of an operation hold, the runner sends its `createIndex` commands again. MongoDB answers such a command at once if the index is finished, and otherwise when it has finished or removed it. The runner then evaluates the postchecks once more, and skips the operation only if they still hold.
+
+- It sends no other command, and none for an index that isn't in the list, because the operation may have dropped that one again itself. So the postcheck of an operation written by hand has to name every index that the operation keeps.
+- MongoDB can refuse the command, because the user lacks the permission `createIndex`, or because the index has an option that the command doesn't name, such as `hidden`. Then the run goes on if the index is finished, and stops if it isn't.
+- At the end of a run, the runner compares the schema with the contract. If the only differences are indexes that MongoDB is still creating, which no operation of this run creates, it reads the schema again until each is finished or gone. If one is gone, and nothing else differs except indexes that are still unfinished, the run fails with `MIGRATION.EXECUTION_FAILED`, because the wait has failed and neither the contract nor the migration is wrong. If the run stopped there, its operations would have run without being recorded, and the next run would repeat those without a check.
+- This is a rule of the runner and not part of the checks in `ops.json`, so it also holds for migrations written before it.
+
+**The other commands read the state of each index,** because `listIndexes` doesn't say it. The aggregation stage `$collStats` does, and every shard that holds part of the collection answers it. An unfinished index is a difference from the contract, with the effect that the [control policy](ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md) of its collection gives any difference. In a collection that Prisma manages, `db verify` reports it and `db sign` refuses, and both advise to wait. `db init` and `db update` plan a `createIndex`, for which the runner then waits. In the schema, the index has `building: true`. If the contract doesn't have the index, or has it under another name, it is treated like a finished one, so that `db update` can drop it.
+
+**This needs the permission `collStats`.** MongoDB's built-in roles `read` and `readWrite` include it. Without it, a command that finds an index beside the one on `_id` refuses with `CONTRACT.INDEX_STATE_READ_FAILED`, also when every index is finished, because it can't know that. A run with operations asks before its first one on the user's collections. Prisma's own collections are brought up to date before that.
 
 ### DML operations and unified check shape
 
@@ -335,7 +352,7 @@ An earlier design had each migration operation as its own class (`CreateIndexOp`
 
 - **The commands already carry the semantics.** A `CreateIndexCommand` fully describes what to do. Wrapping it in a `CreateIndexOp` duplicates the structure.
 - **Checks become inspectable data.** In the behavioral design, pre/postchecks were runtime logic inside the visitor — invisible in the plan file and untestable in isolation. The data-driven design makes them part of the serialized plan.
-- **The runner stays generic.** It runs the same three-phase loop for every operation. No visitor, no per-operation dispatch.
+- **The runner stays generic.** It runs the same three-phase loop for every operation. No visitor, no per-operation dispatch. Only two things about indexes are known to it: [how MongoDB reports their collation](#checks), and that it [lists them before they are finished](#an-index-is-in-the-list-before-it-is-finished).
 - **Adding a new DDL command is cheap.** One new class and one new case in the command executor — not a new operation class, visitor method, union member, and deserializer branch.
 
 ### Purpose-built check vocabulary
@@ -351,6 +368,13 @@ The trade-off is a client-side filter evaluator, which is straightforward and al
 ### Embedding display strings in the plan
 
 We could add a `displayCommands: string[]` field to each operation, populated by the planner. This would couple plan data to CLI presentation and bloat the persisted format. Instead, the CLI uses a visitor-based formatter that produces display strings from the live DDL command objects after rehydration.
+
+### Another treatment of an unfinished index
+
+- **Stop while an index is unfinished, and don't wait.** The user could only wait and run the command again, and the next run repeats the operations without a check. The same happens if somebody interrupts a run that waits, while MongoDB goes on creating the index.
+- **Take every index as finished if the permission `collStats` is missing.** Nobody would know that a database was signed without this check.
+- **Read the state with the option `includeBuildUUIDs` of `listIndexes`, which needs no further permission.** In a sharded cluster only one shard answers: while the other of two was still creating the index, the option reported it as finished (MongoDB 8.0.40 and 9.0.9). A standalone server marks nothing, and MongoDB's manual doesn't describe the option.
+- **Leave an unfinished index out of the schema.** `db update` would then not see one that the contract doesn't have, and would not drop it.
 
 ### Another stored form for BSON values
 

@@ -1082,6 +1082,7 @@
 ./family/control-adapter: interface MongoControlAdapter<TTarget extends string = string> extends ControlAdapterInstance<'mongo', TTarget>
 ./family/control-adapter: interface MongoControlAdapterDescriptor<TTarget extends string = string> extends ControlAdapterDescriptor<'mongo', TTarget, MongoControlAdapter<TTarget>>
 ./family/control-adapter: interface MongoRunnerDependencies
+./family/control-adapter: interface MongoRunnerDependencies, readonly optional property assertIndexStateReadable?: () => Promise<void>
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property adapter: MongoAdapter
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property driver: MongoQueryable
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property executeDdl: (command: AnyMongoDdlCommand) => Promise<void>
@@ -1278,6 +1279,7 @@
 ./family: interface MongoControlTargetDescriptor<TContract extends MongoContract = MongoContract> extends MigratableTargetDescriptor<'mongo', 'mongo', MongoControlFamilyInstance>
 ./family: interface MongoFamilyPack extends MongoFamilyPackValue
 ./family: interface MongoRunnerDependencies
+./family: interface MongoRunnerDependencies, readonly optional property assertIndexStateReadable?: () => Promise<void>
 ./family: interface MongoRunnerDependencies, readonly required property adapter: MongoAdapter
 ./family: interface MongoRunnerDependencies, readonly required property driver: MongoQueryable
 ./family: interface MongoRunnerDependencies, readonly required property executeDdl: (command: AnyMongoDdlCommand) => Promise<void>
@@ -3354,6 +3356,7 @@
 ./schema-ir: class MongoSchemaIRNode, required method isEqualTo(other: DiffableNode): boolean
 ./schema-ir: class MongoSchemaIndex extends MongoSchemaIRNode
 ./schema-ir: class MongoSchemaIndex, constructor(options: MongoSchemaIndexOptions)
+./schema-ir: class MongoSchemaIndex, readonly optional property building?: boolean | undefined
 ./schema-ir: class MongoSchemaIndex, readonly optional property collation?: MongoCollation | undefined
 ./schema-ir: class MongoSchemaIndex, readonly optional property default_language?: string | undefined
 ./schema-ir: class MongoSchemaIndex, readonly optional property expireAfterSeconds?: number | undefined
@@ -3389,6 +3392,7 @@
 ./schema-ir: interface MongoSchemaCollectionOptionsInput, readonly optional property collation?: MongoCollation
 ./schema-ir: interface MongoSchemaCollectionOptionsInput, readonly optional property timeseries?: { timeField: string; metaField?: string; granularity?: 'hours' | 'minutes' | 'seconds'; }
 ./schema-ir: interface MongoSchemaIndexOptions
+./schema-ir: interface MongoSchemaIndexOptions, readonly optional property building?: boolean | undefined
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property collation?: MongoCollation | undefined
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property default_language?: string | undefined
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property expireAfterSeconds?: number | undefined

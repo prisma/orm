@@ -12,6 +12,7 @@ import { databasePoliciesMovedFailure } from '@internal/framework-components/con
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
+import { databaseConfig } from '../helpers/database-config';
 import { stubContractSerializer } from './contract-serializer-stub';
 
 const TEST_INVOCATION = {
@@ -161,5 +162,19 @@ describe('executeDbInit, database policies', () => {
         },
       ],
     });
+  });
+
+  it('says that the planned operations had nothing left to do when none of them ran', async () => {
+    const { result } = init({
+      mode: 'apply',
+      config: databaseConfig(),
+      runnerResult: ok({
+        perSpaceResults: [{ space: 'app', value: { operationsPlanned: 1, operationsExecuted: 0 } }],
+      }),
+    });
+
+    expect((await result).assertOk().summary).toBe(
+      'The 1 planned operation(s) across 1 space(s) had nothing left to do, database signed',
+    );
   });
 });

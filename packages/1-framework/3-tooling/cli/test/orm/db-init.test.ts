@@ -833,4 +833,21 @@ describe('db init', () => {
       expect(run.presented?.data).not.toHaveProperty('advancedRef');
     });
   });
+
+  it('says that the planned operations had nothing left to do when none of them ran', async () => {
+    mocks.dbInit.mockResolvedValue(
+      ok({ ...applySuccess(), execution: { operationsPlanned: 2, operationsExecuted: 0 } }),
+    );
+
+    const run = await harness(ormConfig()).run(['db', 'init'], {
+      cwd: projectDir,
+      isTty: { stdout: true },
+    });
+
+    expect(run.presented?.presentation.human[1]).toEqual({
+      kind: 'summary',
+      status: 'ok',
+      text: 'The 2 planned operation(s) across 1 contract space had nothing left to do',
+    });
+  });
 });

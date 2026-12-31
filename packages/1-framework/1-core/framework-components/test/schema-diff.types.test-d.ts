@@ -11,6 +11,10 @@ test('narrowing an explanation on its cause reaches the payload of that cause', 
   };
   void explain;
   expectTypeOf<MismatchExplanation['cause']>().toEqualTypeOf<
-    'differs' | 'possibly-equivalent' | 'database-capabilities-not-provided' | FutureCase
+    | 'differs'
+    | 'possibly-equivalent'
+    | 'in-progress'
+    | 'database-capabilities-not-provided'
+    | FutureCase
   >();
 });
