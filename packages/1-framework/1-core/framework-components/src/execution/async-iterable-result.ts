@@ -4,8 +4,6 @@ import { FirstReadRows, type GetRows } from './first-read-rows';
 import {
   ArrayRows,
   CallerIterator,
-  eachRowOf,
-  GeneratorRows,
   IteratorRows,
   iteratorConsumedError,
   MappedRows,
@@ -24,6 +22,11 @@ export let resultOf: <Row>(rows: RowsReader<Row>) => AsyncIterableResult<Row>;
 
 let takeOwnRows: <Row>(result: AsyncIterableResult<Row>, consumer: RowConsumer) => RowsReader<Row>;
 
+async function* eachRowOf<Row>(rows: Iterable<Row, void>): AsyncGenerator<Row, void, unknown> {
+  // Not `yield*`, which replaces an error that the caller throws in when `rows` has no `throw()`.
+  for await (const row of rows) yield row;
+}
+
 /** Takes the rows out of `result` and marks it as read. Throws when it was read before. When the result has its own `[Symbol.asyncIterator]`, assigned or from a class that extends `AsyncIterableResult`, the rows are read through that iterator, because it may hide or change values. */
 export function takeRows<Row>(result: AsyncIterableResult<Row>): RowsReader<Row> {
   if (result[Symbol.asyncIterator] === AsyncIterableResult.prototype[Symbol.asyncIterator]) {
@@ -35,18 +38,11 @@ export function takeRows<Row>(result: AsyncIterableResult<Row>): RowsReader<Row>
   );
 }
 
-/** Whether `rows` can be stepped by its own `next()`. A `next()` alone doesn't show it: that of a cursor of the MongoDB driver gives a document. */
-function isOwnIterator(rows: unknown): boolean {
-  if (typeof rows !== 'object' || rows === null || !('next' in rows)) return false;
-  if (Symbol.asyncIterator in rows) return 'return' in rows && 'throw' in rows;
-  return !(Symbol.iterator in rows);
-}
-
-/** The types ask for a generator, but JavaScript code may pass anything that `for await` takes, such as a stream or a cursor. */
-function rowsOfGenerator<Row>(generator: AsyncGenerator<Row, void, unknown>): RowsReader<Row> {
-  return isOwnIterator(generator)
-    ? new GeneratorRows(generator)
-    : new IteratorRows(eachRowOf<Row>(generator));
+/** Reads what somebody gave to a result in place of its rows by a real `for await`, as release 8.0 did, because no look at the members of an object can prove that calling its `next()` gives the same. */
+async function readByForAwait<Row>(source: AsyncIterable<Row, void>): Promise<Row[]> {
+  const read: Row[] = [];
+  for await (const row of source) read.push(row);
+  return read;
 }
 
 function isIterable<Row>(rows: object): rows is Iterable<Row, void> {
@@ -134,14 +130,14 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
   constructor(generator: AsyncGenerator<Row, void, unknown>);
   constructor(source: GetRows<Row> | AsyncGenerator<Row, void, unknown> | RowsReader<Row>) {
     if (typeof source === 'function') this.generator = new FirstReadRows<Row>(source, readerOf);
-    else this.generator = source instanceof RowsReader ? source : rowsOfGenerator(source);
+    else this.generator = source instanceof RowsReader ? source : new IteratorRows(source);
   }
 
   /** A result whose rows are made one after the other, for a layer that has to wait for each row and wants to hand it over as soon as it is ready, for example after decrypting it. Everywhere else, pass a function that gets the rows to the constructor: `await` then takes all of them in one call. */
   static fromGenerator<Row>(
     generator: AsyncGenerator<Row, void, unknown>,
   ): AsyncIterableResult<Row> {
-    return resultOf(rowsOfGenerator(generator));
+    return resultOf(new IteratorRows(generator));
   }
 
   /** A result whose first read rejects with `error`, for a member that must report a failure through its result instead of throwing at the call. */
@@ -167,7 +163,16 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
     if (this.consumedBy !== undefined) {
       return Promise.reject(iteratorConsumedError(this.consumedBy));
     }
-    this.bufferedArrayPromise = takeOwnRows(this, 'bufferedArray').readAll(sameRow);
+    const rows = takeOwnRows(this, 'bufferedArray');
+    this.bufferedArrayPromise =
+      rows instanceof IteratorRows
+        ? readByForAwait(
+            blindCast<
+              AsyncGenerator<Row, void, unknown>,
+              'only a generator that somebody gave to this result is read by its iterator'
+            >(rows.iterator),
+          )
+        : rows.readAll(sameRow);
     return this.bufferedArrayPromise;
   }
 

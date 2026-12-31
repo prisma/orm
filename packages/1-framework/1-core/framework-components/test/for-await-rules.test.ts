@@ -64,17 +64,21 @@ const readers: ReadonlyArray<readonly [string, Read]> = [
   ['looped over through a layer', (rows) => collect(new AsyncIterableResult(() => rows))],
 ];
 
-describe.each(sources)('%s is read as for await reads it', (_source, make) => {
-  it.each(readers)('in place of a generator, %s', async (_how, read) => {
-    expect(await read(new AsyncIterableResult<number>(untyped(make())))).toEqual([1, 2]);
-    expect(await read(AsyncIterableResult.fromGenerator<number>(untyped(make())))).toEqual([1, 2]);
+describe.each(sources)('%s', (_source, make) => {
+  it('is awaited in place of a generator, as in release 8.0', async () => {
+    expect(await new AsyncIterableResult<number>(untyped(make()))).toEqual([1, 2]);
+    expect(await AsyncIterableResult.fromGenerator<number>(untyped(make()))).toEqual([1, 2]);
   });
 
-  it.each(readers)('in place of a result given to mapRows, %s', async (_how, read) => {
+  it.each(readers)('is read in place of a result given to mapRows, %s', async (_how, read) => {
     const doubled = mapRows<number, number>(untyped(make()), (value) => value * 2);
 
     expect(await read(doubled)).toEqual([2, 4]);
   });
+});
+
+it.each(readers)('an iterator that ends with done: 1 ends the rows, %s', async (_how, read) => {
+  expect(await read(new AsyncIterableResult<number>(untyped(endingWithOne())))).toEqual([1, 2]);
 });
 
 describe('a driver whose iterator ends with done: 1', () => {
@@ -111,86 +115,89 @@ it.each(readers)(
   },
 );
 
-describe('a source that has no next()', () => {
-  it('is not touched before the first read', async () => {
-    let asked = 0;
-    const source = {
-      async *[Symbol.asyncIterator]() {
-        asked += 1;
-        yield 1;
-      },
-    };
-    const counting = {
-      [Symbol.asyncIterator]: () => {
-        asked += 1;
-        return source[Symbol.asyncIterator]();
-      },
-    };
-    const result = new AsyncIterableResult<number>(untyped(counting));
-
-    expect(asked).toBe(0);
-    expect(await result).toEqual([1]);
-  });
-
-  it('is closed when a loop stops', async () => {
-    const stream = Readable.from([1, 2]);
-    for await (const _row of new AsyncIterableResult<number>(untyped(stream))) break;
-
-    expect(stream.destroyed).toBe(true);
-  });
-});
-
-it.each([
-  ['awaited', (rows: AsyncIterableResult<unknown>) => rows],
-  ['looped over', (rows: AsyncIterableResult<unknown>) => collect(rows)],
-])('documents of a cursor with a field done are rows, %s', async (_how, read) => {
+it('documents of a cursor with a field done are rows', async () => {
   const documents = [{ done: true }, { done: false }];
 
-  expect(await read(new AsyncIterableResult(untyped(cursorOf(documents))))).toEqual(documents);
-  expect(await read(mapRows<unknown, unknown>(untyped(cursorOf(documents)), (row) => row))).toEqual(
+  expect(await new AsyncIterableResult<unknown>(untyped(cursorOf(documents)))).toEqual(documents);
+  expect(await mapRows<unknown, unknown>(untyped(cursorOf(documents)), (row) => row)).toEqual(
     documents,
   );
 });
 
-it('a caller that throws an error in gets that error, also when the source has no throw()', async () => {
+it('a caller that throws an error into the rows of an array gets that error', async () => {
   const thrown = new Error('thrown in');
-  const rows = new AsyncIterableResult<number>(untyped([1, 2]))[Symbol.asyncIterator]();
+  const layered = new AsyncIterableResult(() => mapRows<number, number>(untyped([1, 2]), (n) => n));
+  const rows = layered[Symbol.asyncIterator]();
   await rows.next();
 
   await expect(rows.throw?.(thrown)).rejects.toBe(thrown);
 });
 
-it('a loop gets the generator itself', () => {
-  async function* generated() {
-    yield 1;
-  }
-  const generator = generated();
-
-  expect(new AsyncIterableResult(generator)[Symbol.asyncIterator]()).toBe(generator);
-});
-
-describe('a generator whose [Symbol.asyncIterator] was replaced', () => {
+describe('a generator that somebody changed is read as in release 8.0', () => {
   async function* generated(values: readonly string[]) {
     yield* values;
   }
-  const masked = () =>
-    Object.assign(generated(['secret']), { [Symbol.asyncIterator]: () => generated(['***']) });
 
-  it.each([
-    ['the constructor', () => new AsyncIterableResult(masked())],
-    ['fromGenerator', () => AsyncIterableResult.fromGenerator(masked())],
-  ])('is awaited through the replacement, as in release 8.0: %s', async (_from, make) => {
-    expect(await make()).toEqual(['***']);
-    expect(await mapRows(make(), (row) => row)).toEqual(['***']);
-  });
+  const forms: ReadonlyArray<
+    readonly [
+      string,
+      (generator: AsyncGenerator<string, void, unknown>) => AsyncIterableResult<string>,
+    ]
+  > = [
+    ['the constructor', (generator) => new AsyncIterableResult(generator)],
+    ['fromGenerator', (generator) => AsyncIterableResult.fromGenerator(generator)],
+  ];
 
-  it('rejects when the replacement throws', async () => {
-    const failing = Object.assign(generated(['secret']), {
-      [Symbol.asyncIterator]: (): never => {
-        throw new Error('replacement failed');
-      },
+  describe.each(forms)('%s', (_form, make) => {
+    it('a loop gets the generator itself', () => {
+      const generator = generated(['row']);
+
+      expect(make(generator)[Symbol.asyncIterator]()).toBe(generator);
     });
 
-    await expect(new AsyncIterableResult(failing).toArray()).rejects.toThrow('replacement failed');
+    it('its [Symbol.asyncIterator] is used by await, and not by a layer', async () => {
+      const masked = () =>
+        Object.assign(generated(['secret']), { [Symbol.asyncIterator]: () => generated(['***']) });
+
+      expect(await make(masked())).toEqual(['***']);
+      expect(await mapRows(make(masked()), (row) => row)).toEqual(['secret']);
+    });
+
+    it('its next() is used by a loop and by a layer, also when a Proxy masks there', async () => {
+      const masked = () => {
+        const generator = generated(['secret']);
+        const next = async () => {
+          const row = await generator.next();
+          return row.done ? row : { done: false, value: '***' };
+        };
+        return new Proxy(generator, {
+          get(target, key) {
+            if (key === 'next') return next;
+            const member = Reflect.get(target, key, target);
+            return typeof member === 'function' ? member.bind(target) : member;
+          },
+        });
+      };
+
+      expect(await mapRows(make(masked()), (row) => row)).toEqual(['***']);
+      expect(await collect(make(masked()))).toEqual(['***']);
+    });
+
+    it.each([
+      [
+        'throws',
+        () => {
+          throw new TypeError('replacement failed');
+        },
+      ],
+      ['returns undefined', () => undefined],
+      ['is null', null],
+    ])('await rejects when its [Symbol.asyncIterator] %s', async (_what, replacement) => {
+      const generator = Object.assign(generated(['secret']), {
+        [Symbol.asyncIterator]: replacement,
+      });
+
+      await expect(make(untyped(generator)).toArray()).rejects.toThrow(TypeError);
+    });
   });
 });

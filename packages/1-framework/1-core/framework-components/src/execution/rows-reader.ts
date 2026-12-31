@@ -69,14 +69,6 @@ export function iteratorConsumedError(
   );
 }
 
-/** The rows of anything that `for await` takes. It asks for the iterator on the first read. */
-export async function* eachRowOf<Row>(
-  rows: AsyncIterable<Row, void> | Iterable<Row, void>,
-): AsyncGenerator<Row, void, unknown> {
-  // Not `yield*`, which replaces an error that the caller throws in when the source has no `throw()`.
-  for await (const row of rows) yield row;
-}
-
 /** The rows of an iterator that isn't ours, such as a generator that somebody wrote, or a result of another copy of this package. They are read one by one. As in `for await`, any truthy `done` ends them, so whatever reads a result of such an iterator tests `done` in the same way. */
 export class IteratorRows<Row> extends RowsReader<Row> {
   readonly iterator: AsyncIterator<Row, void>;
@@ -119,22 +111,6 @@ export class IteratorRows<Row> extends RowsReader<Row> {
       // The caller gets the first error.
     }
     throw error;
-  }
-}
-
-/** The rows of a generator that somebody gave to a result. As in release 8.0, a loop gets the generator itself, and `await` reads it as `for await` does, through its `[Symbol.asyncIterator]`, which may have been replaced to hide or change values. */
-export class GeneratorRows<Row> extends IteratorRows<Row> {
-  readonly #generator: AsyncGenerator<Row, void, unknown>;
-
-  constructor(generator: AsyncGenerator<Row, void, unknown>) {
-    super(generator);
-    this.#generator = generator;
-  }
-
-  override async readAll<Out>(map: (row: Row) => Out, onCloseError?: OnCloseError): Promise<Out[]> {
-    // An iterator that somebody wrote may be without this method.
-    const iterator = this.#generator[Symbol.asyncIterator]?.() ?? this.#generator;
-    return new IteratorRows(iterator).readAll(map, onCloseError);
   }
 }
 
