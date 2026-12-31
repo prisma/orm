@@ -1,5 +1,5 @@
 import { ifDefined } from '@internal/utils/defined';
-import type { StructuredError } from '@internal/utils/structured-error';
+import type { NextAction, StructuredError } from '@internal/utils/structured-error';
 import { mongoTargetError } from './mongo-target-errors';
 
 const TEMPORAL_UNAVAILABLE_FIX =
@@ -58,22 +58,20 @@ export function errorTemporalNonIsoCalendar(codecId: string, calendarId: string)
   );
 }
 
-/** A date or time codec read a value from MongoDB that is not a value of its type, or that `Temporal` cannot hold. */
+/** A date or time codec read a value from MongoDB that is not a value of its type, or that `Temporal` cannot hold. `detail` says what is wrong and never the value, which can be personal data. */
 export function errorDateTimeUnreadable(options: {
   readonly codecId: string;
-  readonly value: string;
   readonly detail: string;
-  readonly cause?: unknown;
+  readonly nextActions?: readonly NextAction[];
 }): StructuredError {
-  const { codecId, value, detail } = options;
+  const { codecId, detail } = options;
   return mongoTargetError(
     'RUNTIME.DECODE_FAILED',
-    `Codec '${codecId}' cannot read ${value}: ${detail}`,
+    `Codec '${codecId}' cannot read the stored value: ${detail}`,
     {
       why: 'MongoDB checks no form for a BSON date or string beyond its BSON type, so a document written outside Prisma can hold a value that is not a value of the field’s type.',
-      fix: 'Rewrite the document in the form the field stores, or read the field with a type that holds what it stores, such as DateTime for a BSON date or String for a BSON string.',
-      meta: { codecId, value: value.slice(0, 100) },
-      ...ifDefined('cause', options.cause),
+      ...ifDefined('nextActions', options.nextActions),
+      meta: { codecId },
     },
   );
 }

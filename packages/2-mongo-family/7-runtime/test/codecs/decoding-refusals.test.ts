@@ -230,9 +230,9 @@ describe('decodeMongoRow checks a field typed by an enum', () => {
     expect(failure).toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
       details: { collection: 'users', documentId: '1', path: 'color', codec: 'test/color@1' },
-      cause: { message: 'no color: "secret"' },
     });
     expect(failure.message).not.toContain('secret');
+    expect(failure).not.toHaveProperty('cause');
     await expect(decode({ color: 'broken' }, { color })).rejects.toBeInstanceOf(InvariantError);
   });
 
@@ -300,6 +300,20 @@ describe('what a decode failure advises', () => {
     ]);
   });
 
+  it('a new document for a wrong _id, because MongoDB cannot change one', async () => {
+    const failure = await failureOf({ _id: 1 }, { _id: text });
+    expect(failure.details).toMatchObject({ path: '_id', documentId: '1' });
+    expect(labels(failure)).toEqual([
+      'Write a new document with the right _id in place of the stored one, because MongoDB cannot change an _id',
+      change,
+      leaveOut,
+    ]);
+    const author = { ...address, fields: { _id: text }, collection: 'people' } as MongoFieldShape;
+    expect(labels(await failureOf({ _id: 'a', author: { _id: 2 } }, { author }))[0]).toContain(
+      'Write a new document with the right _id',
+    );
+  });
+
   it('no repair of a document that is deleted', async () => {
     const failure = await failureOf({ _id: 1 }, { f: text }, 'delete');
     expect(labels(failure)).toEqual([change, leaveOutOfWrite]);
@@ -314,7 +328,7 @@ describe('what a decode failure advises', () => {
       collection: 'users',
       path: 'f',
       codec: 'test/picky@1',
-      wirePreview: '1',
+      wirePreview: 'number',
     });
     expect(failure.nextActions).toEqual(own);
   });

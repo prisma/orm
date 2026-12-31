@@ -43,7 +43,7 @@ describe('an Int in a Prisma 6 MongoDB schema', () => {
 
         await expect(db.Counter.where({ name: 'too large' }).first()).rejects.toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
-          message: `Failed to decode field hits of the document with _id ${insertedId.toHexString()} in collection 'Counter' with codec 'mongo/int64Number@1': mongo/int64Number@1 wire value must be a whole number from -9007199254740991 to 9007199254740991; received 9007199254740993. If other models share this collection, this may be a document of one of them, which is not damaged.`,
+          message: `Failed to decode field hits of the document with _id ${insertedId.toHexString()} in collection 'Counter' with codec 'mongo/int64Number@1': mongo/int64Number@1 wire value must be a whole number from -9007199254740991 to 9007199254740991; received a number outside the range. If other models share this collection, this may be a document of one of them, which is not damaged.`,
         });
       }),
     timeouts.spinUpMongoMemoryServer,
@@ -177,7 +177,7 @@ describe('an Int in a Prisma 6 MongoDB schema', () => {
 
         await expect(db.Counter.all().toArray()).rejects.toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
-          message: expect.stringContaining('fractional double 2.5'),
+          message: expect.stringContaining('received a number with a fraction'),
         });
 
         const fractional = await counters

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   addWriteAppliedToDecodeFailure,
   assertShapeCodecsRegistered,
-  isWriteResultFromDriver,
   rememberWriteResultFromDriver,
+  takeWriteResultFromDriver,
 } from '../src/document-reads';
 import type { MongoFieldShape } from '../src/result-shape';
 
@@ -45,7 +45,10 @@ describe('assertShapeCodecsRegistered', () => {
     expect(check(fields)).toThrow(
       expect.objectContaining({
         code: 'RUNTIME.CODEC_DESCRIPTOR_MISSING',
-        message: `No codec is registered for codecId 'test/unknown@1', which field ${path} in collection '${collection}' uses. When you create the client, pass it the extension that provides this codec.`,
+        message: `No codec is registered for codecId 'test/unknown@1', which field ${path} in collection '${collection}' uses.`,
+        nextActions: expect.arrayContaining([
+          expect.objectContaining({ label: expect.stringContaining('pass it the extension') }),
+        ]),
         details: { codecId: 'test/unknown@1', collection, path },
       }),
     );
@@ -77,11 +80,16 @@ describe('addWriteAppliedToDecodeFailure', () => {
   });
 });
 
-describe('isWriteResultFromDriver', () => {
-  it('knows the row that was recorded, and no equal one', () => {
+describe('takeWriteResultFromDriver', () => {
+  it('knows the row that was remembered once, and no equal one', () => {
     const row = { modifiedCount: 1 };
     rememberWriteResultFromDriver(row);
     rememberWriteResultFromDriver(undefined);
-    expect([row, { ...row }, undefined].map(isWriteResultFromDriver)).toEqual([true, false, false]);
+    expect([{ ...row }, undefined, row, row].map(takeWriteResultFromDriver)).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ]);
   });
 });

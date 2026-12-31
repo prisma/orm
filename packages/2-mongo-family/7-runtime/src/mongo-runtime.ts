@@ -426,6 +426,7 @@ class MongoRuntimeImpl
     let written = false;
     const returnedBy = (): ReturningCommand => {
       if (!isWrite) return 'read';
+      if (command.kind === 'insertOne' || command.kind === 'insertMany') return 'insert';
       return written && command.kind === 'findOneAndDelete' ? 'delete' : 'write';
     };
     const decode = (row: unknown, shape: MongoResultShape): Promise<unknown> => {

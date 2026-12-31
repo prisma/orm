@@ -413,7 +413,7 @@ describe.each<[string, MongoClientOptions]>([
           const refused = orm.blobs.where({ id: _id.toHexString() });
           await expect(refused.first()).rejects.toMatchObject({
             code: 'RUNTIME.DECODE_FAILED',
-            message: expect.stringContaining('Declare the field Uuid'),
+            message: expect.stringContaining('wire value is a UUID, binary data of subtype 4'),
             details: {
               path,
               collection: 'blobs',

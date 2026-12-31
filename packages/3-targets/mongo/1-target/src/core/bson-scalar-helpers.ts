@@ -221,19 +221,26 @@ export function vectorDecode(codecId: string, wire: unknown): readonly number[] 
   );
 }
 
+/** Why a stored value is not a whole number that the type holds: its fraction or its size when it is a number, and otherwise its type. */
+function describeNotWhole(wire: unknown): string {
+  const stored = unwrapNumber(wire);
+  if (typeof stored === 'number' && Number.isFinite(stored) && !Number.isInteger(stored)) {
+    return 'a number with a fraction';
+  }
+  return typeof stored === 'number' || typeof stored === 'bigint'
+    ? 'a number outside the range'
+    : describeWire(wire);
+}
+
 export function int32Decode(codecId: string, wire: unknown): number {
   const stored = unwrapNumber(wire);
   const number = typeof stored === 'bigint' ? Number(stored) : stored;
   if (typeof number === 'number' && isIntegerIn(number, INT32_RANGE)) return number;
-  const fault =
-    Number.isFinite(number) && !Number.isInteger(number)
-      ? 'a number with a fraction'
-      : 'a number outside the range';
   return refuseWire(
     codecId,
     `a whole number from ${INT32_RANGE.min} to ${INT32_RANGE.max}`,
     wire,
-    typeof number === 'number' ? fault : describeWire(wire),
+    describeNotWhole(wire),
   );
 }
 
@@ -411,14 +418,23 @@ export function int64Encode(codecId: string, value: bigint): Long {
   return Long.fromBigInt(requireInt64(codecId, value));
 }
 
+const REWRITE_AS_LONG: NextAction = {
+  kind: 'user-choice',
+  label:
+    'Rewrite each such stored value as a long, rounded or cut off: { $toLong: { $round: [<value>, 0] } }, or $trunc in place of $round',
+  reason:
+    'The upgrade guide step prisma6-int-written-as-long has the queries for a plain field, a list and a list of composite values.',
+};
+
 /**
  * A stored double with a fraction, which a 64-bit integer codec cannot read. Such values were written through a Prisma 6 `Int` while its contract used the 32-bit codec, which took any number.
  */
 function refuseFractionalDouble(codecId: string, wire: number): never {
   return decodeFailed(
     codecId,
-    `wire value is the fractional double ${wire}, and a 64-bit integer holds whole numbers only. Rewrite each such stored value as a long, rounded or cut off ({ $toLong: { $round: [<value>, 0] } }, or $trunc in place of $round), mapping over the list when the value sits in one. The upgrade guide step prisma6-int-written-as-long has the queries for a plain field, a list and a list of composite values.`,
+    'wire value must be a whole number; received a number with a fraction',
     wire,
+    [REWRITE_AS_LONG],
   );
 }
 
@@ -429,7 +445,7 @@ export function int64Decode(codecId: string, stored: unknown): bigint {
   if (typeof wire === 'number' && Number.isFinite(wire) && !Number.isInteger(wire)) {
     return refuseFractionalDouble(codecId, wire);
   }
-  return decodeFailed(codecId, 'wire value must be a Long or a safe integer', wire);
+  return refuseWire(codecId, 'a Long or a safe integer', stored, describeNotWhole(stored));
 }
 
 /**
@@ -461,11 +477,7 @@ export function int64NumberEncode(codecId: string, value: number): Long {
 
 function safeIntegerOf(codecId: string, value: bigint): number {
   if (value < SAFE_INTEGER_BIGINT_RANGE.min || value > SAFE_INTEGER_BIGINT_RANGE.max) {
-    decodeFailed(
-      codecId,
-      `wire value must be a whole number ${SAFE_INTEGERS}; received ${value}`,
-      value,
-    );
+    refuseWire(codecId, `a whole number ${SAFE_INTEGERS}`, value, 'a number outside the range');
   }
   return Number(value);
 }
@@ -477,11 +489,7 @@ export function int64NumberDecode(codecId: string, stored: unknown): number {
   if (typeof wire === 'number' && Number.isFinite(wire) && !Number.isInteger(wire)) {
     return refuseFractionalDouble(codecId, wire);
   }
-  return decodeFailed(
-    codecId,
-    `wire value must be a whole number ${SAFE_INTEGERS}; received ${describeReceived(wire)}`,
-    wire,
-  );
+  return refuseWire(codecId, `a whole number ${SAFE_INTEGERS}`, stored, describeNotWhole(stored));
 }
 
 export function int64NumberToJson(codecId: string, value: number): string {
@@ -524,14 +532,14 @@ export function decimal128Encode(codecId: string, value: string): Decimal128 {
 
 export function decimal128Wire(codecId: string, wire: unknown): Decimal128 {
   if (!isDecimal128(wire)) {
-    return decodeFailed(codecId, 'wire value must be a Decimal128', wire);
+    return refuseWire(codecId, 'a Decimal128', wire);
   }
   return wire;
 }
 
 export function decimal128Decode(codecId: string, wire: Decimal128): string {
   if (!isDecimal128(wire)) {
-    return decodeFailed(codecId, 'wire value must be a Decimal128', wire);
+    return refuseWire(codecId, 'a Decimal128', wire);
   }
   const text = decimalTextWithoutExponent(wire.toString());
   if (text === undefined) return decodeFailed(codecId, 'wire value is not decimal text', wire);
@@ -574,12 +582,8 @@ export function binaryEncode(codecId: string, value: Uint8Array): Binary {
   return new Binary(value);
 }
 
-const LEAVE_OUT_ON_PRISMA_6 =
-  'In a Prisma 6 schema, leave the field out with select instead, and load related documents with a query of their own, until the project moves to a Prisma 8 schema; Unsupported("...") is read as Bson there, but hides the field from the Prisma 6 client.';
-
 const UUID_GUIDE_URL =
   'https://github.com/prisma/orm/blob/main/docs/reference/scalar-types.md#uuids-and-binary-subtypes';
-const UUID_GUIDE = `How to: ${UUID_GUIDE_URL}`;
 
 const OPEN_UUID_GUIDE: NextAction = {
   kind: 'open-url',
@@ -604,7 +608,7 @@ function refuseBinarySubtype(codecId: string, wire: Binary): never {
   if (isUuidBinary(wire)) {
     return binaryDecodeFailed(
       codecId,
-      `wire value is a UUID, binary data of subtype 4, and a Uint8Array would lose the subtype. Declare the field Uuid, after rewriting any plain bytes the field also holds. If you cannot rewrite those, declare it Bson, which reads both; an _id cannot be Bson. ${LEAVE_OUT_ON_PRISMA_6} ${UUID_GUIDE}`,
+      'wire value is a UUID, binary data of subtype 4, and a Uint8Array would lose the subtype',
       subtype,
       [
         {
@@ -620,7 +624,7 @@ function refuseBinarySubtype(codecId: string, wire: Binary): never {
   }
   return binaryDecodeFailed(
     codecId,
-    `wire value is binary data of subtype ${subtype}, and a Uint8Array would lose the subtype. Declare the field Bson, which keeps it. An _id cannot be Bson: read such an _id with db.raw. ${LEAVE_OUT_ON_PRISMA_6}`,
+    `wire value is binary data of subtype ${subtype}, and a Uint8Array would lose the subtype`,
     subtype,
     [
       {
@@ -637,11 +641,7 @@ function refuseBinarySubtype(codecId: string, wire: Binary): never {
  */
 export function binaryDecode(codecId: string, wire: Binary): Uint8Array {
   if (!isStoredBinary(wire)) {
-    return decodeFailed(
-      codecId,
-      `wire value must be a Binary; received ${describeReceived(wire)}`,
-      wire,
-    );
+    return refuseWire(codecId, 'a Binary', wire);
   }
   if (wire.sub_type !== Binary.SUBTYPE_DEFAULT) return refuseBinarySubtype(codecId, wire);
   return new Uint8Array(wire.value());
@@ -689,7 +689,7 @@ export function uuidDecode(codecId: string, wire: Binary): string {
   if (!isStoredBinary(wire)) {
     return decodeFailed(
       codecId,
-      `wire value must be a UUID, binary data of subtype 4; received ${describeReceived(wire)}`,
+      `wire value must be a UUID, binary data of subtype 4; received ${describeWire(wire)}`,
       wire,
       typeof wire === 'string'
         ? [
@@ -743,13 +743,13 @@ function notAUuidActions(wire: Binary): readonly NextAction[] | undefined {
 function notAUuid(wire: Binary): string {
   switch (wire.sub_type) {
     case Binary.SUBTYPE_DEFAULT:
-      return `was written as plain binary data, subtype 0, and a UUID is subtype 4. If the bytes are a UUID, rewrite the stored value as one, or declare the field Bson, which reads both; an _id cannot be Bson. If they are not, declare the field Bytes. ${UUID_GUIDE}`;
+      return 'was written as plain binary data, subtype 0, and a UUID is subtype 4';
     case Binary.SUBTYPE_UUID_OLD:
-      return `is a UUID in the old form, subtype 3. Drivers wrote its bytes in different orders, so which UUID it is cannot be known. Rewrite the stored value as subtype 4, reading the bytes in the order of the driver that wrote them. ${UUID_GUIDE}`;
+      return 'is a UUID in the old form, subtype 3. Drivers wrote its bytes in different orders, so which UUID it is cannot be known';
     case Binary.SUBTYPE_UUID:
-      return `is binary data of subtype 4 with ${counted(wire.length(), 'byte')}, and a UUID has 16.`;
+      return `is binary data of subtype 4 with ${counted(wire.length(), 'byte')}, and a UUID has 16`;
     default:
-      return `is binary data of subtype ${wire.sub_type}, and a UUID is subtype 4. Declare the field Bson, which keeps the subtype. An _id cannot be Bson: read such an _id with db.raw.`;
+      return `is binary data of subtype ${wire.sub_type}, and a UUID is subtype 4`;
   }
 }
 

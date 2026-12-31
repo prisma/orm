@@ -204,13 +204,17 @@ describe('mongoJsonCodec decode', () => {
     ['NaN', Number.NaN],
     ['Infinity', Number.POSITIVE_INFINITY],
     ['-Infinity', new Double(Number.NEGATIVE_INFINITY)],
-  ])('names a stored %s rather than calling every double non-JSON', async (received, value) => {
-    await expect(mongoJsonCodec.fromWire(wire({ n: [value] }), {})).rejects.toMatchObject({
-      code: 'RUNTIME.DECODE_FAILED',
-      message: `mongo/json@1 wire value contains ${received} at n.0; a JSON number cannot be NaN or Infinity`,
-      meta: { received, valuePath: 'n.0' },
-    });
-  });
+  ])(
+    'says that a stored %s is not finite rather than calling every double non-JSON',
+    async (_name, value) => {
+      await expect(mongoJsonCodec.fromWire(wire({ n: [value] }), {})).rejects.toMatchObject({
+        code: 'RUNTIME.DECODE_FAILED',
+        message:
+          'mongo/json@1 wire value contains a BSON double that is not finite at n.0; a JSON number cannot be NaN or Infinity',
+        meta: { received: 'double', valuePath: 'n.0' },
+      });
+    },
+  );
 
   it('refuses an object the driver does not produce instead of dropping its contents', async () => {
     await expect(mongoJsonCodec.fromWire(wire({ m: new Map([['k', 1]]) }), {})).rejects.toThrow(

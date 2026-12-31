@@ -149,6 +149,11 @@ describe('MongoRuntime', () => {
       },
     );
 
+    it('says nothing about other models after an insert, which has just written the document', async () => {
+      expect((await failureOf('insertMany')).message).not.toContain('If other models share');
+      expect((await failureOf('findOneAndUpdate')).message).toContain('If other models share');
+    });
+
     it('advises a repair after findOneAndUpdate, and none after findOneAndDelete', async () => {
       const repair = expect.objectContaining({ label: 'Repair the field in the stored document' });
       expect((await failureOf('findOneAndUpdate')).nextActions).toContainEqual(repair);

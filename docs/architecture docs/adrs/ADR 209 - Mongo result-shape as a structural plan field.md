@@ -113,10 +113,10 @@ Walking through the example one variant at a time:
 
 The runtime checks what the shape describes, and refuses a row that doesn't fit ([ADR 356](ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20of%20the%20field's%20type,%20or%20fails.md)). It never reads the contract, so the lane puts what the check needs into the shape:
 
-- `nullable: false` means that a missing value or `null` is refused.
+- `nullable: false` means that a missing value or `null` is refused, except where `whenMissing` says otherwise, and except a `null` in a list whose elements have a type that holds `null`, as `Json` and `Bson` do.
 - `members` on a leaf are the values of the enum that types the field, as `contract.json` holds them.
 - `whenMissing` on an array says what a required list reads as when the document has none.
-- `row` marks a stored document of the plan's own collection inside the result of a command, and `collection` one that was joined from that collection. A failure in either names that document, with the path from it.
+- `row` marks a stored document of the plan's own collection inside the result of a command, and `collection` marks a document that an include joined, and names the collection that stores it, which can be another one. A failure in either names that document, with the path from it.
 
 A row field that the shape *doesn't mention at all* passes through unchanged. The decode walk is structurally additive: it transforms positions the shape describes and leaves the rest alone. Drop semantics belongs to projection (`select(...)`, `$project`), not to decode.
 
@@ -155,7 +155,7 @@ When a leaf decode throws, the runtime wraps the original error in a `RUNTIME.DE
     collection: 'users',
     path: 'address.city',          // dot-joined; arrays use numeric indices, e.g. tags.0
     codec: 'mongo/string@1',
-    wirePreview: 'San Francisco',  // bounded preview of the offending wire value
+    wirePreview: 'string of 13 characters',  // type and size of the stored value, never the value
   },
   cause: <original Error>,
 }

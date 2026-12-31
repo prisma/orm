@@ -21,7 +21,7 @@ changes:
 
 ## `mongo-reads-refuse`
 
-**A codec made with `mongoCodec`.** The runtime returns what `fromWire` returns, so check the type of the stored value, and throw if it is another one. The runtime turns the error into a `RUNTIME.DECODE_FAILED` that names the field, and the document if the read fetched its `_id`. Keep the value out of your message, because it can end up in a log.
+**A codec made with `mongoCodec`.** The runtime returns what `fromWire` returns, so check the type of the stored value, and throw if it is another one. The runtime turns the error into a `RUNTIME.DECODE_FAILED` that names the field, and the document if the read fetched its `_id`. Keep the value out of your message, your `meta` and your `cause`, because they can end up in a log. For the same reason `details.wirePreview` holds the type and size of the stored value now, as in `string of 9 characters`, and no longer the value.
 
 ```ts
 // Before
@@ -33,7 +33,7 @@ fromWire: (wire: unknown) => {
 },
 ```
 
-- An application can configure its MongoDB client to return numbers as `Int32`, `Double`, `Long` or `bigint`. Accept these if the codec reads a number.
+- An application can configure its MongoDB client to return numbers as `Int32`, `Double`, `Long` or `bigint`. If the codec reads a number, accept each of these whose value its type holds exactly, and refuse the others: `Number(9007199254740993n)` is rounded.
 - If `fromWire` throws a structured `RUNTIME.DECODE_FAILED` of its own, its `nextActions` replace the general ones, and its `meta` is kept in `details`. The keys `collection`, `path`, `documentId`, `codec`, `wirePreview` and `write` are the runtime's, and win.
 - `fromWire` isn't called for `null` or a missing value, with one exception: a `null` in a list whose elements are required reaches it if the BSON types of the codec's data type include `null` or are unrestricted.
 

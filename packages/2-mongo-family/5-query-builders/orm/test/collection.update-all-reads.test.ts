@@ -30,8 +30,14 @@ function updateAll(responses: readonly Response[], has: (codecId: string) => boo
     { context: { ...context, codecs: { ...context.codecs, has } }, runtime: executor },
     'User',
   );
-  const rows = users.where({ id: 'u1' }).updateAll({ displayName: 'Eve' }).toArray();
-  return { rows, sent };
+  const result = users.where({ id: 'u1' }).updateAll({ displayName: 'Eve' });
+  return {
+    result,
+    get rows() {
+      return result.toArray();
+    },
+    sent,
+  };
 }
 
 describe('updateAll()', () => {
@@ -47,6 +53,17 @@ describe('updateAll()', () => {
       message: 'Cannot read it. The write took effect, so do not repeat it.',
       details: { path: 'email', write: 'applied' },
     });
+  });
+
+  it('leaves alone an error that the caller throws into the rows', async () => {
+    const updated = { matchedCount: 1, modifiedCount: 1 };
+    rememberWriteResultFromDriver(updated);
+    const document = { _id: 'u1', display_name: 'Eve' };
+    const { result } = updateAll([[{ _id: 'u1' }], [updated], [document, document]], () => true);
+    const rows = result[Symbol.asyncIterator]();
+    await rows.next();
+    const thrown = decodeFailed();
+    expect(await rows.throw?.(thrown).catch((error: unknown) => error)).toBe(thrown);
   });
 
   it('says nothing about a write that was not sent', async () => {

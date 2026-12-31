@@ -8,22 +8,24 @@ import type {
   MongoFieldShape,
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
+import { bsonClassTag } from '@internal/mongo-value';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError, type NextAction } from '@internal/utils/structured-error';
+import { counted } from '@internal/utils/text';
 
-const WIRE_PREVIEW_LIMIT = 100;
+const DOCUMENT_ID_LIMIT = 100;
 
 function truncate(text: string): string {
-  return text.length > WIRE_PREVIEW_LIMIT ? `${text.substring(0, WIRE_PREVIEW_LIMIT)}...` : text;
+  return text.length > DOCUMENT_ID_LIMIT ? `${text.substring(0, DOCUMENT_ID_LIMIT)}...` : text;
 }
 
 /**
- * JSON text of the wire value, using each BSON class's own JSON form (an `ObjectId` as its hex string, a `Date` as ISO text), or `String(value)` when it has none.
+ * JSON text of an `_id`, using each BSON class's own JSON form (an `ObjectId` as its hex string, a `Date` as ISO text), or `String(value)` when it has none.
  */
-function previewWireValue(wireValue: unknown): string {
+function textOfDocumentId(wireValue: unknown): string {
   if (typeof wireValue === 'string') return truncate(wireValue);
   try {
     const json = JSON.stringify(wireValue, (_key, value: unknown) =>
@@ -39,15 +41,26 @@ function hasHexString(value: object): value is { toHexString(): string } {
   return 'toHexString' in value && typeof value.toHexString === 'function';
 }
 
+/** The type and size of a stored value that a codec refused, and never the value, which can be personal data. */
+function describeWireValue(wire: unknown): string {
+  if (typeof wire === 'string') return `string of ${counted(wire.length, 'character')}`;
+  if (typeof wire !== 'object') return typeof wire;
+  if (wire === null) return 'null';
+  if (Array.isArray(wire)) return `array of ${counted(wire.length, 'element')}`;
+  if (wire instanceof Uint8Array) return `binary data of ${counted(wire.length, 'byte')}`;
+  if (isDocument(wire)) return `document with ${counted(Object.keys(wire).length, 'key')}`;
+  return bsonClassTag(wire) ?? wire.constructor.name;
+}
+
 function describeDocumentId(id: unknown): string | undefined {
   if (id === undefined) return undefined;
   if (typeof id === 'string') return JSON.stringify(id);
   if (typeof id === 'object' && id !== null && hasHexString(id)) return id.toHexString();
-  return previewWireValue(id);
+  return textOfDocumentId(id);
 }
 
 /** What the command that returned a document did with it. */
-export type ReturningCommand = 'read' | 'write' | 'delete';
+export type ReturningCommand = 'read' | 'insert' | 'write' | 'delete';
 
 /** What a decode failure says about the stored document that holds the field: its collection and `_id`, and what decides which repair to suggest. */
 interface DocumentLocation {
@@ -62,6 +75,11 @@ interface DocumentLocation {
 const REPAIR_FIELD: NextAction = {
   kind: 'user-choice',
   label: 'Repair the field in the stored document',
+};
+const REPLACE_DOCUMENT: NextAction = {
+  kind: 'user-choice',
+  label:
+    'Write a new document with the right _id in place of the stored one, because MongoDB cannot change an _id',
 };
 const CHANGE_TYPE: NextAction = {
   kind: 'edit-file',
@@ -87,13 +105,19 @@ const LEAVE_OUT_INCLUDE: NextAction = {
   label: 'Leave the include out of the read',
 };
 
-function nextActionsFor({ included, returnedBy }: DocumentLocation): readonly NextAction[] {
-  if (included) return [REPAIR_INCLUDED, LEAVE_OUT_INCLUDE];
+function nextActionsFor(
+  { included, returnedBy }: DocumentLocation,
+  path: string,
+): readonly NextAction[] {
+  const isDocumentId = path === '_id';
+  const repair = isDocumentId ? REPLACE_DOCUMENT : REPAIR_FIELD;
+  if (included) return [isDocumentId ? REPLACE_DOCUMENT : REPAIR_INCLUDED, LEAVE_OUT_INCLUDE];
   switch (returnedBy) {
     case 'read':
-      return [REPAIR_FIELD, CHANGE_TYPE, LEAVE_OUT_FIELD];
+      return [repair, CHANGE_TYPE, LEAVE_OUT_FIELD];
+    case 'insert':
     case 'write':
-      return [REPAIR_FIELD, CHANGE_TYPE, LEAVE_OUT_OF_WRITE];
+      return [repair, CHANGE_TYPE, LEAVE_OUT_OF_WRITE];
     case 'delete':
       return [CHANGE_TYPE, LEAVE_OUT_OF_WRITE];
   }
@@ -105,13 +129,14 @@ function decodeFailure(
   path: string,
   problem: string,
   codecDetails: Readonly<Record<string, unknown>> = {},
-  nextActions: readonly NextAction[] = nextActionsFor(location),
+  nextActions: readonly NextAction[] = nextActionsFor(location, path),
 ): Error {
   const { collection, documentId, returnedBy } = location;
   const ofDocument = documentId === undefined ? '' : ` of the document with _id ${documentId}`;
   const sentence = /[.!?]$/.test(problem) ? problem : `${problem}.`;
+  // A document that is gone needs no repair, and one that was just written is of this model.
   const otherModel =
-    returnedBy === 'delete'
+    returnedBy === 'delete' || returnedBy === 'insert'
       ? ''
       : ' If other models share this collection, this may be a document of one of them, which is not damaged.';
   return Object.assign(
@@ -144,7 +169,7 @@ function codecFailure(
     location,
     path,
     ` with codec '${codec}': ${message}`,
-    { ...codecDetails, codec, wirePreview: previewWireValue(wireValue) },
+    { ...codecDetails, codec, wirePreview: describeWireValue(wireValue) },
     structured?.nextActions,
   );
   failure.cause = error;
@@ -235,23 +260,19 @@ export async function decodeMongoRow(
     path: string,
     location: DocumentLocation,
   ): void {
-    let refusal: unknown;
     try {
       if (isMember(value, members, codec)) return;
     } catch (error) {
       if (isInvariantError(error)) throw error;
-      // The data type holds every member, so a value that it refuses is none.
-      refusal = error;
+      // The data type holds every member, so a value that it refuses is none. Its error is left out, because it can hold the value.
     }
     const list = members.map((member) => JSON.stringify(member)).join(', ');
-    const failure = decodeFailure(
+    throw decodeFailure(
       location,
       path,
       `: the stored value is not a member of the enum that types the field, whose members are ${list}`,
       { codec: codec.id },
     );
-    if (refusal !== undefined) failure.cause = refusal;
-    throw failure;
   }
 
   async function decodeLeaf(

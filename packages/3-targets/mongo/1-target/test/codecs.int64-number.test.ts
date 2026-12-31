@@ -69,7 +69,7 @@ describe('mongo/int64Number@1', () => {
       await expect(codec().fromWire(wire, {})).rejects.toThrow(decodeFailed);
     }
     await expect(codec().fromWire(Long.fromBigInt(2n ** 53n), {})).rejects.toThrow(
-      'mongo/int64Number@1 wire value must be a whole number from -9007199254740991 to 9007199254740991; received 9007199254740992',
+      'mongo/int64Number@1 wire value must be a whole number from -9007199254740991 to 9007199254740991; received a number outside the range',
     );
   });
 
@@ -78,7 +78,7 @@ describe('mongo/int64Number@1', () => {
       await expect(codec().fromWire(wire, {})).rejects.toThrow(decodeFailed);
     }
     await expect(codec().fromWire(2 ** 60, {})).rejects.toThrow(
-      'mongo/int64Number@1 wire value must be a whole number from -9007199254740991 to 9007199254740991; received 1152921504606847000',
+      'mongo/int64Number@1 wire value must be a whole number from -9007199254740991 to 9007199254740991; received a number outside the range',
     );
   });
 
@@ -88,14 +88,16 @@ describe('mongo/int64Number@1', () => {
   });
 
   it('says a stored fractional double is no whole number, and points at the repair', async () => {
-    await expect(codec().fromWire(2.5, {})).rejects.toThrow(
-      'mongo/int64Number@1 wire value is the fractional double 2.5, and a 64-bit integer holds whole numbers only. Rewrite each such stored value as a long, rounded or cut off ({ $toLong: { $round: [<value>, 0] } }, or $trunc in place of $round), mapping over the list when the value sits in one. The upgrade guide step prisma6-int-written-as-long has the queries for a plain field, a list and a list of composite values.',
-    );
+    await expect(codec().fromWire(2.5, {})).rejects.toMatchObject({
+      message:
+        'mongo/int64Number@1 wire value must be a whole number; received a number with a fraction',
+      nextActions: [{ label: expect.stringContaining('$toLong: { $round: [<value>, 0] }') }],
+    });
   });
 
   it('refuses a wire value of another BSON type', async () => {
     await expect(codec().fromWire(wrongType<number>('7'), {})).rejects.toThrow(
-      'mongo/int64Number@1 wire value must be a whole number from -9007199254740991 to 9007199254740991; received string "7"',
+      'mongo/int64Number@1 wire value must be a whole number from -9007199254740991 to 9007199254740991; received a string',
     );
   });
 

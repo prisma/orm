@@ -1,6 +1,8 @@
+import type { MongoFieldShape } from '@internal/mongo-query-ast/execution';
 import {
   MongoAddFieldsStage,
   MongoAggFieldRef,
+  MongoAggLiteral,
   MongoAggOperator,
   MongoGroupStage,
   MongoProjectStage,
@@ -125,29 +127,65 @@ describe('computePipelineResultShape', () => {
     });
   });
 
-  it('claims nothing about the field that the first segment of a dotted key names', () => {
-    const shape = {
-      kind: 'document',
-      fields: {
-        address: {
-          kind: 'document',
-          nullable: false,
-          fields: { label: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } },
-        },
-        status: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
-      },
-    } as const;
-    const label = MongoAggFieldRef.of('status');
+  describe('a dotted key', () => {
+    const text = { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } as const;
+    const place = (nullable: boolean) =>
+      ({ kind: 'document', nullable, fields: { city: text, label: text } }) as const;
+    const list = (more: object) =>
+      ({ kind: 'array', nullable: false, element: place(false), ...more }) as MongoFieldShape;
+    const unknown = { kind: 'unknown' } as const;
+    const written = { city: text, label: unknown };
+    const after = (field: MongoFieldShape, key = 'at.label') => {
+      const shape = computePipelineResultShape(
+        [new MongoAddFieldsStage({ [key]: MongoAggLiteral.of('x') })],
+        { kind: 'document', fields: { at: field } },
+      );
+      return shape.kind === 'document' ? shape.fields['at'] : shape;
+    };
 
-    expect([
-      computePipelineResultShape([new MongoAddFieldsStage({ 'address.label': label })], shape),
-      computePipelineResultShape([new MongoProjectStage({ 'address.label': label })], shape),
-      computePipelineResultShape([new MongoProjectStage({ 'address.label': 1 })], shape),
-    ]).toEqual([
-      { kind: 'document', fields: { address: { kind: 'unknown' }, status: shape.fields.status } },
-      { kind: 'document', fields: { address: { kind: 'unknown' } } },
-      { kind: 'document', fields: { address: { kind: 'unknown' } } },
-    ]);
+    it('of $addFields keeps the shape of what is stored beside it', () => {
+      expect(after(place(false))).toEqual({ ...place(false), fields: written });
+      expect(after(list({}))).toEqual(list({ element: { ...place(false), fields: written } }));
+      expect(after(text)).toEqual(text);
+    });
+
+    it('of $addFields lets values be missing in a document that the stage can have created', () => {
+      const optional = { ...text, nullable: true };
+      expect(after(place(true))).toEqual({
+        ...place(true),
+        fields: { city: optional, label: unknown },
+      });
+      const filled = list({ whenMissing: { kind: 'empty-list' } });
+      const outer = { kind: 'document', nullable: true, fields: { in: place(false), filled } };
+      expect(after(outer as MongoFieldShape, 'at.in.label')).toEqual({
+        ...outer,
+        fields: {
+          in: { ...place(true), fields: { city: optional, label: unknown } },
+          filled,
+        },
+      });
+    });
+
+    it('of $addFields leaves no shape for a list that may be missing', () => {
+      expect([
+        after(list({ nullable: true })),
+        after(list({ whenMissing: { kind: 'empty-list' } })),
+      ]).toEqual([unknown, unknown]);
+    });
+
+    it('of $project claims nothing about the field that its first segment names', () => {
+      const shape = { kind: 'document', fields: { at: place(false), name: text } } as const;
+      expect([
+        computePipelineResultShape(
+          [new MongoProjectStage({ 'at.label': MongoAggFieldRef.of('name') })],
+          shape,
+        ),
+        computePipelineResultShape([new MongoProjectStage({ 'at.label': 1 })], shape),
+      ]).toEqual([
+        { kind: 'document', fields: { at: unknown } },
+        { kind: 'document', fields: { at: unknown } },
+      ]);
+    });
   });
 
   it('unhandled stage kind collapses the whole shape to unknown', () => {

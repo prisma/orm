@@ -15,7 +15,7 @@ x-concerns:
 **Status:** Accepted
 **Date:** 2026-12-31
 **Domain:** MongoDB runtime, ORM and query builder
-**Related:** [ADR 209 — Mongo result-shape as a structural plan field](ADR%20209%20-%20Mongo%20result-shape%20as%20a%20structural%20plan%20field.md), [ADR 157 — Execution enums](ADR%20157%20-%20Execution%20enums.md)
+**Related:** [ADR 209 — Mongo result-shape as a structural plan field](ADR%20209%20-%20Mongo%20result-shape%20as%20a%20structural%20plan%20field.md), [ADR 157 — Execution enums](ADR%20157%20-%20Execution%20enums.md), [ADR 258 — List cardinality has independent container and element nullability](<./ADR 258 - List cardinality has independent container and element nullability.md>) (this ADR changes what it says about a `null` in a list that is read)
 
 ## At a glance
 
@@ -59,13 +59,14 @@ It holds for every read that knows its fields: the ORM's reads and includes, pre
 | --- | --- |
 | No value, or `null`, for an optional field | gives `null` |
 | No value, or `null`, for a required field | fails; a required list can be filled, [see below](#a-list-that-prisma-6-left-out) |
-| `null` in a list whose elements are required | fails, unless the element's type holds `null`, as `Json` and `Bson` do |
+| `null` in a list whose elements are required | fails, unless the element's type holds `null`, as `Json` and `Bson` do. ADR 258 left this to the database, which on MongoDB checks it only where there is a validator |
 | One value where a list belongs, or a list or a single value where an embedded document belongs | fails |
 | An `int`, a `long` or a `double` for a field of another of these types | gives the number, if the field's type holds it exactly |
 | A `decimal` for another number type, or another number type for a `Decimal` | fails |
 | Any other value that the field's codec doesn't hold | fails |
 | A value that isn't a member of the field's enum | fails |
 
+- **The codec decides about a value,** in its `fromWire`. The codecs of Prisma refuse what their type doesn't hold. An extension's codec that doesn't refuse returns the wrong value.
 - **Numbers.** MongoDB compares numbers by value, so a filter for the value that was read finds the document. An `Int` refuses a fraction and a number outside its range, because nothing is rounded. MongoDB compares a `decimal` by value, too, but accepting it can be added later, and refusing it later can't.
 - **`null` in a required `Json` or `Bson` field** fails although the type holds `null`, because a write refuses it there. In a list, a write accepts it.
 - **Enums.** On SQL the database checks the members, so queries don't. On MongoDB nothing does where there is no validator. The discriminator of a model with variants isn't checked: its value says which kind of document this is.
@@ -86,12 +87,12 @@ The list is filled in the row only. Nothing is written, and `where({ tags: [] })
 ## The failure
 
 - **It names the document that holds the wrong value.** For a document that `include` loaded, `collection`, `documentId` and `path` are its own, so the three lead straight to the document to repair, and the path is `name` and not `author.name`. If that document has no `_id`, there is no `documentId`. For a pipeline, `path` and `documentId` belong to the document that the pipeline returned.
-- **The message doesn't contain the stored value.** It can be personal data, and messages end up in logs. It names the BSON type as far as it is known: the driver hands over an `int`, a `long` and a `double` as the same JavaScript number, so the message says "a number". The members of an enum come from the contract, so it lists them. Codecs that refused values before this decision, such as those of `BigInt` and `Date`, still print them.[^POS-53984]
-- **What to do stands in `nextActions`:** repair the value, change the field's type, or leave the field out. A codec that knows better brings its own, which replace these. `select` can't leave out a field of an included document, so there the advice is to repair that document, or to leave out the include. After a delete there is nothing to repair. After a write, the way to leave the field out is the ORM client's `select`, because the pipeline builder's `findOneAndUpdate` and `findOneAndDelete` can't leave out a field.
-- **It says that a document of another model isn't damaged.** Models can share a collection without a discriminator, and each is then read from every document in it. Somebody could otherwise "repair" a correct document.
+- **The error doesn't contain the stored value:** not in its message, nor in `details` or in the `cause` of a codec of Prisma. It can be personal data, and errors end up in logs. `details.wirePreview` describes the value that a codec refused by its type and size, as in `string of 9 characters`. The message names the BSON type as far as it is known: the driver hands over an `int`, a `long` and a `double` as the same JavaScript number, so the message says "a number". The members of an enum come from the contract, so it lists them. **`documentId` is the exception,** also when the `_id` itself is the wrong value, because without it nobody finds the document. An extension's codec writes its own message.[^POS-53984]
+- **What to do stands in `nextActions`:** repair the value, change the field's type, or leave the field out. A codec that knows better brings its own, which replace these. MongoDB can't change an `_id`, so for a wrong one the advice is to write a new document in place of the stored one. `select` can't leave out a field of an included document, so there the advice is to repair that document, or to leave out the include. After a delete there is nothing to repair. After a write, the way to leave the field out is the ORM client's `select`, because the pipeline builder's `findOneAndUpdate` and `findOneAndDelete` can't leave out a field.
+- **It says that a document of another model isn't damaged.** Models can share a collection without a discriminator, and each is then read from every document in it. Somebody could otherwise "repair" a correct document. After an insert or a delete it doesn't say so: the inserted document is of this model, and the deleted one is gone.
 - **After a write, `details.write` is `'applied'`.** `updateFirst` with an `inc` can fail on a field that it didn't touch, and a retry would count twice. The runtime adds it only if it sent the command to the driver, and not if a middleware answered. `updateAll` reads its documents with a second command, and adds it there under the same condition. Other values can follow, for example for transactions.[^POS-22025]
 
-[^POS-53984]: **POS-53984.** The message of a failure to decode a stored value must not contain the value. *Applies to:* MongoDB, for the checks that ADR 356 added. The codecs that refused values before it still print them.
+[^POS-53984]: **POS-53984.** An error about a stored value that a MongoDB read cannot decode must not contain the value, in its message, its details or the cause of a codec of Prisma. *Applies to:* MongoDB, every codec of Prisma, for `RUNTIME.DECODE_FAILED` of a read. Not `documentId`, which names the document also when its `_id` is the wrong value. Not an error about a value that the application passes in.
 [^POS-22025]: **POS-22025.** If a document that a stored write returns can't be decoded, the error must have `details.write: 'applied'`. *Applies to:* MongoDB, for `RUNTIME.DECODE_FAILED` after a command that was sent to the driver. Not if a middleware answered in its place.
 
 ## Gaps that remain
@@ -105,7 +106,9 @@ For these, a read can still return a value that contradicts its type:
 - **The parameters of a type.** A `Vector(4)` that holds three numbers is returned, because the client has one codec for each type, without its parameters ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version,%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)).
 - **A composite type inside itself,** below the first level.
 - **Embedded models.**
-- **A pipeline after a stage where the builder loses the shape,** such as `group` or `lookup`, and a field that it computes. A dotted key in `addFields` or `project`, such as `'address.label'`, loses the shape of `address` only.
+- **A pipeline after a stage where the builder loses the shape,** such as `group` or `lookup`, and a field that it computes.
+- **A list that may be missing, after a dotted key in `addFields`** such as `'homes.label'`. This is an optional list, and with a contract read from a Prisma 6 schema every list. Where `homes` is missing, MongoDB creates one document in place of the list, and the shape can't describe "a list, or a document that the stage created". So the whole list comes back as it is stored. Any other list, and an embedded document, is decoded and checked after such a stage.
+- **A required value in an optional embedded document, after a dotted key in `addFields`** such as `'address.label'`. If it is missing, it reads as `null`, because the stage can have created the document.
 
 ## Consequences
 

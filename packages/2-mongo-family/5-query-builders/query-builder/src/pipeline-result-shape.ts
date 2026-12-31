@@ -22,15 +22,39 @@ function fieldShapeAtPath(shape: MongoResultShape, path: string): MongoFieldShap
   return shape.fields[path] ?? unknownShape;
 }
 
-/** Sets the shape of `key`. For a dotted key such as `a.b`, it makes the shape of `a` unknown instead, because MongoDB changes only a part of `a`, or creates it. */
-function setOrForgetField(
-  fields: Record<string, MongoFieldShape>,
-  key: string,
+/** `shape` for a position that the stage can have created: a value that is missing there is no fault of the stored document. */
+function allowingMissing(shape: MongoFieldShape): MongoFieldShape {
+  return shape.kind === 'unknown' || (shape.kind === 'array' && shape.whenMissing !== undefined)
+    ? shape
+    : { ...shape, nullable: true };
+}
+
+/**
+ * The shape of a field after `$addFields` wrote `written` to `path` inside it. MongoDB changes only that part of a document, or of each document in a list, and creates one document where nothing is stored. So what is stored beside the path keeps its shape. In a document that may be missing, the other fields may be missing too. A list that may be missing has no shape any more, because none describes a list or the one document in its place. ADR 356.
+ */
+function shapeAfterPartialWrite(
   shape: MongoFieldShape,
-): void {
-  const dot = key.indexOf('.');
-  if (dot === -1) fields[key] = shape;
-  else fields[key.slice(0, dot)] = unknownShape;
+  path: readonly string[],
+  written: MongoFieldShape,
+): MongoFieldShape {
+  const [key, ...rest] = path;
+  if (key === undefined) return written;
+  if (shape.kind === 'array') {
+    return shape.nullable || shape.whenMissing !== undefined
+      ? unknownShape
+      : { ...shape, element: shapeAfterPartialWrite(shape.element, path, written) };
+  }
+  if (shape.kind !== 'document') return shape;
+  const fields = shape.nullable
+    ? Object.fromEntries(
+        Object.entries(shape.fields).map(([name, field]) => [name, allowingMissing(field)]),
+      )
+    : shape.fields;
+  const field = Object.hasOwn(fields, key) ? fields[key] : undefined;
+  return {
+    ...shape,
+    fields: { ...fields, [key]: shapeAfterPartialWrite(field ?? unknownShape, rest, written) },
+  };
 }
 
 function shapeForExpr(currentShape: MongoResultShape, expr: MongoAggExpr): MongoFieldShape {
@@ -52,11 +76,14 @@ function resultShapeAfterProject(
     if (value === 0) {
       continue;
     }
-    if (value === 1) {
-      setOrForgetField(fields, key, currentShape.fields[key] ?? unknownShape);
+    const dot = key.indexOf('.');
+    if (dot !== -1) {
+      // The row type has only the dotted key, and not the document that MongoDB returns it in.
+      fields[key.slice(0, dot)] = unknownShape;
       continue;
     }
-    setOrForgetField(fields, key, shapeForExpr(currentShape, value));
+    fields[key] =
+      value === 1 ? (currentShape.fields[key] ?? unknownShape) : shapeForExpr(currentShape, value);
   }
   if (!Object.hasOwn(stage.projection, '_id') && currentShape.fields['_id']) {
     fields['_id'] = currentShape.fields['_id'];
@@ -73,7 +100,12 @@ function resultShapeAfterAddFields(
   }
   const fields: Record<string, MongoFieldShape> = { ...currentShape.fields };
   for (const [key, expr] of Object.entries(stage.fields)) {
-    setOrForgetField(fields, key, shapeForExpr(currentShape, expr));
+    const [name = key, ...path] = key.split('.');
+    fields[name] = shapeAfterPartialWrite(
+      fields[name] ?? unknownShape,
+      path,
+      shapeForExpr(currentShape, expr),
+    );
   }
   return freezeMongoResultShape({ kind: 'document' as const, fields });
 }

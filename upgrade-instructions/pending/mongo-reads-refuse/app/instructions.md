@@ -74,7 +74,7 @@ It doesn't show what a read accepts: a missing list that reads as `[]`, see [Wit
 
 Then show the user what is stored, and let them choose: write another value, or change the contract, for example to an optional field. Don't make up a value. These rules keep a repair from losing data:
 
-- **Copy the documents first,** with the filter that you will repair them by, such as `{ _id: { $in: [ObjectId('…')] } }`. Copy them in the database, because JSON and the driver can change the BSON types. The second command puts a document back as it was, and overwrites what was written to it since then. Drop the copy when the user has confirmed the repair, because it can hold personal data.
+- **Copy the documents first,** with the filter that you will repair them by, such as `{ _id: { $in: [ObjectId('…')] } }`. Copy them in the database, because JSON and the driver can change the BSON types. From the copy until the repair is done, nothing else may write to these documents, because such a write can be lost. The second command puts a document back as it was. If it has got a new `_id`, delete the new document first. Drop the copy when the user has confirmed the repair, because it can hold personal data.
 
   ```js
   db.users.aggregate([
@@ -91,7 +91,7 @@ Then show the user what is stored, and let them choose: write another value, or 
 - **Write with `updateAndCount`,** which returns no document, or with an update of the MongoDB driver. Of an embedded document, set only the path, as in `updateAndCount((u) => [u('home.city').set('Rome')])`. An object replaces the whole embedded document.
 - **If the collection has a validator, repair all fields of a document in one update,** or MongoDB refuses it with error 121, whose `errInfo` lists what doesn't fit. A key that the contract doesn't name causes this error, too. Ask the user whether to add it to the contract or to remove it.
 - **For many documents, filter on the stored type,** such as `{ age: { $type: 'string' } }`, and compare the number that the filter finds with the number that was refused.
-- **To write missing lists, filter for the list and for the document that directly holds it.** `{ tags: null }` alone also matches a list that holds a `null`, and would empty it. Without the filter for `address`, the second command would give an address to each document that has none. Each list on the way, such as `homes`, needs an array filter of its own. Write the outer lists first.
+- **To write missing lists, filter for the list and for the document that directly holds it.** `{ tags: null }` alone also matches a list that holds a `null`, and would empty it. Without the filter for `address`, the second command would give an address to each document that has none. Each list on the way, such as `homes`, needs an array filter of its own. Write the outer lists first. For a list that only one variant declares, add the discriminator to the filter.
 
   ```js
   const missing = { $eq: null, $not: { $type: 'array' } };
@@ -107,7 +107,17 @@ Then show the user what is stored, and let them choose: write another value, or 
   );
   ```
 
-- **Convert with `$convert`, and give the field itself as `onError`:** `[{ $set: { age: { $convert: { input: '$age', to: 'int', onError: '$age' } } } }]`. A value that can't be converted then stays. `to: 'int'` cuts off a fraction without an error.
+- **Before you write a conversion, show the user what it makes of each stored value.** `$convert` changes values without an error: the text `'false'` becomes `true`, a number of seconds becomes a date in 1970, and a number can lose its fraction or its last digits. The first command lists each value with its result. With the field itself as `onError`, a value that can't be converted stays.
+
+  ```js
+  const converted = { $convert: { input: '$age', to: 'int', onError: '$age' } };
+  db.users.aggregate([
+    { $match: <filter> },
+    { $group: { _id: { stored: '$age', converted }, documents: { $sum: 1 } } },
+  ])
+  db.users.updateMany(<filter>, [{ $set: { age: converted } }]);
+  ```
+
 - **MongoDB can't change an `_id`,** so a repair is a new document in place of the old one. Ask the user first, because other collections can refer to the old id. After the copy above, prepare the new document in the other database, which has no validator, and repair its other fields there. Only then delete the old one, because a unique index can refuse the two together:
 
   ```js
@@ -132,6 +142,7 @@ Then show the user what is stored, and let them choose: write another value, or 
 
 - **Code that expects `undefined` in a required field,** such as `row.tags ?? []`, is never reached now. If old documents lack the field, repair them, or make the field optional.
 - **After a write, `error.details.write` can be `'applied'`.** The write is stored, and only the document that it returns couldn't be read. Don't repeat the write.
+- **Code that reads the stored value out of an error** finds it no longer. `error.details.wirePreview` holds its type and size, as in `string of 9 characters`, and the messages of the codecs name the type. Find the document by `error.details.collection` and `documentId`. What to do stands in `error.nextActions`.
 - **A new required field** has to be written into the existing documents before you deploy the contract that has it. **A new enum member** has to be deployed everywhere before its value is written.
 - **Create a variant through `variant(...)`,** as in `db.orm.posts.variant('article').create({ … })`. A `create` on the base model doesn't ask for the fields of the variant, and a read through `variant('article')` then fails.
 

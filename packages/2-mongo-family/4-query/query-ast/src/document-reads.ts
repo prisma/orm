@@ -1,6 +1,19 @@
 import { isRuntimeError, runtimeError } from '@internal/framework-components/runtime';
+import type { NextAction } from '@internal/utils/structured-error';
 import type { MongoCodecLookup } from './execution-context';
 import type { MongoFieldShape, MongoResultShape } from './result-shape';
+
+const CODEC_MISSING_ACTIONS: readonly NextAction[] = [
+  {
+    kind: 'edit-file',
+    label: 'When you create the client, pass it the extension that provides this codec',
+  },
+  {
+    kind: 'edit-file',
+    label:
+      'Or leave the field out of the result: with select on the ORM client, or with project in a pipeline',
+  },
+];
 
 /** Refuses a shape that names a codec the client does not have. Call it before the command is sent, so that no write is stored whose result cannot be read. */
 export function assertShapeCodecsRegistered(
@@ -23,11 +36,12 @@ export function assertShapeCodecsRegistered(
     }
     if (field.kind === 'leaf' && !codecs.has(field.codecId)) {
       const { codecId } = field;
-      throw runtimeError(
+      const failure = runtimeError(
         'RUNTIME.CODEC_DESCRIPTOR_MISSING',
-        `No codec is registered for codecId '${codecId}', which field ${path} in collection '${owner}' uses. When you create the client, pass it the extension that provides this codec.`,
+        `No codec is registered for codecId '${codecId}', which field ${path} in collection '${owner}' uses.`,
         { codecId, collection: owner, path },
       );
+      throw Object.assign(failure, { nextActions: CODEC_MISSING_ACTIONS });
     }
   }
   if (shape.kind === 'document') visitFields(shape.fields, collection, '');
@@ -55,7 +69,7 @@ export function rememberWriteResultFromDriver(row: unknown): void {
   if (typeof row === 'object' && row !== null) writeResultsFromDriver.add(row);
 }
 
-/** Whether `row` is an object that was given to `rememberWriteResultFromDriver`: if so, the write reached the driver. A copy of the row is not recognized. */
-export function isWriteResultFromDriver(row: unknown): boolean {
-  return typeof row === 'object' && row !== null && writeResultsFromDriver.has(row);
+/** Whether `row` is an object that was given to `rememberWriteResultFromDriver`, so that the write reached the driver. It is forgotten then, because a middleware can keep the row and answer a later write with it. A copy of the row is not recognized. */
+export function takeWriteResultFromDriver(row: unknown): boolean {
+  return typeof row === 'object' && row !== null && writeResultsFromDriver.delete(row);
 }

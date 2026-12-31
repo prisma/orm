@@ -13,11 +13,21 @@ import {
   mongoInt32Codec,
   mongoInt64Codec,
   mongoInt64NumberCodec,
+  mongoJsonCodec,
   mongoObjectIdCodec,
   mongoStringCodec,
   mongoUuidCodec,
   mongoVectorCodec,
 } from '../src/core/codecs';
+import {
+  mongoDateInstantCodec,
+  mongoDateInstantStringCodec,
+  mongoDateStringCodec,
+  mongoDateTemporalCodec,
+  mongoDurationStringCodec,
+  mongoTimeStringCodec,
+  mongoTimeTemporalCodec,
+} from '../src/core/date-time-codecs';
 
 const HEX = '65f0000000000000000000a1';
 const INT = 'a whole number from -2147483648 to 2147483647';
@@ -151,27 +161,45 @@ describe('codecs read a value the driver made', () => {
   });
 });
 
-describe('the refusals that are new with the check', () => {
+describe('a refusal holds no part of the stored value', () => {
   const secret = 'secret-4711';
-  it.each([
-    ['ObjectId', mongoObjectIdCodec, secret],
-    ['Int', mongoInt32Codec, secret],
-    ['Int', mongoInt32Codec, 4711.4711],
-    ['Int', mongoInt32Codec, 47114711471],
-    ['Float', mongoDoubleCodec, secret],
-    ['String', mongoStringCodec, 4711],
-    ['String', mongoStringCodec, { [secret]: secret }],
-    ['Boolean', mongoBooleanCodec, secret],
-    ['DateTime', mongoDateCodec, secret],
-    ['Vector', mongoVectorCodec, [secret]],
-  ])(
-    '%s keeps the stored value out of its message and details: %#',
-    async (_type, codec, stored) => {
+  const secretBytes = new Binary(Buffer.from(secret), 5);
+  const secretDate = new Date('4711-04-07T11:47:11.471Z');
+  const fraction = 4711.4711;
+  const large = Long.fromString('4711471147114711471');
+
+  it.each<[string, Pick<MongoCodec, 'fromWire'>, readonly unknown[]]>([
+    ['ObjectId', mongoObjectIdCodec, [secret]],
+    ['Int', mongoInt32Codec, [secret, fraction, 47114711471, large]],
+    ['BigInt', mongoInt64Codec, [secret, fraction, 4711e30]],
+    ['BigInt(as: number)', mongoInt64NumberCodec, [secret, fraction, 4711e30, large]],
+    ['Float', mongoDoubleCodec, [secret, large]],
+    ['Decimal', mongoDecimal128BigNumberCodec, [secret, fraction]],
+    ['Decimal(as: string)', mongoDecimal128Codec, [secret, fraction]],
+    ['String', mongoStringCodec, [4711, { [secret]: secret }]],
+    ['Boolean', mongoBooleanCodec, [secret]],
+    ['Bytes', mongoBinaryCodec, [secret, secretBytes]],
+    ['Uuid', mongoUuidCodec, [secret, secretBytes]],
+    ['Vector', mongoVectorCodec, [[secret]]],
+    ['Json', mongoJsonCodec, [new ObjectId(Buffer.from(`${secret}!`)), large]],
+    ['DateTime', mongoDateCodec, [secret]],
+    ['DateTime(as: string)', mongoDateInstantStringCodec, [secret]],
+    ['DateTime(as: Temporal)', mongoDateInstantCodec, [secret]],
+    ['Date(as: string)', mongoDateStringCodec, [secret, secretDate]],
+    ['Date(as: Temporal)', mongoDateTemporalCodec, [secret, secretDate]],
+    ['Time(as: string)', mongoTimeStringCodec, [secret, 4711]],
+    ['Time(as: Temporal)', mongoTimeTemporalCodec, [secret, 4711]],
+    ['Duration(as: string)', mongoDurationStringCodec, [secret, 4711]],
+  ])('%s', async (_type, codec, refused) => {
+    for (const stored of refused) {
       const error = await read(codec, stored).then(
         () => expect.unreachable('the read fails'),
-        (failure: { message: string; meta: unknown }) => failure,
+        (failure: object) => failure,
       );
-      expect(`${error.message} ${JSON.stringify(error.meta)}`).not.toContain('4711');
-    },
-  );
+      expect(error).toMatchObject({ code: 'RUNTIME.DECODE_FAILED' });
+      expect(error).not.toHaveProperty('cause');
+      const { message } = error as { message: string };
+      expect(`${message} ${JSON.stringify(error)}`).not.toMatch(/4711|secret/);
+    }
+  });
 });

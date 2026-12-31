@@ -82,11 +82,10 @@ function safeLong(value: bigint, path: string): number {
 
 function finiteDouble(value: number, path: string): number {
   if (Number.isFinite(value)) return value;
-  const received = String(value);
   throw mongoTargetError(
     'RUNTIME.DECODE_FAILED',
-    `${MONGO_JSON_CODEC_ID} wire value contains ${received} at ${where(path)}; a JSON number cannot be NaN or Infinity`,
-    { meta: { codecId: MONGO_JSON_CODEC_ID, received, valuePath: path } },
+    `${MONGO_JSON_CODEC_ID} wire value contains a BSON double that is not finite at ${where(path)}; a JSON number cannot be NaN or Infinity`,
+    { meta: { codecId: MONGO_JSON_CODEC_ID, received: 'double', valuePath: path } },
   );
 }
 

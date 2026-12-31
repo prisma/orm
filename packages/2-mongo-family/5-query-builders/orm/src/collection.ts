@@ -33,7 +33,7 @@ import {
 import {
   addWriteAppliedToDecodeFailure,
   assertShapeCodecsRegistered,
-  isWriteResultFromDriver,
+  takeWriteResultFromDriver,
 } from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
@@ -64,11 +64,7 @@ import {
   MongoFieldFilter,
   UpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
-import {
-  contractFieldToMongoFieldShape,
-  contractModelToMongoResultShape,
-  type PagingCount,
-} from '@internal/mongo-query-builder';
+import { contractModelToMongoResultShape, type PagingCount } from '@internal/mongo-query-builder';
 import type { MongoValue } from '@internal/mongo-value';
 import {
   isMongoPreparedParamRef,
@@ -306,6 +302,9 @@ export interface MongoCollection<
 type UpdateMethod = 'updateFirst' | 'updateAll' | 'updateAndCount';
 
 type FilteredWriteMethod = UpdateMethod | 'deleteFirst' | 'deleteAll' | 'deleteAndCount' | 'upsert';
+
+/** The ids in the result of an insert, which the ORM takes from the documents instead. */
+const UNREAD: MongoFieldShape = { kind: 'unknown' };
 
 function repeatedFieldOpsFix(
   method: UpdateMethod | 'upsert',
@@ -856,16 +855,21 @@ export class MongoCollectionImpl<
       const filter = self.#mergeFilters();
       const command = new UpdateManyCommand(self.#collectionName, filter, updateDoc);
       const [answer] = await self.#drainPlan(command);
+      const isStored = takeWriteResultFromDriver(answer);
 
       const idFilter = MongoFieldFilter.in(
         '_id',
         ids.map((id) => ormParam(id, '_id')),
       );
-      try {
-        yield* self.#clone({ filters: [idFilter] }).#query();
-      } catch (error) {
-        throw isWriteResultFromDriver(answer) ? addWriteAppliedToDecodeFailure(error) : error;
+      async function* updated() {
+        try {
+          yield* self.#clone({ filters: [idFilter] }).#query();
+        } catch (error) {
+          throw isStored ? addWriteAppliedToDecodeFailure(error) : error;
+        }
       }
+      // Not `yield*`, which would hand an error that the caller throws into this generator to the catch above.
+      for await (const row of updated()) yield row;
     }
     return new AsyncIterableResult(gen());
   }
@@ -1286,20 +1290,10 @@ export class MongoCollectionImpl<
     );
   }
 
-  #idFieldShape(): MongoFieldShape {
-    const idField = this.#documentIdField()?.field;
-    return idField
-      ? contractFieldToMongoFieldShape(idField, {
-          contract: this.#contract,
-          collection: this.#collectionName,
-        })
-      : Object.freeze({ kind: 'unknown' as const });
-  }
-
   #insertOneResultShape(): MongoResultShape {
     return freezeMongoResultShape({
       kind: 'document',
-      fields: { insertedId: this.#idFieldShape(), document: this.#documentShape() },
+      fields: { insertedId: UNREAD, document: this.#documentShape() },
     });
   }
 
@@ -1307,7 +1301,7 @@ export class MongoCollectionImpl<
     return freezeMongoResultShape({
       kind: 'document',
       fields: {
-        insertedIds: { kind: 'array', nullable: false, element: this.#idFieldShape() },
+        insertedIds: UNREAD,
         documents: { kind: 'array', nullable: false, element: this.#documentShape() },
       },
     });

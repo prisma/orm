@@ -59,10 +59,28 @@ const Team = model('Team', {
   fields: { _id: field.scalar(type.ObjectId()) },
   relations: { posts: rel.hasMany(Post, { from: '_id', to: 'authorId' }) },
 });
+const Place = valueObject('Place', {
+  fields: {
+    city: field.scalar(type.String()),
+    ownerId: field.scalar(type.ObjectId()),
+    since: field.scalar(type.DateTime()),
+  },
+});
+const Places = model('Places', {
+  collection: 'places',
+  fields: {
+    _id: field.scalar(type.ObjectId()),
+    name: field.scalar(type.String()),
+    main: field.valueObject(Place),
+    second: field.valueObject(Place).optional(),
+    all: field.valueObject(Place).many(),
+    maybe: field.valueObject(Place).many().optional(),
+  },
+});
 const contract = defineContract({
   enums: { Role },
-  valueObjects: { Address },
-  models: { User, Post, Guest, Team },
+  valueObjects: { Address, Place },
+  models: { User, Post, Guest, Team, Places },
 });
 
 const fits = { _id: id, name: 'Ada', tags: ['a'] };
@@ -228,6 +246,16 @@ describe('a write that returns a document that does not fit', () => {
     expect(await stored('posts').findOne()).toMatchObject({ authorId: id });
   });
 
+  it('is named by its _id also when that is the wrong value, with advice that can be followed', async () => {
+    await stored('users').insertOne({ ...fits, _id: 'not-an-object-id' as never });
+    await expect(database().orm.users.first()).rejects.toMatchObject({
+      details: { path: '_id', documentId: '"not-an-object-id"' },
+      nextActions: expect.arrayContaining([
+        expect.objectContaining({ label: expect.stringContaining('Write a new document') }),
+      ]),
+    });
+  });
+
   it('is not sent by deleteAll, which reads the documents first', async () => {
     await stored('users').insertOne({ _id: id, tags: [] });
     const error: unknown = await database()
@@ -241,11 +269,56 @@ describe('a write that returns a document that does not fit', () => {
   });
 });
 
-it('a pipeline that writes a dotted key reads a correct document', async () => {
-  await stored('users').insertOne({ ...fits, home: { city: 'Paris', tags: [] } });
-  const db = database();
-  const labelled = db.query.from('users').addFields((f) => ({ 'home.label': f.name }));
-  expect(await (await db.runtime()).query(labelled.build()).toArray()).toMatchObject([
-    { name: 'Ada', home: { city: 'Paris', tags: [], label: 'Ada' } },
-  ]);
+describe('a pipeline that writes a dotted key', () => {
+  const since = new Date(5);
+  const place = { city: 'Paris', ownerId: other, since };
+  const read = {
+    city: 'Paris',
+    ownerId: other.toHexString(),
+    since,
+    label: 'L',
+  };
+  const labelled = async (key: string) => {
+    const db = database();
+    const places = db.query.from('places').addFields((f) => ({ [key]: f.name }));
+    return (await db.runtime()).query(places.build()).toArray();
+  };
+
+  it('decodes and checks what is stored beside the key', async () => {
+    const stays = { _id: id, name: 'L', main: place, all: [place, place] };
+    await stored('places').insertOne({ ...stays, second: place });
+    expect(await labelled('main.label')).toMatchObject([{ main: read }]);
+    expect(await labelled('second.label')).toMatchObject([{ second: read }]);
+    expect(await labelled('all.label')).toMatchObject([{ all: [read, read] }]);
+
+    const wrong = { ...place, city: 5 };
+    for (const [key, path] of [
+      ['main.label', 'main.city'],
+      ['second.label', 'second.city'],
+      ['all.label', 'all.1.city'],
+    ] as const) {
+      await stored('places').updateOne({ _id: id }, { $set: { ...stays, second: place } });
+      const [field = ''] = key.split('.');
+      await stored('places').updateOne(
+        { _id: id },
+        { $set: { [field]: field === 'all' ? [place, wrong] : wrong } },
+      );
+      await expect(labelled(key)).rejects.toMatchObject(failure('places', path));
+    }
+  });
+
+  it('does not refuse what it created itself', async () => {
+    await stored('places').insertOne({ _id: id, name: 'L', main: place, all: [] });
+    expect(await labelled('second.label')).toMatchObject([{ second: { label: 'L' } }]);
+    expect(await labelled('all.label')).toMatchObject([{ all: [] }]);
+    expect(await labelled('maybe.label')).toMatchObject([{ maybe: { label: 'L' } }]);
+  });
+
+  it('returns a list that may be missing as it is stored, which ADR 356 names as a gap', async () => {
+    const document = { _id: id, name: 'L', main: place, all: [], maybe: [place] };
+    await stored('places').insertOne(document);
+    expect(await labelled('maybe.label')).toMatchObject([
+      { maybe: [{ city: 'Paris', ownerId: other, label: 'L' }] },
+    ]);
+  });
 });

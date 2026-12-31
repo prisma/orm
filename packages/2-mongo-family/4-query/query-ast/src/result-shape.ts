@@ -43,7 +43,9 @@ export function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape {
         kind: 'leaf' as const,
         codecId: shape.codecId,
         nullable: shape.nullable,
-        ...(shape.members === undefined ? {} : { members: Object.freeze([...shape.members]) }),
+        ...(shape.members === undefined
+          ? {}
+          : { members: Object.freeze(structuredClone(shape.members)) }),
       });
     case 'document': {
       const fields: Record<string, MongoFieldShape> = {};
