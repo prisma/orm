@@ -4,7 +4,7 @@ import { dataTransform, rawAggregate } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { outInterruptingClient } from './out-interruption-proxy';
-import { runPrintedQuery } from './printed-query';
+import { runReferenceQuery } from './reference-query';
 import { contract, useStatementsDatabase } from './runner-statements-fixtures';
 
 const DATABASE = 'runner_running_copies_test';
@@ -19,15 +19,23 @@ const to = contract('to', models, { items: new MongoCollection({}) });
 
 describe('MongoMigrationRunner - a $merge whose connection drops while it runs', () => {
   it.each([
-    { copy: 'a copy into the same database', into: 'items_copy', database: DATABASE },
+    {
+      copy: 'a copy into the same database',
+      into: 'items_copy',
+      database: DATABASE,
+      other: undefined,
+      target: 'items_copy',
+    },
     {
       copy: 'a copy into another database',
       into: { db: OTHER_DATABASE, coll: 'items_copy' },
       database: OTHER_DATABASE,
+      other: OTHER_DATABASE,
+      target: `${OTHER_DATABASE}.items_copy`,
     },
   ])(
-    'prints a query that lists $copy while the server shows only the write it is making',
-    async ({ into, database }) => {
+    'fails with a code whose reference entry has a query that lists $copy while the server shows only the write it is making',
+    async ({ into, database, other, target: targetCollection }) => {
       const admin = live.db().admin();
       const target = live.db().client.db(database).collection('items_copy');
       const documents = Array.from({ length: 2000 }, (_, name) => ({ name }));
@@ -46,15 +54,15 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
         await admin.command({ fsync: 1, lock: true });
         writesHeld = true;
       });
-      let advice: string | undefined;
+      let failure: unknown;
       const polls: unknown[] = [];
       try {
         const result = await live
           .runOperations([operation], from, to, { policy, client: proxy.client })
           .finally(() => proxy.close());
-        advice = result.ok ? undefined : result.failure.why;
+        failure = result.ok ? undefined : result.failure;
         const listed = async () =>
-          (await runPrintedQuery(advice, live.db())).map(({ op, ns }) => ({ op, ns }));
+          (await runReferenceQuery(live.db(), other)).map(({ op, ns }) => ({ op, ns }));
         await vi.waitFor(async () => {
           expect(await listed(), `The query did not list the update of ${heldWrite.ns}`).toEqual([
             heldWrite,
@@ -65,11 +73,15 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
         if (writesHeld) await admin.command({ fsyncUnlock: 1 });
       }
 
+      expect(failure).toMatchObject({
+        code: 'MIGRATION.COPY_OUTCOME_UNKNOWN',
+        meta: { sourceCollection: 'items', targetCollection },
+      });
       expect(polls).toEqual(Array(POLLS).fill([heldWrite]));
       await vi.waitFor(async () => {
         expect({
           copied: await target.countDocuments({ copied: true }),
-          listed: await runPrintedQuery(advice, live.db()),
+          listed: await runReferenceQuery(live.db(), other),
         }).toEqual({ copied: documents.length, listed: [] });
       }, timeouts.databaseOperation);
     },

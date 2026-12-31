@@ -11,6 +11,17 @@ export interface CopyCounts {
   readonly selected: number;
 }
 
+/** An aggregate ending in `$out` or `$merge` that the runner sent. */
+export interface SentCopy {
+  readonly stage: '$out' | '$merge';
+  /** The collection it runs on: for a move into a time-series collection the target, whose documents it keeps. */
+  readonly source: string;
+  /** The collection it writes into, with its database when the stage names one. */
+  readonly into: string;
+  /** Whether the server answered that it finished. */
+  readonly finished: boolean;
+}
+
 /**
  * How far an apply got. `finished` operations ran to their end; when `inFlight` is true, the next
  * one threw while it ran, so its commands may or may not have taken effect. `inFlightMayHaveWritten`
@@ -20,6 +31,7 @@ export interface CopyCounts {
  * the counts read before the next operation, when it is a copy they are read for. It is
  * `undefined` for that copy when they cannot show whether it finished: a read failed, a count is
  * not exact, or the two collections have different collations. The copy runs either way.
+ * `sentCopy` is the last copy that the next operation sent, and `undefined` until it sends one.
  */
 export interface ApplyProgress {
   operations: readonly AnyMongoMigrationOperation[];
@@ -28,6 +40,7 @@ export interface ApplyProgress {
   inFlightMayHaveWritten: boolean;
   recordWriteUnresolved: boolean;
   copyCounts: CopyCounts | undefined;
+  sentCopy: SentCopy | undefined;
 }
 
 /** The operations that finished, and the one that was running when the apply stopped. */
