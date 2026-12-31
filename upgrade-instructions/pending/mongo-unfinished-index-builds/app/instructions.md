@@ -22,6 +22,8 @@ MongoDB lists an index while it still reads the documents to fill it, and remove
 
 Check every database after you have installed the new release and before you run `prisma contract emit` or plan a migration. **Tell the user first that nobody should deploy to a database, or run `prisma db migrate` or `db update` on it, before step 3 is done.** Otherwise a run can stop after its operations have run, and the next one repeats some of them.
 
+**If you can't tell for sure whether an index is missing, or whether a run has stopped before, change nothing, and ask the user with what you have found.**
+
 ### 1. Check
 
 This changes nothing:
@@ -37,8 +39,8 @@ For `mongosh`, here and below, name the application's database in the URL, such 
 - **MongoDB is still creating an index:** run the command again later.
 - **A shard, one of the servers of a cluster, lacks an index:** go on with step 2, connected to `mongos`, the cluster's router.
 - **`CONTRACT.INDEX_STATE_READ_FAILED`:** follow `mongo-collstats-permission` below, then come back.
-- **`CONTRACT.SIGNATURE_MISMATCH`:** the database was last brought to another contract than the project's, usually because a migration is pending. Add `--schema-only` to see every difference, and run `prisma migration status --db <url>` to see which migrations the database has finished. An index is missing only if one of these creates it and no later one of them drops it.
-- **`CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`:** only a release candidate has changed this database, and `db verify` can't read it yet. Compare `getIndexes()` of each collection with the `createIndex` operations of the migrations by hand, and create what is missing with step 2. After the question in step 3, run the command that the error names, and check again.
+- **`CONTRACT.SIGNATURE_MISMATCH`:** the database was last brought to another contract than the project's, usually because a migration is pending. Add `--schema-only` to see every difference. An index is surely missing only if `prisma migration status --db <url>` marks a migration that creates it as `applied`, and none that drops it. Any other can belong to a pending migration, and creating it could do harm: ask the user.
+- **`CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`:** only a release candidate has changed this database, and `db verify` can't read it yet. Ask the user, with the indexes of the contract that `getIndexes()` doesn't show.
 - **Any other difference** doesn't come from this mistake. Tell the user.
 
 Don't follow the general advice that the command prints: it changes more than the index, or gives it up.
@@ -69,7 +71,7 @@ Don't follow the general advice that the command prints: it changes more than th
 
 Run the command of step 1 again. The index must no longer be reported.
 
-**Before anybody runs `prisma db migrate` again,** find out whether an earlier run has stopped while migrations were pending that still are. The logs of the deploys show it, or the user knows. If so, the next run repeats what has run of these migrations, except operations whose `postcheck` in `ops.json` shows that they are done. A `dropCollection` has none and can then delete documents, so let the user decide. Otherwise, `prisma db migrate` can run.
+**`prisma db migrate` can run again only if you know that no earlier run has stopped in the migrations that are pending.** The logs of the deploys show it, or the user knows. After such a stop, the next run repeats their operations, except those whose `postcheck` in `ops.json` shows that they are done. A `dropCollection` has none and can then delete documents, so ask the user first.
 
 **If you can't reach a database,** finish the upgrade, and write in your report that it is unchecked, with these steps and the last commit that has the contract of 8.0.1, which the check needs.
 
