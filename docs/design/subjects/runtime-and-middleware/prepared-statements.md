@@ -10,9 +10,10 @@ x-belongs-to: /design/subjects/runtime-and-middleware.md
 
 > This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Runtime and middleware](../runtime-and-middleware.md). <!-- recall -->
 
-A *prepared statement* is a query whose SQL is written only once, by `db.prepare`, and which an application then runs again and again with different values.[^POS-74518] It saves work on each run. An ordinary query has its SQL written anew each time, its parameters converted, and the database parses the SQL and plans its work. A prepared statement saves the first of these. It can also save the parsing: most SQL databases can keep a parsed statement under a name for as long as the connection lives. This page speaks of SQL databases ([ADR 210](../../../architecture%20docs/adrs/ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md)).
+A *prepared statement* is a query whose SQL is written only once, by `db.prepare`, and which an application then runs again and again with different values.[^POS-74518] It saves work on each run. An ordinary query has its SQL written anew each time, its parameters converted, and the database parses the SQL and plans its work. A prepared statement saves the first of these. It can also save the parsing: most SQL databases can keep a parsed statement under a name for as long as the connection lives.[^POS-80864] This page speaks of SQL databases ([ADR 210](../../../architecture%20docs/adrs/ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md)).
 
 [^POS-74518]: **POS-74518.** A query that is run many times must need its SQL written only once, if the application prepares it with `db.prepare`. *Scope:* SQL databases. `db.prepare` itself needs no capability. A list as a parameter needs `db.scalarList`, and a read of the ORM client with `include` needs those with which related records are loaded in the same statement. On MongoDB, it is the command that is written only once. *Explained in:* [Runtime and middleware](../runtime-and-middleware.md#a-prepared-statement-keeps-what-middleware-added-when-it-was-prepared)
+[^POS-80864]: **POS-80864.** The driver may have the database keep the parsed statement of a prepared statement, for as long as the connection lives. *Scope:* SQL databases. Each driver decides how, and the application can turn it off with `preparedStatements: false`.
 
 ## `db.prepare` takes the parameter types and a function for the query
 
@@ -59,7 +60,6 @@ If the argument could be left out, the statement would run on the client that ha
 The SQL belongs to the value that `db.prepare` has returned.[^POS-93985] If the application drops this value, the SQL is gone. What the database keeps belongs to the connection, and ends with it.[^POS-80864] So there is no method to dispose of a prepared statement: it would have nothing left to do.[^POS-82215]
 
 [^POS-93985]: **POS-93985.** The SQL of a prepared statement must be kept as long as the application keeps the value that `db.prepare` has returned, and no longer. *Scope:* Every prepared statement on SQL databases.
-[^POS-80864]: **POS-80864.** The driver may have the database keep the parsed statement of a prepared statement, for as long as the connection lives. *Scope:* SQL databases. Each driver decides how, and the application can turn it off with `preparedStatements: false`.
 [^POS-82215]: **POS-82215.** A prepared statement must have no method to dispose of it. *Scope:* Every prepared statement.
 
 Two calls of `db.prepare` with the same query give two independent statements.[^POS-94449] If Prisma ORM shared one between them, it would also have to decide how long to keep it, and the user couldn't tell any more what is reused.
@@ -82,7 +82,9 @@ All other hooks run each time, as for any other statement: those that change par
 
 ## A prepared query has to contain the tenant's condition itself
 
-Middleware can't be relied on for a condition that depends on the present request, such as the one for a *tenant*, a customer whose data is kept apart from that of others, because a prepared query is rewritten only once. If the rows depend on the customer, the query either isn't prepared, or its author writes the condition into it, with a parameter that each run supplies:
+Middleware can't be relied on for a condition that depends on the present request, such as the one for a *tenant*, a customer whose data is kept apart from that of others, because a prepared query is rewritten only once. If the rows depend on the customer, the query either isn't prepared, or its author writes the condition into it, with a parameter that each run supplies[^POS-413225]:
+
+[^POS-413225]: **POS-413225.** An application must not prepare a query to which middleware is to add a condition that depends on the present request, such as the one for a tenant. *Scope:* SQL databases. The condition would stay as it was when the query was prepared, so a run for another tenant returns the rows of the first, or those of all tenants if there was no tenant yet. The application sends the query as an ordinary one, or its author writes the condition into it, with a parameter that each run supplies. The second doesn't help if a middleware stops every query without a tenant, or adds its own condition for the first one. *Explained in:* [Queries](../queries.md#every-query-passes-your-middleware-however-you-write-it), [Runtime and middleware: A prepared statement keeps what middleware added when it was prepared](../runtime-and-middleware.md#a-prepared-statement-keeps-what-middleware-added-when-it-was-prepared), [Runtime and middleware: Middleware can stop, rewrite or answer a query](../runtime-and-middleware.md#middleware-can-stop-rewrite-or-answer-a-query)
 
 ```ts
 const ordersOf = await db.prepare({ customerId: 'pg/int4@1' }, (params) =>
@@ -95,7 +97,9 @@ const ordersOf = await db.prepare({ customerId: 'pg/int4@1' }, (params) =>
 const orders = await ordersOf.query(db.runtime(), { customerId });
 ```
 
-A middleware that stops every query for which it finds no customer also stops this one, if it is prepared when the server starts. To prepare it only during a request doesn't help either: the middleware then adds its condition for the first customer, which stays in the statement, so for everybody else the query returns nothing. Such an application sends the query as an ordinary one ([Runtime and middleware](../runtime-and-middleware.md#a-prepared-statement-keeps-what-middleware-added-when-it-was-prepared)).
+A middleware that stops every query for which it finds no customer also stops this one, if it is prepared when the server starts.[^POS-896405] To prepare it only during a request doesn't help either: the middleware then adds its condition for the first customer, which stays in the statement, so for everybody else the query returns nothing. Such an application sends the query as an ordinary one ([Runtime and middleware](../runtime-and-middleware.md#a-prepared-statement-keeps-what-middleware-added-when-it-was-prepared)).[^POS-413225]
+
+[^POS-896405]: **POS-896405.** A middleware that adds a condition for the tenant to each query has to stop a query for which it finds no tenant, and never let it pass without the condition. *Scope:* Queries on SQL databases for data that belongs to tenants, such as the customers of an application. This also stops such a query from being prepared when the server starts, which is right. *Explained in:* [Runtime and middleware](../runtime-and-middleware.md#a-prepared-statement-keeps-what-middleware-added-when-it-was-prepared)
 
 ## The driver prepares a statement again if the database has lost it
 

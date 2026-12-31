@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A parameter of a prepared statement may be a list, so that one statement serves any number of values."
+x-follows-from: [POS-74518]
 ---
 
 # Scope

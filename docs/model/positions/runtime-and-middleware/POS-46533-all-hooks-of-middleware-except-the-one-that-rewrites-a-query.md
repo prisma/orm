@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "All hooks of middleware except the one that rewrites a query must run on each run of a prepared statement."
+x-follows-from: [POS-39440]
 ---
 
 # Scope

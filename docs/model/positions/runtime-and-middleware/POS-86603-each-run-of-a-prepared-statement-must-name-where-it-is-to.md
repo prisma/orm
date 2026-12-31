@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Each run of a prepared statement must name where it is to run: on the client's runtime, on a connection, or in a transaction."
+x-serves: [PRI-318604]
 ---
 
 # Scope

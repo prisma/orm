@@ -10,3 +10,4 @@ Queries on SQL databases for data that belongs to tenants, such as the customers
 # Presented in
 
 * [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
+* [Prepared statements](../../../design/subjects/runtime-and-middleware/prepared-statements.md)

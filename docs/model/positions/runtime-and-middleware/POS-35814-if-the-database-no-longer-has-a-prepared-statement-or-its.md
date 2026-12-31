@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the database no longer has a prepared statement, or its plan is out of date, the driver must prepare it again and repeat it once."
+x-follows-from: [POS-15191, POS-80864]
 ---
 
 # Scope
