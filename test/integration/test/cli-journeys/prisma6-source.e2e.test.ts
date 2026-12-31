@@ -297,7 +297,7 @@ withTempDir(({ createTempDir }) => {
         expect.stringMatching(/only with .*db init.* so far.* db update/),
         expect.stringContaining('deploy the application with the newer contract'),
         expect.stringMatching(
-          /only signed this database .*migration plan.* fits contract\.json, .*db sign/,
+          /only signed this database .*handing it over.* fits contract\.json, .*db sign/,
         ),
       ]);
     });

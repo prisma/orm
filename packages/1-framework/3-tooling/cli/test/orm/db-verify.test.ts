@@ -377,7 +377,7 @@ describe('db verify', () => {
           {
             kind: 'user-choice',
             label:
-              "If migrations of Prisma 8 lead from the database's contract to this one and the database's change policy permits migrate, apply them with `prisma-test db migrate`; `prisma-test migration status` shows whether they do. If the project uses migrations and none leads to this contract yet, plan one first with `prisma-test migration plan`.",
+              "If migrations of Prisma 8 lead from the database's contract to this one and the database's change policy permits migrate, apply them with `prisma-test db migrate`. If the project uses migrations, or you are handing this database over to Prisma 8 now, and none leads to this contract yet, plan one first with `prisma-test migration plan`.",
           },
           {
             kind: 'user-choice',
@@ -392,7 +392,7 @@ describe('db verify', () => {
           {
             kind: 'user-choice',
             label:
-              'If Prisma 8 has only signed this database so far, or an earlier Prisma version or another program still changes it, never change it with Prisma 8, also when another error advises that, unless you are handing it over to Prisma 8 now, which begins with `prisma-test migration plan`. If another program changes it, let that program make its change first. Check that the stored data fits output/contract.json, and only then record this contract with `prisma-test db sign`. The error reference has the steps.',
+              'If Prisma 8 has only signed this database so far, or an earlier Prisma version or another program still changes it, never change it with Prisma 8, also when another error advises that, unless you are handing it over to Prisma 8 now. If another program changes it, let that program make its change first. Check that the stored data fits output/contract.json, and only then record this contract with `prisma-test db sign`. The error reference has the steps.',
           },
         ],
         meta: { actual: HASH_B },
