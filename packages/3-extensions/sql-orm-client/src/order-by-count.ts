@@ -3,7 +3,6 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   AndExpr,
   type AnyExpression,
-  type AnyFromSource,
   type AnyQueryAst,
   BinaryExpr,
   CaseExpr,
@@ -18,10 +17,9 @@ import {
   TableSource,
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
-import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { resolveUniqueKeyColumnSets } from './collection-contract';
-import { joinIncludes } from './join-includes';
 import { isRepeatable } from './repeatable';
+import { aliasesOf, aliasOf, keyPair, namesColumnsWithoutTable, sourcesOf } from './select-sources';
 import { conjunctsOf, pinsUniqueKey } from './statement-graph/unique-condition';
 import { hasIndexStartingWithAny } from './table-indexes';
 import { combineWhereExprs } from './where-utils';
@@ -35,32 +33,13 @@ type Context = Pick<
   'contract' | 'databaseIndexesForeignKeys'
 >;
 
-/** Gives the plan of a select that orders by a subquery an `optimizeAst` that joins the counts. */
-export function withJoinedOrderByCounts<Row>(
-  context: Context,
-  plan: SqlQueryPlan<Row>,
-): SqlQueryPlan<Row> {
-  const { ast } = plan;
-  const ordersBySubquery =
-    ast.kind === 'select' &&
-    (ast.orderBy?.some(({ expr }) => expr.kind === 'subquery') ||
-      ast.projection.some(({ expr }) => expr.kind === 'subquery'));
-  return ordersBySubquery
-    ? Object.freeze({
-        ...plan,
-        optimizeAst: (sent: AnyQueryAst) => {
-          const sorted = joinOrderByCounts(context, sent);
-          return sorted.kind === 'select' ? joinIncludes(context, sorted) : sorted;
-        },
-      })
-    : plan;
-}
-
 /**
  * Rewrites a select that orders by a count of related rows. The database would run the correlated subquery, and without an index read the whole related table, for each row. Instead the rows of all keys are counted in one grouped query, which the select joins. The subquery stays where an index of the contract makes it cheap.
  */
 export function joinOrderByCounts(context: Context, ast: AnyQueryAst): AnyQueryAst {
-  if (ast.kind !== 'select' || !hasNoLockOrGrouping(ast)) return ast;
+  if (ast.kind !== 'select' || !ast.orderBy?.some(({ expr }) => expr.kind === 'subquery'))
+    return ast;
+  if (!hasNoLockOrGrouping(ast)) return ast;
   if (ast.from?.kind !== 'table-source' || pinsOneRow(context, ast.from, ast.where)) return ast;
   if (ast.where !== undefined && !isRepeatable(rowsOf(ast, []))) return ast;
   const joined: Array<{ readonly name: string; readonly count: CorrelatedCount }> = [];
@@ -106,7 +85,8 @@ function hasNoLockOrGrouping(ast: SelectAst): boolean {
   );
 }
 
-function pinsOneRow(
+/** Whether `where` names one row of the table by a unique key. */
+export function pinsOneRow(
   { contract }: Context,
   { alias, name, namespaceId }: TableSource,
   where: AnyExpression | undefined,
@@ -235,18 +215,6 @@ function rowsOf(
   });
 }
 
-/** The columns of a condition that relates rows, which the ORM writes with the related column on the left. The order matters to SQLite, which compares by the collation of the left one. */
-function keyPair(
-  condition: AnyExpression,
-  own: ReadonlySet<string>,
-  outer: ReadonlySet<string>,
-): { readonly own: ColumnRef; readonly outer: ColumnRef } | undefined {
-  if (condition.kind !== 'binary' || condition.op !== 'eq') return undefined;
-  const { left, right } = condition;
-  if (left.kind !== 'column-ref' || right.kind !== 'column-ref') return undefined;
-  return own.has(left.table) && outer.has(right.table) ? { own: left, outer: right } : undefined;
-}
-
 /** The one table that has all columns of `key`. */
 function tableOf(select: SelectAst, key: readonly ColumnRef[]): TableSource | undefined {
   const [first] = key;
@@ -258,23 +226,5 @@ function tableOf(select: SelectAst, key: readonly ColumnRef[]): TableSource | un
 /** Raw SQL and a column named without its table may mean a column of the outer row, or become ambiguous once the outer table is joined. */
 function mayReadOuterRow(select: SelectAst, outer: ReadonlySet<string>): boolean {
   if (select.collectColumnRefs().some(({ table }) => outer.has(table))) return true;
-  let namesNoTable = false;
-  const found = <Expr>(expr: Expr) => {
-    namesNoTable = true;
-    return expr;
-  };
-  select.rewrite({ rawExpr: found, identifierRef: found });
-  return namesNoTable;
-}
-
-function sourcesOf({ from, joins = [] }: SelectAst): readonly AnyFromSource[] {
-  return [...(from === undefined ? [] : [from]), ...joins.map(({ source }) => source)];
-}
-
-function aliasOf(source: AnyFromSource): string | undefined {
-  return source.kind === 'table-source' ? (source.alias ?? source.name) : source.alias;
-}
-
-function aliasesOf(select: SelectAst): ReadonlySet<string> {
-  return new Set(sourcesOf(select).flatMap((source) => aliasOf(source) ?? []));
+  return namesColumnsWithoutTable(select);
 }

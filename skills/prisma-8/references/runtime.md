@@ -196,6 +196,7 @@ export function slowQueryWarning(options?: { readonly thresholdMs?: number }): S
   return {
     name: 'slow-query-warning',
     familyId: 'sql',
+    readsSentAst: false,
     async beforeEncode(plan, ctx) {
       ctx.state(statementSql)['sql'] = plan.sql;
     },
@@ -211,7 +212,7 @@ export function slowQueryWarning(options?: { readonly thresholdMs?: number }): S
 }
 ```
 
-A "log every query" middleware is the same shape without the threshold. To record what each statement did, write such a middleware: `db.runtime()` gives the client's runtime as a `ClientRuntime`, which has no `telemetry()`.
+`readsSentAst: false` says that no hook looks at `plan.ast`. Without it, a middleware with `beforeEncode`, `onRow`, `intercept.onQuery` or `intercept.onExecute` stops the ORM from sending faster forms of its queries, which matters for relations without an index. A "log every query" middleware is the same shape without the threshold. To record what each statement did, write such a middleware: `db.runtime()` gives the client's runtime as a `ClientRuntime`, which has no `telemetry()`.
 
 ## Workflow — Cache middleware
 

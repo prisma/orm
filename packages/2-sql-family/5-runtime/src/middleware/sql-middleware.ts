@@ -31,6 +31,10 @@ export interface DraftPlan {
 export interface SqlMiddleware<TCodecMap extends Record<string, unknown> = Record<string, unknown>>
   extends RuntimeMiddleware<SqlExecutionPlan, SqlParamRefMutator<TCodecMap>> {
   readonly familyId?: 'sql';
+  /**
+   * `false` says that no hook of this middleware looks at `ast` in the plan that it receives, so the runtime can send a faster form of the query. Without it, a middleware with `beforeEncode`, `onRow`, `intercept.onQuery` or `intercept.onExecute` gets every query in the form that `beforeCompile` returned, and that form is sent.
+   */
+  readonly readsSentAst?: boolean;
   activityStarted?(activity: Activity, ctx: SqlMiddlewareContext): Promise<void>;
   activityEnded?(
     activity: Activity,

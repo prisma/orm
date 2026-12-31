@@ -14,7 +14,7 @@ import {
 import { mapResultRows, rowsOnFirstRead, stripHiddenMappedFields } from '../collection-runtime';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import { projectTableColumns } from '../mutation-statements';
-import { withJoinedOrderByCounts } from '../order-by-count';
+import { withOptimizedAst } from '../optimize-ast';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
 import { queryPlanRows } from '../query-plan-rows';
 import { storageTableForContract } from '../storage-resolution';
@@ -184,7 +184,7 @@ function runOn(ctx: Context, scope: RuntimeScope): Run {
     buildOrmQueryPlan<StorageRow>(context.contract, ast, deriveParamsFromAst(ast).params);
   return {
     context,
-    query: (ast) => queryPlanRows(scope, withJoinedOrderByCounts(context, planOf(ast))),
+    query: (ast) => queryPlanRows(scope, withOptimizedAst(context, planOf(ast))),
     execute: (ast) => scope.execute(planOf(ast)),
   };
 }

@@ -1682,6 +1682,8 @@ export class LockingClause extends AstNode {
 export interface CommonTableExpression {
   readonly name: string;
   readonly query: SelectAst;
+  /** Asks the database to plan for few rows of `query`, whatever it estimates itself. An adapter whose database can't be told ignores it. */
+  readonly expectFewRows?: true;
 }
 
 export interface SelectAstOptions {
@@ -1722,7 +1724,7 @@ export class SelectAst extends QueryAst {
     checkLimitOffset('offset', options.offset);
     if (options.commonTableExpressions && options.commonTableExpressions.length > 0) {
       this.commonTableExpressions = frozenArrayCopy(
-        options.commonTableExpressions.map(({ name, query }) => Object.freeze({ name, query })),
+        options.commonTableExpressions.map((expression) => Object.freeze({ ...expression })),
       );
     }
     this.from = options.from;
@@ -1872,9 +1874,9 @@ export class SelectAst extends QueryAst {
   }
 
   rewrite(rewriter: AstRewriter): SelectAst {
-    const commonTableExpressions = this.commonTableExpressions?.map(({ name, query }) => ({
-      name,
-      query: query.rewrite(rewriter),
+    const commonTableExpressions = this.commonTableExpressions?.map((expression) => ({
+      ...expression,
+      query: expression.query.rewrite(rewriter),
     }));
     const rewrittenFrom = this.from?.rewrite(rewriter);
     const rewritten = new SelectAst({

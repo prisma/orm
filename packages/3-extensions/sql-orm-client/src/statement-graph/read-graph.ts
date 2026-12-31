@@ -9,7 +9,7 @@ import {
 import { rowsOnFirstRead } from '../collection-runtime';
 import { combineBranchEntries } from '../combine-branches';
 import { loadsIncludesPerRelation } from '../include-strategy';
-import { withJoinedOrderByCounts } from '../order-by-count';
+import { withOptimizedAst } from '../optimize-ast';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
 import { collectionSelectAst } from '../query-plan-select';
 import type { CollectionState, IncludeExpr, IncludeScalar } from '../types';
@@ -75,7 +75,7 @@ async function statementHashes(
   return Promise.all(
     statements.map((ast) =>
       source.planContentHash(
-        withJoinedOrderByCounts(
+        withOptimizedAst(
           context,
           buildOrmQueryPlan(context.contract, ast, deriveParamsFromAst(ast).params),
         ),

@@ -53,6 +53,8 @@ export interface CacheMiddlewareOptions<TMeta = unknown> {
  */
 export type CacheMiddleware<TMeta = unknown> = CrossFamilyMiddleware & {
   readonly invalidate: (target: InvalidationTarget<TMeta>) => Promise<void>;
+  /** `false` with the default `deriveKey`: the SQL runtime can then send a faster form of a query, because nothing here looks at its tree. */
+  readonly readsSentAst: boolean;
 };
 
 /**
@@ -269,5 +271,6 @@ export function createCacheMiddleware<TMeta = unknown>(
     activityEnded,
     activityFinalized,
     invalidate,
+    readsSentAst: options?.deriveKey !== undefined,
   };
 }

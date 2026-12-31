@@ -20,6 +20,7 @@ import {
   type CaseExpr,
   type CastExpr,
   type ColumnRef,
+  type CommonTableExpression,
   collectOrderedParamRefs,
   type DeleteAst,
   type FunctionCallExpr,
@@ -285,7 +286,7 @@ function renderSelect(ast: SelectAst, contract: PostgresContract, pim: ParamInde
     .join(' ');
 
   const withClause = ast.commonTableExpressions
-    ? `WITH ${ast.commonTableExpressions.map(({ name, query }) => `${quoteIdentifier(name)} AS MATERIALIZED (${renderSelect(query, contract, pim)})`).join(', ')}`
+    ? `WITH ${ast.commonTableExpressions.map((expression) => renderCommonTableExpression(expression, contract, pim)).join(', ')}`
     : '';
 
   const clauses = [
@@ -354,6 +355,26 @@ function renderLockingClause(clause: LockingClause, capabilities: readonly strin
     parts.push(lockWaitPolicyKeyword(clause.waitPolicy));
   }
   return parts.join(' ');
+}
+
+function renderCommonTableExpression(
+  { name, query, expectFewRows }: CommonTableExpression,
+  contract: PostgresContract,
+  pim: ParamIndexMap,
+): string {
+  const rows = renderSelect(query, contract, pim);
+  const body = expectFewRows ? renderThroughArrays(rows, query) : rows;
+  return `${quoteIdentifier(name)} AS MATERIALIZED (${body})`;
+}
+
+/** Reads the rows through one array for each column, because PostgreSQL expects ten rows from such an array, whatever it contains. */
+function renderThroughArrays(rows: string, { projection }: SelectAst): string {
+  const columns = projection.map(({ alias }) => quoteIdentifier(alias));
+  const names = columns.join(', ');
+  if (columns.length === 1) return `SELECT * FROM unnest(ARRAY(${rows})) AS "a"(${names})`;
+  // Every array reads the one materialized result, so that their elements stand in the same order.
+  const arrays = columns.map((column) => `ARRAY(SELECT ${column} FROM "r")`).join(', ');
+  return `WITH "r" AS MATERIALIZED (${rows}) SELECT * FROM unnest(${arrays}) AS "a"(${names})`;
 }
 
 function renderProjection(

@@ -561,14 +561,15 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     return this.driver.execute({ sql: exec.sql, params: exec.params });
   }
 
-  /** Whether a middleware has a hook that receives the plan that is sent. It may look for a table or a filter in the tree, so `optimizeAst`, which can move them, isn't applied. */
-  get #middlewareReceivesSentPlan(): boolean {
+  /** Whether a middleware may look for a table or a filter in the tree that is sent. `optimizeAst` can move them, so then it isn't applied. */
+  get #middlewareReadsSentAst(): boolean {
     return this.middleware.some(
-      ({ beforeEncode, intercept, onRow }) =>
-        beforeEncode !== undefined ||
-        intercept?.onQuery !== undefined ||
-        intercept?.onExecute !== undefined ||
-        onRow !== undefined,
+      ({ readsSentAst = true, beforeEncode, intercept, onRow }: SqlMiddleware) =>
+        readsSentAst &&
+        (beforeEncode !== undefined ||
+          intercept?.onQuery !== undefined ||
+          intercept?.onExecute !== undefined ||
+          onRow !== undefined),
     );
   }
 
@@ -585,7 +586,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       middlewareCtx,
     );
     const ast =
-      plan.optimizeAst === undefined || this.#middlewareReceivesSentPlan
+      plan.optimizeAst === undefined || this.#middlewareReadsSentAst
         ? rewrittenDraft.ast
         : plan.optimizeAst(rewrittenDraft.ast);
     return ast === plan.ast ? plan : { ...plan, ast, meta: rewrittenDraft.meta };

@@ -90,9 +90,17 @@ describe('the optimized tree of a plan', () => {
     ['intercept.onExecute', { intercept: { onExecute: async () => undefined } }],
     ['onRow', { onRow: async () => undefined }],
   ])(
-    'is not made where a middleware has %s, which gets the tree that is sent',
+    'is not made where a middleware has %s, unless it says that it does not read the tree',
     async (_, hooks) => {
       expect(await sentBy(rewriteTo('last'), hooks)).toEqual({ madeFrom: [], lowered: ['last'] });
+      expect(await sentBy(rewriteTo('last'), { ...hooks, readsSentAst: false })).toEqual({
+        madeFrom: ['last'],
+        lowered: ['faster'],
+      });
+      expect(await sentBy({ ...hooks, readsSentAst: false }, hooks)).toEqual({
+        madeFrom: [],
+        lowered: ['users'],
+      });
     },
   );
 });

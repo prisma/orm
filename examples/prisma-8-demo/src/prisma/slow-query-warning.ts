@@ -18,6 +18,7 @@ export function slowQueryWarning(options?: SlowQueryWarningOptions): SqlMiddlewa
   return {
     name: 'slow-query-warning',
     familyId: 'sql',
+    readsSentAst: false,
 
     async beforeEncode(plan, ctx) {
       ctx.state(statementSql)['sql'] = plan.sql;
