@@ -94,6 +94,12 @@ describe('createGraph', () => {
   });
 
   describe('a relation the child holds the key for', () => {
+    it('inserts only the parent for a nested create([])', () => {
+      expect(printCreate('User', { ...ada, posts: (posts: Mutator) => posts.create([]) })).toBe(
+        ['n1 Insert users', 'result: n1'].join('\n'),
+      );
+    });
+
     it('inserts the children in one Insert with the key of the parent', () => {
       expect(
         printCreate('User', {
@@ -357,6 +363,19 @@ describe('createGraph', () => {
       modelName: 'User',
       namespaceId: 'public',
     };
+
+    it('skips a nested create([]) and keeps the next operation', () => {
+      const graph = graphOf(target, {
+        ...ada,
+        posts: (posts: Mutator) => [posts.create([], { onConflict: 'skip' }), posts.create(hello)],
+      });
+
+      expect(printGraph(graph)).toBe(
+        ['n1 Insert users', 'n2 Insert posts <- PayloadData n1 (id->user_id)', 'result: n1'].join(
+          '\n',
+        ),
+      );
+    });
 
     it('inserts the children in one Insert of a statement for each run of rows that set the same columns', () => {
       expect(

@@ -91,6 +91,27 @@ describe.each(includeStrategies)('integration/create (%s)', (strategy) => {
   );
 
   it(
+    'create() inserts the parent with no children for a nested create([])',
+    async () => {
+      await withCollectionRuntime(async (runtime) => {
+        const users = createReturningUsersCollection(runtime, strategy);
+        const created = await users
+          .select('id', 'name')
+          .include('posts', (posts) => posts.select('id'))
+          .create({
+            id: 1,
+            name: 'Ada',
+            email: 'ada@example.com',
+            posts: (posts) => posts.create([]),
+          });
+
+        expect(created).toEqual({ id: 1, name: 'Ada', posts: [] });
+      });
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
     'createAll() inserts multiple rows and returns inserted rows',
     async () => {
       await withCollectionRuntime(async (runtime) => {
