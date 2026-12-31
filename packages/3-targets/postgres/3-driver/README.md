@@ -98,7 +98,7 @@ The policies are scoped to each driver query; caller-owned clients and the globa
 
 With one exception, which the last point below describes, the driver sends a caller's statement once, whatever goes wrong with it, because it cannot tell whether the server ran it ([ADR 337](../../../../docs/architecture%20docs/adrs/ADR%20337%20-%20A%20SQL%20driver%20does%20not%20resend%20a%20statement%20after%20its%20connection%20fails.md)).
 
-- **A cursor that fails** passes its error to the caller. The driver does not try again without a cursor. A connection that is lost while the cursor is open fails the call in the same way, also when the caller stops early and the driver could not commit.
+- **A cursor that fails** passes its error to the caller, in place of the whole batch in which it failed. The driver does not try again without a cursor. A connection that is lost while the cursor is open fails the call in the same way, also when the caller stops early and the driver could not commit.
 - **`query_timeout`**, an option of `pg`, does not stop the statement on the server. The caller gets `pg`'s error, `Query read timeout`, to which the driver adds the code `DRIVER.QUERY_TIMEOUT`, the cause and the next steps. Outside a transaction, a write that timed out may still be stored: wait until the server has finished it, and check, before you run it again. Without a cursor the caller gets the error when the time is over. With a cursor the caller gets it only once the server has finished the statement, and the time also runs while the caller works on the rows: a read that takes longer in all fails, and the rows not read yet are lost. To limit a statement on the server, set PostgreSQL's `statement_timeout`.
 - **The start and the end of a transaction.** When the wait for one of them ends without an answer, or the server refuses the `ROLLBACK`, the server may still hold the transaction open. The driver sends nothing more for a caller on that connection, and never returns it to the pool. The table [below](#statements-the-driver-sends-that-the-user-did-not-write) lists each case.
 - **The exception** is a prepared statement that the server lost, or whose plan it refuses after a schema change (SQLSTATE `26000` and `0A000`, [ADR 210](../../../../docs/architecture%20docs/adrs/ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md)). The driver prepares it again and sends it when the server refused the statement itself, or when it is one that can't commit anything before it fails, such as a `SELECT`. The same codes from inside a procedure or a `DO` block go to the caller, because it may have committed work before it failed. When the server logs parameters with its errors (`log_parameter_max_length_on_error`), the driver cannot tell the two apart for a `CALL` or a `DO`, nor for a statement that starts with a comment or a bracket. The caller then gets the error once after such a schema change, and the next call works.
@@ -161,7 +161,7 @@ Use the descriptor + connect lifecycle:
 ```typescript
 import postgresDriver from '@internal/driver-postgres/runtime';
 
-const driver = postgresDriver.create({ cursor: { batchSize: 100 } });
+const driver = postgresDriver.create({ cursor: { batchSize: 'auto' } });
 await driver.connect({ kind: 'url', url: process.env.DATABASE_URL });
 // driver is now bound; use acquireConnection, query, execute, etc.
 ```

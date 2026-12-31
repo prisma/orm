@@ -165,12 +165,13 @@ The classes are registered once, at module scope. Each query still runs on the c
 
 ## Cursors are off by default
 
-`postgres()` and `postgresServerless()` both accept `cursor?: PostgresCursorOptions`, where `PostgresCursorOptions` is `{ readonly batchSize?: number | undefined }`, with the same meaning:
+`postgres()` and `postgresServerless()` both accept `cursor?: PostgresCursorOptions`, where `PostgresCursorOptions` is `{ readonly batchSize?: number | 'auto' | undefined }`, with the same meaning:
 
 - When the option is unset, reads use no cursor. The driver fetches the whole result before it returns the first row.
-- When the option is set, reads stream through a server-side cursor in batches of `batchSize` rows, or 100 rows when `batchSize` is omitted or `undefined`. `{}` streams in batches of 100. A `batchSize` that is not a positive integer fails the factory call.
+- When the option is set, reads stream through a server-side cursor in batches of `batchSize` rows, or 100 rows when `batchSize` is omitted or `undefined`. `{}` streams in batches of 100. Any other `batchSize` than a positive integer or `'auto'` fails the factory call.
+- With `batchSize: 'auto'`, the first batch has 100 rows, and each later one has as many as the loop has received so far. So a loop over many rows waits for few requests, and when one stops early, the database has sent at most 100 rows or twice as many as it received, whichever is more. A batch has at most 1,000 rows, and fewer when it would be larger than about 4 MB, as estimated from the batch before. The maximum also limits how long a slow loop leaves the connection silent, because some load balancers close one after a minute. These sizes may change within version 8, and our documentation says so. `{}` stays at 100, because our published reference says so and the [versioning policy](../../oss/versioning.md#what-stays-compatible) keeps that within a major version.
 
-There is no flag that turns cursors off; leaving the option out does that. Each factory maps the option to the driver's own setting. Each factory checks the value at the call: a key other than `batchSize`, including the driver's own `disabled` setting, or a `batchSize` that is not a positive integer, fails the call with `RUNTIME.ARGUMENT_INVALID`. The check protects JavaScript code and options loaded from JSON, which the type does not.
+There is no flag that turns cursors off; leaving the option out does that. Each factory maps the option to the driver's own setting. Each factory checks the value at the call: a key other than `batchSize`, including the driver's own `disabled` setting, or a `batchSize` that is neither a positive integer nor `'auto'`, fails the call with `RUNTIME.ARGUMENT_INVALID`. The check protects JavaScript code and options loaded from JSON, which the type does not.
 
 Streaming suits a request that reads a large result and stops early.
 

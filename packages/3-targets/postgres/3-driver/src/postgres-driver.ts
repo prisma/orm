@@ -28,6 +28,7 @@ import type {
   QueryResultRow,
 } from 'pg';
 import Cursor from 'pg-cursor';
+import { createBatchSizer } from './batch-sizes';
 import { callbackToPromise } from './callback-to-promise';
 import {
   CHECK_WHAT_THE_STATEMENT_STORED,
@@ -94,7 +95,8 @@ export type PostgresBinding =
     };
 
 export interface PostgresCursorOptions {
-  readonly batchSize?: number;
+  /** `'auto'` starts with 100 rows and asks for more as the caller reads on. */
+  readonly batchSize?: number | 'auto';
   readonly disabled?: boolean;
 }
 
@@ -123,7 +125,7 @@ const DEFAULT_PREPARED_STATEMENTS = true;
 
 type CursorOptions =
   | { readonly cursorDisabled: true }
-  | { readonly cursorBatchSize: number; readonly cursorDisabled: false };
+  | { readonly cursorBatchSize: number | 'auto'; readonly cursorDisabled: false };
 
 interface HandleAllocator {
   mint(): string;
@@ -541,7 +543,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
 
   private async *runThroughCursor<Row>(
     request: SqlExecuteRequest,
-    cursorBatchSize: number,
+    cursorBatchSize: number | 'auto',
     name?: string,
   ): AsyncIterable<Row> {
     const client = this.heldClient() ?? (await this.acquireClient());
@@ -649,7 +651,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
   private async *streamWithPortalProtection(
     client: ClientBase,
     request: SqlExecuteRequest,
-    cursorBatchSize: number,
+    cursorBatchSize: number | 'auto',
     name: string | undefined,
     openInTransaction: ((cursor: Cursor<unknown>) => HalfReadQuery) | undefined,
   ): AsyncIterable<Record<string, unknown>> {
@@ -705,7 +707,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     client: ClientBase,
     sql: string,
     params: readonly unknown[] | undefined,
-    cursorBatchSize: number,
+    cursorBatchSize: number | 'auto',
     name: string | undefined,
     openInTransaction?: (cursor: Cursor<unknown>) => HalfReadQuery,
   ): AsyncIterable<Record<string, unknown>> {
@@ -746,15 +748,19 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       if (failure !== undefined) throw failure.error;
       return rows;
     };
+    const batchSizer = createBatchSizer(cursorBatchSize);
+    let size = batchSizer.first;
     try {
       while (true) {
         const rows = await (inTransaction === undefined
-          ? read(cursorBatchSize)
-          : inTransaction.read(cursorBatchSize, read));
+          ? read(size)
+          : inTransaction.read(size, read));
         if (rows.length === 0) {
           break;
         }
 
+        // Whoever gets the rows may change them, for example an `onRow` hook of a middleware.
+        size = batchSizer.next(rows);
         for (const row of rows) {
           yield row;
         }

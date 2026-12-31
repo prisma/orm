@@ -300,7 +300,7 @@
 ./runtime: interface PostgresClient, required method connect(bindingInput?: PostgresBindingInput): Promise<ClientRuntime>
 ./runtime: interface PostgresClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> extends PostgresQueryMembers<TContract, TCollections>, PostgresStaticMembers<TContract>, PostgresRuntimeBoundMembers<TContract, TCollections>, PostgresLifecycleMembers
 ./runtime: interface PostgresCursorOptions
-./runtime: interface PostgresCursorOptions, readonly optional property batchSize?: number | undefined
+./runtime: interface PostgresCursorOptions, readonly optional property batchSize?: 'auto' | number | undefined
 ./runtime: interface PostgresOptionsBase extends PostgresExecutionOptions
 ./runtime: interface PostgresOptionsBase, readonly optional property poolOptions?: PostgresPoolOptions
 ./runtime: interface PostgresPoolOptions
@@ -331,7 +331,7 @@
 ./serverless: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./serverless: export type PostgresFullTextMethods from @prisma/orm-target-postgres/target/full-text
 ./serverless: interface PostgresCursorOptions
-./serverless: interface PostgresCursorOptions, readonly optional property batchSize?: number | undefined
+./serverless: interface PostgresCursorOptions, readonly optional property batchSize?: 'auto' | number | undefined
 ./serverless: interface PostgresServerlessClient, required method connect(binding: { readonly url: string; readonly password?: PostgresPassword; }): Promise<PostgresServerlessConnection<TContract, TCollections>>
 ./serverless: interface PostgresServerlessClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> extends PostgresStaticMembers<TContract>
 ./serverless: interface PostgresServerlessConnection<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses<TContract> = NoCollectionClasses> extends PostgresQueryMembers<TContract, TCollections>, PostgresStaticMembers<TContract>, PostgresRuntimeBoundMembers<TContract, TCollections>, PostgresLifecycleMembers
