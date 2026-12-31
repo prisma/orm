@@ -33,7 +33,7 @@ Deno is not supported. Nothing tests Prisma 8 on Deno, some commands such as `pr
 | PostgreSQL | 15 |
 | MongoDB | 7.0 |
 
-`db init`, `db update`, `db sign`, `db verify` and `db migrate` refuse a MongoDB server that is older than 7.0 or whose version they can't read, as they do on the SQL databases. `db migrate` does so when it has something to write, and `db verify` when it reads the schema. Dry runs and the client don't check the version, so an application keeps running. MongoDB [supports 7.0 until 31 August 2027](https://www.mongodb.com/legal/support-policy/lifecycles), and a Prisma 8 release after that date may drop it.
+`db init`, `db update`, `db sign`, `db verify` and `db migrate` refuse a MongoDB server that is older than 7.0 or whose version they can't read, as they do on the SQL databases. `db migrate` does so when it has something to write, and `db verify` when it reads the schema. The client doesn't check the version, so an application keeps running. MongoDB [supports 7.0 until 31 August 2027](https://www.mongodb.com/legal/support-policy/lifecycles), and a Prisma 8 release after that date may drop it.
 
 A server upgraded from MongoDB 6.0 refuses a compound wildcard index, such as `@@index([tenantId, wildcard(metadata)])`, until you raise its [feature compatibility version](https://www.mongodb.com/docs/manual/reference/command/setFeatureCompatibilityVersion/) to 7.0. Services that imitate MongoDB, such as Azure Cosmos DB and Amazon DocumentDB, are judged by the version they report, and are not supported, whichever version that is.
 
