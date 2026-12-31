@@ -93,6 +93,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 82 | The guide for moving from Prisma 6 says: when both applications use one database and a field gets another `@map`, `db update` renames it in the documents, so deploy both applications together with it. With prisma/orm#31647, Prisma notices such a change also when nothing else has changed | 2.1 (TML-4388), with 1.1 | Somebody follows the guide with both applications running |
 | 83 | Refusals of MongoDB schemas that can't work, such as a list stored as `_id`, are decided before GA, because a refusal after GA breaks somebody. They left prisma/orm#31647 on 2026-12-31 | 1.1 | The ticket is closed |
 | 84 | It is decided whether features that not every supported MongoDB server has need a capability, as `docs/design/subjects/databases.md` asks, or whether the server's own error is enough. With 7.0 as the oldest server, three more uses are concerned | 1.3 (TML-4719) | The page and the product agree |
+| 85 | A migration that moves documents waits until a majority of the replica set has the copy before it deletes the originals. Today, with the write concern `w: 1` and a failover at that moment, the documents can be lost | 1.2 (TML-4732) | A test on a replica set with a failover between the copy and the delete |
 
 ## 1a. Pull requests that have to ship in the same release
 
