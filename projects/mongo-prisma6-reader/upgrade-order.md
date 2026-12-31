@@ -10,9 +10,9 @@ The one list that the guide in prisma/web, the skill and the trial upgrade follo
 
 *(Server versions. Neither refusal is built yet, so this text ships with the release that holds them.)* The guide opens with:
 
-> **Check your server first.** Prisma 8 needs MongoDB 7.0 or later; Prisma 6 also ran on older versions. Run `db.version()` in `mongosh`. If it reports a version below 7.0, upgrade the server before you start: `prisma db sign` and every migration command refuse it. MongoDB itself supports 7.0 until 31 August 2027, and a Prisma 8 release after that date may stop supporting it.
+> **Check your server first.** Prisma 8 needs MongoDB 7.0.3 or later; Prisma 6 also ran on older versions. Run `db.version()` in `mongosh`. If it reports a version below 7.0.3, upgrade the server before you start: `prisma db sign` and every migration command refuse it. If the server was upgraded from MongoDB 6.0, also have an administrator check that its feature compatibility version is 7.0: until it is raised, the server behaves like 6.0, and some migrations fail. MongoDB itself supports 7.0 until 31 August 2027, and a Prisma 8 release after that date may stop supporting it.
 >
-> We don't test Azure Cosmos DB or Amazon DocumentDB, and don't claim that Prisma 8 works on them. If one reports a version below 7.0, it is refused.
+> We don't test Azure Cosmos DB or Amazon DocumentDB, and don't claim that Prisma 8 works on them. If one reports a version below 7.0.3, it is refused.
 
 The application needs the driver `mongodb` 7.6 or later, or 8. One that shares a connection with Mongoose 9 needs a version Mongoose accepts too, today `~7.9`.
 

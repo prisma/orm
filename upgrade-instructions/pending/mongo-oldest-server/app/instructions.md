@@ -38,7 +38,7 @@ db.runCommand({ buildInfo: 1 }).version
 
 On a server that is refused, `prisma db init`, `prisma db update` and `prisma db sign` fail, and so does `prisma db migrate` when it has something to write. `prisma db verify` fails when it reads the schema, which it doesn't with `--signature-only` or when the contract signature is missing or different. The dry runs don't check the version, so one that passes doesn't show that the server is supported. The application keeps running, because its client doesn't check either.
 
-A server upgraded from MongoDB 6.0 keeps the feature compatibility version 6.0, and behaves like 6.0, until an administrator raises it. Prisma needs 7.0, but doesn't check it, because most users may not read it. Ask an administrator to run `db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 })`. If it is 6.0, the [error reference](https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.EXECUTION_FAILED) says how to raise it, and what that means for going back to 6.0.
+A server upgraded from MongoDB 6.0 keeps the feature compatibility version 6.0, and behaves like 6.0, until an administrator raises it (Atlas does so by itself, unless somebody pinned it). Prisma needs 7.0, but doesn't check it, because most users may not read it. Ask an administrator to run `db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 })`. If it is 6.0, the [error reference](https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.EXECUTION_FAILED) says how to raise it, and what that means for going back to 6.0.
 
 ## `mongo-get-field-takes-a-name`
 

@@ -117,7 +117,7 @@ describe('MongoMigrationRunner, a use that MongoDB refuses below feature compati
     expect(failureFields(failure)).toEqual({
       code: 'MIGRATION.EXECUTION_FAILED',
       message: `Operation ${operation.id} failed: MongoDB error ${code}${codeName === undefined ? '' : ` (${codeName})`}: ${text}`,
-      why: `${WHY}${operation === copy ? " MongoDB's text names 7.1, but 7.0 is enough." : ''} Once the setting is raised, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
+      why: `${WHY}${operation === copy ? " MongoDB's text names 7.1, but 7.0 is enough." : ''} The failed apply changed nothing.`,
       meta: {
         operationId: operation.id,
         mongoCode: code,
@@ -137,7 +137,7 @@ describe('MongoMigrationRunner, a use that MongoDB refuses below feature compati
     );
 
     expect(why).toBe(
-      `${WHY} Once the setting is raised, run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.`,
+      `${WHY} A new run skips an operation whose check shows it already ran; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.`,
     );
   });
 

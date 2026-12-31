@@ -894,6 +894,21 @@ function rerunText(runAgain: string, before: Ran): string {
     : `${runAgain}; operations that already ran are skipped.`;
 }
 
+/** What a new run does with the operations that ran before the one that stopped, if there are any. */
+function newRunFacts(before: Ran): readonly string[] {
+  if (before.operations.length === 0) return [];
+  if (!before.skips) {
+    return [
+      'With postchecks or idempotency checks turned off, a new run skips no operation, so each operation that already ran runs again.',
+    ];
+  }
+  return before.operations.some((operation) => operation.postcheck.length === 0)
+    ? [
+        'A new run skips an operation whose check shows it already ran; an operation with no check, such as a copy in a dataTransform, runs again.',
+      ]
+    : ['A new run skips the operations that already ran.'];
+}
+
 function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undefined {
   const step = op.execute.find(({ command }) => command instanceof CollModCommand)?.command;
   return step instanceof CollModCommand && step.validator !== undefined ? step : undefined;
@@ -1544,7 +1559,7 @@ function featureCompatibilityVersionRefusal(
     'MIGRATION.EXECUTION_FAILED',
     `Operation ${op.id} failed: MongoDB error ${typeof codeName === 'string' ? `${mongoCode} (${codeName})` : mongoCode}: ${reason}`,
     {
-      why: `${why} ${rerunText('Once the setting is raised, run the command again', before)}`,
+      why: [why, ...newRunFacts(before)].join(' '),
       meta: {
         operationId: op.id,
         mongoCode,
