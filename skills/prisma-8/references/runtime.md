@@ -182,7 +182,7 @@ The concept: the runtime runs every statement and every transaction as an **acti
 - Interceptors, for statements: `beforeEncode(plan, ctx, params)` before parameters are encoded (throw to block the statement), `intercept.onQuery` / `intercept.onExecute` to supply a result instead of running it, and `onRow(row, plan, ctx)` for each driver row.
 - Client activities: a client library can start an activity of its own kind, which contains a hyphen, and send its statements beneath it. The SQL ORM runs every terminal method as one `orm-call` activity: `db.orm.public.User.first(...)` is one `orm-call`, with its statements, its own transaction and its read-backs beneath it. A middleware sees it through the same lifecycle events, with `activity.kind` set to that kind, and can supply its result through `intercept.onActivity(activity, ctx)`; the ORM then sends no statement. **The annotations of an ORM call are on the `orm-call` activity**, read with `handle.read(activity)` in `activityStarted`; the statements it sends carry none, so reading them from `plan.meta.annotations` finds nothing. `activity.contentHash()` gives the call's digest, computed only when asked. Outside a transaction it is finalized right after it ends; inside one, when the transaction ends, after its statements. A middleware that handles only some kinds should ignore the others rather than fail on them.
 
-**A hook can write on the transaction of its own statement,** for example an audit row. Open a nested transaction in the hook and await it. Prisma gives a middleware no transaction, so the application passes `tx` on. With a model `Audit` that has a field `sql` and no `@@map`, whose table is therefore `"Audit"`:
+**A hook can write on the transaction of its own statement,** for example an audit row. Open a nested transaction in the hook and await it. Prisma gives a middleware no transaction, so the application passes `tx` on. With a model `Audit` that has a field `sql`:
 
 ```typescript
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -197,9 +197,11 @@ export const audit: SqlMiddleware = {
   familyId: 'sql',
   async beforeEncode(plan) {
     const tx = currentTx.getStore();
-    // Skips the audit's own statement, and every other one on that table.
-    if (tx === undefined || plan.sql.includes('"Audit"')) return;
-    await tx.transaction((inner) => inner.orm.public.Audit.createAndCount([{ sql: plan.sql }]));
+    if (tx === undefined) return;
+    // `exit` keeps the hook from auditing the statement that writes the audit row.
+    await currentTx.exit(() =>
+      tx.transaction((inner) => inner.orm.public.Audit.createAndCount([{ sql: plan.sql }])),
+    );
   },
 };
 

@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import type { SqlMiddleware } from '@internal/sql-runtime';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   auditInNestedTransaction,
   hasParam,
@@ -14,16 +14,26 @@ describe('a nested transaction that a middleware hook opens and that rolls back,
   const { clientWith, inTransaction, insert, stored } = useAuditDatabase();
 
   describe('does not undo a write that was reported as done, when it is rolled back', () => {
+    let started: Promise<void>[] = [];
+    beforeEach(() => {
+      started = [];
+    });
+    const startUndoneAudit = (tx: Parameters<typeof undoneAudit>[0], ms: number) => {
+      const audit = undoneAudit(tx, ms).then(() => {});
+      started.push(audit);
+      return audit;
+    };
+
     it.each<[string, SqlMiddleware[]]>([
       [
         'not awaited, and the hook returns at once',
-        [inBeforeEncode(() => void undoneAudit(transactionNow(), 10))],
+        [inBeforeEncode(() => void startUndoneAudit(transactionNow(), 10))],
       ],
       [
         'not awaited, and the hook goes on for a while',
         [
           inBeforeEncode(() => {
-            void undoneAudit(transactionNow(), 25);
+            void startUndoneAudit(transactionNow(), 25);
             return delay(8);
           }),
         ],
@@ -32,7 +42,7 @@ describe('a nested transaction that a middleware hook opens and that rolls back,
         'awaited only for a limited time',
         [
           inBeforeEncode(async () => {
-            await Promise.race([undoneAudit(transactionNow(), 25), delay(8)]);
+            await Promise.race([startUndoneAudit(transactionNow(), 25), delay(8)]);
           }),
         ],
       ],
@@ -41,7 +51,7 @@ describe('a nested transaction that a middleware hook opens and that rolls back,
         [
           inBeforeEncode(() => {
             const tx = transactionNow();
-            setTimeout(() => void undoneAudit(tx, 25), 2);
+            setTimeout(() => void startUndoneAudit(tx, 25), 2);
           }),
           inBeforeEncode(() => delay(8)),
         ],
@@ -51,7 +61,7 @@ describe('a nested transaction that a middleware hook opens and that rolls back,
         [
           inBeforeEncode(() => {
             const tx = transactionNow();
-            setTimeout(() => void undoneAudit(tx, 25), 2);
+            setTimeout(() => void startUndoneAudit(tx, 25), 2);
             return delay(8);
           }),
         ],
@@ -59,7 +69,8 @@ describe('a nested transaction that a middleware hook opens and that rolls back,
     ])('%s', async (_, middleware) => {
       await inTransaction(clientWith(...middleware), async (tx) => {
         await insert(tx, 1);
-        await delay(45);
+        expect(started).toHaveLength(1);
+        await Promise.all(started);
       });
       expect(await stored()).toEqual({ users: [1], audits: 0 });
     });

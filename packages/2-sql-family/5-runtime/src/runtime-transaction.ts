@@ -299,11 +299,18 @@ abstract class TransactionBase
   }
 }
 
+interface TransactionEndListeners {
+  /** Called when the database has ended the transaction, or when a transaction with a timeout has lost its connection. The statements that the transaction holds back are sent then. It comes before the hooks for the end, because one of them may await such a statement. After a failed `COMMIT` or `ROLLBACK`, the transaction may still be open, so it isn't called. */
+  readonly databaseEnded: () => void;
+  /** Called when `close()` needn't wait for the transaction any longer: when the hooks have run, or when the end failed. */
+  readonly finished: () => void;
+}
+
 export class OuterTransaction extends TransactionBase {
   readonly signal: AbortSignal;
   private readonly controller = new AbortController();
   private readonly connection: SqlConnection;
-  private readonly endTransactionWork: () => void;
+  private readonly notify: TransactionEndListeners;
   private readonly timeout: number | undefined;
   private readonly deadline: number;
   private closed = false;
@@ -315,14 +322,14 @@ export class OuterTransaction extends TransactionBase {
     connection: SqlConnection,
     driverTx: SqlTransaction,
     activity: TransactionRun,
-    endTransactionWork: () => void,
+    notify: TransactionEndListeners,
     timeout: number | undefined,
   ) {
     const entry: StackEntry = { name: undefined, activity, commitEnding: undefined, state: 'open' };
     super(runtime, driverTx, activity, new TransactionStack(), entry);
     this.stack.push(entry);
     this.signal = this.controller.signal;
-    this.endTransactionWork = endTransactionWork;
+    this.notify = notify;
     this.timeout = timeout;
     this.deadline = performance.now() + (timeout ?? Number.POSITIVE_INFINITY);
     this.connection = connection;
@@ -363,16 +370,17 @@ export class OuterTransaction extends TransactionBase {
     try {
       await this.runtime.trackInFlight(() => this.driverTx.commit());
     } catch (error) {
-      this.endTransactionWork();
+      this.notify.finished();
       await this.activity.end({ by: 'commit', outcome: 'failed' });
       throw error;
     }
+    this.notify.databaseEnded();
     this.entry.state = 'committed';
     this.entry.commitEnding = this.activity.end({ by: 'commit', outcome: 'succeeded' });
     try {
       await this.entry.commitEnding;
     } finally {
-      this.endTransactionWork();
+      this.notify.finished();
     }
   }
 
@@ -391,7 +399,7 @@ export class OuterTransaction extends TransactionBase {
     try {
       await this.runtime.trackInFlight(() => this.driverTx.rollback());
     } catch (error) {
-      this.endTransactionWork();
+      this.notify.finished();
       await this.activity.end({
         by: 'rollback',
         outcome: 'failed',
@@ -399,6 +407,7 @@ export class OuterTransaction extends TransactionBase {
       });
       throw error;
     }
+    this.notify.databaseEnded();
     this.entry.state = 'rolled-back';
     try {
       await this.activity.end({
@@ -407,14 +416,14 @@ export class OuterTransaction extends TransactionBase {
         commitAttempted: this.commitAttempted,
       });
     } finally {
-      this.endTransactionWork();
+      this.notify.finished();
     }
   }
 
   private async refuseInvalidatedRollback(): Promise<void> {
     this.stopDeadline();
     this.stopAcceptingChildren();
-    this.endTransactionWork();
+    this.notify.finished();
     await this.activity.end({
       by: 'rollback',
       outcome: 'failed',
@@ -426,6 +435,7 @@ export class OuterTransaction extends TransactionBase {
   private async releaseConnection(): Promise<void> {
     this.stopDeadline();
     this.stopAcceptingChildren();
+    this.notify.databaseEnded();
     try {
       if (this.entry.state !== 'committed' && this.entry.state !== 'rolled-back') {
         this.entry.state = 'rolled-back';
@@ -438,7 +448,7 @@ export class OuterTransaction extends TransactionBase {
     } catch (error) {
       this.logDroppedError(error);
     } finally {
-      this.endTransactionWork();
+      this.notify.finished();
     }
   }
 

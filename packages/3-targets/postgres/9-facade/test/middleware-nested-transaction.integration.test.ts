@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import type { RuntimeTransaction, SqlMiddleware } from '@internal/sql-runtime';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import {
   auditInNestedTransaction,
   auditRow,
@@ -22,6 +22,18 @@ import {
 describe('a nested transaction that a middleware hook opens, on postgres', () => {
   const { clientWith, inTransaction, insert, stored } = useAuditDatabase();
 
+  /** A held connection that is released when the test ends, also when it fails: the pool has only this one. */
+  async function hold(db: Db) {
+    const connection = await db.runtime().connection();
+    let released: Promise<void> | undefined;
+    const release = () => {
+      released ??= connection.release();
+      return released;
+    };
+    onTestFinished(release);
+    return { connection, release };
+  }
+
   /** A held transaction with a middleware that puts each statement into a savepoint, which `inHook` opens in `beforeEncode`. */
   async function savepointAroundEach(inHook: (open: () => Promise<unknown>) => Promise<void>) {
     const savepoints = new WeakMap<object, Promise<RuntimeTransaction>>();
@@ -40,10 +52,10 @@ describe('a nested transaction that a middleware hook opens, on postgres', () =>
         await (result.outcome === 'failed' ? savepoint?.rollback() : savepoint?.commit());
       },
     });
-    const connection = await db.runtime().connection();
+    const { connection, release } = await hold(db);
     const transaction = await connection.transaction();
     const add = (id: number) => transaction.execute(db.sql.public.users.insert([user(id)]).build());
-    return { transaction, add, release: () => connection.release() };
+    return { transaction, add, release };
   }
 
   // What is in this block worked in release 8.0.1. An application that does it must be able to upgrade, so keep it working.
@@ -274,6 +286,7 @@ describe('a nested transaction that a middleware hook opens, on postgres', () =>
       const worker = setInterval(() => {
         for (const job of jobs.splice(0)) job();
       }, 1);
+      onTestFinished(() => clearInterval(worker));
       const db = clientWith(
         inBeforeEncode(() => {
           const tx = transactionNow();
@@ -283,7 +296,6 @@ describe('a nested transaction that a middleware hook opens, on postgres', () =>
         }),
       );
       await inTransaction(db, (tx) => insert(tx, 1));
-      clearInterval(worker);
       expect(await stored()).toEqual({ users: [1], audits: 1 });
     });
 
@@ -325,9 +337,9 @@ describe('a nested transaction that a middleware hook opens, on postgres', () =>
           await transaction.commit();
         }),
       );
-      const connection = await db.runtime().connection();
+      const { connection, release } = await hold(db);
       await connection.execute(db.sql.public.users.insert([user(1)]).build());
-      await connection.release();
+      await release();
       expect(await stored()).toEqual({ users: [1], audits: 1 });
     });
 

@@ -102,13 +102,17 @@ export class UnansweredStatements {
    *
    * It waits for the answer to each earlier statement that reaches the driver within one turn of the event loop, as statements normally do. It doesn't wait for one that takes longer, a late one: a middleware hook may be delaying that statement until this transaction ends, and both would wait for ever. A codec can make a statement late, too. Anything that a hook or codec awaits outside the queue of microtasks, such as a timer or WebCrypto, can take longer than that turn.
    *
+   * The earlier statements are those that are unanswered at the call. Pass `earlier` if something else, such as a hook, has to run between the request for the transaction and this call.
+   *
    * `ended` decides what happens to a late statement:
    *
    * - For a transaction that ends when its callback returns, pass a promise that resolves at that end. The late statement is sent after it.
    * - For a transaction that the caller ends with `commit()` or `rollback()`, pass `undefined`. The late statement may run inside the transaction. It can't be held back, because a middleware may have opened the transaction for that very statement, and may end the transaction only when the statement is done.
    */
-  async prepareForTransaction(ended: Promise<void> | undefined): Promise<void> {
-    const earlier = [...this.#statements];
+  async prepareForTransaction(
+    ended: Promise<void> | undefined,
+    earlier = this.statements,
+  ): Promise<void> {
     const unanswered = () => earlier.filter((statement) => this.#statements.has(statement));
     if (earlier.some((statement) => !statement.reachedDriver))
       await new Promise<void>((resolve) => scheduleNextTurn(resolve));
@@ -118,6 +122,10 @@ export class UnansweredStatements {
       await new Promise<void>((wake) => this.#waits.add({ statements: new Set(waitFor), wake }));
     }
     if (ended !== undefined) for (const statement of unanswered()) statement.holdBackUntil(ended);
+  }
+
+  get statements(): readonly TrackedStatement[] {
+    return [...this.#statements];
   }
 
   get active(): boolean {

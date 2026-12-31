@@ -3,7 +3,7 @@ import { startActivityOn } from '../src/activity-handle';
 import type { SqlMiddleware } from '../src/middleware/sql-middleware';
 import { withTransaction } from '../src/sql-runtime';
 import { deferred } from './closed-runtime-stub';
-import { createSetup, rawPlan, trace } from './transaction-activity-fixtures';
+import { createSetup, type DriverFailures, rawPlan, trace } from './transaction-activity-fixtures';
 
 function holdInMiddleware(sql: string) {
   const entered = deferred();
@@ -219,9 +219,9 @@ describe('a statement that a slow hook still keeps from the driver when a transa
   };
 
   /** A held connection whose driver records what it is sent. */
-  async function hold() {
+  async function hold(failures: DriverFailures = {}, ...others: SqlMiddleware[]) {
     const held = holdInMiddleware('insert outer');
-    const setup = createSetup({ middleware: [held.middleware] });
+    const setup = createSetup({ middleware: [held.middleware, ...others], failures });
     const driverConnection = await setup.driver.acquireConnection();
     const driverTransaction = await driverConnection.beginTransaction();
     for (const queryable of [driverConnection, driverTransaction]) {
@@ -300,6 +300,125 @@ describe('a statement that a slow hook still keeps from the driver when a transa
     await call.end({ outcome: 'failed' });
     await written;
     expect(trace(events)).toMatch(/begin, rollback, insert outer sent$/);
+  });
+
+  it.each([
+    { end: 'commit', callback: async () => {} },
+    {
+      end: 'rollback',
+      callback: async () => {
+        throw failure;
+      },
+    },
+  ])(
+    'is sent before the hooks for the $end of that transaction, which may await it',
+    async ({ end, callback }) => {
+      let written: Promise<unknown> | undefined;
+      const { held, events, connection } = await hold(
+        {},
+        {
+          name: 'awaits the earlier statement',
+          familyId: 'sql',
+          async activityEnded({ kind }) {
+            if (kind === 'transaction') await written;
+          },
+        },
+      );
+      written = connection.execute(rawPlan('insert outer'));
+      await held.entered.promise;
+      const call = await startActivityOn(connection, {
+        kind: 'test-call',
+        contentHash: async () => 'hash',
+      });
+      await call
+        .transaction(async () => {
+          await nextTurns();
+          held.resume.resolve();
+          await nextTurns();
+          await callback();
+        })
+        .catch((error: unknown) => expect(error).toBe(failure));
+      await call.end({ outcome: 'succeeded' });
+      expect(trace(events)).toMatch(new RegExp(`begin, ${end}, insert outer sent$`));
+    },
+  );
+
+  it('is sent only after the ROLLBACK when the COMMIT of that transaction fails', async () => {
+    const { held, events, connection } = await hold(
+      { commit: new Error('commit failed') },
+      {
+        name: 'goes on while the transaction ends',
+        familyId: 'sql',
+        async activityEnded({ kind }) {
+          if (kind === 'transaction') await nextTurns();
+        },
+      },
+    );
+    const written = connection.execute(rawPlan('insert outer'));
+    await held.entered.promise;
+    const call = await startActivityOn(connection, {
+      kind: 'test-call',
+      contentHash: async () => 'hash',
+    });
+    await expect(
+      call.transaction(async () => {
+        await nextTurns();
+        held.resume.resolve();
+        await nextTurns();
+      }),
+    ).rejects.toMatchObject({ code: 'RUNTIME.TRANSACTION_COMMIT_FAILED' });
+    await written;
+    await call.end({ outcome: 'failed' });
+    expect(trace(events)).toMatch(/begin, commit, rollback, insert outer sent$/);
+  });
+
+  it('is sent only after the connection is destroyed when the COMMIT and the ROLLBACK fail', async () => {
+    const { held, events, connection } = await hold({
+      commit: new Error('commit failed'),
+      rollback: new Error('rollback failed'),
+    });
+    const written = connection.execute(rawPlan('insert outer'));
+    await held.entered.promise;
+    const call = await startActivityOn(connection, {
+      kind: 'test-call',
+      contentHash: async () => 'hash',
+    });
+    await expect(
+      call.transaction(async () => {
+        await nextTurns();
+        held.resume.resolve();
+        await nextTurns();
+      }),
+    ).rejects.toMatchObject({ code: 'RUNTIME.TRANSACTION_COMMIT_FAILED' });
+    await Promise.allSettled([written]);
+    await call.end({ outcome: 'failed' });
+    expect(trace(events)).toMatch(/begin, commit, rollback, destroy, insert outer sent$/);
+  });
+
+  it('is sent before BEGIN when a hook for the start of that transaction awaits it', async () => {
+    let written: Promise<unknown> | undefined;
+    const { held, events, connection } = await hold(
+      {},
+      {
+        name: 'awaits the earlier statement',
+        familyId: 'sql',
+        async activityStarted({ kind }) {
+          if (kind !== 'transaction') return;
+          await nextTurns();
+          held.resume.resolve();
+          await written;
+        },
+      },
+    );
+    written = connection.execute(rawPlan('insert outer'));
+    await held.entered.promise;
+    const call = await startActivityOn(connection, {
+      kind: 'test-call',
+      contentHash: async () => 'hash',
+    });
+    await call.transaction(async () => {});
+    await call.end({ outcome: 'succeeded' });
+    expect(trace(events)).toMatch(/insert outer sent, begin, commit$/);
   });
 
   it('runs in a transaction that is opened by hand, so that a hook can put its statement into one', async () => {

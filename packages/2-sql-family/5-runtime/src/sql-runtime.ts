@@ -392,7 +392,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   readonly #inFlight = new InFlightOperations();
   // Transactions from their start until their commit or rollback settles. close() waits for them once it refuses, but an open transaction alone does not keep a 'when-idle' close from starting to refuse.
   readonly #openTransactionWork = new InFlightOperations();
-  // Ends the open-transaction record of the transaction most recently begun on each connection.
+  // For each connection, what to do when it is given up: end the open-transaction record of the transaction most recently begun on it, and send the statements which that transaction holds back.
   readonly #transactionWorkOn = new WeakMap<SqlQueryable, () => void | Promise<void>>();
   #openActivityHandles = 0;
   #refusing = false;
@@ -1711,9 +1711,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     const interruption = new InterruptionSignal();
     this.#startingTransactions.set(connection, interruption);
     const unanswered = this.#unansweredOnConnection.get(connection);
-    const prepared = unanswered?.active
-      ? unanswered.prepareForTransaction(endedByCallback ? ended : undefined)
-      : undefined;
+    const earlier = unanswered?.active ? unanswered.statements : undefined;
     let activity: TransactionActivityRun<SqlMiddlewareContext>;
     try {
       activity = await startTransactionActivity<SqlMiddlewareContext>({
@@ -1730,7 +1728,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     }
     let driverTx: SqlTransaction;
     try {
-      if (prepared !== undefined) await interruption.waitUntilDoneOrInterrupted(prepared);
+      // After the hooks for the start, because one of them may await an earlier statement.
+      if (unanswered !== undefined && earlier !== undefined)
+        await interruption.waitUntilDoneOrInterrupted(
+          unanswered.prepareForTransaction(endedByCallback ? ended : undefined, earlier),
+        );
       if (interruption.interrupted) throw releasedInTransactionError();
       driverTx = await connection.beginTransaction(
         options === undefined ? undefined : driverOptions,
@@ -1749,7 +1751,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       connection,
       driverTx,
       activity,
-      endTransactionWork,
+      { databaseEnded: recordEnd, finished: endOpenWork },
       timeout,
     );
     this.#startingTransactions.delete(connection);
