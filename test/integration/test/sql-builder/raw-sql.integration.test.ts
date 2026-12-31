@@ -213,6 +213,21 @@ describe('integration: rawSql expression in typed builder', {
       expect(rows).toEqual([{ id: 1, found: true, other: false }]);
     });
 
+    it('keeps the other conditions when a raw one holds an OR', async () => {
+      const db = sql({ context, rawCodecInferer: postgresRawCodecInferer });
+
+      const rows = await buildRuntime().query(
+        db.public.posts
+          .select('id')
+          .where((f, fns) => fns.eq(f.user_id, 1))
+          .where((f, fns) => fns.raw`${f.views} < 20 OR ${f.views} >= 100`.returns('pg/bool@1'))
+          .orderBy('id')
+          .build(),
+      );
+
+      expect(rows).toEqual([{ id: 1 }]);
+    });
+
     it('rawSql with a literal scalar expression returns the same value for every row', async () => {
       const adapter = postgresRawCodecInferer;
       const db = sql({ context, rawCodecInferer: adapter });

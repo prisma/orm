@@ -83,6 +83,17 @@ export function describeOrmReads(server: LiveServer): void {
       });
     });
 
+    it('keeps every filter when one is raw SQL with an OR', async () => {
+      await withSeededDatabase(server, exampleDatabase, async (url) => {
+        await using db = server.client({ url, verifyContractSignature: false });
+        const rows = await db.orm.Post.select('id')
+          .where({ id: 1 })
+          .where((p, { fns }) => fns.raw`${p.id} = 1 OR ${p.id} = 2`.returns('mysql/boolean@1'))
+          .all();
+        expect(rows).toEqual([{ id: 1 }]);
+      });
+    });
+
     it('aggregates a collection, and answers an empty one with a zero count and nulls', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
         await using db = server.client({ url, verifyContractSignature: false });

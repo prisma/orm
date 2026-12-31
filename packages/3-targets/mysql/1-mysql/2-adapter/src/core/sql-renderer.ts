@@ -138,6 +138,7 @@ function needsGrouping(expr: AnyExpression): boolean {
   switch (expr.kind) {
     case 'operation':
     case 'subquery':
+    case 'raw-expr':
       return true;
     case 'column-ref':
     case 'identifier-ref':
@@ -158,7 +159,6 @@ function needsGrouping(expr: AnyExpression): boolean {
     case 'prepared-param-ref':
     case 'literal':
     case 'list':
-    case 'raw-expr':
       return false;
   }
 }
@@ -500,7 +500,7 @@ export class MysqlSqlRenderer {
       case 'and':
         return expr.exprs.length === 0
           ? 'TRUE'
-          : `(${expr.exprs.map((part) => this.renderExpr(part, ctx)).join(' AND ')})`;
+          : `(${expr.exprs.map((part) => this.andOperand(part, ctx)).join(' AND ')})`;
       case 'or':
         return expr.exprs.length === 0
           ? 'FALSE'
@@ -666,6 +666,12 @@ export class MysqlSqlRenderer {
         : this.renderExpr(expr.right, ctx);
     if (op === 'isDistinctFrom') return `NOT (${left} <=> ${right})`;
     return `${left} ${token} ${right}`;
+  }
+
+  /** An operand of `AND`, grouped when it is raw SQL, whose text can hold an `OR`, which binds looser. */
+  private andOperand(expr: AnyExpression, ctx: RenderContext): string {
+    const rendered = this.renderExpr(expr, ctx);
+    return expr.kind === 'raw-expr' ? `(${rendered})` : rendered;
   }
 
   private arithmeticOperand(expr: AnyExpression, ctx: RenderContext): string {

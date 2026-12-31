@@ -557,10 +557,13 @@ const PREDICATE_KINDS: ReadonlySet<AnyExpression['kind']> = new Set([
   'exists',
 ]);
 
-/** A comparison's left operand, grouped when it is a predicate, an operation or a subquery. */
+/** A comparison's left operand, grouped when it is a predicate, an operation, a subquery or raw SQL. */
 function groupedLeftOperand(node: AnyExpression, rendered: string): string {
   if (isArithmetic(node)) return rendered;
-  return PREDICATE_KINDS.has(node.kind) || node.kind === 'operation' || node.kind === 'subquery'
+  return PREDICATE_KINDS.has(node.kind) ||
+    node.kind === 'operation' ||
+    node.kind === 'subquery' ||
+    node.kind === 'raw-expr'
     ? `(${rendered})`
     : rendered;
 }
@@ -594,6 +597,12 @@ const COMPARISON_OPERATORS: Readonly<Record<string, string>> = {
 
 function isArithmetic(node: AnyExpression): boolean {
   return node.kind === 'binary' && Object.hasOwn(ARITHMETIC_OPERATORS, node.op);
+}
+
+/** An operand of `AND`, grouped when it is raw SQL, whose text can hold an `OR`, which binds looser. */
+function andOperand(node: AnyExpression, contract: PostgresContract, pim: ParamIndexMap): string {
+  const rendered = renderExpr(node, contract, pim);
+  return node.kind === 'raw-expr' ? `(${rendered})` : rendered;
 }
 
 function arithmeticOperand(
@@ -912,7 +921,7 @@ function renderExpr(expr: AnyExpression, contract: PostgresContract, pim: ParamI
       if (node.exprs.length === 0) {
         return 'TRUE';
       }
-      return `(${node.exprs.map((part) => renderExpr(part, contract, pim)).join(' AND ')})`;
+      return `(${node.exprs.map((part) => andOperand(part, contract, pim)).join(' AND ')})`;
     case 'or':
       if (node.exprs.length === 0) {
         return 'FALSE';

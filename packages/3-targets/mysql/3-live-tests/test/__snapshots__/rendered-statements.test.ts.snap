@@ -204,7 +204,7 @@ exports[`the statements MySQL live tests send > reads through the ORM and the SQ
         "params": [
           9007199254740993n,
         ],
-        "sql": "SELECT \`id\` AS \`id\` FROM \`Counter\` WHERE \`Counter\`.\`big\` + 0 = ?1",
+        "sql": "SELECT \`id\` AS \`id\` FROM \`Counter\` WHERE (\`Counter\`.\`big\` + 0) = ?1",
       },
     ],
   },

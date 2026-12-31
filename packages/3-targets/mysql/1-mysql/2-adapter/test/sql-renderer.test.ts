@@ -522,6 +522,22 @@ describe('MySQL lowering of expressions', () => {
       sqlOf(RawQueryAst.affectedCount(['SELECT ', ParamRef.of(1), ' + 1'])),
     ]).toEqual(['SELECT `user`.`id` AS `id` FROM `user` WHERE `user`.`id` > ?1', 'SELECT ?1 + 1']);
   });
+
+  it('groups raw SQL that holds an OR inside AND, a comparison and a null check', () => {
+    const either = new RawExpr({
+      parts: ['email IS NULL OR id > 1'],
+      returns: { codecId: 'mysql/boolean@1', nullable: false },
+    });
+    expect([
+      whereOf(AndExpr.of([BinaryExpr.eq(id, LiteralExpr.of(1)), either])),
+      whereOf(BinaryExpr.eq(either, LiteralExpr.of(false))),
+      whereOf(NullCheckExpr.isNull(either)),
+    ]).toEqual([
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`id` = 1 AND (email IS NULL OR id > 1))',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (email IS NULL OR id > 1) = FALSE',
+      'SELECT `user`.`id` AS `id` FROM `user` WHERE (email IS NULL OR id > 1) IS NULL',
+    ]);
+  });
 });
 
 describe('MySQL placeholder check', () => {
@@ -890,7 +906,7 @@ describe('MySQL lowering of a statement embedded in raw SQL', () => {
     expect(
       lower(selectId.withWhere(AndExpr.of([BinaryExpr.eq(email, ParamRef.of('a@b.c')), exists]))),
     ).toEqual({
-      sql: 'SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`email` = ?1 AND EXISTS (SELECT `user`.`id` AS `id`, `user`.`email` AS `email` FROM `user` WHERE `user`.`id` > ?2))',
+      sql: 'SELECT `user`.`id` AS `id` FROM `user` WHERE (`user`.`email` = ?1 AND (EXISTS (SELECT `user`.`id` AS `id`, `user`.`email` AS `email` FROM `user` WHERE `user`.`id` > ?2)))',
       params: [
         { kind: 'literal', value: 'a@b.c' },
         { kind: 'literal', value: 2 },

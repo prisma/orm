@@ -406,7 +406,7 @@ function renderExpr(expr: AnyExpression, ctx: SqliteRenderContext): string {
       if (node.exprs.length === 0) {
         return 'TRUE';
       }
-      return `(${node.exprs.map((part) => renderExpr(part, ctx)).join(' AND ')})`;
+      return `(${node.exprs.map((part) => andOperand(part, ctx)).join(' AND ')})`;
     case 'or':
       if (node.exprs.length === 0) {
         return 'FALSE';
@@ -544,6 +544,7 @@ function requiresNullCheckGrouping(kind: AnyExpression['kind']): boolean {
   switch (kind) {
     case 'operation':
     case 'subquery':
+    case 'raw-expr':
       return true;
     case 'column-ref':
     case 'identifier-ref':
@@ -564,7 +565,6 @@ function requiresNullCheckGrouping(kind: AnyExpression['kind']): boolean {
     case 'prepared-param-ref':
     case 'literal':
     case 'list':
-    case 'raw-expr':
       return false;
   }
 }
@@ -589,6 +589,12 @@ const COMPARISON_OPERATORS: Readonly<Record<string, string>> = {
   in: 'IN',
   notIn: 'NOT IN',
 };
+
+/** An operand of `AND`, grouped when it is raw SQL, whose text can hold an `OR`, which binds looser. */
+function andOperand(expr: AnyExpression, ctx: SqliteRenderContext): string {
+  const rendered = renderExpr(expr, ctx);
+  return expr.kind === 'raw-expr' ? `(${rendered})` : rendered;
+}
 
 function arithmeticOperand(expr: AnyExpression, ctx: SqliteRenderContext): string {
   const rendered = renderExpr(expr, ctx);
@@ -636,7 +642,9 @@ function renderBinary(expr: BinaryExpr, ctx: SqliteRenderContext): string {
   const leftExpr = expr.left;
   const left = renderExpr(leftExpr, ctx);
   const leftRendered =
-    leftExpr.kind === 'operation' || leftExpr.kind === 'subquery' ? `(${left})` : left;
+    leftExpr.kind === 'operation' || leftExpr.kind === 'subquery' || leftExpr.kind === 'raw-expr'
+      ? `(${left})`
+      : left;
 
   const rightNode = expr.right;
   let right: string;
