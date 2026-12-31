@@ -46,10 +46,11 @@ function describeDocumentId(id: unknown): string | undefined {
   return previewWireValue(id);
 }
 
-/** The stored document a field is read from, as a decode failure names it. */
-interface StoredDocument {
+/** Where a stored document is, as a decode failure names it. */
+interface DocumentLocation {
   readonly collection: string;
-  readonly id: string | undefined;
+  /** The `_id` as text. */
+  readonly documentId: string | undefined;
   /** Whether `include` joined it into the document that was read. */
   readonly included: boolean;
   /** Whether the command that returned it has deleted it. */
@@ -78,30 +79,30 @@ const LEAVE_OUT_INCLUDE: NextAction = {
   label: 'Leave the include out of the read',
 };
 
-function nextActionsFor({ included, deleted }: StoredDocument): readonly NextAction[] {
+function nextActionsFor({ included, deleted }: DocumentLocation): readonly NextAction[] {
   if (included) return [REPAIR_INCLUDED, LEAVE_OUT_INCLUDE];
   return deleted ? [CHANGE_TYPE, LEAVE_OUT_FIELD] : [REPAIR_FIELD, CHANGE_TYPE, LEAVE_OUT_FIELD];
 }
 
-/** The failure to decode the field at `path` of `document`. `problem` never contains the stored value. */
+/** The failure to decode the field at `path` of `document`. `problem` continues the message after the name of the collection. Don't put the stored value into it: only the message of a codec may contain it. */
 function decodeFailure(
-  document: StoredDocument,
+  location: DocumentLocation,
   path: string,
   problem: string,
   codecDetails: Readonly<Record<string, unknown>> = {},
-  nextActions: readonly NextAction[] = nextActionsFor(document),
+  nextActions: readonly NextAction[] = nextActionsFor(location),
 ): Error {
-  const { collection, id, deleted } = document;
-  const ofDocument = id === undefined ? '' : ` of the document with _id ${id}`;
+  const { collection, documentId, deleted } = location;
+  const ofDocument = documentId === undefined ? '' : ` of the document with _id ${documentId}`;
   const sentence = /[.!?]$/.test(problem) ? problem : `${problem}.`;
   const otherModel = deleted
     ? ''
-    : ' A document of another model in the same collection is not damaged.';
+    : ' If this document belongs to another model that shares the collection, it is not damaged.';
   return Object.assign(
     runtimeError(
       'RUNTIME.DECODE_FAILED',
       `Failed to decode field ${path}${ofDocument} in collection '${collection}'${sentence}${otherModel}`,
-      { ...codecDetails, collection, path, ...ifDefined('documentId', id) },
+      { ...codecDetails, collection, path, ...ifDefined('documentId', documentId) },
     ),
     { nextActions },
   );
@@ -112,7 +113,7 @@ function decodeFailure(
  */
 function codecFailure(
   error: unknown,
-  document: StoredDocument,
+  location: DocumentLocation,
   path: string,
   codec: string,
   wireValue: unknown,
@@ -121,10 +122,10 @@ function codecFailure(
   const structured = isStructuredError(error) ? error : undefined;
   if (structured !== undefined && structured.code !== 'RUNTIME.DECODE_FAILED') return error;
   const message = error instanceof Error ? error.message : String(error);
-  // The runtime alone says which document failed and whether a write was stored, also when it leaves them out.
+  // Only the runtime knows which document failed and whether a write took effect. When it says neither, a codec's keys of these names must not stand in for it.
   const { documentId: _documentId, write: _write, ...codecDetails } = structured?.meta ?? {};
   const failure = decodeFailure(
-    document,
+    location,
     path,
     ` with codec '${codec}': ${message}`,
     { ...codecDetails, codec, wirePreview: previewWireValue(wireValue) },
@@ -135,13 +136,13 @@ function codecFailure(
 }
 
 /** Whether the codec stores `null` as a value of its type, as those of `Json` and `Bson` do. */
-function holdsNull({ dataType }: MongoCodec<string>): boolean {
+function typeHoldsNull({ dataType }: MongoCodec<string>): boolean {
   if (!isMongoDataType(dataType)) return false;
   const { bsonTypes } = dataType.mongo;
   return bsonTypes.length === 0 || bsonTypes.includes('null');
 }
 
-/** Whether `value` is one of `members`, also when the contract holds the equal member in another form. */
+/** Whether `value` is one of `members` by the equality of its data type, which can count `1.5` and `1.50` as one value. */
 function isMember(
   value: unknown,
   members: readonly JsonValue[],
@@ -176,7 +177,7 @@ function defineOwn(target: Record<string, unknown>, key: string, value: unknown)
 }
 
 /**
- * Decodes a row through the codecs its shape names. A value that the field's type does not hold fails with a `RUNTIME.DECODE_FAILED` that names the collection, the field and the `_id` of the stored document that holds it, when that document carries one. `registry` has every codec that the shape names, because `assertShapeCodecs` refuses the others before the command is sent. `deleted` says that the command that returned the row has deleted the document. ADR 356.
+ * Decodes a row through the codecs its shape names. A value that the field's type does not hold fails with a `RUNTIME.DECODE_FAILED` that names the collection, the field and the `_id` of the stored document that holds it, when that document carries one. `registry` has every codec that the shape names, because `assertShapeCodecsRegistered` refuses the others before the command is sent. `deleted` says that the command that returned the row has deleted the document. ADR 356.
  */
 export async function decodeMongoRow(
   row: unknown,
@@ -196,15 +197,17 @@ export async function decodeMongoRow(
   const out: Record<string, unknown> = {};
   const tasks: Array<Promise<void>> = [];
 
-  // Awaited with the codecs, so that no codec that fails too rejects unobserved.
-  function fail(document: StoredDocument, path: string, problem: string): void {
-    tasks.push(Promise.reject(decodeFailure(document, path, problem)));
+  // Queued and not thrown, because the codecs that already run have to be awaited: if one of them failed later, nobody would handle its rejection.
+  function fail(location: DocumentLocation, path: string, problem: string): void {
+    tasks.push(Promise.reject(decodeFailure(location, path, problem)));
   }
 
   function codecOf(codecId: string): MongoCodec<string> {
     const codec = registry.get(codecId);
     if (codec === undefined) {
-      throw new InvariantError(`A result shape names codec '${codecId}', which is not registered`);
+      throw new InvariantError(
+        `Codec '${codecId}' is not registered, which should have been refused before the command was sent`,
+      );
     }
     return codec;
   }
@@ -213,7 +216,7 @@ export async function decodeMongoRow(
     wire: unknown,
     { codecId, members }: Extract<MongoFieldShape, { kind: 'leaf' }>,
     path: string,
-    document: StoredDocument,
+    location: DocumentLocation,
     assign: (v: unknown) => void,
   ): Promise<void> {
     const codec = codecOf(codecId);
@@ -221,12 +224,12 @@ export async function decodeMongoRow(
     try {
       value = await codec.fromWire(wire, ctx);
     } catch (error) {
-      throw codecFailure(error, document, path, codecId, wire);
+      throw codecFailure(error, location, path, codecId, wire);
     }
     if (members !== undefined && !isMember(value, members, codec)) {
       const list = members.map((member) => JSON.stringify(member)).join(', ');
       throw decodeFailure(
-        document,
+        location,
         path,
         `: the stored value is not a member of the enum that types the field, whose members are ${list}`,
         { codec: codecId },
@@ -235,11 +238,11 @@ export async function decodeMongoRow(
     assign(value);
   }
 
-  function walkNothing(
+  function walkMissingOrNull(
     value: null | undefined,
     fieldShape: Exclude<MongoFieldShape, { kind: 'unknown' }>,
     path: string,
-    document: StoredDocument,
+    location: DocumentLocation,
     assign: (v: unknown) => void,
     isElement: boolean,
   ): void {
@@ -253,21 +256,21 @@ export async function decodeMongoRow(
     }
     if (!isElement) {
       const found = value === null ? 'holds null for' : 'has no value for';
-      fail(document, path, `: the document ${found} the field, which is required`);
+      fail(location, path, `: the document ${found} the field, which is required`);
       return;
     }
-    if (fieldShape.kind === 'leaf' && holdsNull(codecOf(fieldShape.codecId))) {
-      tasks.push(decodeLeaf(null, fieldShape, path, document, assign));
+    if (fieldShape.kind === 'leaf' && typeHoldsNull(codecOf(fieldShape.codecId))) {
+      tasks.push(decodeLeaf(null, fieldShape, path, location, assign));
       return;
     }
-    fail(document, path, ': the list holds null, and its elements are required');
+    fail(location, path, ': the list holds null, and its elements are required');
   }
 
   function walkField(
     value: unknown,
     fieldShape: MongoFieldShape,
     path: string,
-    document: StoredDocument,
+    location: DocumentLocation,
     assign: (v: unknown) => void,
     isElement = false,
   ): void {
@@ -276,20 +279,17 @@ export async function decodeMongoRow(
       return;
     }
     if (value === null || value === undefined) {
-      walkNothing(value, fieldShape, path, document, assign, isElement);
+      walkMissingOrNull(value, fieldShape, path, location, assign, isElement);
       return;
     }
-    // Exhaustive over the remaining `MongoFieldShape['kind']` by construction:
-    // adding a new variant must add a corresponding arm or the
-    // `satisfies never` below would error at type-check time.
     switch (fieldShape.kind) {
       case 'leaf':
-        tasks.push(decodeLeaf(value, fieldShape, path, document, assign));
+        tasks.push(decodeLeaf(value, fieldShape, path, location, assign));
         return;
       case 'document': {
         if (!isDocument(value)) {
           const found = Array.isArray(value) ? 'a list' : 'a single value';
-          fail(document, path, `: ${found} is stored where an embedded document belongs`);
+          fail(location, path, `: ${found} is stored where an embedded document belongs`);
           return;
         }
         // Pre-seed with a shallow copy so unshaped subdocument keys
@@ -304,11 +304,11 @@ export async function decodeMongoRow(
         const inner = isStoredDocument
           ? {
               collection: fieldShape.collection ?? collection,
-              id: describeDocumentId(ownValue(value, '_id')),
+              documentId: describeDocumentId(ownValue(value, '_id')),
               included,
               deleted,
             }
-          : document;
+          : location;
         for (const [fk, fShape] of Object.entries(fieldShape.fields)) {
           const fieldPath = isStoredDocument ? fk : `${path}.${fk}`;
           walkField(ownValue(value, fk), fShape, fieldPath, inner, (v) => defineOwn(nested, fk, v));
@@ -317,7 +317,7 @@ export async function decodeMongoRow(
       }
       case 'array': {
         if (!Array.isArray(value)) {
-          fail(document, path, ': a single value is stored where a list belongs');
+          fail(location, path, ': a single value is stored where a list belongs');
           return;
         }
         const arr: unknown[] = [];
@@ -326,7 +326,7 @@ export async function decodeMongoRow(
           const assignElement = (v: unknown) => {
             arr[i] = v;
           };
-          walkField(value[i], fieldShape.element, `${path}.${i}`, document, assignElement, true);
+          walkField(value[i], fieldShape.element, `${path}.${i}`, location, assignElement, true);
         }
         return;
       }
@@ -339,10 +339,10 @@ export async function decodeMongoRow(
     /* v8 ignore stop */
   }
 
-  const id = describeDocumentId(rowObj['_id']);
-  const document: StoredDocument = { collection, id, included: false, deleted };
+  const documentId = describeDocumentId(rowObj['_id']);
+  const location: DocumentLocation = { collection, documentId, included: false, deleted };
   for (const [k, fShape] of Object.entries(shape.fields)) {
-    walkField(ownValue(rowObj, k), fShape, k, document, (v) => defineOwn(out, k, v));
+    walkField(ownValue(rowObj, k), fShape, k, location, (v) => defineOwn(out, k, v));
   }
 
   // Pass through any row fields the shape does not describe. The shape is a

@@ -170,7 +170,7 @@ describe('decodeMongoRow refuses a value where its shape allows none such', () =
   it('never returns the stored value of a field whose codec is not registered', async () => {
     const mystery = { kind: 'leaf', codecId: 'no/such@1', nullable: false } as const;
     await expect(decode({ mystery: 1 }, { mystery })).rejects.toThrow(
-      "A result shape names codec 'no/such@1', which is not registered",
+      "Codec 'no/such@1' is not registered",
     );
   });
 
@@ -188,7 +188,7 @@ describe('decodeMongoRow checks a field typed by an enum', () => {
     expect(await decode({ role: 'ADMIN' }, { role })).toEqual({ role: 'ADMIN' });
     const failure = await failureOf({ _id: 1, role: 'OWNER' }, { role });
     expect(failure.message).toBe(
-      'Failed to decode field role of the document with _id 1 in collection \'users\': the stored value is not a member of the enum that types the field, whose members are "USER", "ADMIN". A document of another model in the same collection is not damaged.',
+      'Failed to decode field role of the document with _id 1 in collection \'users\': the stored value is not a member of the enum that types the field, whose members are "USER", "ADMIN". If this document belongs to another model that shares the collection, it is not damaged.',
     );
     expect(failure.details).toEqual({
       collection: 'users',
@@ -247,18 +247,18 @@ describe('what a decode failure advises', () => {
   it('repair, another type, or leaving the field out', async () => {
     const failure = await failureOf({ _id: 1 }, { f: text });
     expect(labels(failure)).toEqual(['Repair the field in the stored document', change, leaveOut]);
-    expect(failure.message).toContain('A document of another model');
+    expect(failure.message).toContain('belongs to another model');
   });
 
   it('no repair of a document that is deleted', async () => {
     const failure = await failureOf({ _id: 1 }, { f: text }, true);
     expect(labels(failure)).toEqual([change, leaveOut]);
-    expect(failure.message).not.toContain('A document of another model');
+    expect(failure.message).not.toContain('belongs to another model');
   });
 
   it("only what the codec advises, when it does, and the codec's details give way", async () => {
     const failure = await failureOf({ f: 1 }, { f: picky });
-    expect(failure.message).toContain("with codec 'test/picky@1': Not today. A document");
+    expect(failure.message).toContain("with codec 'test/picky@1': Not today. If this document");
     expect(failure.details).toEqual({
       mood: 'bad',
       collection: 'users',

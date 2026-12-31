@@ -74,7 +74,7 @@ describe('documents that Prisma 6 wrote, read with the contract of the Prisma 6 
     timeouts.spinUpMongoMemoryServer,
   );
 
-  // The table of the upgrade instructions.
+  // The values in the table "With a Prisma 6 schema" of upgrade-instructions/pending/mongo-reads-refuse/app/instructions.md, or the guide it was merged into.
   it(
     'fail for the values that Prisma 6 reads and Prisma 8 refuses',
     () =>

@@ -9,7 +9,7 @@ import type { MongoCollectionContext } from '../src/collection';
 const anyCodec = { get: () => undefined, has: () => true };
 const noMutationDefaults: MutationDefaults = { applyMutationDefaults: () => [] };
 
-/** An execution context over a contract without enums, that claims to have every codec, and the given mutation defaults. */
+/** An execution context with the given mutation defaults, over a contract without enums. Its codec lookup says that every codec is registered, and returns none. */
 export function contextOf<TContract extends MongoContract>(
   contract: TContract,
   mutationDefaults: MutationDefaults = noMutationDefaults,

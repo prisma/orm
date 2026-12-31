@@ -1,5 +1,5 @@
 import { AsyncIterableResult, runtimeError } from '@internal/framework-components/runtime';
-import { recordDatabaseAnswerToWrite } from '@internal/mongo-query-ast/document-reads';
+import { markWriteResultFromDriver } from '@internal/mongo-query-ast/document-reads';
 import type { MongoQueryExecutor, MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import { describe, expect, it } from 'vitest';
 import { createMongoCollection } from '../src/collection';
@@ -40,11 +40,11 @@ describe('updateAll()', () => {
 
   it('says that the write was stored when an updated document cannot be decoded', async () => {
     const updated = { matchedCount: 1, modifiedCount: 1 };
-    recordDatabaseAnswerToWrite(updated);
+    markWriteResultFromDriver(updated);
     const { rows } = updateAll([[{ _id: 'u1' }], [updated], decodeFailed()], () => true);
     await expect(rows).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
-      message: 'Cannot read it. The write was stored, so do not repeat it.',
+      message: 'Cannot read it. The write took effect, so do not repeat it.',
       details: { path: 'email', write: 'applied' },
     });
   });

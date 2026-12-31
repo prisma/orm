@@ -53,7 +53,7 @@ function isBinary(value: unknown): value is Binary {
 }
 
 /**
- * A stored `int`, `long` or `double` as a `number` or `bigint`, in whichever form the driver hands it over: `promoteValues`, `promoteLongs` and `useBigInt64` decide between a `number`, a `bigint` and an `Int32`, `Double` or `Long`. Any other value is returned as it is.
+ * Turns a stored `int`, `long` or `double` into a `number` or `bigint`. The driver returns one of these already, or an `Int32`, `Double` or `Long`, as `promoteValues`, `promoteLongs` and `useBigInt64` decide. Any other value is returned as it is.
  */
 function unwrapNumber(wire: unknown): unknown {
   if (typeof wire !== 'object' || wire === null) return wire;
@@ -191,8 +191,15 @@ function exactNumberOf(wire: unknown): number | undefined {
   return BigInt(number) === stored ? number : undefined;
 }
 
+/** What was stored in place of a `double`. A `long` is refused only for the digits that a `double` lacks. */
+function describeNotADouble(wire: unknown): string {
+  return typeof unwrapNumber(wire) === 'bigint'
+    ? 'a BSON long that a double would round'
+    : describeWire(wire);
+}
+
 export function doubleDecode(codecId: string, wire: unknown): number {
-  return exactNumberOf(wire) ?? refuseWire(codecId, 'a number that a double holds exactly', wire);
+  return exactNumberOf(wire) ?? refuseWire(codecId, 'a number', wire, describeNotADouble(wire));
 }
 
 export function vectorDecode(codecId: string, wire: unknown): readonly number[] {
@@ -205,7 +212,7 @@ export function vectorDecode(codecId: string, wire: unknown): readonly number[] 
         codecId,
         'an array of numbers',
         wire,
-        `an array whose element ${index} is ${describeWire(element)}`,
+        `an array whose element ${index} is ${describeNotADouble(element)}`,
       ),
   );
 }

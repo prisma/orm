@@ -18,7 +18,6 @@ import {
 
 const HEX = '65f0000000000000000000a1';
 const INT = 'a whole number from -2147483648 to 2147483647';
-const FLOAT = 'a number that a double holds exactly';
 
 const CLIENTS = {
   'the default options': {},
@@ -73,9 +72,14 @@ describe.each(Object.entries(CLIENTS))('codecs read with %s', (_name, options) =
       new Timestamp({ t: 1, i: 1 }),
       'a BSON date; received a BSON timestamp',
     ],
-    ['Float', mongoDoubleCodec, '5', `${FLOAT}; received a string`],
-    ['Float', mongoDoubleCodec, Long.fromBigInt(2n ** 53n + 1n), `${FLOAT}; received a BSON long`],
-    ['Float', mongoDoubleCodec, Decimal128.fromString('5'), `${FLOAT}; received a BSON decimal`],
+    ['Float', mongoDoubleCodec, '5', 'a number; received a string'],
+    [
+      'Float',
+      mongoDoubleCodec,
+      Long.fromBigInt(2n ** 53n + 1n),
+      'a number; received a BSON long that a double would round',
+    ],
+    ['Float', mongoDoubleCodec, Decimal128.fromString('5'), 'a number; received a BSON decimal'],
     ['Int', mongoInt32Codec, new Double(5.5), `${INT}; received a number with a fraction`],
     ['Int', mongoInt32Codec, new Double(2 ** 31), `${INT}; received a number outside the range`],
     ['Int', mongoInt32Codec, Long.fromBigInt(2n ** 60n), `${INT}; received a number outside`],

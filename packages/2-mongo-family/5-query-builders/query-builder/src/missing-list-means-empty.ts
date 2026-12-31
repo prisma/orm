@@ -2,7 +2,7 @@ import { governingControlPolicy } from '@internal/contract/types';
 import type { MongoContract } from '@internal/mongo-contract';
 
 /**
- * Whether a document of `collection` that lacks a required list, or holds `null` for it, means an empty one. True only for a collection that Prisma 6 laid out, which left an unset list out of the document. Such a collection is managed, has no validator in the contract, and is not a time series, the one other kind of managed collection that has none. When several namespaces hold the collection, all their entries must say so. ADR 356.
+ * Whether a required list that is missing or `null` in a document of `collection` reads as an empty list. This holds only for a collection of a contract read from a Prisma 6 schema, because Prisma 6 did not store unset lists. The contract does not record that origin, so it is inferred: the collection is managed and has no validator. A time series is left out, because it never has one. When several namespaces hold the collection, this must be true of each of its entries. ADR 356.
  */
 export function missingListMeansEmpty(
   contract: Pick<MongoContract, 'storage' | 'defaultControlPolicy'>,

@@ -21,8 +21,8 @@ import { missingListMeansEmpty } from './missing-list-means-empty';
 
 const UNKNOWN: MongoFieldShape = Object.freeze({ kind: 'unknown' as const });
 
-/** The contract a shape is read from, and the collection that stores the documents it describes. */
-export interface MongoShapeSource {
+/** A contract, and the name of the collection in it that stores the documents a shape describes. */
+export interface MongoContractAndCollection {
   readonly contract: Pick<MongoContract, 'storage' | 'defaultControlPolicy'>;
   readonly collection: string;
 }
@@ -32,7 +32,7 @@ interface FieldShapeContext {
   readonly missingListMeansEmpty: boolean;
 }
 
-function contextOf({ contract, collection }: MongoShapeSource): FieldShapeContext {
+function contextOf({ contract, collection }: MongoContractAndCollection): FieldShapeContext {
   return {
     storage: contract.storage,
     missingListMeansEmpty: missingListMeansEmpty(contract, collection),
@@ -121,7 +121,7 @@ function fieldShape(
  */
 export function contractFieldToMongoFieldShape(
   field: ContractField,
-  source: MongoShapeSource,
+  source: MongoContractAndCollection,
 ): MongoFieldShape {
   return freezeMongoFieldShape(fieldShape(field, contextOf(source), new Set()));
 }
@@ -131,7 +131,7 @@ export function contractFieldToMongoFieldShape(
  */
 export function contractModelToMongoResultShape(
   model: ContractModel<MongoModelStorage>,
-  options: MongoShapeSource & {
+  options: MongoContractAndCollection & {
     readonly selection?: readonly string[];
     /** The shape of each included relation, keyed by the include's alias: the key its documents have in the returned document. */
     readonly includes?: Readonly<Record<string, MongoFieldShape>>;

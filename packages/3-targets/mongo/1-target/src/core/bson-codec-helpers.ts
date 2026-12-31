@@ -131,7 +131,12 @@ function decodeValue(value: unknown): unknown {
 }
 
 /**
- * Returns the wire value as the driver produced it, except that a `DBRef` the `bson` library read from a `{ $ref, $id }` subdocument becomes that document again, `{ $ref, $id[, $db], ...fields }`, with its members' BSON types kept, at any depth and inside a `Code` scope; and that a `bigint`, which the driver reads for a `long` with `useBigInt64`, becomes the `Long` that `BsonValue` types it as. A value holding neither is returned as the same object.
+ * Returns the wire value as the driver produced it, with two exceptions, at any depth and inside a `Code` scope:
+ *
+ * - A `DBRef`, which the `bson` library makes of a `{ $ref, $id }` subdocument, becomes that document again, `{ $ref, $id[, $db], ...fields }`, with its members' BSON types kept.
+ * - A `bigint`, which the driver returns for a `long` with `useBigInt64`, becomes a `Long`, as `BsonValue` types it.
+ *
+ * A value that holds neither is returned as the same object.
  */
 export function decodeBsonValue(wire: unknown): BsonValue {
   return blindCast<

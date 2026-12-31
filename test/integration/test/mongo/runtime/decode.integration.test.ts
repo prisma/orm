@@ -137,7 +137,7 @@ describe('Mongo runtime decode integration', { timeout: timeouts.spinUpMongoMemo
       expect({ code: err.code, message: err.message, details: err.details }).toEqual({
         code: 'RUNTIME.DECODE_FAILED',
         message:
-          "Failed to decode field price of the document with _id 65f0000000000000000000b2 in collection 'posts' with codec 'mongo/decimal128@1': mongo/decimal128@1 wire value must be a Decimal128. A document of another model in the same collection is not damaged.",
+          "Failed to decode field price of the document with _id 65f0000000000000000000b2 in collection 'posts' with codec 'mongo/decimal128@1': mongo/decimal128@1 wire value must be a Decimal128. If this document belongs to another model that shares the collection, it is not damaged.",
         details: {
           codecId: 'mongo/decimal128@1',
           received: 'number',

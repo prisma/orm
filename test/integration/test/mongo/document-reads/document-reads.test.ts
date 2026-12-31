@@ -169,7 +169,7 @@ describe('a write that returns a document that does not fit', () => {
     const applied = {
       code,
       details: { ...details, write: 'applied' },
-      message: expect.stringContaining('The write was stored, so do not repeat it.'),
+      message: expect.stringContaining('The write took effect, so do not repeat it.'),
     };
 
     await expect(user.updateFirst({ hits: 1 })).rejects.toMatchObject(applied);
@@ -211,7 +211,7 @@ describe('a write that returns a document that does not fit', () => {
     expect(await stored('users').findOne()).toEqual({ _id: id, tags: [] });
     expect(error).toMatchObject(failure('users', 'name'));
     expect(error).not.toHaveProperty('details.write');
-    expect(error).not.toMatchObject({ message: expect.stringContaining('The write was stored') });
+    expect(error).not.toMatchObject({ message: expect.stringContaining('The write took effect') });
   });
 
   it('says so also when updateAll includes the document that does not fit', async () => {

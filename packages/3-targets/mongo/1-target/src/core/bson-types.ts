@@ -1,4 +1,3 @@
-/** The BSON type of each `bson` class, by its `_bsontype` tag. */
 export const BSON_TYPE_BY_TAG: Readonly<Record<string, string>> = {
   ObjectId: 'objectId',
   Int32: 'int',

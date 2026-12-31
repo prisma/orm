@@ -6,7 +6,7 @@ export type MongoResultShape =
   | { readonly kind: 'document'; readonly fields: Readonly<Record<string, MongoFieldShape>> }
   | { readonly kind: 'unknown' };
 
-/** What a required field reads as when the document has no value for it, or `null`. */
+/** What a read returns for a required list whose key is missing from the document, or stored as `null`. */
 export type MongoWhenMissing = NonExhaustive<{ readonly kind: 'empty-list' }, 'kind'>;
 
 export type MongoFieldShape =
@@ -23,7 +23,7 @@ export type MongoFieldShape =
       readonly fields: Readonly<Record<string, MongoFieldShape>>;
       /** A stored document of the plan's collection inside a command result, such as the document an insert returns: a decode failure in it names its `_id` and gives the field's path from it. */
       readonly row?: true;
-      /** The collection that stores this document, when it was joined into the one that was read: a decode failure in it names this collection and its own `_id`, and gives the field's path from it. */
+      /** Set only on a document that an include joined into the one that was read: the collection that stores it. A decode failure in it names this collection and its own `_id`, and gives the field's path from it. */
       readonly collection?: string;
     }
   | {

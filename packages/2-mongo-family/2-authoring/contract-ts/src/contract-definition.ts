@@ -115,7 +115,7 @@ export interface ContractDefinition {
   readonly enums?: Readonly<Record<string, EnumTypeHandle>>;
   /** Root name to model name. Derived from the models when absent. */
   readonly roots?: Readonly<Record<string, string>>;
-  /** Whether each collection gets a validator derived from its models. Without validators, an enum a validator could not list is not refused, and a read of a managed collection gives `[]` for a missing required list, as for documents that Prisma 6 wrote (`missingListMeansEmpty` in the query builder). */
+  /** Whether each collection gets a validator derived from its models. `false` has two more effects. An enum that a validator could not list is accepted. And a read of a managed collection returns `[]` for a missing required list, because Prisma 6 left unset lists out of its documents (`missingListMeansEmpty` in the query builder). */
   readonly writesCollectionValidators: boolean;
   /** Warnings the source collected before the build, reported with the build's own. */
   readonly warnings: readonly AuthoringWarning[] | undefined;

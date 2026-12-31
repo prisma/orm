@@ -21,9 +21,9 @@ import {
 import type { MongoCodecTypesBase } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoDriver, MongoLoweredDraft } from '@internal/mongo-lowering';
 import {
-  assertShapeCodecs,
-  decodeFailureAfterWrite,
-  recordDatabaseAnswerToWrite,
+  addStoredWriteToDecodeFailure,
+  assertShapeCodecsRegistered,
+  markWriteResultFromDriver,
 } from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
@@ -419,7 +419,7 @@ class MongoRuntimeImpl
   ): Promise<StatementSteps<Row>> {
     const { resultShape, command } = exec;
     if (resultShape !== undefined) {
-      assertShapeCodecs(resultShape, this.#codecs, command.collection);
+      assertShapeCodecsRegistered(resultShape, this.#codecs, command.collection);
     }
     // Stays false when a middleware supplies the rows, because then nothing was written.
     let written = false;
@@ -429,7 +429,7 @@ class MongoRuntimeImpl
       const decoded = decodeMongoRow(row, shape, this.#codecs, collection, codecCtx, deleted);
       return written
         ? decoded.catch((error: unknown) => {
-            throw decodeFailureAfterWrite(error);
+            throw addStoredWriteToDecodeFailure(error);
           })
         : decoded;
     };
@@ -441,7 +441,7 @@ class MongoRuntimeImpl
       },
       (row) => {
         checkAborted(codecCtx, 'stream');
-        if (written) recordDatabaseAnswerToWrite(row);
+        if (written) markWriteResultFromDriver(row);
         return blindCast<
           Row | Promise<Row>,
           'a driver row, decoded by the result shape when the plan has one, matches the plan _row phantom'

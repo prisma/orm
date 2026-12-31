@@ -22,8 +22,8 @@ function fieldShapeAtPath(shape: MongoResultShape, path: string): MongoFieldShap
   return shape.fields[path] ?? unknownShape;
 }
 
-/** Records what a stage does to `key`. MongoDB writes a dotted key into the document that its first segment holds, or into a new one, so nothing is known about that segment any more. */
-function setField(
+/** Sets the shape of `key`, or forgets the shape of the field that a dotted key changes a part of. MongoDB writes a dotted key into the document that its first segment holds, or into a new one, so nothing is known about that segment any more. */
+function setOrForgetField(
   fields: Record<string, MongoFieldShape>,
   key: string,
   shape: MongoFieldShape,
@@ -53,10 +53,10 @@ function resultShapeAfterProject(
       continue;
     }
     if (value === 1) {
-      setField(fields, key, currentShape.fields[key] ?? unknownShape);
+      setOrForgetField(fields, key, currentShape.fields[key] ?? unknownShape);
       continue;
     }
-    setField(fields, key, shapeForExpr(currentShape, value));
+    setOrForgetField(fields, key, shapeForExpr(currentShape, value));
   }
   if (!Object.hasOwn(stage.projection, '_id') && currentShape.fields['_id']) {
     fields['_id'] = currentShape.fields['_id'];
@@ -73,7 +73,7 @@ function resultShapeAfterAddFields(
   }
   const fields: Record<string, MongoFieldShape> = { ...currentShape.fields };
   for (const [key, expr] of Object.entries(stage.fields)) {
-    setField(fields, key, shapeForExpr(currentShape, expr));
+    setOrForgetField(fields, key, shapeForExpr(currentShape, expr));
   }
   return freezeMongoResultShape({ kind: 'document' as const, fields });
 }

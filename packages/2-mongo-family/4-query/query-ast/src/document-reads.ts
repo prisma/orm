@@ -3,7 +3,7 @@ import type { MongoCodecLookup } from './execution-context';
 import type { MongoFieldShape, MongoResultShape } from './result-shape';
 
 /** Refuses a shape that names a codec the client does not have. Call it before the command is sent, so that no write is stored whose result cannot be read. */
-export function assertShapeCodecs(
+export function assertShapeCodecsRegistered(
   shape: MongoResultShape,
   codecs: MongoCodecLookup,
   collection: string,
@@ -25,7 +25,7 @@ export function assertShapeCodecs(
       const { codecId } = field;
       throw runtimeError(
         'RUNTIME.CODEC_DESCRIPTOR_MISSING',
-        `No codec is registered for codecId '${codecId}', which field ${path} in collection '${owner}' uses. Pass the extension that provides the codec to the client.`,
+        `No codec is registered for codecId '${codecId}', which field ${path} in collection '${owner}' uses. When you create the client, pass it the extension that provides this codec.`,
         { codecId, collection: owner, path },
       );
     }
@@ -33,12 +33,12 @@ export function assertShapeCodecs(
   if (shape.kind === 'document') visitFields(shape.fields, collection, '');
 }
 
-/** The failure to decode a document that is read after a write was stored: the same failure, which also says so. Any other error is returned as it is. */
-export function decodeFailureAfterWrite(error: unknown): unknown {
+/** Adds to a decode failure that the write which returned the document took effect, so that the caller does not repeat it. Any other error is returned as it is. */
+export function addStoredWriteToDecodeFailure(error: unknown): unknown {
   if (!isRuntimeError(error) || error.code !== 'RUNTIME.DECODE_FAILED') return error;
   const failure = runtimeError(
     error.code,
-    `${error.message} The write was stored, so do not repeat it.`,
+    `${error.message} The write took effect, so do not repeat it.`,
     { ...error.details, write: 'applied' },
   );
   return Object.assign(
@@ -48,14 +48,14 @@ export function decodeFailureAfterWrite(error: unknown): unknown {
   );
 }
 
-const databaseAnswersToWrites = new WeakSet<object>();
+const writeResultsFromDriver = new WeakSet<object>();
 
-/** Records that `row` is the database's own answer to a write, which a row that a middleware supplied is not. The row itself stays as it is, because the application's middleware sees it too. */
-export function recordDatabaseAnswerToWrite(row: unknown): void {
-  if (typeof row === 'object' && row !== null) databaseAnswersToWrites.add(row);
+/** Remembers that the driver returned `row` as the result of a write, and not a middleware that answered in its place. The row itself gets no mark, because the application's middleware would see it. */
+export function markWriteResultFromDriver(row: unknown): void {
+  if (typeof row === 'object' && row !== null) writeResultsFromDriver.add(row);
 }
 
-/** Whether `recordDatabaseAnswerToWrite` was called with this same object, so that the write it answers was sent. */
-export function isDatabaseAnswerToWrite(row: unknown): boolean {
-  return typeof row === 'object' && row !== null && databaseAnswersToWrites.has(row);
+/** Whether `row` is an object that was given to `markWriteResultFromDriver`: if so, the write reached the driver. A copy of the row is not recognized. */
+export function isWriteResultFromDriver(row: unknown): boolean {
+  return typeof row === 'object' && row !== null && writeResultsFromDriver.has(row);
 }

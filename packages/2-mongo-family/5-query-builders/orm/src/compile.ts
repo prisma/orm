@@ -27,7 +27,7 @@ import {
 } from '@internal/mongo-query-ast/execution';
 import {
   contractModelToMongoResultShape,
-  type MongoShapeSource,
+  type MongoContractAndCollection,
 } from '@internal/mongo-query-builder';
 import { ifDefined } from '@internal/utils/defined';
 import type { MongoCollectionState, MongoIncludeExpr } from './collection-state';
@@ -42,7 +42,7 @@ function isToOne(include: MongoIncludeExpr): boolean {
  */
 function includeShape(
   include: MongoIncludeExpr,
-  contract: MongoShapeSource['contract'],
+  contract: MongoContractAndCollection['contract'],
 ): MongoFieldShape {
   const collection = include.from;
   const target = contractModelToMongoResultShape(include.targetModel, { contract, collection });
@@ -138,7 +138,7 @@ export function compileMongoQuery(
   state: Omit<MongoCollectionState, 'variantFilter' | 'whereAll'>,
   storageHash: string,
   model: ContractModel<MongoModelStorage>,
-  contract: MongoShapeSource['contract'],
+  contract: MongoContractAndCollection['contract'],
 ): MongoQueryPlan<Record<string, unknown>> {
   const stages: MongoPipelineStage[] = [];
 

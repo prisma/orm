@@ -1,10 +1,10 @@
 import { runtimeError } from '@internal/framework-components/runtime';
 import { describe, expect, it } from 'vitest';
 import {
-  assertShapeCodecs,
-  decodeFailureAfterWrite,
-  isDatabaseAnswerToWrite,
-  recordDatabaseAnswerToWrite,
+  addStoredWriteToDecodeFailure,
+  assertShapeCodecsRegistered,
+  isWriteResultFromDriver,
+  markWriteResultFromDriver,
 } from '../src/document-reads';
 import type { MongoFieldShape } from '../src/result-shape';
 
@@ -13,10 +13,10 @@ const unknown = { kind: 'leaf', codecId: 'test/unknown@1', nullable: true } as c
 const codecs = { get: () => undefined, has: (id: string) => id === 'test/known@1' };
 
 function check(fields: Record<string, MongoFieldShape>): () => void {
-  return () => assertShapeCodecs({ kind: 'document', fields }, codecs, 'posts');
+  return () => assertShapeCodecsRegistered({ kind: 'document', fields }, codecs, 'posts');
 }
 
-describe('assertShapeCodecs', () => {
+describe('assertShapeCodecsRegistered', () => {
   it('accepts a shape whose codecs are all registered', () => {
     expect(check({ a: known, b: { kind: 'unknown' } })).not.toThrow();
   });
@@ -45,14 +45,14 @@ describe('assertShapeCodecs', () => {
     expect(check(fields)).toThrow(
       expect.objectContaining({
         code: 'RUNTIME.CODEC_DESCRIPTOR_MISSING',
-        message: `No codec is registered for codecId 'test/unknown@1', which field ${path} in collection '${collection}' uses. Pass the extension that provides the codec to the client.`,
+        message: `No codec is registered for codecId 'test/unknown@1', which field ${path} in collection '${collection}' uses. When you create the client, pass it the extension that provides this codec.`,
         details: { codecId: 'test/unknown@1', collection, path },
       }),
     );
   });
 });
 
-describe('decodeFailureAfterWrite', () => {
+describe('addStoredWriteToDecodeFailure', () => {
   it('says that the write was stored, and keeps the rest of the failure', () => {
     const cause = new Error('refused');
     const nextActions = [{ kind: 'edit-file', label: 'Do this' }];
@@ -60,9 +60,9 @@ describe('decodeFailureAfterWrite', () => {
       runtimeError('RUNTIME.DECODE_FAILED', 'Cannot read it.', { path: 'name' }),
       { cause, nextActions },
     );
-    expect(decodeFailureAfterWrite(failure)).toMatchObject({
+    expect(addStoredWriteToDecodeFailure(failure)).toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
-      message: 'Cannot read it. The write was stored, so do not repeat it.',
+      message: 'Cannot read it. The write took effect, so do not repeat it.',
       details: { path: 'name', write: 'applied' },
       cause,
       nextActions,
@@ -73,15 +73,15 @@ describe('decodeFailureAfterWrite', () => {
     ['of another code', runtimeError('RUNTIME.ABORTED', 'Aborted')],
     ['of the driver', new Error('connection lost')],
   ])('returns an error %s as it is', (_which, error) => {
-    expect(decodeFailureAfterWrite(error)).toBe(error);
+    expect(addStoredWriteToDecodeFailure(error)).toBe(error);
   });
 });
 
-describe('isDatabaseAnswerToWrite', () => {
+describe('isWriteResultFromDriver', () => {
   it('knows the row that was recorded, and no equal one', () => {
     const row = { modifiedCount: 1 };
-    recordDatabaseAnswerToWrite(row);
-    recordDatabaseAnswerToWrite(undefined);
-    expect([row, { ...row }, undefined].map(isDatabaseAnswerToWrite)).toEqual([true, false, false]);
+    markWriteResultFromDriver(row);
+    markWriteResultFromDriver(undefined);
+    expect([row, { ...row }, undefined].map(isWriteResultFromDriver)).toEqual([true, false, false]);
   });
 });

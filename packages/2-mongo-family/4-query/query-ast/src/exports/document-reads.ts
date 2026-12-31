@@ -1,6 +1,6 @@
 export {
-  assertShapeCodecs,
-  decodeFailureAfterWrite,
-  isDatabaseAnswerToWrite,
-  recordDatabaseAnswerToWrite,
+  addStoredWriteToDecodeFailure,
+  assertShapeCodecsRegistered,
+  isWriteResultFromDriver,
+  markWriteResultFromDriver,
 } from '../document-reads';

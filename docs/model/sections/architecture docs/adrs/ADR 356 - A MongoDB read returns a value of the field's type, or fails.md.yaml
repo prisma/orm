@@ -4,7 +4,7 @@
 - heading: "ADR 356 — A MongoDB read returns a value of the field's type, or fails"
   hash: "a07dd845"
 - heading: "At a glance"
-  hash: "f8d2f828"
+  hash: "03a179db"
 - heading: "Decision"
   hash: "7aa29e8c"
   entries: "POS-89501 e3a848bb"

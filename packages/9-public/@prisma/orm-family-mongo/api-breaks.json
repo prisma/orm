@@ -5,7 +5,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "00714b8f60e892bb",
+    "fingerprint": "0bab153847dc822f",
     "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; and `variantFilter`, the condition that a related document is of the variant the relation targets, so that `include()` no longer returns documents of other variants; code that builds an include by hand must set both. See upgrade-instructions/pending/mongo-include-alias and upgrade-instructions/pending/mongo-one-operation-per-field. Its last argument is the contract in place of the contract's storage, because the shape of the result also depends on the contract's control policy. See upgrade-instructions/pending/mongo-reads-refuse."
   },
   {
@@ -131,7 +131,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "a9c31de57f15b21f",
+    "fingerprint": "5e9025a6263cfc2d",
     "reason": "It takes the contract and the collection in place of the contract's storage, because a read checks each document against the shape, and the control policy, which is outside the storage, decides whether a missing list reads as an empty one. They are required, because a shape made without them would leave values unchecked. See upgrade-instructions/pending/mongo-reads-refuse."
   },
   {
@@ -140,7 +140,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "42278c8be9cd35ed",
+    "fingerprint": "b8aa14a224e76d62",
     "reason": "It takes the contract and the collection in place of the contract's storage, because a read checks each document against the shape, and the control policy, which is outside the storage, decides whether a missing list reads as an empty one. They are required, because a shape made without them would leave values unchecked. See upgrade-instructions/pending/mongo-reads-refuse."
   }
 ]

@@ -7,7 +7,7 @@ import { mongoQuery } from '../src/query';
 import {
   contractFieldToMongoFieldShape,
   contractModelToMongoResultShape,
-  type MongoShapeSource,
+  type MongoContractAndCollection,
 } from '../src/result-shape';
 import { contextOf } from './fixtures/test-context';
 import { testContract } from './fixtures/test-contract';
@@ -31,8 +31,11 @@ function storageWith(
   };
 }
 
-function sourceOf(storage: { readonly namespaces: object }): MongoShapeSource {
-  return { contract: { storage } as unknown as MongoShapeSource['contract'], collection: 'c' };
+function sourceOf(storage: { readonly namespaces: object }): MongoContractAndCollection {
+  return {
+    contract: { storage } as unknown as MongoContractAndCollection['contract'],
+    collection: 'c',
+  };
 }
 
 const orders = { contract: testContract, collection: 'orders' };

@@ -31,9 +31,9 @@ import {
   ownDocumentIdFieldOf,
 } from '@internal/mongo-contract';
 import {
-  assertShapeCodecs,
-  decodeFailureAfterWrite,
-  isDatabaseAnswerToWrite,
+  addStoredWriteToDecodeFailure,
+  assertShapeCodecsRegistered,
+  isWriteResultFromDriver,
 } from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
@@ -848,7 +848,7 @@ export class MongoCollectionImpl<
       );
       const { resultShape } = self.#compile();
       if (resultShape !== undefined) {
-        assertShapeCodecs(resultShape, self.#ctx.context.codecs, self.#collectionName);
+        assertShapeCodecsRegistered(resultShape, self.#ctx.context.codecs, self.#collectionName);
       }
       const ids = await self.#readMatchingIds();
       if (ids.length === 0) return;
@@ -864,7 +864,7 @@ export class MongoCollectionImpl<
       try {
         yield* self.#clone({ filters: [idFilter] }).#query();
       } catch (error) {
-        throw isDatabaseAnswerToWrite(answer) ? decodeFailureAfterWrite(error) : error;
+        throw isWriteResultFromDriver(answer) ? addStoredWriteToDecodeFailure(error) : error;
       }
     }
     return new AsyncIterableResult(gen());

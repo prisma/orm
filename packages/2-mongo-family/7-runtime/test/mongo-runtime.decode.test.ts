@@ -133,7 +133,7 @@ describe('MongoRuntime', () => {
           () => expect.unreachable('the query fails'),
           (error: { message: string; details: object; nextActions: { label: string }[] }) => error,
         );
-    const stored = 'The write was stored, so do not repeat it.';
+    const stored = 'The write took effect, so do not repeat it.';
 
     it.each(['insertOne', 'insertMany', 'findOneAndUpdate', 'findOneAndDelete'])(
       'says after %s that the write was stored',
