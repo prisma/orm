@@ -37,7 +37,7 @@ The adapter declares none, because there is no such fact about an adapter.[^POS-
 A connection is the whole way to the database.[^POS-61980] If a *pooler* stands in between, a program that shares a few connections among many clients, it counts, too.[^POS-61980] Some poolers keep one connection for a client as long as its transaction lasts, and then the driver's list is right. In a mode that allows only single statements, there are no interactive transactions, whatever the driver can do. If your application changes to a way that provides less, you have to change the list, and the database has to be signed again, because the signature also covers the list.[^POS-52242]
 
 [^POS-61980]: **POS-61980.** A connection must be understood as the whole way to the database, a pooler in between included. *Scope:* Capabilities that begin with `conn.`. Where a pooler allows only single statements, there are no interactive transactions, whatever the driver can do.
-[^POS-52242]: **POS-52242.** If an application changes to a connection that provides less, the author has to change the list in the contract, and the database has to be signed again. *Scope:* Every contract for a SQL database, because the contract signature also covers the list.
+[^POS-52242]: **POS-52242.** If an application changes to a connection that provides less, the author has to change the list in the contract, and the database has to be signed again. *Scope:* Every contract for a SQL database, because the contract signature also covers the list. *Explained in:* [Databases](../databases.md#you-usually-import-one-package-such-as-prismaorm-mysql)
 
 ## You choose the required capabilities, usually as a supplied list
 

@@ -2,6 +2,7 @@
 type: Position
 description: "Shared code must call an interface that each target implements, and never ask which database it is working with."
 x-serves: [PRI-831913]
+x-follows-from: [POS-75993]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The adapter must neither change what the statement in a plan does nor make several statements of it."
+x-serves: [PRI-145404]
 ---
 
 # Scope

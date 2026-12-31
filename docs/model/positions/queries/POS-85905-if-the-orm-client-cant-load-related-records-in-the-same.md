@@ -9,5 +9,6 @@ Reads with `include` on SQL databases whose contract lacks one of the three capa
 
 # Presented in
 
+* [Databases](../../../design/subjects/databases.md)
 * [Queries](../../../design/subjects/queries.md)
 * [The ORM client](../../../design/subjects/queries/orm-client.md)

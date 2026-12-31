@@ -91,7 +91,7 @@ The same tests of the ORM client run against both databases.[^POS-15451] Where t
 
 **Your own SQL must not change `sql_mode` or the character set, or it can open the way to SQL injection.**[^POS-39439] The library behind the driver writes each value into the statement as a quoted and escaped text, while other libraries send the values separately. MySQL and MariaDB have settings that change how such a text is read, above all these two. The driver sets them for each connection.[^POS-68536] If raw SQL, a stored procedure or a trigger changes them, a value can be read as SQL.[^POS-39439] The [README of the package](../../../../packages/3-targets/mysql/1-mysql/9-facade/README.md#environment-requirements) has the settings, and what else raw SQL must not contain.
 
-[^POS-39439]: **POS-39439.** SQL that the user writes, stored procedures and triggers must not change the settings by which a quoted text is read. *Scope:* MySQL and MariaDB, because a value of a query could then be read as SQL.
+[^POS-39439]: **POS-39439.** SQL that the user writes, stored procedures and triggers must not change the settings by which a quoted text is read. *Scope:* MySQL and MariaDB, because a value of a query could then be read as SQL. *Explained in:* [Databases](../databases.md#the-adapter-turns-each-plan-into-exactly-one-statement)
 [^POS-68536]: **POS-68536.** The driver must set, for each connection, the settings that change how a quoted text is read. *Scope:* MySQL and MariaDB, because the library behind the driver writes the values into the statement, and a value could otherwise be read as SQL.
 
 <!-- recall:begin -->

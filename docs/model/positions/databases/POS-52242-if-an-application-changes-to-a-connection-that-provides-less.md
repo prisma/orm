@@ -9,4 +9,5 @@ Every contract for a SQL database, because the contract signature also covers th
 
 # Presented in
 
+* [Databases](../../../design/subjects/databases.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)

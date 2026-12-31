@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Neither an adapter nor an extension may declare capabilities."
+x-follows-from: [POS-79829]
 ---
 
 # Scope
