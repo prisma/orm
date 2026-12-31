@@ -9,7 +9,6 @@ import {
 } from '@internal/type-implementations/temporal-text';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
-import { wireText } from './bson-scalar-helpers';
 import {
   errorDateTimeUnreadable,
   errorDateTimeUnwritable,
@@ -49,37 +48,29 @@ export function storedTextForWrite(
   }
 }
 
-/** The text of a BSON string MongoDB returned, when it is in the form `stored` writes. Any other text is refused as `RUNTIME.DECODE_FAILED`, because a filter looks for the form a write stores and would not find it. */
+/** The stored form of a BSON string MongoDB returned, as `stored` reads it; text `stored` refuses is refused as `RUNTIME.DECODE_FAILED`. */
 export function storedTextFromWire(
   codecId: string,
   wire: unknown,
   stored: (text: string) => string,
 ): string {
-  const text = wireText(wire);
-  if (text === undefined) {
+  if (typeof wire !== 'string') {
     throw errorDateTimeUnreadable({
       codecId,
       value: String(wire),
       detail: `MongoDB returned ${describeValue(wire)}, not a string.`,
     });
   }
-  let written: string;
   try {
-    written = stored(text);
+    return stored(wire);
   } catch (cause) {
     throw errorDateTimeUnreadable({
       codecId,
-      value: JSON.stringify(text),
+      value: JSON.stringify(wire),
       detail: messageOf(cause),
       cause,
     });
   }
-  if (written === text) return text;
-  throw errorDateTimeUnreadable({
-    codecId,
-    value: JSON.stringify(text),
-    detail: `a write stores this value as ${JSON.stringify(written)}, and a filter looks for that text. Rewrite the stored text in that form.`,
-  });
 }
 
 /** The BSON date MongoDB returned, as the `Date` the driver reads it as. */

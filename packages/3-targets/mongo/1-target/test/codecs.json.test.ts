@@ -3,6 +3,7 @@ import {
   Binary,
   BSON,
   BSONRegExp,
+  BSONSymbol,
   Code,
   DBRef,
   Decimal128,
@@ -39,7 +40,7 @@ function encodeRefusal(received: string, path: string) {
 function decodeRefusal(type: string, path: string) {
   return expect.objectContaining({
     code: 'RUNTIME.DECODE_FAILED',
-    message: `mongo/json@1 wire value contains a non-JSON BSON ${type} at ${path}. Leave the field out with select, and declare it Bson to read any BSON value. A Prisma 6 schema has no such type, so there leave it out until you move to a Prisma 8 schema.`,
+    message: `mongo/json@1 wire value contains a non-JSON BSON ${type} at ${path}`,
   });
 }
 
@@ -143,6 +144,11 @@ describe('mongoJsonCodec encode refusals say how to store the value', () => {
       'Store the bytes as a base64 string, or declare the field Bytes or Bson.',
     ],
     [
+      'Binary',
+      new Binary(new Uint8Array([1])),
+      'Store the bytes as a base64 string, or declare the field Bytes, Uuid or Bson.',
+    ],
+    [
       'ObjectId',
       new ObjectId('65f000000000000000000009'),
       'Store its hex string, or declare the field ObjectId or Bson.',
@@ -162,6 +168,7 @@ describe('mongoJsonCodec encode refusals say how to store the value', () => {
   ])('%s', async (received, value, fix) => {
     await expect(mongoJsonCodec.toWire(notJson({ at: value }), {})).rejects.toMatchObject({
       message: `mongo/json@1 value must be a JSON value; received ${received} at at. ${fix}`,
+      nextActions: [{ kind: 'edit-file', label: fix }],
     });
   });
 });
@@ -183,6 +190,7 @@ describe('mongoJsonCodec decode', () => {
     ['long', Long.fromBigInt(2n ** 53n)],
     ['long', 2n ** 53n],
     ['undefined', undefined],
+    ['symbol', new BSONSymbol('s')],
     ['javascript', new Code('x')],
     ['minKey', new MinKey()],
     ['maxKey', new MaxKey()],

@@ -192,31 +192,29 @@ describe('mongo-demo blog integration', { timeout: timeouts.spinUpMongoMemorySer
       address: null,
     });
 
-    const authorId = alice.id as string;
-    await orm.posts.variant('article').createAll([
+    await orm.posts.createAll([
       {
         title: 'Article One',
         content: 'Article content',
-        summary: 'First',
-        authorId,
+        kind: 'article',
+        authorId: alice.id as string,
         createdAt: new Date('2026-01-15'),
+      },
+      {
+        title: 'Tutorial One',
+        content: 'Tutorial content',
+        kind: 'tutorial',
+        authorId: alice.id as string,
+        createdAt: new Date('2026-02-01'),
       },
       {
         title: 'Article Two',
         content: 'Another article',
-        summary: 'Second',
-        authorId,
+        kind: 'article',
+        authorId: alice.id as string,
         createdAt: new Date('2026-03-01'),
       },
     ]);
-    await orm.posts.variant('tutorial').create({
-      title: 'Tutorial One',
-      content: 'Tutorial content',
-      difficulty: 'easy',
-      duration: 10,
-      authorId,
-      createdAt: new Date('2026-02-01'),
-    });
 
     const articles = await orm.posts.variant('article').all();
     expect(articles).toHaveLength(2);

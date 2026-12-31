@@ -2,7 +2,13 @@
   {
     "code": "PSL.PRISMA6_MONGO_VIEW_UNSUPPORTED",
     "file": "schema.prisma",
-    "line": 10,
+    "line": 12,
     "message": "View \"PostSummary\" is not supported; Prisma 8 has no views on MongoDB. Remove the view from the schema this contract source reads. The Prisma 6 client then loses the view's model too."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_VIEW_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 17,
+    "message": "View \"PostInfo\" is not supported; Prisma 8 has no views on MongoDB. Remove the view from the schema this contract source reads, and with it the relation fields \"Post.info\", \"Post.details\". The Prisma 6 client then loses the view's model and the relation too."
   }
 ]

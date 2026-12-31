@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Data migrations as invariant-guarded transitions"
+description: "The state that a database should reach is a contract hash and a set of data invariants: named properties of the data that can be checked. A data migration has a postcondition that proves its invariant, and does nothing if this holds already. A ref names the invariants that its database needs. Data and schema operations stand in the same migration. ADR 208 says how this is carried out."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 176 — Data migrations as invariant-guarded transitions
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 > **Refined by [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md).** ADR 208 records how the model described here is implemented and resolves the open questions below. The conceptual model in this ADR remains accurate.
 
@@ -112,7 +121,7 @@ The runner should fail closed (with clear diagnostics) when:
 
 ### Open questions
 
-- ~~**Concrete format/location of environment refs**: Who updates them — human or CI/CD automation?~~ **Resolved** by [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md): per-file `migrations/refs/<name>.json` carrying `{ hash, invariants }`, edited manually. [ADR 350](ADR%20350%20-%20A%20person%20changes%20the%20invariants%20a%20ref%20requires%20with%20migration%20ref%20invariant%2C%20and%20a%20promotion%20keeps%20both%20refs'%20invariants.md) adds `migration ref invariant add|delete` to edit a ref's invariants, and makes `migration ref set <a> <b>` with `<b>` a ref keep both refs' invariants, so a promotion is explicit and drops none.
+- ~~**Concrete format/location of environment refs**: Who updates them — human or CI/CD automation?~~ **Resolved** by [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md): one file for each ref, `migrations/app/refs/<name>.json`, carrying `{ hash, invariants }` and optional `policies`. By [Refs](../../design/subjects/migrations/refs.md#who-changes-what-a-ref-declares), `migration ref invariant add|delete` edit a ref's invariants, and `migration ref set <a> <b>` with `<b>` a ref keeps both refs' invariants, so a promotion is explicit and drops none.
 - ~~**Model A vs Model B preference**: Co-located or independent? Both are viable; the system could support both with a clear default.~~ **Resolved as Model A (co-located)** in [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md).
 - ~~**Default routing policy**: When multiple invariant-satisfying routes exist, how does the router choose?~~ **Resolved** in [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md): shortest path covering `ref.invariants − contract signature.invariants` with the deterministic tie-break from [ADR 039](ADR%20039%20-%20Migration%20graph%20path%20resolution%20&%20integrity.md).
 - **Ledger design**: What does the optional ledger look like? Minimal: invariant name + timestamp + success/failure. *Deferred — the signature stores applied-at-least-once; per-invariant ledger provenance is a separable feature on top. See [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md).*

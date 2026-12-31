@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Node task execution environment & sandboxing"
+description: "Scripts attached to a migration would run in a sandbox, with declared rights on the database, files and network, and limits on time and memory. Later records decide otherwise: `db migrate` runs no user code at all. Data changes are data transforms, written in `migration.ts` and stored as operations in `ops.json` (ADR 176, 192)."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 040 — Node task execution environment & sandboxing
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 
@@ -145,7 +154,7 @@ export interface TaskResult {
 
 ## Error handling
 
-- Task exceptions are captured into a `RuntimeError` per ADR 027 with stable codes
+- Task exceptions are captured into an error envelope with stable codes per ADR 239
 - Policy maps specific codes to retry, skip, or block behavior
 - Partial successes emit warnings and are treated as failures unless policy allows degradation
 

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Extension Package Naming Convention"
+description: "Inside this repository, the private package of an extension is always named `@internal/extension-<name>`, such as `@internal/extension-pgvector`, and never `ext-<name>`. The names under which Prisma publishes extensions are in ADR 242, and those of community packages in ADR 308."
+x-belongs-to: "/design/subjects/packages-and-layering.md"
+---
+
 # ADR 153 — Extension Package Naming Convention
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Packages and layering](../../design/subjects/packages-and-layering.md). <!-- recall -->
 
 | Status   | Accepted                       |
 |----------|--------------------------------|

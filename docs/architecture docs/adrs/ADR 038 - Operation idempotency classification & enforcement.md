@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Operation idempotency classification & enforcement"
+description: "The runner runs an operation's postchecks first, and skips it if there are any and all hold. So before the run, postchecks may all hold only if the operation's full effect is in place. Where that can't be checked reliably, there is a weaker postcheck or none. At the end, the database is compared with the end contract. An existing database is adopted with `db sign`, not by replaying migrations."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 038 — Operation idempotency classification & enforcement
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Decision
 
@@ -121,7 +130,7 @@ The migration runner applies a sequence of operations defined on an edge from `f
 
 The skip in step 1 decides the outcome when the database does not match the migration's start state:
 
-- A database with no contract signature. `db migrate` runs every operation of every migration against whatever is there. This works when the database is at or behind each migration's state: an operation already applied is skipped, and the rest run. A database that is already ahead of a migration stops at that migration's precheck. For example, migration A adds `x int4` and migration B changes it to `int8`. On a database that already has `x int8`, A's postcheck does not hold, because the type differs, and A's precheck fails, because `x` exists. The run halts with `MIGRATION.PRECHECK_FAILED`. An existing database is adopted with `db sign` instead, which writes the signature for the contract the database already satisfies ([Adopting](../../design/10-domains/migration/user-journeys.md#adopting)).
+- A database with no contract signature. `db migrate` runs every operation of every migration against whatever is there. This works when the database is at or behind each migration's state: an operation already applied is skipped, and the rest run. A database that is already ahead of a migration stops at that migration's precheck. For example, migration A adds `x int4` and migration B changes it to `int8`. On a database that already has `x int8`, A's postcheck does not hold, because the type differs, and A's precheck fails, because `x` exists. The run halts with `MIGRATION.PRECHECK_FAILED`. An existing database is adopted with `db sign` instead, which writes the signature for the contract the database already satisfies ([Adopting](../../reference/migration-user-journeys.md#adopting)).
 - `db init` and `db update`, which plan from the live database.
 - A database that drifted from its signature, or a hand-written migration whose operations do not match the database.
 - MongoDB only: running again after a partial failure.
@@ -257,7 +266,7 @@ The classes below describe how operations behave on replay. The runner does not 
 
 - Postgres and SQLite express checks as SQL statements that return one boolean ([ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md)); MongoDB uses `{ source, filter, expect }` checks ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)). All share the three-phase envelope of [ADR 191](ADR%20191%20-%20Generic%20three-phase%20migration%20operation%20envelope.md).
 - Operations carry no `idempotency` field, and the ledger records migrations, not operation identities or fingerprints.
-- Map runner outcomes to stable errors per [ADR 027](ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md).
+- Map runner outcomes to stable errors per [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
 
 ## Testing
 
@@ -267,7 +276,7 @@ The classes below describe how operations behave on replay. The runner does not 
 
 ## References
 
-- [ADR 027 — Error envelope & stable codes](ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md)
+- [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)
 - [ADR 028 — Migration structure & operations](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md)
 - [ADR 037 — Transactional DDL fallback & compensation](ADR%20037%20-%20Transactional%20DDL%20Fallback.md)
 - [ADR 039 — Migration graph path resolution & integrity](ADR%20039%20-%20Migration%20graph%20path%20resolution%20&%20integrity.md)

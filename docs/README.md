@@ -1,60 +1,60 @@
-# Docs index
+# The documents of Prisma ORM
 
-This directory contains the primary documentation for the repository.
+These documents describe the design of Prisma ORM: what it is for, how its parts work together, and why it is built this way. Read them to learn how something works, to extend it, to look for a fault, or to judge a change, also in a case that no rule mentions.
 
-## Start here
+**Begin with the [Overview](design/overview.md), and then open the page of your subject in the [contents](#contents) below.** The page explains the design, with its principles, and what has been decided. It leads to the design docs of its subsystems, to the decision records (ADRs), which give the reasons for single choices, and to guides. Read the design first, because a single decision is easily misread without it.
 
-- [Architecture Overview](./Architecture%20Overview.md) — high-level design and layering
-- [Getting Started](./onboarding/Getting-Started.md) — build, test, and run the demo
-- [Testing Guide](./Testing%20Guide.md) — testing philosophy and commands
-- [Public API compatibility checks](./Public%20API%20Compatibility.md) — what CI checks against the last release, and how to record a deliberate break
+The first line of each page says whether it is binding. All work on Prisma ORM has to keep to the binding pages. The others explain how to do something, or how the code works.
 
-## Deploying
+| You want to | Open |
+| --- | --- |
+| Propose a feature, or judge a request for one | [Declined features](design/subjects/declined-features.md), and then [direction fit](oss/pr-triage.md#step-5--direction-fit) |
+| Set up the repository, and run the tests | [Getting started](onboarding/Getting-Started.md) |
+| Look up an error code | [Error reference](reference/error-reference.md) |
+| See what a release has changed | [Release notes](releases/README.md) |
+| Report a vulnerability | [Security policy](../SECURITY.md) |
+| Learn how migrations work, for example, or judge a change to them | [Migrations](design/subjects/migrations.md), and likewise the page of any other subject |
+| Record or change a decision | [Governance](design/policies/governance.md#where-a-decision-is-written-down) |
+| Change a page in this folder | [How to search for decisions and record them](onboarding/Knowledge-Base.md) |
 
-- [Serverless Deployment Guide](./Serverless%20Deployment%20Guide.md) — deploying to per-request runtimes (Cloudflare Workers + Hyperdrive worked example, with pointers for AWS Lambda, Vercel, Bun)
+<!-- recall:begin -->
 
-## Direction
+## Contents
 
-- [Project intent](./design/00-purpose/project-intent.md) — who Prisma 8 is for, what it optimises for, and what not to assume
-- [Vision](./design/00-purpose/vision.md) — values and durable themes
-- [Steering list](./architecture%20docs/ADR-INDEX.md#steering-list) — requests already answered, with what to use instead
+**Purpose**
 
-## Architecture deep dives
+- [Purpose](design/purpose.md): What Prisma 8 is for: a small core around the data contract, in which everything else is an extension. For whom it is: developers, software agents, teams that come from Prisma 7, and authors of extensions. What it optimises for and what not, such as CommonJS, and what nobody should assume, such as that a missing feature is unwanted.
+  - [Vision](design/00-purpose/vision.md): Where Prisma ORM is going, in two parts. The values are what every design has to weigh: for example, nothing in the core that an extension can provide, code that is explicit and never magical, and one interface that is familiar across databases. The durable themes are where the maintainers invest: databases in their order, the contract, queries, migrations, extensions, agents, tools and the way from Prisma 7.
 
-- [ADRs](./architecture%20docs/adrs/) — decisions (append-only)
-- [Subsystems](./architecture%20docs/subsystems/) — deeper technical guides by subsystem
-- [Package Layering](./architecture%20docs/Package-Layering.md) — package boundaries and import constraints
+**Principles**
 
-## Reference
+- [Principles](design/principles.md): The ideas on which Prisma ORM is built, each with its reason and, for some, its price: it works from a contract and from plans, tells users what it does and what is wrong, lets them work with models across databases, and is extended by packages. For example: every part works from one contract, and a warning advises only what its reader can do. How the parts work together is on Overview.
 
-- [Glossary](./glossary.md) — user-facing terminology (source of truth for naming)
-- [Error reference](./reference/error-reference.md) — every published `NAMESPACE.SUBCODE` error code; completeness enforced by `pnpm check:error-reference`
-- [Commands](./commands/README.md) — command docs and entry points
-- [Reference docs](./reference/) — conventions and patterns used across the codebase
-- [Codec authoring guide](./reference/codec-authoring-guide.md) — class-based codecs (`CodecImpl`, `CodecDescriptorImpl`) and column helpers
-- [Scalar types](./reference/scalar-types.md) — every scalar type per target (PSL name, TS helper, codec, storage and application type) and a cross-target concept table with the Prisma 6/7 names
-- [Integer representation types](./reference/integer-representation-types.md) — choosing `BigInt`, `BigInt(as: number)`, or `BigInt(storage: numeric)` by target, storage, application value, and aggregate behavior
-- [How MySQL and MariaDB store, report and compare scalar columns](./reference/mysql-mariadb-scalar-column-behaviour.md) — measured wire values, catalog text, defaults, comparisons, include JSON and aggregate result types for each scalar column type on MySQL 8.4 and MariaDB 10.11
-- [Aggregate descriptor guide](./reference/aggregate-descriptor-guide.md) — how a target or extension declares aggregate operations and their result codecs (`SqlAggregateDescriptor` on `types.aggregateDescriptors`)
-- [PSL editor tooling for tagged literals](./reference/psl-editor-tooling-tagged-literals.md) — what the language server, formatter and highlighting do for `` sql`...` `` and `` json`...` `` literals, and what is not done yet
-- [TypeScript module settings for Prisma 8 projects](./reference/typescript-module-settings.md) — the `tsconfig.json` settings a Prisma 8 project needs, which fit which kind of project, and what `prisma orm init` writes
-- [Naming model and result types](./reference/model-and-result-types.md) — `Models`, `Scalars`, `Shape`, and `ResultType` on ORM queries
-- [Mongo Pipeline Builder](./reference/Mongo%20Pipeline%20Builder.md) — typed builder for MongoDB aggregation pipelines, reads, writes, and find-and-modify
-- [`migration graph --tree` rendering](./reference/migration-graph-rendering.md) — condensed annotated-tree rendering for offline migration topology
-- [Why Prisma 8 only supports externally-managed native Postgres enums](./reference/postgres-native-enums.md) — the rewrite/atomicity costs behind managed native enums being create/add-value-only
-- [CLI Style Guide](./CLI%20Style%20Guide.md) — CLI UX conventions
+**Glossary**
 
-## Working with AI agents
+- [Glossary](design/glossary.md): What each term of Prisma 8 means, and which name documents, commands, error messages and public APIs use for it: the contract, models, queries, the parts of a stack, capabilities, and how a database moves between contracts. It also has rules that belong to a subject, such as how a command names a contract.
 
-- [Cursor Cloud Agents](./onboarding/Cursor-Cloud-Agents.md) — how cloud agents run against this repo, where config lives, how to change it, how to debug a failed run
+**Subject Page**
 
-## OSS posture
+- [Overview](design/overview.md): What Prisma ORM consists of and how its parts work together, from a model to the result of a query: the contract, migrations, plans, the runtime, the core and what is built around it, the two planes, and what every part has to serve. For example: every query becomes a plan before it runs. The ideas behind all this, with their reasons, are on Principles.
+  - [Command line](design/subjects/command-line.md): What all commands have in common: input, output, questions to the user, exit codes. Also `init`. For example: no command approves a build script for the user. A rule on the commands for one subject belongs to that subject.
+  - [Data contract](design/subjects/data-contract.md): What a contract says, and how it is written, emitted, stored in files and compared: models, relations, value objects, namespaces, the TypeScript builders, hashes, the capabilities that a contract requires. For example: a contract lists each capability that it requires, and there is no default. Single types of values belong to "Types and values", and how a database gets to match a contract belongs to "Migrations".
+  - [Databases](design/subjects/databases.md): What Prisma needs from the code for one database: target, adapter, driver, how they are described and put together, and what the code for all databases may ask of them. For example: the adapter writes the SQL, and query code doesn't. How a database differs in one respect belongs to the subject of this respect, and which versions are supported belongs to "Supported platforms".
+  - [Declined features](design/subjects/declined-features.md): What Prisma ORM will not offer, why, and what to use instead. For example: there is no preview of a deploy without the database, and a dry run with a read-only role takes its place. Read it before you propose a feature, or judge a request for one.
+  - [Errors](design/subjects/errors.md): What an error contains, its codes, what its text may advise, and how the code reports failures and bugs. For example: an error must have a code. Which errors one part reports, and when, belongs to that part.
+  - [Extensions](design/subjects/extensions.md): What a Prisma extension may contribute and rely on, also in its contract (contract spaces). Integrations with other libraries and services, such as Supabase. For example: the contract of an extension can't refer to models of the application. The names of its packages belong to "Packages and layering".
+  - [Migrations](design/subjects/migrations.md): How changes to a database are planned, reviewed and run with Prisma ORM, and why it is designed this way. For example: a migration that doesn't do what it promises can't change the signature. What a planner may decide, how a run behaves in detail and how the commands are named stand on the pages below.
+  - [Packages and layering](design/subjects/packages-and-layering.md): Which packages there are, also for extensions: what they are called, contain, declare and export, what they may import, and why. Also the structures that recur in the code, with when to use each and when not: interfaces that a higher layer implements, services behind an interface and a factory, trees of frozen classes with a visitor, trees on three levels, JSON as the canonical form, and registries of types. For example: packages contain ES modules only. At which level a package is released belongs to "Versions and support".
+  - [Queries](design/subjects/queries.md): What a query can express and what it means, in each lane, which is one way to write it: the query builder, the ORM client, raw SQL. The plan that results. For example: separate lookups are never combined into one. What happens once a query is sent belongs to "Runtime and middleware".
+  - [Runtime and middleware](design/subjects/runtime-and-middleware.md): Everything from the moment that a client is created: its options, connections, sending a plan, prepared statements, transactions, middleware, what is logged. For example: a client without a logger writes to the console. What a query means belongs to "Queries".
+  - [Supported platforms](design/subjects/supported-platforms.md): On which runtimes, databases and versions of TypeScript Prisma 8 runs, with the oldest supported version, and what an application's `tsconfig.json` has to set. For example, PostgreSQL 15 is the oldest supported version, and Deno isn't supported. The oldest versions of MySQL, MariaDB and SQLite are in ADR 222. How such a minimum may change belongs to "Versions and support", and so does how mature the package for a database is. That packages contain ES modules only belongs to "Packages and layering".
+  - [Types and values](design/subjects/types-and-values.md): Which scalar types there are, what they are called, how a value is converted between database and application (codecs), and how values are generated and defaulted. For example: a scalar type is named after what the database stores.
 
-- [OSS posture overview](./oss/README.md) — index of governance, supply-chain, and contribution policies
-- [Governance](./oss/governance.md) — maintainer team, decision-making, DCO basis
-- [Supply chain](./oss/supply-chain.md) — license validation, NOTICE audit, npm provenance, Dependabot cooldown
-- [Versions and support](./oss/versioning.md) — which versions are supported, what a version number means, what stays compatible, how to upgrade
-- [Releasing](./oss/releasing.md) — who can publish, how a release is published, the procedures
-- [Supported Versions](./Supported%20Versions.md) — minimum Node, TypeScript, PostgreSQL, MongoDB, Bun versions
-- [Telemetry](./Telemetry.md) — what the CLI collects, the user-level config file, env-var opt-outs, the `init` consent prompt, agent detection
+**Policy**
 
+- [Governance](design/policies/governance.md): Who decides on changes to Prisma ORM, and what a contribution has to meet before it is merged. For example, one team of maintainers owns the whole repository, and one of them has to approve each pull request. Decisions on the architecture are recorded in ADRs, which are corrected in place when a decision changes, and each commit is signed off under the Developer Certificate of Origin, without a Contributor License Agreement. How a version is published belongs to "Releases", and what may break to "Versions and support".
+- [Releases](design/policies/releases.md): How a version is published, by whom, and how the way there is protected: rights of the CI workflows, provenance, licenses and dependencies of what is published, release notes. For example: only a workflow on the main branch publishes. What a version number says belongs to "Versions and support".
+  - [Supply chain](design/policies/releases/supply-chain.md): How the way from the source to a published package is protected. For example, each package declares the license Apache-2.0 and is published with a provenance attestation, no workflow may use `pull_request_target`, and new versions of dependencies wait some days before we take them, except for security updates. Who publishes, and in which steps, belongs to "Releases". How a contribution from outside is judged belongs to "Governance".
+- [Versions and support](oss/versioning.md): What a version number and a maturity level say, what stays compatible, how long a version is supported, and which version ranges applications and extensions use. For example, an application built on what is Generally Available upgrades to any later 8.x release without changes, with five exceptions. How a version is published belongs to "Releases". Which versions of databases and runtimes are supported today belongs to "Supported platforms".
+
+<!-- recall:end -->

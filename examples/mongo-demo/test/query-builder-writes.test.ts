@@ -120,7 +120,7 @@ describe('query-builder write terminals (integration)', {
 
   describe('M3: find-and-modify / upserts', () => {
     it('findOneAndUpdate returns the updated doc with returnDocument=after', async () => {
-      await seed({ name: 'Alice', email: 'a@e.com', role: 'author', bio: null });
+      await seed({ name: 'Alice', email: 'a@e.com', bio: null });
       const plan = q
         .from('users')
         .match((f) => f.name.eq('Alice'))
@@ -131,7 +131,7 @@ describe('query-builder write terminals (integration)', {
     });
 
     it('findOneAndUpdate returns the pre-image with returnDocument=before', async () => {
-      await seed({ name: 'Alice', email: 'a@e.com', role: 'author', bio: 'original' });
+      await seed({ name: 'Alice', email: 'a@e.com', bio: 'original' });
       const plan = q
         .from('users')
         .match((f) => f.name.eq('Alice'))
@@ -145,10 +145,7 @@ describe('query-builder write terminals (integration)', {
     });
 
     it('findOneAndDelete returns the deleted doc', async () => {
-      await seed(
-        { name: 'Alice', email: 'a@e.com', role: 'author' },
-        { name: 'Bob', email: 'b@e.com' },
-      );
+      await seed({ name: 'Alice', email: 'a@e.com' }, { name: 'Bob', email: 'b@e.com' });
       const plan = q
         .from('users')
         .match((f) => f.name.eq('Alice'))

@@ -1,6 +1,7 @@
 import { enumMemberError } from '@internal/contract-authoring';
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
 import type { MongoContractRefusal } from '@internal/mongo-contract';
+import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 import type { FutureCase } from '@internal/utils/types';
@@ -154,6 +155,8 @@ const INDEX_SHAPE_MESSAGES: Readonly<Record<IndexShapeRule, string>> = {
     "has a text or 2d key, which MongoDB indexes only with the simple collation, but names another collation or gets one from its collection. Set collation: { locale: 'simple' } in the index options.",
   'second-text-index':
     'is a second text index in its collection; MongoDB allows one text index per collection.',
+  'document-id':
+    'has the field stored as _id as its only key. MongoDB has its own index on _id and creates no other. Only a time-series collection has none; there a descending index is supported. Remove this one.',
 };
 
 function discriminatorFieldError(
@@ -437,6 +440,12 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
             indexSignature: refusal.signature,
             reason: refusal.rule,
           },
+          ...ifDefined(
+            'nextActions',
+            refusal.rule === 'document-id'
+              ? [{ kind: 'edit-file' as const, label: 'Remove the index on the id' }]
+              : undefined,
+          ),
         },
       );
     case 'indexScopeConflict':

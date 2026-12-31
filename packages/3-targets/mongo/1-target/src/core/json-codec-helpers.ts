@@ -1,18 +1,22 @@
 import type { JsonValue } from '@internal/contract/types';
+import { bsonClassTag, bsonTypeTag, documentEntries } from '@internal/mongo-value';
 import { findNonJsonValue } from '@internal/type-implementations/json';
 import { blindCast } from '@internal/utils/casts';
-import {
-  BSON_TYPE_BY_TAG,
-  bsonClassTag,
-  bsonTypeTag,
-  child,
-  constructorName,
-  dbRefEntries,
-  isPlainObject,
-  where,
-} from './bson-walk';
 import { MONGO_JSON_CODEC_ID } from './codec-ids';
 import { mongoTargetError } from './mongo-target-errors';
+import { child, constructorName, isPlainObject, where } from './value-walk';
+
+const BSON_TYPE_BY_TAG: Readonly<Record<string, string>> = {
+  ObjectId: 'objectId',
+  Decimal128: 'decimal',
+  Binary: 'binData',
+  BSONRegExp: 'regex',
+  Timestamp: 'timestamp',
+  BSONSymbol: 'symbol',
+  Code: 'javascript',
+  MinKey: 'minKey',
+  MaxKey: 'maxKey',
+};
 
 const NOT_FINITE_FIX =
   'JSON has no NaN or Infinity; store null or a string, or declare the field Bson.';
@@ -29,7 +33,7 @@ const ENCODE_FIX_BY_RECEIVED: Readonly<Record<string, string>> = {
   undefined: 'Leave the key out, or store null.',
   Uint8Array: 'Store the bytes as a base64 string, or declare the field Bytes or Bson.',
   Buffer: 'Store the bytes as a base64 string, or declare the field Bytes or Bson.',
-  Binary: 'Store the bytes as a base64 string, or declare the field Bytes or Bson.',
+  Binary: 'Store the bytes as a base64 string, or declare the field Bytes, Uuid or Bson.',
   ObjectId: 'Store its hex string, or declare the field ObjectId or Bson.',
   Long: 'Store a number in the safe-integer range or decimal text, or declare the field BigInt or Bson.',
   Decimal128: 'Store the decimal text, or declare the field Decimal or Bson.',
@@ -52,10 +56,14 @@ function encodeFix(received: string): string {
 }
 
 function encodeRefused(received: string, path: string): never {
+  const fix = encodeFix(received);
   throw mongoTargetError(
     'RUNTIME.ENCODE_FAILED',
-    `${MONGO_JSON_CODEC_ID} value must be a JSON value; received ${received} at ${where(path)}. ${encodeFix(received)}`,
-    { meta: { codecId: MONGO_JSON_CODEC_ID, received, valuePath: path } },
+    `${MONGO_JSON_CODEC_ID} value must be a JSON value; received ${received} at ${where(path)}. ${fix}`,
+    {
+      nextActions: [{ kind: 'edit-file', label: fix }],
+      meta: { codecId: MONGO_JSON_CODEC_ID, received, valuePath: path },
+    },
   );
 }
 
@@ -68,13 +76,10 @@ export function encodeJsonValue(value: JsonValue): JsonValue {
   return value;
 }
 
-const DECODE_FIX =
-  'Leave the field out with select, and declare it Bson to read any BSON value. A Prisma 6 schema has no such type, so there leave it out until you move to a Prisma 8 schema.';
-
 function decodeRefused(bsonType: string, path: string): never {
   throw mongoTargetError(
     'RUNTIME.DECODE_FAILED',
-    `${MONGO_JSON_CODEC_ID} wire value contains a non-JSON BSON ${bsonType} at ${where(path)}. ${DECODE_FIX}`,
+    `${MONGO_JSON_CODEC_ID} wire value contains a non-JSON BSON ${bsonType} at ${where(path)}`,
     { meta: { codecId: MONGO_JSON_CODEC_ID, received: bsonType, valuePath: path } },
   );
 }
@@ -108,7 +113,7 @@ function decodeEntries(
 function decodeTagged(value: object, tag: string, path: string): JsonValue {
   switch (tag) {
     case 'DBRef':
-      return decodeEntries(dbRefEntries(value), path);
+      return decodeEntries(documentEntries(value), path);
     case 'Long':
       return safeLong(
         blindCast<{ toBigInt(): bigint }, 'a BSON Long carries toBigInt'>(value).toBigInt(),
@@ -117,8 +122,6 @@ function decodeTagged(value: object, tag: string, path: string): JsonValue {
     case 'Int32':
     case 'Double':
       return finiteDouble(Number(value.valueOf()), path);
-    case 'BSONSymbol':
-      return String(value.valueOf());
   }
   return decodeRefused(BSON_TYPE_BY_TAG[tag] ?? tag, path);
 }
@@ -148,7 +151,7 @@ function decodeValue(value: unknown, path: string): JsonValue {
 }
 
 /**
- * Decodes a wire value to the JSON value it holds: a `long` in the safe-integer range and the driver's `Int32` and `Double` wrappers become numbers, and its `BSONSymbol` the string the driver reads a symbol as by default. Only the objects and arrays around a converted value are copied; a wire value that is already JSON is returned as the same object. Throws `RUNTIME.DECODE_FAILED` naming the BSON type and path of the first value that is not JSON.
+ * Decodes a wire value to the JSON value it holds: a `long` in the safe-integer range and the driver's `Int32` and `Double` wrappers become numbers. Only the objects and arrays around a converted value are copied; a wire value that is already JSON is returned as the same object. Throws `RUNTIME.DECODE_FAILED` naming the BSON type and path of the first value that is not JSON.
  */
 export function decodeJsonValue(wire: unknown): JsonValue {
   return decodeValue(wire, '');

@@ -91,19 +91,16 @@ describe('Mongo ORM polymorphism integration', {
       homeAddress: null,
     });
 
-    await orm.tasks.variant('bug').create({
+    await orm.tasks.create({
       title: 'Fix crash',
-      severity: 'high',
-      comments: [],
+      type: 'bug',
       assigneeId: user._id as string,
-    });
-    await orm.tasks.variant('feature').create({
+    } as never);
+    await orm.tasks.create({
       title: 'Add login',
-      priority: 'high',
-      targetRelease: 'v2',
-      comments: [],
+      type: 'feature',
       assigneeId: user._id as string,
-    });
+    } as never);
 
     const bugs = await orm.tasks.variant('bug').all();
     expect(bugs).toHaveLength(1);
@@ -121,19 +118,16 @@ describe('Mongo ORM polymorphism integration', {
       homeAddress: null,
     });
 
-    await orm.tasks.variant('bug').create({
+    await orm.tasks.create({
       title: 'Fix crash',
-      severity: 'high',
-      comments: [],
+      type: 'bug',
       assigneeId: user._id as string,
-    });
-    await orm.tasks.variant('feature').create({
+    } as never);
+    await orm.tasks.create({
       title: 'Add login',
-      priority: 'high',
-      targetRelease: 'v2',
-      comments: [],
+      type: 'feature',
       assigneeId: user._id as string,
-    });
+    } as never);
 
     const features = await orm.tasks.variant('feature').all();
     expect(features).toHaveLength(1);
@@ -277,18 +271,9 @@ describe('Mongo ORM polymorphism integration', {
       tags: [] as string[],
       homeAddress: null,
     });
-    const assigneeId = user._id as string;
-    await orm.tasks.variant('bug').createAll([
-      { title: 'Bug 1', severity: 'low', assigneeId, comments: [] },
-      { title: 'Bug 2', severity: 'high', assigneeId, comments: [] },
-    ]);
-    await orm.tasks.variant('feature').create({
-      title: 'Feature',
-      priority: 'high',
-      targetRelease: 'v2',
-      assigneeId,
-      comments: [],
-    });
+    for (const type of ['bug', 'bug', 'feature']) {
+      await orm.tasks.create({ title: type, type, assigneeId: user._id as string } as never);
+    }
 
     expect(() => orm.tasks.variant('bug').deleteAll()).toThrow(
       expect.objectContaining({ code: 'ORM.WHERE_MISSING' }),

@@ -6,17 +6,17 @@ import type {
 } from '@internal/mongo-query-ast/execution';
 import type { MongoCollectionContext } from '../src/collection';
 
-const anyCodec = { get: () => undefined, has: () => true };
+const noCodecs = { get: () => undefined, has: () => false };
 const noMutationDefaults: MutationDefaults = { applyMutationDefaults: () => [] };
 
-/** An execution context over a contract without enums, that claims to have every codec, and the given mutation defaults. */
+/** An execution context over a contract without enums, with no codecs and the given mutation defaults. */
 export function contextOf<TContract extends MongoContract>(
   contract: TContract,
   mutationDefaults: MutationDefaults = noMutationDefaults,
 ): MongoExecutionContext<TContract> {
   return {
     contract,
-    codecs: anyCodec,
+    codecs: noCodecs,
     applyMutationDefaults: (options) => mutationDefaults.applyMutationDefaults(options),
   };
 }

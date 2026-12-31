@@ -758,14 +758,18 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           entry: 'contract',
           subpaths: ['.', 'data-type', 'entity-kinds', 'normal-form'],
           unpublished: {
-            'collection-root-models':
-              'only the MongoDB query builder names the other models of a collection',
+            'stored-names': 'only the ORM and the contract builder need these names',
           },
         },
         {
           dir: 'packages/2-mongo-family/1-foundation/mongo-value',
           name: '@internal/mongo-value',
           entry: 'value',
+          subpaths: ['.', 'bson-text'],
+          unpublished: {
+            'bson-scalar-key': "only the MongoDB family's own packages import it",
+            'extended-json': "only the MongoDB family's own packages import it",
+          },
         },
         {
           dir: 'packages/2-mongo-family/2-authoring/contract-prisma6',
@@ -797,11 +801,6 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-mongo-family/4-query/query-ast',
           name: '@internal/mongo-query-ast',
           entry: 'query-ast',
-          subpaths: ['.', 'control', 'execution'],
-          unpublished: {
-            'document-reads':
-              'only the MongoDB ORM and runtime refuse documents and explain a failed read',
-          },
         },
         {
           dir: 'packages/2-mongo-family/5-query-builders/orm',

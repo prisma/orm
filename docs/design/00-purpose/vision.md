@@ -1,6 +1,15 @@
+---
+type: Purpose
+title: "Vision"
+description: "Where Prisma ORM is going, in two parts. The values are what every design has to weigh: for example, nothing in the core that an extension can provide, code that is explicit and never magical, and one interface that is familiar across databases. The durable themes are where the maintainers invest: databases in their order, the contract, queries, migrations, extensions, agents, tools and the way from Prisma 7."
+x-belongs-to: "/design/purpose.md"
+---
+
 # Vision
 
-This page says where Prisma 8 is going, in two parts. **Values** do not change. **Durable themes** are the parts of the product the maintainers invest in across many releases. [Project intent](./project-intent.md) says who Prisma 8 is for and what not to assume. Before you judge a feature request or a pull request, or propose a feature, read the project intent and the [steering list](../../architecture%20docs/ADR-INDEX.md#steering-list) too, and then follow the [`product-direction` skill](../../../skills-contrib/product-direction/SKILL.md).
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Purpose](../purpose.md). <!-- recall -->
+
+This page says where Prisma 8 is going, in two parts. **Values** do not change. **Durable themes** are the parts of the product the maintainers invest in across many releases. [Project intent](../purpose.md) says who Prisma 8 is for and what not to assume. Before you judge a feature request or a pull request, or propose a feature, read the project intent and the page [Declined features](../subjects/declined-features.md) too, and then judge it by [direction fit](../../oss/pr-triage.md#step-5--direction-fit).
 
 ## Values
 
@@ -13,7 +22,7 @@ This page says where Prisma 8 is going, in two parts. **Values** do not change. 
 - "Prisma’s hosted products are built on the same foundation as every other extension, with the same access and no more" ([principle 5](https://www.prisma.io/blog/prisma-orm-manifesto-2026#5-we-are-stewards-not-gatekeepers))
 - **Familiar with one database, fluent in another.** We aim to give users a symmetrical interface across all our database targets. PostgreSQL is the reference implementation. Other targets follow its patterns and aim to support its full feature set, except where the database itself prevents it, or where another way is more idiomatic there.
 
-How the system is built is in the [guiding principles](../../Architecture%20Overview.md#guiding-principles) of the Architecture Overview.
+How the system is built is in the [guiding principles](../principles.md).
 
 ## Durable themes
 

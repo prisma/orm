@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Mongo result-shape as a structural plan field"
+description: "A MongoDB plan carries a nested `resultShape`, built from the contract by the ORM or query builder, that tells the runtime which codec decodes each field of a row. The runtime never reads the contract for this. Without a `resultShape`, as for raw commands, rows are returned as the driver gives them; a position marked `unknown` passes through. Users never build a codec registry themselves."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 209 — Mongo result-shape as a structural plan field
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 > **Decision (in one sentence):** Mongo plans carry a recursive structural `resultShape` field that tells the runtime how to decode each row; if no `resultShape` is attached, the runtime yields the row from the driver verbatim.
 
@@ -80,19 +89,14 @@ The full type is small and intentionally orthogonal to the codec interface:
 
 ```ts
 export type MongoResultShape =
-  | { readonly kind: 'document'; readonly fields: Readonly<Record<string, MongoFieldShape>>;
-                                 readonly otherModels?: readonly string[] }
+  | { readonly kind: 'document'; readonly fields: Readonly<Record<string, MongoFieldShape>> }
   | { readonly kind: 'unknown' };
 
 export type MongoFieldShape =
-  | { readonly kind: 'leaf';     readonly codecId: string; readonly nullable: boolean;
-                                 readonly members?: readonly JsonValue[] }
+  | { readonly kind: 'leaf';     readonly codecId: string; readonly nullable: boolean }
   | { readonly kind: 'document'; readonly nullable: boolean;
-                                 readonly fields: Readonly<Record<string, MongoFieldShape>>;
-                                 readonly row?: true;
-                                 readonly relation?: { readonly name: string; readonly collection: string } }
-  | { readonly kind: 'array';    readonly nullable: boolean; readonly element: MongoFieldShape;
-                                 readonly whenMissing?: { readonly kind: 'empty-list' } }
+                                 readonly fields: Readonly<Record<string, MongoFieldShape>> }
+  | { readonly kind: 'array';    readonly nullable: boolean; readonly element: MongoFieldShape }
   | { readonly kind: 'unknown' };
 ```
 
@@ -104,31 +108,6 @@ Walking through the example one variant at a time:
 - **`kind: 'unknown'`** — a position the lane decides not to describe. The runtime returns the value unchanged. `address` and `posts` in the example.
 
 A row field that the shape *doesn't mention at all* also passes through unchanged. The decode walk is structurally additive: it transforms positions the shape describes and leaves the rest alone. Drop semantics belongs to projection (`select(...)`, `$project`), not to decode.
-
-### What a position can add
-
-*Added December 24, 2026, with [ADR 356](ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20its%20field's%20type%20holds,%20or%20fails%20and%20names%20the%20document.md).* A read fails when a value does not fit the shape, so the shape says everything the check needs, and the runtime still never reads the contract. Each addition is there only where it applies, and the shape stays plain JSON.
-
-- **`members`** on a leaf: the field is typed by an enum, and these are its members in the form `contract.json` holds them. The runtime compares the decoded value, through the codec's own conversion to that form.
-- **`whenMissing: { kind: 'empty-list' }`** on an array: the document may lack the list, or hold `null`, and it then reads as `[]`. Without it such a document fails.
-- **`relation: { name, collection }`** on a document that an include joined into the one that was read. A failure inside it names the document that was read, with a path that starts with the relation, and says that the value is in the related collection.
-- **`row: true`**, which was there before, on a stored document of the plan's own collection inside a command's answer, such as the document an insert returns. A failure inside it names that document, with a path that starts there. The two never meet on one node: a `row` is what the plan is about, and a `relation` is what was joined to it.
-- **`otherModels`** on the root document: other models whose documents the collection stores with nothing to tell them apart. The failure names them, because the document may be one of theirs.
-
-```ts
-// model User { name String  role Role  tags String[] }, read from a Prisma 6 schema,
-// in a collection that also stores the model Robot
-{
-  kind: 'document',
-  otherModels: ['Robot'],
-  fields: {
-    name: { kind: 'leaf',  codecId: 'mongo/string@1', nullable: false },
-    role: { kind: 'leaf',  codecId: 'mongo/string@1', nullable: false, members: ['USER', 'ADMIN'] },
-    tags: { kind: 'array', nullable: false, whenMissing: { kind: 'empty-list' },
-            element: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } },
-  },
-}
-```
 
 ### `undefined` vs. `kind: 'unknown'` — distinct on purpose
 
@@ -153,16 +132,15 @@ for await (const rawRow of stream) {
 }
 ```
 
-`decodeMongoRow` walks the shape and the row in lockstep, gathering one flat list of leaf-decode tasks as it descends, then awaits a single `Promise.all` per row. That keeps the per-row dispatch to one microtask hop regardless of nesting depth (the invariant from ADR 204). A nullable position that is missing or `null` reads as `null` without a codec call, and a `kind: 'unknown'` slot anywhere in the tree is pass-through. Everything else that does not fit the shape fails ([ADR 356](ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20its%20field's%20type%20holds,%20or%20fails%20and%20names%20the%20document.md)). A `codecId` with no entry in the registry is refused with `RUNTIME.CODEC_DESCRIPTOR_MISSING` before the command is sent.
+`decodeMongoRow` walks the shape and the row in lockstep, gathering one flat list of leaf-decode tasks as it descends, then awaits a single `Promise.all` per row. That keeps the per-row dispatch to one microtask hop regardless of nesting depth (the invariant from ADR 204). Three short-circuits at the leaf level honour the natural escape hatches: `null` and `undefined` cells skip the codec call; an unknown `codecId` (no entry in the registry) returns the wire value unchanged; a `kind: 'unknown'` slot anywhere in the tree is pass-through.
 
-A failure is a `RUNTIME.DECODE_FAILED` whose `reason` says what does not fit. When a leaf decode throws, the runtime wraps the original error in a `RUNTIME.DECODE_FAILED` envelope keyed by the cell's dot-path:
+When a leaf decode throws, the runtime wraps the original error in a `RUNTIME.DECODE_FAILED` envelope keyed by the cell's dot-path:
 
 ```ts
-RuntimeError {
+{
   code: 'RUNTIME.DECODE_FAILED',
-  message: "Failed to decode field address.city in collection 'users' with codec 'mongo/string@1': boom. …",
+  message: "Failed to decode field address.city in collection 'users' with codec 'mongo/string@1': boom",
   details: {
-    reason: 'value-refused',
     collection: 'users',
     path: 'address.city',          // dot-joined; arrays use numeric indices, e.g. tags.0
     codec: 'mongo/string@1',
@@ -172,7 +150,7 @@ RuntimeError {
 }
 ```
 
-The envelope code and `cause` chain are unchanged from ADR 027.
+The dotted code and the `cause` chain are those of [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). The runtime keeps the context in `details`, where ADR 239 has `meta`.
 
 ## Layer responsibilities
 
@@ -195,7 +173,7 @@ The envelope code and `cause` chain are unchanged from ADR 027.
 
 ### Negative
 
-- **SQL and Mongo diverge on where codec resolution comes from.** SQL reads codec identity from the AST: `ProjectionItem.codec` and `ParamRef.codec` carry a `CodecRef`, and raw-statement result columns carry `column.codec`. Mongo uses the structural `resultShape`. A reader looking at one runtime cannot infer the other's pattern by symmetry. Mitigated by this ADR documenting the intentional split, and by the runtime *invocation* pattern (always-await, one `Promise.all` per row, ADR 027 envelopes) staying identical across both.
+- **SQL and Mongo diverge on where codec resolution comes from.** SQL reads codec identity from the AST: `ProjectionItem.codec` and `ParamRef.codec` carry a `CodecRef`, and raw-statement result columns carry `column.codec`. Mongo uses the structural `resultShape`. A reader looking at one runtime cannot infer the other's pattern by symmetry. Mitigated by this ADR documenting the intentional split, and by the runtime *invocation* pattern (always-await, one `Promise.all` per row, ADR 239 envelopes) staying identical across both.
 - **Lanes carry a small amount of additional value-level work** (reify the existing type-level `DocShape` into a `MongoResultShape` value alongside it). Mostly mechanical translation; the type-level shape is already there.
 - **`kind: 'unknown'` opens a class of "lane forgot to populate" bugs.** A lane that quietly emits `kind: 'unknown'` when it could have produced a concrete shape produces silent pass-through (rows undecoded), not a loud failure. Mitigated by always-on integration tests around the headline cases (ObjectId, vector, Date, scalar arrays, end-to-end roundtrips). A strict-mode codec-registry-completeness check is a planned follow-up.
 
@@ -236,7 +214,7 @@ This is the same shape SQL already uses, applied to Mongo — not a new pattern.
 
 ## References
 
-- [ADR 027 — Error Envelope Stable Codes](./ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md). Defines the `RUNTIME.DECODE_FAILED` envelope shape used here.
+- [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). Defines the dotted code and the `cause` chain of `RUNTIME.DECODE_FAILED`.
 - [ADR 030 — Result decoding & codecs registry](./ADR%20030%20-%20Result%20decoding%20%26%20codecs%20registry.md). Registry model and error-mapping codes (still in force; this ADR refines decoding for Mongo specifically).
 - [ADR 152 — Execution Plane Descriptors and Instances](./ADR%20152%20-%20Execution%20Plane%20Descriptors%20and%20Instances.md). The execution-stack composition model Mongo joins for codec aggregation.
 - [ADR 204 — Single-Path Async Codec Runtime](./ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md). Always-await, one-`Promise.all`-per-row invocation pattern preserved here. Originally deferred Mongo decode; this ADR closes that.

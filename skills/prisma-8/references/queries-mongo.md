@@ -129,8 +129,6 @@ const tutorials = await db.orm.posts.variant('tutorial').where({ authorId }).all
 
 Mongo `.all()` returns the same `AsyncIterableResult` shape as Postgres — `await db.orm.users.all()` yields an array; see *Consuming the result* in [`queries.md`](./queries.md).
 
-When a read throws `RUNTIME.DECODE_FAILED`, see [A stored document that does not fit the contract](#workflow--a-stored-document-that-does-not-fit-the-contract).
-
 ## Workflow — Eager-loading relations (`.include`)
 
 Mongo reference relations eager-load through the same `.include('<relation>')` surface; the ORM lowers to `$lookup`:
@@ -181,7 +179,7 @@ for await (const row of updated) { /* each modified doc */ }
 // Delete the first matching document.
 await db.orm.users.where({ id: user.id }).deleteFirst();
 
-// Upsert — filter via .where(), split create vs update branches.
+// Upsert — stores `create` when nothing matches the filter, applies `update` when a document does.
 await db.orm.users.where({ email: 'alice@example.com' }).upsert({
   create: { name: 'Alice', email: 'alice@example.com', bio: null, address: null },
   update: { bio: 'Editor' },
@@ -215,12 +213,45 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **Count-only terminals.** `.createAndCount(...)`, `.updateAndCount(...)`, `.deleteAndCount()` return numbers without re-reading full documents — useful for bulk operations where you only need the modified count.
 
-**Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
+**`Bson` fields.** Such a field holds any stored value; an `Unsupported("...")` field of a Prisma 6 schema is one.
+
+- **Don't write back what you read.** A stored 64-bit integer in the safe-integer range, or a whole double, reads as a plain number. Writing that number back stores a 32-bit integer when it fits in one, and a double otherwise. So leave the field out of updates.
+- **Inside an embedded document,** which is written as a whole, a value written without the field deletes it. Update the other keys by path: `.updateFirst((u) => [u('reading.label').set('x'), u('reading.count').inc(1)])`.
+- **Use a path only where the embedded document exists.** MongoDB refuses the update where it is null, and where it is missing it stores a document with those keys alone. There, write the whole value.
+- **To write a value yourself,** wrap the number in `Long` from `@prisma/orm-mongo/bson` or in `Double` from the `mongodb` driver. `create` must pass a required one.
+- **For an `Unsupported` field,** the Prisma 6 client hid the value, so use `select` where a row leaves the application. `select` takes whole top-level fields: a field inside an embedded document stays in it, so remove that key from the object, or leave out the embedded document.
+
+**What an upsert stores.** `.where(...).upsert({ create, update })` is one atomic command that returns the inserted or updated document. Filter on `id` or on fields with a unique index: without one, two simultaneous upserts can both insert.
+
+- **No document matches:** it inserts `create`, and nothing from `update`. With `create: { count: 0 }` and `update: (u) => [u.count.inc(1)]`, the first call stores 0; write `count: 1` in `create` to count the first call. MongoDB also stores the equality values of the `.where(...)`. In `create`, give each field that the `.where(...)` names a value that the `.where(...)` finds, so that the next call finds the stored document. Leave out only an `id` that the schema or MongoDB generates, and only when the `.where(...)` fixes it: the document then gets that `id`. MongoDB refuses another. After a `.where(...)` on `address.city`, give the whole `address` in `create`, or the new one has only a city.
+- **A document matches:** it applies `update` as `updateFirst` does, and nothing from `create`. One exception: with one `id` alone in the `.where(...)`, also as an `$in` with one value, an `update` that is not empty and a model that has another required field, a stored document with nothing but its `id` counts as new, and gets `create`. To find or create, pass `update: {}`, which changes nothing. As in `updateFirst`, `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` work on an absent field and fail on a stored `null`, so put 0 or `[]` in `create`, not `null`, for a field that `update` operates on. `inc` and `mul` also fail when an integer goes past the 64-bit range. 
+- **Refused in both cases:** a `push`, `addToSet` or `pull` value with a `$` key, such as `{ $each: [...] }`, throws `ORM.OPERATION_UNSUPPORTED` before anything is sent; so does `pull` with a regular expression, with a member named by a dot path, or with a document from a list of `Json` or `Bson`. In a list of embedded documents, `u.items.pull({ label: 'x' })` removes every item with that label.
+
+**Simultaneous upserts.** `upsert` sends one command and never retries. When several calls insert the same new key at once, MongoDB lets the later ones update the document if the `.where(...)` is nothing but equality on exactly the unique key that clashed, `update` does not change it, and `upsert` adds no condition of its own. So `.where({ email })` with a unique `email` normally needs nothing more. In other cases a call can fail with the driver's `MongoServerError`, `code` 11000, whose `keyPattern` names the index. That can happen with a further condition, such as `.where({ id, count: 0 })`, through `.variant(...)`, with `id` alone when every other field of the model is optional and `update` is not empty, when `update` changes a field of the `.where(...)`, and when the calls give the same value for another unique index in `create`, such as the same `id` beside `.where({ email })`. Different ids there are no problem. Calling `upsert` again is then your choice, and after a race it succeeds if the stored document still meets the `.where(...)`. The same error can also mean that another document holds a unique value, that the document does not meet the further condition, or that another tool stored a field named `prisma_upsert_inserting` in it, a name that `upsert` reserves: rename that field. Then every new call fails too, so limit the attempts. Test the error's `code` and not its class: `instanceof MongoServerError` is false when the application has another copy of the driver than Prisma.
+
+**To look before you update, use `create`.** `upsert` updates whatever document it finds, also one that another call has just inserted. When that matters, as for an account that may belong to somebody else, create the document and read it when that fails:
+
+```typescript
+async function openAccount(id: string, owner: string) {
+  try {
+    return await db.orm.accounts.create({ id, owner, balance: 0 });
+  } catch (error) {
+    const duplicate = error instanceof Error && 'code' in error && error.code === 11000;
+    if (!duplicate) throw error;
+  }
+  const found = await db.orm.accounts.where({ id }).first();
+  if (found?.owner !== owner) throw new Error(`Account ${id} belongs to somebody else`);
+  // The owner is in the filter too, because the document can change after the read. Then this returns null.
+  return db.orm.accounts.where({ id, owner }).updateFirst((u) => [u.balance.inc(1)]);
+}
+```
+
+**Upsert + dot-path.** The `update` callback of an upsert cannot use a dot path yet. Set the whole field, `u.address.set({ ... })`, or use `.updateFirst((u) => [u('address.city').set('Lyon')])`, which inserts nothing when no document matches.
 
 **One operation per field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws `ORM.ARGUMENT_INVALID` before anything is sent, and so does `[u.tags.push('a'), u.tags.pull('b')]`. What to write instead:
 
 - **You can compute the combined result.** Return one operation: `u.loginCount.inc(3)` for `inc(1)` and `inc(2)`, or `u.tags.set([...])` when you know the whole list. `set` also overwrites what another client added since you read the list.
-- **Two different changes**, such as `push` and `pull`. Send a second update, but not after an `upsert`: see below. The two are then separate writes, and another client can read or change the document between them.
+- **Two different changes**, such as `push` and `pull`. Send a second update, but not after an `upsert`, because it would also change a document that the `upsert` has just inserted: see below. The two are then separate writes, and another client can read or change the document between them.
 - **Several items to add to a list.** Add them in one atomic command with the query builder, whose `push` and `addToSet` take a list as `{ $each: [...] }`:
 
 ```typescript
@@ -238,7 +269,7 @@ await runtime.execute(
 );
 ```
 
-In an `upsert`, return one combined operation where there is one, such as `inc(3)`, or the last of two `set`: the `upsert` then stays one atomic command. Only where there is none, as with several `push` or `addToSet`, or `inc` with `mul`, replace the `upsert`: update the document first, and create it only when there was none. Give `create` the values of the `upsert`'s `create` and those of its `where`, which an `upsert` stores by itself. If you leave out the `id` here, the new document gets another one, and each run creates one more:
+In an `upsert`, return one combined operation where there is one, such as `inc(3)`, or the last of two `set`: the `upsert` then stays one atomic command. Only where there is none, as with several `push` or `addToSet`, or `inc` with `mul`, replace the `upsert`: update the document first, and create it only when there was none. Give `create` the values of the `upsert`'s `create` and those of its `where`, which an `upsert` stores by itself; for a list that the `where` searches for one item, give a list that contains the item. If you leave out the `id` here, the new document gets another one, and each run creates one more:
 
 ```typescript
 // ORM, refused: db.orm.users.where({ id }).upsert({
@@ -259,112 +290,11 @@ if (existing === undefined) await db.orm.users.create({ id, email, tags: ['new']
 
 The query builder differs from the ORM:
 
-- **It sends each value as it is given**, where the ORM converts it for the field. Give the value MongoDB stores: an `ObjectId`, not its text, or a `Date`. Inside `$each`, wrap one in `new MongoParamRef(...)`, as above, because the type of `$each` accepts no bare `ObjectId`. Items of `String[]`, `Int32[]` and `Bool[]` need neither. For any other type, name the field's codec, which converts the value as the ORM does: `new MongoParamRef(5, { codecId: 'mongo/double@1' })` for a `Double[]`. The ids are in the generated `contract.json`. Give an embedded document as a plain object, with the same rules for each of its values. A `match` on the text of an id finds no document. Text pushed to an `ObjectId[]` is refused by the collection's validator; where the collection has none, as with a contract read from a Prisma 6 schema, it is stored as text, and reading that document through Prisma then fails.
+- **It sends each value as it is given**, where the ORM converts it for the field. Give the value MongoDB stores: an `ObjectId` or a `UUID` (both from `@prisma/orm-mongo/bson`), not its text, or a `Date`. Inside `$each`, wrap one in `new MongoParamRef(...)`, as above, because the type of `$each` accepts no bare `ObjectId`. Items of `String[]`, `Int32[]` and `Bool[]` need neither. For any other type, name the field's codec, which converts the value as the ORM does: `new MongoParamRef(5, { codecId: 'mongo/double@1' })` for a `Double[]`. The ids are in the generated `contract.json`. Give an embedded document as a plain object, with the same rules for each of its values. A `match` on the text of an `ObjectId` or a `Uuid` finds no document. Text pushed to an `ObjectId[]` is refused by the collection's validator; where the collection has none, as with a contract read from a Prisma 6 schema, it is stored as text, and reading that document through Prisma then fails.
 - **It takes stored names**: `f._id` for a field declared `id ObjectId @id @map("_id")`.
 - **It fills no generated fields.** Set a field such as `updatedAt` yourself, in the same callback: `f.updatedAt.set(new Date())`.
 - **It knows no variants.** After `.variant('bug')`, the ORM changes bugs only. Add the discriminator to `match`, such as `.match((f) => f.kind.eq('bug'))`. Name a field that only the variant declares with `f.rawPath('labels')`: `f.labels` does not compile there.
 - **`updateOne` and `updateMany` return no document.** `runtime.execute(...)` gives `{ affectedRows }`; `runtime.query(...)` gives the driver's counts, such as `matchedCount`, instead. Where you use the document that `updateFirst` returns, run `.findOneAndUpdate((f) => [...], { returnDocument: 'after' })` with `runtime.query(...)`; it has stored names. In place of `updateAndCount` or `updateAll`, run `updateMany`, and read the documents afterwards if you need them.
-
-## Workflow — A stored document that does not fit the contract
-
-MongoDB does not enforce the contract, so a document can lack a required field, or hold a value of another type. A read then throws `RUNTIME.DECODE_FAILED` instead of returning a value the type does not allow: `details.reason` says what is wrong, `details.path` and `details.documentId` where. The path has the stored names; `select` and the ORM's writes take the names in the contract, so for `name String @map("full_name")` the error says `full_name` and you write `name`. One such document fails the whole query. For a field of an included document, `documentId` is that of the document you read, and `path` starts with the relation (`author.name`): read the related collection itself to find the one to repair.
-
-- **Was it a write?** `details.write === 'applied'` means that the write is stored and only its result could not be read. Do not repeat it. An error without `write` does not prove that nothing was stored.
-- **To read the rest,** leave the field out: `.select('title')`.
-- **To repair it,** look at what is stored, show the user, and let them choose the value. Then write it with `updateAndCount`, which returns no document:
-
-  ```typescript
-  import { ObjectId } from '@prisma/orm-mongo/bson';
-
-  const _id = new ObjectId(documentId);
-  const runtime = await db.runtime();
-  const [stored] = await runtime.query(
-    db.raw.collection('users').aggregate([{ $match: { _id } }]).build(),
-  );
-  // Keep a copy first, here of the database `shop`. JSON text would lose the BSON types.
-  await runtime
-    .query(
-      db.raw
-        .collection('users')
-        .aggregate([
-          { $match: { _id } },
-          {
-            $merge: {
-              into: { db: 'shop_before_repair', coll: 'users' },
-              whenMatched: 'keepExisting',
-            },
-          },
-        ])
-        .build(),
-    )
-    .toArray();
-  await db.orm.users
-    .where({ id: documentId })
-    .updateAndCount((u) => [u.name.set('Ada'), u('address.city').set('Rome')]);
-  ```
-
-  - `documentId` is the hex text of an ObjectId. An id that is text has quotes around it: use `JSON.parse(documentId)`. Check that the update returned 1.
-  - To undo the repair, run the same `$merge` the other way with the `mongodb` driver, with `whenMatched: 'replace'` and the option `{ bypassDocumentValidation: true }`. It puts the whole old document back, so changes made to it since the repair are lost, and a document deleted since then returns. Drop the copy once the user has confirmed the repair, because it can hold personal data. If you may not write to a second database, copy into a collection of the same one, and do not accept the `--delete` that `prisma db update` then asks for.
-  - **A wrong `_id`** can't be repaired this way: the ORM can't address the document when the id is of another type than the contract's, and MongoDB can't change an `_id`. It takes a new document in place of the old one, and other collections may refer to the old id. Ask the user first.
-  - For a field inside an embedded document, set only its path, as above. An object, as in `updateAndCount({ address: { city: 'Rome' } })`, replaces the whole embedded document.
-  - If the collection has a validator, write every broken field of the document in one update, or MongoDB refuses it with error 121, `Document failed validation`. The error of the read names one field, so look for others in `stored`. A key the contract does not name causes error 121 too: never delete it to satisfy the validator, but ask the user whether to add it to the contract or to remove it. Only when one update can't repair them all, use the `mongodb` driver's own `updateOne` with `{ bypassDocumentValidation: true }`.
-- **To delete it,** use `deleteAndCount`. `deleteAll` reads the documents first, and deletes nothing when one does not fit.
-- **To find every such document,** from the root of the application:
-
-  ```bash
-  node --env-file=.env <this skill's folder>/references/scripts/find-unreadable-documents.ts <path to contract.json>
-  ```
-
-  `DATABASE_URL` holds the URL, with the name of the database; leave `--env-file=.env` out when it is already set. The script only reads, but it reads every document: ask the user before you run it on production, and use a copy, or a secondary with `readPreference=secondary` in the URL. Add `--extensions <module>` when the client takes `extensions`. Run it when another program, or Prisma 6, writes to the same collections.
-- **Two models in one collection without a discriminator:** reading one fails on a document of the other. Filter on a field only one of them has, `.where(MongoExistsExpr.exists('company'))`, importing `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`. A read that succeeds without the filter is no proof, because a document of the other model with the same required fields comes back as a row.
-- **With a Prisma 6 schema,** a list the document lacks reads as `[]`, and Prisma 8 returns `[]` where Prisma 6 returned `null` for a list missing inside a composite value. Write these lists before you move to a Prisma 8 schema: [Write the lists Prisma 6 left out](#workflow--write-the-lists-prisma-6-left-out).
-
-## Workflow — Write the lists Prisma 6 left out
-
-Prisma 6 stores nothing for a list your code does not set. With a contract read from the Prisma 6 schema such a list reads as `[]`, but `.where({ tags: [] })` does not find the document. With a Prisma 8 schema the read fails, and on a collection Prisma manages the move stops first with `MIGRATION.PRECHECK_FAILED`. Nothing writes these lists for you: write them before the move, or make them optional in the Prisma 8 schema.
-
-The script of the section above, run with the contract of the Prisma 6 schema, lists the fields to write, with `[]` in the path for each list on the way. Run the command of the same form in `mongosh` for each field, with stored names:
-
-```js
-// tags
-db.users.updateMany(
-  { tags: { $eq: null, $not: { $type: 'array' } } },
-  { $set: { tags: [] } },
-)
-
-// address.tags
-db.users.updateMany(
-  { address: { $type: 'object', $not: { $type: 'array' } }, 'address.tags': { $eq: null, $not: { $type: 'array' } } },
-  { $set: { 'address.tags': [] } },
-)
-
-// homes[].tags
-db.users.updateMany(
-  { homes: { $elemMatch: { tags: { $eq: null, $not: { $type: 'array' } } } } },
-  { $set: { 'homes.$[home].tags': [] } },
-  { arrayFilters: [{ home: { $type: 'object' }, 'home.tags': { $eq: null, $not: { $type: 'array' } } }] },
-)
-```
-
-- **Keep every `$not`.** `$eq: null` matches a missing field and a stored `null`, but also a list that holds a `null`, and without the `$not` the update empties that list.
-- **For a deeper field,** check with `$type` what directly holds the list, such as `'address.geo'` or `'home.address'`, and give each list on the way an array filter that checks that the next one is there. Otherwise the update creates a composite value that was missing, or stops halfway. For example `homes[].rooms[].tags`:
-
-  ```js
-  db.users.updateMany(
-    { homes: { $elemMatch: { rooms: { $elemMatch: { tags: { $eq: null, $not: { $type: 'array' } } } } } } },
-    { $set: { 'homes.$[home].rooms.$[room].tags': [] } },
-    { arrayFilters: [
-      { 'home.rooms': { $type: 'array' } },
-      { room: { $type: 'object' }, 'room.tags': { $eq: null, $not: { $type: 'array' } } },
-    ] },
-  )
-  ```
-
-- Write the outer lists first, and compare the number of documents with the script's before each update.
-- Write only required lists: in an optional field, a missing value means `null`.
-- For a list inside a composite value Prisma 6 reads `null` before the update and `[]` after it. Change code that checks for that `null` first.
-- Prisma 6 goes on leaving out lists. So once it has stopped writing, and before the move, run the commands again, and then the script: it must report no list that is not stored.
-- Where a composite type contains itself, neither the script, nor a read, nor the validator looks below that point, and the values there come as they are stored. Write those lists too if your code reads them.
 
 ## Workflow — Aggregates
 

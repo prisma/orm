@@ -24,7 +24,6 @@ import {
   binaryEncode,
   binaryFromBase64,
   binaryToBase64,
-  booleanDecode,
   booleanEncode,
   dateEncode,
   dateToJson,
@@ -32,9 +31,7 @@ import {
   decimal128Encode,
   decimal128ToJson,
   decimal128Wire,
-  doubleDecode,
   doubleEncode,
-  int32Decode,
   int32Encode,
   int32ToJson,
   int64Decode,
@@ -44,12 +41,11 @@ import {
   int64NumberFromDigits,
   int64NumberToJson,
   int64ToJson,
-  objectIdDecode,
   objectIdEncode,
   objectIdToJson,
-  stringDecode,
   stringEncode,
-  vectorDecode,
+  uuidDecode,
+  uuidEncode,
   vectorEncode,
 } from './bson-scalar-helpers';
 import {
@@ -66,6 +62,7 @@ import {
   MONGO_JSON_CODEC_ID,
   MONGO_OBJECTID_CODEC_ID,
   MONGO_STRING_CODEC_ID,
+  MONGO_UUID_CODEC_ID,
   MONGO_VECTOR_CODEC_ID,
 } from './codec-ids';
 import {
@@ -80,6 +77,7 @@ import {
   mongoJson,
   mongoObjectId,
   mongoString,
+  mongoUuid,
   mongoVector,
 } from './data-types';
 import {
@@ -91,14 +89,13 @@ import {
   mongoTimeStringCodec,
   mongoTimeTemporalCodec,
 } from './date-time-codecs';
-import { dateFromWire } from './date-time-values';
 import { decodeJsonValue, encodeJsonValue } from './json-codec-helpers';
 import { errorBigNumberWrongType } from './mongo-target-errors';
 
 export const mongoObjectIdCodec = mongoCodec({
   typeId: MONGO_OBJECTID_CODEC_ID,
   dataType: mongoObjectId,
-  fromWire: (wire: ObjectId) => objectIdDecode(MONGO_OBJECTID_CODEC_ID, wire),
+  fromWire: (wire: ObjectId) => wire.toHexString(),
   toWire: (value: string) => objectIdEncode(MONGO_OBJECTID_CODEC_ID, value),
   toDataTypeValue: (value: string) =>
     mongoObjectId.valueFrom(objectIdToJson(MONGO_OBJECTID_CODEC_ID, value), {}),
@@ -108,7 +105,7 @@ export const mongoObjectIdCodec = mongoCodec({
 export const mongoStringCodec = mongoCodec({
   typeId: MONGO_STRING_CODEC_ID,
   dataType: mongoString,
-  fromWire: (wire: string) => stringDecode(MONGO_STRING_CODEC_ID, wire),
+  fromWire: (wire: string) => wire,
   toWire: (value: string) => stringEncode(MONGO_STRING_CODEC_ID, value),
   fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
 });
@@ -116,7 +113,7 @@ export const mongoStringCodec = mongoCodec({
 export const mongoDoubleCodec = mongoCodec({
   typeId: MONGO_DOUBLE_CODEC_ID,
   dataType: mongoDouble,
-  fromWire: (wire: number | Double) => doubleDecode(MONGO_DOUBLE_CODEC_ID, wire),
+  fromWire: (wire: number | Double) => Number(wire),
   toWire: (value: number): number | Double => doubleEncode(MONGO_DOUBLE_CODEC_ID, value),
   toDataTypeValue: (value: number) => mongoDouble.valueFrom(floatToJson(value), {}),
   fromDataTypeValue: (value) => readJsonFloat(MONGO_DOUBLE_CODEC_ID, value.value),
@@ -125,7 +122,7 @@ export const mongoDoubleCodec = mongoCodec({
 export const mongoInt32Codec = mongoCodec({
   typeId: MONGO_INT32_CODEC_ID,
   dataType: mongoInt32,
-  fromWire: (wire: number) => int32Decode(MONGO_INT32_CODEC_ID, wire),
+  fromWire: (wire: number) => wire,
   toWire: (value: number) => int32Encode(MONGO_INT32_CODEC_ID, value),
   toDataTypeValue: (value: number) =>
     mongoInt32.valueFrom(int32ToJson(MONGO_INT32_CODEC_ID, value), {}),
@@ -135,7 +132,7 @@ export const mongoInt32Codec = mongoCodec({
 export const mongoBooleanCodec = mongoCodec({
   typeId: MONGO_BOOLEAN_CODEC_ID,
   dataType: mongoBool,
-  fromWire: (wire: boolean) => booleanDecode(MONGO_BOOLEAN_CODEC_ID, wire),
+  fromWire: (wire: boolean) => wire,
   toWire: (value: boolean) => booleanEncode(MONGO_BOOLEAN_CODEC_ID, value),
   fromDataTypeValue: (value: DataTypeValue<boolean>) => value.value,
 });
@@ -143,7 +140,7 @@ export const mongoBooleanCodec = mongoCodec({
 export const mongoDateCodec = mongoCodec({
   typeId: MONGO_DATE_CODEC_ID,
   dataType: mongoDate,
-  fromWire: (wire: Date) => dateFromWire(MONGO_DATE_CODEC_ID, wire),
+  fromWire: (wire: Date) => wire,
   toWire: (value: Date) => dateEncode(MONGO_DATE_CODEC_ID, value),
   toDataTypeValue: (value: Date) => mongoDate.valueFrom(dateToJson(MONGO_DATE_CODEC_ID, value), {}),
   fromDataTypeValue: (value: DataTypeValue<string>) => new Date(value.value),
@@ -155,7 +152,7 @@ function vectorCodec(params?: DataTypeParams) {
     typeId: MONGO_VECTOR_CODEC_ID,
     dataType: mongoVector,
     ...ifDefined('params', params),
-    fromWire: (wire: readonly number[]) => vectorDecode(MONGO_VECTOR_CODEC_ID, wire),
+    fromWire: (wire: readonly number[]) => wire,
     toWire: (value: readonly number[]) => vectorEncode(MONGO_VECTOR_CODEC_ID, value),
     fromDataTypeValue: (value: DataTypeValue<readonly number[]>) => value.value,
   });
@@ -224,15 +221,28 @@ export const mongoDecimal128BigNumberCodec = mongoCodec({
 });
 
 /**
- * BSON `binData`. The application value is a `Uint8Array`; its stored form is unwrapped base64.
+ * BSON `binData` of subtype 0. The application value is a `Uint8Array`; its stored form is unwrapped base64.
  */
 export const mongoBinaryCodec = mongoCodec({
   typeId: MONGO_BINARY_CODEC_ID,
   dataType: mongoBinary,
-  fromWire: (wire: Binary | Uint8Array) => binaryDecode(MONGO_BINARY_CODEC_ID, wire),
+  fromWire: (wire: Binary) => binaryDecode(MONGO_BINARY_CODEC_ID, wire),
   toWire: (value: Uint8Array) => binaryEncode(MONGO_BINARY_CODEC_ID, value),
   toDataTypeValue: (value: Uint8Array) => mongoBinary.valueFrom(binaryToBase64(value), {}),
   fromDataTypeValue: (value: DataTypeValue<string>) => binaryFromBase64(value.value),
+});
+
+/**
+ * A UUID, stored as BSON `binData` of subtype 4. The application value and its stored form are the same text, in lower case with hyphens.
+ */
+export const mongoUuidCodec = mongoCodec({
+  typeId: MONGO_UUID_CODEC_ID,
+  dataType: mongoUuid,
+  fromWire: (wire: Binary) => uuidDecode(MONGO_UUID_CODEC_ID, wire),
+  toWire: (value: string): Binary => uuidEncode(MONGO_UUID_CODEC_ID, value),
+  toDataTypeValue: (value: string) =>
+    mongoUuid.valueFrom(uuidEncode(MONGO_UUID_CODEC_ID, value).toString(), {}),
+  fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
 });
 
 /**
@@ -310,6 +320,9 @@ export const mongoCodecDescriptors: ReadonlyArray<CodecDescriptor> = [
   }),
   mongoCodecDescriptor(mongoBinaryCodec, {
     traits: ['equality'],
+  }),
+  mongoCodecDescriptor(mongoUuidCodec, {
+    traits: ['equality', 'order'],
   }),
   mongoCodecDescriptor(mongoJsonCodec, {
     traits: [],

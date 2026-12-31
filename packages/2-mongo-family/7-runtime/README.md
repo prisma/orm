@@ -16,7 +16,7 @@ The Mongo runtime package implements the Mongo family runtime by extending the a
 
 The runtime takes a **`MongoExecutionContext`** built from a **`MongoExecutionStack`** (target + adapter + optional driver + extension packs). The context aggregates codec contributions from each stack component into a single registry — users do not construct or thread a `MongoCodecRegistry` themselves. This mirrors the SQL pattern (see `packages/2-sql-family/5-runtime/src/sql-context.ts`).
 
-Typed reads that attach a **`resultShape`** on the query plan are decoded after the driver yields each row: scalars and scalar arrays run through their `codecId` entries; a value, list or embedded document that does not fit the shape fails with `RUNTIME.DECODE_FAILED` naming the document ([ADR 356](../../../docs/architecture%20docs/adrs/ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20its%20field's%20type%20holds,%20or%20fails%20and%20names%20the%20document.md)); `kind: 'unknown'` subtrees are passed through unchanged; plans without `resultShape` (for example raw commands) leave rows as the driver returned them.
+Typed reads that attach a **`resultShape`** on the query plan are decoded after the driver yields each row: scalars and scalar arrays run through their `codecId` entries; `kind: 'unknown'` subtrees are passed through unchanged; plans without `resultShape` (for example raw commands) leave rows as the driver returned them.
 
 Example:
 
@@ -68,9 +68,9 @@ Before it composes anything, `createMongoExecutionContext` checks the contract a
 - `runDriver(exec)` — dispatches the wire command to the Mongo driver via `driver.execute(exec.command)`.
 - `close()` — closes the underlying driver.
 
-`MongoRuntimeImpl` extends `RuntimeCore` but **overrides `query`** so that after `runQueryWithMiddleware` yields a raw driver row, the runtime can **`decodeMongoRow`** when the lowered plan carries `resultShape`, then yield the decoded row. `lower(plan)` copies `resultShape` from the query plan onto `MongoExecutionPlan`. Middleware `onRow` still sees the raw driver row (decode happens after the middleware loop for that row, before the consumer receives the value).
+`MongoRuntimeImpl` **overrides `query` and `execute`**. `query` reads its rows through the framework's `StatementRows`, and `execute` runs through `executeStatement`. Both lower the plan and run the `beforeEncode` hooks and the encoding of the parameters first.
 
-The execution template is: `lower` → `runQueryWithMiddleware` (driver loop + query middleware) → **per-row decode when `exec.resultShape` is set** → yield to consumer.
+A row takes these steps: the driver → the middleware's `onRow` hook, which sees the raw driver row → **`decodeMongoRow`, when the plan has a `resultShape`** → the caller. A row that a middleware supplies in place of the driver goes to the decoding directly. Lowering copies `resultShape` from the query plan onto the `MongoExecutionPlan`.
 
 ```mermaid
 flowchart LR

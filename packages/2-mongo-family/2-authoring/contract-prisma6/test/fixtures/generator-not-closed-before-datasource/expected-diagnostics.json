@@ -1,0 +1,14 @@
+[
+  {
+    "code": "PSL.PRISMA6_MONGO_PROVIDER_MISMATCH",
+    "file": "schema.prisma",
+    "line": 1,
+    "message": "No datasource block found. If the schema is split over several files, pass the directory that holds them all. Otherwise add a block `datasource db` with the two settings `provider = \"mongodb\"` and `url = env(\"DATABASE_URL\")`."
+  },
+  {
+    "code": "PSL_INVALID_EXTENSION_BLOCK_MEMBER",
+    "file": "schema.prisma",
+    "line": 4,
+    "message": "Invalid block entry. Write one name on a line in an enum, and `name = value` in another block. If the line belongs to a later block, close the block above it with `}`."
+  }
+]

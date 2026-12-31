@@ -1,9 +1,18 @@
+---
+type: Undivided Page
+title: "Extension Packs — Naming and Layout Conventions"
+description: "Decides how the private packages of extensions are named, where they stand in the repository, and what they may import. Explains the source folders, the entry points and the entries in `architecture.config.json` that a new extension needs. What it says of entry points is partly out of date."
+x-belongs-to: "/design/subjects/packages-and-layering.md"
+---
+
 # Extension Packs — Naming and Layout Conventions
+
+> The rules on this page are binding. Its steps and its descriptions of the code are not. It belongs to [Packages and layering](../design/subjects/packages-and-layering.md). <!-- recall -->
 
 Purpose: define a consistent convention for naming, placing, and describing extension packs across domains.
 
 ## NPM Package Name
-- Use `@internal/extension-<name>` as the private workspace name of each extension pack in this repo; Prisma publishes it as `@prisma/orm-extension-<name>`
+- Use `@internal/extension-<name>` as the private workspace name of each extension pack in this repo; Prisma publishes it as `@prisma/orm-extension-<name>`, except for the contrib modules of PostgreSQL, which share a package, such as `@prisma/orm-postgres-contrib` ([ADR 313](../architecture%20docs/adrs/ADR%20313%20-%20Postgres%20extension%20packs%20are%20published%20by%20tier.md))
   - Examples: `@internal/extension-pgvector`, `@internal/extension-postgis`, `@internal/extension-views`
 - Include domain only when necessary to avoid ambiguity (rare): `@internal/extension-sql-views`
 - Packages published by someone other than Prisma follow [ADR 308](../architecture%20docs/adrs/ADR%20308%20-%20Community%20packages%20are%20named%20prisma-orm-name.md)
@@ -120,7 +129,7 @@ Extension packs require multiple entries in `architecture.config.json` to map ea
 ## Integration Points
 - **Authoring/Targets**: packs contribute ops/types manifests via control plane entrypoint
 - **Lanes/Runtime**: packs expose codecs and are auto-registered via runtime entrypoint
-- **Tooling (Migration Plane)**: optional planner/preflight hooks via control plane
+- **Tooling (Migration Plane)**: optional planner hooks via control plane
 
 ## Guardrails
 - Packs import only via documented SPI of framework/sql packages

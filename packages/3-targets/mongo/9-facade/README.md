@@ -79,10 +79,10 @@ export default definePrismaConfig({
 What the project needs around that file:
 
 - `db.connection` is the database URL Prisma 6 reads from its `datasource` block, usually the same `DATABASE_URL` variable. The schema keeps `url` in the `datasource` block as Prisma 6 wants it; this source reads only `provider`, which must be `"mongodb"`.
-- The schema uses only what Prisma 8 supports on MongoDB. A construct it does not support (a composite `@@id`, a list relation, a `@default` other than `now()` on a `DateTime`, a referential action, a `view`, and so on) fails `contract emit` with one `PSL.PRISMA6_MONGO_*` diagnostic per construct and writes nothing. Each diagnostic says what its fix does to the running Prisma 6 app. The codes are listed in the [error reference](../../../../docs/reference/error-reference.md).
+- The schema uses only what Prisma 8 supports on MongoDB. A construct it does not support (a list relation, a `@default` other than `now()` on a `DateTime`, a referential action, a `view`, and so on) fails `contract emit` with one `PSL.PRISMA6_MONGO_*` diagnostic per construct and writes nothing. A `PSL.PRISMA6_MONGO_*` message names the edit, and what it does to the app that still runs Prisma 6, or that Prisma 6 refuses the construct too. The codes are listed in the [error reference](../../../../docs/reference/error-reference.md).
 - Both CLIs installed side by side, as the next section describes. `contract emit` reads the nearest `package.json` to decide which package names `contract.d.ts` imports.
 
-The contract carries no `$jsonSchema` validators, because a Prisma 6 database has none. Indexes are matched by keys and options, not by name, so the names Prisma 6 gives them (`Post_authorId_idx`, `User_email_key`) need no change.
+The contract carries no `$jsonSchema` validators, because a Prisma 6 database has none. The contract gives each index the name Prisma 6 gave it (`Post_authorId_idx`, `User_email_key`), so none needs a change.
 
 ##### Running the Prisma 6 and Prisma 8 CLIs in one project
 
@@ -133,16 +133,24 @@ During the transition Prisma 6 keeps owning the database: Prisma 6's `db push` c
 
 Code that moves from the Prisma 6 client to the Prisma 8 client reads the same documents with these differences:
 
-- **The id is `_id`.** `id String @id @default(auto()) @map("_id") @db.ObjectId` is the field `_id` in Prisma 8 (a hex string, as in Prisma 6), not `id`.
+- **The id keeps its name and, but for `Bytes @db.ObjectId`, its type.** `id String @id @default(auto()) @map("_id") @db.ObjectId` is `id` in Prisma 8 too, a hex string. What to know:
+  - An id of another type, such as `id Int @id @map("_id")`, is read and written as that type, and must be passed to `create`, as in Prisma 6. A `Bytes @db.ObjectId` id is a hex string in Prisma 8, as described below.
+  - An id with `@default(now())` can be left out of a `create` of one document; `now()` gives all documents of one operation the same value, so a `createAll` or `createAndCount` of several must pass the ids.
+  - If another program stored UUIDs in a `Bytes` id, reading one fails with `RUNTIME.DECODE_FAILED`, also through an `include`. A filter for an equal id gives no error and finds nothing, so an `upsert` inserts a second document. Keep that model on Prisma 6, or use `db.raw`, until the project moves to a Prisma 8 schema, where the id can be a `Uuid`.
+- **`Unsupported("...")` fields are visible.** The Prisma 6 client hides such a field; the Prisma 8 client types it as `BsonValue`, any BSON value. A `create` must pass a required one. What to know:
+  - A row read without `select` now holds the value, so use `select` where a row leaves the application, such as in an API response (it takes whole top-level fields, so remove a field inside an embedded document from the object yourself), and don't pass a request body straight to `create`.
+  - A stored 64-bit integer in the safe-integer range, or a whole double, reads as a plain number. Writing that number back stores a 32-bit integer when it fits in one, and a double otherwise, so the stored type can change. So leave the field out of updates.
+  - If you have to write the value itself, wrap the number in `Long` from `@prisma/orm-mongo/bson` or in `Double` from the `mongodb` driver.
+  - A composite value is written as a whole, with every key, and one written without the field deletes the stored value.
+  - To change another key of a composite value, update that key by its path, which leaves the rest as stored: `.updateFirst((u) => [u('reading.label').set('x')])`, or `.inc(1)` for a number. Use a path only where the embedded value exists: MongoDB refuses the update where it is null, and where it is missing it stores a value with that key alone. There, write the whole value.
+  - The text inside `Unsupported("...")` is not kept, because it has no meaning on MongoDB.
 - **Models are reached by collection name.** `model User { @@map("users") }` is `db.orm.users`, where Prisma 6 has `prisma.user`.
 - **Enum values are the stored values.** A member with `@map` is read and written as its stored value: `ADMIN @map("admin")` is `'admin'` in Prisma 8, where the Prisma 6 client exposes `'ADMIN'`.
-- **Optional fields.** An optional field is typed `T | null`. Prisma 6 leaves an unset optional field out of the document, and it reads as `null`, as in Prisma 6.
-- **A list Prisma 6 left out reads as `[]`,** as in Prisma 6. Inside a composite value Prisma 6 returns `null` for it and Prisma 8 `[]`, so code that checks such a list for `null` has to change. It is not stored, so `where({ tags: [] })` does not find it, and with a Prisma 8 schema the read fails: before that move, write the lists with the commands under "Write the lists Prisma 6 left out" in the `prisma-8` skill's `references/queries-mongo.md`.
-- **A document that does not fit the schema fails the read** with `RUNTIME.DECODE_FAILED`, naming the document and the field. Prisma 6 fails in most of the same cases. It reads a few values that Prisma 8 refuses, such as an ObjectId in a `String` without `@db.ObjectId`; the `prisma-8` skill's `references/scripts/find-unreadable-documents.ts` finds such documents before the application meets them.
-- **`Bytes` is a `Uint8Array`**, as in Prisma 6. Write a `Uint8Array`, not a driver `Binary`.
+- **Optional fields.** An optional field is typed `T | null`. Prisma 6 leaves an unset optional field out of the document, so a document it wrote can read with the field absent rather than `null`; test for it with `== null`, which covers both.
+- **`Bytes` is a `Uint8Array`**, as in Prisma 6. Write a `Uint8Array`, not a driver `Binary`. A value another program stored as a UUID, or as binary data of any other subtype but 0, fails to read with `RUNTIME.DECODE_FAILED`: leave the field out with `select`, load related documents with a query of their own, because an `include` takes no `select`, and read the field with `db.raw`. Don't declare it `Unsupported("...")` while Prisma 6 code uses the field: Prisma 8 would read it as `Bson`, which holds every subtype, but the Prisma 6 client would hide it.
 - **`BigInt` is a `bigint`**, as in Prisma 6, with no precision lost above 2^53.
 - **`Int` stays a `number`.** Prisma 6 stores a plain `Int` (and `Int @db.Long`) as a BSON long and presents it as a `number`. Prisma 8 does the same through `BigInt(as: number)`, the `Int64Number` type (`mongo/int64Number@1`): it reads a stored long as a `number` and writes a `number` back as a long. A value outside ±(2^53 − 1), or a stored fractional number, fails with `RUNTIME.DECODE_FAILED` or `RUNTIME.ENCODE_FAILED` instead of being rounded. `Int @db.Int` is a BSON int (`Int32`), also a `number`.
-- **Native types are read as what they store.** Every native type Prisma 6 accepts on MongoDB gives the field the codec for the BSON type Prisma 6 stores, and most of them store what the plain field stores (`@db.String`, `@db.Bool`, `@db.Double`, `@db.Date`, `@db.BinData`, `@db.Json`, `@db.Long` on `BigInt`). `DateTime @db.Timestamp` is refused: Prisma 8 has no codec for a BSON timestamp.
+- **Native types are read as what they store.** Every native type Prisma 6 accepts on MongoDB gives the field the codec for the BSON type Prisma 6 stores, and most of them store what the plain field stores (`@db.String`, `@db.Bool`, `@db.Double`, `@db.Date`, `@db.BinData`, `@db.Json`, `@db.Long` on `BigInt`). `DateTime @db.Timestamp` is refused: Prisma 8 has no type that reads a BSON timestamp as a DateTime.
 - **`Bytes @db.ObjectId` is a hex string.** The field holds an ObjectId, so Prisma 8 reads it as its 24-digit hex string and takes only a hex string (or an ObjectId) when writing it; a 12-byte `Buffer` or `Uint8Array`, which the Prisma 6 client uses, is refused. Convert at the boundary: `Buffer.from(hex, 'hex')` turns the hex string into the 12 bytes, and `bytes.toString('hex')` (or `Buffer.from(bytes).toString('hex')` for a `Uint8Array`) turns the bytes into the hex string.
 - **`Decimal` is a `BigNumber`** in Prisma 8, and `Decimal(as: string)` the decimal's text such as `"12.50"`. Prisma 6 refuses `Decimal` on MongoDB, so a schema Prisma 6 accepts has no `Decimal` field.
 - **`Json` holds JSON values only.** A `Json` value that contains a BSON type JSON cannot represent (a date, an ObjectId, a long above 2^53, and so on), written by other code or by an older Prisma, fails to read in Prisma 8 with `RUNTIME.DECODE_FAILED`.
@@ -195,11 +203,13 @@ import { ObjectId } from '@internal/mongo/bson';
 const id = new ObjectId();
 ```
 
-Exports: `BigNumber`, `Binary`, `Decimal128`, `Long`, `MongoClient`, `ObjectId`, `Timestamp`.
+Exports: `BigNumber`, `Binary`, `BSONRegExp`, `BSONSymbol`, `Code`, `Decimal128`, `Double`, `Int32`, `Long`, `MaxKey`, `MinKey`, `MongoClient`, `ObjectId`, `Timestamp`, `UUID`.
+
+The query builder (`db.query`) and `db.raw` send values as given, so compare a `Uuid` field there with `new UUID(text)`, as an `ObjectId` field with `new ObjectId(hex)`. Text matches nothing, without an error. The ORM takes the text.
 
 ### `@internal/mongo/runtime`
 
-The default export is `mongo({ contract, ... })`, a lazy MongoDB client. It builds an execution stack from the MongoDB target, adapter and runtime driver descriptor (`@internal/driver-mongo/runtime`), as `postgres()` does. On the first query or `connect()` it creates the driver with `stack.driver.create()` and connects it to the binding resolved from `url`, `uri` + `dbName`, `mongoClient` + `dbName` or `binding`. `close()` closes the driver: a `MongoClient` the driver created from a URL is closed, and a `mongoClient` the caller passed stays open. Of the options of a `mongoClient` the caller passed, Prisma overrides one, `forceServerObjectId`, for its own commands: the driver makes the `_id` of each document that `create()`, `createAll()` or another insert sends without one, so that the insert can return it. The caller's own use of the client is unchanged.
+The default export is `mongo({ contract, ... })`, a lazy MongoDB client. It builds an execution stack from the MongoDB target, adapter and runtime driver descriptor (`@internal/driver-mongo/runtime`), as `postgres()` does. On the first query or `connect()` it creates the driver with `stack.driver.create()` and connects it to the binding resolved from `url`, `uri` + `dbName`, `mongoClient` + `dbName` or `binding`. `close()` closes the driver: a `MongoClient` the driver created from a URL is closed, and a `mongoClient` the caller passed stays open. Of the options of a `mongoClient` the caller passed, Prisma overrides two for its own commands. `forceServerObjectId`: the driver makes the `_id` of each document that `create()`, `createAll()` or another insert sends without one, so that the insert can return it. `promoteBuffers`: binary data always arrives as the driver's `Binary`, never as a `Buffer`, which has lost the subtype that tells a UUID from plain bytes, so rows of `db.raw`, and of the query builder after a stage such as `group` or `lookup`, hold a `Binary`. Prisma overrides both also when they are set in the connection URL. The caller's own use of the client is unchanged.
 
 Options besides the binding:
 
@@ -229,10 +239,7 @@ const shoutCodec = mongoCodec({
   typeId: 'shout/text@1',
   dataType: shoutText,
   toWire: (value: string) => value.toUpperCase(),
-  fromWire: (wire: unknown) => {
-    if (typeof wire !== 'string') throw new Error(`expected a string, received ${typeof wire}`);
-    return wire.toLowerCase();
-  },
+  fromWire: (wire: string) => wire.toLowerCase(),
   fromDataTypeValue: (value) => String(value.value),
 });
 
@@ -243,9 +250,6 @@ const shoutMeta = {
   targetId: 'mongo',
   version: '0.0.1',
   dataTypes: [shoutText],
-  authoring: {
-    type: { shout: { Text: { kind: 'typeConstructor', output: { codecId: 'shout/text@1' } } } },
-  },
   types: { codecTypes: { codecDescriptors: [mongoCodecDescriptor(shoutCodec, { traits: ['equality'] })] } },
 } as const;
 
@@ -260,7 +264,6 @@ export const shoutRuntime: MongoRuntimeExtensionDescriptor<'mongo'> = {
 ```
 
 - `dataTypes`: the data types the extension's codecs represent, built with `mongoDataType`, which names the BSON types a value is stored as.
-- `authoring.type`: the types a contract gives a field to use a codec. Here `text: field.scalar(type.shout.Text())` in TypeScript, with the `field` and `type` that `defineContract({ extensions: { shout: shoutPack } }, ({ field, model, type }) => …)` passes to its callback, or `text shout.Text` in PSL.
 - `types.codecTypes.codecDescriptors`: one `mongoCodecDescriptor(codec, { traits })` per codec. Contract authoring reads the metadata; the runtime and the migration runner take the codec from it, to encode writes and decode reads. A codec whose data type has parameters is registered once, as its descriptor builds it without parameters, so it never sees a field's parameters; per-field parameterised codecs are follow-up work (Linear TML-3793).
 - `__codecTypes`: a type-only field that gives each codec id its TypeScript input and output types, so fields that use the codec are typed in the contract and in `db.orm` results.
 - The pack goes in `defineContract({ extensions: { shout: shoutPack } })`, and the runtime descriptor in `mongo({ extensions: [shoutRuntime] })` and `mongoStatic({ extensions: [shoutRuntime] })`. The control descriptor for `extensions` in `prisma.config.ts` spreads the same metadata and adds `create()`, as the runtime descriptor does.

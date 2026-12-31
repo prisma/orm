@@ -114,7 +114,7 @@ describe('a model whose fields are stored under other names', () => {
         ),
       }),
       expect.objectContaining({ sort: { created_at: -1 } }),
-      expect.objectContaining({ projection: { display_name: 1, _id: 1 } }),
+      expect.objectContaining({ projection: { display_name: 1, _id: 0 } }),
     ]);
   });
 
@@ -238,7 +238,7 @@ describe('a model whose fields are stored under other names', () => {
     expect([
       (commandOf(plans, 0) as { update: unknown }).update,
       Object.keys(
-        (commandOf(plans, 1) as { update: Record<string, object> }).update['$setOnInsert'] ?? {},
+        (commandOf(plans, 1) as { update: { fields: object }[] }).update[0]?.fields ?? {},
       ),
       updated,
       upserted,
@@ -252,7 +252,7 @@ describe('a model whose fields are stored under other names', () => {
           }),
         },
       },
-      ['display_name', 'created_at'],
+      ['display_name', 'created_at', 'email'],
       userRow,
       userRow,
     ]);

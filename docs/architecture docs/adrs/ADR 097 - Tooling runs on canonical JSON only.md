@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Tooling runs on canonical JSON only"
+description: "Tools such as the migration planner and runner, Studio and hosted services read the emitted `contract.json`, and never run a contract written in TypeScript. Only emitting runs it. So a project with a TypeScript contract emits before it uses such a tool."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 097 — Tooling runs on canonical JSON only
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 
 ## Context
@@ -8,7 +17,7 @@ We now support two authoring modes for the data contract
 - **PSL-first**, emitting a canonical contract.json and .d.ts types
 - **TS-first**, where a typed builder creates a pure data contract object used directly in app code
 
-Tooling such as the migration planner, preflight, ledger utilities, Studio, and PPg services must operate deterministically and securely across both modes. Evaluating application TypeScript in tooling pipelines introduces nondeterminism, security risk, and environment drift. Canonical JSON artifacts avoid these issues.
+Tooling such as the migration planner, ledger utilities, Studio, and PPg services must operate deterministically and securely across both modes. Evaluating application TypeScript in tooling pipelines introduces nondeterminism, security risk, and environment drift. Canonical JSON artifacts avoid these issues.
 
 ## Problem statement
 
@@ -106,7 +115,7 @@ The following components must accept canonical JSON and must not evaluate TS
 
 ## Open questions
 
-- Should PPg accept a signed canonical JSON upload for preflight to remove the need for any evaluation in PPg jobs
+- Should PPg accept a signed canonical JSON upload to remove the need for any evaluation in PPg jobs
 - Do we provide an optional remote artifact store for large repos to avoid committing contract blobs
 
 ## References

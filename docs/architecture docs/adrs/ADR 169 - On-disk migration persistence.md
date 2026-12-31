@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "On-disk migration persistence"
+description: "Migrations are files in the repository, planned without a database by comparing two contracts. Their order comes from the shortest path through the graph, never from timestamps. Several branches and cycles are normal, so a command never guesses its target. `ops.json` holds the finished SQL, and each migration is applied on its own, so a failed run resumes. Sections 3 and 7 are superseded."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 169 — On-disk migration persistence
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Status
 
@@ -61,7 +70,7 @@ Migrations are directed edges in a graph where nodes are contract hashes and edg
 
 **Branches**: two migrations from one contract to different contracts are two branches. They are a legal shape; a command acts on the branch its target names.
 
-**Ref-based targeting**: Named refs map environment names (e.g., `staging`, `production`) to a `(hash, invariants)` tuple. Storage is per-file: `migrations/refs/<name>.json`, each file carrying `{ hash, invariants: string[] }`. When a ref is provided via `--to`, `migration status` and `migrate` use the ref hash as the structural target *and* compute `effectiveRequired = ref.invariants − contract signature.invariants` to drive invariant-aware routing through `findPathWithInvariants`. This allows commands to work on divergent graphs by selecting a specific branch and additionally requires the selected path to apply the named data invariants. See [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md).
+**Ref-based targeting**: Named refs map environment names (e.g., `staging`, `production`) to a `(hash, invariants)` tuple. Storage is per-file: `migrations/app/refs/<name>.json`, each file carrying `{ hash, invariants: string[] }`. When a ref is provided via `--to`, `migration status` and `migrate` use the ref hash as the structural target *and* compute `effectiveRequired = ref.invariants − contract signature.invariants` to drive invariant-aware routing through `findPathWithInvariants`. This allows commands to work on divergent graphs by selecting a specific branch and additionally requires the selected path to apply the named data invariants. See [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md).
 
 ### 3. Content-addressed migration identity
 
