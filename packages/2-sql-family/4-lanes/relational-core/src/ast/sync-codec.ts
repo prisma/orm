@@ -50,15 +50,6 @@ function prepareClass(prototype: SyncCodecImpl): void {
   deriveMethods(prototype);
 }
 
-/** Whether the asynchronous method of `codec` would run the direct method that `codec` has. */
-function runsDirect(codec: Codec, direction: Direction): boolean {
-  if (!(codec instanceof SyncCodecImpl)) return false;
-  const method = codec[direction];
-  if (method === SyncCodecImpl.prototype[direction]) return true;
-  const direct = `${direction}Sync` as const;
-  return classOfDerived.get(method)?.[direct] === codec[direct];
-}
-
 /**
  * Base class for a SQL codec that never waits. Write `fromWireSync` and `toWireSync`; `fromWire` and `toWire` are derived from them. The runtime then converts a value without a promise, except each element of a list. A codec that has to wait, for example for a key, extends `CodecImpl`.
  *
@@ -101,10 +92,20 @@ export abstract class SyncCodecImpl<
 
 /** Whether `fromWireSync` reads what `fromWire` would: not when a subclass or the instance has its own `fromWire`. */
 export function readsDirectly(codec: Codec): codec is SyncCodecImpl {
-  return runsDirect(codec, 'fromWire');
+  if (!(codec instanceof SyncCodecImpl)) return false;
+  const { fromWire } = codec;
+  return (
+    fromWire === SyncCodecImpl.prototype.fromWire ||
+    classOfDerived.get(fromWire)?.fromWireSync === codec.fromWireSync
+  );
 }
 
 /** Whether `toWireSync` writes what `toWire` would: not when a subclass or the instance has its own `toWire`. */
 export function writesDirectly(codec: Codec): codec is SyncCodecImpl {
-  return runsDirect(codec, 'toWire');
+  if (!(codec instanceof SyncCodecImpl)) return false;
+  const { toWire } = codec;
+  return (
+    toWire === SyncCodecImpl.prototype.toWire ||
+    classOfDerived.get(toWire)?.toWireSync === codec.toWireSync
+  );
 }

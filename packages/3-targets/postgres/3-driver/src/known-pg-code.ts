@@ -69,13 +69,30 @@ export function sourceHash(method: unknown): string | undefined {
   return hash;
 }
 
-function hasOnlyKnownMethods(
-  owner: object,
-  known: Readonly<Record<string, readonly string[]>>,
-): boolean {
-  for (const name in known) {
-    const hash = sourceHash(Reflect.get(owner, name));
-    if (hash === undefined || known[name]?.includes(hash) !== true) return false;
+interface MethodCheck {
+  readonly name: string;
+  readonly hashes: readonly string[];
+  /** The function that was found and known last, so that a statement usually only compares it. */
+  accepted: unknown;
+}
+
+function checksFor(known: Readonly<Record<string, readonly string[]>>): readonly MethodCheck[] {
+  return Object.entries(known).map(([name, hashes]) => ({ name, hashes, accepted: undefined }));
+}
+
+const checks = {
+  client: checksFor(knownSources.client),
+  query: checksFor(knownSources.query),
+  result: checksFor(knownSources.result),
+};
+
+function hasOnlyKnownMethods(owner: object, methods: readonly MethodCheck[]): boolean {
+  for (const check of methods) {
+    const method: unknown = Reflect.get(owner, check.name);
+    if (method !== undefined && method === check.accepted) continue;
+    const hash = sourceHash(method);
+    if (hash === undefined || !check.hashes.includes(hash)) return false;
+    check.accepted = method;
   }
   return true;
 }
@@ -109,8 +126,8 @@ function isClass(value: unknown): value is new (config: { text: string }) => obj
 export function isAnsweredByKnownPgCode(client: ClientBase): boolean {
   const Query: unknown = Reflect.get(client.constructor, 'Query');
   if (!isClass(Query) || Reflect.get(client, '_Promise') !== Promise) return false;
-  if (!hasOnlyKnownMethods(client, knownSources.client)) return false;
-  if (!hasOnlyKnownMethods(Query.prototype, knownSources.query)) return false;
+  if (!hasOnlyKnownMethods(client, checks.client)) return false;
+  if (!hasOnlyKnownMethods(Query.prototype, checks.query)) return false;
   const resultPrototype = resultPrototypeOf(Query);
-  return resultPrototype !== undefined && hasOnlyKnownMethods(resultPrototype, knownSources.result);
+  return resultPrototype !== undefined && hasOnlyKnownMethods(resultPrototype, checks.result);
 }
