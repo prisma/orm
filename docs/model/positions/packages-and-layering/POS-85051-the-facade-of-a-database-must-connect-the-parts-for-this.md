@@ -9,4 +9,5 @@ Every facade. An application imports from a platform package only for a setting 
 
 # Presented in
 
+* [Prisma ORM's npm packages](../../../design/subjects/packages-and-layering/npm-packages.md)
 * [What a published package contains](../../../design/subjects/packages-and-layering/published-packages.md)

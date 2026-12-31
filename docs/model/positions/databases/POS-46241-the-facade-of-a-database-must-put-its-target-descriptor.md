@@ -13,3 +13,4 @@ Every database, for example `@prisma/orm-mysql`
 * [Databases](../../../design/subjects/databases.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
 * [Packages and layering](../../../design/subjects/packages-and-layering.md)
+* [Prisma ORM's npm packages](../../../design/subjects/packages-and-layering/npm-packages.md)

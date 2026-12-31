@@ -11,3 +11,4 @@ Every extension, because Prisma ORM doesn't accept a value that a second copy of
 # Presented in
 
 * [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)
+* [Prisma ORM's npm packages](../../design/subjects/packages-and-layering/npm-packages.md)

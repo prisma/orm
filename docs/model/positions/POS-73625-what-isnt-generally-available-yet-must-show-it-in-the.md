@@ -11,3 +11,4 @@ Every package that is published from Prisma ORM's repository, and everything tha
 
 * [Glossary](../../design/glossary.md)
 * [Extensions](../../design/subjects/extensions.md)
+* [Prisma ORM's npm packages](../../design/subjects/packages-and-layering/npm-packages.md)

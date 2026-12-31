@@ -12,3 +12,4 @@ Every extension and library integration that Prisma publishes, except a developm
 
 * [Library integrations](../../../design/subjects/extensions/connecting-another-library.md)
 * [Publishing an extension](../../../design/subjects/extensions/publishing-an-extension.md)
+* [Prisma ORM's npm packages](../../../design/subjects/packages-and-layering/npm-packages.md)

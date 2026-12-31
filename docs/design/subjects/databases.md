@@ -281,7 +281,7 @@ The other targets follow the patterns of PostgreSQL's, and are meant to support 
 
 The *[facade](../glossary.md#facade)* of a database is a single package that has already put the target descriptor, the adapter and the driver together:[^POS-46241]
 
-[^POS-46241]: **POS-46241.** The facade of a database must put its target descriptor, adapter and driver together, so that an application imports a single package. *Scope:* Every database, for example `@prisma/orm-mysql`. *Explained in:* [Glossary](../glossary.md#facade), [Adding a database: Adding a database](databases/adding-a-database.md#adding-a-database), [Adding a database: Applications usually import Prisma ORM from your facade](databases/adding-a-database.md#applications-usually-import-prisma-orm-from-your-facade), [Packages and layering](packages-and-layering.md#internal-packages-are-published-together-in-a-few-larger-ones)
+[^POS-46241]: **POS-46241.** The facade of a database must put its target descriptor, adapter and driver together, so that an application imports a single package. *Scope:* Every database, for example `@prisma/orm-mysql`. *Explained in:* [Glossary](../glossary.md#facade), [Adding a database: Adding a database](databases/adding-a-database.md#adding-a-database), [Adding a database: Applications usually import Prisma ORM from your facade](databases/adding-a-database.md#applications-usually-import-prisma-orm-from-your-facade), [Packages and layering](packages-and-layering.md#internal-packages-are-published-together-in-a-few-larger-ones), [Prisma ORM's npm packages](packages-and-layering/npm-packages.md#prisma-orms-npm-packages)
 
 ```ts
 import mysql from '@prisma/orm-mysql/runtime';

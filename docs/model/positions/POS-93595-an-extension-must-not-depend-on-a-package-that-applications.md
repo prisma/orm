@@ -10,3 +10,4 @@ Every extension, because others can publish such a package, too, and the extensi
 # Presented in
 
 * [Publishing an extension](../../design/subjects/extensions/publishing-an-extension.md)
+* [Prisma ORM's npm packages](../../design/subjects/packages-and-layering/npm-packages.md)

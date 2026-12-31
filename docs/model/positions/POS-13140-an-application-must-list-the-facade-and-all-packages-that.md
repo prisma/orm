@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An application must list the facade and all packages that the facade needs in its own `package.json`."
+x-follows-from: [POS-42555]
 ---
 
 # Scope
@@ -10,3 +11,4 @@ Every application with a facade, also for the library of its database. One that 
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Prisma ORM's npm packages](../../design/subjects/packages-and-layering/npm-packages.md)

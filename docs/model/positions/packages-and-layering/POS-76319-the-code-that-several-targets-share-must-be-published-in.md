@@ -11,4 +11,5 @@ The code in `packages/3-targets/0-shared`, such as the logic for dates and decim
 # Presented in
 
 * [Packages and layering](../../../design/subjects/packages-and-layering.md)
+* [Prisma ORM's npm packages](../../../design/subjects/packages-and-layering/npm-packages.md)
 * [What a published package contains](../../../design/subjects/packages-and-layering/published-packages.md)

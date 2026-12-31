@@ -10,3 +10,4 @@ Every package, function, method, option or type of Prisma ORM that shows a lower
 # Presented in
 
 * [Publishing an extension](../../../design/subjects/extensions/publishing-an-extension.md)
+* [Prisma ORM's npm packages](../../../design/subjects/packages-and-layering/npm-packages.md)

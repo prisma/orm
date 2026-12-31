@@ -10,3 +10,4 @@ Every database whose support is written outside Prisma's repository. A target in
 # Presented in
 
 * [Packages and layering](../../design/subjects/packages-and-layering.md)
+* [Prisma ORM's npm packages](../../design/subjects/packages-and-layering/npm-packages.md)
