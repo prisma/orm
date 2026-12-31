@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 12:00 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 12:04 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 1 pull request to approve, and 2 other things.
 
@@ -99,7 +99,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | [#31696](https://github.com/prisma/orm/pull/31696) | An interrupted migration that replaces an index under its name can go on, where today every further run stops at its first operation | Reduced to this one fault, which ordinary users can meet. Follows [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31640](https://github.com/prisma/orm/pull/31640) | A Prisma 7 schema with `relationMode = "prisma"` can be read, on PostgreSQL. Our #31631 waits for it | Not ours: the session fionn-56 has it and asks you itself |
 | [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Is reduced to the names: `db.orm.User`, `db.mql`, `db.query(plan)`. Four other parts leave it |
-| [#31626](https://github.com/prisma/orm/pull/31626) | `db update` no longer refuses the harmless rename of a model that shares a MongoDB collection with others | The new reader calls it ready, and Steward would leave only the rule to you. One sentence in a page is corrected, then CodeRabbit, Steward and you |
+| [#31626](https://github.com/prisma/orm/pull/31626) | `db update` no longer refuses the harmless rename of a model that shares a MongoDB collection with others | Finished. Steward is judging it. Then you |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says correctly what it takes away, also the tables of an extension that the project has removed | Built and approved by its engineer. Follows [#31700](https://github.com/prisma/orm/pull/31700) |
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Is being rebuilt on `main`, about half its size: the list of stored fields in the contract |
 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Corrected. CI, CodeRabbit and Steward are left, then you |
