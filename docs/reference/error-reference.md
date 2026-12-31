@@ -2673,9 +2673,10 @@ On MongoDB, one change can add or upgrade an extension that declares a collectio
 **If you change them with migrations:**
 
 1. Stop the application's writes to `events` in every database, until the version that uses `app_events` is deployed.
-2. Take the extension out of `extensions` in `prisma.config.ts`, or, if your contract needs it, install the version you used before. Run `prisma contract emit`, and `prisma migration plan --name <name>`, which plans the rename.
-3. Run `prisma db migrate` on every database. With `--to <ref>`, the ref first has to name the new contract. Don't run `prisma db update` here: without the extension, it drops the extension's other collections.
-4. Put the extension, or its new version, back, and run `prisma contract emit`. Add the migration described next, and then run `prisma db migrate` on every database again.
+2. If the project already used the extension, install the version it used before. Don't take it out: once it is back, its whole history would run again, over collections that hold documents. If the extension is new to the project, take it out of `extensions` in `prisma.config.ts`.
+3. Run `prisma contract emit`, and `prisma migration plan --name <name>`, with a `--rename` for the model if it gets a new name, too. The plan has to rename `events` to `app_events` and drop nothing. If it doesn't, stop.
+4. Run `prisma db migrate` on every database in which `events` holds documents of `Event`. With `--to <ref>`, the ref first has to name the new contract. Don't run `prisma db update` in its place: it also drops what no contract declares.
+5. Install the new version of the extension, or put the extension that is new into `extensions`, and run `prisma contract emit`. Add the migration described next, and then run `prisma db migrate` on every database.
 
 **A new database needs one more migration.** Your older migrations still create `events` and rename it, and on a new database the extension has created its own `events` before they run. Then `prisma db migrate` stops with `MIGRATION.PRECHECK_FAILED`, or, when both create the collection with the same options, reports success although the rename has taken the extension's collection. So add a migration that goes past them:
 
