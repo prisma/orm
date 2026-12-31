@@ -38,7 +38,7 @@ Prisma ORM generates no client code: the client works from the contract itself, 
 
 After the change to the model, the contract lists a column that the database doesn't have yet. The repository also records with which contract the development database was last signed, and keeps this contract. Prisma ORM compares it with the new one, and writes a *[migration](glossary.md#migration-noun)* with the operation that adds the column. The team can review it like any other change to the code.
 
-When the migration runs, Prisma ORM checks the database before and after an operation, with the checks that the operation brings. Then Prisma ORM records in the database which contract it now satisfies. This record is the *[contract signature](glossary.md#contract-signature)*.
+When the migration runs, each operation is checked in the database, before and after it ([Running a migration](subjects/migrations/running.md#every-operation-is-checked-before-and-after) has the exceptions). Then Prisma ORM records in the database which contract it now satisfies. This record is the *[contract signature](glossary.md#contract-signature)*.
 
 While a model is still changing every hour, a migration for each step would only be in the way. For this, `db update` compares the database with the contract and changes it directly ([Changing a database](subjects/migrations/changing-a-database.md#the-two-strategies)).
 
@@ -117,7 +117,7 @@ Neither plane imports the code of the other. They meet in the contract and the c
 
 The architecture has three aims, which every part serves:
 
-- **Deterministic behavior.** The contract, the migrations and the plans define everything that runs, and Prisma ORM checks at several stages whether they fit together and fit the database. The table below shows how.
+- **Deterministic behavior.** The contract, the migrations and the plans define everything that runs, and Prisma ORM verifies them before data is touched. The table below shows how.
 - **Explicit contracts that a machine can read.** The contract is the boundary of the system. It describes the models and how they are stored, the capabilities, and what is allowed, for queries and for migrations alike.
 - **Guardrails with frequent feedback.** At each step, Prisma ORM shows what an operation is meant to do, whether it is valid, and which policies concern it, before the database and the contract can drift apart.
 
@@ -126,9 +126,9 @@ Both planes go through the same five stages, and something is checked or reporte
 | Stage | Control plane | Execution plane |
 | --- | --- | --- |
 | Authoring | The contract is validated when it is built | The types offer only what the contract's capabilities allow |
-| Planning | The operations of a migration get checks, except where an effect can't be checked reliably or the author leaves the check out | A plan gets the hash of its contract |
+| Planning | Each operation of a migration gets its checks ([exceptions](subjects/migrations/running.md#every-operation-is-checked-before-and-after)) | A plan gets the hash of its contract |
 | Verification | `migration check` checks the files of migrations without a database, and `db verify` compares a live database with the contract | The SQL runtime compares the contract signature with the contract, and warns |
-| Execution | The checks of an operation run before and after it | Middleware sees each query, and can change or stop it |
+| Execution | Each operation is checked before and after it runs | Middleware sees each query, and can change or stop it |
 | Feedback | The database records what has run. An error is tied back to a statement of the contract, or to an extension | Success, failure, a missing capability or a wrong contract is reported at once |
 
 A difference between contract and database is called *[drift](glossary.md#drift)*. Prisma ORM looks for signs of it at several moments. When the application first uses the database, the SQL runtime compares the signature with the contract. Before a query, it checks the hash in the plan, and doesn't run a plan that was built for another contract. Before a migration, `db migrate` checks the signature. And `db verify` compares the schema itself with the contract, so it also finds a change by hand after which the database no longer satisfies the contract.
