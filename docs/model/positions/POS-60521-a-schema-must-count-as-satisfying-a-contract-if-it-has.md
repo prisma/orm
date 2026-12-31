@@ -11,4 +11,5 @@ Every target, in every command that verifies or signs. The exception is a row-le
 
 * [Data contract](../../design/subjects/data-contract.md)
 * [Migrations](../../design/subjects/migrations.md)
+* [Changing a database](../../design/subjects/migrations/changing-a-database.md)
 * [Verifying and signing a database](../../design/subjects/migrations/verifying.md)

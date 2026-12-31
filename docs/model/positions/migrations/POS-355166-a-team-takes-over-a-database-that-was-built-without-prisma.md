@@ -11,5 +11,6 @@ Every target. The team needs a contract that the database satisfies. On PostgreS
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

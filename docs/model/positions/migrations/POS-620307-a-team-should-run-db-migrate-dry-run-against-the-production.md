@@ -7,7 +7,7 @@ x-serves: [PRI-245748]
 
 # Scope
 
-Every target, if the pipeline can reach production, and only for code that the team trusts (POS-17302). The one exception is the code `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, with which the deploy itself succeeds
+Every target, if the pipeline can reach production, and only for code that the team trusts (POS-17302). The one exception is the code `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, which doesn't stop the deploy itself
 
 # Presented in
 

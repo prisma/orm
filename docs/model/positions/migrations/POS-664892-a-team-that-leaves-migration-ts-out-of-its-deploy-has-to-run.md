@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "A team that leaves `migration.ts` out of its deploy has to run `db migrate --dry-run` on the pull request, where the file is there, because the deploy then doesn't notice beforehand that the file was changed and not run, or that a placeholder is open."
-x-follows-from: [POS-79473, POS-99938]
+x-follows-from: [POS-48458, POS-79473, POS-99938]
 ---
 
 # Scope

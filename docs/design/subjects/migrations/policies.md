@@ -11,7 +11,7 @@ x-belongs-to: /design/subjects/migrations.md
 
 The *[change policy](../../glossary.md#change-policy)* of a database says whether it may be changed by migrations, which can be reviewed, directly with commands such as `db update`, or in both ways.[^TRM-500067] Its *[data protection policy](../../glossary.md#data-protection-policy)* says whether an operation may run that loses data, or that removes row-level security.[^TRM-797021]
 
-[^TRM-500067]: **TRM-500067.** **Change policy** The change policy of a database says by which strategies it may be changed: `migrate`, `reconcile` or both. *Explained in:* [Glossary](../../glossary.md#change-policy)
+[^TRM-500067]: **TRM-500067.** **Change policy** The change policy of a database says by which strategies it may be changed: `migrate`, `reconcile` or both. *Explained in:* [Glossary](../../glossary.md#change-policy), [Changing a database](changing-a-database.md#use-migrations-where-changes-must-be-controlled-and-db-update-elsewhere)
 [^TRM-797021]: **TRM-797021.** **Data protection policy** The data protection policy of a database says whether a change to it may lose data or remove row-level security. *Explained in:* [Glossary](../../glossary.md#data-protection-policy)
 
 Every command that changes the database obeys the two policies[^POS-86008]. You have to record them in the database yourself, because Prisma ORM can't tell whether a database is production.[^ASM-727160]
@@ -118,7 +118,7 @@ The policy lets some changes pass, and only the review can find them:[^POS-10160
 
 The *control policy* in a contract is not one of these policies. It says whether Prisma ORM may change a certain table at all.[^POS-90784]
 
-[^POS-90784]: **POS-90784.** A plan must change only what the control policy of the contract says that Prisma manages. *Scope:* Every target, in `migration plan`, `db init` and `db update`. The policy `tolerated` allows to create a missing table, enum or schema, and never to change an existing one. *Explained in:* [Data contract](../data-contract.md#the-contract-is-data-and-contains-no-code)
+[^POS-90784]: **POS-90784.** A plan must change only what the control policy of the contract says that Prisma manages. *Scope:* Every target, in `migration plan`, `db init` and `db update`. The policy `tolerated` allows to create a missing table, enum or schema, and never to change an existing one. *Explained in:* [Data contract](../data-contract.md#the-contract-is-data-and-contains-no-code), [Changing a database](changing-a-database.md#db-update-can-drop-tables-that-the-contract-doesnt-list)
 
 ## By default, `db migrate` drops a table without asking
 
@@ -133,7 +133,7 @@ The *control policy* in a contract is not one of these policies. It says whether
 [^POS-29384]: **POS-29384.** `migration plan --to <ref>` must refuse to write a migration that the data protection policy declared by the ref forbids. *Scope:* Settings that the ref declares, on every target. *Explained in:* [Glossary](../../glossary.md#data-protection-policy)
 [^POS-21214]: **POS-21214.** Each `--allow` must consent to a single operation that the setting `accessWidening` covers, on the model that it names. *Scope:* `db update`, the only command that takes this flag. If two such operations concern one model, the flag is needed twice. *Explained in:* [Command line](../command-line.md#--yes-never-consents-to-a-loss-of-data), [What a script can rely on](../command-line/what-a-script-can-rely-on.md#if-nobody-can-answer-a-command-stops-and-lists-the-missing-flags)
 [^POS-70927]: **POS-70927.** `migration plan` must have the user's consent to each operation that loses data before it writes a migration. *Scope:* The application's contract space, on every target. Consent is an answer at the prompt, or a flag such as `--delete`. The command doesn't ask about operations that `accessWidening` covers, because the migration can be reviewed before it runs. *Explained in:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
-[^POS-53894]: **POS-53894.** Under the level `permitted`, `db update` runs an operation that the setting covers without a question. *Scope:* The settings `dataLoss` and `accessWidening`, on every target. *Explained in:* [Glossary](../../glossary.md#data-protection-policy), [Principles](../../principles.md#database-tools-must-be-safe-to-delegate-to-an-agent)
+[^POS-53894]: **POS-53894.** Under the level `permitted`, `db update` runs an operation that the setting covers without a question. *Scope:* The settings `dataLoss` and `accessWidening`, on every target. *Explained in:* [Glossary](../../glossary.md#data-protection-policy), [Principles](../../principles.md#database-tools-must-be-safe-to-delegate-to-an-agent), [Changing a database: `db update` can drop tables that the contract doesn't list](changing-a-database.md#db-update-can-drop-tables-that-the-contract-doesnt-list), [Changing a database: You can bring a database back into the migration graph without a reset](changing-a-database.md#you-can-bring-a-database-back-into-the-migration-graph-without-a-reset)
 
 Under `with-consent`, everything depends on the review of the migration:
 

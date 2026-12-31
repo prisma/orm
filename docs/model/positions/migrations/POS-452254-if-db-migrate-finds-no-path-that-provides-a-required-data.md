@@ -11,3 +11,4 @@ Every target, if a team has required the change of data too late, so that produc
 # Presented in
 
 * [Refs](../../../design/subjects/migrations/refs.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)

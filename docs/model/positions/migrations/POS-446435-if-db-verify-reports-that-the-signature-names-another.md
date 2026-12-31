@@ -5,7 +5,7 @@ description: "If `db verify` reports that the signature names another contract, 
 
 # Scope
 
-Every target. An older checkout doesn't know the newer migrations, and what it advises could take the database back
+Every target. An older checkout doesn't know the newer migrations, and what it advises could take the database back. If the hashes differ because Prisma ORM was upgraded, the instructions for the upgrade say what to do
 
 # Presented in
 

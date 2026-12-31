@@ -6,3 +6,7 @@ description: "A check for drift or for faults in the migration files must be a c
 # Scope
 
 `db verify` and `migration check`. What `db migrate` checks to run safely, such as the hashes of the migrations, the signature and the schema at the end, is part of the run
+
+# Presented in
+
+* [Changing a database](../../design/subjects/migrations/changing-a-database.md)

@@ -10,4 +10,5 @@ The refs of environments. Without the flag, `migration plan` moves no ref
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [Refs](../../../design/subjects/migrations/refs.md)

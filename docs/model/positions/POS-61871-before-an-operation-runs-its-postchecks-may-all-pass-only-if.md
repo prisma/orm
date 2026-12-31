@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Before an operation runs, its postchecks may all pass only if its full effect is already there."
+x-follows-from: [POS-49675]
 ---
 
 # Scope

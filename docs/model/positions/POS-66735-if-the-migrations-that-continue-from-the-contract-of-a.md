@@ -6,3 +6,7 @@ description: "If the migrations that continue from the contract of a database ha
 # Scope
 
 Advice to plan a migration to the present contract, on every target
+
+# Presented in
+
+* [Changing a database](../../design/subjects/migrations/changing-a-database.md)

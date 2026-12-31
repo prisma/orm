@@ -13,6 +13,7 @@ x-follows-from: [POS-19603]
 * [Principles](../../../design/principles.md)
 * [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)
+* [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [The change policy and the data protection policy](../../../design/subjects/migrations/policies.md)
 * [Refs](../../../design/subjects/migrations/refs.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)

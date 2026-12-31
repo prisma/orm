@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "Nothing may present a `db migrate --dry-run` that passes as a promise that the deploy succeeds."
-x-follows-from: [ASM-593849]
+x-follows-from: [POS-35483]
 ---
 
 # Scope

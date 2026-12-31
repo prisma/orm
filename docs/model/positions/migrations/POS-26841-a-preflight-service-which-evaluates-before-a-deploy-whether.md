@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A preflight service, which evaluates before a deploy whether a migration would fail, must come from a target, an extension or another general way to extend Prisma ORM, as an optional capability through which Prisma ORM hands it the migration and shows its result."
+x-serves: [PRI-852760]
 ---
 
 # Scope

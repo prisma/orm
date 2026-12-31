@@ -10,4 +10,5 @@ The application's contract space, on every target, also if the schema is right a
 
 # Presented in
 
+* [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [The files of a migration](../../../design/subjects/migrations/migration-files.md)

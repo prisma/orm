@@ -10,4 +10,5 @@ Every target. Before deleting it, the author copies the SQL that was written by 
 
 # Presented in
 
+* [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [The files of a migration](../../../design/subjects/migrations/migration-files.md)

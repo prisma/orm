@@ -11,4 +11,5 @@ The settings `dataLoss` and `accessWidening`, on every target
 
 * [Principles](../../design/principles.md)
 * [Glossary](../../design/glossary.md)
+* [Changing a database](../../design/subjects/migrations/changing-a-database.md)
 * [The change policy and the data protection policy](../../design/subjects/migrations/policies.md)
