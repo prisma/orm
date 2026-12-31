@@ -6,6 +6,17 @@ model User { // one row per account
   id Int @id
 }
 
+model Account { /// Account header
+
+  id Int
+}
+
+model Invoice { /// Invoice header
+
+  /// Invoice identifier
+  id Int
+}
+
 enum Role { // account roles
   USER
 }
