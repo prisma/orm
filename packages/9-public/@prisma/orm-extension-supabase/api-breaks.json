@@ -1,1 +1,11 @@
-[]
+[
+  {
+    "path": "./runtime",
+    "export": "RoleBoundDb",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "d02f83ab28a373e8",
+    "reason": "Safe for users: for each query, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and the query plan that the condition names has gained optional properties, `SqlQueryPlan.optimizeAst` and `SelectAst.commonTableExpressions`."
+  }
+]

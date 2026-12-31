@@ -14,20 +14,35 @@ const int = { codecId: 'mysql/int@1' } as const;
 const WriterBase = model('Writer', {
   fields: { id: field.column(int).id(), name: field.column({ codecId: 'mysql/text@1' }) },
 });
-const Book = model('Book', {
+const BookBase = model('Book', {
   fields: { id: field.column(int).id(), writerId: field.column(int), pages: field.column(int) },
-}).sql({ table: 'Book' });
+});
+const Review = model('Review', {
+  fields: { id: field.column(int).id(), bookId: field.column(int) },
+}).sql({ table: 'Review' });
+const Book = BookBase.relations({ reviews: rel.hasMany(() => Review, { by: 'bookId' }) }).sql({
+  table: 'Book',
+});
 const Writer = WriterBase.relations({ books: rel.hasMany(() => Book, { by: 'writerId' }) }).sql({
   table: 'Writer',
 });
+const GenreBase = model('Genre', {
+  fields: { code: field.column({ codecId: 'mysql/text@1' }).id() },
+});
+const Use = model('Use', {
+  fields: { id: field.column(int).id(), genre: field.column({ codecId: 'mysql/text@1' }) },
+}).sql({ table: 'Use' });
+const Genre = GenreBase.relations({ uses: rel.hasMany(() => Use, { by: 'genre' }) }).sql({
+  table: 'Genre',
+});
 const contract = defineContract({
   requiredCapabilities: [...mariadb10_11, ...mariadbDriver],
-  models: { Writer, Book },
+  models: { Writer, Book, Review, Genre, Use },
 });
 
-describeOrmOrderByCount(mariadbLiveServer, async (url, middleware) => {
+describeOrmOrderByCount(mariadbLiveServer, 4, async (url, middleware) => {
   await using db = mariadb({ contract, url, verifyContractSignature: false, middleware });
-  const { Writer: writers } = db.orm;
+  const { Writer: writers, Genre: genres } = db.orm;
   return [
     await writers
       .where((w) => w.id.gt(2))
@@ -37,6 +52,13 @@ describeOrmOrderByCount(mariadbLiveServer, async (url, middleware) => {
     await writers
       .orderBy([(w) => w.books.count().asc(), (w) => w.id.asc()])
       .include('books', (books) => books.orderBy((b) => b.pages.desc()).orderBy((b) => b.id.asc()))
+      .all(),
+    await genres.orderBy([(g) => g.uses.count().desc(), (g) => g.code.asc()]).all(),
+    await writers
+      .orderBy((w) => w.id.asc())
+      .include('books', (books) =>
+        books.orderBy([(b) => b.reviews.count().desc(), (b) => b.id.asc()]),
+      )
       .all(),
   ];
 });

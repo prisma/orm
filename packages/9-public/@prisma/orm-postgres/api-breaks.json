@@ -1,1 +1,38 @@
-[]
+[
+  {
+    "path": "./runtime",
+    "export": "PostgresClient",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "3236a754371e9548",
+    "reason": "Safe for users: for each query, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and the query plan that the condition names has gained optional properties, `SqlQueryPlan.optimizeAst` and `SelectAst.commonTableExpressions`."
+  },
+  {
+    "path": "./runtime",
+    "export": "PostgresQueryMembers",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "4b818d3085deb481",
+    "reason": "Safe for users: for each query, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and the query plan that the condition names has gained optional properties, `SqlQueryPlan.optimizeAst` and `SelectAst.commonTableExpressions`."
+  },
+  {
+    "path": "./runtime",
+    "export": "PostgresTransactionContext",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "c0116e22c3fc43d9",
+    "reason": "Safe for users: for each query, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and the query plan that the condition names has gained optional properties, `SqlQueryPlan.optimizeAst` and `SelectAst.commonTableExpressions`."
+  },
+  {
+    "path": "./serverless",
+    "export": "PostgresServerlessConnection",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "38b17d30a8b35b09",
+    "reason": "Safe for users: for each query, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and the query plan that the condition names has gained optional properties, `SqlQueryPlan.optimizeAst` and `SelectAst.commonTableExpressions`."
+  }
+]

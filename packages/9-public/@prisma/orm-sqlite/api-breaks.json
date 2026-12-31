@@ -1,1 +1,29 @@
-[]
+[
+  {
+    "path": "./runtime",
+    "export": "SqliteClient",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "56b7c87b03868e0a",
+    "reason": "Safe for users: for each query, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and the query plan that the condition names has gained optional properties, `SqlQueryPlan.optimizeAst` and `SelectAst.commonTableExpressions`."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteQueryMembers",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "0e49ebe01a387c99",
+    "reason": "Safe for users: for each query, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and the query plan that the condition names has gained optional properties, `SqlQueryPlan.optimizeAst` and `SelectAst.commonTableExpressions`."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteTransactionContext",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "ce47ec376e6efba8",
+    "reason": "Safe for users: for each query, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and the query plan that the condition names has gained optional properties, `SqlQueryPlan.optimizeAst` and `SelectAst.commonTableExpressions`."
+  }
+]

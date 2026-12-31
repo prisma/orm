@@ -1,1 +1,29 @@
-[]
+[
+  {
+    "path": "./runtime",
+    "export": "MysqlClient",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "ad8d7a7589d5d866",
+    "reason": "Safe for users: for each query, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and the query plan that the condition names has gained optional properties, `SqlQueryPlan.optimizeAst` and `SelectAst.commonTableExpressions`."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlQueryMembers",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "b3e0508927a03682",
+    "reason": "Safe for users: for each query, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and the query plan that the condition names has gained optional properties, `SqlQueryPlan.optimizeAst` and `SelectAst.commonTableExpressions`."
+  },
+  {
+    "path": "./runtime",
+    "export": "MysqlTransactionContext",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "57d91a3582d1b7e1",
+    "reason": "Safe for users: for each query, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and the query plan that the condition names has gained optional properties, `SqlQueryPlan.optimizeAst` and `SelectAst.commonTableExpressions`."
+  }
+]

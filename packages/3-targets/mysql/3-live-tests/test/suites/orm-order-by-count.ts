@@ -13,6 +13,13 @@ const database = [
   'CREATE TABLE `Book` (`id` int NOT NULL, `writerId` int NOT NULL, `pages` int NOT NULL, PRIMARY KEY (`id`))',
   `INSERT INTO \`Writer\` ${numbers(12)} SELECT i, CONCAT('writer ', i) FROM g`,
   `INSERT INTO \`Book\` ${numbers(50)} SELECT i, 1 + (i * i) % 11, i % 7 FROM g`,
+  'CREATE TABLE `Review` (`id` int NOT NULL, `bookId` int NOT NULL, PRIMARY KEY (`id`))',
+  `INSERT INTO \`Review\` ${numbers(80)} SELECT i, 1 + (i * i) % 50 FROM g`,
+  // The relation tells `a` from `A`, but a grouping by the column of `Use` doesn't.
+  'CREATE TABLE `Genre` (`code` varchar(191) COLLATE utf8mb4_bin NOT NULL, PRIMARY KEY (`code`))',
+  'CREATE TABLE `Use` (`id` int NOT NULL, `genre` varchar(191) COLLATE utf8mb4_general_ci NOT NULL, PRIMARY KEY (`id`))',
+  "INSERT INTO `Genre` VALUES ('a'), ('A'), ('b')",
+  "INSERT INTO `Use` VALUES (1, 'a'), (2, 'A'), (3, 'A'), (4, 'b'), (5, 'b'), (6, 'b')",
 ] as const;
 
 const keepsSubquery: SqlMiddleware = {
@@ -21,7 +28,7 @@ const keepsSubquery: SqlMiddleware = {
   beforeEncode: async () => undefined,
 };
 
-/** Reads the writers of `url` ordered by the number of their books, without and with an ordered include. */
+/** Reads from `url`: writers by the number of their books, without and with an ordered include; genres by the number of their uses; and writers whose included books are ordered by the number of their reviews. */
 export type ReadWriters = (
   url: string,
   middleware: SqlMiddleware[],
@@ -55,7 +62,12 @@ function recordQueries(server: LiveServer, sent: string[]) {
   });
 }
 
-export function describeOrmOrderByCount(server: LiveServer, read: ReadWriters): void {
+/** `joinedStatements` is 4 where an include is a statement of its own, and 3 where it is part of the statement of the writers. */
+export function describeOrmOrderByCount(
+  server: LiveServer,
+  joinedStatements: 3 | 4,
+  read: ReadWriters,
+): void {
   describe(`${server.displayName} order by a count of rows that no index finds`, () => {
     it(
       'gives the rows that a count for each row gives',
@@ -78,10 +90,11 @@ export function describeOrmOrderByCount(server: LiveServer, read: ReadWriters): 
           const joined = await readWith([]);
           const correlated = await readWith([keepsSubquery]);
 
-          expect(joined.joined).toBe(joined.rows.length);
+          expect(joined.joined).toBe(joinedStatements);
           expect(correlated.joined).toBe(0);
           expect(joined.rows).toEqual(correlated.rows);
           expect(joined.rows.every((rows) => Array.isArray(rows) && rows.length > 0)).toBe(true);
+          expect(joined.rows[2]).toEqual([{ code: 'b' }, { code: 'A' }, { code: 'a' }]);
         });
       },
       timeouts.databaseOperation,

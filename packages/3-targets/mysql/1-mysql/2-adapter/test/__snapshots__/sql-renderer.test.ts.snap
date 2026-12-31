@@ -21,7 +21,7 @@ exports[`MySQL lowering of JSON for includes > keeps a to-many include in order 
 }
 `;
 
-exports[`MySQL lowering of JSON for includes > raises the length limit on the select that follows named queries 1`] = `
+exports[`MySQL lowering of JSON for includes > raises the length limit on the select that follows common table expressions 1`] = `
 {
   "params": [],
   "sql": "WITH \`counts\` AS (SELECT \`posts\`.\`id\` AS \`id\` FROM \`posts\`) SELECT /*+ SET_VAR(group_concat_max_len = 4294967295) */ CASE WHEN COUNT(*) = 0 THEN NULL ELSE CAST(COALESCE(CONCAT('[', GROUP_CONCAT(JSON_EXTRACT(JSON_ARRAY(\`rows\`.\`title\`), '$[0]') ORDER BY \`rows\`.\`title\` ASC SEPARATOR ','), ']'), CONCAT('array larger than max_allowed_packet: ', COUNT(*), ' rows')) AS JSON) END AS \`v\` FROM \`rows\`",

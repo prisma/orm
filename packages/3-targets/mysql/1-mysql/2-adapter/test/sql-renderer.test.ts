@@ -622,7 +622,7 @@ describe('MySQL lowering of JSON for includes', () => {
     );
   });
 
-  it('raises the length limit on the select that follows named queries', () => {
+  it('raises the length limit on the select that follows common table expressions', () => {
     const counts = SelectAst.from(TableSource.named('posts')).withProjection([
       ProjectionItem.of('id', ColumnRef.of('posts', 'id')),
     ]);

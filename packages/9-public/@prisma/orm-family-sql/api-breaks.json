@@ -1,1 +1,29 @@
-[]
+[
+  {
+    "path": "./orm-client",
+    "export": "PrepareMember",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "a3e04d39d4d749c7",
+    "reason": "Safe for users: for each query, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and the query plan that the condition names has gained optional properties, `SqlQueryPlan.optimizeAst` and `SelectAst.commonTableExpressions`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "PreparedCollection",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "2ec620b3b80656d9",
+    "reason": "Safe for users: for each aggregate, the result has the type it had before. TypeScript compares the conditional type of the result by identity, and the `SelectAst` that the condition reaches has gained an optional property, `commonTableExpressions`."
+  },
+  {
+    "path": "./orm-client",
+    "export": "prepareQuery",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "84a3c93ecc8b7d0d",
+    "reason": "Safe for users: for each query, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and the query plan that the condition names has gained optional properties, `SqlQueryPlan.optimizeAst` and `SelectAst.commonTableExpressions`."
+  }
+]

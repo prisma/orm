@@ -130,7 +130,7 @@ describe('an order by a count of rows that no index finds', () => {
       `"SELECT "users"."id" AS "id" FROM "public"."users" ORDER BY (SELECT COUNT(*) AS "count" FROM "public"."posts" WHERE "posts"."user_id" = "users"."id") DESC, "users"."id" ASC LIMIT 10"`,
     );
     expect(sqlOf(optimized(plan))).toMatchInlineSnapshot(
-      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", SUM("__prisma_groups"."__prisma_count") AS "__prisma_count" FROM (SELECT "posts"."user_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."posts" GROUP BY "posts"."user_id") AS "__prisma_groups" INNER JOIN "public"."users" ON ("__prisma_groups"."__prisma_key_0" = "users"."id") GROUP BY "users"."id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON ("__prisma_counts_0"."__prisma_key_0" = "users"."id") ORDER BY CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC, "users"."id" ASC LIMIT 10"`,
+      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."posts" INNER JOIN "public"."users" ON ("posts"."user_id" = "users"."id") GROUP BY "users"."id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON ("__prisma_counts_0"."__prisma_key_0" = "users"."id") ORDER BY CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC, "users"."id" ASC LIMIT 10"`,
     );
   });
 
@@ -138,7 +138,7 @@ describe('an order by a count of rows that no index finds', () => {
     const plan = await planOf((query) => byPosts(query.where((u) => u.name.like('A%'))));
 
     expect(sqlOf(optimized(plan))).toMatchInlineSnapshot(
-      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", SUM("__prisma_groups"."__prisma_count") AS "__prisma_count" FROM (SELECT "posts"."user_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."posts" WHERE "posts"."user_id" IN (SELECT "users"."id" AS "__prisma_key_0" FROM "public"."users" WHERE "users"."name" LIKE $1) GROUP BY "posts"."user_id") AS "__prisma_groups" INNER JOIN "public"."users" ON ("__prisma_groups"."__prisma_key_0" = "users"."id") GROUP BY "users"."id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON ("__prisma_counts_0"."__prisma_key_0" = "users"."id") WHERE "users"."name" LIKE $1 ORDER BY CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC, "users"."id" ASC"`,
+      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."posts" INNER JOIN "public"."users" ON ("posts"."user_id" = "users"."id") WHERE "users"."id" IN (SELECT "users"."id" AS "__prisma_key_0" FROM "public"."users" WHERE "users"."name" LIKE $1) GROUP BY "users"."id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON ("__prisma_counts_0"."__prisma_key_0" = "users"."id") WHERE "users"."name" LIKE $1 ORDER BY CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC, "users"."id" ASC"`,
     );
   });
 
@@ -154,13 +154,13 @@ describe('an order by a count of rows that no index finds', () => {
     );
 
     expect(sqlOf(optimized(plan))).toMatchInlineSnapshot(
-      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", SUM("__prisma_groups"."__prisma_count") AS "__prisma_count" FROM (SELECT "posts"."user_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."posts" WHERE "posts"."views" > $1 GROUP BY "posts"."user_id") AS "__prisma_groups" INNER JOIN "public"."users" ON ("__prisma_groups"."__prisma_key_0" = "users"."id") GROUP BY "users"."id"), "__prisma_counts_1" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", SUM("__prisma_groups"."__prisma_count") AS "__prisma_count" FROM (SELECT "users_2"."invited_by_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."users" AS "users_2" GROUP BY "users_2"."invited_by_id") AS "__prisma_groups" INNER JOIN "public"."users" ON ("__prisma_groups"."__prisma_key_0" = "users"."id") GROUP BY "users"."id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON ("__prisma_counts_0"."__prisma_key_0" = "users"."id") LEFT JOIN "__prisma_counts_1" ON ("__prisma_counts_1"."__prisma_key_0" = "users"."id") ORDER BY "users"."name" ASC, CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC NULLS LAST, CASE WHEN "__prisma_counts_1"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_1"."__prisma_count" END ASC"`,
+      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."posts" INNER JOIN "public"."users" ON ("posts"."user_id" = "users"."id") WHERE "posts"."views" > $1 GROUP BY "users"."id"), "__prisma_counts_1" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."users" AS "users_2" INNER JOIN "public"."users" ON ("users_2"."invited_by_id" = "users"."id") GROUP BY "users"."id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON ("__prisma_counts_0"."__prisma_key_0" = "users"."id") LEFT JOIN "__prisma_counts_1" ON ("__prisma_counts_1"."__prisma_key_0" = "users"."id") ORDER BY "users"."name" ASC, CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC NULLS LAST, CASE WHEN "__prisma_counts_1"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_1"."__prisma_count" END ASC"`,
     );
   });
 });
 
 describe('an order by a count in a read whose includes are separate statements', () => {
-  const separate = buildTestContextFromContract(perRelation(contract));
+  const separate = buildTestContextFromContract(perRelation(contract)) as unknown as typeof context;
   const usersWithNotes = (runtime: MockRuntime) =>
     byPosts(
       new Collection({ runtime, context: separate }, 'User', { namespaceId: 'public' }),
@@ -203,7 +203,7 @@ describe('an order by a count of a many-to-many relation', () => {
     );
 
     expect(sqlOf(optimized(plan))).toMatchInlineSnapshot(
-      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", SUM("__prisma_groups"."__prisma_count") AS "__prisma_count" FROM (SELECT "user_tags"."user_id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."tags" INNER JOIN "public"."user_tags" ON "user_tags"."tag_id" = "tags"."id" WHERE "tags"."name" = $1 GROUP BY "user_tags"."user_id") AS "__prisma_groups" INNER JOIN "public"."users" ON ("__prisma_groups"."__prisma_key_0" = "users"."id") GROUP BY "users"."id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON ("__prisma_counts_0"."__prisma_key_0" = "users"."id") ORDER BY CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC"`,
+      `"WITH "__prisma_counts_0" AS MATERIALIZED (SELECT "users"."id" AS "__prisma_key_0", COUNT(*) AS "__prisma_count" FROM "public"."tags" INNER JOIN "public"."user_tags" ON "user_tags"."tag_id" = "tags"."id" INNER JOIN "public"."users" ON ("user_tags"."user_id" = "users"."id") WHERE "tags"."name" = $1 GROUP BY "users"."id") SELECT "users"."id" AS "id" FROM "public"."users" LEFT JOIN "__prisma_counts_0" ON ("__prisma_counts_0"."__prisma_key_0" = "users"."id") ORDER BY CASE WHEN "__prisma_counts_0"."__prisma_count" IS NULL THEN 0 ELSE "__prisma_counts_0"."__prisma_count" END DESC"`,
     );
   });
 });

@@ -1,7 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
-  AggregateExpr,
   AndExpr,
   type AnyExpression,
   type AnyFromSource,
@@ -9,7 +8,6 @@ import {
   BinaryExpr,
   CaseExpr,
   ColumnRef,
-  DerivedTableSource,
   JoinAst,
   ListExpression,
   LiteralExpr,
@@ -29,7 +27,6 @@ import { combineWhereExprs } from './where-utils';
 
 /** Names that no column of the user has: raw SQL in the select may write `user_id` without its table, which a joined column of that name would make ambiguous. */
 const COUNT = '__prisma_count';
-const GROUPS = '__prisma_groups';
 const keyName = (index: number) => `__prisma_key_${index}`;
 
 type Context = Pick<
@@ -121,7 +118,8 @@ function pinsOneRow(
 interface CorrelatedCount {
   /** The select that counts, without the condition that relates its rows to the outer row. */
   readonly countSelect: SelectAst;
-  readonly key: readonly ColumnRef[];
+  /** The condition that relates its rows to the outer row. */
+  readonly relates: AndExpr;
   readonly outerKey: readonly ColumnRef[];
   readonly outerTable: TableSource;
 }
@@ -143,12 +141,14 @@ function splitCorrelatedCount(
 
   const key: ColumnRef[] = [];
   const outerKey: ColumnRef[] = [];
+  const related: AnyExpression[] = [];
   const conditions: AnyExpression[] = [];
   for (const condition of conjunctsOf(query.where)) {
     const pair = keyPair(condition, ownAliases, outerAliases);
     if (pair === undefined) {
       conditions.push(condition);
     } else {
+      related.push(condition);
       key.push(pair.own);
       outerKey.push(pair.outer);
     }
@@ -173,33 +173,26 @@ function splitCorrelatedCount(
   const countSelect = query.withWhere(combineWhereExprs(conditions));
   return mayReadOuterRow(countSelect, outerAliases)
     ? undefined
-    : { countSelect, key, outerKey, outerTable };
+    : { countSelect, relates: AndExpr.of(related), outerKey, outerTable };
 }
 
 /**
- * Counts the related rows by their own key, and then adds up these counts by the key of the outer row. Without the second step an outer row could come back twice: where its key has a case-insensitive collation and theirs has not, `a` and `A` are two groups that both match it.
+ * Joins the related rows to the outer table by the relation's own condition, and counts them by the key of the outer row. Grouping by the related key would be faster, but it may take `a` and `A` for one key where the relation doesn't, or for two where the relation takes them for one.
  */
 function selectCountsByOuterKey(count: CorrelatedCount, outer: SelectAst): SelectAst {
-  const { countSelect, key, outerKey, outerTable } = count;
-  const [counted] = countSelect.projection;
-  const groups = countSelect
+  const { countSelect, relates, outerKey, outerTable } = count;
+  return countSelect
+    .withJoins([...(countSelect.joins ?? []), JoinAst.inner(outerTable, relates)])
     .withProjection([
-      ...keysAs(key),
-      ...(counted === undefined ? [] : [ProjectionItem.of(COUNT, counted.expr)]),
+      ...keysAs(outerKey),
+      ...countSelect.projection.map(({ expr }) => ProjectionItem.of(COUNT, expr)),
     ])
     .withWhere(
       combineWhereExprs([
         ...(countSelect.where === undefined ? [] : [countSelect.where]),
-        ...(outer.where === undefined ? [] : [keyInOuterRows(key, outerKey, outer)]),
+        ...(outer.where === undefined ? [] : [keyInOuterRows(outerKey, outer)]),
       ]),
     )
-    .withGroupBy(key);
-  return SelectAst.from(DerivedTableSource.as(GROUPS, groups))
-    .withJoins([JoinAst.inner(outerTable, keyEquals(GROUPS, outerKey))])
-    .withProjection([
-      ...keysAs(outerKey),
-      ProjectionItem.of(COUNT, AggregateExpr.sum(ColumnRef.of(GROUPS, COUNT))),
-    ])
     .withGroupBy(outerKey);
 }
 
@@ -209,14 +202,10 @@ const keysAs = (key: readonly ColumnRef[]) =>
 const keyEquals = (table: string, outerKey: readonly ColumnRef[]) =>
   AndExpr.of(outerKey.map((column, i) => BinaryExpr.eq(ColumnRef.of(table, keyName(i)), column)));
 
-function keyInOuterRows(
-  key: readonly ColumnRef[],
-  outerKey: readonly ColumnRef[],
-  outer: SelectAst,
-): AnyExpression {
-  const [first] = key;
-  const left = key.length === 1 && first !== undefined ? first : ListExpression.of(key);
-  return BinaryExpr.in(left, SubqueryExpr.of(rowsOf(outer, keysAs(outerKey))));
+function keyInOuterRows(outerKey: readonly ColumnRef[], outer: SelectAst): AnyExpression {
+  const [first] = outerKey;
+  const key = outerKey.length === 1 && first !== undefined ? first : ListExpression.of(outerKey);
+  return BinaryExpr.in(key, SubqueryExpr.of(rowsOf(outer, keysAs(outerKey))));
 }
 
 /** The rows of `select` before it orders and pages them. */
