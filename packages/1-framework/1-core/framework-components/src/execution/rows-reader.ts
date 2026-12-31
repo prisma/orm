@@ -122,6 +122,22 @@ export class IteratorRows<Row> extends RowsReader<Row> {
   }
 }
 
+/** The rows of a generator that somebody gave to a result. As in release 8.0, a loop gets the generator itself, and `await` reads it as `for await` does, through its `[Symbol.asyncIterator]`, which may have been replaced to hide or change values. */
+export class GeneratorRows<Row> extends IteratorRows<Row> {
+  readonly #generator: AsyncGenerator<Row, void, unknown>;
+
+  constructor(generator: AsyncGenerator<Row, void, unknown>) {
+    super(generator);
+    this.#generator = generator;
+  }
+
+  override async readAll<Out>(map: (row: Row) => Out, onCloseError?: OnCloseError): Promise<Out[]> {
+    // An iterator that somebody wrote may be without this method.
+    const iterator = this.#generator[Symbol.asyncIterator]?.() ?? this.#generator;
+    return new IteratorRows(iterator).readAll(map, onCloseError);
+  }
+}
+
 /** Rows that are all there. `stop()` does nothing here, and `next()` would still give rows, so the code that uses this has to let go of it after stopping. */
 export class ArrayRows<Row> extends RowsReader<Row> {
   readonly #rows: Iterator<Row, void>;

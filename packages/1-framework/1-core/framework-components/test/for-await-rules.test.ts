@@ -168,3 +168,29 @@ it('a loop gets the generator itself', () => {
 
   expect(new AsyncIterableResult(generator)[Symbol.asyncIterator]()).toBe(generator);
 });
+
+describe('a generator whose [Symbol.asyncIterator] was replaced', () => {
+  async function* generated(values: readonly string[]) {
+    yield* values;
+  }
+  const masked = () =>
+    Object.assign(generated(['secret']), { [Symbol.asyncIterator]: () => generated(['***']) });
+
+  it.each([
+    ['the constructor', () => new AsyncIterableResult(masked())],
+    ['fromGenerator', () => AsyncIterableResult.fromGenerator(masked())],
+  ])('is awaited through the replacement, as in release 8.0: %s', async (_from, make) => {
+    expect(await make()).toEqual(['***']);
+    expect(await mapRows(make(), (row) => row)).toEqual(['***']);
+  });
+
+  it('rejects when the replacement throws', async () => {
+    const failing = Object.assign(generated(['secret']), {
+      [Symbol.asyncIterator]: (): never => {
+        throw new Error('replacement failed');
+      },
+    });
+
+    await expect(new AsyncIterableResult(failing).toArray()).rejects.toThrow('replacement failed');
+  });
+});

@@ -5,6 +5,7 @@ import {
   ArrayRows,
   CallerIterator,
   eachRowOf,
+  GeneratorRows,
   IteratorRows,
   iteratorConsumedError,
   MappedRows,
@@ -43,7 +44,9 @@ function isOwnIterator(rows: unknown): boolean {
 
 /** The types ask for a generator, but JavaScript code may pass anything that `for await` takes, such as a stream or a cursor. */
 function rowsOfGenerator<Row>(generator: AsyncGenerator<Row, void, unknown>): RowsReader<Row> {
-  return new IteratorRows(isOwnIterator(generator) ? generator : eachRowOf<Row>(generator));
+  return isOwnIterator(generator)
+    ? new GeneratorRows(generator)
+    : new IteratorRows(eachRowOf<Row>(generator));
 }
 
 function isIterable<Row>(rows: object): rows is Iterable<Row, void> {
