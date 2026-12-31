@@ -195,6 +195,9 @@
                               }
                             ]
                           },
+                          "dict": {
+                            "const": true
+                          },
                           "many": {
                             "anyOf": [
                               {
@@ -210,11 +213,7 @@
                               {
                                 "const": false
                               }
-                            ],
-                            "default": false
-                          },
-                          "dict": {
-                            "const": true
+                            ]
                           },
                           "valueSet": {
                             "type": "object",
