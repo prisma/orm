@@ -91,6 +91,7 @@ import type {
   ResolvedPslModelRefs,
 } from '@internal/sql-contract/entity-handle-lowering-hook';
 import {
+  belongsToModelTable,
   deriveValueSetFromEntity,
   FOREIGN_KEY_INDEX_UNRESOLVED,
   indexNullsOrderUnavailableMessage,
@@ -144,7 +145,9 @@ import { type DeprecatedTypeNameWarner, deprecatedTypeNameWarner } from './depre
 import {
   getAttribute,
   getNamedArgument,
+  getPositionalArgumentEntry,
   mapFieldNamesToColumns,
+  parseQuotedStringLiteral,
   renamedTypeConstructorsOf,
   reportFieldDbAttributes,
   storageName,
@@ -180,6 +183,8 @@ import {
   modelSpecContext,
   PSL_CHECK_ON_STI_VARIANT,
   PSL_FOREIGN_KEY_CONFLICT_ON_STI_VARIANT,
+  PSL_RELATION_TO_STI_VARIANT,
+  PSL_TABLE_ENTITY_ON_STI_VARIANT,
   PSL_UNSCOPED_INDEX_ON_STI_VARIANT,
   sqlAttributeSpecs,
 } from './sql-attribute-specs';
@@ -343,11 +348,13 @@ function isResolvedModelReference(value: unknown): value is ResolvedEntityRefere
 
 function validateBlockModelAttributeRequirements(input: {
   readonly parsedBlocks: ReadonlyMap<BlockSymbol, ParsedPslExtensionBlock>;
+  readonly refusedBlocks: ReadonlySet<BlockSymbol>;
   readonly pslBlockDescriptors: AuthoringPslBlockDescriptorNamespace;
   readonly sources: PslSources;
   readonly diagnostics: PslDiagnosticCollector;
 }): void {
   for (const [blockSymbol, envelope] of input.parsedBlocks) {
+    if (input.refusedBlocks.has(blockSymbol)) continue;
     const descriptor = findBlockDescriptor(input.pslBlockDescriptors, blockSymbol.keyword);
     const requirement = descriptor?.requiresModelAttribute;
     if (requirement === undefined) continue;
@@ -365,6 +372,47 @@ function validateBlockModelAttributeRequirements(input: {
       ),
     });
   }
+}
+
+/**
+ * Refuses an extension block whose entity belongs to a model's table (see {@link belongsToModelTable}) and that names a single-table variant: the entity would go on the table the variant shares with its base. Returns the refused blocks, so no other check of theirs adds advice that contradicts the refusal.
+ */
+function refuseModelTableBlocksOnSharedTables(input: {
+  readonly parsedBlocks: ReadonlyMap<BlockSymbol, ParsedPslExtensionBlock>;
+  readonly entityTypesByDiscriminator: ReadonlyMap<string, AuthoringEntityTypeDescriptor>;
+  readonly blockNamespaceIds: ReadonlyMap<BlockSymbol, string>;
+  readonly binder: Binder;
+  readonly sources: PslSources;
+  readonly diagnostics: PslDiagnosticCollector;
+}): ReadonlySet<BlockSymbol> {
+  const refused = new Set<BlockSymbol>();
+  for (const [blockSymbol, envelope] of input.parsedBlocks) {
+    if (!belongsToModelTable(input.entityTypesByDiscriminator.get(envelope.kind)?.output)) continue;
+    for (const [parameter, value] of Object.entries(envelope.values)) {
+      if (!isResolvedModelReference(value)) continue;
+      const base = singleTableBaseOf(value.declaration, input.binder);
+      if (base?.namespaceId !== value.namespace.id) continue;
+      const baseLabel = modelLabel(
+        base.namespaceId,
+        base.model.name,
+        base.namespaceId !== input.blockNamespaceIds.get(blockSymbol),
+      );
+      refused.add(blockSymbol);
+      input.diagnostics.push({
+        code: PSL_TABLE_ENTITY_ON_STI_VARIANT,
+        message: `\`${blockSymbol.keyword}\` block "${envelope.name}" targets model "${value.declaration.name}", but ${sharedTableReason(base.model, 'the block')}. Target "${baseLabel}" instead.`,
+        ...diagnosticSource(input.sources, blockSymbol.node.syntax).at(
+          envelope.parameterSpans[parameter] ?? envelope.span,
+        ),
+      });
+    }
+  }
+  return refused;
+}
+
+/** Why an entity cannot go on the table a single-table variant shares with its base. */
+function sharedTableReason(base: ModelSymbol, entity: string): string {
+  return `it shares its base model "${base.name}"'s storage table (single-table inheritance via @@base), so ${entity} would apply to the rows of every variant of "${base.name}"`;
 }
 
 /**
@@ -557,6 +605,7 @@ interface BuildModelNodeInput {
   readonly modelAttributesByName: ReadonlyMap<string, AuthoringModelAttributeDescriptor>;
   readonly contributedModelAttributeSpecs: Readonly<Record<string, ModelAttributeSpecFactory>>;
   readonly parsedBlocks: ReadonlyMap<BlockSymbol, ParsedPslExtensionBlock>;
+  readonly entityTypesByDiscriminator: ReadonlyMap<string, AuthoringEntityTypeDescriptor>;
 }
 
 /** Where a relation names its foreign key's index, so a refusal of that name is reported at the relation. */
@@ -1169,6 +1218,19 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
         );
         continue;
       }
+      const sharedTableBase = singleTableBaseOf(model, input.binder);
+      const onModelTable = belongsToModelTable(
+        input.entityTypesByDiscriminator.get(contributedModelAttribute.attribute)?.output,
+      );
+      if (onModelTable && sharedTableBase?.namespaceId === modelNamespaceId) {
+        const attribute = `"@@${modelAttribute.name}"`;
+        diagnostics.push({
+          code: PSL_TABLE_ENTITY_ON_STI_VARIANT,
+          message: `Model "${model.name}" declares ${attribute}, but ${sharedTableReason(sharedTableBase.model, attribute)}. Declare it on "${sharedTableBase.model.name}" instead.`,
+          ...diagnosticSource(input.sources, modelAttribute.node.syntax).at(modelAttribute.span),
+        });
+        continue;
+      }
       const slot = modelAttributeEntities[contributedModelAttribute.attribute] ?? {};
       modelAttributeEntities[contributedModelAttribute.attribute] = slot;
       slot[lowered.key] = lowered.entity;
@@ -1413,6 +1475,34 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       binder: input.binder,
       diagnostics,
     });
+    const sharedTableBase = singleTableBaseOf(targetModel, input.binder);
+    // A reference to a field the variant restates is refused by `variantRefusals`.
+    if (
+      sharedTableBase?.namespaceId === targetNamespaceId &&
+      !(parsedRelation?.references ?? []).some((name) =>
+        Object.hasOwn(sharedTableBase.model.fields, name),
+      )
+    ) {
+      const baseLabel = modelLabel(
+        targetNamespaceId,
+        sharedTableBase.model.name,
+        targetNamespaceId !== modelNamespaceId,
+      );
+      diagnostics.push({
+        code: PSL_RELATION_TO_STI_VARIANT,
+        message: `Relation field "${model.name}.${relationAttribute.field.name}" references model "${targetModel.name}", which shares the table of its base model "${sharedTableBase.model.name}" (single-table inheritance). A relation cannot reference such a variant yet: its foreign key needs a primary key or a unique constraint, and those of this table are all on fields of "${sharedTableBase.model.name}". Point the relation at "${baseLabel}" instead.`,
+        ...diagnosticSource(input.sources, relationAttribute.relation.node.syntax).at(
+          relationAttribute.relation.span,
+        ),
+      });
+      if (!parsedRelation) {
+        resultInvalidFkPairings.push({
+          declaringModel: model,
+          targetModel,
+          ...ifDefined('relationName', writtenRelationName(relationAttribute.relation)),
+        });
+      }
+    }
     if (!parsedRelation) {
       continue;
     }
@@ -2004,47 +2094,23 @@ function withPolymorphism(
 }
 
 /**
- * Points each variant without `@@map` at its base table, and strips from the domain the columns a variant's or a base's model only stores: STI columns on the base, and the link column of an MTI variant. The discriminator, the variants and the base are written by the build.
+ * Strips from the domain of an MTI variant the link columns that {@link materializeMtiVariantStorageLinks} adds to its table. The discriminator, the variants and the base are written by the build.
  */
 function resolveVariantStorage(
   models: Record<string, ContractModel>,
-  physicalNames: ReadonlyMap<ModelSymbol | FieldSymbol, string>,
-  baseDeclarations: Map<string, BaseDeclaration>,
   polymorphism: ResolvedPolymorphism,
   syntheticPkFieldsByVariant: ReadonlyMap<string, readonly string[]>,
-  stiBaseFieldsByBase: ReadonlyMap<string, readonly string[]>,
 ): Record<string, ContractModel> {
   let patched = models;
 
-  for (const [baseKey, fieldNames] of stiBaseFieldsByBase) {
-    const baseModel = patched[baseKey];
-    if (!baseModel || fieldNames.length === 0) continue;
-    patched = {
-      ...patched,
-      [baseKey]: stripStorageOnlyDomainFields(baseModel, fieldNames),
-    };
-  }
-
   for (const variantKey of polymorphism.bases.keys()) {
-    const baseDecl = baseDeclarations.get(variantKey);
     const variantModel = patched[variantKey];
-    if (!baseDecl || !variantModel) continue;
-
-    const hasExplicitMap = getAttribute(baseDecl.model.attributes, 'map') !== undefined;
-    const resolvedTable = storageName(
-      hasExplicitMap ? baseDecl.model : baseDecl.base.model,
-      physicalNames,
-    );
-
-    const patchedVariant: ContractModel = {
-      ...variantModel,
-      ...(resolvedTable ? { storage: { ...variantModel.storage, table: resolvedTable } } : {}),
-    };
+    if (!variantModel) continue;
 
     patched = {
       ...patched,
       [variantKey]: stripStorageOnlyDomainFields(
-        patchedVariant,
+        variantModel,
         syntheticPkFieldsByVariant.get(variantKey) ?? [],
       ),
     };
@@ -2139,8 +2205,9 @@ function materializeMtiVariantStorageLinks(
 
 /**
  * Single-table-inheritance variants (`@@base` with no own `@@map`) share the
- * base table: `resolvePolymorphism` points the variant's `storage.table` at the
- * base, and the ORM reads variant-declared fields straight off the base table.
+ * base table: the variant's physical table name is its base's (see
+ * {@link singleTableBaseOf}), and the ORM reads variant-declared fields straight
+ * off the base table.
  * For that to validate and round-trip, the base storage table must physically
  * carry every STI variant's declared columns. This enriches the base
  * `ModelNode` with those columns.
@@ -2149,7 +2216,8 @@ function materializeMtiVariantStorageLinks(
  * every variant's rows, so a column a variant declares as required is still
  * NULL on sibling-variant rows. The variant's domain field keeps its declared
  * nullability — required-in-domain / nullable-in-storage is the intended STI
- * shape.
+ * shape. The base's domain model does not get these columns as fields: the build
+ * leaves out the columns a variant of the same table maps.
  *
  * Collisions (two variants declaring the same column, or a variant column name
  * clashing with a base column) are resolved skip-if-exists here, mirroring the
@@ -2161,13 +2229,9 @@ function materializeStiVariantStorageColumns(
   baseDeclarations: ReadonlyMap<string, BaseDeclaration>,
   stiVariantKeys: ReadonlySet<string>,
   defaultNamespaceId: string,
-): {
-  modelNodes: ModelNode[];
-  stiBaseFieldsByBase: Map<string, readonly string[]>;
-  refusals: readonly StiRefusal[];
-} {
+): { modelNodes: ModelNode[]; refusals: readonly StiRefusal[] } {
   if (stiVariantKeys.size === 0) {
-    return { modelNodes: [...modelNodes], stiBaseFieldsByBase: new Map(), refusals: [] };
+    return { modelNodes: [...modelNodes], refusals: [] };
   }
 
   const keyOf = (node: ModelNode) =>
@@ -2220,19 +2284,6 @@ function materializeStiVariantStorageColumns(
     refusals.push(...merged.refusals.map((refusal) => ({ baseKey, refusal })));
   }
 
-  // The materialised columns exist on the base STORAGE table so the variants'
-  // `storage.fields` resolve, but they are NOT base DOMAIN fields — `severity`
-  // belongs to `Bug`, not to `Task`. Report the materialised field names per
-  // base so the domain patch can strip them from the base model (the table
-  // column stays); this is the STI analogue of `syntheticPkFieldsByVariant`.
-  const stiBaseFieldsByBase = new Map<string, readonly string[]>();
-  for (const [baseName, columns] of stiColumnsByBase) {
-    stiBaseFieldsByBase.set(
-      baseName,
-      columns.map((field) => field.fieldName),
-    );
-  }
-
   const enriched = modelNodes.map((node): ModelNode => {
     // STI variant: contributes a domain model but no storage table of its own.
     if (stiVariantKeys.has(keyOf(node))) {
@@ -2250,7 +2301,7 @@ function materializeStiVariantStorageColumns(
     };
   });
 
-  return { modelNodes: enriched, stiBaseFieldsByBase, refusals };
+  return { modelNodes: enriched, refusals };
 }
 
 /** What the variants of one base declared that the shared table refuses. */
@@ -2290,6 +2341,25 @@ function stripStorageOnlyDomainFields(
   const storageFields = { ...storage.fields };
   for (const name of fieldNames) delete storageFields[name];
   return { ...model, fields, storage: { ...storage, fields: storageFields } };
+}
+
+/**
+ * The base whose table a single-table variant (`@@base` without `@@map`) stores its rows in. A base in another namespace is refused with advice to add `@@map`, so the refusals of a block, a model attribute and a relation, which advise to use the base, compare the namespaces first.
+ */
+function singleTableBaseOf(model: ModelSymbol, binder: Binder): ModelNamespaceEntry | undefined {
+  if (getAttribute(model.attributes, 'map') !== undefined) return undefined;
+  const base = getAttribute(model.attributes, 'base');
+  const written = base === undefined ? undefined : getPositionalArgumentEntry(base)?.expression;
+  const resolution = written === undefined ? undefined : binder.symbolForNode(written.syntax);
+  return resolution?.kind === 'model'
+    ? { model: resolution.symbol, namespaceId: resolution.namespace.id }
+    : undefined;
+}
+
+/** The name `@relation` gives a relation, read from the source: an attribute with an argument that does not resolve has no parsed form. */
+function writtenRelationName(relation: ResolvedAttribute): string | undefined {
+  const written = getNamedArgument(relation, 'name') ?? getPositionalArgumentEntry(relation)?.value;
+  return written === undefined ? undefined : parseQuotedStringLiteral(written);
 }
 
 function backrelationTargetSymbol(field: FieldSymbol, binder: Binder): ModelSymbol | undefined {
@@ -2495,8 +2565,22 @@ export function interpretPslDocumentToSqlContract(
     dataTypes,
   });
   diagnostics.push(...blockDiagnostics);
+  const entityTypesByDiscriminator = buildEntityTypesByDiscriminator(input.authoringContributions);
+  const refusedBlocks = refuseModelTableBlocksOnSharedTables({
+    parsedBlocks,
+    entityTypesByDiscriminator,
+    blockNamespaceIds: new Map(
+      namespaceSymbols.flatMap((namespace) =>
+        Object.values(namespace.blocks).map((block) => [block, namespace.id] as const),
+      ),
+    ),
+    binder,
+    sources: input.sources,
+    diagnostics,
+  });
   validateBlockModelAttributeRequirements({
     parsedBlocks,
+    refusedBlocks,
     pslBlockDescriptors: composedPslBlockDescriptors,
     sources: input.sources,
     diagnostics,
@@ -2560,6 +2644,10 @@ export function interpretPslDocumentToSqlContract(
             });
       physicalNames.set(field, mapped?.name ?? field.name);
     }
+  }
+  for (const model of models) {
+    const base = singleTableBaseOf(model, binder);
+    if (base !== undefined) physicalNames.set(model, storageName(base.model, physicalNames));
   }
   const defaultNamespaceId = input.symbolTable.defaultNamespace.id;
 
@@ -2651,7 +2739,6 @@ export function interpretPslDocumentToSqlContract(
   // (e.g. Postgres's `pg.enum(Ref)`) can resolve `Ref` against an
   // already-lowered extension entity — see `namespaceExtensionEntities`
   // threaded into `collectResolvedFields` below.
-  const entityTypesByDiscriminator = buildEntityTypesByDiscriminator(input.authoringContributions);
   // Warnings pushed by entity factories run ahead of
   // `buildSqlContractFromDefinition`; handed to the build via the definition
   // so its one per-build flush covers the whole build.
@@ -2707,7 +2794,10 @@ export function interpretPslDocumentToSqlContract(
       slot[row.key] = row.entity;
     }
   };
-  for (const [namespace, extensionBlocks] of extensionBlocksByNamespace) {
+  for (const [namespace, declaredBlocks] of extensionBlocksByNamespace) {
+    const extensionBlocks = Object.fromEntries(
+      Object.entries(declaredBlocks).filter(([, block]) => !refusedBlocks.has(block)),
+    );
     fileExtensionEntityRows(
       lowerExtensionBlocksForNamespace(
         extensionBlocks,
@@ -2864,6 +2954,7 @@ export function interpretPslDocumentToSqlContract(
       modelAttributesByName,
       contributedModelAttributeSpecs: contributedModelSpecs,
       parsedBlocks,
+      entityTypesByDiscriminator,
     });
     modelNodes.set(model, { ...result.modelNode, namespaceId });
     fkRelationMetadata.push(...result.fkRelationMetadata);
@@ -2981,15 +3072,10 @@ export function interpretPslDocumentToSqlContract(
   );
 
   // A variant with `@@base` but no own `@@map` is single-table inheritance:
-  // it shares the base table. (`@@map` ⇒ multi-table inheritance.) This is the
-  // authoritative STI/MTI signal — the variant's resolved table name is not,
-  // because a no-`@@map` STI variant still gets its own verbatim default table
-  // name (`defaultTableName`) that differs from the base before
-  // `resolvePolymorphism` rewrites it onto the base table.
+  // it shares the base table. (`@@map` ⇒ multi-table inheritance.)
   const stiVariantKeys = new Set<string>();
   for (const [variantKey, declaration] of baseDeclarations) {
-    const hasExplicitMap = getAttribute(declaration.model.attributes, 'map') !== undefined;
-    if (!hasExplicitMap) {
+    if (singleTableBaseOf(declaration.model, binder) !== undefined) {
       stiVariantKeys.add(variantKey);
     }
   }
@@ -3066,32 +3152,13 @@ export function interpretPslDocumentToSqlContract(
       stiVariantKeys,
       defaultNamespaceId,
     );
-  const {
-    modelNodes: stiColumnModelNodes,
-    stiBaseFieldsByBase,
-    refusals: stiRefusals,
-  } = materializeStiVariantStorageColumns(
-    mtiLinkedModelNodes,
-    baseDeclarations,
-    stiVariantKeys,
-    defaultNamespaceId,
-  );
-  const stiBaseTables = new Map<string, string>();
-  for (const variantKey of stiVariantKeys) {
-    const baseDecl = baseDeclarations.get(variantKey);
-    const nodeOf = (key: string | undefined) =>
-      mtiLinkedModelNodes.find(
-        (node) =>
-          modelCoordinateKey(node.namespaceId ?? defaultNamespaceId, node.modelName) === key,
-      );
-    const variantNode = nodeOf(variantKey);
-    const baseNode = nodeOf(baseDecl?.base.key);
-    if (variantNode === undefined || baseNode === undefined) continue;
-    stiBaseTables.set(
-      `${variantNode.namespaceId ?? defaultNamespaceId}\0${variantNode.tableName}`,
-      baseNode.tableName,
+  const { modelNodes: stiColumnModelNodes, refusals: stiRefusals } =
+    materializeStiVariantStorageColumns(
+      mtiLinkedModelNodes,
+      baseDeclarations,
+      stiVariantKeys,
+      defaultNamespaceId,
     );
-  }
   const oneToOneRelations = [...modelRelations.values()]
     .flat()
     .filter((relation) => relation.cardinality === '1:1');
@@ -3234,14 +3301,7 @@ export function interpretPslDocumentToSqlContract(
       input.dataTypes.lookup,
     );
   } catch (error) {
-    const refusal = relationIndexRefusal(
-      error,
-      relationIndexLocations.map((location) => ({
-        ...location,
-        tableName:
-          stiBaseTables.get(`${location.namespaceId}\0${location.tableName}`) ?? location.tableName,
-      })),
-    );
+    const refusal = relationIndexRefusal(error, relationIndexLocations);
     if (refusal === undefined) throw error;
     diagnostics.push({
       code: 'PSL_INVALID_RELATION_ATTRIBUTE',
@@ -3270,11 +3330,8 @@ export function interpretPslDocumentToSqlContract(
 
   const polymorphicModels = resolveVariantStorage(
     modelsByCoordinate,
-    physicalNames,
-    baseDeclarations,
     polymorphism,
     syntheticPkFieldsByVariant,
-    stiBaseFieldsByBase,
   );
 
   const filteredRoots = Object.fromEntries(

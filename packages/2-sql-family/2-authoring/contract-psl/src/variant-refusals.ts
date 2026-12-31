@@ -41,7 +41,7 @@ export interface VariantRefusals {
 type ModelField = ModelNode['fields'][number];
 
 /**
- * Refuses the variants whose storage the contract cannot honour: a field that restates a base field differently, or a relation field the base has; on the base's table, a field on a column a base field maps, a column that two variants give different types, and `autoincrement()`; and a table of its own when the base has no primary key to join it on, or when a field of another name is stored in the column of that key. A field restated exactly as the base declares it is accepted, as MongoDB accepts it, and reported in `restatedFields`. Variants are read in the order given, so a type conflict is reported at the later variant's field.
+ * Refuses the variants whose storage the contract cannot honour: a field that restates a base field differently, or a relation field the base has; on the base's table, a field on a column a base field maps, a column that two variants give different types, `autoincrement()`, and a generated value; and a table of its own when the base has no primary key to join it on, or when a field of another name is stored in the column of that key. A field restated exactly as the base declares it is accepted, as MongoDB accepts it, and reported in `restatedFields`. Variants are read in the order given, so a type conflict is reported at the later variant's field.
  */
 export function variantRefusals(
   declarations: readonly VariantDeclaration[],
@@ -172,6 +172,13 @@ export function variantRefusals(
           code: 'PSL_VARIANT_SHARED_AUTOINCREMENT',
           message: `Field "${variant.name}.${field.fieldName}" uses @default(autoincrement()), but "${variant.name}" shares the table of its base model "${base.name}" (single-table inheritance), where its column holds null for the rows of other variants, and a column filled from a sequence cannot. Declare the field on "${base.name}", or give "${variant.name}" a table of its own with @@map.`,
           ...at(symbol, written?.span ?? symbol.span),
+        });
+      }
+      if (field.executionDefaults !== undefined) {
+        refuse(variant, {
+          code: 'PSL_GENERATOR_ON_VARIANT_FIELD',
+          message: `Field "${variant.name}.${field.fieldName}" generates a value, but "${variant.name}" shares the table of its base model "${base.name}" (single-table inheritance), where a generated value is written to the rows of every variant. Declare the field on "${base.name}", or give "${variant.name}" a table of its own with @@map.`,
+          ...at(symbol),
         });
       }
       const earlier = claimed.get(field.columnName);
