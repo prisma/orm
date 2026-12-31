@@ -30,6 +30,15 @@ const commandsOf = (run: EngineCommandResult) =>
     action.kind === 'run-command' ? action.command : action.kind,
   );
 
+/** The rule of the design page "Changing a database", on the texts of a real refusal: those of the runner and the planner, too. */
+function expectNoAdviceToChangeTheDatabase(run: EngineCommandResult): void {
+  const error = engineError(run);
+  const texts = [error?.why, error?.nextActions, error?.meta?.['conflicts']];
+  expect(JSON.stringify(texts)).not.toMatch(
+    /db update|db migrate|migration (new|plan)|drop it|delete|remove the duplicates/i,
+  );
+}
+
 function expectSuccess(run: EngineCommandResult, what: string): void {
   expect(run.exitCode, `${what}: ${run.stdout}\n${run.stderr}`).toBe(0);
 }
@@ -84,6 +93,8 @@ withTempDir(({ createTempDir }) => {
           'prisma-test db init --db <url>',
         ]);
 
+        expectNoAdviceToChangeTheDatabase(refused);
+
         const inferred = await runContractInfer(ctx, ['--output', 'database-contract.psl', ...db]);
         expectSuccess(inferred, 'contract infer');
         expect(readFileSync(contractPath, 'utf-8'), 'the contract is kept').toBe(
@@ -137,6 +148,7 @@ withTempDir(({ createTempDir }) => {
             { command: 'prisma-test db init' },
           ],
         });
+        expectNoAdviceToChangeTheDatabase(stopped);
         await emit(ctx, contractPath, userWith('@@index([email], map: "user_email_idx")'));
         expect((await runDbSign(ctx)).exitCode, 'db sign, although an index is new').toBe(2);
         expectSuccess(await runDbInit(ctx), 'db init');
@@ -147,6 +159,12 @@ withTempDir(({ createTempDir }) => {
         expect(indexes.rows).toEqual([
           { tablename: 'old_users', indexname: 'email_idx' },
           { tablename: 'user', indexname: 'user_email_idx' },
+        ]);
+        expect(
+          (await sql(configured.connectionString, 'SELECT id, email FROM "user" ORDER BY id')).rows,
+        ).toEqual([
+          { id: 1, email: 'a' },
+          { id: 2, email: 'a' },
         ]);
       },
       timeouts.spinUpPpgDev,
@@ -203,6 +221,7 @@ withTempDir(({ createTempDir }) => {
             {},
           ],
         });
+        expectNoAdviceToChangeTheDatabase(failed);
         writeFileSync(contractPath, userWith());
         expectSuccess(await runContractEmit(ctx), 'contract emit without the constraint');
         expectSuccess(await runDbSign(ctx), 'db sign');

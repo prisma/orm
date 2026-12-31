@@ -77,7 +77,9 @@ The product still breaks the rule or stops short of it in these places:
 
 - `db verify` and `db sign` name `db update` first when they find a difference. So who follows the advice of `db init` on a signed database, or has a difference left at `db sign`, is led to a change of the database after all (TML-4676).
 - Two texts on PostgreSQL advise a change to the database: the explanation of an extension that is in the schema of Prisma's own tables, and the description of the check that the name of a new sequence is free (TML-4677).
-- On MongoDB, the error for a unique index that meets duplicates says to change the documents (TML-4681).
+- On MongoDB, the error for a unique index that meets duplicates says to change the documents. When a collection or a view already has the name of a declared collection at the moment of its creation, the error says to drop it or to change its options (TML-4681, TML-4694).
+- On SQLite, the error for rows that break a foreign key says to delete or change them, also if they broke it before and `db init` hasn't touched them (TML-4712).
+- For a table, collection or schema with a name that is reserved for Prisma, the error can say to rename it by hand. That is no conflict in the sense above: no change to the contract alone keeps such data reachable (TML-4681).
 
 ## Which changes a database allows
 

@@ -265,7 +265,7 @@ describe('a db init on a database that the application has signed', () => {
   });
 });
 
-/** The rule of the design page "Changing a database". Texts that a runner or a planner writes in another field, such as a runner's `why`, are not looked at here. */
+/** The rule of the design page "Changing a database", for the texts of the CLI. The page names the texts of a runner that still break it. */
 describe('no text of the CLI on a conflict advises a change to the database', () => {
   it.each([
     ['a refused plan', planningFailed([typeMismatch, refusedWidening])],
