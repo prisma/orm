@@ -600,12 +600,11 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       try {
         assertClientUsable(client);
         while (true) {
-          assertUsableWhileOpen();
           const next = await stream.next();
-          assertUsableWhileOpen();
           if (next.done) break;
           yield blindCast<Row, 'postgres cursor rows are dynamically shaped'>(next.value);
         }
+        assertUsableWhileOpen();
         noteSuccessWhileOpen();
       } finally {
         await close();
@@ -761,9 +760,15 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     }
 
     const inTransaction = openInTransaction?.(cursor);
+    // Checked with each request and not with each row, so that a caller still gets the rest of a batch that had arrived before the connection was lost.
+    const assertUsable = () => {
+      if (!inTransaction?.closedByEnd) assertClientUsable(client);
+    };
     const read = async (size: number) => {
+      assertUsable();
       const rows = await readCursor(client, cursor, size);
       if (failure !== undefined) throw failure.error;
+      assertUsable();
       return rows;
     };
     const batchSizer = createBatchSizer(cursorBatchSize);
@@ -771,6 +776,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     try {
       while (true) {
         arrived = [];
+        const requestedAt = performance.now();
         const rows = await (inTransaction === undefined
           ? read(size)
           : inTransaction.read(size, read)
@@ -782,10 +788,11 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         }
 
         // Whoever gets the rows may change them, for example an `onRow` hook of a middleware.
-        size = batchSizer.next(rows);
+        batchSizer.batchArrived(rows);
         for (const row of rows) {
           yield row;
         }
+        size = batchSizer.next(performance.now() - requestedAt);
       }
     } finally {
       if (inTransaction?.closedByEnd) await inTransaction.closed();

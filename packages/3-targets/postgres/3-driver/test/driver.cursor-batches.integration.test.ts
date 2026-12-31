@@ -107,6 +107,23 @@ describe('a loop over a cursor', () => {
   );
 
   it(
+    'asks for no more rows than the loop uses up in about a second',
+    async () => {
+      open({ batchSize: 'auto' });
+      const clock = performance.now.bind(performance);
+      let worked = 0;
+      vi.spyOn(performance, 'now').mockImplementation(() => clock() + worked);
+
+      for await (const _row of driver.query({ sql: selectNumbers(1000) })) worked += 4;
+
+      expect(requestedSizes.slice(0, 3)).toEqual([100, 100, 200]);
+      expect(Math.max(...requestedSizes)).toBeGreaterThan(200);
+      expect(Math.max(...requestedSizes)).toBeLessThanOrEqual(250);
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
     'sizes a batch by the rows as they arrived, also when the loop empties them',
     async () => {
       open({ batchSize: 'auto' });

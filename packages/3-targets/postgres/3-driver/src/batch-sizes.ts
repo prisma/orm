@@ -1,28 +1,36 @@
 const FIRST_AUTO_BATCH_SIZE = 100;
 const MAX_AUTO_BATCH_SIZE = 5000;
 const TARGET_AUTO_BATCH_BYTES = 4 * 1024 * 1024;
+const TARGET_AUTO_BATCH_MILLISECONDS = 1000;
 
 type Rows = readonly Readonly<Record<string, unknown>>[];
 
 /** Decides how many rows one cursor asks for with each request. */
 export interface BatchSizer {
   readonly first: number;
-  /** The size of the batch that follows `batch`. Call it once for each batch, in order. */
-  readonly next: (batch: Rows) => number;
+  /** Takes note of a batch. Call it before the caller gets the rows, because it may change them. */
+  readonly batchArrived: (batch: Rows) => void;
+  /** The size of the batch that follows, once the caller has used up the last one. `milliseconds` is how long that one took, from its request on. */
+  readonly next: (milliseconds: number) => number;
 }
 
-/** With a number, every batch has that many rows. With `'auto'`, the first batch has 100 rows, and each later one at most as many as have already arrived. So when a loop stops early, the database has sent at most 100 rows or twice as many as the loop received, whichever is more. */
+/** With a number, every batch has that many rows. With `'auto'`, the first batch has 100 rows, and each later one at most as many as have already arrived. So when a loop stops early, the database has sent at most 100 rows or twice as many as the loop received, whichever is more. A batch also aims to take no longer than a second, because nothing goes over the connection while the loop works on it, and a load balancer may close a connection that is silent for minutes. */
 export function createBatchSizer(batchSize: number | 'auto'): BatchSizer {
-  if (batchSize !== 'auto') return { first: batchSize, next: () => batchSize };
+  if (batchSize !== 'auto') {
+    return { first: batchSize, batchArrived: () => {}, next: () => batchSize };
+  }
   let arrived = 0;
+  let last = { rows: 0, bytes: 0 };
   return {
     first: FIRST_AUTO_BATCH_SIZE,
-    next: (batch) => {
+    batchArrived: (batch) => {
       arrived += batch.length;
-      const rowsInTarget = Math.floor(
-        (TARGET_AUTO_BATCH_BYTES * batch.length) / approximateBytes(batch),
-      );
-      return Math.max(1, Math.min(arrived, MAX_AUTO_BATCH_SIZE, rowsInTarget));
+      last = { rows: batch.length, bytes: approximateBytes(batch) };
+    },
+    next: (milliseconds) => {
+      const rowsInBytes = Math.floor((TARGET_AUTO_BATCH_BYTES * last.rows) / last.bytes);
+      const rowsInTime = Math.floor((TARGET_AUTO_BATCH_MILLISECONDS * last.rows) / milliseconds);
+      return Math.max(1, Math.min(arrived, MAX_AUTO_BATCH_SIZE, rowsInBytes, rowsInTime));
     },
   };
 }

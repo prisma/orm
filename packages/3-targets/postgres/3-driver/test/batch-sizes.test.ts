@@ -4,17 +4,25 @@ import { createBatchSizer } from '../src/batch-sizes';
 const rowsOf = (count: number, width: number) =>
   Array.from({ length: count }, () => ({ id: null, text: 'x'.repeat(width) }));
 
-/** The batch sizes that a cursor asks for when every batch arrives full, and all rows of the first batch have the first width, and so on. */
-function requestedSizes(option: number | 'auto', widths: readonly number[]): number[] {
+/** The batch sizes that a cursor asks for when every batch arrives full, and all rows of the first batch have the first width and take the first time each, and so on. */
+function requestedSizes(
+  option: number | 'auto',
+  widths: readonly number[],
+  millisecondsPerRow: readonly number[] = [],
+): number[] {
   const batchSizer = createBatchSizer(option);
   const asked = [batchSizer.first];
-  for (const width of widths) asked.push(batchSizer.next(rowsOf(asked.at(-1) ?? 0, width)));
+  for (const [index, width] of widths.entries()) {
+    const count = asked.at(-1) ?? 0;
+    batchSizer.batchArrived(rowsOf(count, width));
+    asked.push(batchSizer.next(count * (millisecondsPerRow[index] ?? 0)));
+  }
   return asked;
 }
 
 describe('a number', () => {
   it('is what every request asks for', () => {
-    expect(requestedSizes(7, [10, 1_000_000, 10])).toEqual([7, 7, 7, 7]);
+    expect(requestedSizes(7, [10, 1_000_000, 10], [0, 0, 1000])).toEqual([7, 7, 7, 7]);
   });
 });
 
@@ -41,15 +49,27 @@ describe('auto', () => {
 
   it('counts binary values, too', () => {
     const batchSizer = createBatchSizer('auto');
-    expect(batchSizer.next([{ bytes: new Uint8Array(2_097_152) }, { bytes: null }])).toBe(2);
-    expect(
-      batchSizer.next(Array.from({ length: 10 }, () => ({ bytes: new Uint8Array(2_097_152) }))),
-    ).toBe(2);
+    batchSizer.batchArrived([{ bytes: new Uint8Array(2_097_152) }, { bytes: null }]);
+    expect(batchSizer.next(0)).toBe(2);
+    batchSizer.batchArrived(
+      Array.from({ length: 10 }, () => ({ bytes: new Uint8Array(2_097_152) })),
+    );
+    expect(batchSizer.next(0)).toBe(2);
   });
 
   it('grows when rows have no text at all', () => {
-    expect(createBatchSizer('auto').next(Array.from({ length: 100 }, () => ({ id: null })))).toBe(
-      100,
-    );
+    const batchSizer = createBatchSizer('auto');
+    batchSizer.batchArrived(Array.from({ length: 100 }, () => ({ id: null })));
+    expect(batchSizer.next(0)).toBe(100);
+  });
+
+  it('asks for no more rows than take about a second', () => {
+    expect(requestedSizes('auto', [10, 10, 10, 10], [5, 5, 5, 50])).toEqual([
+      100, 100, 200, 200, 20,
+    ]);
+  });
+
+  it('asks for one row when a single one takes longer than a second', () => {
+    expect(requestedSizes('auto', [10, 10], [3000, 3000])).toEqual([100, 1, 1]);
   });
 });

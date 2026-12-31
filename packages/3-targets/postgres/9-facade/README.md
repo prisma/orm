@@ -315,13 +315,13 @@ for await (const post of db.orm.public.Post.all()) {
 }
 ```
 
-The first batch has 100 rows. Each later one has as many as the loop has received so far, but at most 5,000, and fewer when the rows of the batch before were so wide that it would be larger than about 4 MB. A later release may choose other sizes for `'auto'`. Set a number instead in these cases:
+The first batch has 100 rows. Each later one has as many as the loop has received so far, but at most 5,000. It has fewer when it would be larger than about 4 MB, or take longer than about a second, your loop's own work included. The driver estimates both from the batch before. So a slow loop doesn't leave the connection silent for minutes, which some load balancers answer by closing it. A later release may choose other sizes for `'auto'`. Set a number instead in these cases:
 
 - **5,000 of your widest rows don't fit in memory.** The driver knows how wide rows are only once they have arrived. So when wide rows follow narrow ones, one batch can be far larger than 4 MB: 5,000 rows of 100 KB are 500 MB.
 - **You stop early, and each row costs the database much,** or is locked, as with `SELECT … FOR UPDATE`. When the loop stops, the database may have read and locked more rows than the loop received: up to 100 rows or twice as many as the loop received, whichever is more.
-- **You need rows at a steady pace** from a query that is slow for each row. A batch is handed over only when it is complete.
+- **Your loop is fast for most rows and slow for some.** When slow rows follow fast ones, one batch can keep the loop busy for long: 5,000 rows with 50 ms of work each take four minutes, and nothing goes over the connection meanwhile.
 
-When the database fails on a row, the loop gets every row that arrived before it, and then the error, with any `batchSize`. A loop that stops at one of these rows gets the error when it stops, because the database has rolled back what the statement had written, for example in a function that it called for each row.
+When the database fails on a row, or the connection is lost, the loop gets every row that arrived before, and then the error, with any `batchSize`. A loop that stops at one of these rows gets the error when it stops, because the database has rolled back what the statement had written, for example in a function that it called for each row.
 
 Read the rows of a query inside its transaction. When `db.transaction()` ends first, reading on fails with `RUNTIME.TRANSACTION_CLOSED`. A transaction from `connection.transaction()` lets you read the rows that had arrived before it ended. Without `cursor` those are all rows of a query that has been answered; with `cursor`, reading on fails with the same error when rows were still at the server. A query that you start to read only after the end is refused in both cases:
 

@@ -212,6 +212,34 @@ describe.runIf(admin !== undefined)('a call whose connection is lost under a cur
       timeouts.databaseOperation,
     );
 
+    it.each(['goes on', 'stops'])(
+      'when the network cuts it while the caller works on a batch, after the rows of that batch, if the caller %s',
+      async (then) => {
+        const driver = open(kind, 2);
+        const read: unknown[] = [];
+
+        const reading = (async () => {
+          for await (const row of driver.query<{ value: string }>({
+            sql: `SELECT value FROM ${table} ORDER BY id`,
+          })) {
+            read.push(row.value);
+            if (read.length === 1) {
+              proxy.cutNow();
+              await vi.waitFor(() =>
+                expect(driver.state === 'closed' || kind === 'pool').toBe(true),
+              );
+              await new Promise((resolve) => setTimeout(resolve, 50));
+            } else if (then === 'stops') break;
+          }
+        })();
+
+        await expect(reading).rejects.toThrow();
+        expect(read).toEqual(['a', 'b']);
+        await expectNextCall(driver);
+      },
+      timeouts.databaseOperation,
+    );
+
     it(
       'when the server ends it in the middle of a batch, after the rows that had arrived',
       async () => {
