@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`migration ref set` must refuse a contract that is not in the migration graph."
+x-follows-from: [POS-151268]
 ---
 
 # Scope

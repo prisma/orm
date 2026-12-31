@@ -1,4 +1,6 @@
 follows_from POS-40320:
   "60571a0c 22a40b8d"
+follows_from POS-62109:
+  "60571a0c 646207af"
 follows_from POS-872284:
   "60571a0c f91197ed"

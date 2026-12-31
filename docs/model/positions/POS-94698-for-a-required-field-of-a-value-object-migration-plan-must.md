@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "For a required field of a value object, `migration plan` must refuse to plan without `--backfill`, and name the statement."
+x-follows-from: [POS-70363]
 ---
 
 # Scope

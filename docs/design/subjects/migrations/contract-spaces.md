@@ -83,9 +83,10 @@ Every table, every column and whatever else a contract lists belongs to exactly 
 
 An extension brings a contract, and not just a script that creates its tables, because only a contract can say what belongs to it.[^POS-68219] What Prisma ORM can't read, it can neither check nor change. With a contract, the extension's tables are listed, reviewed, migrated and verified in the same way as those of the application, and they have a signature of their own.[^POS-22407]
 
-Functions, operators and casts stand only in an extension's migrations, because a contract can't list them.[^POS-54113] So `db verify` doesn't compare them.[^POS-496988] `audit` brings such a function, `record_event`, which writes a row into its table.
+Functions, operators and casts stand only in an extension's migrations, because a contract can't list them.[^POS-54113] [^ASM-123227] So `db verify` doesn't compare them.[^POS-496988] `audit` brings such a function, `record_event`, which writes a row into its table.
 
 [^POS-54113]: **POS-54113.** A migration of an extension that creates something a contract can't describe must have an id for what it provides, a data invariant. *Scope:* Every extension with migrations, for example for functions of the database.
+[^ASM-123227]: **ASM-123227.** A contract can't list functions, operators or casts of a database.
 [^POS-496988]: **POS-496988.** A team must not take a success of `db verify` as a statement about something that a contract can't list, such as a function in the database. *Scope:* Every target. Other examples are triggers. A migration can record that it has created such a thing with a data invariant (POS-54113). *Explained in:* [Verifying and signing a database](verifying.md#db-verify-allows-a-database-to-have-more-than-the-contract-lists)
 
 Each contract space has its own contract and its own migrations, and they come together only in the database.[^POS-22407] So `audit` can get a new version while the application stays as it is.

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A migration of an extension that creates something a contract can't describe must have an id for what it provides, a data invariant."
+x-follows-from: [ASM-123227]
 ---
 
 # Scope

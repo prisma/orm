@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "A team must not take a success of `db verify` as a statement about something that a contract can't list, such as a function in the database."
-x-follows-from: [POS-60521]
+x-follows-from: [ASM-123227, POS-60521]
 ---
 
 # Scope

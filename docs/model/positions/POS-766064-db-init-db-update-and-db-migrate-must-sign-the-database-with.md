@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "`db init`, `db update` and `db migrate` must sign the database with the contract that its schema satisfies after their changes."
-x-follows-from: [POS-67441]
+x-follows-from: [POS-43362, POS-67441]
 ---
 
 # Scope

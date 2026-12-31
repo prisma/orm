@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A migration whose `from`-contract and `to`-contract are the same must change data."
+x-follows-from: [POS-58173]
 ---
 
 # Scope

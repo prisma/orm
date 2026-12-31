@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The commands that change the schema of a database, or read or write its contract signature or its ledger, should not connect through a service that answers queries from a cache."
+x-follows-from: [POS-84180]
 ---
 
 # Scope

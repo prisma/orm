@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "While a model is still changing, a developer should try it out with `db update`, and plan one migration when the models are right."
-x-follows-from: [POS-112815, POS-213976]
+x-follows-from: [POS-51225, POS-112815, POS-213976]
 ---
 
 # Scope

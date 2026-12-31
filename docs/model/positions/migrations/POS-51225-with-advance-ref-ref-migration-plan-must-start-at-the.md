@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "With `--advance-ref <ref>`, `migration plan` must start at the contract of the ref, write the migration, and point the ref to the contract at which it ends, as one act."
+x-follows-from: [POS-24573]
 ---
 
 # Scope

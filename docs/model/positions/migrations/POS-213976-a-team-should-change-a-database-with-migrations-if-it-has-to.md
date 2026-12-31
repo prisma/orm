@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "A team should change a database with migrations if it has to control how the schema changes, and above all what happens to the data."
-x-follows-from: [POS-40320, POS-872284]
+x-follows-from: [POS-40320, POS-62109, POS-872284]
 ---
 
 # Scope

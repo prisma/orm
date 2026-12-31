@@ -2,7 +2,7 @@
 type: Position
 description: "`db migrate` must run the checks of each operation before and after it, and compare the schema with the last `to`-contract after the operations."
 x-serves: [PRI-139094, PRI-245748]
-x-follows-from: [ASM-946220]
+x-follows-from: [ASM-946220, POS-43362]
 ---
 
 # Scope

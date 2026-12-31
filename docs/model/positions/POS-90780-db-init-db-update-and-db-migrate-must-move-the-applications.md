@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`db init`, `db update` and `db migrate` must move the application's `db` ref to the contract with which they have signed the database if the connection comes from `prisma.config.ts`."
+x-follows-from: [POS-13214]
 ---
 
 # Scope

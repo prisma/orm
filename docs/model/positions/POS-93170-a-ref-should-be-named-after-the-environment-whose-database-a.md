@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A ref should be named after the environment whose database a deploy migrates to its contract."
+x-follows-from: [POS-24573]
 ---
 
 # Scope

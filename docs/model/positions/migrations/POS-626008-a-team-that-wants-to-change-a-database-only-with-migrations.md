@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "A team that wants to change a database only with migrations should record in the database itself that nothing else is allowed."
-x-follows-from: [POS-86363, POS-96780]
+x-follows-from: [ASM-727160, POS-76903, POS-86363, POS-96780]
 ---
 
 # Scope

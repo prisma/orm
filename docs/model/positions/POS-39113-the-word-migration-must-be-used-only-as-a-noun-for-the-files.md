@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The word `migration` must be used only as a noun, for the files, and `migrate` only as a verb, for changing a database along the migration graph."
+x-follows-from: [POS-40320]
 ---
 
 # Scope

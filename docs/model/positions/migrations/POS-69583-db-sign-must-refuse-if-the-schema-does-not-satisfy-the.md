@@ -2,6 +2,7 @@
 type: Position
 description: "`db sign` must refuse if the schema does not satisfy the contract, and must never change the schema."
 x-serves: [PRI-272052]
+x-follows-from: [POS-43362]
 ---
 
 # Scope

@@ -2,7 +2,7 @@
 type: Position
 description: "Prisma 8 must have no command that resets or drops a database, and no error, document or skill may recommend one to fix a problem with a migration, a signature or a contract."
 x-serves: [PRI-139094]
-x-follows-from: [ASM-896850, ASM-930728]
+x-follows-from: [ASM-896850, ASM-930728, POS-10450]
 ---
 
 # Scope

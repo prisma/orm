@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The names of commands follow the words of Git where a concept matches one of Git's, and no command that writes a migration is called `commit`."
+x-follows-from: [POS-58173]
 ---
 
 # Scope

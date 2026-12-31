@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`migration ref invariant add` must refuse an id that no migration on disk provides, and leave the file as it is."
+x-follows-from: [POS-30677]
 ---
 
 # Scope

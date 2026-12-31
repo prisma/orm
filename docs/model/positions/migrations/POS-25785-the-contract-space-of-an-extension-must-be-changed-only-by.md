@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The contract space of an extension must be changed only by the migrations that the extension brings, up to its newest contract."
+x-follows-from: [POS-54113]
 ---
 
 # Scope

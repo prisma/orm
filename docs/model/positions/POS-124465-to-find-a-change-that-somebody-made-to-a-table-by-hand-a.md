@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "To find a change that somebody made to a table by hand, a team has to run `db verify`."
+x-follows-from: [POS-66590]
 ---
 
 # Scope
