@@ -1168,3 +1168,19 @@ Per-repo stop conditions beyond the canonical ones:
 **Mitigation.** From the first slice, a test prints the diagnostics (`ts.flattenDiagnosticMessageText`, without `noErrorTruncation`) on both supported TypeScript versions for every call shape that carries the hint, in each family that has it, and asserts the hint is in the text. Include a contract passed as a `defineContract` value as well as an emitted one, because the long inferred contract type can push the hint past TypeScript's truncation ([dispatch checklist](./dod.md#dispatch-dod-overlay-beyond-validation-gates)).
 
 **Reference incident.** Undefined filters, 2026-12: slice 1 (prisma/orm#31494) took several review rounds over the compile errors, among them hints missing on TypeScript 5.9 but not 7. Manual QA after slice 5 found more: a MongoDB `where` with two possibly-undefined values printed only the filter-expression error on 5.9, and SQL comparisons and callbacks printed no hint; prisma/orm#31527 fixed them. At close-out, with `@prisma/orm-postgres@8.0.1-dev.135` and a `defineContract` contract, TypeScript 5.9 still cut the callback hint off a `where((a) => status && a.status.eq(status))` error, while 7.0.2 printed it (TML-4242).
+
+### F73. A minor version makes users change code that worked
+
+**Symptom.** A change makes users of something Generally Available rewrite code that worked in the last release. The description says so, or an upgrade instruction tells them how. It is reviewed and merged.
+
+**Root cause.** Our [compatibility policy](../../docs/oss/versioning.md#what-stays-compatible) doesn't permit this, but nobody held the change against it. Once the break was written down, the review turned to whether it was described well.
+
+**Detection signal.** An upgrade instruction for something Generally Available that names no corrected defect. In a description, "rare", "only affects code that …", "comes with the fix" or "not documented".
+
+**Mitigation.** Reviewers apply the rule in [`drive/code/README.md`](../code/README.md#repo-specific-smells-to-surface), and authors the one in [`upgrade-instructions/README.md`](../../upgrade-instructions/README.md#contribute).
+
+**Reference incidents.** All 2026-12, and all found after the merge and before a stable release.
+
+- prisma/orm#31691 fixed writes that were lost or stored wrongly in nested transactions. It also made a middleware hook wait for ever that had worked, and told people to rewrite it.
+- prisma/orm#31701, #31720 and #31725 made ORM calls cheaper, and told people to change tracing hooks, wrappers of `pg` and mocks in tests that had worked. The instruction for #31701 didn't say that a wrapper which masks values by column name would stop masking them.
+- prisma/orm#31682 made codecs cheaper, and told authors of extensions to change two uses of a codec's methods that had worked.

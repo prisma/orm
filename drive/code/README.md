@@ -35,6 +35,16 @@ These are bypass-the-seam patterns that look fine in isolation but encode a clas
 
   Say what you expected and what it is. It is no finding that you would have chosen another word, or that you don't know the subject, such as the format in which a database stores a number. Names that are exported, stored or shown to users weigh most. Originally surfaced by PR #31728 (maintainer review: *"a lot of the names here are nonsensical"*).
 
+- **A minor version makes users of something Generally Available change their code, their generated files or their database.** That is not permitted, unless what they have relied on a defect that we correct: a mistake, against what the reference documentation describes or what was plainly intended, or a vulnerability. Being slow is not a defect. Without such a defect, it is a must-fix finding: the code keeps working, or the change waits for the next major version. None of these makes it acceptable:
+  - The description names the break, or an upgrade instruction explains what to rewrite.
+  - It is rare.
+  - It comes with a bug fix, but the code that breaks didn't rely on the bug.
+  - It isn't documented.
+
+  The [compatibility policy](../../docs/oss/versioning.md#what-stays-compatible) names what may change all the same. Code that compares the exact text of our SQL or of an error message may stop matching. And we may drop a version of Node.js or a database that its maker no longer supports, which users then upgrade.
+
+  Authors don't always notice such a break, so look for it yourself. Ask what users could wrap, replace, mock or build on in the last release, and whether it still has the same effect. If in doubt, run that code on the last release and on the branch. For example, a faster way to read rows made code that wraps `pg`'s `query()` to mask a value by its column name mask nothing, without an error. See [F73 in `drive/calibration/failure-modes.md`](../calibration/failure-modes.md#f73-a-minor-version-makes-users-change-code-that-worked). Originally surfaced by PR #31691 and PR #31701.
+
 ## When this file should change
 
 Append (rather than overwrite) when any of the following surface during a code review:
