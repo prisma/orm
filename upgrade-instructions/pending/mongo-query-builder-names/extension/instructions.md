@@ -12,6 +12,8 @@ changes:
         - '\bmongoQuery\s*[<(]'
         - '\bmongoRaw\s*[<(]'
         - '\braw\s*\.\s*collection\s*\('
+        - '@prisma/orm-(?:family-)?mongo/(?:query-builder|orm|static|runtime)\b'
+        - '\bQueryRoot\b'
         - '\broots\b'
         - '\bLookup(?:Result|Builder|BuilderWithKey)\b'
         - '\bModelOf\b'
@@ -24,7 +26,7 @@ This applies only to an extension that supports MongoDB. `db.query.from('users')
 **These changes still compile, and then use other data or throw:**
 
 - **`mongoQuery(...).from(name)`, `from(name)` inside `lookup`, and `mongoRaw(...).collection(name)` take a collection's name.** They took a key of `contract.roots`. The two differ if the author of the contract set `roots`. Such a key can be the name of another model's collection, and the call then uses this one, also to update and delete. Look at every caller that passes a name on, also as a string. To list the collections, read `contract.storage.namespaces.unbound.entries.collection`. To find the collection of a model, read its `storage.collection`.
-- **`from(...)` throws `ORM.OPERATION_UNSUPPORTED` for a collection that stores several root models,** because nothing in a document says to which of them it belongs. Use `mongoRaw(...).collection(name)`, whose values are the driver's, such as an `ObjectId` where `from(...)` gave a string. In a migration, use `rawAggregate(...)`, `rawUpdateMany(...)` or `deleteDocuments(...)`, or `rawCommand(...)` with a raw command.
+- **`from(...)` throws `ORM.OPERATION_UNSUPPORTED` for a collection that stores several root models,** because nothing in a document says to which of them it belongs. It used the fields of the model that `contract.roots` names for the collection. Use `mongoRaw(...).collection(name)`, whose values are the driver's, such as an `ObjectId` where `from(...)` gave a string. In a migration, use `rawAggregate(...)`, `rawUpdateMany(...)` or `deleteDocuments(...)`, or `rawCommand(...)` with a raw command.
 - **`query` of a client runs a plan.** Code that takes the builder out of it, such as `const { query } = db`, takes `mql` instead.
 
 **The rest is reported by the type checker, or changes only an error:**
