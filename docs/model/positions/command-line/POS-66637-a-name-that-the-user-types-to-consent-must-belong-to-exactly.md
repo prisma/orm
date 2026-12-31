@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A name that the user types to consent must belong to exactly the thing that is at stake, as far as the call allows."
+x-follows-from: [POS-26728]
 ---
 
 # Scope

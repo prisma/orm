@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`contract print --output` must refuse to write to the contract source, the config or an emitted file."
+x-follows-from: [POS-70798]
 ---
 
 # Scope

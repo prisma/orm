@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "One `--confirm` must answer only one question."
+x-follows-from: [POS-26728]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The code that writes an error must not name the program in a command that it suggests: the name must be filled in when the error is shown."
+x-follows-from: [POS-15383]
 ---
 
 # Scope

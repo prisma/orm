@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the user presses Ctrl+C a second time, the command must end at once."
+x-follows-from: [POS-92107]
 ---
 
 # Scope

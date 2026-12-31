@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`--confirm` must count only if the command can't ask, or together with `--yes`."
+x-follows-from: [POS-26728]
 ---
 
 # Scope

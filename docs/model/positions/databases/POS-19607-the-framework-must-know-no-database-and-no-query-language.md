@@ -12,6 +12,7 @@ All code of the framework, in `packages/1-framework`, which serves every databas
 
 * [Principles](../../../design/principles.md)
 * [Glossary](../../../design/glossary.md)
+* [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Extensions](../../../design/subjects/extensions.md)
 * [Packages and layering](../../../design/subjects/packages-and-layering.md)

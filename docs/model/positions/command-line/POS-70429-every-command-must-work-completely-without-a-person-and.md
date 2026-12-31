@@ -10,3 +10,4 @@ Every command of Prisma ORM. Developers, scripts and agents use the same command
 # Presented in
 
 * [Command line](../../../design/subjects/command-line.md)
+* [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
