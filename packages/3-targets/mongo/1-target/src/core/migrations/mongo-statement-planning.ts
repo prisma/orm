@@ -17,6 +17,7 @@ import {
   type ResolvedMigrationStatement,
   type ResolvedModelRenameStatement,
   type ResolvedRenameStatement,
+  type SchemaOwnership,
 } from '@internal/framework-components/control';
 import {
   collectionOfModel,
@@ -40,6 +41,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase } from '@internal/utils/types';
 import { unrewritableFieldNameReason } from './migration-factories';
+import { ownedByAnotherSpace } from './mongo-collection-ownership';
 import { collectionPlanOf, collectionPlanSchemasOf, renameInSchema } from './mongo-collection-plan';
 import {
   collectionControlOf,
@@ -266,11 +268,32 @@ export function planStatements(input: {
   readonly fromContract: Contract | null;
   readonly contract: MongoContract;
   readonly schema: MongoSchemaIR;
+  readonly ownership: SchemaOwnership | undefined;
   readonly planWithout: PlanWithout;
 }): Result<StatementPlan, readonly MongoPlannerConflict[]> {
   const fromContract = input.fromContract ?? input.contract;
   const models = modelRenamesOf(input.statements, input.fromContract, input.contract);
   const collections = new CollectionRenames(models, fromContract, input.contract);
+  const stated = (change: CollectionChange) =>
+    change.renames.some((rename) => rename.statement !== undefined);
+  const renamesWithNoStatement = collections.changes.filter(
+    (change) =>
+      !stated(change) &&
+      collections.managedOnBothSides(change) &&
+      collections.sharedCollection(change) === undefined,
+  );
+  const takingOver = [...collections.changes.filter(stated), ...renamesWithNoStatement].filter(
+    (change) =>
+      input.schema.collection(change.from) !== undefined &&
+      ownedByAnotherSpace(change.from, input.contract, input.ownership),
+  );
+  if (takingOver.length > 0) {
+    return notOk(
+      takingOver.flatMap((change) =>
+        anotherSpaceOwnsRefusals(change, fromContract, input.contract),
+      ),
+    );
+  }
   const sharedRoute = sharedRouteOf({
     statements: input.statements,
     fromContract,
@@ -337,15 +360,8 @@ export function planStatements(input: {
     contract: input.contract,
     collectionAfterRenames: (name) => renamedCollections.get(name) ?? name,
   };
-  const stated = (change: CollectionChange) =>
-    change.renames.some((rename) => rename.statement !== undefined);
   const plannedChanges = plannedCollectionChanges(
-    collections.changes.filter(
-      (change) =>
-        !stated(change) &&
-        collections.managedOnBothSides(change) &&
-        collections.sharedCollection(change) === undefined,
-    ),
+    renamesWithNoStatement,
     collections.changes.filter(stated),
     input.schema,
     planning,
@@ -672,6 +688,40 @@ function collectionRenameRefusal(
     );
   }
   return undefined;
+}
+
+/**
+ * The refusals of a collection rename out of a name another contract space declares: one for each
+ * statement that asks for it, else one for the contract change. The plan cannot tell whether the
+ * collection holds the documents of the models that move or those of the other contract space.
+ */
+function anotherSpaceOwnsRefusals(
+  change: CollectionChange,
+  fromContract: Contract,
+  contract: MongoContract,
+): readonly MongoPlannerConflict[] {
+  const { from, to } = change;
+  const owned = `another contract space declares collection "${from}"`;
+  const waysOn = `If collection "${from}" holds the documents of ${modelsText(change.renames.map((rename) => rename.from))}, follow the steps under "Moving a model off a collection an extension declares" in the error reference for MIGRATION.PLANNING_FAILED. If they belong to the extension, stop here and make a backup of the database before you change anything.`;
+  const statements = change.renames.flatMap(({ statement }) =>
+    statement === undefined ? [] : [statement],
+  );
+  if (statements.length === 0) {
+    return [
+      renameRefused(
+        undefined,
+        `Cannot rename collection "${from}" to "${to}": ${owned}`,
+        `${capitalized(collectionChangeText(change))}, and ${owned}, so a rename would take that contract space's collection away. ${waysOn}`,
+      ),
+    ];
+  }
+  return statements.map((statement) =>
+    renameRefused(
+      statement,
+      `Cannot ${describeMigrationStatement(statement, fromContract, contract)}: ${owned}`,
+      `The statement renames collection "${from}" to "${to}", which would take that contract space's collection away. ${waysOn}`,
+    ),
+  );
 }
 
 /** The rename of a collection no statement asks for, which every model stored in it moves: refused only when MongoDB cannot rename it. */
