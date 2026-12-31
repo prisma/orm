@@ -94,7 +94,11 @@ function dbUpdateError(failure: MigrationRunnerFailure) {
 }
 
 function dbInitError(failure: MigrationRunnerFailure) {
-  return dbInitRunnerFailureError(failure, runnerFailureFacts(failure, []), invocation);
+  return dbInitRunnerFailureError(failure, runnerFailureFacts(failure, []), {
+    invocation,
+    familyInfersContract: false,
+    applicationSigned: false,
+  });
 }
 
 describe('a failed schema check after apply', () => {
@@ -257,18 +261,18 @@ describe('a failed schema check after apply', () => {
   describe('on db init', () => {
     it('lists the issues in its why, and says to change the contract', () => {
       const error = dbInitError(schemaCheckFailure([explained, plain]));
-      expect({ why: error.why, fix: error.fix }).toEqual({
-        why: LISTED,
-        fix: 'Change the contract source to resolve the issues listed, re-run `{bin} contract emit`, then re-run `{bin} db init`.',
-      });
+      expect(error.why).toBe(LISTED);
+      expect(error.fix).toMatch(
+        /^Change the contract source for each issue that this error lists, so that it matches what the database has\. /,
+      );
     });
 
-    it('keeps the runner why for a failure that carries no issues, and says to bring the database to the contract with db update', () => {
+    it('keeps the runner why for a failure that carries no issues, and tells a conflict from another cause', () => {
       const error = dbInitError(withoutIssues);
-      expect({ why: error.why, fix: error.fix }).toEqual({
-        why: RUNNER_WHY,
-        fix: 'Fix the schema mismatch (db init is additive-only), or bring the database to the contract with `{bin} db update`, which moves the database without a reset, and asks before losing data unless the database permits it.',
-      });
+      expect(error.why).toBe(RUNNER_WHY);
+      expect(error.fix).toMatch(
+        /^If the database refused the change because of what it has, .*If something else stopped `db init`/,
+      );
     });
   });
 

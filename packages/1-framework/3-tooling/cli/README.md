@@ -1104,7 +1104,7 @@ Applying migration plan and verifying schema...
 **Behavior Notes:**
 
 - If the database already has a signature that matches the destination contract, `db init` succeeds as a noop (0 operations planned/executed).
-- If the database's signature names a different contract, `db init` does not refuse it. It plans from the live schema, adds what the contract needs and the database lacks, and replaces the signature with one for the new contract; `--dry-run` shows those operations. It applies only additive operations, so a difference that needs something changed or removed fails planning, and the advice points to `db update` or a migration.
+- If the database's signature names a different contract, `db init` does not refuse it. It plans from the live schema, adds what the contract needs and the database lacks, and replaces the signature with one for the new contract; `--dry-run` shows those operations. It applies only additive operations, so a difference that needs something changed or removed fails planning. On a database that the application hasn't signed, the advice is then to change the contract, and to finish with `db sign`, or with `db init` if the contract declares something new. [Changing a database](../../../../docs/design/subjects/migrations/changing-a-database.md#if-the-contract-and-the-database-conflict-db-init-keeps-the-database) has the reason. On a signed database, the advice is `db verify`.
 - `db init` needs `reconcile` in the database's change policy, as `db update` and `db sign` do. On a database whose change policy permits only migrations it fails with `MIGRATION.CHANGE_POLICY_FORBIDS` before it plans anything, in `--dry-run` mode too. A database that records no policies takes the defaults, which permit it.
 
 ### `prisma db update`

@@ -61,6 +61,24 @@ Operations that are worked out from a difference can't provide a [data invariant
 [^POS-25785]: **POS-25785.** The contract space of an extension must be changed only by the migrations that the extension brings, up to its newest contract. *Applies to:* `db migrate`, `db init` and `db update`. The last two do so also if the change policy permits only `reconcile`, but refuse a migration with an operation of a class that they don't allow: `db init` allows only additive ones, and `db update` none of the class `data`, such as data transforms. An extension that ships no migrations, because Prisma changes nothing that it declares, is only signed. *Why:* [Migrations](../migrations.md#an-extension-of-prisma-orm-can-bring-its-own-contract-and-migrations), [Contract spaces](contract-spaces.md#an-extension-is-changed-only-by-its-own-migrations)
 
 
+### If the contract and the database conflict, `db init` keeps the database
+
+Say a database has a table `user` whose column `age` is `text`, and the contract declares `age` as an integer. That is a *conflict*: the contract asks for something that the database can't have unless something in it changes. `db init` only adds, so it stops.
+
+**It then says to change the contract, and never the database.**[^POS-81675] People run `db init` to set up a new database, or to bring an existing one under Prisma. So we take them to have decided that Prisma leaves alone what is there. `db update` would convert the column, and a warning before it doesn't make that the right advice. Somebody can still want the database to change, but that is a decision of its own, and `db init` doesn't suggest it.
+
+[^POS-81675]: **POS-81675.** If the contract conflicts with what the database has, `db init` must never advise a change to the database. *Applies to:* Every run of `db init` on a database without a signature of the application, on every target.
+
+Here, the contract source declares `age` as text, by hand or with the help of `contract infer`, and `contract emit` follows. If the contract then only describes what the database has, `db sign` finishes, and changes no table. If it also declares something new, `db init` creates that. The conflict can also be in the rows. They have no value for a new required field: then the field is made optional. Or a new unique constraint meets duplicates: then it is left out.
+
+**A database that the application has signed is past `db init`,** so the only advice there is `db verify`. When the contract of an extension conflicts, the advice is another version of the extension, because its contract isn't the user's to change.
+
+The product still breaks the rule or stops short of it in these places:
+
+- `db verify` and `db sign` name `db update` first when they find a difference. So who follows the advice of `db init` on a signed database, or has a difference left at `db sign`, is led to a change of the database after all (TML-4676).
+- Two texts on PostgreSQL advise a change to the database: the explanation of an extension that is in the schema of Prisma's own tables, and the description of the check that the name of a new sequence is free (TML-4677).
+- On MongoDB, the error for a unique index that meets duplicates says to change the documents (TML-4681).
+
 ## Which changes a database allows
 
 **Every database records two policies about itself, and every command that changes a database obeys them**[^POS-51379] ([ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)). They stand in its [database config](../../glossary.md#database-config), so that a command knows them without the repository. They alone say which changes are permitted,[^POS-96780] unless a run is told to [take over those of a ref](#how-the-policies-change). No command knows whether a database is production: neither its URL nor the name of its environment plays a part. So `db update` runs on a production database like on any other, until its change policy excludes it.

@@ -115,40 +115,6 @@ describe('the advice for rows a required field has no value for', () => {
     ]);
   });
 
-  it('on db init, says to initialize with the field optional and make it required with db update', () => {
-    expect(
-      dbInitError(
-        {
-          ...runnerFailed,
-          conflicts: undefined,
-          rowsWithoutValue: [
-            { field: 'Item.code', reason: 'newField', rows: 3, discriminator: false },
-          ],
-        },
-        FROM_PROJECT,
-      ).fix,
-    ).toBe(
-      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init`; then make it required again in the contract source; then run `{bin} contract emit`; then run `{bin} db update`, which says how to give the rows a value.',
-    );
-  });
-
-  it('on db init with --advance-ref, repeats the flag on both db init and db update', () => {
-    expect(
-      dbInitError(
-        {
-          ...runnerFailed,
-          conflicts: undefined,
-          rowsWithoutValue: [
-            { field: 'Item.code', reason: 'newField', rows: 3, discriminator: false },
-          ],
-        },
-        { ...FROM_PROJECT, rerunArgs: ['--advance-ref', 'staging'] },
-      ).fix,
-    ).toBe(
-      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init --advance-ref staging`; then make it required again in the contract source; then run `{bin} contract emit`; then run `{bin} db update --advance-ref staging`, which says how to give the rows a value.',
-    );
-  });
-
   it('when --to named a migration and not a ref, says the re-run goes to the emitted contract and not to that --to, on db update and db migrate', () => {
     const toMigration = {
       ...FROM_PROJECT,
@@ -225,7 +191,7 @@ describe('the advice for rows a required field has no value for', () => {
     ).toContain(`No migration can be planned to backfill those rows. ${NOT_RECORDED_REASON}`);
   });
 
-  it('on db update and db init with --config, repeats it in every command', () => {
+  it('on db update with --config, repeats it in every command', () => {
     const withConfig = { cwd: '/work', configPath: 'app/prisma.config.ts', dbGiven: false };
     expect([
       dbUpdateError(
@@ -239,19 +205,8 @@ describe('the advice for rows a required field has no value for', () => {
         },
         withConfig,
       ).fix,
-      dbInitError(
-        {
-          ...runnerFailed,
-          conflicts: undefined,
-          rowsWithoutValue: [
-            { field: 'Item.note', reason: 'nullValues', rows: 3, discriminator: false },
-          ],
-        },
-        withConfig,
-      ).fix,
     ]).toEqual([
       'Plan it with `{bin} migration plan --from db --backfill Item.note --config app/prisma.config.ts`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts --config app/prisma.config.ts`; then run `{bin} db migrate --config app/prisma.config.ts`. Or: Make the field optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts`.',
-      'Make field "Item.note" optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts` and `{bin} db init --config app/prisma.config.ts`; then make it required again in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts`, which says how to give the rows a value.',
     ]);
   });
 

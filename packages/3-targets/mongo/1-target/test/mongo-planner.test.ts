@@ -1723,7 +1723,9 @@ describe('MongoMigrationPlanner', () => {
       expect(result.conflicts.map(({ kind, summary }) => ({ kind, summary }))).toEqual([
         {
           kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-          summary: "Cannot change collection option 'capped' on events",
+          summary: expect.stringMatching(
+            /^Cannot change collection option 'capped' on events: .*from .* to /,
+          ),
         },
       ]);
     });
@@ -1753,7 +1755,9 @@ describe('MongoMigrationPlanner', () => {
       expect(result.conflicts.map(({ kind, summary }) => ({ kind, summary }))).toEqual([
         {
           kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-          summary: "Cannot change collection option 'collation' on users",
+          summary: expect.stringMatching(
+            /^Cannot change collection option 'collation' on users: .*from .* to /,
+          ),
         },
       ]);
     });
@@ -1787,7 +1791,9 @@ describe('MongoMigrationPlanner', () => {
       expect(result.conflicts.map(({ kind, summary }) => ({ kind, summary }))).toEqual([
         {
           kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-          summary: "Cannot change collection option 'capped' on events",
+          summary: expect.stringMatching(
+            /^Cannot change collection option 'capped' on events: .*from .* to /,
+          ),
         },
       ]);
     });
@@ -2089,7 +2095,9 @@ describe('MongoMigrationPlanner', () => {
             )
           : result.conflicts.map(({ summary }) => summary);
       };
-      const refused = (option: string) => [`Cannot change collection option '${option}' on items`];
+      const refused = (option: string) => [
+        expect.stringContaining(`Cannot change collection option '${option}' on items: `),
+      ];
 
       it.each<[string, Options, Options]>([
         [
@@ -2232,19 +2240,19 @@ describe('MongoMigrationPlanner', () => {
         'a changed value',
         { timeseries: { timeField: 'at', metaField: 'sensor', granularity: 'minutes' } },
         { timeseries: { timeField: 'at', metaField: 'sensor', granularity: 'hours' } },
-        '\'timeseries\' option of a collection that exists: granularity from "minutes" to "hours".',
+        '\'timeseries\' on items: granularity from "minutes" to "hours"',
       ],
       [
         'two changes, one of them a key left out',
         { collation: { locale: 'en', strength: 2 } },
         { collation: { locale: 'fr' } },
-        '\'collation\' option of a collection that exists: locale from "en" to "fr", strength from 2 to unset.',
+        '\'collation\' on items: locale from "en" to "fr", strength from 2 to unset',
       ],
       [
         'an added option',
         {},
         { capped: { size: 4096 } },
-        '\'capped\' option of a collection that exists: from unset to {"size":4096}.',
+        '\'capped\' on items: from unset to {"size":4096}',
       ],
     ])('says which values differ in the refusal of %s', (_name, before, after, differs) => {
       const result = planner.plan({
@@ -2266,9 +2274,9 @@ describe('MongoMigrationPlanner', () => {
         frameworkComponents: [],
         snapshotsImportPath: '../../snapshots',
       });
-      expect(result.kind === 'failure' ? result.conflicts.map(({ why }) => why) : []).toEqual([
-        `Prisma cannot plan a change to the ${differs} Give the option its old value in the contract again.`,
-      ]);
+      expect(
+        result.kind === 'failure' ? result.conflicts.map(({ summary }) => summary) : [],
+      ).toEqual([`Cannot change collection option ${differs}`]);
     });
 
     it('classifies enabling changeStreamPreAndPostImages as widening', () => {

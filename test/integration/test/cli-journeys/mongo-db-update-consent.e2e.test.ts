@@ -13,6 +13,7 @@ import {
   parseJsonOutput,
   runContractEmit,
   runDbInit,
+  runDbSign,
   runDbUpdate,
 } from '../utils/journey-test-helpers';
 import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
@@ -142,7 +143,7 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
     expect(collections).toEqual([]);
   });
 
-  it('points db init at db update when a collection with data needs a validator', async () => {
+  it('says on db init to change the contract when a collection with data needs a validator, and changes nothing', async () => {
     const dbName = 'mongo_init_journey';
     const connectionString = withDatabase(replSet.getUri(), dbName);
     await client.db(dbName).collection('events').insertOne({ name: 'launch' });
@@ -156,16 +157,61 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
     expect(init.exitCode).toBe(2);
     expect(engineError(init)).toMatchObject({
       code: 'MIGRATION.PLANNING_FAILED',
+      why: expect.stringContaining("with `controlPolicy: 'tolerated'` on the model stored in it"),
       nextActions: [
-        expect.objectContaining({ kind: 'run-command', command: 'prisma-test db update' }),
+        { kind: 'edit-file' },
+        { command: 'prisma-test contract emit' },
+        { command: 'prisma-test db sign' },
+        { command: 'prisma-test db init' },
       ],
     });
+    const [collection] = await client.db(dbName).listCollections({ name: 'events' }).toArray();
+    expect(collection).toHaveProperty('options', {});
+  });
+
+  it('signs a collection without a validator, and leaves it as it is, when a TypeScript contract tolerates it', async () => {
+    const dbName = 'mongo_init_tolerated_journey';
+    const connectionString = withDatabase(replSet.getUri(), dbName);
+    await client.db(dbName).collection('events').insertOne({ name: 'launch' });
+    const ctx = setupProject(connectionString);
+    created.add(ctx.testDir);
+    copyFileSync(
+      join(FIXTURES_DIR, 'contract-events-tolerated.ts'),
+      join(ctx.testDir, 'contract.ts'),
+    );
+
+    const emit = await runContractEmit(ctx);
+    expect(emit.exitCode, stripAnsi(emit.stderr)).toBe(0);
+    const sign = await runDbSign(ctx);
+    const init = await runDbInit(ctx, ['--no-interactive']);
+
+    expect(sign.exitCode, stripAnsi(sign.stderr)).toBe(0);
+    expect(init.exitCode, stripAnsi(init.stderr)).toBe(0);
+    const [collection] = await client.db(dbName).listCollections({ name: 'events' }).toArray();
+    expect(collection).toHaveProperty('options', {});
+    expect(await client.db(dbName).collection('events').countDocuments()).toBe(1);
+  });
+
+  it('adds the validator with db update to a collection made by hand that holds documents, and db init then gives only db verify', async () => {
+    const dbName = 'mongo_update_adds_validator_journey';
+    const connectionString = withDatabase(replSet.getUri(), dbName);
+    await client.db(dbName).collection('events').insertOne({ name: 'launch' });
+    const ctx = setupPslProject(connectionString);
+    created.add(ctx.testDir);
+    expect((await runContractEmit(ctx)).exitCode).toBe(0);
 
     const update = await runDbUpdate(ctx, ['--no-interactive']);
+
     expect(update.exitCode, stripAnsi(update.stderr)).toBe(0);
     const [collection] = await client.db(dbName).listCollections({ name: 'events' }).toArray();
     expect(collection).toMatchObject({
       options: { validator: { $jsonSchema: expect.any(Object) } },
     });
+
+    await client.db(dbName).command({ collMod: 'events', validator: {} });
+    const init = await runDbInit(ctx, ['--no-interactive', '--json']);
+    expect(engineError(init)?.nextActions, 'db init on the signed database').toMatchObject([
+      { kind: 'run-command', command: 'prisma-test db verify' },
+    ]);
   });
 });

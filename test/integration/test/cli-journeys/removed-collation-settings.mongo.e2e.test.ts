@@ -53,8 +53,9 @@ describe('Journeys (MongoDB): db update after a collation setting is removed fro
         conflicts: [
           {
             kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-            summary: "Cannot change collection option 'collation' on words",
-            why: `Prisma cannot plan a change to the 'collation' option of a collection that exists: alternate from "shifted" to unset. Give the option its old value in the contract again.`,
+            summary:
+              'Cannot change collection option \'collation\' on words: alternate from "shifted" to unset',
+            why: "Prisma cannot plan a change to the 'collation' option of a collection that exists. Give the option its old value in the contract again.",
           },
         ],
       },

@@ -244,7 +244,7 @@ describe('Journey: db init on a MongoDB database with undeclared objects', {
         conflicts: [
           {
             kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-            summary: "Cannot change collection option 'capped' on users",
+            summary: expect.stringContaining("Cannot change collection option 'capped' on users"),
           },
         ],
       },
@@ -263,7 +263,8 @@ describe('Journey: db init on a MongoDB database with undeclared objects', {
         conflicts: [
           {
             kind: 'MIGRATION.POLICY_VIOLATION',
-            summary: 'widening operation disallowed: Add validator on users',
+            summary:
+              'widening operation disallowed: Add validator on users. To leave collection "users" without a validator, write the whole contract in TypeScript, with `controlPolicy: \'tolerated\'` on the model stored in it, and declare only the indexes that the collection has',
           },
         ],
       },

@@ -25,6 +25,7 @@ import type {
 import {
   CONTRACT_SNAPSHOTS_DIRNAME,
   hasOperationPreview,
+  hasPslContractInfer,
   isStorageHashHex,
   migrationSubjectKey,
 } from '@internal/framework-components/control';
@@ -450,6 +451,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
           statements: texts,
           resolved,
           targetId,
+          familyInfersContract: hasPslContractInfer(familyInstance),
         }),
       });
     }
@@ -677,7 +679,11 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     );
     return notOk(
       action === 'dbInit'
-        ? dbInitRunnerFailureError(applied.failure, facts, options.invocation)
+        ? dbInitRunnerFailureError(applied.failure, facts, {
+            invocation: options.invocation,
+            familyInfersContract: hasPslContractInfer(familyInstance),
+            applicationSigned: signatureRows.has(aggregate.app.spaceId),
+          })
         : dbUpdateRunnerFailureError(applied.failure, facts, {
             migrationPlan,
             invocation: options.invocation,

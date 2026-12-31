@@ -458,23 +458,6 @@ function migrateRowsFailingCheckAdvice(
 }
 
 /**
- * The way out of rows without a value for `db init`: a migration plan needs an origin contract,
- * which a database that `db init` never initialized does not have.
- */
-export function dbInitRowsWithoutValueAdvice(
-  reports: readonly RowsWithoutValueReport[],
-  invocation: CliInvocation,
-): RunnerAdvice {
-  const field = reports[0]?.field;
-  const subject = field === undefined ? 'it' : `field "${field}"`;
-  return [
-    editFileAction(
-      `Make ${subject} optional in the contract source; then run ${quoted(cliCommand(invocation, 'contract emit'))} and ${quoted(cliCommand(invocation, 'db init', invocation.rerunArgs ?? []))}; then make it required again in the contract source; then ${emitStep(invocation)}; then run ${quoted(cliCommand(invocation, 'db update', invocation.rerunArgs ?? []))}, which says how to give the rows a value`,
-    ),
-  ];
-}
-
-/**
  * A failed migration as the advice names it: its directory relative to where the user ran the
  * CLI, its name, the `node` command that runs its `migration.ts`, and the CLI invocation the other
  * printed commands repeat.

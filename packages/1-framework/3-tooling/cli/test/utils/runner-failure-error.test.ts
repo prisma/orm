@@ -55,7 +55,11 @@ describe('runnerFailureError', () => {
       const error = dbInitRunnerFailureError(
         refused,
         { prismaContractSpaceApplied: true },
-        { cwd: '/work/app', configPath: undefined, dbGiven: false },
+        {
+          invocation: { cwd: '/work/app', configPath: undefined, dbGiven: false },
+          familyInfersContract: false,
+          applicationSigned: false,
+        },
       );
 
       expect({ why: error.why, meta: error.meta }).toEqual({

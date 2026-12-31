@@ -202,8 +202,9 @@ The two are deliberately separately named — sharing `verify` across both would
 
 ```bash
 # point the CLI at the existing DB
-contract infer            # introspect -> derive a contract that matches the DB
-# review/edit the inferred contract.json
+contract infer            # introspect -> write a contract.prisma that matches the DB
+# make it the contract source that prisma.config.ts names, then review/edit it
+contract emit             # produce contract.json + contract.d.ts
 db sign                   # write the contract signature ('this DB satisfies <contract>') and set the db ref
 # from here, the normal author + migrate flow applies
 ```
