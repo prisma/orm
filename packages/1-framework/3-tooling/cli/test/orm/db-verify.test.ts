@@ -377,7 +377,7 @@ describe('db verify', () => {
           {
             kind: 'user-choice',
             label:
-              'If only Prisma 8 changes the tables or collections of this database, and it does so by migrations, apply them with `prisma-test db migrate`. If none leads to this contract yet, plan one first with `prisma-test migration plan`. `prisma-test migration status` shows which.',
+              'If only Prisma 8 changes the schema of this database, and it does so by migrations, apply them with `prisma-test db migrate`. If none leads to this contract yet, plan one first with `prisma-test migration plan`. `prisma-test migration status` shows which.',
           },
           {
             kind: 'user-choice',
@@ -387,12 +387,12 @@ describe('db verify', () => {
           {
             kind: 'user-choice',
             label:
-              "If only Prisma 8 changes the tables or collections of this database, and it does so without migrations, run `prisma-test db update`. It can drop what this contract doesn't name.",
+              "If only Prisma 8 changes the schema of this database, and it does so without migrations, run `prisma-test db update`. It can drop what this contract doesn't name.",
           },
           {
             kind: 'user-choice',
             label:
-              "If an earlier Prisma version (the contract comes from `prisma6Schema` or `prisma7Schema`) or another program changes them, never change them with Prisma 8, also when another error advises that. Let that program make its change first, and check that the stored data fits output/contract.json. Only then record this contract with `prisma-test db sign`: it doesn't look at MongoDB documents, and signing hides a difference. The error reference has the steps.",
+              "If an earlier Prisma version (as usually with `prisma6Schema` or `prisma7Schema`) or another program changes it, never change it with Prisma 8, also when another error advises that. Let that program make its change first, and check that the stored data fits output/contract.json. Only then record this contract with `prisma-test db sign`: it doesn't look at the stored data, and signing hides a difference. The error reference has the steps.",
           },
         ],
         meta: { actual: HASH_B },
