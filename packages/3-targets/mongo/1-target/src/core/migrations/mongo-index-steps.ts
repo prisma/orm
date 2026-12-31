@@ -226,8 +226,8 @@ export function repeatedValuesSteps(stop: {
 }): Advice {
   const { source, collection, statements, rerunOnlyIf } = stop;
   const fields = statements.map((statement) => statement.replace('--backfill ', ''));
-  const newlyRequired = `adds ${fields.join(' and ')} or makes ${fields.length === 1 ? 'it' : 'them'} required`;
-  const backfills = `and ${statements.join(' ')}, with the --config of this command if it had one, which writes a slot to give each document its own value`;
+  const newlyRequired = `adds ${fields.join(' and ')} to a model that the contract had before, or makes ${fields.length === 1 ? 'it' : 'them'} required`;
+  const backfills = `with ${statements.join(' ')}, with the --config of this command if it had one, which writes a slot to give each document its own value`;
   return adviceOfSteps([
     choice(
       `Give each document in collection ${collection} its own value of the indexed fields, or remove the documents that repeat one`,
@@ -238,10 +238,10 @@ export function repeatedValuesSteps(stop: {
       : [
           source === 'appMigration'
             ? planAgain(
-                `If this migration ${newlyRequired}, and no database has finished this migration or a later one, you can instead plan a new migration in its place with migration plan --from <stopped migration>^ ${backfills}`,
+                `If this migration ${newlyRequired}, and no database has finished this migration or a later one, you can instead plan a new migration in its place with migration plan, from the contract at which the stopped one starts, ${backfills}`,
               )
             : choice(
-                `If this change ${newlyRequired}, you can instead plan it with migration plan ${backfills}`,
+                `If this change ${newlyRequired}, you can instead plan it with migration plan, ${backfills}`,
               ),
         ]),
   ]);

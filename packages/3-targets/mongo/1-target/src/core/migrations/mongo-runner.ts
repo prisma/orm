@@ -1590,7 +1590,7 @@ function backfillAdvice(
     ],
     steps: [
       planAgain(
-        `If no database has finished this migration or a later one, you can instead give ${fields} values you choose: plan a new migration in its place with migration plan --from <stopped migration>^ and ${statements.join(' ')}, with the --config of this command if it had one`,
+        `If no database has finished this migration or a later one, you can instead give ${fields} values you choose: plan a new migration in its place with migration plan, from the contract at which the stopped one starts, with ${statements.join(' ')}, with the --config of this command if it had one`,
         newVariants,
       ),
     ],

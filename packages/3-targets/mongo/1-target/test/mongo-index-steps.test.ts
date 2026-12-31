@@ -329,7 +329,7 @@ describe('the steps for a unique index that repeated values keep from being buil
       steps: [
         values,
         again,
-        'If this migration adds User.code or makes it required, and no database has finished this migration or a later one, you can instead plan a new migration in its place with migration plan --from <stopped migration>^ and --backfill User.code, with the --config of this command if it had one, which writes a slot to give each document its own value, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out, above all if that one has renamed documents into a collection that the new migration would drop',
+        'If this migration adds User.code to a model that the contract had before, or makes it required, and no database has finished this migration or a later one, you can instead plan a new migration in its place with migration plan, from the contract at which the stopped one starts, with --backfill User.code, with the --config of this command if it had one, which writes a slot to give each document its own value, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out, above all if that one has renamed documents into a collection that the new migration would drop',
       ],
     },
     {
@@ -338,7 +338,7 @@ describe('the steps for a unique index that repeated values keep from being buil
       steps: [
         values,
         again,
-        'If this change adds User.code or makes it required, you can instead plan it with migration plan and --backfill User.code, with the --config of this command if it had one, which writes a slot to give each document its own value',
+        'If this change adds User.code to a model that the contract had before, or makes it required, you can instead plan it with migration plan, with --backfill User.code, with the --config of this command if it had one, which writes a slot to give each document its own value',
       ],
     },
   ] as const)('fit for $source with $statements', ({ source, statements, steps }) => {
