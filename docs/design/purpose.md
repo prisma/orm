@@ -11,7 +11,7 @@ x-belongs-to: "/README.md"
 
 Prisma ORM connects a TypeScript application to its database. It is designed for software agents first, and then for the people who work with them. And it is an open framework, on which others build without waiting for us and without changing its core. What follows from this for its design is on [Principles](principles.md).
 
-Its centre is the data contract: one `contract.json`, with a matching `contract.d.ts`, that says what the database must provide and what the application may use. Queries compile into plans that are checked against the contract before they touch data. This page is about Prisma 8, the present version, which is a rewrite of Prisma ORM in TypeScript.
+Its centre is the data contract: one `contract.json`, with a matching `contract.d.ts`, that says what the database must provide and what the application may use. Queries that Prisma ORM builds compile into plans that are checked against the contract before they touch data. This page is about Prisma 8, the present version, which is a rewrite of Prisma ORM in TypeScript.
 
 The [vision](./00-purpose/vision.md) says what the maintainers value and where they invest. The page [Declined features](subjects/declined-features.md) lists the requests the maintainers have declined, with what to use instead.
 
