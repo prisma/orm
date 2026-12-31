@@ -1081,6 +1081,48 @@ describe('Models namespace and models constant emission', () => {
     );
   });
 
+  it.each([
+    'string',
+    'number',
+    'boolean',
+    'bigint',
+    'symbol',
+    'unknown',
+    'never',
+    'object',
+    'any',
+    'undefined',
+    'void',
+    'class',
+    'default',
+    'as',
+  ])(
+    'throws a structured error when a bare model name is reserved TypeScript keyword or type "%s"',
+    (modelName) => {
+      const contract = sqlContract({
+        unbound: { [modelName]: { fields: { id: int() }, relations: {}, storage: {} } },
+      });
+      expect(() =>
+        generateContractDts(contract, sqlSpi, [], HASHES, TEST_TYPES_MODULE, {
+          supportsNamespaces: false,
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'CONTRACT.MODEL_TYPE_NAME_INVALID',
+          meta: { memberName: modelName, source: `unbound.${modelName}` },
+        }),
+      );
+    },
+  );
+
+  it('allows reserved model names when prefixed by a namespace', () => {
+    const contract = sqlContract({
+      public: { string: { fields: { id: int() }, relations: {}, storage: {} } },
+    });
+    const dts = generateContractDts(contract, sqlSpi, [], HASHES, TEST_TYPES_MODULE);
+    expect(dts).toContain('export type public_string =');
+  });
+
   it('throws a structured error when a same-space relation targets a model that is not in the contract', () => {
     const contract = sqlContract({
       public: {
