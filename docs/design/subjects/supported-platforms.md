@@ -132,11 +132,11 @@ The command should connect to the database itself, and not through a service tha
 
 ## Prisma ORM is published only as ES modules, and CommonJS isn't supported
 
-*ES modules* are the module format of the JavaScript standard, and *CommonJS* is the older one of Node.js. Our packages have no entry points for CommonJS,[^POS-36928] and a project that uses it isn't supported.[^POS-48942] Modern build tools work best with ES modules, and can leave out what an application doesn't use ([What a published package contains](packages-and-layering/published-packages.md)). An extension of Prisma ORM must consist purely of ES modules, too, and have no CommonJS dependencies.[^POS-83583]
+*ES modules* are the module format of the JavaScript standard, and *CommonJS* is the older one of Node.js. Our packages have no entry points for CommonJS,[^POS-36928] and a project that uses it isn't supported.[^POS-48942] Modern build tools work best with ES modules, and can leave out what an application doesn't use ([What a published package contains](packages-and-layering/published-packages.md)). An extension of Prisma ORM must consist purely of ES modules, too, and have no CommonJS dependencies.[^POS-79720]
 
 [^POS-36928]: **POS-36928.** Prisma ORM must be published only as ES modules, without entry points for CommonJS. *Applies to:* Every published package, also of extensions. *Why:* [What a published package contains](packages-and-layering/published-packages.md#bundlers-can-tree-shake-prisma-orms-packages)
 [^POS-48942]: **POS-48942.** A project that uses CommonJS isn't supported. *Applies to:* Every application whose own code is CommonJS, with `require()` or `"type": "commonjs"`. This doesn't say that such a project can't work.
-[^POS-83583]: **POS-83583.** An extension of Prisma ORM must consist purely of ES modules, and have no CommonJS dependencies. *Applies to:* Every extension, whoever publishes it.
+[^POS-79720]: **POS-79720.** The package of an extension must contain ES modules and depend on no CommonJS. *Applies to:* Every extension. *Why:* [Writing an extension](extensions/writing-an-extension.md#importing-and-registering-an-extension-has-no-side-effects)
 
 ## A TypeScript project needs `strict` and a `moduleResolution` for ES modules
 

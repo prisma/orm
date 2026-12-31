@@ -54,7 +54,7 @@ A class is exported in two cases all the same:
 [^POS-34478]: **POS-34478.** The class of the runtime for PostgreSQL must be exported, but only so that an extension in another package can extend it, and never to be used as a type. *Applies to:* PostgreSQL. The extension for Supabase extends it. *Why:* [Extending the runtime](../runtime-and-middleware/extending.md#applications-use-a-runtime-by-its-interface-and-only-an-extension-extends-its-class)
 [^POS-42903]: **POS-42903.** An application must know its runtime only by its interface, so that the class behind it can change. *Applies to:* Every runtime. *Why:* [Extending the runtime](../runtime-and-middleware/extending.md#applications-use-a-runtime-by-its-interface-and-only-an-extension-extends-its-class)
 
-**This structure isn't used** for the nodes of a tree, whose classes are meant to be seen ([below](#migration-operations-are-immutable-objects-handled-by-a-visitor)). Nor is it used for a value without inner state, for which an immutable plain object is simpler, or for a "service" with a single method and no lifecycle, which is a function.[^POS-36003] The interface for adapters is also defined in one layer and implemented in another. For such an interface, there are stricter rules about its place, which the next section explains.
+**This structure isn't used** for the nodes of a tree, whose classes are meant to be seen, or for migration operations, whose classes are internal to their target, but are data and not services ([below](#migration-operations-are-immutable-objects-handled-by-a-visitor)). Nor is it used for a value without inner state, for which an immutable plain object is simpler, or for a "service" with a single method and no lifecycle, which is a function.[^POS-36003] The interface for adapters is also defined in one layer and implemented in another. For such an interface, there are stricter rules about its place, which the next section explains.
 
 [^POS-36003]: **POS-36003.** A value without inner state should be an immutable plain object, and a service with a single method and no lifecycle a function. *Applies to:* All code of Prisma ORM. The nodes of a tree are normally immutable classes instead, if several parts of the code treat their kinds in their own way.
 
@@ -107,12 +107,13 @@ So each kind is a small class. A *visitor* is an interface with one method for e
 [^POS-12690]: **POS-12690.** Each kind of migration operation must be a class of its own, and code that treats each kind in its own way must implement a visitor with one method for each kind. *Applies to:* The operations that the planner of a target writes. An operation of an extension, which the target doesn't know, turns itself into the finished operation and into TypeScript.
 
 ```ts
+// inside the package of the target, not exported from it
 abstract class OperationNode {
   abstract readonly factoryName: string;
   abstract accept<R>(visitor: OperationVisitor<R>): R;
 }
 
-export class CreateTable extends OperationNode {
+class CreateTable extends OperationNode {
   readonly factoryName = 'createTable' as const;
   constructor(readonly table: string) {
     super();
@@ -123,20 +124,23 @@ export class CreateTable extends OperationNode {
   }
 }
 
-export interface OperationVisitor<R> {
+interface OperationVisitor<R> {
   createTable(node: CreateTable): R;
   // one method for each further kind
 }
 ```
 
-If the target gets a further kind, its visitor gets a method, and TypeScript reports an error wherever code implements the visitor without this method.[^POS-85766] With a `switch` in each place, the compiler couldn't say which of them lacks a case. The visitor and the set of classes belong to the target.[^POS-57720] An extension can add kinds that the target doesn't know, and these are handled [in another way](#each-target-adds-its-own-kinds-of-operations-which-share-one-interface) ([ADR 195](../../../architecture%20docs/adrs/ADR%20195%20-%20Planner%20IR%20with%20two%20renderers.md)).
+If the target gets a further kind, its visitor gets a method, and TypeScript reports an error wherever code implements the visitor without this method.[^POS-85766] With a `switch` in each place, the compiler couldn't say which of them lacks a case. The visitor and the classes belong to the target and stay internal to it.[^POS-57720] Other code sees an operation only through the framework's interface, by which every operation can also turn itself into the finished operation and into TypeScript. So a target can get a further kind without a change to a published type. An extension can add kinds that the target doesn't know, and these are handled [in another way](#each-target-adds-its-own-kinds-of-operations-which-share-one-interface) ([ADR 195](../../../architecture%20docs/adrs/ADR%20195%20-%20Planner%20IR%20with%20two%20renderers.md)).
 
 [^POS-85766]: **POS-85766.** If a target gets a further kind of operation, TypeScript must report an error wherever code doesn't handle it. *Applies to:* Code that implements the visitor of the target.
 [^POS-57720]: **POS-57720.** The visitor for migration operations and the set of their classes must belong to the target, and stay internal to it. *Applies to:* Every target that has kinds of operations of its own. Others see an operation through the framework's interface.
 
-Each object is frozen when it is created.[^POS-17544] So whoever has gone through the objects can rely on them afterwards. The field `factoryName` is for code that wants to recognize a single operation without a visitor. In a tree, this field is called `kind`.[^POS-87622] Trees are built in the same way: their nodes are such objects, as in the filters of a query for MongoDB. A tree can also have a *rewriter*, which returns a changed copy.[^POS-91831]
+Each object is frozen when it is created.[^POS-17544] So whoever has gone through the objects can rely on them afterwards. The field `factoryName` holds the name of the function that `migration.ts` calls for this operation, such as `createTable`. By it, code can recognize a single operation without a visitor. In the framework's interface, it can be any string, because extensions add operations, too.
 
 [^POS-17544]: **POS-17544.** A migration operation or a node of a tree must be frozen when it is created. *Applies to:* Migration operations, and the nodes of trees, such as those of a query. So whoever has gone through the objects can rely on them afterwards.
+
+The nodes of a tree, such as the filters of a query for MongoDB, are built in the same way. There, the field is called `kind`, and other code can see the concrete classes.[^POS-87622] A tree can also have a *rewriter*, which returns a changed copy.[^POS-91831]
+
 [^POS-87622]: **POS-87622.** Each object of a tree whose kinds code tells apart must have a field `kind`, by which a single object can be recognized without a visitor. *Applies to:* Every class for a kind of node that code tells apart. Other nodes needn't have a `kind` of their own. A migration operation is recognized by its `factoryName`.
 [^POS-91831]: **POS-91831.** A tree must not be changed: a rewriter returns a changed copy. *Applies to:* Every tree of immutable objects, such as the filters of a query.
 
@@ -151,7 +155,7 @@ Each object is frozen when it is created.[^POS-17544] So whoever has gone throug
 - **If only one part of the code goes through the data.** Plain objects and one `switch` are easier to read.
 - **Where a very large number of objects is created in a tight loop.** An instance of a class costs more than a plain object. Whether this matters is measured first.
 
-**These mistakes undo it:** a constructor forgets to freeze the object, or the abstract base is offered to code that only reads the objects. Such code sees the framework's interface, and for trees also the concrete classes.[^POS-69311] The base of a family is exported so that targets can extend it.
+**These mistakes undo it:** a constructor forgets to freeze the object, or the abstract base is offered to code that only reads the objects. Such code sees the framework's interface, and for trees also the concrete classes.[^POS-69311] Where a family has an abstract base of its own, it is exported so that the targets of the family can extend it.
 
 [^POS-69311]: **POS-69311.** Code that only reads the nodes of a tree must see the framework's interface and the concrete classes, and not the abstract base, and code outside a target must see migration operations only through the framework's interface. *Applies to:* Trees and migration operations. The base of a family is exported so that targets can extend it.
 
@@ -165,9 +169,9 @@ Such data is therefore defined on up to three levels:[^POS-44201]
 
 [^POS-44201]: **POS-44201.** Data to which targets add kinds must be defined on up to three levels: an interface of the framework that every kind satisfies, what the family adds, which can include classes that its targets share, and the concrete classes of the target. *Applies to:* Migration operations, and the contract in memory. It isn't for data that has the same form for all targets of a family, for types that exist only in the framework or in one target, for behavior, and for services.
 
-- **The framework** has an interface that every kind satisfies. An operation has, among other things, a label and a class such as "destructive", and it can turn itself into the finished operation and into TypeScript.[^POS-33123] So the framework, and also a target that doesn't know an extension's operation, can leave this to the operation.
+- **The framework** has an interface that every kind satisfies. An operation has, among other things, its `factoryName`, a label and an `operationClass`, which says how risky it is, such as "destructive". It can also turn itself into the finished operation and into TypeScript.[^POS-33123] So the framework, and also a target that doesn't know an extension's operation, can leave this to the operation.
 - **The family** extends this for its kind of storage, such as tables, where it has something to add.
-- **The target** has the concrete classes, also for kinds that no other target has.
+- **The target** has the concrete classes, also for kinds that no other target has. For operations, these classes are internal to the target.
 
 [^POS-33123]: **POS-33123.** A migration operation must be able to turn itself into the finished operation and into TypeScript. *Applies to:* Every operation, also one of an extension that the target doesn't know.
 
