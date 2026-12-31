@@ -804,25 +804,34 @@ describeWithMongoDB('Pipeline builder integration (mongoQuery DSL)', (ctx) => {
       expect(results[0]!['trimmed']).toBe('electronics');
     });
 
-    it.each(['a.b', '$price'])('fn.getField reads the field named %s', async (name) => {
-      await seed();
+    it.each(['a.b', '$price'])(
+      'fn.getField reads the field named %s from the document, and from an input',
+      async (name) => {
+        await ctx.client
+          .db(ctx.dbName)
+          .collection('products')
+          .insertOne({
+            name: 'Lamp',
+            [name]: 'of the document',
+            details: { [name]: 'of the input' },
+          });
+        const details = {
+          _field: { codecId: 'mongo/document@1', nullable: false },
+          node: MongoAggFieldRef.of('details'),
+        };
 
-      const plan = products()
-        .match((f) => f.name.eq('Laptop'))
-        .addFields(() => ({
-          found: fn.getField({
-            field: name,
-            input: fn.setField({
-              field: fn.literal(name),
-              input: fn.literal({}),
-              value: fn.literal('stored'),
-            }),
-          }),
-        }))
-        .build();
+        const plan = products()
+          .addFields(() => ({
+            withoutInput: fn.getField({ field: name }),
+            withInput: fn.getField({ field: name, input: details }),
+          }))
+          .build();
 
-      expect(await exec(plan)).toMatchObject([{ name: 'Laptop', found: 'stored' }]);
-    });
+        expect(await exec(plan)).toMatchObject([
+          { withoutInput: 'of the document', withInput: 'of the input' },
+        ]);
+      },
+    );
 
     it('fn.gt in a $cond labels products by price', async () => {
       await seed();

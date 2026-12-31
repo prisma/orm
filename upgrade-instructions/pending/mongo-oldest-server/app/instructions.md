@@ -9,7 +9,7 @@ changes:
         - '@prisma/orm-mongo\b'
   - id: mongo-get-field-takes-a-name
     summary: |
-      `fn.getField` of the MongoDB query builder takes the field's name as a string, and no longer as an expression: `fn.getField({ field: fn.literal('a.b') })` becomes `fn.getField({ field: 'a.b' })`.
+      `fn.getField` of the MongoDB query builder takes the field's name as a string, and no longer as an expression: `fn.getField({ field: fn.literal('a.b') })` becomes `fn.getField({ field: 'a.b' })`. An `input` stays as it is.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -42,30 +42,50 @@ A server upgraded from MongoDB 6.0 keeps the feature compatibility version 6.0, 
 
 ## `mongo-get-field-takes-a-name`
 
-Pass the name itself:
+Pass the name itself, and leave an `input` as it is:
 
 ```ts
 // Before
 fn.getField({ field: fn.literal('a.b') });
+fn.getField({ field: fn.literal('a.b'), input: f.settings });
 
 // After
 fn.getField({ field: 'a.b' });
+fn.getField({ field: 'a.b', input: f.settings });
 ```
 
-The name is sent as a literal, so `'$price'` names a field called `$price`. If the name was computed from the document, build the expression by hand, with a type of its own. MongoDB supports that from 7.2 on:
+The name is sent as a literal, so `'$price'` names a field called `$price`. A call without `input` failed until now, because MongoDB refuses it. It now works, and reads the field from the current document.
+
+If the name is computed from the document, `fn.getField` can't read the field any more. MongoDB supports a computed name from 7.2 on. For such a server, add this function, which takes the arguments that `fn.getField` took:
 
 ```ts
-import { MongoAggOperator } from '@prisma/orm-mongo/query-ast/execution';
-import type { DocField, TypedAggExpr } from '@prisma/orm-mongo/query-builder';
+import { MongoAggFieldRef, MongoAggOperator } from '@prisma/orm-mongo/query-ast/execution';
+import type { DocField, StringField, TypedAggExpr } from '@prisma/orm-mongo/query-builder';
 
-function computedField(name: TypedAggExpr<DocField>): TypedAggExpr<DocField> {
+function getComputedField(args: {
+  field: TypedAggExpr<StringField>;
+  input?: TypedAggExpr<DocField>;
+}): TypedAggExpr<DocField> {
   return {
     _field: { codecId: 'mongo/document@1', nullable: false },
-    node: MongoAggOperator.of('$getField', { field: name.node }),
+    node: MongoAggOperator.of('$getField', {
+      field: args.field.node,
+      input: args.input?.node ?? MongoAggFieldRef.of('$CURRENT'),
+    }),
   };
 }
+```
 
-orders.addFields((f) => ({ value: computedField(f.key) }));
+Then change only the name of the call:
+
+```ts
+// Before
+fn.getField({ field: f.key });
+fn.getField({ field: f.key, input: f.settings });
+
+// After
+getComputedField({ field: f.key });
+getComputedField({ field: f.key, input: f.settings });
 ```
 
 ## `mongo-ttl-on-capped-collection-refused`

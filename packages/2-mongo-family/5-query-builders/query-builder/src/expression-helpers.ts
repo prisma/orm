@@ -2,6 +2,7 @@ import { MONGO_OBJECTID_CODEC_ID } from '@internal/mongo-contract';
 import type { MongoAggExpr } from '@internal/mongo-query-ast/execution';
 import {
   MongoAggCond,
+  MongoAggFieldRef,
   MongoAggLiteral,
   MongoAggOperator,
 } from '@internal/mongo-query-ast/execution';
@@ -118,6 +119,8 @@ const BOOLEAN: BooleanField = { codecId: 'mongo/bool@1', nullable: false } as Bo
 const DATE: DateField = { codecId: 'mongo/date@1', nullable: false } as DateField;
 const ARRAY: ArrayField = { codecId: 'mongo/array@1', nullable: false } as ArrayField;
 const DOC: DocField = { codecId: 'mongo/document@1', nullable: false };
+/** The current document. MongoDB refuses a `$getField` that names no `input`, although its manual gives this as the default. */
+const CURRENT: TypedAggExpr<DocField> = { _field: DOC, node: MongoAggFieldRef.of('$CURRENT') };
 const OBJECT_ID = { codecId: MONGO_OBJECTID_CODEC_ID, nullable: false } as const;
 
 function literal(value: string): TypedAggExpr<StringField>;
@@ -503,7 +506,7 @@ export const fn = {
   arrayToObject(a: TypedAggExpr<DocField>): TypedAggExpr<DocField> {
     return { _field: DOC, node: MongoAggOperator.of('$arrayToObject', a.node) };
   },
-  /** `field` is the exact name of one field, not a path: `'a.b'` is a field with a dot in its name. */
+  /** `field` is the exact name of one field, not a path: `'a.b'` is a field with a dot in its name. Without `input`, it is read from the current document. */
   getField({
     field,
     input,
@@ -511,7 +514,7 @@ export const fn = {
     field: string;
     input?: TypedAggExpr<DocField>;
   }): TypedAggExpr<DocField> {
-    return namedArgsExpr('$getField', { field: literal(field), input }, DOC);
+    return namedArgsExpr('$getField', { field: literal(field), input: input ?? CURRENT }, DOC);
   },
   setField(args: {
     field: TypedAggExpr<StringField>;

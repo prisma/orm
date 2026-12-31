@@ -1,5 +1,6 @@
 import {
   isRecordArgs,
+  MongoAggFieldRef,
   MongoAggLiteral,
   MongoAggOperator,
 } from '@internal/mongo-query-ast/execution';
@@ -175,8 +176,14 @@ describe('expression helpers — named-args', () => {
     expect(fn.getField({ field: '$price', input: d }).node).toEqual(
       MongoAggOperator.of('$getField', { field: MongoAggLiteral.of('$price'), input: d.node }),
     );
+  });
+
+  it('fn.getField reads the current document when it is given no input', () => {
     expect(fn.getField({ field: 'a.b' }).node).toEqual(
-      MongoAggOperator.of('$getField', { field: MongoAggLiteral.of('a.b') }),
+      MongoAggOperator.of('$getField', {
+        field: MongoAggLiteral.of('a.b'),
+        input: MongoAggFieldRef.of('$CURRENT'),
+      }),
     );
   });
 
