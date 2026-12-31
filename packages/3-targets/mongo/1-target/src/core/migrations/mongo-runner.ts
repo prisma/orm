@@ -2331,10 +2331,7 @@ export class MongoMigrationRunner {
         const text = joinedTexts(copyText, recorded);
         if (text === undefined) throw error;
         throw rewritten(error, { why: withSentence(error.why, text) });
-      } else if (
-        copyText === undefined &&
-        (recorded === undefined || !inFlight || !isMongoError(error))
-      ) {
+      } else if (copyText === undefined && (recorded === undefined || !isMongoError(error))) {
         throw error;
       } else {
         result = notOk(
@@ -2422,11 +2419,12 @@ export class MongoMigrationRunner {
         progress.current < migrations.length - 1 &&
         (migrations[progress.current]?.end ?? next) <= next
       ) {
-        progress.current += 1;
+        const end = progress.current + 1;
         const waits =
           run.signature === null && operationsExecuted === 0 && !isPrismaContractSpace(space);
-        const failure = waits ? undefined : await this.recordMigrations(run, progress.current);
+        const failure = waits ? undefined : await this.recordMigrations(run, end);
         if (failure !== undefined) return notOk(failure);
+        progress.current = end;
       }
       return undefined;
     };
@@ -2843,6 +2841,7 @@ export class MongoMigrationRunner {
       );
       wrote();
     }
+    progress.signing = end;
     const swapFailure =
       signature === null
         ? await this.initSignature(prismaCollectionOps, space, destination)
@@ -2853,9 +2852,11 @@ export class MongoMigrationRunner {
             destination,
           );
     progress.recordWriteUnresolved = false;
+    progress.signing = undefined;
     if (swapFailure !== undefined) return swapFailure;
     wrote();
     progress.recorded = end;
+    progress.current = Math.max(progress.current, end);
     run.signature = {
       ...destination,
       invariants: [...(signature?.invariants ?? []), ...destination.invariants],
@@ -3600,7 +3601,7 @@ export class MongoMigrationRunner {
         'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
         `Migration ${JSON.stringify(first.edge.dirName)} starts at ${contractText(from)}, but the database is at ${contractText(found)}.`,
         {
-          why: 'Another command has run migrations on this database since this run was planned. Run the command again: it plans from where the database is now.',
+          why: 'Another command, such as db migrate or db sign, has changed the contract that is recorded for this database since this run was planned. Run the command again: it plans from where the database is now.',
           meta: {
             ...(found === null ? {} : { signature: { storageHash: found } }),
             expectedOriginStorageHash: from,

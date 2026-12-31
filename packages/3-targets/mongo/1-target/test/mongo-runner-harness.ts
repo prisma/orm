@@ -293,6 +293,8 @@ export interface Harness {
 export function makeHarness(
   options: {
     readonly ddlError?: unknown;
+    /** An error of the driver when the schema is read to compare it with the contract. */
+    readonly introspectError?: Error;
     readonly prismaCollectionOps?: PrismaCollectionOperations;
   } = {},
 ): Harness {
@@ -311,7 +313,10 @@ export function makeHarness(
       if (options.ddlError !== undefined) throw options.ddlError;
     },
     prismaCollectionOps: options.prismaCollectionOps ?? NOOP_SIGNATURE_OPS,
-    introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
+    introspectSchema: async () => {
+      if (options.introspectError !== undefined) throw options.introspectError;
+      return new MongoSchemaIR([], { fromDatabase: false });
+    },
   };
   return {
     runner: new MongoMigrationRunner(deps),

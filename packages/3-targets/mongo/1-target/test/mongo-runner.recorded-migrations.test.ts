@@ -1,3 +1,5 @@
+import type { PrismaCollectionOperations } from '@internal/family-mongo/control-adapter';
+import { ifDefined } from '@internal/utils/defined';
 import { MongoNetworkError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
@@ -29,21 +31,27 @@ function run(
     readonly signed?: boolean;
     /** An error of the driver for the update of a data transform. */
     readonly updateError?: Error;
+    readonly introspectError?: Error;
+    /** Replaces the first migration, which drops a collection. */
+    readonly first?: Parameters<typeof makePlan>[0];
+    readonly recordOps?: Partial<PrismaCollectionOperations>;
   } & Pick<MongoMigrationRunnerExecuteOptions, 'callbacks'> = {},
 ) {
-  const { signed = false, updateError, callbacks } = options;
+  const { signed = false, updateError, callbacks, first = [dropCollection('old')] } = options;
   const harness = makeHarness({
+    ...ifDefined('introspectError', options.introspectError),
     prismaCollectionOps: {
       ...NOOP_SIGNATURE_OPS,
       readSignature: async () =>
         signed
           ? { storageHash: 'c0', profileHash: 'p', invariants: [], updatedAt: new Date(0) }
           : null,
+      ...options.recordOps,
     },
   });
   if (updateError !== undefined) harness.driver.failUpdateManyWith(updateError);
   harness.inspectionExecutor.collections = [{ name: 'orders' }];
-  const migrations = [[dropCollection('old')], second];
+  const migrations = [first, second];
   return harness.runner.execute({
     plan: { ...makePlan(migrations.flat()), origin: signed ? { storageHash: 'c0' } : null },
     migrationEdges: migrations.map((operations, index) => ({
@@ -96,6 +104,73 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
 
     expect(failure).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED', cause: lost });
     expect(failure.why).toContain(RECORDED);
+  });
+
+  describe('when the connection is lost outside an operation', () => {
+    const lost = new MongoNetworkError('connection closed');
+    const inDoubt = (name: string) =>
+      `The write that records migration "${name}" failed, so it may be recorded or not. migration status shows whether it is still pending.`;
+
+    /** Loses the connection at the call of a write with this number, counted from 1. */
+    const losesCall = (number: number) => {
+      let calls = 0;
+      return () => {
+        calls += 1;
+        return calls === number ? Promise.reject(lost) : Promise.resolve(true);
+      };
+    };
+
+    it('names the recorded migration and the next start when the schema was being compared', async () => {
+      const failure = (await run([fill], { introspectError: lost })).assertNotOk();
+
+      expect(failure).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED', cause: lost });
+      expect(failure.why).toContain(RECORDED);
+    });
+
+    it('names both when a ledger entry was being written, since the signature has not moved', async () => {
+      const writeLedgerEntries = losesCall(2);
+      const failure = (
+        await run([fill], {
+          recordOps: { writeLedgerEntries: async () => void (await writeLedgerEntries()) },
+        })
+      ).assertNotOk();
+
+      expect(failure.why).toContain(RECORDED);
+      expect(failure.why).not.toContain('may be recorded or not');
+    });
+
+    it('names no start when the signature was being written, since nobody knows whether that arrived', async () => {
+      const failure = (
+        await run([fill], { recordOps: { updateSignature: losesCall(1) } })
+      ).assertNotOk();
+
+      expect(failure.why).toContain(`Migration "001" finished and is recorded. ${inDoubt('002')}`);
+      expect(failure.why).not.toContain('the next run starts');
+    });
+
+    it('says the same of the first migration', async () => {
+      const failure = (
+        await run([fill], { recordOps: { initSignature: losesCall(1) } })
+      ).assertNotOk();
+
+      expect(failure.why).toContain(inDoubt('001'));
+      expect(failure.why).not.toMatch(/is recorded|the next run starts/);
+    });
+
+    it('still warns that a copy of the migration that is not recorded runs again', async () => {
+      const copy = dataTransform('move', {
+        run: () => rawAggregate('target', [{ $unionWith: 'source' }, { $out: 'target' }]),
+      });
+
+      const failure = (
+        await run([dropCollection('source')], {
+          first: [copy],
+          recordOps: { writeLedgerEntries: () => Promise.reject(lost) },
+        })
+      ).assertNotOk();
+
+      expect(failure.why).toContain('the copy has no check, so it runs again');
+    });
   });
 
   it('passes on an error of an operation that neither MongoDB nor its driver raised', async () => {
