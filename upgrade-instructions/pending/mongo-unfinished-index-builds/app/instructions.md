@@ -18,9 +18,9 @@ changes:
 
 ## `mongo-missing-indexes`
 
-MongoDB lists an index while it still reads the documents to fill it, and removes the index again if one doesn't fit, for example because two documents hold the same value of a unique index. 8.0.1 took every listed index as finished. So if a `prisma db migrate` was interrupted while MongoDB created an index, the next one could record the database as up to date, and the index disappeared a moment later. No log shows it, and without a unique index nothing refuses repeated values. The new release waits until an index is finished, but it doesn't repair a database that 8.0.1 left like this.
+MongoDB lists an index while it still reads the documents to fill it, and removes it again if one doesn't fit, for example because two documents hold the same value of a unique index. 8.0.1 took every listed index as finished. So if a `prisma db migrate` was interrupted meanwhile, the next one could record the database as up to date, and the index disappeared a moment later. The new release waits for the index, but doesn't repair such a database.
 
-Check every database of the project, production above all, after you have installed the new release and before you run `prisma contract emit` or plan a migration: the check compares the database with the contract that 8.0.1 emitted.
+Check every database after you have installed the new release and before you run `prisma contract emit` or plan a migration. **Tell the user first that nobody should deploy to a database, or run `prisma db migrate` or `db update` on it, before step 3 is done.** Otherwise a run can stop after its operations have run, and the next one repeats some of them.
 
 ### 1. Check
 
@@ -30,15 +30,18 @@ This changes nothing:
 prisma db verify --db <url>
 ```
 
-- **The signature and the schema match:** this database is fine, unless a missing index stands under "Schema warnings". Then go on with step 2.
-- **`missing: users/index:email_1`:** look at `db.users.getIndexes()` in `mongosh`. If `email_1` isn't there, the index is missing: go on with step 2. If it is there, it only differs from the contract. Don't repair it here. If the difference is its collation, follow `mongo-default-collation-indexes` in this upgrade. Otherwise tell the user.
+For `mongosh`, here and below, name the application's database in the URL, such as `mongodb://…/shop`, or you are in the database `test`.
+
+- **The signature and the schema match:** this database is fine, unless "Schema warnings" lists an index, such as `users/index:email_1`. If `db.users.getIndexes()` in `mongosh` doesn't show it, it is missing: go on with step 2.
+- **`missing: users/index:email_1`:** if `db.users.getIndexes()` doesn't show `email_1`, the index is missing: go on with step 2. If it does, it only differs from the contract: don't repair it here. If its `collation` differs, follow `mongo-default-collation-indexes` in this upgrade, and otherwise tell the user.
 - **MongoDB is still creating an index:** run the command again later.
-- **A shard lacks an index:** go on with step 2, connected to `mongos`, the router of the cluster.
+- **A shard, one of the servers of a cluster, lacks an index:** go on with step 2, connected to `mongos`, the cluster's router.
 - **`CONTRACT.INDEX_STATE_READ_FAILED`:** follow `mongo-collstats-permission` below, then come back.
-- **`CONTRACT.SIGNATURE_MISMATCH`:** the database is at another contract, for example because a migration is pending. Run `prisma db verify --schema-only --db <url>`, which also lists what the pending migrations change. Only an index that a migration creates which this database has finished, and that no later one drops, is missing.
+- **`CONTRACT.SIGNATURE_MISMATCH`:** the database was last brought to another contract than the project's, usually because a migration is pending. Add `--schema-only` to see every difference, and run `prisma migration status --db <url>` to see which migrations the database has finished. An index is missing only if one of these creates it and no later one of them drops it.
+- **`CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`:** only a release candidate has changed this database, and `db verify` can't read it yet. Compare `getIndexes()` of each collection with the `createIndex` operations of the migrations by hand, and create what is missing with step 2. After the question in step 3, run the command that the error names, and check again.
 - **Any other difference** doesn't come from this mistake. Tell the user.
 
-While an index is missing, don't follow the general advice that the command prints. `prisma db update` changes more than the index, a change of the contract would give up the unique rule, and a pending `prisma db migrate` would stop after its operations have run. So let no deploy run on this database before step 3.
+Don't follow the general advice that the command prints: it changes more than the index, or gives it up.
 
 ### 2. Create the index
 
@@ -48,48 +51,41 @@ While an index is missing, don't follow the general advice that the command prin
    db.getCollection("users").createIndex({ "email": 1 }, { unique: true, name: "email_1" })
    ```
 
-   Take only the line of the missing index. If it isn't printed, write it from the `createIndex` operation in the `ops.json` of the migration that creates the index, with all of its options.
-2. **Run it in `mongosh`.** If it succeeds, go on with step 3.
-3. **If it fails with `DuplicateKey`,** documents hold the same value of the unique index. The error names the value, and no document has changed. A document without the field counts as holding `null`. For an index on one field without a collation or other options, this lists every repeated value with its documents:
+   Take only the line of the missing index. If the command is refused or doesn't print it, write the line from the `createIndex` operation in the migration's `ops.json`, with all of its options and the collection's present name.
+2. **Ask the user before you run it on a database that people use.** It can take hours and slow the database down, and a unique index refuses writes that repeat a value from then on. **With `expireAfterSeconds`, MongoDB deletes every document older than that as soon as the index is there,** so tell the user how many these are.
+3. **Run it in `mongosh`.** If it fails with `DuplicateKey`, documents repeat a value of the unique index. The error names the value. For an index on one field that holds no lists, and without other options, this shows every repeated value. A missing field counts as `null`:
 
    ```js
    db.users.aggregate(
-     [
-       { $group: { _id: { $ifNull: ['$email', null] }, documents: { $push: '$_id' }, count: { $sum: 1 } } },
-       { $match: { count: { $gt: 1 } } },
-     ],
+     [{ $group: { _id: { $ifNull: ['$email', null] }, count: { $sum: 1 } } }, { $match: { count: { $gt: 1 } } }],
      { allowDiskUse: true },
    );
    ```
 
-   For any other index, go by the error, one value at a time.
-4. **Let the user decide** which documents to change, and how. Show them the whole documents. Never delete or change one on your own. Then go back to 2. If new repeated values keep coming in, the application has to stop writing to the collection until the index is there.
+   For any other index, go by the error, one value at a time. Let the user decide which documents to change, and how: never do it on your own. Then run the command again. If new repeated values keep coming in, the application has to stop writing to the collection meanwhile.
+4. If it fails for another reason, such as a missing permission, show the user the error. A command that failed has changed no document.
 
 ### 3. Check again
 
-Run the command of step 1 again. The index must no longer be reported. Differences that come only from a pending migration are right, and `prisma db migrate` can now run.
+Run the command of step 1 again. The index must no longer be reported.
 
-If a `prisma db migrate` has stopped on this database before, look at its migration first: the next run repeats every operation without a check, such as a `dropCollection` or a data transform without `check`. If that would delete or change data, ask the user before you run it.
+**Before anybody runs `prisma db migrate` again,** find out whether an earlier run has stopped while migrations were pending that still are. The logs of the deploys show it, or the user knows. If so, the next run repeats what has run of these migrations, except operations whose `postcheck` in `ops.json` shows that they are done. A `dropCollection` has none and can then delete documents, so let the user decide. Otherwise, `prisma db migrate` can run.
 
-**If you can't reach a database,** you can still finish the upgrade. Write in your report which databases are unchecked, and give the user these steps.
+**If you can't reach a database,** finish the upgrade, and write in your report that it is unchecked, with these steps and the last commit that has the contract of 8.0.1, which the check needs.
 
 ## `mongo-collstats-permission`
 
-With a built-in role, there is nothing to do. The running application isn't affected either, only Prisma's commands.
+To see whether an index is finished, Prisma now reads the statistics of its collection. For that, the user of the database needs the permission `collStats`. MongoDB's own roles, such as `readWrite`, include it; a role that somebody has defined can lack it. The running application isn't affected.
 
-To see whether an index is finished, Prisma now reads the statistics of its collection. For that, the user of the database needs the permission `collStats` on the whole database. Without it, `prisma db verify`, `db sign`, `db schema`, `db init`, `db update` and `db migrate` stop with `CONTRACT.INDEX_STATE_READ_FAILED`. `prisma db migrate --dry-run` doesn't notice it.
+**1. Check** each database, with the user in the URL that runs Prisma's commands there. This changes nothing:
 
-**1. Check** each database, production above all. Connect with `mongosh` as the user that runs Prisma's commands there, with the application's database in the URL, and run:
-
-```js
-db.runCommand({ connectionStatus: 1, showPrivileges: true }).authInfo.authenticatedUserPrivileges
-  .filter(({ actions }) => actions.includes('collStats'))
-  .map(({ resource }) => resource);
+```sh
+prisma db verify --schema-only --db <url>
 ```
 
-If the list has the application's database with an empty `collection`, such as `{ db: 'shop', collection: '' }`, or `{ db: '', collection: '' }`, there is nothing to do. Single collections aren't enough. If the server runs without access control, the list is empty, and there is nothing to do either.
+If it stops with `CONTRACT.INDEX_STATE_READ_FAILED`, the permission is missing. If it reports the schema, with or without differences, there is nothing to do, also on a server without access control. A database that has no index yet can't show it: there, the first `prisma db migrate` stops with this error before its first operation.
 
-**2. Add it.** Ask the user before anybody changes a role on a database that people use. An administrator has to do it. For a custom role `migrator` that was created in `admin`, and the application's database `shop`:
+**2. Add it.** Ask the user first. An administrator has to do it. For a role `migrator` that was created in the database `admin`, and the application's database `shop`:
 
 ```js
 db.getSiblingDB('admin').grantPrivilegesToRole('migrator', [
@@ -97,4 +93,4 @@ db.getSiblingDB('admin').grantPrivilegesToRole('migrator', [
 ]);
 ```
 
-On MongoDB Atlas, add the action `collStats` for this database to the custom role with the tools of Atlas, because Atlas undoes changes that are made another way. Then check again.
+On MongoDB Atlas, do it with the tools of Atlas, which undoes other changes. Then check again.
