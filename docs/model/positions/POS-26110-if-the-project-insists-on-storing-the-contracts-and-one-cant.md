@@ -6,3 +6,7 @@ description: "If the project insists on storing the contracts and one can't be s
 # Scope
 
 `db.ledgerContracts: true`, in `db migrate`, `db init` and `db update`. Prisma's own tables may have been brought up to date before, except on a target that can't store contracts at all
+
+# Presented in
+
+* [Running a migration](../../design/subjects/migrations/running.md)

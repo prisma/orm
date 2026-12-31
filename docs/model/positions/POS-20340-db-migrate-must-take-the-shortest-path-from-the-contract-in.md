@@ -11,3 +11,4 @@ Every contract space, on every target. If the target requires data invariants, i
 # Presented in
 
 * [Migrations](../../design/subjects/migrations.md)
+* [Running a migration](../../design/subjects/migrations/running.md)

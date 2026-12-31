@@ -13,3 +13,4 @@ Every target, for each contract space by itself: a space that fails is not signe
 * [Principles](../../../design/principles.md)
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Migrations](../../../design/subjects/migrations.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)

@@ -6,3 +6,7 @@ description: "The runner must carry out the operations that it is given, and nev
 # Scope
 
 Every run, on every target. It skips an operation whose postchecks all pass beforehand (POS-49675)
+
+# Presented in
+
+* [Running a migration](../../design/subjects/migrations/running.md)

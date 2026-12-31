@@ -11,3 +11,4 @@ x-follows-from: [POS-48552, POS-49675, POS-72669]
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)

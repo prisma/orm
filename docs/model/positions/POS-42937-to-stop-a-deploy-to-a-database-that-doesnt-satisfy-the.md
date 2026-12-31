@@ -12,3 +12,4 @@ Every team that wants a deploy to stop in this case. The runtime has no strict m
 
 * [Data contract](../../design/subjects/data-contract.md)
 * [Migrations](../../design/subjects/migrations.md)
+* [Running a migration](../../design/subjects/migrations/running.md)

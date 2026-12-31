@@ -6,3 +6,7 @@ description: "Every command that changes the schema of a database must be run in
 # Scope
 
 `db migrate`, `db init` and `db update`, in CI, in a deploy or on a developer's computer
+
+# Presented in
+
+* [Running a migration](../../design/subjects/migrations/running.md)

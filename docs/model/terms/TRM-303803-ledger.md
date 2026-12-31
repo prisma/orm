@@ -8,3 +8,4 @@ description: "The ledger is the log in a database of what has changed it and whe
 
 * [Glossary](../../design/glossary.md)
 * [Migrations](../../design/subjects/migrations.md)
+* [Running a migration](../../design/subjects/migrations/running.md)

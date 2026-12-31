@@ -11,4 +11,5 @@ Every migration on every target. `migration.ts` is evaluated only before the run
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)
 * [Structures that recur in the code](../../../design/subjects/packages-and-layering/recurring-structures.md)

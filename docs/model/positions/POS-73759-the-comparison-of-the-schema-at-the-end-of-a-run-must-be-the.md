@@ -6,3 +6,7 @@ description: "The comparison of the schema at the end of a run must be the one t
 # Scope
 
 `db migrate`, on every target. So tables, columns, constraints and indexes that the contract doesn't mention are passed over
+
+# Presented in
+
+* [Running a migration](../../design/subjects/migrations/running.md)

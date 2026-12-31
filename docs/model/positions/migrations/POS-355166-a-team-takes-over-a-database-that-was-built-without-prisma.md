@@ -11,3 +11,4 @@ Every target. The team needs a contract that the database satisfies, and this ma
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)

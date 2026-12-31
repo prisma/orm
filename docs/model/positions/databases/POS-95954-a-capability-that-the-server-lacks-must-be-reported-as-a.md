@@ -11,3 +11,4 @@ Every command that compares a database with a contract, on every SQL database
 
 * [Glossary](../../../design/glossary.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)

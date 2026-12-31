@@ -12,3 +12,4 @@ Every command that checks the capabilities, because no command can upgrade a ser
 * [Glossary](../../../design/glossary.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
 * [Errors](../../../design/subjects/errors.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)

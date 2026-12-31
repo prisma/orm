@@ -10,3 +10,4 @@ Every contract space, on every target. The contract lists no data, so it can't s
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)

@@ -10,3 +10,4 @@ Every command, on every target. The user may remove entries. A migration of Pris
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Running a migration](../../design/subjects/migrations/running.md)

@@ -13,3 +13,4 @@ Every client. The commands are another matter: `db verify`, `db sign` and `db mi
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Errors](../../../design/subjects/errors.md)
 * [Migrations](../../../design/subjects/migrations.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)

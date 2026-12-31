@@ -11,3 +11,4 @@ Every migration with this file. A deploy can leave it out, and nothing of it is 
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)

@@ -12,3 +12,4 @@ Every contract space, on every target. If there is no such path, the command ref
 
 * [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)

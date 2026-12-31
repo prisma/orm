@@ -11,3 +11,4 @@ Every contract and every database. The ledger does hold the operations that ran,
 
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Emitting the contract](../../../design/subjects/data-contract/emitting.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)

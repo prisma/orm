@@ -12,3 +12,4 @@ The change policy and the data protection policy, in every command and in the co
 
 * [Errors](../../../design/subjects/errors.md)
 * [The change policy and the data protection policy](../../../design/subjects/migrations/policies.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)

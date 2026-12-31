@@ -10,3 +10,4 @@ Every deploy in which the old version runs until the new one has replaced it, on
 # Presented in
 
 * [Data contract](../../design/subjects/data-contract.md)
+* [Running a migration](../../design/subjects/migrations/running.md)

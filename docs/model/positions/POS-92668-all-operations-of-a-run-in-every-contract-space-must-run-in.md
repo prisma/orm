@@ -10,3 +10,4 @@ PostgreSQL and SQLite, for `db migrate`, `db init` and `db update`: the migratio
 # Presented in
 
 * [Migrations](../../design/subjects/migrations.md)
+* [Running a migration](../../design/subjects/migrations/running.md)

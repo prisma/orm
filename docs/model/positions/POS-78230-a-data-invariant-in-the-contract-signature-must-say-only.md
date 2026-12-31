@@ -11,3 +11,4 @@ Every contract space, on every target. Whether the data meets it now is found ou
 # Presented in
 
 * [Migrations](../../design/subjects/migrations.md)
+* [Running a migration](../../design/subjects/migrations/running.md)

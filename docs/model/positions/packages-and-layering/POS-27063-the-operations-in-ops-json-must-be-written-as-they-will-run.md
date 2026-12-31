@@ -10,4 +10,5 @@ Every migration on every target. What depends on the contract or on the version 
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)
 * [Structures that recur in the code](../../../design/subjects/packages-and-layering/recurring-structures.md)

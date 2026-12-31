@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "Commands must find out from the contract signature where a database is, and never from the ledger, which is a log of how it got there."
-x-follows-from: [ASM-932502]
+x-follows-from: [ASM-932502, POS-963553]
 ---
 
 # Scope
@@ -12,3 +12,4 @@ Finding a path and running migrations, on every target. The ledger may explain a
 
 * [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)
+* [Running a migration](../../../design/subjects/migrations/running.md)

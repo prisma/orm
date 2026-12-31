@@ -10,3 +10,4 @@ description: "A contract binds an application and its database, and Prisma ORM e
 * [Principles](../../design/principles.md)
 * [Data contract](../../design/subjects/data-contract.md)
 * [Migrations](../../design/subjects/migrations.md)
+* [Running a migration](../../design/subjects/migrations/running.md)

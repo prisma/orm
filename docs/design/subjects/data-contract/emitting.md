@@ -140,7 +140,7 @@ git diff --exit-code
 You commit both files.[^POS-10124] `contract.json` has no passwords and no data of your application in it.[^POS-20160]
 
 [^POS-10124]: **POS-10124.** `contract.json` and `contract.d.ts` must be committed. *Scope:* Every project. *Explained in:* [Data contract](../data-contract.md#contract-emit-makes-the-contract-from-your-models)
-[^POS-20160]: **POS-20160.** Neither `contract.json` nor the contract signature nor the ledger may hold data of the application, and `contract.json` must hold no passwords. *Scope:* Every contract and every database. The ledger does hold the operations that ran, with the values that their author wrote into them. *Explained in:* [Data contract](../data-contract.md#the-contract-is-data-and-contains-no-code)
+[^POS-20160]: **POS-20160.** Neither `contract.json` nor the contract signature nor the ledger may hold data of the application, and `contract.json` must hold no passwords. *Scope:* Every contract and every database. The ledger does hold the operations that ran, with the values that their author wrote into them. *Explained in:* [Data contract](../data-contract.md#the-contract-is-data-and-contains-no-code), [Running a migration](../migrations/running.md#the-ledger-never-decides-which-migrations-run)
 
 Only committed files that CI has checked in this way can be relied on, because somebody may have forgotten to emit, or edited the files by hand ([ADR 008](../../../architecture%20docs/adrs/ADR%20008%20-%20Dev%20Auto%20Emit%20CI%20Explicit%20Emit.md)).[^POS-31151]
 

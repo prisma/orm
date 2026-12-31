@@ -6,3 +6,7 @@ description: "The values in a query for data must stand beside the SQL in `ops.j
 # Scope
 
 Every SQL target. Prisma ORM never writes them into the SQL. How the driver gets them to the database is its own affair
+
+# Presented in
+
+* [Running a migration](../../design/subjects/migrations/running.md)
