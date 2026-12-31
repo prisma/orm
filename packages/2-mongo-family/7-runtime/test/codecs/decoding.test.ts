@@ -370,7 +370,7 @@ describe('decodeMongoRow', () => {
       ).rejects.toMatchObject({
         code: 'RUNTIME.DECODE_FAILED',
         message:
-          "Failed to decode field f of the document with _id 65f0000000000000000000a1 in collection 'items' with codec 'throws@1': boom. If this document belongs to another model that shares the collection, it is not damaged.",
+          "Failed to decode field f of the document with _id 65f0000000000000000000a1 in collection 'items' with codec 'throws@1': boom. If other models share this collection, this may be a document of one of them, which is not damaged.",
         details: {
           documentId: '65f0000000000000000000a1',
           wirePreview: '{"owner":"65f0000000000000000000a1","at":"1970-01-01T00:00:00.000Z"}',
@@ -402,7 +402,7 @@ describe('decodeMongoRow', () => {
         ),
       ).rejects.toMatchObject({
         message:
-          "Failed to decode field f of the document with _id 65f0000000000000000000a2 in collection 'items' with codec 'throws@1': boom. If this document belongs to another model that shares the collection, it is not damaged.",
+          "Failed to decode field f of the document with _id 65f0000000000000000000a2 in collection 'items' with codec 'throws@1': boom. If other models share this collection, this may be a document of one of them, which is not damaged.",
         details: { path: 'f', documentId: '65f0000000000000000000a2' },
       });
     });
@@ -412,7 +412,7 @@ describe('decodeMongoRow', () => {
         decodeMongoRow({ _id: 7, f: 1 }, shape, throwingRegistry(), 'items'),
       ).rejects.toMatchObject({
         message:
-          "Failed to decode field f of the document with _id 7 in collection 'items' with codec 'throws@1': boom. If this document belongs to another model that shares the collection, it is not damaged.",
+          "Failed to decode field f of the document with _id 7 in collection 'items' with codec 'throws@1': boom. If other models share this collection, this may be a document of one of them, which is not damaged.",
         details: { documentId: '7' },
       });
     });
@@ -443,7 +443,7 @@ describe('decodeMongoRow', () => {
         decodeMongoRow({ _id: 'order-7', f: 1 }, shape, throwingRegistry(), 'items'),
       ).rejects.toMatchObject({
         message:
-          "Failed to decode field f of the document with _id \"order-7\" in collection 'items' with codec 'throws@1': boom. If this document belongs to another model that shares the collection, it is not damaged.",
+          "Failed to decode field f of the document with _id \"order-7\" in collection 'items' with codec 'throws@1': boom. If other models share this collection, this may be a document of one of them, which is not damaged.",
         details: { documentId: '"order-7"' },
       });
     });
@@ -632,7 +632,7 @@ describe('decodeMongoRow', () => {
       expect({ code: e.code, message: e.message, details: e.details }).toEqual({
         code: 'RUNTIME.DECODE_FAILED',
         message:
-          "Failed to decode field price in collection 'posts' with codec 'mongo/decimal128@1': mongo/decimal128@1 wire value must be a Decimal128. If this document belongs to another model that shares the collection, it is not damaged.",
+          "Failed to decode field price in collection 'posts' with codec 'mongo/decimal128@1': mongo/decimal128@1 wire value must be a Decimal128. If other models share this collection, this may be a document of one of them, which is not damaged.",
         details: {
           codecId: 'mongo/decimal128@1',
           received: 'number',

@@ -40,7 +40,7 @@ A read of it fails, because a row has the type `{ id: string; name: string; tags
 await db.orm.users.select('id', 'name').all();
 // RUNTIME.DECODE_FAILED: Failed to decode field name of the document with _id 65f0000000000000000000a1
 // in collection 'users' with codec 'mongo/string@1': mongo/string@1 wire value must be a string;
-// received a number. If this document belongs to another model that shares the collection, it is not damaged.
+// received a number. If other models share this collection, this may be a document of one of them, which is not damaged.
 ```
 
 ## Decision

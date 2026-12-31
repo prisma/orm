@@ -46,10 +46,10 @@ function describeDocumentId(id: unknown): string | undefined {
   return previewWireValue(id);
 }
 
-/** Where a stored document is, as a decode failure names it. */
+/** What a decode failure says about the stored document that holds the field: its collection and `_id`, and what decides which repair to suggest. */
 interface DocumentLocation {
   readonly collection: string;
-  /** The `_id` as text. */
+  /** `undefined` when the returned document has no `_id`. */
   readonly documentId: string | undefined;
   /** Whether `include` joined it into the document that was read. */
   readonly included: boolean;
@@ -84,7 +84,7 @@ function nextActionsFor({ included, deleted }: DocumentLocation): readonly NextA
   return deleted ? [CHANGE_TYPE, LEAVE_OUT_FIELD] : [REPAIR_FIELD, CHANGE_TYPE, LEAVE_OUT_FIELD];
 }
 
-/** The failure to decode the field at `path` of `document`. `problem` continues the message after the name of the collection. Don't put the stored value into it: only the message of a codec may contain it. */
+/** The failure to decode the field at `path` of the document at `location`. `problem` follows directly on the name of the collection, so it begins with a colon or a space. It must not contain the stored value, except where it quotes the message of a codec. */
 function decodeFailure(
   location: DocumentLocation,
   path: string,
@@ -97,7 +97,7 @@ function decodeFailure(
   const sentence = /[.!?]$/.test(problem) ? problem : `${problem}.`;
   const otherModel = deleted
     ? ''
-    : ' If this document belongs to another model that shares the collection, it is not damaged.';
+    : ' If other models share this collection, this may be a document of one of them, which is not damaged.';
   return Object.assign(
     runtimeError(
       'RUNTIME.DECODE_FAILED',
@@ -122,7 +122,7 @@ function codecFailure(
   const structured = isStructuredError(error) ? error : undefined;
   if (structured !== undefined && structured.code !== 'RUNTIME.DECODE_FAILED') return error;
   const message = error instanceof Error ? error.message : String(error);
-  // Only the runtime knows which document failed and whether a write took effect. When it says neither, a codec's keys of these names must not stand in for it.
+  // Only the runtime knows `documentId` and `write`. If it leaves one out, the codec's value must not appear in its place.
   const { documentId: _documentId, write: _write, ...codecDetails } = structured?.meta ?? {};
   const failure = decodeFailure(
     location,
@@ -206,7 +206,7 @@ export async function decodeMongoRow(
     const codec = registry.get(codecId);
     if (codec === undefined) {
       throw new InvariantError(
-        `Codec '${codecId}' is not registered, which should have been refused before the command was sent`,
+        `Cannot decode the result, because codec '${codecId}' is not registered. The query should have been refused before it was sent.`,
       );
     }
     return codec;

@@ -31,7 +31,7 @@ import {
   ownDocumentIdFieldOf,
 } from '@internal/mongo-contract';
 import {
-  addStoredWriteToDecodeFailure,
+  addWriteAppliedToDecodeFailure,
   assertShapeCodecsRegistered,
   isWriteResultFromDriver,
 } from '@internal/mongo-query-ast/document-reads';
@@ -864,7 +864,7 @@ export class MongoCollectionImpl<
       try {
         yield* self.#clone({ filters: [idFilter] }).#query();
       } catch (error) {
-        throw isWriteResultFromDriver(answer) ? addStoredWriteToDecodeFailure(error) : error;
+        throw isWriteResultFromDriver(answer) ? addWriteAppliedToDecodeFailure(error) : error;
       }
     }
     return new AsyncIterableResult(gen());

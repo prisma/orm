@@ -1,6 +1,6 @@
 export {
-  addStoredWriteToDecodeFailure,
+  addWriteAppliedToDecodeFailure,
   assertShapeCodecsRegistered,
   isWriteResultFromDriver,
-  markWriteResultFromDriver,
+  rememberWriteResultFromDriver,
 } from '../document-reads';

@@ -21,9 +21,9 @@ import {
 import type { MongoCodecTypesBase } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoDriver, MongoLoweredDraft } from '@internal/mongo-lowering';
 import {
-  addStoredWriteToDecodeFailure,
+  addWriteAppliedToDecodeFailure,
   assertShapeCodecsRegistered,
-  markWriteResultFromDriver,
+  rememberWriteResultFromDriver,
 } from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
@@ -429,7 +429,7 @@ class MongoRuntimeImpl
       const decoded = decodeMongoRow(row, shape, this.#codecs, collection, codecCtx, deleted);
       return written
         ? decoded.catch((error: unknown) => {
-            throw addStoredWriteToDecodeFailure(error);
+            throw addWriteAppliedToDecodeFailure(error);
           })
         : decoded;
     };
@@ -441,7 +441,7 @@ class MongoRuntimeImpl
       },
       (row) => {
         checkAborted(codecCtx, 'stream');
-        if (written) markWriteResultFromDriver(row);
+        if (written) rememberWriteResultFromDriver(row);
         return blindCast<
           Row | Promise<Row>,
           'a driver row, decoded by the result shape when the plan has one, matches the plan _row phantom'

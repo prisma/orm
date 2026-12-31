@@ -1,10 +1,10 @@
 import { runtimeError } from '@internal/framework-components/runtime';
 import { describe, expect, it } from 'vitest';
 import {
-  addStoredWriteToDecodeFailure,
+  addWriteAppliedToDecodeFailure,
   assertShapeCodecsRegistered,
   isWriteResultFromDriver,
-  markWriteResultFromDriver,
+  rememberWriteResultFromDriver,
 } from '../src/document-reads';
 import type { MongoFieldShape } from '../src/result-shape';
 
@@ -52,7 +52,7 @@ describe('assertShapeCodecsRegistered', () => {
   });
 });
 
-describe('addStoredWriteToDecodeFailure', () => {
+describe('addWriteAppliedToDecodeFailure', () => {
   it('says that the write was stored, and keeps the rest of the failure', () => {
     const cause = new Error('refused');
     const nextActions = [{ kind: 'edit-file', label: 'Do this' }];
@@ -60,7 +60,7 @@ describe('addStoredWriteToDecodeFailure', () => {
       runtimeError('RUNTIME.DECODE_FAILED', 'Cannot read it.', { path: 'name' }),
       { cause, nextActions },
     );
-    expect(addStoredWriteToDecodeFailure(failure)).toMatchObject({
+    expect(addWriteAppliedToDecodeFailure(failure)).toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
       message: 'Cannot read it. The write took effect, so do not repeat it.',
       details: { path: 'name', write: 'applied' },
@@ -73,15 +73,15 @@ describe('addStoredWriteToDecodeFailure', () => {
     ['of another code', runtimeError('RUNTIME.ABORTED', 'Aborted')],
     ['of the driver', new Error('connection lost')],
   ])('returns an error %s as it is', (_which, error) => {
-    expect(addStoredWriteToDecodeFailure(error)).toBe(error);
+    expect(addWriteAppliedToDecodeFailure(error)).toBe(error);
   });
 });
 
 describe('isWriteResultFromDriver', () => {
   it('knows the row that was recorded, and no equal one', () => {
     const row = { modifiedCount: 1 };
-    markWriteResultFromDriver(row);
-    markWriteResultFromDriver(undefined);
+    rememberWriteResultFromDriver(row);
+    rememberWriteResultFromDriver(undefined);
     expect([row, { ...row }, undefined].map(isWriteResultFromDriver)).toEqual([true, false, false]);
   });
 });

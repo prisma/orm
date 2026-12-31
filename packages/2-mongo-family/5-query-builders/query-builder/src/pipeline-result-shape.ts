@@ -22,7 +22,7 @@ function fieldShapeAtPath(shape: MongoResultShape, path: string): MongoFieldShap
   return shape.fields[path] ?? unknownShape;
 }
 
-/** Sets the shape of `key`, or forgets the shape of the field that a dotted key changes a part of. MongoDB writes a dotted key into the document that its first segment holds, or into a new one, so nothing is known about that segment any more. */
+/** Sets the shape of `key`. For a dotted key such as `a.b`, it makes the shape of `a` unknown instead, because MongoDB changes only a part of `a`, or creates it. */
 function setOrForgetField(
   fields: Record<string, MongoFieldShape>,
   key: string,

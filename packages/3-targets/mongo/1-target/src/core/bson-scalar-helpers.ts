@@ -191,15 +191,17 @@ function exactNumberOf(wire: unknown): number | undefined {
   return BigInt(number) === stored ? number : undefined;
 }
 
-/** What was stored in place of a `double`. A `long` is refused only for the digits that a `double` lacks. */
-function describeNotADouble(wire: unknown): string {
+/** Describes a stored value that `exactNumberOf` refused. A `long` gets a text of its own, because it is refused only when a `double` can't hold it exactly. */
+function describeRefusedAsDouble(wire: unknown): string {
   return typeof unwrapNumber(wire) === 'bigint'
     ? 'a BSON long that a double would round'
     : describeWire(wire);
 }
 
 export function doubleDecode(codecId: string, wire: unknown): number {
-  return exactNumberOf(wire) ?? refuseWire(codecId, 'a number', wire, describeNotADouble(wire));
+  return (
+    exactNumberOf(wire) ?? refuseWire(codecId, 'a number', wire, describeRefusedAsDouble(wire))
+  );
 }
 
 export function vectorDecode(codecId: string, wire: unknown): readonly number[] {
@@ -212,7 +214,7 @@ export function vectorDecode(codecId: string, wire: unknown): readonly number[] 
         codecId,
         'an array of numbers',
         wire,
-        `an array whose element ${index} is ${describeNotADouble(element)}`,
+        `an array whose element ${index} is ${describeRefusedAsDouble(element)}`,
       ),
   );
 }

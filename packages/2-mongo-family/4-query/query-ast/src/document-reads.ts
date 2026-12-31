@@ -34,7 +34,7 @@ export function assertShapeCodecsRegistered(
 }
 
 /** Adds to a decode failure that the write which returned the document took effect, so that the caller does not repeat it. Any other error is returned as it is. */
-export function addStoredWriteToDecodeFailure(error: unknown): unknown {
+export function addWriteAppliedToDecodeFailure(error: unknown): unknown {
   if (!isRuntimeError(error) || error.code !== 'RUNTIME.DECODE_FAILED') return error;
   const failure = runtimeError(
     error.code,
@@ -51,11 +51,11 @@ export function addStoredWriteToDecodeFailure(error: unknown): unknown {
 const writeResultsFromDriver = new WeakSet<object>();
 
 /** Remembers that the driver returned `row` as the result of a write, and not a middleware that answered in its place. The row itself gets no mark, because the application's middleware would see it. */
-export function markWriteResultFromDriver(row: unknown): void {
+export function rememberWriteResultFromDriver(row: unknown): void {
   if (typeof row === 'object' && row !== null) writeResultsFromDriver.add(row);
 }
 
-/** Whether `row` is an object that was given to `markWriteResultFromDriver`: if so, the write reached the driver. A copy of the row is not recognized. */
+/** Whether `row` is an object that was given to `rememberWriteResultFromDriver`: if so, the write reached the driver. A copy of the row is not recognized. */
 export function isWriteResultFromDriver(row: unknown): boolean {
   return typeof row === 'object' && row !== null && writeResultsFromDriver.has(row);
 }

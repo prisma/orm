@@ -21,7 +21,7 @@ import { missingListMeansEmpty } from './missing-list-means-empty';
 
 const UNKNOWN: MongoFieldShape = Object.freeze({ kind: 'unknown' as const });
 
-/** A contract, and the name of the collection in it that stores the documents a shape describes. */
+/** What a result shape is built from: the contract, and the name of the collection that stores the documents. */
 export interface MongoContractAndCollection {
   readonly contract: Pick<MongoContract, 'storage' | 'defaultControlPolicy'>;
   readonly collection: string;
