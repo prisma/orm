@@ -260,7 +260,7 @@ function withAdvice(
   return advised;
 }
 
-/** `why` with each of `facts` that there is. */
+/** Appends each defined fact to `why`, as a sentence. */
 function withFacts(why: string | undefined, ...facts: readonly (string | undefined)[]) {
   return facts.reduce<string | undefined>(
     (text, fact) => (fact === undefined ? text : withSentence(text, fact)),
@@ -293,8 +293,13 @@ function rewritten(
   return advised;
 }
 
-/** An error of reading whether indexes are finished, with what holds of the database: without the permission for some collections only, the run can meet it after it changed the database. Any other error as it is. */
-function withStateOfDatabase(error: unknown, databaseUnchanged: boolean, before: Ran): unknown {
+/** Adds to a `CONTRACT.INDEX_STATE_READ_FAILED` error whether the run has already changed the database, and whether an operation that ran has no check. That can happen although the permission is checked before the first operation, because a user can lack it for only some collections. Returns any other error unchanged. */
+function indexStateReadErrorInRun(
+  error: unknown,
+  space: string,
+  databaseUnchanged: boolean,
+  before: Ran,
+): unknown {
   if (!isStructuredError(error) || error.code !== 'CONTRACT.INDEX_STATE_READ_FAILED') return error;
   return rewritten(error, {
     ...(databaseUnchanged
@@ -304,8 +309,8 @@ function withStateOfDatabase(error: unknown, databaseUnchanged: boolean, before:
             'why',
             withFacts(
               error.why,
-              'What this run has changed stays applied, and the contract space that stopped is not signed with the new contract.',
-              nextRunText(before),
+              `The changes that this run made before the error stay in the database. The run stopped in contract space "${space}", which is not signed with the new contract.`,
+              uncheckedOpText(before),
             ),
           ),
         }),
@@ -918,15 +923,11 @@ function rerunText(runAgain: string, before: Ran): string {
     : `${runAgain}; operations that already ran are skipped.`;
 }
 
-/** What the next run does with the operations that already ran, or `undefined` when none did. It gives no advice: the command line writes that (POS-70648). */
-function nextRunText({ operations, skips }: Ran): string | undefined {
-  if (operations.length === 0) return undefined;
-  if (!skips) {
-    return 'With postchecks or idempotency checks turned off, the next run repeats each op that already ran.';
-  }
+/** Says that an operation which ran has no check, or `undefined` when each has one. It states a fact of this run and says nothing of the next one or of a command, because only the command line knows them (POS-70648). */
+function uncheckedOpText({ operations }: Ran): string | undefined {
   return operations.some(({ postcheck }) => postcheck.length === 0)
-    ? 'The next run skips an op whose check shows that it already ran, and repeats one without a check, such as a dropCollection.'
-    : 'The next run skips the ops that already ran.';
+    ? 'At least one op that ran has no check, so running it again repeats it.'
+    : undefined;
 }
 
 function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undefined {
@@ -1600,10 +1601,6 @@ function rewriteErrorFix(mongoCode: number, reason: string, before: Ran): string
   return `The rewrite would give two documents the same value under ${named}. ${rerunText('Change or remove the documents that would collide, then run the command again', before)}`;
 }
 
-/**
- * The failure when MongoDB cannot build a unique index because two documents hold the same value
- * of its keys, as documents without the field all hold `null`. The build changes nothing.
- */
 /** The fields of a duplicate key MongoDB reports, when every one of them is `null` or missing. */
 function nullKeyFields(error: object): readonly string[] {
   const keyValue: unknown = Reflect.get(error, 'keyValue');
@@ -1626,31 +1623,31 @@ function indexNameOf(command: CreateIndexCommand): string {
   return command.name ?? defaultMongoIndexName(command.keys);
 }
 
-/** The server's refusal of an index because it holds one with that name or those keys that it calls different. */
+/** Whether MongoDB refused to create an index because an existing one has the same name or the same keys, and another definition. */
 function isIndexConflictError(error: object): boolean {
   const code: unknown = Reflect.get(error, 'code');
   return code === INDEX_OPTIONS_CONFLICT || code === INDEX_KEY_SPECS_CONFLICT;
 }
 
 /** The database MongoDB names in its refusal of a command that the user lacks the permission for. */
-function refusedDatabase(error: object): string {
+function unauthorizedDatabaseText(error: object): string {
   const named = /not authorized on (\S+) to execute/.exec(
     String(Reflect.get(error, 'message')),
   )?.[1];
   return named === undefined ? 'the database' : `database ${named}`;
 }
 
-/** The failure when `op` finds its index in the list, the index is unfinished, and MongoDB refuses the command that waits for it. */
-function unfinishedIndexFailure(
+/** The failure when the index that `op` creates already exists but is unfinished, and MongoDB refuses the repeated `createIndexes` by which the run would wait for it. */
+function indexWaitRefusedFailure(
   op: MongoMigrationPlanOperation,
   command: CreateIndexCommand,
   refusal: object,
   before: Ran,
 ): MongoMigrationRunnerResult {
   const unauthorized = !isIndexConflictError(refusal);
-  const refused = unauthorized
-    ? `the database user lacks the permission createIndex on ${refusedDatabase(refusal)}, which the built-in role readWrite includes`
-    : 'MongoDB refuses that, because the index has other options than Prisma gives it, such as hidden';
+  const reason = unauthorized
+    ? `that needs the permission createIndex on ${unauthorizedDatabaseText(refusal)}, which the database user lacks. The built-in role readWrite includes it`
+    : 'the index has other options than Prisma gives it, such as hidden';
   const index = indexNameOf(command);
   return runnerFailure(
     'MIGRATION.EXECUTION_FAILED',
@@ -1659,8 +1656,8 @@ function unfinishedIndexFailure(
       ...ifDefined(
         'why',
         withFacts(
-          `MongoDB removes it if a document does not fit, for example if two hold the same value of a unique index. Prisma waits for that by sending createIndexes again, but ${refused}. It counts as there once MongoDB has finished it.`,
-          nextRunText(before),
+          `Prisma could not wait for MongoDB to finish the index, because ${reason}. MongoDB removes the index if a document violates it, for example by repeating a value of a unique index. It counts as there once MongoDB has finished it.`,
+          uncheckedOpText(before),
         ),
       ),
       meta: {
@@ -1679,11 +1676,11 @@ interface GoneIndex {
   readonly collection: string;
 }
 
-function goneIndexText({ index, collection }: GoneIndex, too = ''): string {
-  return `Index ${index} on collection ${collection} is missing${too}: MongoDB was still creating it when this run waited for it, and it is gone now`;
+function goneIndexText({ index, collection }: GoneIndex, further = false): string {
+  return `Index ${index} on collection ${collection} is missing${further ? ', too' : ''}: MongoDB was still creating it when this run waited for it, and it is gone now`;
 }
 
-/** The failure when indexes for which the run waited at its end are gone, and no other index or collection differs. */
+/** The failure when indexes for which the run waited at its end are gone, and nothing else differs except indexes that are still unfinished. */
 function goneIndexFailure(
   first: GoneIndex,
   others: readonly GoneIndex[],
@@ -1693,9 +1690,9 @@ function goneIndexFailure(
     ...ifDefined(
       'why',
       withFacts(
-        'MongoDB removes an index if a document does not fit, for example if two hold the same value of a unique index. No op of this run creates it.',
-        ...others.map((other) => `${goneIndexText(other, ', too')}.`),
-        nextRunText(ran),
+        'MongoDB removes an index if a document violates it, for example by repeating a value of a unique index. No op of this run creates it, so running the same ops again does not bring it back.',
+        ...others.map((other) => `${goneIndexText(other, true)}.`),
+        uncheckedOpText(ran),
       ),
     ),
     meta: { ...first },
@@ -1716,37 +1713,37 @@ function createsIndex(op: MongoMigrationPlanOperation): boolean {
   return op.execute.some(({ command }) => command instanceof CreateIndexCommand);
 }
 
+/**
+ * The failure when MongoDB cannot build a unique index because two documents hold the same value
+ * of its keys, as documents without the field all hold `null`. The build changes nothing.
+ */
 function indexBuildFailure(
   op: MongoMigrationPlanOperation,
   command: CreateIndexCommand,
   error: object,
-  backfill: (fields: readonly string[]) => readonly string[],
+  /** The `--backfill` statement of each stored field for which the planner would accept one, such as `User.code`. */
+  backfillStatementsOf: (fields: readonly string[]) => ReadonlyMap<string, string>,
   before: Ran,
 ): MongoMigrationRunnerResult {
   const reason = mongoErrorText(error);
   const duplicate = /dup key: (\{.*\})/.exec(reason)?.[1];
   const index = indexNameOf(command);
   const lacking = nullKeyFields(error);
-  const statements = backfill(lacking);
-  const why = [
-    lacking.length === 0
-      ? 'A document without the field counts as holding null.'
-      : `The documents that collide lack ${quotedList(lacking)} or hold null in ${lacking.length === 1 ? 'it' : 'them'}, and a document without the field counts as holding null.`,
-    rerunText(
-      'Give each document its own value of the indexed fields, or remove the duplicates, then run the command again',
-      before,
-    ),
-    ...(statements.length === 0
-      ? []
-      : [
-          `Under migration plan, ${statements.join(' ')} writes a slot to give each document its own value.`,
-        ]),
-  ].join(' ');
+  const statements = backfillStatementsOf(lacking);
+  const named = lacking.map((field) => statements.get(field) ?? JSON.stringify(field));
   return runnerFailure(
     'MIGRATION.EXECUTION_FAILED',
     `Operation ${op.id} failed: the unique index ${index} cannot be built, because two documents in collection ${command.collection} hold the same value${duplicate === undefined ? '' : ` ${duplicate}`}`,
     {
-      why,
+      ...ifDefined(
+        'why',
+        withFacts(
+          lacking.length === 0
+            ? 'A document without the field counts as holding null.'
+            : `The documents that collide lack ${joinedList(named)} or hold null in ${lacking.length === 1 ? 'it' : 'them'}, and a document without the field counts as holding null.`,
+          uncheckedOpText(before),
+        ),
+      ),
       meta: {
         operationId: op.id,
         mongoCode: MONGO_DUPLICATE_KEY,
@@ -2403,10 +2400,15 @@ export class MongoMigrationRunner {
       );
     } catch (thrown) {
       if (isInvariantError(thrown)) throw thrown;
-      const caught = withStateOfDatabase(thrown, databaseUnchanged(), {
-        operations: operationsThatMayHaveRun(progress),
-        skips: runSkips(options.executionChecks),
-      });
+      const caught = indexStateReadErrorInRun(
+        thrown,
+        spaceOfPlan(options.plan),
+        databaseUnchanged(),
+        {
+          operations: operationsThatMayHaveRun(progress),
+          skips: runSkips(options.executionChecks),
+        },
+      );
       const text = advice();
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
@@ -2520,20 +2522,22 @@ export class MongoMigrationRunner {
           continue;
         }
 
-        const repeatedValues = async (command: CreateIndexCommand, error: object) => {
+        const duplicateKeyFailure = async (command: CreateIndexCommand, error: object) => {
           const inPlace = await this.collectionInPlace(command.collection);
           return indexBuildFailure(
             operation,
             command,
             error,
             (fields) =>
-              backfillStatements(
-                options.destinationContract,
-                command.collection,
-                fields,
-                new Map(),
-                inPlace.rewrite,
-              ).map(({ statement }) => `--backfill ${statement}`),
+              new Map(
+                backfillStatements(
+                  options.destinationContract,
+                  command.collection,
+                  fields,
+                  new Map(),
+                  inPlace.rewrite,
+                ).map(({ stored, statement }) => [stored, statement]),
+              ),
             ran(operationIndex),
           );
         };
@@ -2545,7 +2549,7 @@ export class MongoMigrationRunner {
             operation,
             progress,
             ran(operationIndex),
-            repeatedValues,
+            duplicateKeyFailure,
           );
           if (unfinished !== undefined) return unfinished;
           if (!createsIndex(operation) || (await isDone())) {
@@ -2601,7 +2605,7 @@ export class MongoMigrationRunner {
             if (!(command instanceof CreateIndexCommand) || !isDuplicateKeyError(error)) {
               throw error;
             }
-            return await repeatedValues(command, error);
+            return await duplicateKeyFailure(command, error);
           }
           wrote();
         }
@@ -2724,13 +2728,17 @@ export class MongoMigrationRunner {
   }
 
   /**
-   * Waits until MongoDB has finished each index that `operation` creates and that is in the list, by sending its `createIndex` again: for a finished index that changes nothing. It sends no other step, and none for an index that is not in the list, which the operation may have dropped again. MongoDB can refuse the command, without the permission or because it calls the listed index a different one, such as a hidden one: then the schema says whether the index is finished. The index on `_id` exists from the start. See ADR 188, "An index is in the list before it is finished".
+   * Waits until MongoDB has finished the indexes that `operation` creates, by sending each `createIndex` again. MongoDB answers it only once the index is finished, and it changes nothing if the index already is. See ADR 188, "An index is in the list before it is finished".
+   *
+   * - An index that `listIndexes` does not return is skipped, because a later step of the operation may have dropped it.
+   * - `_id_` is skipped, because it always exists.
+   * - If MongoDB refuses the command, because the user lacks `createIndex` or the existing index has other options, the introspected schema tells whether the index is finished.
    */
   private async waitForIndexes(
     operation: MongoMigrationPlanOperation,
     progress: ApplyProgress,
     before: Ran,
-    repeatedValues: (
+    duplicateKeyFailure: (
       command: CreateIndexCommand,
       error: object,
     ) => Promise<MongoMigrationRunnerResult>,
@@ -2749,7 +2757,7 @@ export class MongoMigrationRunner {
           throw error;
         }
         if (isDuplicateKeyError(error)) {
-          return await repeatedValues(command, error);
+          return await duplicateKeyFailure(command, error);
         }
         if (!isIndexConflictError(error) && Reflect.get(error, 'code') !== MONGO_UNAUTHORIZED) {
           throw error;
@@ -2758,7 +2766,7 @@ export class MongoMigrationRunner {
           .collection(command.collection)
           ?.indexes.find(({ name }) => name === indexNameOf(command));
         if (index?.building) {
-          return unfinishedIndexFailure(operation, command, error, before);
+          return indexWaitRefusedFailure(operation, command, error, before);
         }
       }
     }
@@ -2768,7 +2776,7 @@ export class MongoMigrationRunner {
   /**
    * Checks the space's schema after its operations ran, against the full live database, with the `extra` findings for collections a sibling space owns dropped by the `scopeVerifyResult` the target descriptor's `execute` injects.
    *
-   * If the only differences are indexes of the contract that MongoDB is still creating, it reads the schema again until they are finished or gone. No operation of the run creates them, or it would have waited for them before. A run that stopped here would have run its operations without being recorded, so the next one would repeat those without a check.
+   * If the only differences are indexes of the contract that MongoDB is still creating, it reads the schema again until they are finished or gone. No operation of this run creates them, because the run has already waited for those. If it stopped here instead, it would leave its operations unrecorded, and the next run would repeat every one that has no postcheck.
    */
   private async verifySpaceSchema(
     options: MongoMigrationRunnerExecuteOptions,
@@ -2800,7 +2808,7 @@ export class MongoMigrationRunner {
       const warns = waitedFor.size > 0 || unfinished.length > 0;
       const facts = gone.map((index) => `${goneIndexText(index)}.`);
       return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', summary, {
-        ...ifDefined('why', warns ? withFacts(why, ...facts, nextRunText(ran)) : why),
+        ...ifDefined('why', warns ? withFacts(why, ...facts, uncheckedOpText(ran)) : why),
         meta: { schemaIssues: issues },
       });
     }

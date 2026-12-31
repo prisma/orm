@@ -20,7 +20,7 @@ changes:
 
 MongoDB lists an index while it still reads the documents to fill it, and removes it again if one doesn't fit, for example because two documents repeat a value of a unique index. 8.0.1 took every listed index as finished. So if a `prisma db migrate` was interrupted meanwhile, the next one could record the database as up to date, and the index disappeared a moment later. The new release waits for the index, so a `prisma db migrate` that is repeated after an interruption now takes as long as MongoDB needs for it, as the first run does. Check that the time limit of the job that runs it allows for that. It doesn't repair a database that has lost an index.
 
-Check every database after you have installed the new release and before you run `prisma contract emit` or plan a migration. **Tell the user first that nobody should deploy to a database, or run `prisma db migrate` or `db update` on it, before step 3 is done.** Otherwise a run can stop after its operations have run, and the next one repeats some of them.
+Check every database after you have installed the new release and before you run `prisma contract emit` or plan a migration.
 
 ### 1. Check
 
@@ -40,7 +40,7 @@ Don't follow the general advice that the command prints: it changes more than th
 
 ### 2. Let the user decide
 
-Show the user the missing index and the command that creates it. `prisma migration plan` finds nothing to do here, because the contract is unchanged. `prisma db update --dry-run --db <url>` changes nothing and prints the command under "Operation preview":
+Show the user the missing index and the command that creates it. `prisma migration plan` doesn't help here: it compares contracts, and the contract is unchanged. `prisma db update --dry-run --db <url>` changes nothing and prints the command under "Operation preview":
 
 ```js
 db.getCollection("users").createIndex({ "email": 1 }, { unique: true, name: "email_1" })
@@ -57,8 +57,6 @@ Create the index only if the user says so.
 ### 3. Check again
 
 Run the command of step 1 again. The index must no longer be reported.
-
-**`prisma db migrate` can run again only if you know that no earlier run has stopped in the migrations that are pending, or if the user has decided it.** The logs of the deploys show it, or the user knows. After such a stop, the next run repeats their operations, except those whose `postcheck` in `ops.json` shows that they are done. A `dropCollection` has none and can then delete documents.
 
 **If you can't check a database, or the user hasn't decided yet,** finish the upgrade, and write that in your report, with these steps and the last commit that has the contract of 8.0.1, which the check needs.
 

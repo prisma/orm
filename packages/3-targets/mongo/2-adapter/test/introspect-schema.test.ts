@@ -315,7 +315,7 @@ describe('introspectSchema', () => {
       collections: ReadonlyArray<{
         readonly info: CollectionInfo;
         readonly indexes: readonly IndexDoc[];
-        /** What each shard's statistics say; one that has built every index when not given. */
+        /** What each shard's statistics say. Defaults to a single shard that has finished every index. */
         readonly shards?: readonly ShardStatistics[] | Error;
       }>,
     ): Db {
@@ -393,13 +393,13 @@ describe('introspectSchema', () => {
         ]);
       });
 
-      it('names the right the user lacks when the server refuses the statistics', async () => {
+      it('names the permission the user lacks when the server refuses the statistics', async () => {
         const cause = new MongoServerError({ ok: 0, code: 13, errmsg: 'not authorized on shop' });
 
         await expect(introspected(cause)).rejects.toMatchObject({
           code: 'CONTRACT.INDEX_STATE_READ_FAILED',
           message: 'Could not read whether MongoDB has finished creating the indexes',
-          why: 'MongoDB lists an index while it still reads the documents to fill it, and removes it again if one does not fit. To see whether an index is finished, Prisma reads the statistics of its collection. The database user lacks the permission for that, collStats, on database shop.',
+          why: 'MongoDB lists an index while it still reads the documents to fill it, and removes it again if one violates it, for example by repeating a value of a unique index. To see whether an index is finished, Prisma reads the statistics of its collection. The database user lacks the permission for that, collStats, on database shop.',
           fix: 'Give the database user a role with the permission collStats on database shop, such as the built-in read or readWrite, or add it to the custom role that the user has. Once the user has this permission, run the command again.',
           nextActions: [
             {

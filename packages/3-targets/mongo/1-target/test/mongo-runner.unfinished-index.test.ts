@@ -34,7 +34,7 @@ const createEmailIndex = createIndex('users', [{ field: 'email', direction: 1 }]
 const mongoError = (code: number, codeName: string, errmsg = codeName) =>
   new MongoServerError({ ok: 0, code, codeName, errmsg });
 
-function usersIndexedBy(state: Pick<MongoSchemaIndexOptions, 'building'>): MongoSchemaIR {
+function usersWithEmailIndex(state: Pick<MongoSchemaIndexOptions, 'building'>): MongoSchemaIR {
   const email = new MongoSchemaIndex({
     name: 'email_1',
     keys: [{ field: 'email', direction: 1 }],
@@ -45,15 +45,14 @@ function usersIndexedBy(state: Pick<MongoSchemaIndexOptions, 'building'>): Mongo
   });
 }
 
-/** What an error says of the next run after an operation without a check. */
-const repeats =
-  'The next run skips an op whose check shows that it already ran, and repeats one without a check, such as a dropCollection.';
+/** The sentence an error contains when an operation that already ran has no postcheck. */
+const hasNoCheck = 'At least one op that ran has no check, so running it again repeats it.';
 
 const refusing = (name: string, error: Error) => async (command: AnyMongoDdlCommand) => {
   if (command instanceof CreateIndexCommand && command.name === name) throw error;
 };
 
-/** The contract of the harness, with collection `users` and an index on each field, by its name. */
+/** The harness contract with a collection `users`. `indexes` maps the name of each index to the field it covers. */
 function contractWithIndexes(indexes: Readonly<Record<string, string>>): MongoContract {
   const base = makeContract('dest');
   return {
@@ -150,7 +149,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
     const emailIndex = { name: 'email_1', key: { email: 1 } };
     const nameIndex = { name: 'name_1', key: { name: 1 } };
 
-    /** A harness whose list of indexes follows the commands, and the commands sent. `lists` are what it answers first. */
+    /** A harness whose `listIndexes` reflects the create and drop commands it was sent, and a record of those commands. The first calls to `listIndexes` return `lists` in order, whatever was sent. */
     function harnessWithList(...lists: readonly (readonly Record<string, unknown>[])[]) {
       const harness = makeHarness();
       const answers = [...lists];
@@ -245,19 +244,17 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       'Unauthorized',
       'not authorized on shop to execute command { createIndexes: "users" }',
     );
-    const canBeRemoved =
-      'MongoDB removes it if a document does not fit, for example if two hold the same value of a unique index.';
+    const couldNotWait = 'Prisma could not wait for MongoDB to finish the index, because';
     const noPermission =
-      'the database user lacks the permission createIndex on database shop, which the built-in role readWrite includes.';
-    const otherOptions =
-      'MongoDB refuses that, because the index has other options than Prisma gives it, such as hidden.';
+      'that needs the permission createIndex on database shop, which the database user lacks. The built-in role readWrite includes it.';
+    const otherOptions = 'the index has other options than Prisma gives it, such as hidden.';
     const ending =
-      'It counts as there once MongoDB has finished it. The failed apply changed nothing.';
+      'MongoDB removes the index if a document violates it, for example by repeating a value of a unique index. It counts as there once MongoDB has finished it. The failed apply changed nothing.';
 
     it.each([conflict, otherKeys, unauthorized])(
       'skips the operation when the index is finished ($codeName)',
       async (ddlError) => {
-        const harness = harnessWithIndex({ ddlError, liveSchema: usersIndexedBy({}) });
+        const harness = harnessWithIndex({ ddlError, liveSchema: usersWithEmailIndex({}) });
         const plan = makePlan([createEmailIndex]);
 
         const result = await harness.runner.execute({
@@ -279,12 +276,12 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
     it.each([
       {
         refused: conflict,
-        why: `${canBeRemoved} Prisma waits for that by sending createIndexes again, but ${otherOptions} ${ending}`,
+        why: `${couldNotWait} ${otherOptions} ${ending}`,
         permission: {},
       },
       {
         refused: unauthorized,
-        why: `${canBeRemoved} Prisma waits for that by sending createIndexes again, but ${noPermission} ${ending}`,
+        why: `${couldNotWait} ${noPermission} ${ending}`,
         permission: { permission: 'createIndex' },
       },
     ])(
@@ -292,7 +289,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       async ({ refused, why, permission }) => {
         const harness = harnessWithIndex({
           ddlError: refused,
-          liveSchema: usersIndexedBy({ building: true }),
+          liveSchema: usersWithEmailIndex({ building: true }),
         });
 
         const result = await execute(harness, [createEmailIndex]);
@@ -314,10 +311,10 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       },
     );
 
-    it('says what the next run does with the operations before', async () => {
+    it('says that an operation before has no check, only if one has none', async () => {
       const harness = harnessWithIndex({
         ddlError: conflict,
-        liveSchema: usersIndexedBy({ building: true }),
+        liveSchema: usersWithEmailIndex({ building: true }),
       });
       const checked = dropIndex('posts', [{ field: 'a', direction: 1 }]);
       const unchecked = {
@@ -331,10 +328,10 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       ) => (await execute(harness, [before, createEmailIndex], checks)).assertNotOk().why;
 
       expect(await whyAfter(checked)).toContain(
-        ' It counts as there once MongoDB has finished it. The next run skips the ops that already ran. ',
+        ' It counts as there once MongoDB has finished it. The failed apply changed nothing.',
       );
       expect(await whyAfter(unchecked)).toContain(
-        ` It counts as there once MongoDB has finished it. ${repeats} `,
+        ` It counts as there once MongoDB has finished it. ${hasNoCheck} `,
       );
     });
   });
@@ -419,7 +416,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       code: 'MIGRATION.EXECUTION_FAILED',
       message:
         'Operation index.users.create(email_1) failed: the unique index email_1 cannot be built, because two documents in collection users hold the same value { email: "a" }',
-      why: 'A document without the field counts as holding null. Give each document its own value of the indexed fields, or remove the duplicates, then run the command again; operations that already ran are skipped. The failed apply changed nothing.',
+      why: 'A document without the field counts as holding null. The failed apply changed nothing.',
       meta: { operationId: 'index.users.create(email_1)', databaseUnchanged: true },
     });
   });
@@ -439,7 +436,7 @@ describe('MongoMigrationRunner, an error that MongoDB did not raise while the ru
   it.each([
     { error: bug(), of: 'a TypeError' },
     { error: new InvariantError('broken'), of: 'an InvariantError' },
-    { error: bug(13), of: 'an error with the number of a missing right' },
+    { error: bug(13), of: 'an error with the number of a missing permission' },
     { error: bug(85), of: 'an error with the number of a conflict' },
     { error: bug(11000), of: 'an error with the number of a duplicate key' },
   ])('comes out as it is: $of', async ({ error }) => {
@@ -483,7 +480,7 @@ describe('MongoMigrationRunner, a database user who may not read whether indexes
   };
   const foundDone = dropIndex('users', [{ field: 'name', direction: 1 }]);
   const changed =
-    'The user lacks the permission. What this run has changed stays applied, and the contract space that stopped is not signed with the new contract.';
+    'The user lacks the permission. The changes that this run made before the error stay in the database. The run stopped in contract space "app", which is not signed with the new contract.';
 
   it('stops the run before its first operation', async () => {
     const harness = makeHarness({ assertIndexStateReadable: () => Promise.reject(refused) });
@@ -506,13 +503,13 @@ describe('MongoMigrationRunner, a database user who may not read whether indexes
     {
       when: 'an operation of this run changed the database',
       run: () => failing([{ ...createEmailIndex, postcheck: [] }]),
-      why: `${changed} ${repeats}`,
+      why: `${changed} ${hasNoCheck}`,
       databaseUnchanged: false,
     },
     {
       when: 'the run of another contract space changed it before',
       run: () => failing([foundDone], { databaseChangedBefore: true }),
-      why: `${changed} The next run skips the ops that already ran.`,
+      why: changed,
       databaseUnchanged: false,
     },
     {
@@ -540,9 +537,14 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
   });
 
   const contract = contractWithIndexes({ email_1: 'email' });
+  const dropOld = { ...dropCollection('old'), precheck: [], postcheck: [] };
 
-  /** Runs a drop, which has no check, and lets the schema be each of `schemas` in turn when it is compared. */
-  async function run(schemas: readonly MongoSchemaIR[], destinationContract = contract) {
+  /** Runs `operation`, and lets the schema be each of `schemas` in turn when it is compared. */
+  async function run(
+    schemas: readonly MongoSchemaIR[],
+    destinationContract = contract,
+    operation: AnyMongoMigrationOperation = dropOld,
+  ) {
     const harness = makeHarness();
     harness.inspectionExecutor.collections = [{ name: 'old' }];
     const left = [...schemas];
@@ -554,7 +556,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
       },
     });
     const signed = vi.spyOn(harness.deps.prismaCollectionOps, 'initSignature');
-    const plan = makePlan([{ ...dropCollection('old'), precheck: [], postcheck: [] }]);
+    const plan = makePlan([operation]);
     const running = harness.runner.execute({
       plan,
       migrationEdges: synthEdges(plan),
@@ -567,13 +569,13 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
     return { result, reads, ddl: harness.ddlCalls, signed: signed.mock.calls.length };
   }
 
-  const building = usersIndexedBy({ building: true });
+  const building = usersWithEmailIndex({ building: true });
   const without = new MongoSchemaIR([new MongoSchemaCollection({ name: 'users' })], {
     fromDatabase: true,
   });
 
   it('is waited for without a command, and then the run signs', async () => {
-    const { result, ...rest } = await run([building, building, building, usersIndexedBy({})]);
+    const { result, ...rest } = await run([building, building, building, usersWithEmailIndex({})]);
 
     result.assertOk();
     expect(rest).toEqual({ reads: 4, ddl: ['ddl:dropCollection:old'], signed: 1 });
@@ -582,7 +584,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
   const staysApplied = 'The operations that ran before the failure stay applied.';
   const goneFact = 'MongoDB was still creating it when this run waited for it, and it is gone now';
   const removesIndexes =
-    'MongoDB removes an index if a document does not fit, for example if two hold the same value of a unique index. No op of this run creates it.';
+    'MongoDB removes an index if a document violates it, for example by repeating a value of a unique index. No op of this run creates it, so running the same ops again does not bring it back.';
 
   it('stops the run as a failed wait when it is gone and nothing else differs', async () => {
     const { result, signed } = await run([building, building, without]);
@@ -592,10 +594,18 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
     expect(failure).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
       message: `Index email_1 on collection users is missing: ${goneFact}`,
-      why: `${removesIndexes} ${repeats} ${staysApplied}`,
+      why: `${removesIndexes} ${hasNoCheck} ${staysApplied}`,
       meta: { index: 'email_1', collection: 'users' },
     });
     expect(failure.meta).not.toHaveProperty('schemaIssues');
+  });
+
+  it('says nothing of a missing check when each operation has one', async () => {
+    const checked = dropIndex('users', [{ field: 'name', direction: 1 }]);
+
+    const { result } = await run([building, without], contract, checked);
+
+    expect(result.assertNotOk().why).toBe(`${removesIndexes} The failed apply changed nothing.`);
   });
 
   const usersWith = (indexes: readonly { readonly field: string; readonly building?: true }[]) =>
@@ -643,7 +653,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
     expect(result.assertNotOk()).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
       message: `Index email_1 on collection users is missing: ${goneFact}`,
-      why: `${removesIndexes} Index name_1 on collection users is missing, too: ${goneFact}. ${repeats} ${staysApplied}`,
+      why: `${removesIndexes} Index name_1 on collection users is missing, too: ${goneFact}. ${hasNoCheck} ${staysApplied}`,
       meta: { index: 'email_1', collection: 'users' },
     });
   });
@@ -654,7 +664,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
     const failure = result.assertNotOk();
     expect(failure.code).toBe('MIGRATION.SCHEMA_VERIFY_FAILED');
     expect(failure.why).toContain(
-      `Index email_1 on collection users is missing: ${goneFact}. ${repeats}`,
+      `Index email_1 on collection users is missing: ${goneFact}. ${hasNoCheck}`,
     );
     expect(failure.meta.schemaIssues).toHaveLength(2);
   });
@@ -710,7 +720,7 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
 
     const { result, reads } = await run([other]);
 
-    expect(result.assertNotOk().why).toContain(repeats);
+    expect(result.assertNotOk().why).toContain(hasNoCheck);
     expect(reads).toBe(1);
   });
 });

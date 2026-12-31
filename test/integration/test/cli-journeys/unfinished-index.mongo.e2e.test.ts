@@ -1,21 +1,29 @@
 /**
- * Journey (MongoDB): while MongoDB is still creating an index of the contract, `db verify` fails and `db sign` refuses, and both advise only to wait. Once the index is finished, `db sign` signs. If the index is gone after `db migrate` has waited for it at its end, no advice speaks of the contract or the migration, and the run signs once the user has created the index.
+ * Journey (MongoDB): while MongoDB is still creating an index of the contract, `db verify` fails and `db sign` refuses, and both advise only to wait. Once the index is finished, `db sign` signs. At the end of its run, `db migrate` waits for such an index. If the index is then gone, the run fails, and its advice speaks neither of the contract nor of the migration. Once the user has created the index, the next `db migrate` signs.
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { timeouts } from '@repo/test-utils';
 import type { Db } from 'mongodb';
+import stripAnsi from 'strip-ansi';
 import { describe, expect, it, vi } from 'vitest';
 import {
   engineError,
   latestMigrationDirName,
+  runDbSchema,
   runDbSign,
+  runDbUpdate,
   runDbVerify,
   runMigrate,
   runMigrationPlan,
 } from '../utils/journey-test-helpers';
-import { begin, useMongoJourneys, useSchema } from '../utils/mongo-stored-name-journeys';
+import {
+  begin,
+  useFixture,
+  useMongoJourneys,
+  useSchema,
+} from '../utils/mongo-stored-name-journeys';
 
 const postPsl = (index: string) => `// use prisma-8
 
@@ -27,7 +35,6 @@ model Post {
 }
 `;
 
-/** What the command advises for the schema of a contract space that does not match. */
 const adviceOf = (run: { readonly stdout: string }) => {
   const envelope: {
     readonly diagnostics: readonly { readonly code: string; readonly nextActions: unknown }[];
@@ -42,13 +49,13 @@ const wait = (verb: string) => ({
   label: `Wait until the database has finished what is still in progress, then ${verb} again`,
 });
 
-const holdIndexes = (db: Db, mode: 'alwaysOn' | 'off') =>
+const holdBuilds = (db: Db, mode: 'alwaysOn' | 'off') =>
   db.admin().command({ configureFailPoint: 'hangAfterStartingIndexBuild', mode });
 
 /** Calls `check` while MongoDB is still creating the index `slug_1`, and returns once the index is finished. */
 async function whileIndexIsUnfinished(db: Db, check: () => Promise<void>): Promise<void> {
   const posts = db.collection('posts');
-  await holdIndexes(db, 'alwaysOn');
+  await holdBuilds(db, 'alwaysOn');
   const created = posts.createIndex({ slug: 1 }, { name: 'slug_1', unique: true });
   try {
     await vi.waitFor(
@@ -60,9 +67,52 @@ async function whileIndexIsUnfinished(db: Db, check: () => Promise<void>): Promi
     );
     await check();
   } finally {
-    await holdIndexes(db, 'off');
+    await holdBuilds(db, 'off');
   }
   await created;
+}
+
+/** Runs `run` while MongoDB is still creating the index `slug_1` over repeated values, and lets MongoDB go on once the run waits for it at its end. */
+async function whileIndexFails<T>(
+  db: Db,
+  run: () => Promise<T>,
+  atTheEnd: () => Promise<void>,
+): Promise<T> {
+  const indexLists = async (): Promise<number> =>
+    Number((await db.admin().serverStatus())['metrics'].commands.listIndexes.total);
+  await holdBuilds(db, 'alwaysOn');
+  const created = db
+    .collection('posts')
+    .createIndex({ slug: 1 }, { name: 'slug_1', unique: true })
+    .then(
+      () => 'finished',
+      () => 'removed',
+    );
+  await vi.waitFor(
+    async () => {
+      const { inprog } = await db
+        .admin()
+        .command({ currentOp: 1, 'command.createIndexes': 'posts' });
+      expect(inprog).not.toEqual([]);
+    },
+    { timeout: timeouts.databaseOperation },
+  );
+  const running = run();
+  try {
+    await vi.waitFor(atTheEnd, { timeout: timeouts.databaseOperation });
+    const listsAtTheEnd = await indexLists();
+    await vi.waitFor(
+      async () => {
+        // Each comparison of the schema lists the indexes of every collection, so by then the run is waiting.
+        expect((await indexLists()) - listsAtTheEnd).toBeGreaterThanOrEqual(4);
+      },
+      { timeout: timeouts.databaseOperation, interval: 100 },
+    );
+  } finally {
+    await holdBuilds(db, 'off');
+  }
+  expect(await created).toBe('removed');
+  return await running;
 }
 
 describe('Journey (MongoDB): an unfinished index', {
@@ -97,6 +147,12 @@ describe('Journey (MongoDB): an unfinished index', {
       expect(verifyJson.exitCode).not.toBe(0);
       expect(adviceOf(signJson)).toEqual([[wait('sign')]]);
       expect(adviceOf(verifyJson)).toEqual([[wait('verify')]]);
+
+      const shown = await runDbSchema(journey.ctx);
+      expect(shown.exitCode, shown.stderr).toBe(0);
+      expect(stripAnsi(`${shown.stdout}${shown.stderr}`)).toContain(
+        'unique index (slug) (not finished)',
+      );
     });
 
     const signed = await runDbSign(journey.ctx);
@@ -161,38 +217,16 @@ describe('Journey (MongoDB): an unfinished index', {
     );
     const planned = await runMigrationPlan(journey.ctx, ['--name', 'notes']);
     expect(planned.exitCode, planned.stderr).toBe(0);
-    const admin = journey.db.admin();
-    const indexLists = async (): Promise<number> =>
-      Number((await admin.serverStatus())['metrics'].commands.listIndexes.total);
     const signatures = () => journey.db.collection('prisma_signatures').find().toArray();
     const before = await signatures();
 
-    await holdIndexes(journey.db, 'alwaysOn');
-    const created = posts.createIndex({ slug: 1 }, { name: 'slug_1', unique: true }).then(
-      () => 'finished',
-      () => 'removed',
+    const stopped = await whileIndexFails(
+      journey.db,
+      () => runMigrate(journey.ctx, ['--json']),
+      async () => {
+        expect(await journey.db.listCollections({ name: 'notes' }).toArray()).toHaveLength(1);
+      },
     );
-    const running = runMigrate(journey.ctx, ['--json']);
-    try {
-      await vi.waitFor(
-        async () => {
-          expect(await journey.db.listCollections({ name: 'notes' }).toArray()).toHaveLength(1);
-        },
-        { timeout: timeouts.databaseOperation },
-      );
-      // Each comparison of the schema lists the indexes of both collections, so after two of them the run is waiting.
-      const listsAtTheEnd = await indexLists();
-      await vi.waitFor(
-        async () => {
-          expect((await indexLists()) - listsAtTheEnd).toBeGreaterThanOrEqual(4);
-        },
-        { timeout: timeouts.databaseOperation, interval: 100 },
-      );
-    } finally {
-      await holdIndexes(journey.db, 'off');
-    }
-    expect(await created).toBe('removed');
-    const stopped = await running;
 
     const error = engineError(stopped);
     expect(error).toMatchObject({
@@ -212,5 +246,35 @@ describe('Journey (MongoDB): an unfinished index', {
 
     expect(signed.exitCode, signed.stderr).toBe(0);
     expect(await signatures()).not.toEqual(before);
+  });
+
+  it('stops db update in the same way in a collection for which it plans nothing, and the run signs once the index is there', async () => {
+    const journey = project('index_gone_tolerated');
+    const posts = journey.db.collection('posts');
+    await posts.insertMany([{ slug: 'a' }, { slug: 'a' }]);
+    await useFixture(journey, 'contract-tolerated-posts-indexed.ts', 'with the index');
+    const update = (...args: readonly string[]) =>
+      runDbUpdate(journey.ctx, ['--no-interactive', ...args]);
+
+    const stopped = await whileIndexFails(
+      journey.db,
+      () => update('--json'),
+      async () => {
+        expect(
+          await journey.db.listCollections({ name: 'prisma_signatures' }).toArray(),
+        ).toHaveLength(1);
+      },
+    );
+
+    expect(engineError(stopped)).toMatchObject({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      meta: { index: 'slug_1', collection: 'posts' },
+    });
+
+    await posts.deleteOne({ slug: 'a' });
+    await posts.createIndex({ slug: 1 }, { name: 'slug_1', unique: true });
+    const signed = await update();
+
+    expect(signed.exitCode, signed.stderr).toBe(0);
   });
 });

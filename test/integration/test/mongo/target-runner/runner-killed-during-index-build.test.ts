@@ -82,7 +82,7 @@ describe('a run killed while MongoDB builds an index', {
     });
   }
 
-  const hangIndexBuilds = (mode: 'alwaysOn' | 'off') =>
+  const holdBuilds = (mode: 'alwaysOn' | 'off') =>
     client.db('admin').command({ configureFailPoint: 'hangAfterStartingIndexBuild', mode });
 
   /** Whether the server lists the index as one it still builds; undefined while it lists none. */
@@ -108,7 +108,7 @@ describe('a run killed while MongoDB builds an index', {
   beforeAll(async () => {
     const killed = new MongoClient(replSet.getUri());
     await killed.connect();
-    await hangIndexBuilds('alwaysOn');
+    await holdBuilds('alwaysOn');
     const first = run(killed).catch(() => undefined);
     try {
       await waitUntil(true);
@@ -134,11 +134,11 @@ describe('a run killed while MongoDB builds an index', {
         },
       })).catch(() => undefined);
       await Promise.race([signedOrWaiting, second]);
-      await hangIndexBuilds('off');
+      await holdBuilds('off');
       await waitUntil(false);
       await second;
     } finally {
-      await hangIndexBuilds('off');
+      await holdBuilds('off');
     }
   }, timeouts.spinUpMongoMemoryServer);
 

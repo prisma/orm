@@ -58,7 +58,7 @@ interface IndexStatistics {
 
 const UNAUTHORIZED = 13;
 
-const RUN_AGAIN = 'Once the user has this permission, run the command again';
+const RUN_AGAIN_WITH_PERMISSION = 'Once the user has this permission, run the command again';
 
 async function readIndexStatistics(
   db: Db,
@@ -83,16 +83,16 @@ async function readIndexStatistics(
       .toArray();
   } catch (error) {
     if (!(error instanceof MongoServerError) || error.code !== UNAUTHORIZED) throw error;
-    const giveRight = `Give the database user a role with the permission collStats on database ${db.databaseName}, such as the built-in read or readWrite, or add it to the custom role that the user has`;
+    const givePermission = `Give the database user a role with the permission collStats on database ${db.databaseName}, such as the built-in read or readWrite, or add it to the custom role that the user has`;
     throw mongoAdapterError(
       'CONTRACT.INDEX_STATE_READ_FAILED',
       'Could not read whether MongoDB has finished creating the indexes',
       {
-        why: `MongoDB lists an index while it still reads the documents to fill it, and removes it again if one does not fit. To see whether an index is finished, Prisma reads the statistics of its collection. The database user lacks the permission for that, collStats, on database ${db.databaseName}.`,
-        fix: `${giveRight}. ${RUN_AGAIN}.`,
+        why: `MongoDB lists an index while it still reads the documents to fill it, and removes it again if one violates it, for example by repeating a value of a unique index. To see whether an index is finished, Prisma reads the statistics of its collection. The database user lacks the permission for that, collStats, on database ${db.databaseName}.`,
+        fix: `${givePermission}. ${RUN_AGAIN_WITH_PERMISSION}.`,
         nextActions: [
-          { kind: 'user-choice', label: giveRight },
-          { kind: 'user-choice', label: RUN_AGAIN },
+          { kind: 'user-choice', label: givePermission },
+          { kind: 'user-choice', label: RUN_AGAIN_WITH_PERMISSION },
         ],
         meta: { database: db.databaseName, collection, permission: 'collStats' },
         cause: error,
@@ -109,7 +109,7 @@ export async function assertIndexStateReadable(db: Db): Promise<void> {
 type IndexState = Pick<MongoSchemaIndexOptions, 'building'>;
 
 /**
- * The indexes of a collection, each with what `listIndexes` does not say: whether it is finished, which it is once no shard is still creating it. See ADR 188, "An index is in the list before it is finished". Only shards that hold part of the collection answer the statistics. The list is read first, so an index that MongoDB finishes in between counts as finished. One that it removes in between is on no shard, so it is left out.
+ * The indexes of a collection, each with whether it is finished, which `listIndexes` does not say. An index is finished once no shard is still creating it. See ADR 188, "An index is in the list before it is finished". The list is read before the statistics: an index that finishes between the two reads counts as finished, and one that MongoDB removes between them is left out, because no shard reports it.
  */
 async function readIndexes(
   db: Db,

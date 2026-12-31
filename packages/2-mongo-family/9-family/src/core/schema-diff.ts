@@ -138,8 +138,8 @@ export function diffMongoSchemas(
   return { failures, warnings };
 }
 
-const UNFINISHED: NodeMismatchExplanation = {
-  text: 'MongoDB is still creating this index, and removes it again if a document does not fit. It counts as there once MongoDB has finished it.',
+const UNFINISHED_INDEX_EXPLANATION: NodeMismatchExplanation = {
+  text: 'MongoDB is still creating this index, and removes it again if a document violates it, for example by repeating a value of a unique index. It counts as there once MongoDB has finished it.',
   cause: 'in-progress',
 };
 
@@ -160,7 +160,8 @@ function diffIndexes(
 
   for (const [key, idx] of expectedLookup) {
     const liveIdx = liveLookup.get(key);
-    const unfinished = liveIdx?.name === idx.name && liveIdx.building ? UNFINISHED : undefined;
+    const unfinished =
+      liveIdx?.name === idx.name && liveIdx.building ? UNFINISHED_INDEX_EXPLANATION : undefined;
     if (liveIdx?.name !== idx.name || unfinished !== undefined) {
       emitMongoIssueUnderControlPolicy(
         collectionControlPolicy,

@@ -331,7 +331,7 @@ describe.each([
         signed: await signed(),
       }).toEqual({
         refused: expect.stringContaining(
-          'such as hidden. It counts as there once MongoDB has finished it.',
+          'because the index has other options than Prisma gives it, such as hidden.',
         ),
         signedBefore: false,
         next: 0,
@@ -404,7 +404,7 @@ describe.each([
           {
             path: ['posts', 'index:slug_unique'],
             explanation: {
-              text: 'MongoDB is still creating this index, and removes it again if a document does not fit. It counts as there once MongoDB has finished it.',
+              text: 'MongoDB is still creating this index, and removes it again if a document violates it, for example by repeating a value of a unique index. It counts as there once MongoDB has finished it.',
               cause: 'in-progress',
             },
           },

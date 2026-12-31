@@ -55,7 +55,7 @@ The Postgres, SQLite and MongoDB runners all do the same thing for each operatio
 3. **Execute.** Run the operation's statements or commands. On a database error, halt.
 4. **Postchecks again.** If one fails, halt with `MIGRATION.POSTCHECK_FAILED`.
 
-After the last operation, the runner introspects the database and compares it with the end contract, the same comparison `db verify` runs. A difference halts with `MIGRATION.SCHEMA_VERIFY_FAILED`, and the contract signature does not move. Postgres and SQLite do this for the app space on every run. MongoDB does it on every run except one where no operation ran and the signature is already at the destination. If the only differences there are indexes that MongoDB is still creating, the runner waits and compares again ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-is-in-the-list-before-it-is-finished)). An index that is gone after this wait is a failure of the wait, not a difference: neither the contract nor the migration is wrong.
+After the last operation, the runner introspects the database and compares it with the end contract, the same comparison `db verify` runs. A difference halts with `MIGRATION.SCHEMA_VERIFY_FAILED`, and the contract signature does not move. Postgres and SQLite do this for the app space on every run. MongoDB does it on every run except one where no operation ran and the signature is already at the destination. If the only differences there are indexes that MongoDB is still creating, the runner waits and compares again ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-is-in-the-list-before-it-is-finished)). If one is gone after this wait, and nothing else differs except indexes that are still unfinished, the wait has failed: neither the contract nor the migration is wrong.
 
 Postgres and SQLite run the whole migration in one transaction, so a halt rolls back every operation (see [ADR 037](ADR%20037%20-%20Transactional%20DDL%20Fallback.md)). MongoDB has no transaction for DDL. A failed run leaves earlier operations applied, and the next run relies on step 1 to pass over them.
 
@@ -72,7 +72,7 @@ Separately, the SQL runners skip every operation of a migration when the signatu
 | Prechecks hold, execution fails | Halt with the database error |
 | Prechecks hold, execution succeeds, a postcheck fails | Halt: `MIGRATION.POSTCHECK_FAILED` |
 | All operations done, database differs from the end contract | Halt: `MIGRATION.SCHEMA_VERIFY_FAILED` |
-| All operations done, and on MongoDB the only difference is an index that was unfinished when the runner began to wait for it, and is gone now | Halt: `MIGRATION.EXECUTION_FAILED` |
+| All operations done, and on MongoDB an index for which the runner waited is gone, and nothing else differs except indexes that are still unfinished | Halt: `MIGRATION.EXECUTION_FAILED` |
 
 ## What a postcheck compares
 
