@@ -100,6 +100,12 @@ describe('supabase() cursor option', () => {
     expect(recorded).toMatchObject({ cursorReadSizes: [500], bufferedAppReads: 0 });
   });
 
+  it("takes 'auto' as batchSize, which starts with 100 rows", async () => {
+    await readProfilesAsAnon({ url, cursor: { batchSize: 'auto' } });
+
+    expect(recorded.cursorReadSizes).toEqual([100]);
+  });
+
   it('reads through a cursor in batches of 100 when cursor is {}', async () => {
     await readProfilesAsAnon({ url, cursor: {} });
 

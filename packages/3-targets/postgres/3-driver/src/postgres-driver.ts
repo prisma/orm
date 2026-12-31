@@ -28,6 +28,8 @@ import type {
   QueryResultRow,
 } from 'pg';
 import Cursor from 'pg-cursor';
+import { BatchReadError, rowsThenError } from './batch-read-error';
+import { createBatchSizer } from './batch-sizes';
 import { callbackToPromise } from './callback-to-promise';
 import {
   CHECK_WHAT_THE_STATEMENT_STORED,
@@ -94,7 +96,8 @@ export type PostgresBinding =
     };
 
 export interface PostgresCursorOptions {
-  readonly batchSize?: number;
+  /** `'auto'` starts with 100 rows and asks for more as the caller reads on. */
+  readonly batchSize?: number | 'auto';
   readonly disabled?: boolean;
 }
 
@@ -123,7 +126,7 @@ const DEFAULT_PREPARED_STATEMENTS = true;
 
 type CursorOptions =
   | { readonly cursorDisabled: true }
-  | { readonly cursorBatchSize: number; readonly cursorDisabled: false };
+  | { readonly cursorBatchSize: number | 'auto'; readonly cursorDisabled: false };
 
 interface HandleAllocator {
   mint(): string;
@@ -541,10 +544,13 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
 
   private async *runThroughCursor<Row>(
     request: SqlExecuteRequest,
-    cursorBatchSize: number,
+    cursorBatchSize: number | 'auto',
     name?: string,
   ): AsyncIterable<Row> {
     const client = this.heldClient() ?? (await this.acquireClient());
+    let failure:
+      | { readonly arrivedRows: BatchReadError['arrivedRows']; readonly error: unknown }
+      | undefined;
     try {
       // A cursor occupies the connection for the stream's whole lifetime,
       // so the lock spans it (BEGIN…COMMIT included); released in `finally`
@@ -605,9 +611,18 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         await close();
       }
     } catch (error) {
-      throw normalizeStatementError(client, error);
+      if (!(error instanceof BatchReadError)) throw normalizeStatementError(client, error);
+      failure = {
+        arrivedRows: error.arrivedRows,
+        error: normalizeStatementError(client, error.cause),
+      };
     } finally {
       await this.releaseClient(client);
+    }
+    // The client is free by now, so that the end of a transaction does not wait for a caller that is still reading these rows.
+    if (failure === undefined) return;
+    for await (const row of rowsThenError(failure.arrivedRows, failure.error)) {
+      yield blindCast<Row, 'postgres cursor rows are dynamically shaped'>(row);
     }
   }
 
@@ -649,7 +664,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
   private async *streamWithPortalProtection(
     client: ClientBase,
     request: SqlExecuteRequest,
-    cursorBatchSize: number,
+    cursorBatchSize: number | 'auto',
     name: string | undefined,
     openInTransaction: ((cursor: Cursor<unknown>) => HalfReadQuery) | undefined,
   ): AsyncIterable<Record<string, unknown>> {
@@ -705,7 +720,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     client: ClientBase,
     sql: string,
     params: readonly unknown[] | undefined,
-    cursorBatchSize: number,
+    cursorBatchSize: number | 'auto',
     name: string | undefined,
     openInTransaction?: (cursor: Cursor<unknown>) => HalfReadQuery,
   ): AsyncIterable<Record<string, unknown>> {
@@ -722,6 +737,11 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     let failure: { readonly error: unknown } | undefined;
     query.on('error', (error: unknown) => {
       failure ??= { error };
+    });
+    // When a batch fails, pg-cursor gives only the error, so its rows are collected here as they arrive. Rows that arrive after `query_timeout` has passed are left out, because otherwise the rows that a caller gets would depend on timing.
+    let arrived: Record<string, unknown>[] = [];
+    query.on('row', (row: Record<string, unknown>) => {
+      if (failure === undefined) arrived.push(row);
     });
     // Awaited, because what wraps `query()` may answer with a promise of the cursor.
     const cursor: unknown = await client.query(Object.assign(query, config));
@@ -746,11 +766,17 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       if (failure !== undefined) throw failure.error;
       return rows;
     };
+    const batchSizer = createBatchSizer(cursorBatchSize);
+    let size = batchSizer.first;
     try {
       while (true) {
+        arrived = [];
         const rows = await (inTransaction === undefined
-          ? read(cursorBatchSize)
-          : inTransaction.read(cursorBatchSize, read));
+          ? read(size)
+          : inTransaction.read(size, read)
+        ).catch((error: unknown) => {
+          throw new BatchReadError(arrived, error);
+        });
         if (rows.length === 0) {
           break;
         }
@@ -758,6 +784,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         for (const row of rows) {
           yield row;
         }
+        size = batchSizer.next(rows);
       }
     } finally {
       if (inTransaction?.closedByEnd) await inTransaction.closed();

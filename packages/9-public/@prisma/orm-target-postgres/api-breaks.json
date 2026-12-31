@@ -1,1 +1,20 @@
-[]
+[
+  {
+    "path": "./driver",
+    "export": "PostgresDriverCreateOptions",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "79a526ccefee32a0",
+    "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
+  },
+  {
+    "path": "./driver/runtime",
+    "export": "PostgresDriverCreateOptions",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "79a526ccefee32a0",
+    "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
+  }
+]

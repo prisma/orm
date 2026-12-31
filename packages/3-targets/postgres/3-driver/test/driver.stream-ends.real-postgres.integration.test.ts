@@ -91,8 +91,9 @@ const inSmallBatches = Object.fromEntries(
 describe.runIf(hasServer).each([
   ['many rows at a time', {}, statements],
   ['two rows at a time', { batchSize: 2 }, inSmallBatches],
+  ['in growing batches', { batchSize: 'auto' }, statements],
 ] as const)('a result read through a cursor keeps its promises, %s', (_, cursor, cases) => {
-  const schema = `stream_ends_${process.pid}_${'batchSize' in cursor ? 'two' : 'many'}`;
+  const schema = `stream_ends_${process.pid}_${'batchSize' in cursor ? cursor.batchSize : 'many'}`;
   let admin: pg.Client;
   let driver: ReturnType<typeof createBoundDriverFromBinding>;
 

@@ -236,7 +236,12 @@ function faults(
     );
   } else {
     const aborted = statement.failureAbortsTransaction === true && readerWasTold;
-    expect(end === 'ended' || aborted, 'a read that failed late fails its end');
+    // A driver that reads in batches may know of the failure when the reader stops at an earlier row.
+    const stoppedAfterFailure = stops && end === failsLateWith;
+    expect(
+      end === 'ended' || aborted || stoppedAfterFailure,
+      'a read that failed late fails its end',
+    );
   }
   if (writes && next === 'ended' && !neverSent) {
     const undone = failsLateWith !== undefined || ender.startsWith('rollback');

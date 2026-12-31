@@ -129,6 +129,13 @@ describe('postgres() cursor option', () => {
     expect(cursorQueryCount()).toBeGreaterThan(0);
     expect(recorded.cursorReadSizes).toEqual([50]);
   });
+
+  it("starts with 100 rows when cursor.batchSize is 'auto'", async () => {
+    await readUsersThroughPostgres({ batchSize: 'auto' });
+
+    expect(cursorQueryCount()).toBeGreaterThan(0);
+    expect(recorded.cursorReadSizes).toEqual([100]);
+  });
 });
 
 describe('the cursor option is checked when the factory is called', () => {
@@ -159,6 +166,17 @@ describe('the cursor option is checked when the factory is called', () => {
     );
     expect(() => postgres({ contract: fixtureContract, url, cursor: { batchSize: 1.5 } })).toThrow(
       invalidCursor({ batchSize: 1.5 }, 'postgres'),
+    );
+  });
+
+  it('rejects any other text as batchSize, and names the one it takes', () => {
+    const cursor = { batchSize: 'large' } as unknown as PostgresCursorOptions;
+
+    expect(() => postgres({ contract: fixtureContract, url, cursor })).toThrow(
+      expect.objectContaining({
+        code: 'RUNTIME.ARGUMENT_INVALID',
+        fix: expect.stringContaining("batchSize: 'auto'"),
+      }),
     );
   });
 
@@ -206,5 +224,12 @@ describe('postgresServerless() cursor option', () => {
 
     expect(cursorQueryCount()).toBeGreaterThan(0);
     expect(recorded.cursorReadSizes).toEqual([50]);
+  });
+
+  it("starts with 100 rows when cursor.batchSize is 'auto'", async () => {
+    await readUsersThroughServerless({ batchSize: 'auto' });
+
+    expect(cursorQueryCount()).toBeGreaterThan(0);
+    expect(recorded.cursorReadSizes).toEqual([100]);
   });
 });

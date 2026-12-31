@@ -913,6 +913,18 @@
       "plane": "runtime"
     },
     {
+      "glob": "packages/3-targets/postgres/3-driver/src/batch-read-error.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/3-driver/src/batch-sizes.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/postgres/3-driver/src/half-read-queries.ts",
       "domain": "targets",
       "layer": "drivers",

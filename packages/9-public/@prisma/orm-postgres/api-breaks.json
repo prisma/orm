@@ -1,1 +1,74 @@
-[]
+[
+  {
+    "path": "./runtime",
+    "export": "PostgresCursorOptions",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "9ddd6c58c0b3209a",
+    "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
+  },
+  {
+    "path": "./runtime",
+    "export": "PostgresOptions",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "f645c0817eaa6c06",
+    "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
+  },
+  {
+    "path": "./runtime",
+    "export": "PostgresOptionsBase",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "598710618064ac70",
+    "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
+  },
+  {
+    "path": "./runtime",
+    "export": "ea_toDriverCursorOptions",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "0f4cb25fca49db83",
+    "reason": "cursor.batchSize also takes 'auto'. The function takes and returns the option as the user wrote it, and an earlier release of an extension that calls it only passes the result on to our driver."
+  },
+  {
+    "path": "./runtime",
+    "export": "ea_validateCursorOptions",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "919b7e697fbfec30",
+    "reason": "cursor.batchSize also takes 'auto'. The function takes and returns the option as the user wrote it, and an earlier release of an extension that calls it only passes the result on to our driver."
+  },
+  {
+    "path": "./serverless",
+    "export": "PostgresCursorOptions",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "9ddd6c58c0b3209a",
+    "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
+  },
+  {
+    "path": "./serverless",
+    "export": "PostgresServerlessOptions",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "6bab5abc97add6f1",
+    "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
+  },
+  {
+    "path": "./serverless",
+    "export": "PostgresServerlessOptionsBase",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "242a9e006218931e",
+    "reason": "cursor.batchSize also takes 'auto'. Users only pass this option in, so another value breaks none of them (ADR 341)."
+  }
+]

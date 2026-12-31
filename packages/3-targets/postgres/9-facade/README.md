@@ -303,7 +303,25 @@ Behind a server-side connection pooler, such as the pooled address of Prisma Pos
 
 The [driver's README](../3-driver/README.md#liveness-check-of-a-pooled-connection) gives the details, and [lists the statements](../3-driver/README.md#statements-the-driver-sends-that-the-user-did-not-write) the driver sends that you did not write.
 
-Reads are buffered by default. Pass `cursor` (typed `PostgresCursorOptions`, `{ batchSize?: number | undefined }`) to read through a server-side cursor (`pg-cursor`): `{ batchSize: 50 }` streams in batches of 50; `{}` or `{ batchSize: undefined }` in batches of 100; a `batchSize` that is not a positive integer fails the factory call. There is no flag that turns cursors off; leaving the option out does that. A `cursor` value with any other key, or a `batchSize` that is not a positive integer, fails the factory call with `RUNTIME.ARGUMENT_INVALID`. `postgresServerless()` accepts the same option.
+Reads are buffered by default. Pass `cursor` (typed `PostgresCursorOptions`, `{ batchSize?: number | 'auto' | undefined }`) to read through a server-side cursor (`pg-cursor`): `{ batchSize: 'auto' }` in batches that grow, `{ batchSize: 50 }` in batches of 50, and `{}` or `{ batchSize: undefined }` in batches of 100. There is no flag that turns cursors off; leaving the option out does that. A `cursor` value with any other key, or a `batchSize` that is neither a positive integer nor `'auto'`, fails the factory call with `RUNTIME.ARGUMENT_INVALID`. `postgresServerless()` accepts the same option.
+
+`batchSize: 'auto'` suits most loops over many rows, because a loop waits for the database once for each batch:
+
+```ts
+const db = postgres({ contract, url, cursor: { batchSize: 'auto' } });
+
+for await (const post of db.orm.public.Post.all()) {
+  await exportToSearchIndex(post);
+}
+```
+
+The first batch has 100 rows. Each later one has as many as the loop has received so far, but at most 5,000, and fewer when the rows of the batch before were so wide that it would be larger than about 4 MB. Set a number instead in these cases:
+
+- **5,000 of your widest rows don't fit in memory.** The driver knows how wide rows are only once they have arrived. So when wide rows follow narrow ones, one batch can be far larger than 4 MB: 5,000 rows of 100 KB are 500 MB.
+- **You stop early, and each row costs the database much,** or is locked, as with `SELECT … FOR UPDATE`. When the loop stops, the database may have read and locked more rows than the loop received: up to 100 rows or twice as many as the loop received, whichever is more.
+- **You need rows at a steady pace** from a query that is slow for each row. A batch is handed over only when it is complete.
+
+When the database fails on a row, the loop gets every row that arrived before it, and then the error, with any `batchSize`. A loop that stops at one of these rows gets the error when it stops, because the database has undone everything that the statement did, for example in a function that it called for each row.
 
 Read the rows of a query inside its transaction. When `db.transaction()` ends first, reading on fails with `RUNTIME.TRANSACTION_CLOSED`. A transaction from `connection.transaction()` lets you read the rows that had arrived before it ended. Without `cursor` those are all rows of a query that has been answered; with `cursor`, reading on fails with the same error when rows were still at the server. A query that you start to read only after the end is refused in both cases:
 
