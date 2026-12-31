@@ -148,16 +148,27 @@ describe.each([
       return { ended };
     }
 
-    function run(operations: readonly AnyMongoMigrationOperation[], contract: MongoContract) {
+    function run(
+      operations: readonly AnyMongoMigrationOperation[],
+      contract: MongoContract,
+      onSchemaRead: () => void = () => {},
+    ) {
       const plan: MigrationPlan = {
         targetId: 'mongo',
         operations: JSON.parse(serializeMongoOps(operations)),
         origin: null,
         destination: { storageHash: 'dest' },
       };
-      return new MongoMigrationRunner(
-        controlAdapter.createRunnerDependencies(new MongoControlDriver(db, client)),
-      ).execute({
+      const dependencies = controlAdapter.createRunnerDependencies(
+        new MongoControlDriver(db, client),
+      );
+      return new MongoMigrationRunner({
+        ...dependencies,
+        introspectSchema: () => {
+          onSchemaRead();
+          return dependencies.introspectSchema();
+        },
+      }).execute({
         plan,
         migrationEdges: [
           buildFabricatedMigrationEdge({
@@ -263,27 +274,33 @@ describe.each([
       const { ended } = await leaveBuildRunning(['a', 'b']);
       await db.collection('notes').insertOne({ text: 'old' });
       await db.collection('memos').insertOne({ text: 'kept' });
-      let done = false;
+      let runEnded = false;
+      let schemaReads = 0;
 
       const running = run(
         [dropCollection('notes'), renameCollection('memos', 'notes')],
         contractWith([{ name: 'slug_1', keys: slug }, newContractIndex], { notes: {} }),
+        () => {
+          schemaReads += 1;
+        },
       ).finally(() => {
-        done = true;
+        runEnded = true;
       });
-      await until(async () => (await db.listCollections({ name: 'memos' }).toArray()).length === 0);
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      const signedBefore = done || (await signed());
+      await until(async () => runEnded || schemaReads === 2);
+      const waited = !runEnded;
+      const signedBefore = await signed();
       await holdBuilds('off');
       const result = await running;
 
       expect({
+        waited,
         signedBefore,
         ok: result.ok,
         signed: await signed(),
         firstBuild: await ended,
         notes: (await db.collection('notes').find().toArray()).map(({ text }) => text),
       }).toEqual({
+        waited: true,
         signedBefore: false,
         ok: true,
         signed: true,

@@ -656,6 +656,26 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
     expect(failure.why).toContain(again);
   });
 
+  it('is not waited for under another name, which the wait would not correct', async () => {
+    const otherName = new MongoSchemaIndex({
+      name: 'email_other',
+      keys: [{ field: 'email', direction: 1 }],
+      building: true,
+    });
+
+    const { result, reads } = await run([
+      new MongoSchemaIR([new MongoSchemaCollection({ name: 'users', indexes: [otherName] })], {
+        fromDatabase: true,
+      }),
+      without,
+    ]);
+
+    expect({ code: result.assertNotOk().code, reads }).toEqual({
+      code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
+      reads: 1,
+    });
+  });
+
   it('is not waited for when something else differs, too', async () => {
     const other = new MongoSchemaIR(
       [

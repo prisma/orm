@@ -77,7 +77,7 @@ Run the command of step 1 again. The index must no longer be reported.
 
 ## `mongo-collstats-permission`
 
-To see whether an index is finished, Prisma now reads the statistics of its collection. For that, the user of the database needs the permission `collStats`. MongoDB's own roles, such as `readWrite`, include it; a role that somebody has defined can lack it. The running application isn't affected.
+To see whether an index is finished, Prisma now reads the statistics of its collection. For that, the user of the database needs the permission `collStats` on the whole database. MongoDB's own roles, such as `readWrite`, include it; a role that somebody has defined can lack it. The running application isn't affected.
 
 **1. Check** each database, with the user in the URL that runs Prisma's commands there. This changes nothing:
 

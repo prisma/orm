@@ -1670,10 +1670,11 @@ function unfinishedIndexFailure(
   });
 }
 
-/** The index that a schema issue is about, if the contract has it and the database has not finished it. */
+/** The index that a schema issue is about, if the contract has it under this name and the database has not finished it. */
 function unfinishedIndexOf({ expected, actual }: SchemaDiffIssue): MongoSchemaIndex | undefined {
-  return expected !== undefined &&
+  return expected instanceof MongoSchemaIndex &&
     actual instanceof MongoSchemaIndex &&
+    expected.name === actual.name &&
     (actual.building || actual.missingOnShards)
     ? actual
     : undefined;

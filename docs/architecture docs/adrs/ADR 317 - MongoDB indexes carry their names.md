@@ -136,7 +136,7 @@ Both factories accept a call without a name. Then the index is named after its k
 
 ## `db verify`
 
-`db verify` pairs the contract's indexes with the database's indexes by content, after the rewrite described above. An index of the contract whose content the database holds under another name is a failure. The failure carries the contract's index as `expected` and the database's index as `actual`. An index that [isn't finished](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-is-in-the-list-before-it-is-finished) is a failure, too, and its explanation says so.
+`db verify` pairs the contract's indexes with the database's indexes by content, after the rewrite described above. An index of the contract whose content the database holds under another name is a failure. The failure carries the contract's index as `expected` and the database's index as `actual`. An index under the contract's name that [isn't finished](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-is-in-the-list-before-it-is-finished) is a failure, too, and its explanation says so.
 
 ## Consequences
 
