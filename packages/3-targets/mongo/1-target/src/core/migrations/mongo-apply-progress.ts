@@ -20,8 +20,12 @@ export interface SentCopy {
   readonly runsOn: string;
   /** The collection it writes into, with its database when the stage names one. */
   readonly into: string;
-  /** Whether its pipeline also reads the collection it writes into. An `$out` copy that does not read it duplicates nothing when it is repeated. */
-  readonly readsTarget: boolean;
+  /**
+   * Whether its pipeline also reads the collection it writes into. An `$out` copy that does not read
+   * it duplicates nothing when it is repeated. `ifSameDatabase` when the stage names a database and
+   * the pipeline reads a collection of that name: the runner does not know the name of its own.
+   */
+  readonly readsTarget: 'yes' | 'no' | 'ifSameDatabase';
   /** What the server's answer shows: that the copy finished, or that it stopped after it may have written documents. `undefined` while no answer shows either. */
   readonly confirmedOutcome: 'finished' | 'stoppedPartway' | undefined;
 }

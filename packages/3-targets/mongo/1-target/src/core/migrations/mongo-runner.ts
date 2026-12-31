@@ -1853,7 +1853,7 @@ function copyTargetOf({ command }: MongoQueryPlan): CopyTarget | undefined {
   return undefined;
 }
 
-/** Whether an aggregate reads `collection`: it runs on it, or a stage names it, as `$unionWith` and `$lookup` do. */
+/** Whether an aggregate reads `collection` of the migration's database: it runs on it, or a stage names it, as `$unionWith` and `$lookup` do. */
 function readsCollection({ collection: runsOn, command }: MongoQueryPlan, collection: string) {
   const named = (value: unknown): boolean => {
     if (Array.isArray(value)) return value.some(named);
@@ -1885,7 +1885,11 @@ function copyStartedBy(plan: MongoQueryPlan): SentCopy | undefined {
           target.database === undefined
             ? target.collection
             : `${target.database}.${target.collection}`,
-        readsTarget: readsCollection(plan, target.collection),
+        readsTarget: !readsCollection(plan, target.collection)
+          ? 'no'
+          : target.database === undefined
+            ? 'yes'
+            : 'ifSameDatabase',
         confirmedOutcome: undefined,
       };
 }

@@ -121,6 +121,34 @@ describe('MongoMigrationRunner, a copy that somebody wrote', () => {
 
   it.each([
     {
+      reads: 'a collection of the same name, which may be the target',
+      from: 'events',
+      also: ' If that collection is in the database that this migration changes, the copy also reads it, so documents can end up there twice.',
+    },
+    { reads: 'no collection of that name', from: 'old_events', also: '' },
+  ])(
+    'says of an $out copy into a named database that it replaces the target, when it reads $reads',
+    async ({ from, also }) => {
+      const archive = dataTransform('archive', {
+        run: () => rawAggregate(from, [{ $out: { db: 'archive', coll: 'events' } }]),
+      });
+      const harness = makeHarness();
+      harness.driver.failAggregateWith(LOST);
+
+      const result = await execute(harness, [archive]);
+
+      const { message, why } = failureFields(result.assertNotOk());
+      expect(message).toBe(
+        `Operation ${archive.id} was interrupted: ${LOST.message}. Its copy may have finished or may still be running. Another run now replaces everything in collection archive.events, also documents written there since. ${STEPS}`,
+      );
+      expect(why).toBe(
+        `Operation ${archive.id} writes into collection archive.events with an aggregate that ends in $out. The next run repeats the copy. A repeated copy replaces everything in collection archive.events.${also} ${KEEPS_RUNNING} ${REFERENCE}`,
+      );
+    },
+  );
+
+  it.each([
+    {
       when: 'with postchecks on',
       executionChecks: undefined,
       unless: ", unless the operation's check shows that it ran",

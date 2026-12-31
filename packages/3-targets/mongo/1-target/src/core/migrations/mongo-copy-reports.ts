@@ -118,7 +118,13 @@ function removalsText(
 
 /** What an `$out` copy does when it is repeated. */
 function repeatedOutText({ into, readsTarget }: OtherFinishedCopy['copy']): string {
-  return `replaces everything in collection ${into}.${readsTarget ? ` The copy also reads collection ${into}, so documents can end up there twice.` : ''}`;
+  const reads = {
+    yes: ` The copy also reads collection ${into}, so documents can end up there twice.`,
+    ifSameDatabase:
+      ' If that collection is in the database that this migration changes, the copy also reads it, so documents can end up there twice.',
+    no: '',
+  }[readsTarget];
+  return `replaces everything in collection ${into}.${reads}`;
 }
 
 /** What the next run does. It precedes the other facts, because it is the reason not to run the migration again yet. */
@@ -199,7 +205,7 @@ function worstEffectText(
   ];
   const onlyReplaces =
     moves.length === 0 &&
-    repeated.every(({ stage, readsTarget }) => stage === '$out' && !readsTarget);
+    repeated.every(({ stage, readsTarget }) => stage === '$out' && readsTarget !== 'yes');
   if (!onlyReplaces) return 'Another run now can write documents twice.';
   const targets = [...new Set(repeated.map(({ into }) => into))];
   return `Another run now replaces everything in collection${targets.length === 1 ? '' : 's'} ${joinedList(targets)}, also documents written there since.`;
