@@ -7,7 +7,7 @@ import { contract, useStatementsDatabase } from './runner-statements-fixtures';
 const live = useStatementsDatabase('runner_document_check_shared_test');
 
 const RENAME_TITLE =
-  'If "title" was renamed, use $rename in the documents of that model that have no field of the new name, or its values are lost.';
+  'If "title" was renamed, use $rename in the documents of the model whose field it was that have no field of the new name, or its values are lost.';
 const BY_HAND =
   'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "items", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).';
 const RUN_AGAIN =

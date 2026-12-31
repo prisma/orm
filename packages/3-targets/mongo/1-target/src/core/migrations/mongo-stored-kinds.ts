@@ -167,14 +167,14 @@ export function storedKindsOf(
     const reached = before.documentShapes.filter(
       (kind) => variant === undefined || canBeSelected(kind, variant),
     );
-    const wouldChange = reached.filter((kind) => fieldIn(kind) !== 'required');
     if (staying.length > 0 && !staying.some(lacks)) return 'nothing';
     if (variant === undefined && before.rootShapes.length > 1) return 'leaveUncertain';
-    const others = wouldChange.filter((kind) => !staying.includes(kind));
+    const others = reached.filter((kind) => !staying.includes(kind));
     if (others.some((kind) => !removed.includes(kind))) return 'leaveUncertain';
     if (others.length > 0) return 'leaveRemovedKind';
     const isExact =
-      wouldChange.every(lacks) && staying.filter(lacks).every((kind) => reached.includes(kind));
+      reached.every((kind) => lacks(kind) || fieldIn(kind) === 'required') &&
+      staying.filter(lacks).every((kind) => reached.includes(kind));
     return isExact ? 'fill' : 'leaveUncertain';
   };
 

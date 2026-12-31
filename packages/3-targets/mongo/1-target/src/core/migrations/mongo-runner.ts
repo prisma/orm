@@ -1031,7 +1031,7 @@ function renamedFieldAdvice(
   return unknown.length === 0
     ? []
     : [
-        `If ${unknown.length === 1 ? quotedList(unknown) : `one of ${quotedList(unknown)}`} was renamed, use $rename in the documents of that model that have no field of the new name, or its values are lost.`,
+        `If ${unknown.length === 1 ? quotedList(unknown) : `one of ${quotedList(unknown)}`} was renamed, use $rename in the documents of the model whose field it was that have no field of the new name, or its values are lost.`,
       ];
 }
 

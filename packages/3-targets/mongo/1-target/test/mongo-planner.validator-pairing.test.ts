@@ -451,6 +451,32 @@ describe('MongoMigrationPlanner, variants and no origin contract', () => {
     });
   });
 
+  it('fills no new field that a removed variant had, whose documents may hold null in it', () => {
+    const result = resultOf(
+      tasks({ bug: {}, note: { payload: {} } }),
+      tasks({ bug: {} }, { payload: text }),
+      {
+        Task: {
+          collection: 'items',
+          fields: ['_id', 'type', 'payload'],
+          types: { _id: { codecId: 'mongo/objectId@1' } },
+          discriminator: 'type',
+          variants: { Bug: 'bug' },
+        },
+        Bug: { collection: 'items', fields: [], base: 'Task' },
+      },
+    );
+
+    expect({
+      fills: planned(result).labels.filter((label) => label.startsWith('Fill')),
+      warned:
+        result.kind === 'success' ? (result.warnings ?? []).map(({ summary }) => summary) : [],
+    }).toEqual({
+      fills: [],
+      warned: ['New required field "Task.payload" gets no value in the existing documents'],
+    });
+  });
+
   it("fills a variant's new field although another root model has one of that name", () => {
     const note = {
       bsonType: 'object',

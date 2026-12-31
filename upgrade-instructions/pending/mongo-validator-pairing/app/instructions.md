@@ -17,7 +17,7 @@ This matters only when two or more models are stored in one MongoDB collection, 
 
 **When Prisma has no saved contract, and one of several models in a collection loses a field, or a model loses a field and a variant in the same change,** `db update` stops with `MIGRATION.PRECHECK_FAILED` while a document that still has the field fits none of the collection's models. When the new contract has no validator for the collection, nothing checks the documents: the update applies, and the values stay in them. What to do depends on the documents:
 
-- **You renamed the field.** Keep its values: run `prisma db update --rename <Model>.<old field>:<Model>.<new field>`. If Prisma has no copy of the old contract, the command says how to save it.
+- **You renamed the field.** Keep its values: run `prisma db update --rename <Model>.<old field>:<Model>.<new field>` in place of the plain `db update`. If Prisma has no copy of the old contract, the command says how to save it. If the update has already applied, because there is no validator, `--rename` no longer finds the old field: use `$rename` in the documents of the model whose field it was that have no field of the new name.
 - **Nobody needs the values.** Remove the field, but only from the documents of the model that lost it. A document of another model may need a field of that name, and so may one of a model that you renamed.
 
 The update never deletes these values itself.

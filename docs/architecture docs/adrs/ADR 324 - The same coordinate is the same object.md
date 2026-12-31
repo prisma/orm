@@ -180,7 +180,7 @@ In documents of a shape that pairs, a fill, a cast or a removal may already have
 - **The old validator describes one root model.** Its documents are every document of the collection.
   - A changed type is cast, also when the change adds a second model.
   - A new required field is filled when the new validator has one root model, too, and one of a variant also beside an added model.
-  - When the change removes a variant, a cast reaches only the documents of the variants that stay, and a new required field that the removed variant's documents would get too is left out.
+  - When the change removes a variant, a cast reaches only the documents of the variants that stay, and a new required field is left out when its fill would select the removed variant's documents too, also if they have a field of that name.
   - A root model that has no variants any more keeps the documents of those it had.
 - **It describes several.** No changed type is cast, also not in a variant, and none is refused: the document check decides, and stops at a document that does not fit. The only field filled is a new required one of a variant that both validators have, in the documents with its discriminator value.
 
