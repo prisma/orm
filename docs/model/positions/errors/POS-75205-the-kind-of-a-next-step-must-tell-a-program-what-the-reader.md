@@ -9,4 +9,5 @@ Every next step: `run-command`, `edit-file`, `open-url`, `user-choice` or `done`
 
 # Presented in
 
+* [Command line](../../../design/subjects/command-line.md)
 * [The fields of an error](../../../design/subjects/errors/fields.md)

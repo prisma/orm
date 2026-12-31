@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "`orm init` must contain nothing that differs by database, and get it from the facade of the database."
-x-follows-from: [POS-11368, POS-651776]
+x-follows-from: [POS-11368, POS-98237]
 ---
 
 # Scope

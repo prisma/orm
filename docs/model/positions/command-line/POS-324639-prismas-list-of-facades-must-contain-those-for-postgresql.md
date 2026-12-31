@@ -10,4 +10,5 @@ The flag `--target` of `orm init`, and the choice that the command offers. The f
 
 # Presented in
 
+* [Command line](../../../design/subjects/command-line.md)
 * [Setting up a project](../../../design/subjects/command-line/setting-up-a-project.md)

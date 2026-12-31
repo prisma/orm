@@ -23,11 +23,11 @@ x-presents: [POS-36316, POS-59755]
 
 [^POS-25175]: **POS-25175.** In the settings for TypeScript and Git and in `package.json`, `orm init` must change only what Prisma ORM needs. *Scope:* Every project.
 
-The command takes everything in these files that differs by database from the package for your database[^POS-36316], which it installs first[^POS-59755]. So if you write the support for a database, you can make `orm init` work with it, and we don't have to change the command[^POS-651776].
+The command takes everything in these files that differs by database from the package for your database[^POS-36316], which it installs first[^POS-59755]. So if you write the support for a database, you can make `orm init` work with it, and we don't have to change the command[^POS-98237].
 
 [^POS-36316]: **POS-36316.** `orm init` must contain nothing that differs by database, and get it from the facade of the database. *Scope:* The contract source to begin with, `db.ts`, the example of an environment file, the text of the short reference, the drivers and the check of the server's version. The one exception is Prisma's list of facades, which has what the command needs to know before the installation, such as the name of a facade and its drivers. *Explained in:* [Command line](../command-line.md#prisma-orm-init-sets-up-prisma-orm-in-your-project)
 [^POS-59755]: **POS-59755.** `orm init` must install the facade before it writes the project's files, because they come from it. *Scope:* Every run, except with `--skip-install`: the facade must then be installed already. Only a setting of the package manager is written before the installation.
-[^POS-651776]: **POS-651776.** Whoever writes the support for a database must be able to make `orm init` work with it without a change to the command. *Scope:* Every database, through the entry point `init` of its facade (POS-22634).
+[^POS-98237]: **POS-98237.** A facade must be able to support `orm init` without a change to the command. *Scope:* Every facade that can create a client, whoever has written it. *Explained in:* [Command line](../command-line.md#prisma-orm-init-sets-up-prisma-orm-in-your-project)
 
 `orm init` changes no database[^POS-92757]. A command with a similar name, `prisma db init`, creates in a database what the contract describes.
 
@@ -100,7 +100,7 @@ The keyword protects you from a mistake. You might simply try `--target sqlite`,
 
 The list has the facades for PostgreSQL and MongoDB.[^POS-324639] You can name them by the short names `postgres` and `mongodb`, and in a terminal, the command offers them for selection.[^POS-67246] A facade needn't come from Prisma to be on the list.[^POS-25946] The list says only what the command has to know before the installation, such as the name of the package and its drivers.[^POS-49281]
 
-[^POS-324639]: **POS-324639.** Prisma's list of facades must contain those for PostgreSQL and MongoDB, with the short names `postgres` and `mongodb`. *Scope:* The flag `--target` of `orm init`, and the choice that the command offers. The facades for the other databases aren't on the list so far.
+[^POS-324639]: **POS-324639.** Prisma's list of facades must contain those for PostgreSQL and MongoDB, with the short names `postgres` and `mongodb`. *Scope:* The flag `--target` of `orm init`, and the choice that the command offers. The facades for the other databases aren't on the list so far. *Explained in:* [Command line](../command-line.md#prisma-orm-init-sets-up-prisma-orm-in-your-project)
 [^POS-67246]: **POS-67246.** If somebody can answer, `orm init` must offer the facades on Prisma's list for selection. *Scope:* Every run in which neither a flag nor a Prisma 7 schema that is to be kept names the database, with two exceptions: with `--yes`, the command stops with an error that lists the missing flag, and in a Prisma 6 project, it stops without a question. The user can also type the name of another package.
 [^POS-49281]: **POS-49281.** Prisma's list of facades may contain only what `orm init` has to know before the installation. *Scope:* The name of the facade and its short names, its drivers, and how an older Prisma schema names the database. The list has no template, and after the installation, the project is written in the same way for every facade.
 

@@ -209,7 +209,7 @@ A contract with its migrations and its signature is called a *contract space*. T
 
 `db update` compares the schema of the database with the contract, and immediately runs the operations that are needed to make the database satisfy it.[^POS-40320] It also drops tables that the contract doesn't list, with some exceptions ([Changing a database](migrations/changing-a-database.md)). It asks before it deletes data. Then it writes the contract into the signature.
 
-[^POS-40320]: **POS-40320.** `db update` must plan its changes from the live database, and neither walk the migration graph nor write a migration. *Scope:* The application's contract space, on every target. The contract space of an extension is excepted: `db update` changes it by the extension's migrations. *Explained in:* [Glossary](../glossary.md#plan)
+[^POS-40320]: **POS-40320.** `db update` must plan its changes from the live database, and neither walk the migration graph nor write a migration. *Scope:* The application's contract space, on every target. The contract space of an extension is excepted: `db update` changes it by the extension's migrations. *Explained in:* [Glossary](../glossary.md#plan), [Command line](command-line.md#every-question-that-a-command-asks-has-a-flag)
 
 This is quick while a model is still being worked on. Before the author planned the migration, they tried the required country out in this way on their own database, in which every user has one. They looked at the sign-up form, changed the model twice more, and ran `db update` each time. Nobody needs a reviewed migration for each of these steps.
 

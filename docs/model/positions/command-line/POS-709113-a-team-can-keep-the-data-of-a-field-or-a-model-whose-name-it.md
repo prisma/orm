@@ -1,0 +1,13 @@
+---
+type: Position
+description: "A team can keep the data of a field or a model whose name it has changed by answering `rename` or passing `--rename` with the old and the new name."
+x-follows-from: [ASM-901778]
+---
+
+# Scope
+
+`db update` and `migration plan`, as in `--rename User.nickname:User.handle`
+
+# Presented in
+
+* [Command line](../../../design/subjects/command-line.md)

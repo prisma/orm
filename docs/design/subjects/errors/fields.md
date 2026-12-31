@@ -53,7 +53,7 @@ If your program has caught the error, it also has a stack trace, which helps you
 Each next step has a `kind`, which tells a program what has to be done and which other field to read, and a `label`, which says for a person what the step does:[^POS-40189][^POS-75205]
 
 [^POS-40189]: **POS-40189.** Each next step must have a `label` that says for a person what the step does. *Scope:* Every error and finding.
-[^POS-75205]: **POS-75205.** The `kind` of a next step must tell a program what the reader has to do, and which other field to read. *Scope:* Every next step: `run-command`, `edit-file`, `open-url`, `user-choice` or `done`.
+[^POS-75205]: **POS-75205.** The `kind` of a next step must tell a program what the reader has to do, and which other field to read. *Scope:* Every next step: `run-command`, `edit-file`, `open-url`, `user-choice` or `done`. *Explained in:* [Command line: With `--json`, a command prints one document with a published schema](../command-line.md#with---json-a-command-prints-one-document-with-a-published-schema), [Command line: An error says why it happened and what to do next](../command-line.md#an-error-says-why-it-happened-and-what-to-do-next)
 
 | `kind` | What you do | Field |
 | --- | --- | --- |

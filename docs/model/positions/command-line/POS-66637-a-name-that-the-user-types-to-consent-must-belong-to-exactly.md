@@ -9,4 +9,5 @@ Every command with a single thing at stake. The name of the project's folder doe
 
 # Presented in
 
+* [Command line](../../../design/subjects/command-line.md)
 * [Writing a command](../../../design/subjects/command-line/writing-a-command.md)

@@ -10,4 +10,5 @@ Every team that wants a deploy to stop in this case. The runtime has no strict m
 
 # Presented in
 
+* [Command line](../../design/subjects/command-line.md)
 * [Data contract](../../design/subjects/data-contract.md)
