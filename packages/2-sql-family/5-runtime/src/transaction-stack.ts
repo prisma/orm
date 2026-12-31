@@ -10,6 +10,8 @@ export interface StackEntry {
   activity: TransactionActivityRun<SqlMiddlewareContext> | undefined;
   commitEnding: Promise<void> | undefined;
   state: TransactionState;
+  /** Whether the database runs in this transaction what the driver gets now: from the moment when the driver gets the `BEGIN` or `SAVEPOINT` until it gets the end. */
+  running: boolean;
 }
 
 export class TransactionStack {
@@ -33,6 +35,11 @@ export class TransactionStack {
 
   get top(): StackEntry | undefined {
     return this.#entries.at(-1);
+  }
+
+  /** The innermost transaction in which the database runs what the driver gets now. */
+  get innermostRunning(): StackEntry['activity'] {
+    return this.#entries.filter((entry) => entry.running).at(-1)?.activity;
   }
 
   includes(entry: StackEntry): boolean {

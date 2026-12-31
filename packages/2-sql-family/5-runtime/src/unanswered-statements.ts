@@ -75,7 +75,7 @@ function warnOfWait(sql: string, log: RuntimeLog): void {
     log.warn({
       event: 'runtime.statement.waiting-for-transaction',
       message:
-        'A statement has waited 5 seconds, because a transaction began before the statement could be sent to the database. Prisma sends it when that transaction has ended. If the callback of that transaction awaits this statement, or something that waits for it, both wait for each other for ever: do not wait for it there, and await each earlier statement before you call transaction(). If the transaction only takes long, there is nothing to do.',
+        'A statement has waited 5 seconds, because a transaction began before the statement could be sent to the database. Prisma sends it when that transaction has ended. If the callback of that transaction, or a middleware hook for its end, awaits this statement or something that waits for it, both wait for each other for ever: do not wait for it there, and await each earlier statement before you call transaction(). If the transaction only takes long, there is nothing to do.',
       sql,
     });
   } catch {
@@ -107,7 +107,7 @@ export class UnansweredStatements {
    * `ended` decides what happens to a late statement:
    *
    * - For a transaction that ends when its callback returns, pass a promise that resolves at that end. The late statement is sent after it.
-   * - For a transaction that the caller ends with `commit()` or `rollback()`, pass `undefined`. The late statement may run inside the transaction. It can't be held back, because a middleware may have opened the transaction for that very statement, and may end the transaction only when the statement is done.
+   * - For a transaction that the caller ends with `commit()` or `rollback()`, pass `undefined`. The late statement may run inside the transaction, and is then finalized with it: see {@link StatementParent}. It can't be held back, because a middleware may have opened the transaction for that very statement, and may end the transaction only when the statement is done.
    */
   async prepareForTransaction(
     ended: Promise<void> | undefined,

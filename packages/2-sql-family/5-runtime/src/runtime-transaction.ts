@@ -55,6 +55,8 @@ export interface OpenTransaction {
   readonly connectionGivenUp: () => void;
   /** Records a statement that a caller has started on this transaction or savepoint. A savepoint that opens in it later waits until the database has answered the statement, unless a middleware hook or codec is still delaying it: see {@link UnansweredStatements.prepareForTransaction}. */
   readonly beginStatement: () => TrackedStatement;
+  /** The innermost transaction in which the database runs what the driver gets now. */
+  readonly innermostRunning: () => TransactionRun | undefined;
   readonly transactionBeneath: (parent: ActivityParent) => Promise<RuntimeTransaction>;
 }
 
@@ -171,6 +173,7 @@ abstract class TransactionBase
       assertOpen: () => this.assertOpen(),
       connectionGivenUp: () => stack.interrupt(),
       beginStatement: () => this.unanswered.begin(),
+      innermostRunning: () => stack.innermostRunning,
       transactionBeneath: (parent) => this.transactionBeneath(parent, { endedByCallback: true }),
     };
     this.route = runtime.route(driverTx, this.openTransaction);
@@ -252,7 +255,13 @@ abstract class TransactionBase
     if (this.isClosed) throw transactionClosedError();
     this.assertAcceptsStatements();
     const name = this.stack.nextSavepointName();
-    const entry: StackEntry = { name, activity: undefined, commitEnding: undefined, state: 'open' };
+    const entry: StackEntry = {
+      name,
+      activity: undefined,
+      commitEnding: undefined,
+      state: 'open',
+      running: false,
+    };
     this.stack.push(entry);
     let activity: TransactionRun;
     try {
@@ -273,6 +282,7 @@ abstract class TransactionBase
           );
         this.assertOpen();
         if (this.stack.interruption.interrupted) throw transactionClosedError();
+        entry.running = true;
         return this.driverTx.savepoint(name);
       });
     } catch (error) {
@@ -288,6 +298,17 @@ abstract class TransactionBase
       entry,
       this.rootTransaction,
     );
+  }
+
+  /** Sends the `COMMIT`, `RELEASE` or `ROLLBACK`. What the driver gets after it runs outside this transaction, unless it fails. */
+  protected async endOnDatabase(send: () => Promise<void>): Promise<void> {
+    this.entry.running = false;
+    try {
+      await this.runtime.trackInFlight(send);
+    } catch (error) {
+      this.entry.running = true;
+      throw error;
+    }
   }
 
   protected logDroppedError(error: unknown): void {
@@ -325,7 +346,13 @@ export class OuterTransaction extends TransactionBase {
     notify: TransactionEndListeners,
     timeout: number | undefined,
   ) {
-    const entry: StackEntry = { name: undefined, activity, commitEnding: undefined, state: 'open' };
+    const entry: StackEntry = {
+      name: undefined,
+      activity,
+      commitEnding: undefined,
+      state: 'open',
+      running: true,
+    };
     super(runtime, driverTx, activity, new TransactionStack(), entry);
     this.stack.push(entry);
     this.signal = this.controller.signal;
@@ -338,6 +365,10 @@ export class OuterTransaction extends TransactionBase {
       this.timer = setTimeout(() => this.expire(), timeout);
       runtime.onConnectionReleased(connection, () => this.releaseConnection());
     }
+  }
+
+  get innermostRunning(): TransactionRun | undefined {
+    return this.stack.innermostRunning;
   }
 
   get isClosed(): boolean {
@@ -368,7 +399,7 @@ export class OuterTransaction extends TransactionBase {
     this.commitAttempted = true;
     this.stopAcceptingChildren();
     try {
-      await this.runtime.trackInFlight(() => this.driverTx.commit());
+      await this.endOnDatabase(() => this.driverTx.commit());
     } catch (error) {
       this.notify.finished();
       await this.activity.end({ by: 'commit', outcome: 'failed' });
@@ -397,7 +428,7 @@ export class OuterTransaction extends TransactionBase {
     }
     if (this.entry.state === 'rolled-back') return;
     try {
-      await this.runtime.trackInFlight(() => this.driverTx.rollback());
+      await this.endOnDatabase(() => this.driverTx.rollback());
     } catch (error) {
       this.notify.finished();
       await this.activity.end({
@@ -523,7 +554,7 @@ class Savepoint extends TransactionBase {
     this.assertAcceptsStatements();
     this.ending = true;
     try {
-      await this.runtime.trackInFlight(() => this.driverTx.commit());
+      await this.endOnDatabase(() => this.driverTx.commit());
     } catch (error) {
       this.entry.state = 'commit-failed';
       throw error;
@@ -547,7 +578,7 @@ class Savepoint extends TransactionBase {
     if (this.stack.top !== this.entry) throw transactionSuspendedError(this.stack);
     this.ending = true;
     try {
-      await this.runtime.trackInFlight(() => this.driverTx.rollback());
+      await this.endOnDatabase(() => this.driverTx.rollback());
     } catch (error) {
       this.stack.invalidate();
       await this.activity.end({ by: 'rollback', outcome: 'failed', commitAttempted });

@@ -6,6 +6,7 @@ const entry = (name: string | undefined): StackEntry => ({
   activity: undefined,
   commitEnding: undefined,
   state: 'open',
+  running: true,
 });
 
 describe('TransactionStack', () => {
