@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a plan gives existing rows a temporary value, it must report the value."
+x-serves: [PRI-318604]
 ---
 
 # Scope

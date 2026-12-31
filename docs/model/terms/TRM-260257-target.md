@@ -9,3 +9,4 @@ x-aliases: ["database target"]
 
 * [Glossary](../../design/glossary.md)
 * [The planner and the runner](../../design/subjects/migrations/planner-and-runner.md)
+* [Adding a type](../../design/subjects/types-and-values/adding-a-type.md)

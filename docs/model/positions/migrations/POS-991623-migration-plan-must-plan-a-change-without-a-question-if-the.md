@@ -5,7 +5,7 @@ description: "`migration plan` must plan a change without a question if the cont
 
 # Scope
 
-Every target, for example a new model, an optional field, an index, another default, or a type that can take every existing value. If the planner can't make the change safely, it refuses (POS-33430)
+Every target, for example a new model, an optional field, an index, another default, or a type that can take every existing value. `db init` and `db update` plan by the same rules. If the planner can't make the change safely, it refuses (POS-33430)
 
 # Presented in
 

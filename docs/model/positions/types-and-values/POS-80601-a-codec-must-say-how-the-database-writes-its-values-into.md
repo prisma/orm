@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A codec must say how the database writes its values into JSON, in a form that the codec reads like that of an ordinary row."
+x-follows-from: [POS-23205]
 ---
 
 # Scope

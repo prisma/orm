@@ -5,7 +5,7 @@ description: "A database that is neither a SQL database nor like MongoDB needs a
 
 # Scope
 
-Every new target
+Every new target. For another document database, such as Firestore, see POS-48261
 
 # Presented in
 

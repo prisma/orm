@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A codec must never rely on what the driver's library makes of a value."
+x-follows-from: [POS-583907]
 ---
 
 # Scope

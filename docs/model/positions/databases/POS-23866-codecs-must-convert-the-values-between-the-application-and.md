@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Codecs must convert the values between the application and the database, in both directions."
+x-follows-from: [ASM-623346]
 ---
 
 # Scope

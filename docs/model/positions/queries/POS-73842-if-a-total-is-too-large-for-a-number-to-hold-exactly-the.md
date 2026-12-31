@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a total is too large for a `number` to hold exactly, the query must fail with an error, and never round it."
+x-follows-from: [ASM-378167]
 ---
 
 # Scope

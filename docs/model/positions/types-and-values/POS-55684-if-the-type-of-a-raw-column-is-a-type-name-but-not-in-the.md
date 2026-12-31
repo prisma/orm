@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the type of a raw column is a type name but not in the form that the database prints, `contract emit` must accept it, and the check after the migration must fail."
+x-follows-from: [POS-54679]
 ---
 
 # Scope

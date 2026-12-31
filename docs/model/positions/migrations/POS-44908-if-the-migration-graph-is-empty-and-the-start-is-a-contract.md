@@ -5,7 +5,7 @@ description: "If the migration graph is empty and the start is a contract with a
 
 # Scope
 
-The application's contract space, if the start comes from a ref, such as `db`. A hash as the start is refused as long as there are no migrations. `migration new` refuses instead of writing the first migration
+The application's contract space, if the start comes from a ref, such as `db`. A hash as the start is refused as long as there are no migrations. `migration new` refuses instead of writing the first migration, unless `--from @empty` is passed
 
 # Presented in
 

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The data type must bring a written value into the form in which the contract stores it, and no codec may store it in another."
+x-follows-from: [POS-77408]
 ---
 
 # Scope

@@ -7,3 +7,4 @@ description: "A raw column is a column of a type that no target and no extension
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Adding a type](../../design/subjects/types-and-values/adding-a-type.md)

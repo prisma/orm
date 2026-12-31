@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A type must have the same name in a Prisma schema and in TypeScript."
+x-follows-from: [POS-44741]
 ---
 
 # Scope

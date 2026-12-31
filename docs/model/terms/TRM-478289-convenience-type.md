@@ -7,3 +7,4 @@ description: "A convenience type is named for what a field means in the applicat
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Adding a type](../../design/subjects/types-and-values/adding-a-type.md)

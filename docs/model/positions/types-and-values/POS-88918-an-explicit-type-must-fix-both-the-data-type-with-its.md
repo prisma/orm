@@ -11,3 +11,4 @@ Every explicit type
 
 * [Glossary](../../../design/glossary.md)
 * [Types and values](../../../design/subjects/types-and-values.md)
+* [Adding a type](../../../design/subjects/types-and-values/adding-a-type.md)

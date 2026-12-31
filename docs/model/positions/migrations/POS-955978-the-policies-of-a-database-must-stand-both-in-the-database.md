@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The policies of a database must stand both in the database and in its ref, because a command with a connection has to know them without the repository, and a plan that is made offline without the database."
+x-follows-from: [POS-51379]
 ---
 
 # Scope

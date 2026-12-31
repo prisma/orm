@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Fields of the types `Date`, `Time` and `Duration` must be read as text in ISO 8601."
+x-follows-from: [ASM-149684]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Another codec for the same data type must change neither the stored default nor the column."
+x-follows-from: [POS-59997]
 ---
 
 # Scope
