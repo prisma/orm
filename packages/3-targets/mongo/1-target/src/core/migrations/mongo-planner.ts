@@ -28,7 +28,11 @@ import { ifDefined } from '@internal/utils/defined';
 import { notOk, type Result } from '@internal/utils/result';
 import { unrewritableFieldNameReason } from './migration-factories';
 import { ownedByAnotherSpace } from './mongo-collection-ownership';
-import { collectionPlanOf, collectionPlanSchemasOf } from './mongo-collection-plan';
+import {
+  type CollectionPlanSchemas,
+  collectionPlanOf,
+  collectionPlanSchemasOf,
+} from './mongo-collection-plan';
 import {
   backfillTransform,
   convertTransform,
@@ -73,6 +77,7 @@ import {
 } from './mongo-type-changes';
 import { mongoTypeLookupsOf } from './mongo-type-lookups';
 import type { UnansweredChange } from './mongo-unanswered-changes';
+import { onlyAdds, withoutUndeclaredObjects } from './mongo-undeclared-objects';
 import { planVariantDocumentRewrites, VARIANT_TWO_STEPS } from './mongo-variant-planning';
 import type { OpFactoryCall } from './op-factory-call';
 import { DropCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -201,6 +206,16 @@ function renamesOf(
 }
 
 /** The calls the planner plans, as this target's own calls. */
+/** The schemas that a plan compares. A plan that only adds leaves alone what only the database has, so every part of it plans from a schema without that: the rewrites of documents, too, which read the validator. */
+function schemasToCompare(
+  schema: MongoSchemaIR,
+  contract: MongoContract,
+  policy: MigrationOperationPolicy,
+): CollectionPlanSchemas {
+  const schemas = collectionPlanSchemasOf(schema, contract);
+  return onlyAdds(policy) ? withoutUndeclaredObjects(schemas) : schemas;
+}
+
 function planMongoCalls(
   options: Parameters<MongoMigrationPlanner['planCalls']>[0] & {
     /** What the statements and removed fields plan; its `schema` is diffed in place of `schema`. */
@@ -210,7 +225,11 @@ function planMongoCalls(
 ): MongoPlanCallsResult {
   const contract = mongoContractOf(options.contract);
   const schema = mongoSchemaOf(options.schema);
-  const schemas = collectionPlanSchemasOf(options.statementCalls?.schema ?? schema, contract);
+  const schemas = schemasToCompare(
+    options.statementCalls?.schema ?? schema,
+    contract,
+    options.policy,
+  );
 
   const collCreates: OpFactoryCall[] = [];
   const drops: OpFactoryCall[] = [];
@@ -358,7 +377,6 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
     const fromContract = options.fromContract;
     const renames = renamesOf(options.statements);
     const {
-      schema,
       collectionRenames,
       fieldRenameCalls,
       fieldRenames,
@@ -367,6 +385,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       collections,
       renamedCollections,
     } = statementPlan;
+    const schema = schemasToCompare(statementPlan.schema, contract, options.policy).origin;
     const destinationIR = contractToMongoSchemaIR(contract);
     const renamedTo = renamedCollections;
     const match: ModelMatchInput | undefined =
