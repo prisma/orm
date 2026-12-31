@@ -39,7 +39,7 @@ The part of your config that tells Prisma 8 where your contract source lives and
 | ---------------------- | ---------------------------------------- |
 | `prismaContract()`     | Reads the `.prisma` files that match a pattern and begin with `// use prisma-8` |
 | `typescriptContract()` | Accepts a TypeScript-defined contract    |
-| `prisma7Schema()`, on MongoDB `prisma6Schema()` | Reads the schema of a project on an earlier version of Prisma ([From a source to the files](subjects/data-contract/emitting.md#prisma-8-can-use-a-prisma-7-schema-as-its-contract-source)) |
+| `prisma7Schema()`, on MongoDB `prisma6Schema()` | Reads the schema of a project on an earlier version of Prisma ([From a source to the files](subjects/data-contract/emitting.md)) |
 
 Configured via the `contract:` property in `prisma.config.ts`.
 
@@ -58,6 +58,10 @@ A package that lets a library, such as Better Auth, store its data through the a
 ### Client
 
 The object with which an application runs its queries, usually called `db`. A function of the package for the database, such as `postgres()`, creates it from the contract. Older documents and the code also call a package that runs queries for the user a client, as in "client activity". The *serverless client*, which `postgresServerless()` creates, holds no database connection itself: each request opens a connection with its `connect`, and that connection has everything a client has except `connect`. See [Creating and closing a client](subjects/runtime-and-middleware/client.md).
+
+### Dedicated connection
+
+A connection that is kept out of the pool for certain queries, such as those of one user. Your code can take one from the runtime with `connection()`, and an extension can keep one, as the one for Supabase does for each user. Settings on such a connection, for example a role, can decide which rows a query returns. So Prisma ORM's cache neither answers a query there nor keeps its result. See [Writing a middleware](subjects/runtime-and-middleware/writing-middleware.md).
 
 ### Middleware
 
@@ -83,7 +87,13 @@ An activity is finalized when its effects are final, and `activityFinalized` rep
 
 ### Plan
 
-The compiled form of a query. Before anything touches the database, Prisma 8 compiles your query into a plan — the query payload, parameters, and metadata. Plans are inspectable, so you (or your tooling) can see exactly what will execute. Middleware operates on plans, not raw queries. A plan has two levels. The *query plan* is what a query surface builds. The runtime lowers it into the *execution plan*, which is what the driver sends. Each family has its own types for both: on SQL, `SqlQueryPlan` carries the query as a tree and `SqlExecutionPlan` the SQL text and its parameters. On MongoDB, `MongoQueryPlan` carries a typed command and `MongoExecutionPlan` the command in the form that is sent.
+What Prisma ORM writes down before it does something in the database, and then carries out exactly so. You, an agent or a tool can read it beforehand. A finished plan never changes.
+
+- **For a query,** it describes exactly one statement.
+- **For a change to the schema,** it is a [migration](#migration-noun): files with the operations that change the database.
+- **`db update`** plans a change and runs the plan at once, or only shows it with `--dry-run`.
+
+In the code, and in most documents, *plan* means the first of these, the compiled form of a query: the query payload, its parameters, and metadata. Middleware operates on such plans, not raw queries. It has two levels. The *query plan* is what a query surface builds. The runtime lowers it into the *execution plan*, which is what the driver sends. Each family has its own types for both: on SQL, `SqlQueryPlan` carries the query as a tree and `SqlExecutionPlan` the SQL text and its parameters. On MongoDB, `MongoQueryPlan` carries a typed command and `MongoExecutionPlan` the command in the form that is sent.
 
 ### Adapter
 
@@ -99,7 +109,7 @@ The component of the Prisma ORM stack that provides support for one database —
 
 ### Target descriptor
 
-The part of a [target](#target) that describes the database: its types, the kinds of objects in it, its migrations, and the [capabilities](#capability) of each version. The other parts are the [adapter](#adapter) and the [driver](#driver). See [Databases](subjects/databases.md#a-database-target-consists-of-a-target-descriptor-an-adapter-and-a-driver).
+The part of a [target](#target) that describes the database: its types, the kinds of objects in it, its migrations, and the [capabilities](#capability) of each version. The other parts are the [adapter](#adapter) and the [driver](#driver). See [Databases](subjects/databases.md).
 
 ### Target package
 
@@ -115,7 +125,7 @@ An application's `package.json` lists the facade and, beside it, the [platform p
 
 ### Platform package
 
-One of the packages extension authors build against: `@prisma/orm-framework`, `@prisma/orm-toolchain`, `@prisma/orm-family-*` and `@prisma/orm-target-*`. An application lists the ones its facade names as peer dependencies, so it holds one copy of each (a monorepo whose applications are on different Prisma versions can still get two; see [ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md#consequences)), but application code normally imports from the facade and the extensions. It imports from a platform package only for a setting in `prisma.config.ts` that the facade doesn't offer, in code that does the work of an extension, or if it replaces a part, such as the adapter ([Packages and layering](subjects/packages-and-layering.md#an-application-imports-prisma-orm-from-one-package-for-its-database-such-as-prismaorm-postgres)).
+One of the packages extension authors build against: `@prisma/orm-framework`, `@prisma/orm-toolchain`, `@prisma/orm-family-*` and `@prisma/orm-target-*`. An application lists the ones its facade names as peer dependencies, so it holds one copy of each (a monorepo whose applications are on different Prisma versions can still get two; see [ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md#consequences)), but application code normally imports from the facade and the extensions. It imports from a platform package only for a setting in `prisma.config.ts` that the facade doesn't offer, in code that does the work of an extension, or if it replaces a part, such as the adapter ([Prisma ORM's npm packages](subjects/packages-and-layering/npm-packages.md)).
 
 ### Maturity level
 
@@ -216,7 +226,7 @@ A type-safe interface for constructing queries that compile to plans. Each query
 
 ### Raw SQL
 
-SQL that the user writes as text: a whole statement with `db.raw.sql`, or a piece of a query with `fns.raw`. It is for what is clearest in SQL, or what the query builder can't express. It isn't a query builder. A raw statement is a plan like any other, and goes through the same middleware as queries from the builder and the ORM client. See [Queries](subjects/queries.md#raw-sql-is-for-statements-that-are-clearest-in-sql-or-that-the-builder-cant-express).
+SQL that the user writes as text: a whole statement with `db.raw.sql`, or a piece of a query with `fns.raw`. It is for what is clearest in SQL, or what the query builder can't express. It isn't a query builder. A raw statement is a plan like any other, and goes through the same middleware as queries from the builder and the ORM client. See [Queries](subjects/queries.md).
 
 ### ORM Client
 
@@ -245,7 +255,7 @@ See [Runtime & Middleware Framework](../architecture%20docs/subsystems/4.%20Runt
 
 ### Plane
 
-One of three isolation zones that split the system by lifecycle phase. Code in the control plane and code in the execution plane never import from each other, and code in the shared plane imports from neither. Some packages belong to both the control and the execution plane, such as an adapter, which has a separate entry point for each of the two. See [Packages and layering](subjects/packages-and-layering.md#the-control-plane-and-the-execution-plane-never-import-from-each-other).
+One of three isolation zones that split the system by lifecycle phase. Code in the control plane and code in the execution plane never import from each other, and code in the shared plane imports from neither. Some packages belong to both the control and the execution plane, such as an adapter, which has a separate entry point for each of the two. See [Packages and layering](subjects/packages-and-layering.md).
 
 | Plane | Phase | Concern |
 | --- | --- | --- |
@@ -265,7 +275,7 @@ The name by which programs recognize an error, such as `MIGRATION.HASH_MISMATCH`
 
 ### Finding
 
-A problem that a command was asked to look for and has found, such as a column that `db verify` misses in a database. It is a part of the command's result and no error, and has the same fields as one. In JSON, findings stand in the list `diagnostics`. See [Errors](subjects/errors.md#db-verify-reports-a-difference-as-a-finding-and-not-as-an-error).
+A problem that a command was asked to look for and has found, such as a column that `db verify` misses in a database. It is a part of the command's result and no error, and has the same fields as one. In JSON, findings stand in the list `diagnostics`. See [Errors](subjects/errors.md).
 
 ### Descriptor
 
@@ -364,11 +374,11 @@ The settings a database records for itself as a whole, one record per database, 
 
 ### Change Policy
 
-The strategies a database may be changed by, recorded in the database's [database config](#database-config) (`prisma.config` on PostgreSQL, `prisma_config` on the other targets): `migrate` (walk the migration graph with `db migrate`) and `reconcile` (plan and apply the difference to a contract with `db update` or `db init`, or sign the database with `db sign`). A database that changes only through reviewed migrations, such as production, records `["migrate"]`; a database that records nothing permits both. `db init`, `db update` and `db sign` refuse a database whose change policy lacks `reconcile`, and `db migrate` refuses one whose change policy lacks `migrate`, with `MIGRATION.CHANGE_POLICY_FORBIDS`. A [ref](#ref-contract-ref) declares the change policy its database should have; see [data protection policy](#data-protection-policy) for how declared and recorded policies are kept in agreement. Unrelated to [control policy](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md), which says whether Prisma 8 may write a given database object. See [Changing a database](subjects/migrations/changing-a-database.md#which-changes-a-database-allows).
+The strategies a database may be changed by, recorded in the database's [database config](#database-config) (`prisma.config` on PostgreSQL, `prisma_config` on the other targets): `migrate` (walk the migration graph with `db migrate`) and `reconcile` (plan and apply the difference to a contract with `db update` or `db init`, or sign the database with `db sign`). A database that changes only through reviewed migrations, such as production, records `["migrate"]`; a database that records nothing permits both. `db init`, `db update` and `db sign` refuse a database whose change policy lacks `reconcile`, and `db migrate` refuses one whose change policy lacks `migrate`, with `MIGRATION.CHANGE_POLICY_FORBIDS`. A [ref](#ref-contract-ref) declares the change policy its database should have; see [data protection policy](#data-protection-policy) for how declared and recorded policies are kept in agreement. Unrelated to [control policy](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md), which says whether Prisma 8 may write a given database object. See [The change policy and the data protection policy](subjects/migrations/policies.md).
 
 ### Data Protection Policy
 
-Whether a change to a database may lose data or remove row-level security, recorded in the database beside the [change policy](#change-policy) as two settings: `dataLoss` (`data-loss-forbidden`, `data-loss-with-consent`, `data-loss-permitted`) and `accessWidening` (`access-widening-forbidden`, `access-widening-with-consent`, `access-widening-permitted`). `with-consent` is the default and is today's behaviour: `db update` asks before a loss, and a migration carries the consent given when it was planned, for the losses `migration plan` wrote; a loss written by hand into a migration was never consented to. Under `forbidden`, `db update` refuses the change even with `--delete` or `--allow`, `db migrate` refuses a run containing a migration that does it, and `migration plan --to <ref>` refuses to write one when the ref declares it; each fails with `MIGRATION.DATA_PROTECTION_FORBIDS` before anything runs. Under `permitted`, `db update` does not ask. A loss is an operation whose class is `destructive`. `accessWidening` covers disabling row-level security and dropping a policy, on PostgreSQL, and not creating or replacing a policy; the target recognises them from the operation's structure, so one written as raw SQL is not seen. A [ref](#ref-contract-ref) declares the policies its database should have; `db migrate --to <ref>` and `db update --to <ref>` fail with `MIGRATION.POLICY_MISMATCH` when they differ from the database's, and write the ref's policies into the database only when given `--permit-policy-change`. See [Changing a database](subjects/migrations/changing-a-database.md#which-changes-a-database-allows).
+Whether a change to a database may lose data or remove row-level security, recorded in the database beside the [change policy](#change-policy) as two settings: `dataLoss` (`data-loss-forbidden`, `data-loss-with-consent`, `data-loss-permitted`) and `accessWidening` (`access-widening-forbidden`, `access-widening-with-consent`, `access-widening-permitted`). `with-consent` is the default and is today's behaviour: `db update` asks before a loss, and a migration carries the consent given when it was planned, for the losses `migration plan` wrote; a loss written by hand into a migration was never consented to. Under `forbidden`, `db update` refuses the change even with `--delete` or `--allow`, `db migrate` refuses a run containing a migration that does it, and `migration plan --to <ref>` refuses to write one when the ref declares it; each fails with `MIGRATION.DATA_PROTECTION_FORBIDS` before anything runs. Under `permitted`, `db update` does not ask. A loss is an operation whose class is `destructive`. `accessWidening` covers disabling row-level security and dropping a policy, on PostgreSQL, and not creating or replacing a policy; the target recognises them from the operation's structure, so one written as raw SQL is not seen. A [ref](#ref-contract-ref) declares the policies its database should have; `db migrate --to <ref>` and `db update --to <ref>` fail with `MIGRATION.POLICY_MISMATCH` when they differ from the database's, and write the ref's policies into the database only when given `--permit-policy-change`. See [The change policy and the data protection policy](subjects/migrations/policies.md).
 
 ### Namespace
 

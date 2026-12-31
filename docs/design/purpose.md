@@ -1,7 +1,7 @@
 ---
 type: Purpose
 title: "Purpose"
-description: "What Prisma 8 is for: a small core around the data contract, in which everything else is an extension. For whom it is: developers, software agents, teams that come from Prisma 7, and authors of extensions. What it optimises for and what not, such as CommonJS, and what nobody should assume, such as that a missing feature is unwanted."
+description: "What Prisma ORM is for: software agents and the people who work with them, and an open framework on which others build. For whom it is: software agents, developers, teams that come from Prisma 7, and authors of extensions. What it optimises for and what not, such as CommonJS, and what nobody should assume, such as that a missing feature is unwanted."
 x-belongs-to: "/README.md"
 ---
 
@@ -9,7 +9,9 @@ x-belongs-to: "/README.md"
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
 
-Prisma 8 is a TypeScript rewrite of Prisma ORM. Its centre is the data contract: one `contract.json`, with a matching `contract.d.ts`, that says what exists in the database and what is allowed. Queries compile into plans that are checked against the contract before they touch data.
+Prisma ORM connects a TypeScript application to its database. It is designed for software agents first, and then for the people who work with them. And it is an open framework, on which others build without waiting for us and without changing its core. What follows from this for its design is on [Principles](principles.md).
+
+Its centre is the data contract: one `contract.json`, with a matching `contract.d.ts`, that says what the database must provide and what the application may use. Queries compile into plans that are checked against the contract before they touch data. This page is about Prisma 8, which is a rewrite in TypeScript.
 
 The [vision](./00-purpose/vision.md) says what the maintainers value and where they invest. The page [Declined features](subjects/declined-features.md) lists the requests the maintainers have declined, with what to use instead.
 
@@ -23,8 +25,8 @@ When other docs or code conflict with this page, treat this page as the project'
 
 ## Who it is for
 
+- **Software agents, and the people who work with them.** Agents need predictable behaviour, machine-readable structure and fast feedback. The packages ship skills that agents load to do the work.
 - **TypeScript and JavaScript developers** who build applications on a database.
-- **Software agents, and the people working alongside them.** Agents need predictable behaviour, machine-readable structure and fast feedback. The packages ship skills that agents load to do the work.
 - **Teams moving from Prisma 7, one step at a time.** Prisma 8 can read a Prisma 7 schema as its contract source while Prisma 7 still owns the database ([ADR 252](../architecture%20docs/adrs/ADR%20252%20-%20An%20earlier%20Prisma%20version's%20schema%20is%20a%20contract%20source.md)).
 - **Extension authors**, who add a database, a tool or a library to Prisma 8 through an extension.
 
