@@ -29,6 +29,7 @@ Ticket: TML-4483. Pull request: [#31648](https://github.com/prisma/orm/pull/3164
 
 - A command can wait for hours without a sign of progress.
 - A database user with a custom role that lacks `collStats` is refused. `db migrate --dry-run` doesn't warn of it.
+- On `main`, a run that stops isn't recorded, so the next one starts at the first migration again and repeats operations without a check, such as a `dropCollection`. That is so after every stop today. The waiting adds one: a run that until now signed wrongly can stop instead. The error warns of it, and #31646 removes the cause. The coordinator has agreed that no release is cut between the two without need.
 - Somebody created the index by hand, with the fields of its filter in another order: while it is unfinished, the run stops with a refusal instead of waiting. It never signs.
 
 ## Done when
