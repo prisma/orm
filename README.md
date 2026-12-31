@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 12:45 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 12:47 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 3 other things.
 
@@ -101,7 +101,7 @@ Nothing to approve.
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says correctly what it takes away, also the tables of an extension that the project has removed | Built and approved by its engineer. Follows [#31700](https://github.com/prisma/orm/pull/31700) |
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Is being rebuilt on `main`, about half its size: the list of stored fields in the contract |
 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | The new reader calls the last version ready. Steward is left, then you |
-| [#31641](https://github.com/prisma/orm/pull/31641) | Safer advice when a migration's copy loses its connection | Read as a whole, with no fault in the code. Two sentences and the page are corrected, then CodeRabbit, Steward and you |
+| [#31641](https://github.com/prisma/orm/pull/31641) | Safer advice when a migration's copy loses its connection | Finished, and the new reader calls it ready. CodeRabbit and Steward are left, then you |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | On hold with [#31695](https://github.com/prisma/orm/pull/31695), until you have decided what `db init` is for |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Is reduced to the read itself. The script and the long repair instructions leave it |
 
