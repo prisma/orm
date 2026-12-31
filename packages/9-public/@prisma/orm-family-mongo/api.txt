@@ -161,7 +161,7 @@
 (not exported) type DefinitionTarget<Definition> = Definition extends { readonly target: infer Target; } ? Target : never
 (not exported) type DefinitionTargetId<Definition> = Definition extends { readonly target: TargetPackRef<string, infer TargetId>; } ? TargetId : string
 (not exported) type DefinitionValueObjects<Definition> = Definition extends { readonly valueObjects?: infer ValueObjects extends Record<string, AnyValueObjectBuilder>; } ? ValueObjects : Record<never, never>
-(not exported) type DerivedRootModels<Models extends Record<string, AnyModelBuilder>> = Simplify_2<{ readonly [K in keyof Models as RootModelCollection<Models[K]>]: CrossRefFor<RootModelName_2<Models[K]>>; }>
+(not exported) type DerivedRootModels<Models extends Record<string, AnyModelBuilder>> = Simplify_2<{ readonly [K in keyof Models as RootModelName_2<Models[K]>]: CrossRefFor<RootModelName_2<Models[K]>>; }>
 (not exported) type DiscriminatorField<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = MongoModelsMap<TContract>[ModelName] extends { readonly discriminator: { readonly field: infer F extends string; }; } ? F : never
 (not exported) type DiscriminatorKey = Extract<RefusalKey, { readonly kind: 'discriminator'; }>
 (not exported) type DocumentIdField<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = OwnFieldStoredAs<TContract, ModelName, '_id'>
