@@ -3,7 +3,7 @@ import { MONGO_MIN_SERVER_VERSION } from '../server-version';
 
 const VERSION_QUERY = 'db.runCommand({ buildInfo: 1 })';
 
-function versionNumbersOf(text: string): string | undefined {
+function versionWithoutSuffix(text: string): string | undefined {
   return /^\d+(?:\.\d+){0,2}/.exec(text)?.[0];
 }
 
@@ -21,7 +21,7 @@ function isOlder(version: string, than: string): boolean {
 export function mongoDatabaseCapabilitiesNotProvided(
   versionText: string | undefined,
 ): DatabaseCapabilitiesNotProvided | undefined {
-  const databaseVersion = versionText === undefined ? undefined : versionNumbersOf(versionText);
+  const databaseVersion = versionText === undefined ? undefined : versionWithoutSuffix(versionText);
   if (databaseVersion === undefined) {
     return {
       database: 'MongoDB',

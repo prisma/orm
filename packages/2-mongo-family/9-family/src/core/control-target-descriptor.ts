@@ -25,7 +25,7 @@ export interface MongoControlTargetDescriptor<TContract extends MongoContract = 
   readonly contractSerializer: ContractSerializer<TContract>;
   readonly schemaVerifier: SchemaVerifier<TContract, MongoSchemaIR>;
   /**
-   * What the introspected database does not provide of what Prisma and the contract require of it. The family's `verifySchema` fails on it with `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`, and no control policy or strictness relaxes it. A target that implements it must also refuse the same database in its runner before any space runs, because the CLI then gives no advice that would change the database.
+   * Returns the requirements of Prisma and the contract that the introspected database does not meet. If there are any, the family's `verifySchema` fails with `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`, whatever the control policy or strictness. A target that implements this must also make its runner refuse such a database before it runs any contract space. The CLI assumes that it does: after this failure it does not suggest `db update` or another command that changes the database, because the runner would refuse to run it.
    */
   readonly databaseCapabilitiesNotProvided?: MongoDatabaseCapabilitiesNotProvidedFn;
 }

@@ -168,7 +168,7 @@ function ensureNoSpaceDeclaresReservedCollection(
   }
 }
 
-function refusedDatabase(
+function databaseRefusedFailure(
   versionText: string | undefined,
   space: string,
 ): MigrationRunnerFailure | undefined {
@@ -176,7 +176,7 @@ function refusedDatabase(
   if (notProvided === undefined) return undefined;
   const text = databaseCapabilitiesNotProvidedText(notProvided);
   const failure = migrationRunnerFailure('MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED', text, {
-    // For this space the CLI prints a summary of its own, and only the why says what was refused.
+    // For Prisma's own contract space the CLI replaces the failure's message with a summary of its own, so the reason has to be in `why` as well.
     why: isPrismaContractSpace(space) ? text : undefined,
     meta: { databaseCapabilitiesNotProvided: notProvided },
   });
@@ -261,7 +261,7 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
           const [firstSpace] = perSpaceOptions;
           if (firstSpace !== undefined) {
             cachedDeps ??= family.createRunnerDependencies({ driver });
-            const refused = refusedDatabase(
+            const refused = databaseRefusedFailure(
               await cachedDeps.readDatabaseVersionText(),
               firstSpace.space,
             );

@@ -5,17 +5,16 @@ import type {
 import type { MongoContract } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 
-/** The code of a verification that failed because of the database's version. */
 export const VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED =
   'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED';
 
-/** What the introspected `schema` shows its database does not provide of what Prisma and `contract` require, or `undefined` when it provides it all. */
+/** Returns the requirements of Prisma and `contract` that the database behind `schema` does not meet, or `undefined` when it meets them all. */
 export type MongoDatabaseCapabilitiesNotProvidedFn = (input: {
   readonly contract: MongoContract;
   readonly schema: MongoSchemaIR;
 }) => DatabaseCapabilitiesNotProvided | undefined;
 
-/** The subject of the issue that reports a database refused for its version. The issue holds only this expected side: one with no expected node is an extra, which a check across contract spaces drops. */
+/** Stands as the expected node of the issue that reports a refused database. The issue needs one: an issue without an expected node counts as an extra, and verification across contract spaces drops extras. */
 export class DatabaseCapabilitiesNode implements DiffableNode {
   readonly nodeKind = 'database-capabilities';
   readonly id = 'requiredCapabilities';

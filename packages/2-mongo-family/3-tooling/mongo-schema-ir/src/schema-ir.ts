@@ -11,7 +11,7 @@ export class MongoSchemaIR extends MongoSchemaIRNode {
   readonly collectionNames: ReadonlyArray<string>;
   /** Whether the schema was read from a database, which reports some index options with server defaults filled in. */
   readonly fromDatabase: boolean;
-  /** The version text of the server the schema was read from, such as `8.0.4`. A schema made from another keeps it. A check of the version refuses `undefined`, as it does a server that gives no version. */
+  /** The version text of the server the schema was read from, such as `8.0.4`. Pass it on when you build a new schema from this one: without it, verification fails as if the server had not reported its version. */
   readonly databaseVersionText?: string | undefined;
 
   private readonly _byName: Map<string, MongoSchemaCollection>;

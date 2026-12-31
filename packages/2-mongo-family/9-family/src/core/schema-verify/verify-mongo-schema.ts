@@ -37,7 +37,6 @@ export interface VerifyMongoSchemaOptions {
    * for parity with the SQL family verify so callers can pass the same envelope.
    */
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', string>>;
-  /** The target's check of the database, when it has one. */
   readonly databaseCapabilitiesNotProvided?: MongoDatabaseCapabilitiesNotProvidedFn | undefined;
 }
 
