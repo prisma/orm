@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A library integration must bring no contract, no models and no migrations of its own: the tables of the library are described by models in the application's contract."
+x-follows-from: [ASM-625994, POS-35911]
 ---
 
 # Scope

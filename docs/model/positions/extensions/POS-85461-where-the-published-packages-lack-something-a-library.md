@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Where the published packages lack something, a library integration must carry a small substitute, and its developer notes must record the gap."
+x-follows-from: [POS-35368]
 ---
 
 # Scope

@@ -10,9 +10,12 @@ x-belongs-to: /design/subjects/extensions.md
 
 > This page is binding. If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Extensions](../extensions.md). <!-- recall -->
 
-A *library integration* is a package that lets a library store its data through the application's Prisma ORM client. Many libraries keep data in the application's database: one for authentication keeps users and sessions, and one for background jobs keeps the jobs. Such a library doesn't talk to the database itself. The application gives it an object through which it stores its data, and the integration builds this object from the client.
+A *library integration* is a package that lets a library store its data through the application's Prisma ORM client.[^TRM-923714] Many libraries keep data in the application's database: one for authentication keeps users and sessions, and one for background jobs keeps the jobs. Such a library doesn't talk to the database itself. The application gives it an object through which it stores its data, and the integration builds this object from the client.[^POS-35911]
 
-An integration is no [extension](../extensions.md), because it adds nothing to Prisma ORM and uses only what is there. The first is `@prisma/orm-better-auth`, for the library Better Auth, which signs users in:
+[^TRM-923714]: **TRM-923714.** **Library integration** A library integration is a package that lets a library, such as Better Auth, store its data through the client of the application; it is no extension, because it adds nothing to Prisma ORM. *Explained in:* [Glossary](../../glossary.md#library-integration)
+[^POS-35911]: **POS-35911.** A library integration must send every storage call of the library through the application's ORM client, and no SQL statements of its own beside it. *Scope:* Every library integration. The client checks models and fields against the contract, converts the values, and runs inside the application's transactions. A filter of the ORM client may contain a piece of raw SQL.
+
+An integration is no [extension](../extensions.md), because it adds nothing to Prisma ORM and uses only what is there.[^TRM-923714] The first is `@prisma/orm-better-auth`, for the library Better Auth, which signs users in:
 
 ```ts
 export const auth = betterAuth({
@@ -34,8 +37,9 @@ An integration builds only on the published packages of the framework and of the
 
 Anybody can therefore write an integration. If Prisma's own integration needed something private, an author outside Prisma couldn't write theirs. When we build ours under the same rule, we find out what the published packages lack. The package is also not tied to our repository, and can move to that of the library without being rewritten.
 
-The price of this rule is that the types inside such a package are loose, because no published type says "a client whose contract lists these models". Its correctness therefore rests on the check of the contract and on its tests. And where the published packages lack something, the integration carries a small substitute, and its developer notes record the gap.[^POS-85461]
+The price of this rule is that the types inside such a package are loose, because no published type says "a client whose contract lists these models". Its correctness therefore rests on the check of the contract and on its tests.[^POS-17966] And where the published packages lack something, the integration carries a small substitute, and its developer notes record the gap.[^POS-85461]
 
+[^POS-17966]: **POS-17966.** A library integration must compare the application's contract with the models and fields that the library needs as this application has configured it, and report what doesn't fit. *Scope:* Every library integration, wherever the library gives it an opportunity to run the check. It reports missing models and fields, fields of the wrong type, and fields that are optional or required where the library can't work with that.
 [^POS-85461]: **POS-85461.** Where the published packages lack something, a library integration must carry a small substitute, and its developer notes must record the gap. *Scope:* Every library integration, instead of using something private.
 
 For the library's own packages, there is no such rule: an integration may have to use a part of the library that the library calls internal, and that can change in any release. It then accepts only a narrow range of the library's versions, and is tested with the lowest of them and the newest one against which it was built.[^POS-82449]
@@ -65,22 +69,20 @@ model Post {
 }
 ```
 
-The integration brings no contract of its own, for four reasons ([ADR 328](../../../architecture%20docs/adrs/ADR%20328%20-%20A%20library%20integration%20uses%20only%20published%20entrypoints%20and%20its%20models%20live%20in%20the%20application%20contract.md)):
+The integration brings no contract of its own[^POS-15032], for four reasons ([ADR 328](../../../architecture%20docs/adrs/ADR%20328%20-%20A%20library%20integration%20uses%20only%20published%20entrypoints%20and%20its%20models%20live%20in%20the%20application%20contract.md)):
 
 - **It works through the application's client, and this client reaches only the application's contract.**[^POS-35911] This reason is enough by itself, because every call of the library goes this way.
-- **Which tables the library needs depends on the application.** In Better Auth, for example, each plugin that the application turns on adds tables and columns. So no package could bring a contract that is right for every application.
+- **Which tables the library needs depends on the application.** In Better Auth, for example, each plugin that the application turns on adds tables and columns. So no package could bring a contract that is right for every application.[^ASM-625994]
 - **The application's own models have ordinary relations to those of the library.** Here, a query can load a user together with their posts. If `User` were in the contract of a package, the ORM client couldn't follow the relation.
 - **The library's tables change in the same migrations as the application's,** and are reviewed in the same way.
 
-[^POS-35911]: **POS-35911.** A library integration must send every storage call of the library through the application's ORM client, and no SQL statements of its own beside it. *Scope:* Every library integration. The client checks models and fields against the contract, converts the values, and runs inside the application's transactions. A filter of the ORM client may contain a piece of raw SQL.
+[^ASM-625994]: **ASM-625994.** Which tables a library needs can depend on how the application has configured it.
 
 A library whose tables are the same in every application, and which the application never changes and never queries through its own client, would be a reason to look at this decision again.[^POS-15032] Tables that a package brings with a contract of its own may fit this case better, as they do for the tables in which Supabase keeps its users.
 
 ## The integration checks the contract, and adds missing models on request
 
 **The integration compares** the contract with the models and fields that the library needs in this application.[^POS-17966] It finds missing models and fields, fields of the wrong type, and fields that are optional or required where the library can't work with that.
-
-[^POS-17966]: **POS-17966.** A library integration must compare the application's contract with the models and fields that the library needs as this application has configured it, and report what doesn't fit. *Scope:* Every library integration, wherever the library gives it an opportunity to run the check. It reports missing models and fields, fields of the wrong type, and fields that are optional or required where the library can't work with that.
 
 **The integration reports** a problem wherever the library gives it an opportunity to run the check. The library then stops, with a message that says what to add or to change, and shows the lines for the Prisma schema.[^POS-48672]
 
@@ -101,16 +103,16 @@ The integration compares with the emitted contract, but edits the contract sourc
 
 ## The application's developers change the library's models and tables
 
-The developers of the application emit the contract with the library's models, and change the database. The library decides which models it needs, and the integration and Prisma ORM do the rest:
+The developers of the application emit the contract with the library's models, and change the database.[^POS-73248] The library decides which models it needs, and the integration and Prisma ORM do the rest:
+
+[^POS-73248]: **POS-73248.** The application must own the library's models and their tables: it emits the contract and changes the database. *Scope:* Every library whose models are in the application's contract.
 
 | Who | What |
 | --- | --- |
 | The library | decides which models and fields it needs, and stores its data through the integration |
-| The integration | turns these calls into calls of the application's client, compares the contract with what the library needs, reports what is missing, and adds it if asked |
+| The integration | turns these calls into calls of the application's client[^POS-35911], compares the contract with what the library needs[^POS-17966], reports what is missing, and adds it if asked |
 | The developers of the application | own the contract with the library's models, emit it, and change the database[^POS-73248] |
 | Prisma ORM | runs the queries that were planned for this contract, and plans and runs the changes to the database |
-
-[^POS-73248]: **POS-73248.** The application must own the library's models and their tables: it emits the contract and changes the database. *Scope:* Every library whose models are in the application's contract.
 
 An integration names Prisma ORM's packages as *peer dependencies*, so it uses the copies that the application has installed.[^POS-47923] It accepts the [same versions](publishing-an-extension.md) of them as an extension does ([ADR 330](../../../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package%27s%20version%20and%20an%20API%27s%20name.md)).[^POS-48633][^POS-25242] It needs the tools of Prisma ORM only to find the files of the contract, and loads them only when it is asked to add models.[^POS-88171] So an application that serves requests doesn't load them.
 

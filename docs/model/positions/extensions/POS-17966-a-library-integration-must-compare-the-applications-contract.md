@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A library integration must compare the application's contract with the models and fields that the library needs as this application has configured it, and report what doesn't fit."
+x-follows-from: [ASM-625994, POS-15032]
 ---
 
 # Scope
