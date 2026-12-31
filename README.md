@@ -2,7 +2,7 @@
 
 Updated 2026-12-31 10:31 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655) and [#31620](https://github.com/prisma/orm/pull/31620) are the first.
 
-**[Needs you](#what-needs-you):** 0 pull requests to approve, and 5 other things.
+**[Needs you](#what-needs-you):** 0 pull requests to approve, and 2 other things.
 
 ## How far from GA
 
@@ -84,9 +84,6 @@ Nothing to approve.
 | --- | --- |
 | **Nested transactions on MongoDB.** [#31627](https://github.com/prisma/orm/pull/31627) said that there are none, and you rejected that. The session vader-75 discusses it with you in its own chat (workspace `mongo-transactions`) | Soon: [#31627](https://github.com/prisma/orm/pull/31627) and [#31643](https://github.com/prisma/orm/pull/31643) wait |
 | **A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it | Soon: it holds up each review |
-| **May a warning of `migration plan` and `db update` carry its next commands as data?** An error does already; a warning has them only in its text, so an agent has to parse them. It needs one optional field in the framework. I recommend yes | Before [#31626](https://github.com/prisma/orm/pull/31626) goes to Steward |
-| **May the `prisma-8` skill keep allowing a "repair" of a migration that a database has applied?** That is for a deploy that fails because somebody changed the database by hand. I recommend yes, with a sentence on when it applies | Not urgent |
-| **What does `db update` do with the tables of an extension that a project has removed?** The design says that nothing drops them. The product does: by default it asks first, on every database. I would change the design, because `db update` drops every other table that no contract declares, too. It would then say that an extension created the table | Not urgent, but before GA (TML-4587) |
 
 ## Pull requests: in work, nothing to do
 
@@ -101,7 +98,7 @@ Nothing to approve.
 | [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | Rebuilt on `main` with one purpose. Somebody new reads the whole now, and a local review and CodeRabbit run beside it. Then Steward and you |
 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | Is reduced to one point: `db init` leaves alone what no contract declares. Merges before [#31700](https://github.com/prisma/orm/pull/31700) |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | Goes into [#31695](https://github.com/prisma/orm/pull/31695) |
-| [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Goes on since 31 December. Its author first lists what does not belong to its purpose |
+| [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Is reduced to one point, about half its size: 7.0 is the oldest server, tested and enforced |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Steward found ten points. Seven come from a commit that it shares with [#31686](https://github.com/prisma/orm/pull/31686) and go away when that one has merged; its author corrects the rest. Then Steward once more |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Goes on since 31 December. Its author first lists what does not belong to its purpose |
 
