@@ -3361,7 +3361,6 @@
 ./schema-ir: class MongoSchemaIndex, readonly optional property default_language?: string | undefined
 ./schema-ir: class MongoSchemaIndex, readonly optional property expireAfterSeconds?: number | undefined
 ./schema-ir: class MongoSchemaIndex, readonly optional property language_override?: string | undefined
-./schema-ir: class MongoSchemaIndex, readonly optional property missingOnShards?: readonly string[] | undefined
 ./schema-ir: class MongoSchemaIndex, readonly optional property partialFilterExpression?: Record<string, unknown> | undefined
 ./schema-ir: class MongoSchemaIndex, readonly optional property sparse?: boolean | undefined
 ./schema-ir: class MongoSchemaIndex, readonly optional property weights?: Record<string, number> | undefined
@@ -3398,7 +3397,6 @@
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property default_language?: string | undefined
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property expireAfterSeconds?: number | undefined
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property language_override?: string | undefined
-./schema-ir: interface MongoSchemaIndexOptions, readonly optional property missingOnShards?: readonly string[] | undefined
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property partialFilterExpression?: Record<string, unknown> | undefined
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property sparse?: boolean | undefined
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property unique?: boolean | undefined

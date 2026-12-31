@@ -1620,54 +1620,34 @@ function refusedDatabase(error: object): string {
   return named === undefined ? 'the database' : `database ${named}`;
 }
 
-/** The failure when `op` finds its index in the list, the index is unfinished, and MongoDB refuses the command that waits for it. `found` is the index as the schema has it. */
+/** The failure when `op` finds its index in the list, the index is unfinished, and MongoDB refuses the command that waits for it. */
 function unfinishedIndexFailure(
   op: MongoMigrationPlanOperation,
   command: CreateIndexCommand,
   refusal: object,
-  { missingOnShards }: MongoSchemaIndex,
   before: Ran,
 ): MongoMigrationRunnerResult {
   const unauthorized = !isIndexConflictError(refusal);
   const refused = unauthorized
     ? `the database user lacks the permission createIndex on ${refusedDatabase(refusal)}, which the built-in role readWrite includes`
     : 'MongoDB refuses that, because the index has other options than Prisma gives it, such as hidden';
-  const index = `Index ${indexNameOf(command)} on collection ${command.collection}`;
-  const shards =
-    missingOnShards &&
-    `${missingOnShards.length === 1 ? 'shard' : 'shards'} ${missingOnShards.join(', ')}`;
-  const { message, cause, once } =
-    shards === undefined
-      ? {
-          message: `${index} is not finished: MongoDB is still creating it, and can still remove it`,
-          cause:
-            'MongoDB removes it if a document does not fit, for example if two hold the same value of a unique index. Prisma waits for that by sending createIndexes again',
-          once: 'MongoDB has finished',
-        }
-      : {
-          message: `${index} is missing on ${shards}`,
-          cause: `In a sharded cluster, a collection is spread over several servers, the shards. MongoDB could not create the index on ${shards}, for example because two documents there hold the same value of a unique index. Prisma would create it there by sending createIndexes again`,
-          once: 'every shard has the index with the same options',
-        };
-  return runnerFailure('MIGRATION.EXECUTION_FAILED', message, {
-    why: [
-      `${cause}, but ${refused}.`,
-      rerunText(
-        `Once ${unauthorized ? 'the user has it, or ' : ''}${once}, run the command again`,
+  const index = indexNameOf(command);
+  return runnerFailure(
+    'MIGRATION.EXECUTION_FAILED',
+    `Index ${index} on collection ${command.collection} is not finished: MongoDB is still creating it, and can still remove it`,
+    {
+      why: `MongoDB removes it if a document does not fit, for example if two hold the same value of a unique index. Prisma waits for that by sending createIndexes again, but ${refused}. ${rerunText(
+        `Once ${unauthorized ? 'the user has it, or ' : ''}MongoDB has finished, run the command again`,
         before,
-      ),
-      ...(shards === undefined && hasOtherSteps(op)
-        ? ['If MongoDB removes the index, the next run also repeats the other steps of this op.']
-        : []),
-    ].join(' '),
-    meta: {
-      operationId: op.id,
-      mongoCode: Reflect.get(refusal, 'code'),
-      index: indexNameOf(command),
-      collection: command.collection,
-      ...ifDefined('missingOnShards', missingOnShards),
+      )}`,
+      meta: {
+        operationId: op.id,
+        mongoCode: Reflect.get(refusal, 'code'),
+        index,
+        collection: command.collection,
+      },
     },
-  });
+  );
 }
 
 /** The index that a schema issue is about, if the contract has it under this name and the database has not finished it. */
@@ -1675,14 +1655,9 @@ function unfinishedIndexOf({ expected, actual }: SchemaDiffIssue): MongoSchemaIn
   return expected instanceof MongoSchemaIndex &&
     actual instanceof MongoSchemaIndex &&
     expected.name === actual.name &&
-    (actual.building || actual.missingOnShards)
+    actual.building
     ? actual
     : undefined;
-}
-
-/** Whether `op` does more than create indexes. */
-function hasOtherSteps(op: MongoMigrationPlanOperation): boolean {
-  return op.execute.some(({ command }) => !(command instanceof CreateIndexCommand));
 }
 
 function createsIndex(op: MongoMigrationPlanOperation): boolean {
@@ -2722,15 +2697,7 @@ export class MongoMigrationRunner {
           throw error;
         }
         if (isDuplicateKeyError(error)) {
-          const failure = await repeatedValues(command, error);
-          return failure.ok || !hasOtherSteps(operation)
-            ? failure
-            : notOk(
-                withAdvice(
-                  failure.failure,
-                  'The next run also repeats the other steps of this op.',
-                ),
-              );
+          return await repeatedValues(command, error);
         }
         if (!isIndexConflictError(error) && Reflect.get(error, 'code') !== MONGO_UNAUTHORIZED) {
           throw error;
@@ -2738,8 +2705,8 @@ export class MongoMigrationRunner {
         const index = (await this.deps.introspectSchema())
           .collection(command.collection)
           ?.indexes.find(({ name }) => name === indexNameOf(command));
-        if (index?.building || index?.missingOnShards) {
-          return unfinishedIndexFailure(operation, command, error, index, before);
+        if (index?.building) {
+          return unfinishedIndexFailure(operation, command, error, before);
         }
       }
     }
@@ -2760,7 +2727,7 @@ export class MongoMigrationRunner {
       const { ok, summary, schema } = await this.compareSchema(options);
       if (ok) return undefined;
       const { issues } = schema;
-      if (issues.length > 0 && issues.every((issue) => unfinishedIndexOf(issue)?.building)) {
+      if (issues.length > 0 && issues.every((issue) => unfinishedIndexOf(issue) !== undefined)) {
         waited = true;
         await new Promise((resolve) => setTimeout(resolve, pause));
         continue;

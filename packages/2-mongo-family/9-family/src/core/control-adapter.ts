@@ -69,7 +69,7 @@ export interface MongoRunnerDependencies {
   readonly executeDdl: (command: AnyMongoDdlCommand) => Promise<void>;
   readonly prismaCollectionOps: PrismaCollectionOperations;
   readonly introspectSchema: () => Promise<MongoSchemaIR>;
-  /** Throws when the database user lacks the permission `introspectSchema` needs to tell a finished index from an unfinished one. The runner calls it before the first operation, so that a run does not find out after it changed the database. */
+  /** Throws when the database user lacks the permission `introspectSchema` needs to tell a finished index from an unfinished one. The runner calls it before the first operation, so that a run does not find out after its operations. */
   readonly assertIndexStateReadable?: () => Promise<void>;
 }
 

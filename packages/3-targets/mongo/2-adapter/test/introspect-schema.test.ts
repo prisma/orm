@@ -6,7 +6,6 @@ import {
   MongoSchemaIR,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
-import { ifDefined } from '@internal/utils/defined';
 import { type Db, MongoClient, MongoServerError } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -308,7 +307,6 @@ describe('introspectSchema', () => {
     type IndexDoc = Record<string, unknown>;
     type CollectionInfo = Record<string, unknown>;
     interface ShardStatistics {
-      readonly shard?: string;
       readonly building?: readonly string[];
       readonly finished?: readonly string[];
     }
@@ -327,8 +325,7 @@ describe('introspectSchema', () => {
         const shards = collection?.shards;
         if (shards instanceof Error) throw shards;
         const finished = collection?.indexes.map((index) => String(index['name'])) ?? [];
-        return (shards ?? [{ finished }]).map(({ shard, building = [], finished = [] }) => ({
-          ...ifDefined('shard', shard),
+        return (shards ?? [{ finished }]).map(({ building = [], finished = [] }) => ({
           indexBuilds: building,
           indexSizes: Object.fromEntries([...building, ...finished].map((index) => [index, 4096])),
         }));
@@ -383,28 +380,11 @@ describe('introspectSchema', () => {
         ).toEqual(unfinished);
       });
 
-      it('is marked with the shards that lack it when its build failed only there', async () => {
-        const ir = await introspectSchema(
-          makeDb([
-            {
-              info: { name: 'users' },
-              indexes: [{ name: 'new', key: { b: 1 } }],
-              shards: [
-                { shard: 's3', finished: ['_id_'] },
-                { shard: 's1', finished: ['_id_', 'new'] },
-                { shard: 's2', finished: ['_id_'] },
-              ],
-            },
-          ]),
-        );
-
-        expect(
-          ir.collection('users')?.indexes.map(({ name, building, missingOnShards }) => ({
-            name,
-            building,
-            missingOnShards,
-          })),
-        ).toEqual([{ name: 'new', building: undefined, missingOnShards: ['s2', 's3'] }]);
+      it('counts as finished when no shard is still building it, also if one lacks it', async () => {
+        expect(await introspected([{ finished }, { finished: ['_id_', 'ready'] }])).toEqual([
+          { name: 'ready', building: undefined },
+          { name: 'new', building: undefined },
+        ]);
       });
 
       it('is left out when its build failed after the list of indexes was read, so that no shard has it', async () => {
@@ -465,7 +445,6 @@ describe('introspectSchema', () => {
             {
               $project: {
                 _id: 0,
-                shard: 1,
                 indexBuilds: { $ifNull: ['$storageStats.indexBuilds', []] },
                 indexSizes: { $ifNull: ['$storageStats.indexSizes', {}] },
               },

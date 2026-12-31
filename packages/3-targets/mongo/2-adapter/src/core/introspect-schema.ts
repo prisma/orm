@@ -50,7 +50,6 @@ function withoutDbRefs(value: unknown): unknown {
 
 /** What one shard, or a server that is not sharded, reports about a collection's indexes. */
 interface IndexStatistics {
-  readonly shard?: string;
   /** The names of the unfinished indexes. */
   readonly indexBuilds: readonly string[];
   /** The size of each index, finished or not, by its name. */
@@ -74,7 +73,6 @@ async function readIndexStatistics(
           {
             $project: {
               _id: 0,
-              shard: 1,
               indexBuilds: { $ifNull: ['$storageStats.indexBuilds', []] },
               indexSizes: { $ifNull: ['$storageStats.indexSizes', {}] },
             },
@@ -108,10 +106,10 @@ export async function assertIndexStateReadable(db: Db): Promise<void> {
   await readIndexStatistics(db, PRISMA_COLLECTION_NAMES.signatures);
 }
 
-type IndexState = Pick<MongoSchemaIndexOptions, 'building' | 'missingOnShards'>;
+type IndexState = Pick<MongoSchemaIndexOptions, 'building'>;
 
 /**
- * The indexes of a collection, each with what `listIndexes` does not say: whether it is finished, and which shards lack it. See ADR 188, "An index is in the list before it is finished". Only shards that hold part of the collection answer the statistics. The list is read first, so an index that MongoDB finishes in between counts as finished. One that it removes in between is on no shard, so it is left out.
+ * The indexes of a collection, each with what `listIndexes` does not say: whether it is finished, which it is once no shard is still creating it. See ADR 188, "An index is in the list before it is finished". Only shards that hold part of the collection answer the statistics. The list is read first, so an index that MongoDB finishes in between counts as finished. One that it removes in between is on no shard, so it is left out.
  */
 async function readIndexes(
   db: Db,
@@ -129,11 +127,7 @@ async function readIndexes(
 /** What the shards' statistics say of an index, or `undefined` when no shard has it. */
 function indexStateOf(name: string, shards: readonly IndexStatistics[]): IndexState | undefined {
   if (shards.some(({ indexBuilds }) => indexBuilds.includes(name))) return { building: true };
-  const lacking = shards.filter(({ indexSizes }) => !Object.hasOwn(indexSizes, name));
-  if (lacking.length === shards.length) return undefined;
-  return lacking.length === 0
-    ? {}
-    : { missingOnShards: lacking.map(({ shard }) => String(shard)).sort() };
+  return shards.some(({ indexSizes }) => Object.hasOwn(indexSizes, name)) ? {} : undefined;
 }
 
 function parseIndex(doc: Document, state: IndexState): MongoSchemaIndex {

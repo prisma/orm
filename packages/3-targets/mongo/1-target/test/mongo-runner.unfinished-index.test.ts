@@ -18,12 +18,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { MongoServerError } from 'mongodb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  createIndex,
-  dropCollection,
-  dropIndex,
-  renameCollection,
-} from '../src/core/migrations/migration-factories';
+import { createIndex, dropCollection, dropIndex } from '../src/core/migrations/migration-factories';
 import {
   ALL_POLICY,
   execute,
@@ -39,9 +34,7 @@ const createEmailIndex = createIndex('users', [{ field: 'email', direction: 1 }]
 const mongoError = (code: number, codeName: string, errmsg = codeName) =>
   new MongoServerError({ ok: 0, code, codeName, errmsg });
 
-function usersIndexedBy(
-  state: Pick<MongoSchemaIndexOptions, 'building' | 'missingOnShards'>,
-): MongoSchemaIR {
+function usersIndexedBy(state: Pick<MongoSchemaIndexOptions, 'building'>): MongoSchemaIR {
   const email = new MongoSchemaIndex({
     name: 'email_1',
     keys: [{ field: 'email', direction: 1 }],
@@ -250,8 +243,6 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
     );
     const canBeRemoved =
       'MongoDB removes it if a document does not fit, for example if two hold the same value of a unique index.';
-    const onShards =
-      'In a sharded cluster, a collection is spread over several servers, the shards. MongoDB could not create the index on shard s2, for example because two documents there hold the same value of a unique index.';
     const noPermission =
       'the database user lacks the permission createIndex on database shop, which the built-in role readWrite includes.';
     const otherOptions =
@@ -307,38 +298,6 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
           mongoCode: refused.code,
           index: 'email_1',
           collection: 'users',
-          databaseUnchanged: true,
-        },
-      });
-    });
-
-    it.each([
-      {
-        refused: conflict,
-        why: `${onShards} Prisma would create it there by sending createIndexes again, but ${otherOptions} Once every shard has the index with the same options, run the command again; ${ending}`,
-      },
-      {
-        refused: unauthorized,
-        why: `${onShards} Prisma would create it there by sending createIndexes again, but ${noPermission} Once the user has it, or every shard has the index with the same options, run the command again; ${ending}`,
-      },
-    ])('stops when a shard lacks the index ($refused.codeName)', async ({ refused, why }) => {
-      const harness = harnessWithIndex({
-        ddlError: refused,
-        liveSchema: usersIndexedBy({ missingOnShards: ['s2'] }),
-      });
-
-      const result = await execute(harness, [createEmailIndex]);
-
-      expect(failureFields(result.assertNotOk())).toEqual({
-        code: 'MIGRATION.EXECUTION_FAILED',
-        message: 'Index email_1 on collection users is missing on shard s2',
-        why,
-        meta: {
-          operationId: 'index.users.create(email_1)',
-          mongoCode: refused.code,
-          index: 'email_1',
-          collection: 'users',
-          missingOnShards: ['s2'],
           databaseUnchanged: true,
         },
       });
@@ -480,37 +439,6 @@ describe('MongoMigrationRunner, an error that MongoDB did not raise while the ru
   });
 });
 
-describe('MongoMigrationRunner, an unfinished index of an operation with other steps', () => {
-  const again = 'The next run also repeats the other steps of this op.';
-  const other = [dropCollection('old'), renameCollection('users', 'old'), createEmailIndex].flatMap(
-    ({ execute }) => execute,
-  );
-  const duplicate = mongoError(11000, 'DuplicateKey', 'E11000 dup key: { email: "a" }');
-  const unauthorized = mongoError(13, 'Unauthorized');
-
-  const whyOf = async (
-    ddlError: Error,
-    execute_: typeof other,
-    state: Parameters<typeof usersIndexedBy>[0],
-  ) => {
-    const harness = makeHarness({ ddlError, liveSchema: usersIndexedBy(state) });
-    harness.inspectionExecutor.indexes = [{ name: 'email_1', key: { email: 1 } }];
-    return (await execute(harness, [{ ...createEmailIndex, execute: execute_ }])).assertNotOk().why;
-  };
-
-  it('says that the next run repeats them once MongoDB has removed the index', async () => {
-    expect(await whyOf(duplicate, other, {})).toContain(again);
-    expect(await whyOf(unauthorized, other, { building: true })).toContain(
-      'If MongoDB removes the index, the next run also repeats the other steps of this op.',
-    );
-  });
-
-  it('says nothing of them when the next run skips them, or there are none', async () => {
-    expect(await whyOf(unauthorized, other, { missingOnShards: ['s2'] })).not.toContain('repeats');
-    expect(await whyOf(duplicate, [...createEmailIndex.execute], {})).not.toContain('repeats');
-  });
-});
-
 describe('MongoMigrationRunner, a database user who may not read whether indexes are finished', () => {
   const refused = structuredError('CONTRACT.INDEX_STATE_READ_FAILED', 'Could not read', {
     why: 'The user lacks the permission.',
@@ -639,18 +567,6 @@ describe('MongoMigrationRunner, an unfinished index of the contract that no oper
     const failure = result.assertNotOk();
     expect({ code: failure.code, signed }).toEqual({
       code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
-      signed: 0,
-    });
-    expect(failure.why).toContain(again);
-  });
-
-  it('is not waited for when a shard lacks it, and the error says what runs again', async () => {
-    const { result, reads, signed } = await run([usersIndexedBy({ missingOnShards: ['s2'] })]);
-
-    const failure = result.assertNotOk();
-    expect({ code: failure.code, reads, signed }).toEqual({
-      code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
-      reads: 1,
       signed: 0,
     });
     expect(failure.why).toContain(again);

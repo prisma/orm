@@ -362,7 +362,7 @@ function planCollectionDiff(
 
   for (const [lookupKey, idx] of destLookup) {
     const existing = originLookup.get(lookupKey);
-    if (existing?.name !== idx.name || existing.building || existing.missingOnShards) {
+    if (existing?.name !== idx.name || existing.building) {
       const asWritten =
         writtenDestColl?.indexes.find((written) => written.name === idx.name) ?? idx;
       creates.push(

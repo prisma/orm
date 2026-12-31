@@ -95,14 +95,11 @@ describe('mongoSchemaToView indexes', () => {
     ]);
   });
 
-  it.each([
-    { state: { building: true }, label: 'index (email) (not finished)' },
-    { state: { missingOnShards: ['s2'] }, label: 'index (email) (missing on shard s2)' },
-  ])('says what the database reports of an index: $label', ({ state, label }) => {
+  it('says that an index is not finished', () => {
     const email = new MongoSchemaIndex({
       name: 'email_1',
       keys: [{ field: 'email', direction: 1 }],
-      ...state,
+      building: true,
     });
     const view = mongoSchemaToView(
       new MongoSchemaIR([new MongoSchemaCollection({ name: 'users', indexes: [email] })], {
@@ -114,6 +111,6 @@ describe('mongoSchemaToView indexes', () => {
     expect({
       label: index?.labelParts.map(({ text }) => text).join(''),
       meta: index?.meta,
-    }).toMatchObject({ label, meta: state });
+    }).toMatchObject({ label: 'index (email) (not finished)', meta: { building: true } });
   });
 });
