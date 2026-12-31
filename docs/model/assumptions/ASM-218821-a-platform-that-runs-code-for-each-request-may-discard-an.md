@@ -5,4 +5,5 @@ description: "A platform that runs code for each request may discard an applicat
 
 # Presented in
 
+* [Creating and closing a client](../../design/subjects/runtime-and-middleware/client.md)
 * [Supported platforms](../../design/subjects/supported-platforms.md)

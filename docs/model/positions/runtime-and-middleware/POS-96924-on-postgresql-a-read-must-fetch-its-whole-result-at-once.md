@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "On PostgreSQL, a read must fetch its whole result at once, unless the application sets the option `cursor`, with which the driver fetches the rows in batches."
+x-follows-from: [ASM-341324]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A SQL driver must check that a connection of a pool is alive before it sends a statement on it, if the connection was idle for a while."
+x-follows-from: [POS-15191]
 ---
 
 # Scope

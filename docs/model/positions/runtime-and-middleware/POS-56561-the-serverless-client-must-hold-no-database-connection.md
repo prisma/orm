@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "The serverless client must hold no database connection itself, and each request that sends a query must open its own."
-x-follows-from: [ASM-218821]
+x-follows-from: [ASM-218821, ASM-317453]
 ---
 
 # Scope

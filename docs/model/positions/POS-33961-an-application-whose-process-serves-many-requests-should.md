@@ -10,4 +10,5 @@ Applications on a server that runs for a long time. The driver keeps a pool of c
 # Presented in
 
 * [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)
+* [Creating and closing a client](../../design/subjects/runtime-and-middleware/client.md)
 * [Supported platforms](../../design/subjects/supported-platforms.md)

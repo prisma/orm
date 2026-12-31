@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Closing a client must never cut off an open transaction, nor refuse work on a connection that somebody holds."
+x-follows-from: [POS-36758]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Without a logger of the application, the client must leave out messages at debug level."
+x-follows-from: [POS-55053]
 ---
 
 # Scope

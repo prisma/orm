@@ -8,3 +8,4 @@ description: "A dedicated connection is one that the application or an extension
 
 * [Glossary](../../design/glossary.md)
 * [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)
+* [Creating and closing a client](../../design/subjects/runtime-and-middleware/client.md)

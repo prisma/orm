@@ -11,3 +11,4 @@ Every client on a SQL database, also if the server has answered the attempt to r
 # Presented in
 
 * [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)
+* [Creating and closing a client](../../design/subjects/runtime-and-middleware/client.md)

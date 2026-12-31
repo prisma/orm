@@ -15,3 +15,4 @@ Every client on a SQL database, unless the application turns it off with `verify
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Errors](../../../design/subjects/errors.md)
 * [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
+* [Creating and closing a client](../../../design/subjects/runtime-and-middleware/client.md)

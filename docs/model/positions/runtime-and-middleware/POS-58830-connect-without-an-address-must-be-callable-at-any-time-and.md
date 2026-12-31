@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`connect()` without an address must be callable at any time and any number of times, until the client is closed."
+x-follows-from: [POS-33961]
 ---
 
 # Scope
