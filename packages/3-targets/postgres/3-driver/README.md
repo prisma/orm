@@ -92,7 +92,7 @@ The policies are scoped to each driver query; caller-owned clients and the globa
 
 - **When somebody replaced `query`, the rows stay.** It makes no difference whether a function was set on the client or, as tracing tools do, on `Client.prototype`, or whether a subclass or a `Proxy` stands before the client. Such code may keep results and read them later. [How the driver tells](#how-the-driver-knows-that-only-pg-handles-a-result) is below.
 - **A result that `pg` didn't make keeps its rows,** which the driver knows by `addRow`, a method of `pg`'s `Result` class. A stand-in for `pg` in a test may give one object for every statement. The results of `pg`'s native client have no such method either.
-- **Otherwise, what stands in the place of the rows throws** `DRIVER.RESULT_ROWS_TAKEN` when somebody reads it, and doesn't look like an empty list. Only code that reaches a result past the methods of `pg` can get there, such as a listener on `client.connection`.
+- **Otherwise, what stands in the place of the rows throws** `DRIVER.RESULT_ROWS_TAKEN` when somebody reads it, and doesn't look like an empty list. Only code that reaches a result past the methods of `pg` can get there, such as a listener on `client.connection` that keeps the result of the client's active query.
 
 ### How the driver knows that only pg handles a result
 
@@ -110,7 +110,7 @@ Large reads then need more CPU, and the rows of a finished statement stay in mem
 
 **For a new version of `pg`,** the workflow [`pg-newest-nightly.yml`](../../../../.github/workflows/pg-newest-nightly.yml) fails if a method changed. Read the change, and add the new hash if the rows still go only to whoever called `query()`. Until a release has it, applications with that version of `pg` get rows the slower way.
 
-The driver asks when it sends the statement, not earlier, because a method can be replaced while a statement waits for its turn. It doesn't see listeners on `client.connection`, a replaced member that `pg` marks as its own with `_` and that isn't on the list, such as `_connect`, or an `emit` that was replaced for all of Node before the driver was loaded.
+The driver asks when it sends the statement, not earlier, because a method can be replaced while a statement waits for its turn. It doesn't see listeners on `client.connection`, a replaced member that `pg` marks as its own with `_` and that isn't on the list, such as `_connect`, an accessor on a prototype of `pg`, such as `callback` on `pg.Query.prototype`, or an `emit` that was replaced for all of Node before the driver was loaded.
 
 ### A statement is sent once
 

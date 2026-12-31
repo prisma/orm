@@ -59,14 +59,14 @@ export class AggregateReducers {
       const all = aggregateOperationNames(registry).filter(
         (operation) => !this.#options.isMember(operation),
       );
-      names = { all, takenByBase: all.filter((operation) => !this.#isInherited(operation)) };
+      names = { all, takenByBase: all.filter((operation) => !this.#addToBaseClass(operation)) };
       this.#namesByRegistry.set(registry, names);
     }
     return names;
   }
 
-  /** Whether collections inherit the reducer of this operation. The first client that has the operation adds it to the base class. */
-  #isInherited(operation: string): boolean {
+  /** Adds the reducer of this operation to the base class, unless an earlier client did, and tells whether collections now inherit it. They don't when the base class has a method of that name. */
+  #addToBaseClass(operation: string): boolean {
     if (this.#inherited.has(operation)) return true;
     const { base, reduce } = this.#options;
     if (Object.hasOwn(base(), operation)) return false;

@@ -3,23 +3,16 @@ import { type DriverRuntimeError, driverError } from './driver-error';
 
 function rowsTakenError(): DriverRuntimeError {
   const fix =
-    'Find the code that changes how pg works, in your application or in a package such as a tracing tool. Before it passes a result on to Prisma, it has to read the rows, keep a reference to the `rows` array, or copy the result.';
+    'If you can change the code that read the rows, have it wrap the `query` method of pg, on `Client.prototype` or on each client, and read them there. Prisma detects that and leaves the rows in the results. The stack trace shows this code.';
   return Object.assign(
     driverError(
       'DRIVER.RESULT_ROWS_TAKEN',
       'Prisma has read this result of pg and taken its rows out, so that they do not stay in memory.',
     ),
     {
-      why: 'Code in your application or in a package read the rows after Prisma had taken them out. Prisma takes them out only if it finds no wrapper around the `query` method of pg and no change to the code of pg. So the code that read these rows got the result in a way that Prisma does not detect.',
+      why: 'Code in your application or in a package read the rows after Prisma had taken them out. Prisma takes them out only if it finds no wrapper around the `query` method of pg and no change to the code of pg. So this code got the result in a way that Prisma does not detect, such as a listener on `client.connection`.',
       fix,
-      nextActions: [
-        { kind: 'edit-file' as const, label: fix },
-        {
-          kind: 'edit-file' as const,
-          label:
-            'Or have that code wrap the `query` method, on `Client.prototype` or on each client, and read the rows there. Prisma detects a wrapped `query` and leaves the rows in the results.',
-        },
-      ],
+      nextActions: [{ kind: 'edit-file' as const, label: fix }],
     },
   );
 }

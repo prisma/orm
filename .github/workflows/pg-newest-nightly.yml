@@ -40,5 +40,5 @@ jobs:
             echo "::warning::The NIGHTLY_SLACK_WEBHOOK_URL secret is not set, so this failure was not posted to Slack."
             exit 0
           fi
-          jq -n --arg text "The PostgreSQL driver doesn't know the code of the newest pg: $RUN_URL" '{text: $text}' |
+          jq -n --arg text "Newest pg Nightly failed on main: $RUN_URL" '{text: $text}' |
             curl --fail --silent --show-error -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"

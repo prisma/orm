@@ -2024,9 +2024,9 @@ When the connection was lost before the time passed, you get a `SqlConnectionErr
 
 ### DRIVER.RESULT_ROWS_TAKEN
 
-Code read the rows of a `pg` result after the PostgreSQL driver had taken them out of it, which it does so that they don't stay in memory. The driver does that only when it is certain that nobody else sees the result: when nobody wrapped `query` of `pg`, and `pg` has exactly the code of a version that Prisma knows. So only code that reaches a result past the methods of `pg` gets this error, for example a listener on `client.connection`, which `pg` doesn't document.
+Code read the rows of a `pg` result after the PostgreSQL driver had taken them out of it, which it does so that they don't stay in memory. The driver does that only when it is certain that nobody else sees the result: when nobody wrapped `query` of `pg`, and `pg` has exactly the code of a version that Prisma knows. So only code that reaches a result past the methods of `pg` gets this error, for example a listener on `client.connection` that keeps the result of the client's active query. `pg` documents no such way.
 
-Read the rows, keep the `rows` array, or copy the result (`{ ...result }`) before Prisma gets the result. Or wrap `Client.prototype.query`, or `query` on each client: Prisma notices that and leaves the rows in the results.
+The stack trace shows the code that read the rows. If it is yours, have it wrap `Client.prototype.query`, or `query` on each client, and read the rows there: Prisma notices that and leaves the rows in the results.
 
 ### DRIVER.TRANSACTION_ROLLED_BACK
 
