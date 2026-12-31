@@ -5,8 +5,9 @@ description: "In a text for users, \"hash\" without another word must mean the s
 
 # Scope
 
-The output of commands, messages and documents.
+The output and the help of commands, messages and documents.
 
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [The commands for migrations](../../design/subjects/migrations/commands.md)

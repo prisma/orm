@@ -9,4 +9,5 @@ SQL databases: `Ulid`, `UuidString`, `Nanoid`, `Cuid2` and `Ksuid`. On SQLite, M
 
 # Presented in
 
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)
 * [Generated values](../../../design/subjects/types-and-values/generated-values.md)

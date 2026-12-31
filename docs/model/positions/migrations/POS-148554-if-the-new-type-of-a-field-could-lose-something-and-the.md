@@ -5,7 +5,7 @@ description: "If the new type of a field could lose something and the author kno
 
 # Scope
 
-`migration plan`, on every target that plans `--convert` for a field. The column stays in both cases. On PostgreSQL, the run stops at a value that the database can't convert
+`migration plan`, on every target that plans `--convert` for a field. The column stays in both cases. On PostgreSQL, the run stops at a value that the database can't convert. POS-378230 says what the database does with the values
 
 # Presented in
 

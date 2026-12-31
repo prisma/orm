@@ -8,3 +8,4 @@ x-serves: [GOL-735050]
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Extensions](../../design/subjects/extensions.md)

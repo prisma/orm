@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "In the sandbox of CI, a contract source must not use the network, unless the team allows it explicitly for single modules."
+x-follows-from: [POS-65796]
 ---
 
 # Scope

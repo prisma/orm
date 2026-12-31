@@ -10,3 +10,5 @@ Attributes of fields and of models in a Prisma schema. The attributes of a block
 # Presented in
 
 * [Prisma Schema Language](../../../design/subjects/data-contract/prisma-schema-language.md)
+* [Extensions](../../../design/subjects/extensions.md)
+* [Writing an extension](../../../design/subjects/extensions/writing-an-extension.md)

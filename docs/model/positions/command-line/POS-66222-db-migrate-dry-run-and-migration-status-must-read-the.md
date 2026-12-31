@@ -6,7 +6,7 @@ x-follows-from: [ASM-946220, POS-84180, POS-342409]
 
 # Scope
 
-Every contract space, also in CI and for pull requests. `migration graph` shows the migrations without a database, and `migration plan` and `migration new` have a `--from`, because it says where a new migration starts
+Every contract space, also in CI and for pull requests. `migration graph` shows the migrations without a database, and `migration plan` and `migration new` have a `--from`, because it says where a new migration starts. For a deploy whose database CI must not change, there is `db migrate --dry-run` with a role that may read only Prisma ORM's own tables (POS-35483)
 
 # Presented in
 

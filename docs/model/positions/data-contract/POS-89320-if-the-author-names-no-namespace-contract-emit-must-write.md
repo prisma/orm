@@ -10,3 +10,4 @@ Every contract. For PostgreSQL, it is `public`
 # Presented in
 
 * [The contents of contract.json](../../../design/subjects/data-contract/contract-json.md)
+* [Adding a database](../../../design/subjects/databases/adding-a-database.md)

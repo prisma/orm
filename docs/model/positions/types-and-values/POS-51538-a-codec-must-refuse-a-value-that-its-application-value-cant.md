@@ -5,7 +5,7 @@ description: "A codec must refuse a value that its application value can't repre
 
 # Scope
 
-Every codec. One that reads integers as a JavaScript `number`, for example, refuses an integer beyond 2^53 − 1. There are two exceptions. A codec for a JavaScript `Date` refuses digits below a millisecond in a default, but drops them when it reads a row. And numbers inside a JSON document become a JavaScript `number`, which can round them
+Every codec. One that reads integers as a JavaScript `number`, for example, refuses an integer beyond 2^53 − 1. There are two exceptions. A codec for a JavaScript `Date` refuses digits below a millisecond in a default, but drops them when it reads a row. And numbers inside a JSON document can be rounded (POS-477986)
 
 # Presented in
 

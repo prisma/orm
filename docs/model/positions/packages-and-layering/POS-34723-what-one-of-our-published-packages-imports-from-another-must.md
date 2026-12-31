@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "What one of our published packages imports from another must be published, so that others can build a package of the same kind."
+x-follows-from: [POS-51697]
 ---
 
 # Scope

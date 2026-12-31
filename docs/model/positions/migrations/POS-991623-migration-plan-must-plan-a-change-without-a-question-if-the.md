@@ -5,7 +5,7 @@ description: "`migration plan` must plan a change without a question if the cont
 
 # Scope
 
-Every target, for example a new model, an optional field, an index, another default, or a type that can take every existing value. `db init` and `db update` plan by the same rules. If the planner can't make the change safely, it refuses (POS-33430)
+Every target, for example a new model, an optional field, an index, or another default. `db init` and `db update` plan by the same rules, but `db init` runs only operations that add something (POS-38172). If the planner can't make the change safely, it refuses (POS-33430). For the type of a column, POS-419355 says which changes are planned without a question on PostgreSQL and SQLite, and on MySQL and MariaDB none is planned (POS-842986)
 
 # Presented in
 

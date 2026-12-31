@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The code of a library integration must not depend on the package for one database, such as `@prisma/orm-postgres`."
+x-follows-from: [POS-35368]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client for MongoDB must offer a variant of a model through its base, and give it no collection of its own."
+x-follows-from: [POS-12510]
 ---
 
 # Scope

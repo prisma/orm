@@ -11,3 +11,4 @@ Every command. For example, `migration plan` names in a warning each table that 
 
 * [Principles](../../../design/principles.md)
 * [Errors](../../../design/subjects/errors.md)
+* [Writing an error or a warning](../../../design/subjects/errors/writing-errors.md)

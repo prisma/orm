@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "What is stored inside a document must be read with it, without an `include`."
+x-follows-from: [POS-28199]
 ---
 
 # Scope

@@ -6,3 +6,7 @@ description: "The framework must require nothing of the runtime of a family exce
 # Scope
 
 Every family. A hook for rewriting queries, and calling `beforeEncode` before codecs convert the values, are up to the family
+
+# Presented in
+
+* [Extending the runtime](../../design/subjects/runtime-and-middleware/extending.md)

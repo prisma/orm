@@ -11,3 +11,4 @@ Every error with a code and every finding, so that a program needn't take a sent
 
 * [Command line](../../../design/subjects/command-line.md)
 * [Errors](../../../design/subjects/errors.md)
+* [The fields of an error](../../../design/subjects/errors/fields.md)

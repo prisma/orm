@@ -6,8 +6,9 @@ x-follows-from: [POS-819448]
 
 # Scope
 
-Every runner. The facts are, for example, which operation failed, how many rows were in the way, and whether the database was changed. Whoever adds a failure to a runner has to add the facts that the advice needs
+Every runner, on every target. The facts are, for example, which operation failed, how many rows were in the way, and whether the database was changed. Whoever adds a failure to a runner has to add the facts that the advice needs
 
 # Presented in
 
+* [Errors](../../../design/subjects/errors.md)
 * [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)

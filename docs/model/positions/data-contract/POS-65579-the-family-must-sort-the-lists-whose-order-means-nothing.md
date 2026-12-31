@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The family must sort the lists whose order means nothing."
+x-follows-from: [POS-62493]
 ---
 
 # Scope

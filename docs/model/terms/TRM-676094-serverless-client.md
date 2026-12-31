@@ -7,3 +7,4 @@ description: "The serverless client is the client that `postgresServerless()` cr
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Creating and closing a client](../../design/subjects/runtime-and-middleware/client.md)

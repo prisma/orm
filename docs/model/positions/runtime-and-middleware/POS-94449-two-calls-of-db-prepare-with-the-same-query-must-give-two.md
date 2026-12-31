@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Two calls of `db.prepare` with the same query must give two independent statements."
+x-serves: [PRI-318604]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An error of `contract emit` or of the editor must name the place in the source."
+x-serves: [PRI-245748]
 ---
 
 # Scope

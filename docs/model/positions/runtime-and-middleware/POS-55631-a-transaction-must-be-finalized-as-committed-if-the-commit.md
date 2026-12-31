@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A transaction must be finalized as committed if the commit succeeded and no statement in it had failed."
+x-follows-from: [POS-76154]
 ---
 
 # Scope

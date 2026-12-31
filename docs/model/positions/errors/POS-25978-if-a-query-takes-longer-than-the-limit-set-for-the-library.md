@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a query takes longer than the limit set for the library `pg`, its error must have the code `DRIVER.QUERY_TIMEOUT`."
+x-follows-from: [POS-99698]
 ---
 
 # Scope

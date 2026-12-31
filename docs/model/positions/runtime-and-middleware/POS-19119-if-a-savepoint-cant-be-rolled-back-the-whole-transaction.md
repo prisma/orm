@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a savepoint can't be rolled back, the whole transaction must be closed, and the connection must be destroyed."
+x-follows-from: [POS-731551]
 ---
 
 # Scope

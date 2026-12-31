@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A connection of the serverless client must, when it is closed, still accept new queries until nothing has been running for a moment, and refuse what begins after that."
+x-follows-from: [POS-76795]
 ---
 
 # Scope

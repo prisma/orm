@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A statement that hasn't reached the driver when its transaction or savepoint ends must be refused, and not sent."
+x-follows-from: [ASM-138878]
 ---
 
 # Scope

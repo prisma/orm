@@ -6,3 +6,7 @@ description: "`db migrate --to`, `db migrate --dry-run --to` and `migration stat
 # Scope
 
 Every target
+
+# Presented in
+
+* [The commands for migrations](../../design/subjects/migrations/commands.md)

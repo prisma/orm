@@ -10,6 +10,7 @@ description: "Only a run with `--permit-policy-change` may write the policies th
 # Presented in
 
 * [Glossary](../../../design/glossary.md)
+* [Errors](../../../design/subjects/errors.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)
 * [The change policy and the data protection policy](../../../design/subjects/migrations/policies.md)

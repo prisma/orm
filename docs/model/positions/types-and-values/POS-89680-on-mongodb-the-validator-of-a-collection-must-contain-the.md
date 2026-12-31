@@ -9,4 +9,5 @@ Collections that Prisma ORM manages. A contract from the schema of a Prisma 6 pr
 
 # Presented in
 
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)
 * [Enums, lists and structured data](../../../design/subjects/types-and-values/enums-and-structured-data.md)

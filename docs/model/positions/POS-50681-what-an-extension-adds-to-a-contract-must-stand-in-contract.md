@@ -7,3 +7,7 @@ x-follows-from: [POS-84006]
 # Scope
 
 Every extension
+
+# Presented in
+
+* [Extensions](../../design/subjects/extensions.md)

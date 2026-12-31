@@ -5,7 +5,7 @@ description: "An error must always have a code and a message, and other fields o
 
 # Scope
 
-Every error with a code of Prisma ORM, inside a program. In the JSON of a command, `nextActions` and `severity` are always there, too
+Every error with a code of Prisma ORM, inside a program. The other fields are `why`, `nextActions`, `where`, `meta`, `severity`, `cause` and `docsUrl`. In the JSON of a command, `nextActions` and `severity` are always there, too
 
 # Presented in
 

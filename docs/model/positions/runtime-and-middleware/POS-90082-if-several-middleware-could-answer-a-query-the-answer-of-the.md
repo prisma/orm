@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If several middleware could answer a query, the answer of the first one in the list must count, and those after it must not be asked."
+x-follows-from: [POS-41868]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ A statement, and a whole call of the ORM client. The three lifecycle events stil
 
 # Presented in
 
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

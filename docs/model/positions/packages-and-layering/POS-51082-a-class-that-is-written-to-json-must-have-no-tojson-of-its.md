@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A class that is written to JSON must have no `toJSON()` of its own."
+x-follows-from: [POS-73219]
 ---
 
 # Scope

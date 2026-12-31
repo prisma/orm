@@ -10,3 +10,4 @@ Every code, also of an extension from somebody else, because `isStructuredError`
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Writing an error or a warning](../../design/subjects/errors/writing-errors.md)

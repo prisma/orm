@@ -9,5 +9,6 @@ PostgreSQL and SQLite, for `db migrate`, `db init` and `db update`: the migratio
 
 # Presented in
 
+* [MongoDB](../../design/subjects/databases/mongodb.md)
 * [Migrations](../../design/subjects/migrations.md)
 * [Running a migration](../../design/subjects/migrations/running.md)

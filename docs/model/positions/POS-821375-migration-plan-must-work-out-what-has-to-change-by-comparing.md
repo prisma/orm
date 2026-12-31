@@ -1,6 +1,6 @@
 ---
 type: Position
-description: "`migration plan` must work out what has to change by comparing two contracts, without connecting to a database."
+description: "`migration plan` must work out what has to change by comparing two contracts."
 x-follows-from: [POS-84006]
 ---
 

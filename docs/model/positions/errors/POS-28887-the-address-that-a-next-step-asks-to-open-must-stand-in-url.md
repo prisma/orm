@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The address that a next step asks to open must stand in `url`, and never in `command`."
+x-follows-from: [POS-75205]
 ---
 
 # Scope

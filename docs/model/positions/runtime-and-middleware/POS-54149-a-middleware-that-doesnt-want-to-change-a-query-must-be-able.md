@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A middleware that doesn't want to change a query must be able to return nothing from `beforeCompile`."
+x-follows-from: [POS-92282]
 ---
 
 # Scope

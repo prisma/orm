@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Nobody may change a contract value after it was validated, nor the JSON from which it was made."
+x-follows-from: [POS-36205]
 ---
 
 # Scope

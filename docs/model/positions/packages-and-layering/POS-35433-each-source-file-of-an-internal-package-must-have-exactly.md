@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Each source file of an internal package must have exactly one entry in `architecture.config.json`."
+x-follows-from: [POS-97040]
 ---
 
 # Scope

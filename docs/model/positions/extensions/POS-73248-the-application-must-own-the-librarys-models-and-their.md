@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The application must own the library's models and their tables: it emits the contract and changes the database."
+x-follows-from: [POS-15032]
 ---
 
 # Scope

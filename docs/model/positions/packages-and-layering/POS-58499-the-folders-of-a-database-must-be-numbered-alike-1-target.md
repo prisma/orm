@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The folders of a database must be numbered alike: `1-target` with the target descriptor, codecs, data types, and the planner and runner for migrations, `2-adapter` with the code that writes statements, `3-driver` with the connections, `4-codec-testkit` with help for testing codecs, and `9-facade` with the package that applications import."
+x-follows-from: [POS-76249]
 ---
 
 # Scope

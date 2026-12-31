@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The rules for imports by domain, layer and plane don't apply to examples, integration tests and scripts."
+x-follows-from: [POS-97040]
 ---
 
 # Scope

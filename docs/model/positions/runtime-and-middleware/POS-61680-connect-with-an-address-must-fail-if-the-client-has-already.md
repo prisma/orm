@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`connect` with an address must fail if the client has already taken on one or is just doing so, even if both are the same."
+x-follows-from: [POS-29388]
 ---
 
 # Scope

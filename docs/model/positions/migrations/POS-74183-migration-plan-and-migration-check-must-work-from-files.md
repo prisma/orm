@@ -12,6 +12,9 @@ Every target
 
 * [Principles](../../../design/principles.md)
 * [Glossary](../../../design/glossary.md)
+* [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
+* [Data contract](../../../design/subjects/data-contract.md)
+* [Errors](../../../design/subjects/errors.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [The commands for migrations](../../../design/subjects/migrations/commands.md)

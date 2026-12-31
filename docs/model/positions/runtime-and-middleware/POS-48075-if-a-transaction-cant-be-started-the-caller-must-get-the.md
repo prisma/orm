@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a transaction can't be started, the caller must get the error, and the connection must be destroyed."
+x-follows-from: [POS-731551]
 ---
 
 # Scope

@@ -7,3 +7,8 @@ x-follows-from: [POS-17300]
 # Scope
 
 Every extension, with the same version of its package
+
+# Presented in
+
+* [Extensions](../../design/subjects/extensions.md)
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

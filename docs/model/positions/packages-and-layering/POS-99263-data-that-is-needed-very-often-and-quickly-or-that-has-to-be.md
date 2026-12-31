@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Data that is needed very often and quickly, or that has to be a `Map`, a `Set` or a `Date`, may have a separate form for storage."
+x-follows-from: [POS-44222]
 ---
 
 # Scope

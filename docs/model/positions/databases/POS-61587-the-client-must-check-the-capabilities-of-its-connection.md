@@ -6,7 +6,7 @@ x-serves: [PRI-272052]
 
 # Scope
 
-Keys that begin with `conn.`, on SQL databases, when the client is first used. The type error needs TypeScript to know the type of the contract. The application can turn the warning off with `verifyContractSignature: false`
+Keys that begin with `conn.`, on SQL databases, when the client is first used. The type error needs TypeScript to know the type of the contract. The application can turn the warning off with `verifyContractSignature: false`, which also turns off the comparison of the contract signature (POS-35519)
 
 # Presented in
 
@@ -14,4 +14,5 @@ Keys that begin with `conn.`, on SQL databases, when the client is first used. T
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Creating and closing a client](../../../design/subjects/runtime-and-middleware/client.md)

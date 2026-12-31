@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A client for a role must never give out a connection without the role and the claims."
+x-follows-from: [POS-644333]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If users choose from a set by what they need, the whole set must be published as soon as one member has a reason."
+x-follows-from: [POS-51697]
 ---
 
 # Scope

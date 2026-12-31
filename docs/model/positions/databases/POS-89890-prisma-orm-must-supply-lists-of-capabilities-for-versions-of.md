@@ -11,5 +11,6 @@ SQL databases, for example `postgres18` and `postgresDriver`. PostgreSQL has a l
 
 * [Glossary](../../../design/glossary.md)
 * [Data contract](../../../design/subjects/data-contract.md)
+* [Prisma Schema Language](../../../design/subjects/data-contract/prisma-schema-language.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)

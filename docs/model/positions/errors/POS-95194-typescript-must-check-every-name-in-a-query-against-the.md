@@ -2,6 +2,7 @@
 type: Position
 description: "TypeScript must check every name in a query against the contract."
 x-serves: [PRI-245748, PRI-272052]
+x-follows-from: [POS-71620]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The runtime must have the adapter write the statement of a plan, and pass it on to the driver without looking into it."
+x-follows-from: [POS-25954]
 ---
 
 # Scope
@@ -10,3 +11,4 @@ Every query on every database that no middleware stops or answers itself. On SQL
 # Presented in
 
 * [Databases](../../../design/subjects/databases.md)
+* [Extending the runtime](../../../design/subjects/runtime-and-middleware/extending.md)

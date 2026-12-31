@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If inner code has to call something that is implemented further out, it must call it through an interface or an abstract base class that doesn't stand further out than the caller."
+x-follows-from: [POS-25005]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ Every such call, for example of an adapter by the code that runs SQL queries. Th
 
 # Presented in
 
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)
 * [Structures that recur in the code](../../../design/subjects/packages-and-layering/recurring-structures.md)

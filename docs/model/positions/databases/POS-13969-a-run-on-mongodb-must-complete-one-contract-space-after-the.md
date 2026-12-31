@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A run on MongoDB must complete one contract space after the other, and write its signature after each migration, after the last one only once the schema is checked."
+x-follows-from: [ASM-503312]
 ---
 
 # Scope

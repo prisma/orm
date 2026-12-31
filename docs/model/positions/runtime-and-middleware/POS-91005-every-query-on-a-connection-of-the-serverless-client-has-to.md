@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Every query on a connection of the serverless client has to be awaited before the block that closes the connection ends."
+x-follows-from: [POS-85409, POS-89130]
 ---
 
 # Scope

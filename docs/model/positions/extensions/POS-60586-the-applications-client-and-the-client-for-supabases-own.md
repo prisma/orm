@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The application's client and the client for Supabase's own tables must each belong to one contract, and the two contracts must never be merged."
+x-follows-from: [POS-700628]
 ---
 
 # Scope

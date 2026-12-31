@@ -12,3 +12,4 @@ Every target. Every other operation that it writes is complete
 
 * [Migrations](../../design/subjects/migrations.md)
 * [Planning a migration](../../design/subjects/migrations/planning.md)
+* [Choosing a type](../../design/subjects/types-and-values/choosing-a-type.md)

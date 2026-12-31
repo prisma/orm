@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Of two identical indexes, Prisma ORM must keep the one that the author has named, or the first if neither has a name."
+x-follows-from: [POS-73440]
 ---
 
 # Scope

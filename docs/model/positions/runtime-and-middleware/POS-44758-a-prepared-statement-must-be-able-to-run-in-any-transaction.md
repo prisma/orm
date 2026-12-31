@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A prepared statement must be able to run in any transaction and on any connection of the application, wherever it was prepared."
+x-follows-from: [POS-86603]
 ---
 
 # Scope

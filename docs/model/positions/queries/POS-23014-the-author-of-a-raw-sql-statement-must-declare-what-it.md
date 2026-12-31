@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The author of a raw SQL statement must declare what it returns: with `returnsRow` the columns, or with `affectedCount` that only the number of changed rows is wanted."
+x-follows-from: [POS-47896]
 ---
 
 # Scope

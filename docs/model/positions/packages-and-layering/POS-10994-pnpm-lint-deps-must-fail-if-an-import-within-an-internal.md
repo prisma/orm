@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`pnpm lint:deps` must fail if an import within an internal package breaks the rules for domain, layer and plane, or if a source file has no entry or more than one in `architecture.config.json`."
+x-follows-from: [POS-97040]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ Every internal package, also in CI. Of the rules for imports between internal pa
 
 # Presented in
 
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)
 * [Where the code of Prisma ORM is](../../../design/subjects/packages-and-layering/where-the-code-stands.md)

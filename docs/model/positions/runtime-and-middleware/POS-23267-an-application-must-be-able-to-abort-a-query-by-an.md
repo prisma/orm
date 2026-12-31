@@ -9,4 +9,5 @@ Every plan that is run with `query` or `execute`, and every run of a prepared st
 
 # Presented in
 
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Creating and closing a client](../../../design/subjects/runtime-and-middleware/client.md)

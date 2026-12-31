@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A name that the user types to consent must belong to exactly the thing that is at stake, as far as the call allows."
+x-follows-from: [POS-26728]
 ---
 
 # Scope
@@ -9,4 +10,5 @@ Every command with a single thing at stake. The name of the project's folder doe
 
 # Presented in
 
+* [Command line](../../../design/subjects/command-line.md)
 * [Writing a command](../../../design/subjects/command-line/writing-a-command.md)

@@ -6,3 +6,7 @@ description: "Emitting a contract may take longer for a larger schema, but must 
 # Scope
 
 Every extension
+
+# Presented in
+
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)

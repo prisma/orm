@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client for SQL databases must be published in `@prisma/orm-family-sql`."
+x-follows-from: [POS-45810]
 ---
 
 # Scope

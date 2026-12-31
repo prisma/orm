@@ -1,2 +1,4 @@
+follows_from POS-52617:
+  "f0f0a299 da04988c"
 follows_from POS-882236:
   "f0f0a299 e674d554"

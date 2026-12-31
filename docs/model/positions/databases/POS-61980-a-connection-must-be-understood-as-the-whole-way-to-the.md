@@ -5,7 +5,7 @@ description: "A connection must be understood as the whole way to the database, 
 
 # Scope
 
-Capabilities that begin with `conn.`. Where a pooler allows only single statements, there are no interactive transactions, whatever the driver can do
+Capabilities that begin with `conn.`. Where a pooler allows only single statements, there are no interactive transactions, whatever the driver can do. Where it keeps one connection for a client as long as its transaction lasts, the driver's list is right
 
 # Presented in
 

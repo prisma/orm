@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A registry of types must stand in the innermost package on which both sides can depend."
+x-follows-from: [POS-74807]
 ---
 
 # Scope

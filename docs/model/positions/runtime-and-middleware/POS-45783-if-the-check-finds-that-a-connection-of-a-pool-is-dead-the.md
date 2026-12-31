@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the check finds that a connection of a pool is dead, the driver must take another one."
+x-follows-from: [POS-13288]
 ---
 
 # Scope

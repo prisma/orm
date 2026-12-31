@@ -9,4 +9,5 @@ Every enum, except those of a type that keeps how a value was written, such as a
 
 # Presented in
 
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)
 * [Enums, lists and structured data](../../../design/subjects/types-and-values/enums-and-structured-data.md)

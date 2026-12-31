@@ -5,7 +5,7 @@ description: "A run must fail with `MIGRATION.CONCURRENT_CHANGE`, and never over
 
 # Scope
 
-Every target. A target with a lock compares them under the lock before it changes the first contract space. MongoDB has none, so it compares them before and again after its writes, and reports the change without being able to prevent it
+Every target. A target with a lock compares them under the lock before it changes the first contract space. MongoDB has none, so it compares them before and again after its writes, and reports the change without being able to prevent it. The runner compares them again for this (POS-675846)
 
 # Presented in
 

@@ -10,3 +10,6 @@ Every feature that is a capability. If the contract doesn't list it, the ORM cli
 # Presented in
 
 * [Databases](../../../design/subjects/databases.md)
+* [Adding a database](../../../design/subjects/databases/adding-a-database.md)
+* [Structures that recur in the code](../../../design/subjects/packages-and-layering/recurring-structures.md)
+* [Queries](../../../design/subjects/queries.md)

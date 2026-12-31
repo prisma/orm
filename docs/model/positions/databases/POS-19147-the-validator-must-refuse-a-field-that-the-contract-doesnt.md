@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The validator must refuse a field that the contract doesn't have, and match a document of a variant with the description of this variant."
+x-follows-from: [POS-28549]
 ---
 
 # Scope

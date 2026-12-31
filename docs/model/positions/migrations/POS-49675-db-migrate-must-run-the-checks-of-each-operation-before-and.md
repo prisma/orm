@@ -12,6 +12,7 @@ Every migration on every target. An operation whose postchecks all pass beforeha
 # Presented in
 
 * [Principles](../../../design/principles.md)
+* [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)

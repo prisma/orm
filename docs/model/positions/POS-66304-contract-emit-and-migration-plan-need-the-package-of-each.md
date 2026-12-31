@@ -9,4 +9,5 @@ Every extension that the contract uses. Running planned migrations with `db migr
 
 # Presented in
 
+* [Extensions](../../design/subjects/extensions.md)
 * [Contract spaces](../../design/subjects/migrations/contract-spaces.md)

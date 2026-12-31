@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A plan must carry the schema that the author has chosen for a table to the end, and nothing may look the name up a second time."
+x-serves: [PRI-318604]
 ---
 
 # Scope

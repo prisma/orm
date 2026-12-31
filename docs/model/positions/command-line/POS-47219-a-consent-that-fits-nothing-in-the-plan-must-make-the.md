@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "A consent that fits nothing in the plan must make the command fail before it writes or changes anything."
-x-follows-from: [POS-56725]
+x-follows-from: [POS-56725, POS-32735]
 ---
 
 # Scope

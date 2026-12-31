@@ -1,6 +1,8 @@
 ---
 type: Position
 description: "The query builder must have no models, no relations and no includes."
+x-serves: [PRI-852760]
+x-follows-from: [POS-35435]
 ---
 
 # Scope

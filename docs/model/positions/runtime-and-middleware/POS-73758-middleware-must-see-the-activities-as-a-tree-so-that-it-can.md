@@ -10,4 +10,6 @@ Every activity. A statement in a transaction lies beneath it, and one that a cal
 # Presented in
 
 * [Glossary](../../../design/glossary.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
+* [Extending the runtime](../../../design/subjects/runtime-and-middleware/extending.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

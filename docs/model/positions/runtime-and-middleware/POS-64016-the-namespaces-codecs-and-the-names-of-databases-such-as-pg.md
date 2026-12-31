@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The namespaces `codecs` and the names of databases, such as `pg`, must be left to Prisma ORM."
+x-follows-from: [POS-35820]
 ---
 
 # Scope

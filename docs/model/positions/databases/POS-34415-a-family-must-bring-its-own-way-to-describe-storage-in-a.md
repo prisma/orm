@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A family must bring its own way to describe storage in a contract, its own form of plans, a way to write queries, operations for migrations, and the interfaces for its adapters and drivers."
+x-follows-from: [POS-19607]
 ---
 
 # Scope

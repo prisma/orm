@@ -10,6 +10,9 @@ The settings `dataLoss` and `accessWidening`, in every contract space, on every 
 # Presented in
 
 * [Glossary](../../../design/glossary.md)
+* [Command line](../../../design/subjects/command-line.md)
+* [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
+* [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
 * [The commands for migrations](../../../design/subjects/migrations/commands.md)

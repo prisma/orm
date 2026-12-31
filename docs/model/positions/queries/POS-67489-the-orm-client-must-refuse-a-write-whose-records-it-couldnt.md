@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The ORM client must refuse a write whose records it couldn't read back, before anything runs."
+x-follows-from: [POS-30548]
 ---
 
 # Scope

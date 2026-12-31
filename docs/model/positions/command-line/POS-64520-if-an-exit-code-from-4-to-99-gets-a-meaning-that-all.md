@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If an exit code from `4` to `99` gets a meaning that all commands share, every command that used the number for something else must get another one, and the release notes must announce it."
+x-follows-from: [POS-73503]
 ---
 
 # Scope

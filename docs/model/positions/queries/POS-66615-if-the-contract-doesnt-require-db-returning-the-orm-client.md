@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the contract doesn't require `db.returning`, the ORM client must read the written records with a statement of its own."
+x-follows-from: [POS-30548, POS-50893]
 ---
 
 # Scope

@@ -8,4 +8,6 @@ x-serves: [PRI-732235]
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Databases](../../design/subjects/databases.md)
 * [The planner and the runner](../../design/subjects/migrations/planner-and-runner.md)
+* [Queries on MongoDB](../../design/subjects/queries/mongodb.md)

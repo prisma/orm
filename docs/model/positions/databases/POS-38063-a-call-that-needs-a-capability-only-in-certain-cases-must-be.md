@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A call that needs a capability only in certain cases must be refused only in these cases."
+x-follows-from: [POS-35885]
 ---
 
 # Scope

@@ -9,5 +9,6 @@ Every extension with a contract of its own. On PostgreSQL and SQLite, one run ap
 
 # Presented in
 
+* [Extensions](../../design/subjects/extensions.md)
 * [Migrations](../../design/subjects/migrations.md)
 * [Contract spaces](../../design/subjects/migrations/contract-spaces.md)

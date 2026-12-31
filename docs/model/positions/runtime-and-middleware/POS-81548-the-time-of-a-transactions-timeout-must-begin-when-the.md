@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The time of a transaction's timeout must begin when the transaction has begun, and end when the commit is sent."
+x-follows-from: [POS-548551]
 ---
 
 # Scope

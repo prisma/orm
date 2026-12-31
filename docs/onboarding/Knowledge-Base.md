@@ -14,7 +14,7 @@ The knowledge of this project stands in *Source Documents*, which people read, a
 If the command `recall` is missing, or `uv tool list` shows another version than the one below, install it with [uv](https://docs.astral.sh/uv/). Don't take another tool of this name:
 
 ```bash
-uv tool install prisma-recall==0.11.0
+uv tool install prisma-recall==0.11.1
 ```
 
 **On Windows, run `recall` in PowerShell 7.3 or later or in Git Bash, never in `cmd.exe`.** In PowerShell, first run `[Console]::OutputEncoding = [Text.Encoding]::UTF8`, or it garbles what you write into a file. In Git Bash, write `MSYS_NO_PATHCONV=1` before a command with a text that begins with `/`.

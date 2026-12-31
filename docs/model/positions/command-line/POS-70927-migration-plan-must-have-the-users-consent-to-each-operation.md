@@ -20,4 +20,5 @@ The application's contract space, on every target. Consent is an answer at the p
 * [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)
 * [Planning a migration](../../../design/subjects/migrations/planning.md)
 * [The change policy and the data protection policy](../../../design/subjects/migrations/policies.md)
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)
 * [ADR 320: Databases record a change policy and a data protection policy](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The timeout of a transaction is no promise that the call fails exactly at that moment."
+x-follows-from: [POS-85996]
 ---
 
 # Scope

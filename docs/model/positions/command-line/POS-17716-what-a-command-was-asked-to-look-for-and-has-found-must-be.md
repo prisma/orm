@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "What a command was asked to look for and has found must be reported as a finding, a part of its result, and never as an error."
+x-follows-from: [POS-434993]
 ---
 
 # Scope
@@ -14,3 +15,4 @@ Every command whose job is a check, such as `db verify` and `migration check`. I
 * [What a script can rely on](../../../design/subjects/command-line/what-a-script-can-rely-on.md)
 * [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
 * [Errors](../../../design/subjects/errors.md)
+* [Writing an error or a warning](../../../design/subjects/errors/writing-errors.md)

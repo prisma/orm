@@ -14,3 +14,4 @@ x-serves: [PRI-272052]
 * [Data contract](../../../design/subjects/data-contract.md)
 * [Capabilities](../../../design/subjects/databases/capabilities.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)

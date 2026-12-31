@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If a finding has the severity `error`, the exit code must not be `0`."
+x-follows-from: [POS-49472]
 ---
 
 # Scope

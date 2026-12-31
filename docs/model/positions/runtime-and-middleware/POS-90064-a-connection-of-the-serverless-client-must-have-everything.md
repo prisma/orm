@@ -11,3 +11,4 @@ PostgreSQL. Code that was written for `db` of the one then also works with the o
 
 * [Glossary](../../../design/glossary.md)
 * [Creating and closing a client](../../../design/subjects/runtime-and-middleware/client.md)
+* [Supported platforms](../../../design/subjects/supported-platforms.md)

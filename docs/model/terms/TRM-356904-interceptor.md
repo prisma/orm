@@ -8,3 +8,4 @@ x-aliases: ["beforeCompile", "beforeEncode", "intercept", "onRow"]
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Writing a middleware](../../design/subjects/runtime-and-middleware/writing-middleware.md)

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An old version of an application goes on working with a changed database only if the database still has everything that this version uses, and if this version can still store its data."
+x-follows-from: [POS-449770]
 ---
 
 # Scope

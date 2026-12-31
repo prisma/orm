@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The plans of every family must carry the same accompanying information, so that middleware works with them all."
+x-follows-from: [POS-52858]
 ---
 
 # Scope

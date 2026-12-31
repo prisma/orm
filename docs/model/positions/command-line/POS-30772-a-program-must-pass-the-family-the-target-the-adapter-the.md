@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A program must pass the family, the target, the adapter, the driver and the extensions to the control client itself."
+x-follows-from: [POS-63442]
 ---
 
 # Scope

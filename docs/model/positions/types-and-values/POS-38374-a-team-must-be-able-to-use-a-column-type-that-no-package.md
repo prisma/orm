@@ -12,5 +12,7 @@ SQL databases, such as `` Raw(sql`circle`) `` on PostgreSQL, and there `integer`
 
 * [Principles](../../../design/principles.md)
 * [Glossary](../../../design/glossary.md)
+* [Extensions](../../../design/subjects/extensions.md)
 * [Types and values](../../../design/subjects/types-and-values.md)
 * [Adding a type](../../../design/subjects/types-and-values/adding-a-type.md)
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

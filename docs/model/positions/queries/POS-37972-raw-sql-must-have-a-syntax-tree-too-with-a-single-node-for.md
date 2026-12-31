@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Raw SQL must have a syntax tree, too, with a single node for its text, its parameters and the declared result."
+x-follows-from: [POS-81924]
 ---
 
 # Scope

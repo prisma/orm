@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An entry in a registry of types must have an effect only with data that its own package brings, or that every contract for its target has."
+x-follows-from: [POS-74807]
 ---
 
 # Scope

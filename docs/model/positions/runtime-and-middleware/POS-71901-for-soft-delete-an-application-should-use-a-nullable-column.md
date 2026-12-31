@@ -9,4 +9,5 @@ The ORM client on every database. Prisma ORM has nothing of its own for it. On S
 
 # Presented in
 
+* [Extensions](../../../design/subjects/extensions.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

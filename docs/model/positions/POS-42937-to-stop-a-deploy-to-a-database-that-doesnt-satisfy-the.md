@@ -11,7 +11,10 @@ Every team that wants a deploy to stop in this case, also if `db migrate` has su
 
 # Presented in
 
+* [Command line](../../design/subjects/command-line.md)
+* [What a script can rely on](../../design/subjects/command-line/what-a-script-can-rely-on.md)
 * [Data contract](../../design/subjects/data-contract.md)
 * [Migrations](../../design/subjects/migrations.md)
 * [Running a migration](../../design/subjects/migrations/running.md)
 * [Verifying and signing a database](../../design/subjects/migrations/verifying.md)
+* [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

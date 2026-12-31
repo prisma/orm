@@ -10,5 +10,6 @@ x-follows-from: [POS-77934]
 
 # Presented in
 
+* [Extensions](../../design/subjects/extensions.md)
 * [Contract spaces](../../design/subjects/migrations/contract-spaces.md)
 * [Running a migration](../../design/subjects/migrations/running.md)

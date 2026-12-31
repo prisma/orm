@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If something other than an addition is needed, or the right place can't be found for all additions, a library integration must write nothing and say what has to be changed."
+x-follows-from: [POS-16727]
 ---
 
 # Scope

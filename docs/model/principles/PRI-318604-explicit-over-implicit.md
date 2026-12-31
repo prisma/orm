@@ -10,3 +10,4 @@ x-serves: [GOL-107869, PRI-732235]
 
 * [Purpose](../../design/purpose.md)
 * [Principles](../../design/principles.md)
+* [The ORM client](../../design/subjects/queries/orm-client.md)

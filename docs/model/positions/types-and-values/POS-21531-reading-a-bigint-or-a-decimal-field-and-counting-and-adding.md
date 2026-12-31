@@ -5,7 +5,7 @@ description: "Reading a `BigInt` or a `Decimal` field, and counting and adding i
 
 # Scope
 
-Reading on every database, and counting and adding in the query builder and the ORM client on SQL databases. Elsewhere, digits can be lost: `avg` of integers is a rounded `number`, a `Float` has limited precision, and numbers inside a JSON document become a JavaScript `number`
+Reading on every database, and counting and adding in the query builder and the ORM client on SQL databases. Elsewhere, digits can be lost: `avg` of integers is a rounded `number`, a `Float` has limited precision, and numbers inside a JSON document can be rounded (POS-477986)
 
 # Presented in
 

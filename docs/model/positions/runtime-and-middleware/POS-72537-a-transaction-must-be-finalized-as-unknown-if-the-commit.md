@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A transaction must be finalized as unknown if the commit succeeded but a statement in it had failed."
+x-follows-from: [POS-76154]
 ---
 
 # Scope

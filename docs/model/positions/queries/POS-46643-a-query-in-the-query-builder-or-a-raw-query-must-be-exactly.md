@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A query in the query builder, or a raw query, must be exactly one plan."
+x-follows-from: [POS-90169]
 ---
 
 # Scope

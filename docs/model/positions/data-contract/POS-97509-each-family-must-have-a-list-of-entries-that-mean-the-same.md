@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Each family must have a list of entries that mean the same as no entry, and never write them, so that the same meaning gives the same text in `contract.json`."
+x-follows-from: [POS-62493]
 ---
 
 # Scope

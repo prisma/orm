@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The framework must be able to go through the operations of every target without knowing all their kinds."
+x-follows-from: [POS-19607]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "`--yes` must accept the default of each question that has one, and answer no other question."
+x-follows-from: [POS-23148]
 ---
 
 # Scope

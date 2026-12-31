@@ -6,10 +6,11 @@ x-follows-from: [POS-35999, POS-75084]
 
 # Scope
 
-The application's contract space, on every target, also in a dry run. This happens, for example, if two branches were merged and nobody has planned a migration to their common contract. If the signature names a contract that is not in the graph at all, POS-62109 applies
+The application's contract space, on every target, also in a dry run. This happens, for example, if two branches were merged and nobody has planned a migration to their common contract. The code is `MIGRATION.PATH_UNREACHABLE`. If the signature names a contract that is not in the graph at all, POS-62109 applies, and POS-10450 says what the error gives
 
 # Presented in
 
+* [Errors](../../../design/subjects/errors.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

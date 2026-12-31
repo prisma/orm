@@ -10,4 +10,5 @@ PostgreSQL and SQLite, for a field that is new or was optional before. `db updat
 
 # Presented in
 
+* [The planner and the runner](../../design/subjects/migrations/planner-and-runner.md)
 * [Planning a migration](../../design/subjects/migrations/planning.md)

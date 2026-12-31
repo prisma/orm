@@ -6,7 +6,7 @@ x-follows-from: [POS-83604]
 
 # Scope
 
-Every target. The operations come with the functions with which authors write them, and the tables with the migrations that create them. The adapter brings the code behind the interfaces of the runner (POS-11150). A target may take parts from its family or from another target of it (POS-64716). POS-40031 lists what a target must provide beside its migrations
+Every target. The operations come with the functions with which authors write them, and the tables with the migrations that create them. The adapter brings the code behind the interfaces of the runner (POS-11150). A target may take parts from its family or from another target of it (POS-64716). For a SQL database, POS-40031 lists all parts of a target, those for migrations included
 
 # Presented in
 

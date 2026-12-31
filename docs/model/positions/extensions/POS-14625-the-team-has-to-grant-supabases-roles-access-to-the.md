@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The team has to grant Supabase's roles access to the application's tables itself, and should do so only for tables with row-level security."
+x-follows-from: [POS-78096]
 ---
 
 # Scope

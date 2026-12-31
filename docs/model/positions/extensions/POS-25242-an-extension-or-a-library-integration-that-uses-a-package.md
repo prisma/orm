@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An extension or a library integration that uses a package which isn't Generally Available must accept this package only within one minor version."
+x-follows-from: [POS-54583, POS-256224]
 ---
 
 # Scope
@@ -10,3 +11,6 @@ Every extension and library integration that Prisma publishes, except a developm
 # Presented in
 
 * [Library integrations](../../../design/subjects/extensions/connecting-another-library.md)
+* [Publishing an extension](../../../design/subjects/extensions/publishing-an-extension.md)
+* [Prisma ORM's npm packages](../../../design/subjects/packages-and-layering/npm-packages.md)
+* [Extending the runtime](../../../design/subjects/runtime-and-middleware/extending.md)

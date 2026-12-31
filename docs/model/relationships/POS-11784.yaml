@@ -1,2 +1,4 @@
+follows_from POS-700628:
+  "2abab97d 54ea9a0d"
 serves PRI-272052:
   "2abab97d 8036352a"

@@ -1,6 +1,8 @@
 ---
 type: Position
 description: "A package may add its own way to write queries, in any form, if it produces plans that keep to the same rules as all others."
+x-serves: [PRI-842620]
+x-follows-from: [POS-90169]
 ---
 
 # Scope

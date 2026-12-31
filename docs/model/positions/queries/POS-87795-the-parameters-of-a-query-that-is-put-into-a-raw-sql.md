@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The parameters of a query that is put into a raw SQL statement must come along, in their place."
+x-follows-from: [POS-17009]
 ---
 
 # Scope

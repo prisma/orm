@@ -10,4 +10,5 @@ Every SQL database. Only the database can enforce the enum. Nothing does so on S
 # Presented in
 
 * [Types and values](../../../design/subjects/types-and-values.md)
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)
 * [Enums, lists and structured data](../../../design/subjects/types-and-values/enums-and-structured-data.md)

@@ -17,3 +17,4 @@ Every contract space, on every target, in every command that signs. The exceptio
 * [Checking a migration before the deploy](../../../design/subjects/migrations/previewing.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)

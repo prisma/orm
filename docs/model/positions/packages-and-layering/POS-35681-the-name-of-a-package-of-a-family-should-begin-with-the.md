@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The name of a package of a family should begin with the family."
+x-follows-from: [POS-83650]
 ---
 
 # Scope

@@ -11,3 +11,4 @@ x-follows-from: [POS-84180]
 # Presented in
 
 * [Running a migration](../../design/subjects/migrations/running.md)
+* [Supported platforms](../../design/subjects/supported-platforms.md)

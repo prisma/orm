@@ -143,9 +143,9 @@ $ prisma db update --db $PROD
 [^POS-60968]: **POS-60968.** Every setting in the `policies` of a ref is optional, and a ref declares nothing about a setting that it leaves out. *Scope:* Every ref of the application.
 
 
-A command that is connected to a database has to know its rules without a checkout of the repository. A plan that is made offline has to know the rules of the database that the ref describes. So both are needed.[^POS-955978]
+A command that is connected to a database has to know its rules without a checkout of the repository.[^POS-51379] A plan that is made offline has to know the rules of the database that the ref describes. So both are needed.[^POS-955978]
 
-[^POS-955978]: **POS-955978.** The policies of a database must stand both in the database and in its ref, because a command with a connection has to know them without the repository, and a plan that is made offline without the database. *Scope:* Every target. The policies in the database are in force, and the ref declares which ones it should have (POS-60968).
+[^POS-955978]: **POS-955978.** A ref must declare the policies of its database, too, because a plan that is made offline has to know them without the database. *Scope:* Every target. The policies in the database are in force, and the ref declares which ones it should have (POS-60968). The database itself has them as well (POS-51379).
 
 **A policy change isn't written to the migration ledger,**[^POS-16083] the log of executed migrations and of runs of `db init` and `db update` ([ADR 228](ADR%20228%20-%20Migration%20apply%20ledger%20is%20a%20per-migration%20journal.md)). The history of the ref file records what was declared and when.
 
@@ -166,7 +166,7 @@ A command that is connected to a database has to know its rules without a checko
 
 [^POS-56630]: **POS-56630.** New policies must be written in the same transaction as the contract signature of the application. *Scope:* PostgreSQL, SQLite, MySQL and MariaDB, in a run that writes this signature. A run that changes nothing but the policies writes only them. On PostgreSQL and SQLite this is the transaction of the whole run. On MySQL and MariaDB, the changes to the schema are committed by then.
 [^POS-33283]: **POS-33283.** MongoDB must write new policies only after the last migration and the contract signature of the application. *Scope:* MongoDB, for a run that changes policies.
-[^POS-81969]: **POS-81969.** A run must fail with `MIGRATION.CONCURRENT_CHANGE`, and never override the change, if another process has changed the policies since they were checked. *Scope:* Every target. A target with a lock compares them under the lock before it changes the first contract space. MongoDB has none, so it compares them before and again after its writes, and reports the change without being able to prevent it.
+[^POS-81969]: **POS-81969.** A run must fail with `MIGRATION.CONCURRENT_CHANGE`, and never override the change, if another process has changed the policies since they were checked. *Scope:* Every target. A target with a lock compares them under the lock before it changes the first contract space. MongoDB has none, so it compares them before and again after its writes, and reports the change without being able to prevent it. The runner compares them again for this (POS-675846).
 
 
 **A Composer deploy never gives the consent, but leaves every policy change to a person.**[^POS-90889] If the ref's policies differ, it fails, and changes nothing. Whoever administers the database then runs `db migrate --to <ref> --permit-policy-change` from the commit being deployed, because this run also applies the pending migrations.[^POS-927632] If the ref doesn't permit `migrate`, they use `db update` instead, and Composer can't deploy that database any more.

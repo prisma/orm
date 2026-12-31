@@ -8,4 +8,5 @@ x-aliases: ["extension pack"]
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Extensions](../../design/subjects/extensions.md)
 * [Migrations](../../design/subjects/migrations.md)

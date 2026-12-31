@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the contract doesn't have a table, `db update` must plan to drop its policies only together with the table."
+x-follows-from: [ASM-207550]
 ---
 
 # Scope

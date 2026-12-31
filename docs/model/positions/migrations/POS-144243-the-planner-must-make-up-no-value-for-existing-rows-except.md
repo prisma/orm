@@ -7,7 +7,7 @@ x-serves: [PRI-318604]
 
 # Scope
 
-Every target. The one exception is POS-94698: for a required field of a value object, `db update` writes a temporary value also if the field was optional before
+Every target. The one exception is POS-94698: for a required field of a value object, `db update` on PostgreSQL and SQLite writes a temporary value also if the field was optional before
 
 # Presented in
 

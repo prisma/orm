@@ -10,4 +10,5 @@ Every extension with migrations, for example for functions of the database
 
 # Presented in
 
+* [Writing an extension](../../design/subjects/extensions/writing-an-extension.md)
 * [Contract spaces](../../design/subjects/migrations/contract-spaces.md)

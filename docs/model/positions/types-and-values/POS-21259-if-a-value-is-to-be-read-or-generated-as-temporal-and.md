@@ -10,3 +10,4 @@ Applications on a platform without `Temporal`, which have to load a polyfill. A 
 # Presented in
 
 * [Types and values](../../../design/subjects/types-and-values.md)
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

@@ -1,7 +1,7 @@
 ---
 type: Position
 description: "A row-level security policy that the contract doesn't mention must count as a difference between the schema and the contract."
-x-follows-from: [ASM-976095]
+x-follows-from: [ASM-207550]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If the commit of a transaction fails, the caller must get an error with a code of its own, because the changes may be stored all the same."
+x-follows-from: [ASM-855388, POS-99698]
 ---
 
 # Scope
@@ -10,4 +11,5 @@ The outermost transaction, if it is started with a function, such as with `db.tr
 # Presented in
 
 * [Errors](../../../design/subjects/errors.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Transactions](../../../design/subjects/runtime-and-middleware/transactions.md)

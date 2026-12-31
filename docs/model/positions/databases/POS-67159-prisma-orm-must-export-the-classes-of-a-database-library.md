@@ -5,7 +5,7 @@ description: "Prisma ORM must export the classes of a database library whose obj
 
 # Scope
 
-For example `ObjectId`. A few have no such export yet, such as `Pool` and `Client` of `pg`
+For example `ObjectId`. This also binds a target by another author. A few classes have no such export yet, such as `Pool` and `Client` of `pg`
 
 # Presented in
 

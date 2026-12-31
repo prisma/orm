@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The entry point `/control` of a target or an extension must contain nothing of the runtime, which runs the application's queries."
+x-follows-from: [POS-59468]
 ---
 
 # Scope

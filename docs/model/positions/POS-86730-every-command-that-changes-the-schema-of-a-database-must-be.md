@@ -10,3 +10,4 @@ description: "Every command that changes the schema of a database must be run in
 # Presented in
 
 * [Running a migration](../../design/subjects/migrations/running.md)
+* [Supported platforms](../../design/subjects/supported-platforms.md)

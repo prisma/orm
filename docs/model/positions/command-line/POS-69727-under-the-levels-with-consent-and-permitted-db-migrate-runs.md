@@ -13,6 +13,7 @@ The settings `dataLoss` and `accessWidening`, on every target, also for a loss t
 * [Principles](../../../design/principles.md)
 * [Glossary](../../../design/glossary.md)
 * [Command line](../../../design/subjects/command-line.md)
+* [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [The commands for migrations](../../../design/subjects/migrations/commands.md)
 * [The planner and the runner](../../../design/subjects/migrations/planner-and-runner.md)

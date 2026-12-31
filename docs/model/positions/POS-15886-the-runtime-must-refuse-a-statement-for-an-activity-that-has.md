@@ -6,3 +6,7 @@ description: "The runtime must refuse a statement for an activity that has alrea
 # Scope
 
 SQL databases, and just so a new activity or transaction beneath it. Nothing is sent
+
+# Presented in
+
+* [Extending the runtime](../../design/subjects/runtime-and-middleware/extending.md)

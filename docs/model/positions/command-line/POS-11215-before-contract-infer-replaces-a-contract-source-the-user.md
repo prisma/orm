@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Before `contract infer` replaces a contract source, the user must type the path of the file, or a script must pass it with `--confirm`."
+x-follows-from: [POS-70798]
 ---
 
 # Scope

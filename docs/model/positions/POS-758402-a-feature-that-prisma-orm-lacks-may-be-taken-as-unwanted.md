@@ -10,3 +10,4 @@ Everybody who judges or proposes a feature. The decision is an entry on "Decline
 # Presented in
 
 * [Purpose](../../design/purpose.md)
+* [Declined features](../../design/subjects/declined-features.md)

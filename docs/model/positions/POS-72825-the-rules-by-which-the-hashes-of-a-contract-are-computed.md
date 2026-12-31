@@ -12,3 +12,4 @@ Every contract, also in families and targets that others build. Otherwise a cont
 
 * [Glossary](../../design/glossary.md)
 * [Data contract](../../design/subjects/data-contract.md)
+* [Adding a database](../../design/subjects/databases/adding-a-database.md)

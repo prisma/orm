@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A read that locks rows and the write that follows from it have to be in the same transaction."
+x-follows-from: [POS-934751]
 ---
 
 # Scope

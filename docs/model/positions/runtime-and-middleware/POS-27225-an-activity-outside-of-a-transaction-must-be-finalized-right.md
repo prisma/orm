@@ -10,4 +10,5 @@ Statements, calls of the ORM client and other activities of packages. On MongoDB
 # Presented in
 
 * [Glossary](../../../design/glossary.md)
+* [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

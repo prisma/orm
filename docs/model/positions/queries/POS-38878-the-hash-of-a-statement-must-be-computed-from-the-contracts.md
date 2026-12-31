@@ -10,4 +10,5 @@ The hash that can serve as the key of a cached result. On MongoDB, the command t
 # Presented in
 
 * [Plans, and new ways to write a query](../../../design/subjects/queries/plans.md)
+* [The cache](../../../design/subjects/runtime-and-middleware/the-cache.md)
 * [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

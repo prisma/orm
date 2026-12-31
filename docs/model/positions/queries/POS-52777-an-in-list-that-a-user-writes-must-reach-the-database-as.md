@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An `in` list that a user writes must reach the database as written, and must not be split into several queries."
+x-follows-from: [POS-84220]
 ---
 
 # Scope

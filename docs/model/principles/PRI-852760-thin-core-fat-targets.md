@@ -10,5 +10,8 @@ x-serves: [PRI-954905]
 
 * [Purpose](../../design/purpose.md)
 * [Principles](../../design/principles.md)
+* [Extensions](../../design/subjects/extensions.md)
 * [The planner and the runner](../../design/subjects/migrations/planner-and-runner.md)
 * [Checking a migration before the deploy](../../design/subjects/migrations/previewing.md)
+* [Packages and layering](../../design/subjects/packages-and-layering.md)
+* [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)

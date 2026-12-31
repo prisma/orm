@@ -9,4 +9,5 @@ Every extension, such as `Vector<1536>` of the one for pgvector
 
 # Presented in
 
+* [Extensions](../../../design/subjects/extensions.md)
 * [Types and values](../../../design/subjects/types-and-values.md)

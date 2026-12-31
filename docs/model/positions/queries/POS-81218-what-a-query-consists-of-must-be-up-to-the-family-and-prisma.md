@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "What a query consists of must be up to the family, and Prisma ORM as a whole may know only what all plans have in common."
+x-follows-from: [POS-19607]
 ---
 
 # Scope

@@ -10,3 +10,4 @@ Agents that work in Prisma ORM's repository, for feature requests, pull requests
 # Presented in
 
 * [Purpose](../../design/purpose.md)
+* [Declined features](../../design/subjects/declined-features.md)

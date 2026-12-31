@@ -6,3 +6,7 @@ description: "`orm init` must keep every decision about the settings of the pack
 # Scope
 
 Every setting that the command would write
+
+# Presented in
+
+* [Setting up a project](../../design/subjects/command-line/setting-up-a-project.md)

@@ -11,3 +11,4 @@ Every interface for extensions
 # Presented in
 
 * [Principles](../../design/principles.md)
+* [Extensions](../../design/subjects/extensions.md)

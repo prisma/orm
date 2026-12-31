@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A driver must not import the target descriptor or the adapter, and the adapter may import the target descriptor."
+x-follows-from: [POS-76249]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "In the JSON of a command, `severity` must rate what was found, and `ok` say whether the command could do its work."
+x-follows-from: [POS-33773]
 ---
 
 # Scope

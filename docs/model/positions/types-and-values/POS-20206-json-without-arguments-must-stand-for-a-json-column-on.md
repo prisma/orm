@@ -10,3 +10,4 @@ PostgreSQL, in a contract source for Prisma 8. In a Prisma 7 schema, `Json` is a
 # Presented in
 
 * [Types and values](../../../design/subjects/types-and-values.md)
+* [Choosing a type](../../../design/subjects/types-and-values/choosing-a-type.md)

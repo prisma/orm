@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A middleware can't answer a transaction."
+x-follows-from: [POS-76927]
 ---
 
 # Scope

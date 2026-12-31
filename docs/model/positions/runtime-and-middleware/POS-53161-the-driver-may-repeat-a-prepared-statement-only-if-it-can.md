@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The driver may repeat a prepared statement only if it can tell that the first attempt has stored nothing, and not if its transaction or savepoint has begun to end."
+x-follows-from: [POS-35814]
 ---
 
 # Scope

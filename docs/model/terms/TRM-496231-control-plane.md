@@ -7,3 +7,4 @@ description: "The control plane is the code that works when an application is bu
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Packages and layering](../../design/subjects/packages-and-layering.md)

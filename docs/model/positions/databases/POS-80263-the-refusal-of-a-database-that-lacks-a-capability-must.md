@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The refusal of a database that lacks a capability must suggest no command, and advise to upgrade the database or to remove the capability from the contract."
+x-serves: [PRI-814297]
 ---
 
 # Scope

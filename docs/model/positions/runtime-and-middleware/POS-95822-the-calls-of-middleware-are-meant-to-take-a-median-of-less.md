@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The calls of middleware are meant to take a median of less than one millisecond."
+x-follows-from: [POS-72663]
 ---
 
 # Scope
