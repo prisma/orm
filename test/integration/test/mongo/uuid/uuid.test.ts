@@ -346,6 +346,7 @@ describe.each<[string, MongoClientOptions]>([
           code: 'RUNTIME.DECODE_FAILED',
           details: { path: '_id', collection: 'posts', received: 'binData', subtype: 0 },
           nextActions: [
+            { label: expect.stringContaining('with $type') },
             { label: expect.stringContaining('Write a new document with the right _id') },
             { kind: 'edit-file' },
             { kind: 'edit-file' },

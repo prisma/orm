@@ -13,6 +13,7 @@ const text = { kind: 'leaf', codecId: 'test/text@1', nullable: false } as const;
 const anything = { kind: 'leaf', codecId: 'test/any@1', nullable: false } as const;
 const amount = { kind: 'leaf', codecId: 'test/amount@1', nullable: false } as const;
 const picky = { kind: 'leaf', codecId: 'test/picky@1', nullable: false } as const;
+const leaky = { kind: 'leaf', codecId: 'test/leaky@1', nullable: false } as const;
 const listOf = (element: MongoFieldShape) => ({ kind: 'array', nullable: false, element }) as const;
 const address = {
   kind: 'document',
@@ -79,6 +80,17 @@ function registry(): MongoCodecRegistry {
   );
   codecs.register(
     mongoCodec({
+      typeId: 'test/leaky@1',
+      dataType: dataType('test/leaky', { read: (json) => json }),
+      toWire: (value: string) => value,
+      fromWire: (wire: string): string => {
+        throw new TypeError(`cannot read ${wire}`);
+      },
+      fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
+    }),
+  );
+  codecs.register(
+    mongoCodec({
       typeId: 'test/picky@1',
       dataType: dataType('test/picky', { read: (json) => json }),
       toWire: (value: string) => value,
@@ -119,6 +131,12 @@ async function failureOf(
     (failure: Failure) => failure,
   );
 }
+
+const find =
+  'Find the document, whose _id is not shown because it cannot be decoded: filter the collection by the BSON type of the _id, with $type';
+const change = 'Change the type of the field in the schema to one that holds what is stored';
+const leaveOut =
+  'Leave the field out of the result: with select on the ORM client, or with project in a pipeline';
 
 const labels = ({ nextActions }: Failure) => nextActions.map(({ label }) => label);
 
@@ -277,11 +295,75 @@ describe('a decode failure in an included document', () => {
   });
 });
 
-describe('what a decode failure advises', () => {
-  const change = 'Change the type of the field in the schema to one that holds what is stored';
-  const leaveOut =
-    'Leave the field out of the result: with select on the ORM client, or with project in a pipeline';
+describe('the _id in a decode failure', () => {
+  const secret = 'ada@example.com';
+  const people = (fields: Record<string, MongoFieldShape>): MongoFieldShape => ({
+    kind: 'document',
+    nullable: false,
+    collection: 'people',
+    fields,
+  });
 
+  it.each([
+    ['of the document that is read', { _id: [secret], name: 5 }, { _id: text, name: text }, 'name'],
+    ['typed by a value object', { _id: { a: 5 }, name: 5 }, { name: text, _id: address }, 'name'],
+    [
+      'of an included document',
+      { _id: 'a', author: { _id: [secret], name: 5 } },
+      { _id: text, author: people({ name: text, _id: text }) },
+      'name',
+    ],
+  ])('is not shown when it cannot be decoded, %s', async (_which, row, fields, path) => {
+    const failures = [
+      await failureOf(row, fields),
+      await failureOf(row, fields, 'write'),
+      await failureOf(row, fields, 'delete'),
+    ];
+    for (const failure of failures) {
+      expect(['_id', '_id.city', path]).toContain(failure.details['path']);
+      expect(failure.details).not.toHaveProperty('documentId');
+      expect(JSON.stringify([failure, failure.message])).not.toContain(secret);
+    }
+    expect(failures.map((failure) => labels(failure).includes(find))).toEqual([true, true, false]);
+  });
+
+  it('is said to be wrong, too, when another field is the one that is named', async () => {
+    const failure = await failureOf({ _id: [secret] }, { name: text, _id: text });
+    expect(failure.message).toContain(
+      "Failed to decode field name of a document whose _id cannot be decoded either in collection 'users': the document has no value",
+    );
+    expect(labels(failure)).toEqual([
+      find,
+      'Repair the field in the stored document',
+      change,
+      leaveOut,
+    ]);
+  });
+
+  it('is shown when it can be decoded, also when it is a text', async () => {
+    const { details } = await failureOf({ _id: secret }, { _id: text, name: text });
+    expect(details).toMatchObject({ documentId: `"${secret}"`, path: 'name' });
+  });
+});
+
+describe('the message of a codec', () => {
+  it('is left out when its error is not structured, because it can hold the value', async () => {
+    const failure = await failureOf({ _id: 1, f: 'secret' }, { f: leaky });
+    expect(failure.message).toContain(
+      "with codec 'test/leaky@1': the codec refused the stored value (string of 6 characters). If other",
+    );
+    expect(failure.details).toEqual({
+      collection: 'users',
+      documentId: '1',
+      path: 'f',
+      codec: 'test/leaky@1',
+      wirePreview: 'string of 6 characters',
+    });
+    expect(failure).toMatchObject({ cause: { message: 'cannot read secret' } });
+  });
+});
+
+describe('what a decode failure advises', () => {
   it('repair, another type, or leaving the field out', async () => {
     const failure = await failureOf({ _id: 1 }, { f: text });
     expect(labels(failure)).toEqual(['Repair the field in the stored document', change, leaveOut]);
@@ -302,30 +384,40 @@ describe('what a decode failure advises', () => {
 
   it('a new document for a wrong _id, because MongoDB cannot change one', async () => {
     const failure = await failureOf({ _id: 1 }, { _id: text });
-    expect(failure.details).toMatchObject({ path: '_id', documentId: '1' });
+    expect(failure.details).toEqual({
+      collection: 'users',
+      path: '_id',
+      codec: 'test/text@1',
+      wirePreview: 'number',
+    });
     expect(labels(failure)).toEqual([
+      find,
       'Write a new document with the right _id in place of the stored one, because MongoDB cannot change an _id',
       change,
       leaveOut,
     ]);
     const author = { ...address, fields: { _id: text }, collection: 'people' } as MongoFieldShape;
-    expect(labels(await failureOf({ _id: 'a', author: { _id: 2 } }, { author }))[0]).toContain(
-      'Write a new document with the right _id',
-    );
+    const inAuthor = await failureOf({ _id: 'a', author: { _id: 2 } }, { author });
+    expect(inAuthor.details).not.toHaveProperty('documentId');
+    expect(labels(inAuthor)).toEqual([
+      find,
+      expect.stringContaining('Write a new document with the right _id'),
+      'Leave the include out of the read',
+    ]);
   });
 
   it('only the links of the codec for a wrong _id, which cannot be rewritten', async () => {
     const failure = await failureOf({ _id: 1 }, { _id: picky });
     expect(failure.message).toContain('Not today.');
-    expect(labels(failure)[0]).toContain('Write a new document with the right _id');
+    expect(labels(failure)[1]).toContain('Write a new document with the right _id');
     expect(failure.nextActions).not.toEqual(expect.arrayContaining([...own]));
   });
 
   it('for one document in place of a list, what helps whether it is stored or created by a pipeline', async () => {
     const homes = listOf(address);
     expect(labels(await failureOf({ _id: 1, homes: {} }, { homes }))).toEqual([
-      'Store a list in the field: with what it holds now, or an empty one if it holds nothing',
-      'If a pipeline writes to a key inside the list with addFields, filter out the documents without the list before that stage',
+      "If a pipeline writes to a key inside the list with addFields, filter out the documents where the list is missing or null before that stage, for example with MongoFieldFilter.neq('<list>', null)",
+      'If the stored document holds a single document there, store it as a list',
       leaveOut,
     ]);
     const others = [

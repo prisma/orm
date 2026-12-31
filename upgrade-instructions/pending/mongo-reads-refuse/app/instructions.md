@@ -47,7 +47,7 @@ async function check(
         throw error;
       }
       refused += 1;
-      console.log(error.message);
+      console.log(collection, _id, error.message);
     }
   }
   console.log(`${collection}: a read refuses ${refused} of ${documents} documents`);
@@ -62,7 +62,7 @@ await db.close();
 ```
 
 - **It only reads, but it reads every document,** with one query for each. For production, use a copy, or a secondary with `readPreference=secondary` in the URL, and ask the user before you run it there.
-- **Read whole documents,** without `select`: an error names no document if the `_id` wasn't read.
+- **Read whole documents,** without `select`, because a field that it leaves out isn't checked. Each line begins with the `_id` of the document that was read, also where the error can't show it.
 - **If it reads 0 documents,** the URL names another database than the application uses, or the collection has another name.
 - **It prints the first problem of each document.** So run it again after a repair.
 
@@ -147,8 +147,8 @@ Then show the user what is stored, and let them choose: write another value, or 
 
 - **Code that expects `undefined` in a required field,** such as `row.tags ?? []`, is never reached now. If old documents lack the field, repair them, or make the field optional.
 - **After a write, `error.details.write` can be `'applied'`.** The write is stored, and only the document that it returns couldn't be read. Don't repeat the write.
-- **Code that reads the stored value out of an error** finds it no longer. `error.details.wirePreview` holds its type and size, as in `string of 9 characters`, and the messages of the codecs name the type. Find the document by `error.details.collection` and `documentId`. What to do stands in `error.nextActions`.
-- **A pipeline that writes to a key inside a list,** as in `addFields((f) => ({ 'homes.label': f.name }))`, now fails on a document without that list, because MongoDB creates one document in its place. Store the list, `[]` included, or filter out these documents before the stage.
+- **Code that reads the stored value out of an error** finds it no longer. `error.details.wirePreview` holds its type and size, as in `string of 9 characters`, and the messages of the codecs name the type. Find the document by `error.details.collection` and `documentId`. An `_id` that can't be decoded isn't shown, and then `error.nextActions` say how to find the document. What to do stands in `error.nextActions`.
+- **A pipeline that writes to a key inside a list,** as in `addFields((f) => ({ 'homes.label': f.name }))`, now fails on a document where that list is missing or `null`, because MongoDB creates one document in its place. Filter out these documents before the stage, with `.match(MongoFieldFilter.neq('homes', null))`. `exists()` isn't enough, because it keeps a stored `null`.
 - **A new required field** has to be written into the existing documents before you deploy the contract that has it. **A new enum member** has to be deployed everywhere before its value is written.
 - **Create a variant through `variant(...)`,** as in `db.orm.posts.variant('article').create({ … })`. A `create` on the base model doesn't ask for the fields of the variant, and a read through `variant('article')` then fails.
 

@@ -5,7 +5,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "0bab153847dc822f",
+    "fingerprint": "115598cce3fbde6c",
     "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; and `variantFilter`, the condition that a related document is of the variant the relation targets, so that `include()` no longer returns documents of other variants; code that builds an include by hand must set both. See upgrade-instructions/pending/mongo-include-alias and upgrade-instructions/pending/mongo-one-operation-per-field. Its last argument is the contract in place of the contract's storage, because the shape of the result also depends on the contract's control policy. See upgrade-instructions/pending/mongo-reads-refuse."
   },
   {
@@ -59,7 +59,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "23ea3a0f493967f5",
+    "fingerprint": "dbcfcb3210125dd2",
     "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone."
   },
   {
@@ -86,7 +86,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "23ea3a0f493967f5",
+    "fingerprint": "dbcfcb3210125dd2",
     "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone."
   },
   {
@@ -113,7 +113,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "6bf2320768a6e5c8",
+    "fingerprint": "bb89065f6b4e7d5e",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`. The shape of a query plan also gains optional properties, which that comparison reports for the same reason."
   },
   {
@@ -122,7 +122,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "79b4fc9f2671f98a",
+    "fingerprint": "9b3d6916657f2fb3",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`. The shape of a query plan also gains optional properties, which that comparison reports for the same reason."
   },
   {
@@ -131,7 +131,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "5e9025a6263cfc2d",
+    "fingerprint": "ccc0643a13b51631",
     "reason": "It takes the contract and the collection in place of the contract's storage, because a read checks each document against the shape, and the control policy, which is outside the storage, decides whether a missing list reads as an empty one. They are required, because a shape made without them would leave values unchecked. See upgrade-instructions/pending/mongo-reads-refuse."
   },
   {
@@ -140,7 +140,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "b8aa14a224e76d62",
+    "fingerprint": "1e0104c2f7e01d32",
     "reason": "It takes the contract and the collection in place of the contract's storage, because a read checks each document against the shape, and the control policy, which is outside the storage, decides whether a missing list reads as an empty one. They are required, because a shape made without them would leave values unchecked. See upgrade-instructions/pending/mongo-reads-refuse."
   }
 ]

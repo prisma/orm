@@ -117,6 +117,12 @@ function failure(collection: string, path: string, documentId = id) {
   };
 }
 
+const finding = {
+  label: expect.stringContaining('filter the collection by the BSON type of the _id, with $type'),
+  kind: 'user-choice',
+  reason: expect.any(String),
+};
+
 describe('a stored document that does not fit its model', () => {
   it.each([
     ['a value of another type', { ...fits, name: 5 }, 'name'],
@@ -246,14 +252,25 @@ describe('a write that returns a document that does not fit', () => {
     expect(await stored('posts').findOne()).toMatchObject({ authorId: id });
   });
 
-  it('is named by its _id also when that is the wrong value, with advice that can be followed', async () => {
-    await stored('users').insertOne({ ...fits, _id: 'not-an-object-id' as never });
-    await expect(database().orm.users.first()).rejects.toMatchObject({
-      details: { path: '_id', documentId: '"not-an-object-id"' },
-      nextActions: expect.arrayContaining([
-        expect.objectContaining({ label: expect.stringContaining('Write a new document') }),
-      ]),
-    });
+  it('is not named by an _id that cannot be decoded, and the advice says how to find it', async () => {
+    const secret = 'ada@example.com';
+    const wrongId = { ...fits, _id: secret as never };
+    const refused = { nextActions: expect.arrayContaining([{ ...finding }]) };
+    await stored('users').insertOne(wrongId);
+    const other = { ...wrongId, name: 5 };
+    for (const document of [wrongId, other]) {
+      await stored('users').replaceOne({}, document);
+      const error = await database()
+        .orm.users.first()
+        .then(
+          () => expect.unreachable('the read fails'),
+          (failed: { message: string; details: object }) => failed,
+        );
+      expect(error).toMatchObject({ details: { collection: 'users' }, ...refused });
+      expect(error.details).not.toHaveProperty('documentId');
+      expect(JSON.stringify([error, error.message])).not.toContain(secret);
+    }
+    expect(await stored('users').countDocuments({ _id: { $type: 'string' } as never })).toBe(1);
   });
 
   it('is not sent by deleteAll, which reads the documents first', async () => {
@@ -325,7 +342,17 @@ describe('a pipeline that writes a dotted key', () => {
         expect.objectContaining({ label: expect.stringContaining('filter out the documents') }),
       ]),
     });
-    await stored('places').updateOne({ _id: id }, { $set: { maybe: [] } });
-    expect(await labelled('maybe.label')).toMatchObject([{ maybe: [] }]);
+    await stored('places').insertMany([
+      { _id: other, name: 'null', main: place, all: [], maybe: null },
+      { _id: new ObjectId(), name: 'empty', main: place, all: [], maybe: [] },
+    ]);
+    const db = database();
+    const filtered = db.query
+      .from('places')
+      .match(MongoFieldFilter.neq('maybe', null))
+      .addFields((f) => ({ 'maybe.label': f.name }));
+    expect(await (await db.runtime()).query(filtered.build()).toArray()).toMatchObject([
+      { name: 'empty', maybe: [] },
+    ]);
   });
 });

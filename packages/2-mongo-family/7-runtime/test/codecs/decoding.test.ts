@@ -308,7 +308,7 @@ describe('decodeMongoRow', () => {
       expect.fail('expected throw');
     } catch (e) {
       if (!isRuntimeError(e)) throw e;
-      expect(e.message).toContain('string-error');
+      expect(e.message).not.toContain('string-error');
       expect(e.cause).toBe('string-error');
     }
   });
@@ -384,7 +384,7 @@ describe('decodeMongoRow', () => {
       ).rejects.toMatchObject({
         code: 'RUNTIME.DECODE_FAILED',
         message:
-          "Failed to decode field f of the document with _id 65f0000000000000000000a1 in collection 'items' with codec 'throws@1': boom. If other models share this collection, this may be a document of one of them, which is not damaged.",
+          "Failed to decode field f of the document with _id 65f0000000000000000000a1 in collection 'items' with codec 'throws@1': the codec refused the stored value (document with 2 keys). If other models share this collection, this may be a document of one of them, which is not damaged.",
         details: {
           documentId: '65f0000000000000000000a1',
           wirePreview: 'document with 2 keys',
@@ -416,7 +416,7 @@ describe('decodeMongoRow', () => {
         ),
       ).rejects.toMatchObject({
         message:
-          "Failed to decode field f of the document with _id 65f0000000000000000000a2 in collection 'items' with codec 'throws@1': boom. If other models share this collection, this may be a document of one of them, which is not damaged.",
+          "Failed to decode field f of the document with _id 65f0000000000000000000a2 in collection 'items' with codec 'throws@1': the codec refused the stored value (number). If other models share this collection, this may be a document of one of them, which is not damaged.",
         details: { path: 'f', documentId: '65f0000000000000000000a2' },
       });
     });
@@ -426,7 +426,7 @@ describe('decodeMongoRow', () => {
         decodeMongoRow({ _id: 7, f: 1 }, shape, throwingRegistry(), 'items'),
       ).rejects.toMatchObject({
         message:
-          "Failed to decode field f of the document with _id 7 in collection 'items' with codec 'throws@1': boom. If other models share this collection, this may be a document of one of them, which is not damaged.",
+          "Failed to decode field f of the document with _id 7 in collection 'items' with codec 'throws@1': the codec refused the stored value (number). If other models share this collection, this may be a document of one of them, which is not damaged.",
         details: { documentId: '7' },
       });
     });
@@ -446,7 +446,7 @@ describe('decodeMongoRow', () => {
         decodeMongoRow({ _id: 'order-7', f: 1 }, shape, throwingRegistry(), 'items'),
       ).rejects.toMatchObject({
         message:
-          "Failed to decode field f of the document with _id \"order-7\" in collection 'items' with codec 'throws@1': boom. If other models share this collection, this may be a document of one of them, which is not damaged.",
+          "Failed to decode field f of the document with _id \"order-7\" in collection 'items' with codec 'throws@1': the codec refused the stored value (number). If other models share this collection, this may be a document of one of them, which is not damaged.",
         details: { documentId: '"order-7"' },
       });
     });

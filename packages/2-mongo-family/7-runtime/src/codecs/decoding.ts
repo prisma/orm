@@ -62,11 +62,13 @@ function describeDocumentId(id: unknown): string | undefined {
 /** What the command that returned a document did with it. */
 export type ReturningCommand = 'read' | 'insert' | 'write' | 'delete';
 
-/** What a decode failure says about the stored document that holds the field: its collection and `_id`, and what decides which repair to suggest. */
+/** The stored document that holds a field: what a decode failure says about it, and what decides which repair to suggest. */
 interface DocumentLocation {
   readonly collection: string;
-  /** `undefined` when the returned document has no `_id`. */
-  readonly documentId: string | undefined;
+  /** The `_id` as it is stored, or `undefined` when the returned document has none. */
+  readonly storedId: unknown;
+  /** How the `_id` is read, or `undefined` when the shape says nothing about it. */
+  readonly idShape: MongoFieldShape | undefined;
   /** Whether `include` joined it into the document that was read. */
   readonly included: boolean;
   readonly returnedBy: ReturningCommand;
@@ -75,6 +77,13 @@ interface DocumentLocation {
 const REPAIR_FIELD: NextAction = {
   kind: 'user-choice',
   label: 'Repair the field in the stored document',
+};
+const FIND_DOCUMENT: NextAction = {
+  kind: 'user-choice',
+  label:
+    'Find the document, whose _id is not shown because it cannot be decoded: filter the collection by the BSON type of the _id, with $type',
+  reason:
+    'Look for a type that the field does not store. If every _id has the right type, compare the values: a UUID and other binary data have the same type, and so can a number that the field holds and one outside its range.',
 };
 const REPLACE_DOCUMENT: NextAction = {
   kind: 'user-choice',
@@ -108,23 +117,29 @@ const LEAVE_OUT_INCLUDE: NextAction = {
 /** For one document where a list belongs. It can be stored like that, or a pipeline can have created it where the list is missing, and the read cannot tell. */
 const ONE_DOCUMENT_FOR_LIST: readonly NextAction[] = [
   {
-    kind: 'user-choice',
-    label: 'Store a list in the field: with what it holds now, or an empty one if it holds nothing',
-  },
-  {
     kind: 'edit-file',
     label:
-      'If a pipeline writes to a key inside the list with addFields, filter out the documents without the list before that stage',
-    reason: 'Where the list is missing, MongoDB creates one document in its place.',
+      "If a pipeline writes to a key inside the list with addFields, filter out the documents where the list is missing or null before that stage, for example with MongoFieldFilter.neq('<list>', null)",
+    reason:
+      'Where the list is missing or null, MongoDB creates one document in its place. A filter with exists() keeps the documents that store null.',
+  },
+  {
+    kind: 'user-choice',
+    label: 'If the stored document holds a single document there, store it as a list',
   },
   LEAVE_OUT_FIELD,
 ];
+
+/** Whether `path`, which begins at the document, leads to its `_id` or into it. */
+function isInDocumentId(path: string): boolean {
+  return path === '_id' || path.startsWith('_id.');
+}
 
 function nextActionsFor(
   { included, returnedBy }: DocumentLocation,
   path: string,
 ): readonly NextAction[] {
-  const isDocumentId = path === '_id';
+  const isDocumentId = isInDocumentId(path);
   const repair = isDocumentId ? REPLACE_DOCUMENT : REPAIR_FIELD;
   if (included) return [isDocumentId ? REPLACE_DOCUMENT : REPAIR_INCLUDED, LEAVE_OUT_INCLUDE];
   switch (returnedBy) {
@@ -138,22 +153,39 @@ function nextActionsFor(
   }
 }
 
-/** The failure to decode the field at `path` of the document at `location`. `problem` follows directly on the name of the collection, so it begins with a colon or a space. It must not contain the stored value, except where it quotes the message of a codec. */
+/** Why a field cannot be decoded. `decodeMongoRow` makes the error of it only at the end, because to learn whether the error may show the `_id`, the `_id` has to be decoded. */
+class Refusal {
+  constructor(
+    readonly location: DocumentLocation,
+    readonly path: string,
+    /** Follows directly on the name of the collection, so it begins with a colon or a space. It must not contain the stored value. */
+    readonly problem: string,
+    readonly more: {
+      readonly codecDetails?: Readonly<Record<string, unknown>>;
+      /** Replace the general ones. */
+      readonly nextActions?: readonly NextAction[] | undefined;
+      readonly cause?: unknown;
+    } = {},
+  ) {}
+}
+
+/** `documentId` is `undefined` when the document has no `_id`, or when its `_id` cannot be decoded, which `isIdRefused` says. */
 function decodeFailure(
-  location: DocumentLocation,
-  path: string,
-  problem: string,
-  codecDetails: Readonly<Record<string, unknown>> = {},
-  ownActions?: readonly NextAction[],
+  { location, path, problem, more }: Refusal,
+  documentId: string | undefined,
+  isIdRefused: boolean,
 ): Error {
-  const { collection, documentId, returnedBy } = location;
+  const { collection, returnedBy } = location;
   const general = nextActionsFor(location, path);
   // MongoDB cannot change an `_id`, so of a codec's own advice only the links hold for it.
-  const nextActions =
-    path === '_id'
-      ? [...general, ...(ownActions ?? []).filter(({ kind }) => kind === 'open-url')]
-      : (ownActions ?? general);
-  const ofDocument = documentId === undefined ? '' : ` of the document with _id ${documentId}`;
+  const repair = isInDocumentId(path)
+    ? [...general, ...(more.nextActions ?? []).filter(({ kind }) => kind === 'open-url')]
+    : (more.nextActions ?? general);
+  const nextActions = isIdRefused && returnedBy !== 'delete' ? [FIND_DOCUMENT, ...repair] : repair;
+  const ofRefusedId =
+    isIdRefused && !isInDocumentId(path) ? ' of a document whose _id cannot be decoded either' : '';
+  const ofDocument =
+    documentId === undefined ? ofRefusedId : ` of the document with _id ${documentId}`;
   const sentence = /[.!?]$/.test(problem) ? problem : `${problem}.`;
   // A document that is gone needs no repair, and one that was just written is of this model.
   const otherModel =
@@ -164,16 +196,16 @@ function decodeFailure(
     runtimeError(
       'RUNTIME.DECODE_FAILED',
       `Failed to decode field ${path}${ofDocument} in collection '${collection}'${sentence}${otherModel}`,
-      { ...codecDetails, collection, path, ...ifDefined('documentId', documentId) },
+      { ...more.codecDetails, collection, path, ...ifDefined('documentId', documentId) },
     ),
-    { nextActions },
+    { nextActions, ...ifDefined('cause', more.cause) },
   );
 }
 
 /**
- * A codec's own `RUNTIME.DECODE_FAILED` keeps its code, its details and, except for an `_id`, its next actions, with the document and the field added; any other structured envelope (a dotted `code`, per `isStructuredError`) and an `InvariantError` are returned unchanged; everything else is wrapped in a `RUNTIME.DECODE_FAILED` envelope. The original error is the `cause`.
+ * What to throw for `error`, which a codec threw. Its own structured `RUNTIME.DECODE_FAILED` keeps its message, details and next actions, because a structured error is safe to pass on (ADR 239). Any other structured envelope (a dotted `code`, per `isStructuredError`) and an `InvariantError` are thrown unchanged. Everything else can hold the stored value in its message, so it is only the `cause`.
  */
-function codecFailure(
+function codecRefusal(
   error: unknown,
   location: DocumentLocation,
   path: string,
@@ -183,18 +215,15 @@ function codecFailure(
   if (isInvariantError(error)) return error;
   const structured = isStructuredError(error) ? error : undefined;
   if (structured !== undefined && structured.code !== 'RUNTIME.DECODE_FAILED') return error;
-  const message = error instanceof Error ? error.message : String(error);
+  const wirePreview = describeWireValue(wireValue);
+  const message = structured?.message ?? `the codec refused the stored value (${wirePreview})`;
   // Only the runtime knows `documentId` and `write`. If it leaves one out, the codec's value must not appear in its place.
   const { documentId: _documentId, write: _write, ...codecDetails } = structured?.meta ?? {};
-  const failure = decodeFailure(
-    location,
-    path,
-    ` with codec '${codec}': ${message}`,
-    { ...codecDetails, codec, wirePreview: describeWireValue(wireValue) },
-    structured?.nextActions,
-  );
-  failure.cause = error;
-  return failure;
+  return new Refusal(location, path, ` with codec '${codec}': ${message}`, {
+    codecDetails: { ...codecDetails, codec, wirePreview },
+    nextActions: structured?.nextActions,
+    cause: error,
+  });
 }
 
 /** Whether the codec stores `null` as a value of its type, as those of `Json` and `Bson` do. */
@@ -229,6 +258,10 @@ function ownValue(document: Readonly<Record<string, unknown>>, key: string): unk
   return Object.hasOwn(document, key) ? document[key] : undefined;
 }
 
+function idShapeOf(fields: Readonly<Record<string, MongoFieldShape>>): MongoFieldShape | undefined {
+  return Object.hasOwn(fields, '_id') ? fields['_id'] : undefined;
+}
+
 function defineOwn(target: Record<string, unknown>, key: string, value: unknown): void {
   Object.defineProperty(target, key, {
     value,
@@ -239,7 +272,7 @@ function defineOwn(target: Record<string, unknown>, key: string, value: unknown)
 }
 
 /**
- * Decodes a row through the codecs its shape names. A value that the field's type does not hold fails with a `RUNTIME.DECODE_FAILED` that names the collection, the field and the `_id` of the stored document that holds it, when that document carries one. `registry` has every codec that the shape names, because `assertShapeCodecsRegistered` refuses the others before the command is sent. `returnedBy` says what the command that returned the row did with the document. ADR 356.
+ * Decodes a row through the codecs its shape names. A value that the field's type does not hold fails with a `RUNTIME.DECODE_FAILED` that names the collection, the field and the `_id` of the stored document that holds it, when that document carries one that can be decoded. `registry` has every codec that the shape names, because `assertShapeCodecsRegistered` refuses the others before the command is sent. `returnedBy` says what the command that returned the row did with the document. ADR 356.
  */
 export async function decodeMongoRow(
   row: unknown,
@@ -266,7 +299,24 @@ export async function decodeMongoRow(
     problem: string,
     nextActions?: readonly NextAction[],
   ): void {
-    tasks.push(Promise.reject(decodeFailure(location, path, problem, {}, nextActions)));
+    tasks.push(Promise.reject(new Refusal(location, path, problem, { nextActions })));
+  }
+
+  /** Decodes the `_id` once more, which only a read that has failed does. */
+  async function isIdRefused({ location, path }: Refusal): Promise<boolean> {
+    if (isInDocumentId(path)) return true;
+    const { idShape, storedId } = location;
+    if (idShape === undefined || storedId === undefined) return false;
+    return decodeMongoRow(
+      { _id: storedId },
+      { kind: 'document', fields: { _id: idShape } },
+      registry,
+      location.collection,
+      ctx,
+    ).then(
+      () => false,
+      () => true,
+    );
   }
 
   function codecOf(codecId: string): MongoCodec<string> {
@@ -293,11 +343,11 @@ export async function decodeMongoRow(
       // The data type holds every member, so a value that it refuses is none. Its error is left out, because it can hold the value.
     }
     const list = members.map((member) => JSON.stringify(member)).join(', ');
-    throw decodeFailure(
+    throw new Refusal(
       location,
       path,
       `: the stored value is not a member of the enum that types the field, whose members are ${list}`,
-      { codec: codec.id },
+      { codecDetails: { codec: codec.id } },
     );
   }
 
@@ -313,7 +363,7 @@ export async function decodeMongoRow(
     try {
       value = await codec.fromWire(wire, ctx);
     } catch (error) {
-      throw codecFailure(error, location, path, codecId, wire);
+      throw codecRefusal(error, location, path, codecId, wire);
     }
     if (members !== undefined) assertMember(value, members, codec, path, location);
     assign(value);
@@ -385,7 +435,8 @@ export async function decodeMongoRow(
         const inner = isStoredDocument
           ? {
               collection: fieldShape.collection ?? collection,
-              documentId: describeDocumentId(ownValue(value, '_id')),
+              storedId: ownValue(value, '_id'),
+              idShape: idShapeOf(fieldShape.fields),
               included,
               returnedBy,
             }
@@ -426,8 +477,13 @@ export async function decodeMongoRow(
     /* v8 ignore stop */
   }
 
-  const documentId = describeDocumentId(rowObj['_id']);
-  const location: DocumentLocation = { collection, documentId, included: false, returnedBy };
+  const location: DocumentLocation = {
+    collection,
+    storedId: ownValue(rowObj, '_id'),
+    idShape: idShapeOf(shape.fields),
+    included: false,
+    returnedBy,
+  };
   for (const [k, fShape] of Object.entries(shape.fields)) {
     walkField(ownValue(rowObj, k), fShape, k, location, (v) => defineOwn(out, k, v));
   }
@@ -444,6 +500,13 @@ export async function decodeMongoRow(
     }
   }
 
-  await Promise.all(tasks);
+  try {
+    await Promise.all(tasks);
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    const isRefused = await isIdRefused(error);
+    const documentId = isRefused ? undefined : describeDocumentId(error.location.storedId);
+    throw decodeFailure(error, documentId, isRefused);
+  }
   return out;
 }

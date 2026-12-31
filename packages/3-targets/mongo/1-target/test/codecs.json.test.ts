@@ -37,10 +37,10 @@ function encodeRefusal(received: string, path: string) {
   });
 }
 
-function decodeRefusal(type: string, path: string) {
+function decodeRefusal(type: string) {
   return expect.objectContaining({
     code: 'RUNTIME.DECODE_FAILED',
-    message: `mongo/json@1 wire value contains a non-JSON BSON ${type} at ${path}`,
+    message: `mongo/json@1 wire value contains a non-JSON BSON ${type}`,
   });
 }
 
@@ -194,10 +194,10 @@ describe('mongoJsonCodec decode', () => {
     ['javascript', new Code('x')],
     ['minKey', new MinKey()],
     ['maxKey', new MaxKey()],
-  ])('refuses a BSON %s nested in an object and an array, naming the path', async (type, value) => {
+  ])('refuses a BSON %s nested in an object and an array', async (type, value) => {
     await expect(
       mongoJsonCodec.fromWire(wire({ outer: { items: [0, { value }] } }), {}),
-    ).rejects.toThrow(decodeRefusal(type, 'outer.items.1.value'));
+    ).rejects.toThrow(decodeRefusal(type));
   });
 
   it.each([
@@ -210,15 +210,15 @@ describe('mongoJsonCodec decode', () => {
       await expect(mongoJsonCodec.fromWire(wire({ n: [value] }), {})).rejects.toMatchObject({
         code: 'RUNTIME.DECODE_FAILED',
         message:
-          'mongo/json@1 wire value contains a BSON double that is not finite at n.0; a JSON number cannot be NaN or Infinity',
-        meta: { received: 'double', valuePath: 'n.0' },
+          'mongo/json@1 wire value contains a BSON double that is not finite; a JSON number cannot be NaN or Infinity',
+        meta: { codecId: 'mongo/json@1', received: 'double' },
       });
     },
   );
 
   it('refuses an object the driver does not produce instead of dropping its contents', async () => {
     await expect(mongoJsonCodec.fromWire(wire({ m: new Map([['k', 1]]) }), {})).rejects.toThrow(
-      decodeRefusal('Map', 'm'),
+      decodeRefusal('Map'),
     );
   });
 
@@ -240,13 +240,13 @@ describe('mongoJsonCodec decode', () => {
     it('decodes each member with its own path', async () => {
       await expect(
         mongoJsonCodec.fromWire(throughBson({ link: { $ref: 'posts', $id: new ObjectId() } }), {}),
-      ).rejects.toThrow(decodeRefusal('objectId', 'link.$id'));
+      ).rejects.toThrow(decodeRefusal('objectId'));
       await expect(
         mongoJsonCodec.fromWire(
           throughBson({ link: { $ref: 'posts', $id: 1, extra: { at: new Date(0) } } }),
           {},
         ),
-      ).rejects.toThrow(decodeRefusal('date', 'link.extra.at'));
+      ).rejects.toThrow(decodeRefusal('date'));
     });
   });
 
@@ -263,9 +263,9 @@ describe('mongoJsonCodec decode', () => {
     },
   );
 
-  it('says "the root" when the wire value itself is not JSON', async () => {
+  it('refuses a wire value that itself is not JSON', async () => {
     await expect(mongoJsonCodec.fromWire(wire(new Date(0)), {})).rejects.toThrow(
-      decodeRefusal('date', 'the root'),
+      decodeRefusal('date'),
     );
   });
 
@@ -279,7 +279,7 @@ describe('mongoJsonCodec decode', () => {
     });
     await expect(
       mongoJsonCodec.fromWire(wire({ n: Long.fromBigInt(largestSafe + 1n) }), {}),
-    ).rejects.toThrow(decodeRefusal('long', 'n'));
+    ).rejects.toThrow(decodeRefusal('long'));
   });
 
   it('unwraps Int32 and Double wrappers to numbers', async () => {
@@ -309,8 +309,14 @@ describe('mongoJsonCodec refusal details', () => {
     await expect(mongoJsonCodec.toWire(notJson({ a: [undefined] }), {})).rejects.toMatchObject({
       meta: { codecId: 'mongo/json@1', received: 'undefined', valuePath: 'a.0' },
     });
-    await expect(mongoJsonCodec.fromWire(wire({ a: [new Date(0)] }), {})).rejects.toMatchObject({
-      meta: { codecId: 'mongo/json@1', received: 'date', valuePath: 'a.0' },
-    });
+  });
+
+  it('name no key of a stored document', async () => {
+    const refusal = await mongoJsonCodec
+      .fromWire(wire({ 'ada@example.com': [new Date(0)] }), {})
+      .then(() => expect.unreachable('the read fails'))
+      .catch((error: { message: string; meta: object }) => error);
+    expect(refusal.message).toBe('mongo/json@1 wire value contains a non-JSON BSON date');
+    expect(refusal.meta).toEqual({ codecId: 'mongo/json@1', received: 'date' });
   });
 });

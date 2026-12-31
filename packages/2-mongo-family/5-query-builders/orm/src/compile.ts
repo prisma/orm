@@ -1,5 +1,9 @@
 import type { ContractField, ContractModel, PlanMeta } from '@internal/contract/types';
-import { type MongoModelStorage, ownFieldStoredAs } from '@internal/mongo-contract';
+import {
+  type MongoContract,
+  type MongoModelStorage,
+  ownFieldStoredAs,
+} from '@internal/mongo-contract';
 import type {
   MongoAggExpr,
   MongoFieldShape,
@@ -25,10 +29,7 @@ import {
   MongoSortStage,
   MongoUnwindStage,
 } from '@internal/mongo-query-ast/execution';
-import {
-  contractModelToMongoResultShape,
-  type MongoContractAndCollection,
-} from '@internal/mongo-query-builder';
+import { contractModelToMongoResultShape } from '@internal/mongo-query-builder';
 import { ifDefined } from '@internal/utils/defined';
 import type { MongoCollectionState, MongoIncludeExpr } from './collection-state';
 import { keptStoredKeys, projectionOf } from './selection';
@@ -42,7 +43,7 @@ function isToOne(include: MongoIncludeExpr): boolean {
  */
 function includeShape(
   include: MongoIncludeExpr,
-  contract: MongoContractAndCollection['contract'],
+  contract: Pick<MongoContract, 'storage' | 'defaultControlPolicy'>,
 ): MongoFieldShape {
   const collection = include.from;
   const target = contractModelToMongoResultShape(include.targetModel, { contract, collection });
@@ -138,7 +139,7 @@ export function compileMongoQuery(
   state: Omit<MongoCollectionState, 'variantFilter' | 'whereAll'>,
   storageHash: string,
   model: ContractModel<MongoModelStorage>,
-  contract: MongoContractAndCollection['contract'],
+  contract: Pick<MongoContract, 'storage' | 'defaultControlPolicy'>,
 ): MongoQueryPlan<Record<string, unknown>> {
   const stages: MongoPipelineStage[] = [];
 

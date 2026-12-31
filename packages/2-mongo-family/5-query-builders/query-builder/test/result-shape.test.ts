@@ -1,5 +1,9 @@
 import type { ContractValueObject, ControlPolicy } from '@internal/contract/types';
-import { MongoCollection, type MongoCollectionInput } from '@internal/mongo-contract';
+import {
+  MongoCollection,
+  type MongoCollectionInput,
+  type MongoContract,
+} from '@internal/mongo-contract';
 import { MongoFieldFilter, MongoProjectStage } from '@internal/mongo-query-ast/execution';
 import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +11,6 @@ import { mongoQuery } from '../src/query';
 import {
   contractFieldToMongoFieldShape,
   contractModelToMongoResultShape,
-  type MongoContractAndCollection,
 } from '../src/result-shape';
 import { contextOf } from './fixtures/test-context';
 import { testContract } from './fixtures/test-contract';
@@ -31,9 +34,9 @@ function storageWith(
   };
 }
 
-function sourceOf(storage: { readonly namespaces: object }): MongoContractAndCollection {
+function sourceOf(storage: { readonly namespaces: object }) {
   return {
-    contract: { storage } as unknown as MongoContractAndCollection['contract'],
+    contract: { storage } as unknown as Pick<MongoContract, 'storage'>,
     collection: 'c',
   };
 }

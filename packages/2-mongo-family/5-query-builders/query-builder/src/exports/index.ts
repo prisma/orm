@@ -34,7 +34,6 @@ export type {
   ResolvePath,
   ValidPaths,
 } from '../resolve-path';
-export type { MongoContractAndCollection } from '../result-shape';
 export {
   contractFieldToMongoFieldShape,
   contractModelToMongoResultShape,

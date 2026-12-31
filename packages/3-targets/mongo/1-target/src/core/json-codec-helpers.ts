@@ -5,7 +5,7 @@ import { blindCast } from '@internal/utils/casts';
 import { BSON_TYPE_BY_TAG } from './bson-types';
 import { MONGO_JSON_CODEC_ID } from './codec-ids';
 import { mongoTargetError } from './mongo-target-errors';
-import { child, constructorName, isPlainObject, where } from './value-walk';
+import { constructorName, isPlainObject, where } from './value-walk';
 
 const NOT_FINITE_FIX =
   'JSON has no NaN or Infinity; store null or a string, or declare the field Bson.';
@@ -65,82 +65,75 @@ export function encodeJsonValue(value: JsonValue): JsonValue {
   return value;
 }
 
-function decodeRefused(bsonType: string, path: string): never {
+/** Names no path inside the field, because it would consist of the stored document's own keys. */
+function decodeRefused(bsonType: string): never {
   throw mongoTargetError(
     'RUNTIME.DECODE_FAILED',
-    `${MONGO_JSON_CODEC_ID} wire value contains a non-JSON BSON ${bsonType} at ${where(path)}`,
-    { meta: { codecId: MONGO_JSON_CODEC_ID, received: bsonType, valuePath: path } },
+    `${MONGO_JSON_CODEC_ID} wire value contains a non-JSON BSON ${bsonType}`,
+    { meta: { codecId: MONGO_JSON_CODEC_ID, received: bsonType } },
   );
 }
 
-function safeLong(value: bigint, path: string): number {
+function safeLong(value: bigint): number {
   const number = Number(value);
-  return Number.isSafeInteger(number) && BigInt(number) === value
-    ? number
-    : decodeRefused('long', path);
+  return Number.isSafeInteger(number) && BigInt(number) === value ? number : decodeRefused('long');
 }
 
-function finiteDouble(value: number, path: string): number {
+function finiteDouble(value: number): number {
   if (Number.isFinite(value)) return value;
   throw mongoTargetError(
     'RUNTIME.DECODE_FAILED',
-    `${MONGO_JSON_CODEC_ID} wire value contains a BSON double that is not finite at ${where(path)}; a JSON number cannot be NaN or Infinity`,
-    { meta: { codecId: MONGO_JSON_CODEC_ID, received: 'double', valuePath: path } },
+    `${MONGO_JSON_CODEC_ID} wire value contains a BSON double that is not finite; a JSON number cannot be NaN or Infinity`,
+    { meta: { codecId: MONGO_JSON_CODEC_ID, received: 'double' } },
   );
 }
 
-function decodeEntries(
-  entries: readonly [string, unknown][],
-  path: string,
-): Record<string, JsonValue> {
-  return Object.fromEntries(
-    entries.map(([key, entry]) => [key, decodeValue(entry, child(path, key))]),
-  );
+function decodeEntries(entries: readonly [string, unknown][]): Record<string, JsonValue> {
+  return Object.fromEntries(entries.map(([key, entry]) => [key, decodeValue(entry)]));
 }
 
-function decodeTagged(value: object, tag: string, path: string): JsonValue {
+function decodeTagged(value: object, tag: string): JsonValue {
   switch (tag) {
     case 'DBRef':
-      return decodeEntries(documentEntries(value), path);
+      return decodeEntries(documentEntries(value));
     case 'Long':
       return safeLong(
         blindCast<{ toBigInt(): bigint }, 'a BSON Long carries toBigInt'>(value).toBigInt(),
-        path,
       );
     case 'Int32':
     case 'Double':
-      return finiteDouble(Number(value.valueOf()), path);
+      return finiteDouble(Number(value.valueOf()));
   }
-  return decodeRefused(BSON_TYPE_BY_TAG[tag] ?? tag, path);
+  return decodeRefused(BSON_TYPE_BY_TAG[tag] ?? tag);
 }
 
-function decodeValue(value: unknown, path: string): JsonValue {
+function decodeValue(value: unknown): JsonValue {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
-  if (typeof value === 'number') return finiteDouble(value, path);
-  if (typeof value === 'bigint') return safeLong(value, path);
-  if (typeof value === 'undefined') return decodeRefused('undefined', path);
-  if (typeof value === 'symbol') return decodeRefused('symbol', path);
-  if (typeof value === 'function') return decodeRefused('javascript', path);
+  if (typeof value === 'number') return finiteDouble(value);
+  if (typeof value === 'bigint') return safeLong(value);
+  if (typeof value === 'undefined') return decodeRefused('undefined');
+  if (typeof value === 'symbol') return decodeRefused('symbol');
+  if (typeof value === 'function') return decodeRefused('javascript');
   const tag = bsonClassTag(value);
-  if (tag !== undefined) return decodeTagged(value, tag, path);
-  if (value instanceof Date) return decodeRefused('date', path);
-  if (value instanceof RegExp) return decodeRefused('regex', path);
-  if (value instanceof Uint8Array) return decodeRefused('binData', path);
+  if (tag !== undefined) return decodeTagged(value, tag);
+  if (value instanceof Date) return decodeRefused('date');
+  if (value instanceof RegExp) return decodeRefused('regex');
+  if (value instanceof Uint8Array) return decodeRefused('binData');
   if (Array.isArray(value)) {
-    const decoded = value.map((entry, index) => decodeValue(entry, child(path, index)));
+    const decoded = value.map((entry) => decodeValue(entry));
     return decoded.some((entry, index) => entry !== value[index]) ? decoded : value;
   }
-  if (!isPlainObject(value)) return decodeRefused(constructorName(value), path);
+  if (!isPlainObject(value)) return decodeRefused(constructorName(value));
   const entries = Object.entries(value);
-  const decoded = decodeEntries(entries, path);
+  const decoded = decodeEntries(entries);
   return entries.some(([key, entry]) => decoded[key] !== entry)
     ? decoded
     : blindCast<JsonValue, 'every member decoded to itself, so the document is JSON'>(value);
 }
 
 /**
- * Decodes a wire value to the JSON value it holds: a `long` in the safe-integer range and the driver's `Int32` and `Double` wrappers become numbers. Only the objects and arrays around a converted value are copied; a wire value that is already JSON is returned as the same object. Throws `RUNTIME.DECODE_FAILED` naming the BSON type and path of the first value that is not JSON.
+ * Decodes a wire value to the JSON value it holds: a `long` in the safe-integer range and the driver's `Int32` and `Double` wrappers become numbers. Only the objects and arrays around a converted value are copied; a wire value that is already JSON is returned as the same object. Throws `RUNTIME.DECODE_FAILED` naming the BSON type of the first value that is not JSON.
  */
 export function decodeJsonValue(wire: unknown): JsonValue {
-  return decodeValue(wire, '');
+  return decodeValue(wire);
 }

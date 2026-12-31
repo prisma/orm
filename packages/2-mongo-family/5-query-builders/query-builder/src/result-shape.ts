@@ -21,18 +21,15 @@ import { missingListMeansEmpty } from './missing-list-means-empty';
 
 const UNKNOWN: MongoFieldShape = Object.freeze({ kind: 'unknown' as const });
 
-/** What a result shape is built from: the contract, and the name of the collection that stores the documents. */
-export interface MongoContractAndCollection {
-  readonly contract: Pick<MongoContract, 'storage' | 'defaultControlPolicy'>;
-  readonly collection: string;
-}
-
 interface FieldShapeContext {
   readonly storage: MongoContract['storage'];
   readonly missingListMeansEmpty: boolean;
 }
 
-function contextOf({ contract, collection }: MongoContractAndCollection): FieldShapeContext {
+function contextOf(
+  contract: Pick<MongoContract, 'storage' | 'defaultControlPolicy'>,
+  collection: string,
+): FieldShapeContext {
   return {
     storage: contract.storage,
     missingListMeansEmpty: missingListMeansEmpty(contract, collection),
@@ -121,9 +118,15 @@ function fieldShape(
  */
 export function contractFieldToMongoFieldShape(
   field: ContractField,
-  source: MongoContractAndCollection,
+  source: {
+    readonly contract: Pick<MongoContract, 'storage' | 'defaultControlPolicy'>;
+    /** The collection that stores the documents. */
+    readonly collection: string;
+  },
 ): MongoFieldShape {
-  return freezeMongoFieldShape(fieldShape(field, contextOf(source), new Set()));
+  return freezeMongoFieldShape(
+    fieldShape(field, contextOf(source.contract, source.collection), new Set()),
+  );
 }
 
 /**
@@ -131,13 +134,16 @@ export function contractFieldToMongoFieldShape(
  */
 export function contractModelToMongoResultShape(
   model: ContractModel<MongoModelStorage>,
-  options: MongoContractAndCollection & {
+  options: {
+    readonly contract: Pick<MongoContract, 'storage' | 'defaultControlPolicy'>;
+    /** The collection that stores the documents. */
+    readonly collection: string;
     readonly selection?: readonly string[];
     /** The shape of each included relation, keyed by the include's alias: the key its documents have in the returned document. */
     readonly includes?: Readonly<Record<string, MongoFieldShape>>;
   },
 ): MongoResultShape {
-  const context = contextOf(options);
+  const context = contextOf(options.contract, options.collection);
   const fields: Record<string, MongoFieldShape> = { ...options.includes };
   const fieldsByStoredName = new Map(
     Object.entries(ownStoredNamesOf(model)).map(([field, storedName]) => [storedName, field]),

@@ -6,9 +6,6 @@ export type MongoResultShape =
   | { readonly kind: 'document'; readonly fields: Readonly<Record<string, MongoFieldShape>> }
   | { readonly kind: 'unknown' };
 
-/** What a read returns for a required list whose key is missing from the document, or stored as `null`. */
-export type MongoWhenMissing = NonExhaustive<{ readonly kind: 'empty-list' }, 'kind'>;
-
 export type MongoFieldShape =
   | {
       readonly kind: 'leaf';
@@ -30,7 +27,8 @@ export type MongoFieldShape =
       readonly kind: 'array';
       readonly nullable: boolean;
       readonly element: MongoFieldShape;
-      readonly whenMissing?: MongoWhenMissing;
+      /** What a read returns for a required list whose key is missing from the document, or stored as `null`. */
+      readonly whenMissing?: NonExhaustive<{ readonly kind: 'empty-list' }, 'kind'>;
     }
   | { readonly kind: 'unknown' };
 
