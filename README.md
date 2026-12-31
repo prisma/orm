@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 11:15 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 11:17 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 1 pull request to approve, and 2 other things.
 
@@ -80,7 +80,7 @@ Best from the top: those hold up the most other work. You can approve one before
 
 |  | Pull request | What changes | What to weigh | State | Order |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` on MongoDB leaves alone collections, indexes and validators that no contract declares, as on the other databases. Until now it refused to run | Somebody who maps a model to a new collection name and runs `db init` again now gets an empty collection without a message, as on the other databases. Steward's one point is about that: `db init` should refuse a database that is signed with another contract, and doesn't on any database (TML-4676) | 🔄 Checks running. You can approve |  |
+| 1 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` on MongoDB leaves alone collections, indexes and validators that no contract declares, as on the other databases. Until now it refused to run | Somebody who maps a model to a new collection name and runs `db init` again now gets an empty collection without a message, as on the other databases. Steward's one point is about that: `db init` should refuse a database that is signed with another contract, and doesn't on any database (TML-4676) | ✅ Ready |  |
 
 ### Other things
 
@@ -99,9 +99,9 @@ Best from the top: those hold up the most other work. You can approve one before
 | [#31696](https://github.com/prisma/orm/pull/31696) | An interrupted migration that replaces an index under its name can go on, where today every further run stops at its first operation | Reduced to this one fault, which ordinary users can meet. Follows [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31640](https://github.com/prisma/orm/pull/31640) | A Prisma 7 schema with `relationMode = "prisma"` can be read, on PostgreSQL. Our #31631 waits for it | Not ours: the session fionn-56 has it and asks you itself |
 | [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Is reduced to the names: `db.orm.User`, `db.mql`, `db.query(plan)`. Four other parts leave it |
-| [#31626](https://github.com/prisma/orm/pull/31626) | `db update` no longer refuses the harmless rename of a model that shares a MongoDB collection with others | Is replaced by about 20 lines, where it had 3600 |
+| [#31626](https://github.com/prisma/orm/pull/31626) | `db update` no longer refuses the harmless rename of a model that shares a MongoDB collection with others | Built, with 20 lines of code. Somebody new reads the whole now, and a local review and CodeRabbit run beside it. Then Steward and you |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says correctly what it takes away, also the tables of an extension that the project has removed | Reduced to that. Follows [#31700](https://github.com/prisma/orm/pull/31700) |
-| [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Is reduced by about half to the stored list of fields. Rebuilt on `main` after [#31626](https://github.com/prisma/orm/pull/31626) |
+| [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Is being rebuilt on `main`, about half its size: the list of stored fields in the contract |
 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Is reduced to one point, about half its size: 7.0 is the oldest server, tested and enforced |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Steward found ten points. Seven come from a commit that it shares with [#31686](https://github.com/prisma/orm/pull/31686) and go away when that one has merged; its author corrects the rest. Then Steward once more |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Is reduced to the read itself. The script and the long repair instructions leave it |
