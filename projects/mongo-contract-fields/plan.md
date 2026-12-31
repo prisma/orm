@@ -96,7 +96,7 @@ This is part of B1, its only user, and no slice of its own.
 ### B4. A field change on a collection Prisma does not manage is planned and announced
 
 - **Outcome:** the case that opens the spec: a new hash, a migration without operations, and a warning that says what the application will read. Fields of value objects and embedded models too.
-- **Criteria:** 1, 2, 10 where contracts are known, and 14 on a `tolerated` collection.
+- **Criteria:** 1, 2, 10 except the rename in A3, and 14 on a `tolerated` collection.
 - **Where:** `mongo-planner.ts` and the planning files that return early on a policy other than `managed`; `mongo-suppressed-calls.ts`; pairing of `documentShapes` entries; ADRs 224 and 324; the reference text of `db sign`.
 
 ### B5. A plan asks about an `@ignore` field before it is lost

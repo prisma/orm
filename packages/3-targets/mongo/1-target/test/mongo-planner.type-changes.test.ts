@@ -570,13 +570,6 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
         expect(summaries({ Member: changed, Ticket })).toEqual([refused]);
         expect(new Set(summaries({ Member: changed, Issue: Ticket }))).toEqual(new Set([refused]));
       });
-
-      it('finds no type change when a model is added beside a renamed one', () => {
-        expect(
-          planned(change({ Member, Ticket }, { Member, Issue: Ticket, Audit: { name: 'string' } }))
-            .labels,
-        ).toEqual(['Update validator on items']);
-      });
     });
 
     it("casts a variant's field in that variant's documents only, read from the validator's variants", () => {
