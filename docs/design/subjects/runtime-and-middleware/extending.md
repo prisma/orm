@@ -1,8 +1,7 @@
 ---
 type: Subject Page
 title: "Extending the runtime"
-description: "What the runtime of a new family or target has to supply, how an extension sets up a connection that no middleware can interfere with, and how a package reports what it does for the user as one call. For example: the ORM client reports its calls with the same functions that any other package can use. For authors of families, targets and extensions."
-x-presents: [POS-71370]
+description: "Where code of yours can extend the runtime: how the runtime of a family or target turns a plan into a statement and sends it, how an extension prepares a connection before queries run there, and how a package reports several statements as one call. Also what a runtime of your own has to keep. For example: the ORM client sends its statements by way of an activity, so an extension that sets a user on a connection needs an activity source of its own. For authors of families, targets, extensions and packages that send queries. How you write a middleware is on Writing a middleware."
 x-belongs-to: /design/subjects/runtime-and-middleware.md
 ---
 
@@ -10,135 +9,171 @@ x-belongs-to: /design/subjects/runtime-and-middleware.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Runtime and middleware](../runtime-and-middleware.md). <!-- recall -->
 
-The *framework*, the code that serves all databases, calls the hooks of middleware while a query is on its way. This page is for somebody who adds to it: a *[family](../../glossary.md#family)*, which is what several databases have in common, a *[target](../../glossary.md#target)*, the support for one database, or an extension. The steps of a query are on [Runtime and middleware](../runtime-and-middleware.md#the-runtime-takes-each-plan-through-the-same-steps-and-sends-at-most-one-statement-for-it).
+You can extend the runtime of Prisma ORM in three places: how a plan becomes a statement and is sent, what happens on a connection before a query runs there, and which statements belong together as one activity, such as a call of your package. The rest it does itself.
 
-## A family of databases defines how its plans become statements and how its drivers run them
+| You want to | You supply | You are the author of |
+| --- | --- | --- |
+| run plans on another kind of database | [a runtime that extends the framework's](#the-runtime-of-a-family-has-the-adapter-write-the-statement-and-the-driver-run-it) | a family or a target |
+| set something on a connection before queries run on it | [a runtime that extends that of the database](#an-extension-can-prepare-a-connection-before-queries-run-on-it) | an extension |
+| report several statements to middleware as one activity | [an activity](#a-package-can-report-several-statements-to-middleware-as-one-activity) | a package that sends queries for its users |
 
-The framework never looks at what a plan is to do in the database, because this has another form for SQL than for MongoDB.[^POS-29536] The runtime of a family extends that of the framework, and supplies:[^POS-75268]
+**What middleware is told has to be true, because it acts on it.** If the cache hears that a change was committed, it removes an entry. If it heard this too early, another request could store the old rows again. If it never heard it, it would go on returning them. So the *framework*, the part that serves every database, tells middleware what has begun, what has ended, and with which outcome, and calls the hooks of all middleware in their order. This is written once, so whoever builds on the runtime can't do it differently by accident. Two things remain for you: a family calls the hook `beforeEncode` itself, and a package says how its own call has ended.
 
-[^POS-29536]: **POS-29536.** The framework must never look at what a plan is to do in the database. *Applies to:* Every plan, because this has another form in each family.
-[^POS-75268]: **POS-75268.** The runtime of a family must extend that of the framework, and supply how a plan becomes what the driver takes, how the driver runs it for its rows and for the number of changed rows, and how everything is closed. *Applies to:* Every family. *Why:* [Runtime and middleware](../runtime-and-middleware.md#the-same-code-runs-the-queries-for-every-database-so-one-middleware-can-serve-them-all)
+If you only want to log, change or answer queries, you need nothing of this page, and [write a middleware](writing-middleware.md). If your code wraps a runtime, for example to record each statement, one section concerns you: [Code that wraps a runtime also has to wrap `activitySource`, or it misses the statements of the ORM client](#code-that-wraps-a-runtime-also-has-to-wrap-activitysource-or-it-misses-the-statements-of-the-orm-client).
 
-- how a plan becomes what the driver takes, for SQL a statement with its parameters
+## The runtime of a family has the adapter write the statement and the driver run it
+
+The runtime of a *[family](../../glossary.md#family)*, the code for what several databases have in common, such as all SQL databases, extends that of the framework and supplies four things:
+
+- how a plan becomes what the driver takes, for SQL a statement with its parameters, and for MongoDB a command
 - how the driver runs it for its rows
 - how the driver runs it for the number of changed rows
 - how everything is closed
 
-This is all that the framework requires.[^POS-12583] Two steps are up to the family. If middleware is to rewrite queries, the family supplies a hook for it, as SQL does.[^POS-57951] And if middleware is to see the values of parameters before codecs convert them, the family has to separate writing the statement from converting the values, and call `beforeEncode` in between.[^POS-91065] SQL and MongoDB both do ([ADR 215](../../../architecture%20docs/adrs/ADR%20215%20-%20Runtime%20middleware%20lifecycle%20beforeExecute%20before%20encodeParams.md)).
+**For the first of these, it doesn't write the statement itself.** It gives the plan to the *[adapter](../../glossary.md#adapter)*, the part of a *[target](../../glossary.md#target)*, the support for one database, that writes statements in its language, and passes on to the *[driver](../../glossary.md#driver)* what comes back. The runtime does the steps around this: it calls the hooks that belong to the family, and has the values of the parameters converted. So if you write a target, how your database writes a statement belongs in your adapter, and not in a runtime.
 
-[^POS-12583]: **POS-12583.** The framework must require nothing of the runtime of a family except how a plan becomes what the driver takes, how the driver runs it for its rows, how it runs it for the number of changed rows, and how everything is closed. *Applies to:* Every family. A hook for rewriting queries, and calling `beforeEncode` before codecs convert the values, are up to the family.
-[^POS-57951]: **POS-57951.** A family may offer middleware a hook to rewrite queries. *Applies to:* SQL has it with `beforeCompile`. MongoDB doesn't.
-[^POS-91065]: **POS-91065.** A family in which middleware is to see the parameters before codecs convert them has to separate writing the statement from converting the values, and call `beforeEncode` in between. *Applies to:* Every family. SQL and MongoDB both do.
+The framework requires nothing else. It never looks at what a plan is to do in the database, because this has another form for SQL than for MongoDB.
 
-There is one runtime for each family, and no general one inside it to which it passes everything on.[^POS-21349] There was one before. Each method then existed twice, and the calls of middleware had to be kept the same in two places. Now a family can't differ in them by accident, and a middleware that uses only what the framework offers works with every family ([ADR 204](../../../architecture%20docs/adrs/ADR%20204%20-%20Single-tier%20runtime.md)).[^POS-30076]
+Two further steps are up to the family:
 
-[^POS-21349]: **POS-21349.** There must be one runtime for each family, and no general one inside it to which it passes everything on. *Applies to:* Every family. Each method would otherwise exist twice.
-[^POS-30076]: **POS-30076.** A middleware that uses only what the framework offers must work with every family. *Applies to:* Every middleware that names no family and no database, such as the cache. *Why:* [Runtime and middleware](../runtime-and-middleware.md#the-same-code-runs-the-queries-for-every-database-so-one-middleware-can-serve-them-all)
+- **A hook with which middleware can rewrite a query.** SQL has one, `beforeCompile`, and MongoDB has none.
+- **The hook `beforeEncode`, in which middleware sees the parameters before codecs convert them.** The runtime of the family calls this hook itself. For this, it first has the adapter write the statement, then calls the hook, and has the values converted only afterwards. SQL and MongoDB both do ([ADR 215](../../../architecture%20docs/adrs/ADR%20215%20-%20Runtime%20middleware%20lifecycle%20beforeExecute%20before%20encodeParams.md)).
 
-What only SQL needs, such as the check of the contract signature, is in the runtime of the SQL family.[^POS-18279] A target extends the runtime of its family in the same way, and adds only what its database needs.[^POS-39243]
+There is one runtime for each family, and no general one inside it to which it passes everything on. Otherwise, each method would exist twice, and the calls of middleware would have to be kept the same in two places ([ADR 204](../../../architecture%20docs/adrs/ADR%20204%20-%20Single-tier%20runtime.md)).
 
-[^POS-18279]: **POS-18279.** What only SQL needs must be in the runtime of the SQL family, and not in that of the framework. *Applies to:* For example the check of the contract signature.
-[^POS-39243]: **POS-39243.** The runtime of a target must extend that of its family, and add only what its database needs. *Applies to:* Every target of the SQL family. MongoDB has only the runtime of its family. *Why:* [Runtime and middleware](../runtime-and-middleware.md#the-same-code-runs-the-queries-for-every-database-so-one-middleware-can-serve-them-all)
+What only one family needs is in its runtime, such as the comparison of the contract signature in that of SQL. A target extends the runtime of the SQL family in the same way, and adds only what its database needs. MongoDB has only the runtime of its family. What else belongs to a family is on [Adding a family of databases](../databases/adding-a-family.md), and what belongs to a target on [Adding a database](../databases/adding-a-database.md).
 
-## Applications use a runtime by its interface, and only an extension extends its class
+## An extension can prepare a connection before queries run on it
 
-An application gets its runtime from a function such as `postgres()`, and knows it by its interface.[^POS-42903] So the class behind it can change. The class for PostgreSQL is exported all the same, because an extension in another package has to be able to extend it, as the one for Supabase does.[^POS-34478] It is meant to be extended, and not to be used as a type. Its name may change in any release, because the form of the class isn't promised until a second extension uses it ([ADR 230](../../../architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md)).[^POS-36317]
+Such an extension takes a connection from the runtime, sends its own statements on it, and only then runs the queries of the application there. The extension for Supabase, for example, sets for which user the queries run, and the database then decides which rows this user may see. This is possible on SQL databases.
 
-[^POS-42903]: **POS-42903.** An application must know its runtime only by its interface, so that the class behind it can change. *Applies to:* Every runtime. *Why:* [Structures that recur in the code](../packages-and-layering/recurring-structures.md#services-such-as-adapters-are-used-through-their-interface-and-their-classes-stay-private)
-[^POS-34478]: **POS-34478.** The class of the runtime for PostgreSQL must be exported, but only so that an extension in another package can extend it, and never to be used as a type. *Applies to:* PostgreSQL. The extension for Supabase extends it. *Why:* [Structures that recur in the code](../packages-and-layering/recurring-structures.md#services-such-as-adapters-are-used-through-their-interface-and-their-classes-stay-private)
-[^POS-36317]: **POS-36317.** The name and the form of the exported class of the runtime for PostgreSQL may change in any release. *Applies to:* PostgreSQL, until a second extension uses the class.
+**The functions for this may change in any release.** They are in *Early Access*, as the `ea` in their names says, and the form of the class isn't promised until a second extension uses it. So you publish a new version of your extension for each release of Prisma ORM, and name a narrow range such as `~8.3.0` ([Publishing an extension](../extensions/publishing-an-extension.md#an-extension-accepts-later-releases-as-long-as-it-uses-only-what-is-generally-available)).
 
-## An extension can set up a connection, for example with a user's role, where no middleware can interfere
+**On PostgreSQL, you name `@prisma/orm-postgres` as a peer dependency,** because you extend a class of this package. Other extensions must not name the package from which an application imports its client, so that they work with each such package for the database. Yours works only with this one, as our extension for Supabase does.
 
-With the extension for Supabase, an application says for whom it queries, usually for the user who has sent the request. Row-level security then decides which rows this user may see. For this, the database has to know the role of the query, such as that of all users who have signed in, and the *claims*, which say which user it is. If a query ran without them, it could return the data of others, and nobody would notice.
+You need five things:
 
-So the extension takes a connection from the runtime, sets the role and the claims on it, and only then runs queries there.[^POS-31955] What it sends directly on this connection doesn't pass through middleware: no middleware can observe, move or remove it.[^POS-82572] The queries themselves go through all the usual steps.[^POS-63956]
+- **A class that extends the runtime of the database.** For PostgreSQL, this is `Ea_PostgresRuntimeImpl` from `@prisma/orm-postgres/runtime`. It is exported only to be extended, and never to be used as a type. The design speaks only of PostgreSQL and SQLite. That the class for SQLite, `SqliteRuntimeImpl`, is there to be extended, too, stands only in [ADR 230](../../../architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md).
+- **`ea_acquireRawConnection()`** gives you a connection. No middleware is called for what you send directly on it, so none can observe, move or remove it.
+- **`ea_queryAgainstQueryable()` and `ea_executeStatisticsAgainstQueryable()`** run a plan of the application on this connection, the first for its rows, the second for the number of changed rows. The plan takes all the usual steps, with middleware.
+- **An `activitySource` of your own,** through which the ORM client sends its statements. Without it, they run on connections that you haven't prepared, as the [next section](#if-your-extension-sets-a-user-or-a-role-on-the-connection-no-query-may-run-without-it) explains.
+- **A function that creates the client,** as `supabase()` does. It creates your runtime, and gives the application only an interface, so that you can change the class.
 
-[^POS-31955]: **POS-31955.** The extension for Supabase must set the role and the claims on a connection before it runs a query there. *Applies to:* Every query for a user, for visitors who haven't signed in, or for `service_role`. The separate client for Supabase's own tables, `db.asServiceRole().supabase`, sets none. *Why:* [Extensions](../extensions.md#on-supabase-the-application-chooses-a-role-before-it-can-query), [The extension for Supabase](../extensions/supabase.md#the-role-and-the-user-are-set-on-the-connection-before-a-query-and-reset-afterwards)
-[^POS-82572]: **POS-82572.** What an extension sends directly on a connection to set it up must not pass through middleware, so that no middleware can observe, move or remove it. *Applies to:* Extensions that extend the runtime of a SQL database, such as the one for Supabase. *Why:* [Extensions](../extensions.md#on-supabase-the-application-chooses-a-role-before-it-can-query), [The extension for Supabase](../extensions/supabase.md#the-role-and-the-user-are-set-on-the-connection-before-a-query-and-reset-afterwards), [Runtime and middleware](../runtime-and-middleware.md#an-extension-can-set-up-a-connection-so-that-no-middleware-can-undo-it)
-[^POS-63956]: **POS-63956.** The queries of the application on a connection that an extension has set up must go through all the usual steps, with middleware. *Applies to:* Extensions that extend the runtime of a SQL database, such as the one for Supabase.
+The complete example is [the runtime of the extension for Supabase](../../../../packages/3-extensions/supabase/src/runtime/supabase-runtime.ts). Look there for `openRoleSession`, which prepares and resets a connection, and for `forRole`, which gives everything that a client for one user needs to send queries, with its `activitySource`. How you build an `activitySource` is described in no document, so this code is the only example.
 
-Both belong to the connection, and not to the single call.[^POS-13064] If each call had to set them, a call that reaches the connection in another way would lack them. The ORM client, for example, takes its connections itself. So the client for a user never gives out a connection without them.[^POS-81174]
+**What the extension sets belongs to the connection, and not to a single call.** A call of the ORM client takes a connection by itself, and can send several statements on it. If each call had to set the user, it would be enough for one to lack it, and a query would return the rows of others ([ADR 230](../../../architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md)).
 
-[^POS-13064]: **POS-13064.** The role and the claims must belong to the connection, and not to the single call. *Applies to:* The extension for Supabase, because a call that reaches the connection in another way would lack them.
-[^POS-81174]: **POS-81174.** A client for a role must never give out a connection without the role and the claims. *Applies to:* The extension for Supabase: the clients for a user, for visitors who haven't signed in and for `service_role`. *Why:* [Extensions](../extensions.md#on-supabase-the-application-chooses-a-role-before-it-can-query), [The extension for Supabase](../extensions/supabase.md#the-role-and-the-user-are-set-on-the-connection-before-a-query-and-reset-afterwards)
+Every such extension has to follow three rules:
 
-There is one deliberate exception. An administrator's code can read Supabase's own tables, such as `auth.users`, through a separate client, `db.asServiceRole().supabase`.[^POS-14302] This one sets no role, and runs as the role with which the application has logged in.[^POS-13756] The role `service_role` may not read the tables for signing in, and the role `postgres`, with which applications usually log in, may ([ADR 237](../../../architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md)).
+- **It resets a connection before giving it back to the pool, and destroys it if this fails.** Otherwise, the next request would run with the settings of the last one. On PostgreSQL, `RESET ALL` isn't enough if you have set a role, because it leaves the role as it is. You also need `RESET ROLE`.
+- **It takes each connection from the runtime, and never from the driver.** The runtime compares the contract signature before it gives out the first one. If this happened later, it would need a second connection while the first is in use, and a pool with only one would block itself.
+- **If several runtimes share a driver, none of them closes it.** Their owner closes the runtimes first, and then the driver, once.
 
-[^POS-14302]: **POS-14302.** The ORM client and the query builder must reach Supabase's own tables only through a separate client, `db.asServiceRole().supabase`. *Applies to:* The extension for Supabase. The clients for a user and for visitors who haven't signed in don't have it. If the application refers to such a table with a foreign key, its own queries can't follow it. *Why:* [The extension for Supabase](../extensions/supabase.md#asservicerole-also-gives-access-to-supabases-own-tables)
-[^POS-13756]: **POS-13756.** The client for Supabase's own tables must set no role, and run as the role with which the application has logged in. *Applies to:* `db.asServiceRole().supabase`, because `service_role` may not read the tables for signing in. If the application logs in with a role of its own, the client has only the rights of this role: without rights on a table, the read fails, and if the role doesn't bypass row-level security, a read can return fewer rows without an error. *Why:* [The extension for Supabase](../extensions/supabase.md#asservicerole-also-gives-access-to-supabases-own-tables)
+## If your extension sets a user or a role on the connection, no query may run without it
 
-When the work is done, the extension resets the connection before it goes back to the pool.[^POS-56913] If that fails, the connection is destroyed, because the next request could otherwise run as another user.[^POS-61901]
+If your extension sets a user or a role on the connection, a query without this setting can return the rows of others, and no error tells you. So the client that you give to the application must have no way to a connection that isn't prepared. Whether a query can run without a user can then be seen from the methods of this client, and nobody has to check every place that sends a query. These are the ways in which it can happen all the same, the most dangerous first:
 
-[^POS-56913]: **POS-56913.** The extension must reset a connection before it goes back to the pool. *Applies to:* The extension for Supabase, for every connection on which it has set a role. *Why:* [The extension for Supabase](../extensions/supabase.md#the-role-and-the-user-are-set-on-the-connection-before-a-query-and-reset-afterwards)
-[^POS-61901]: **POS-61901.** If a connection can't be reset, the extension must destroy it. *Applies to:* The extension for Supabase, because the next request could otherwise run as another user. *Why:* [The extension for Supabase](../extensions/supabase.md#the-role-and-the-user-are-set-on-the-connection-before-a-query-and-reset-afterwards)
+- **The ORM client goes past your functions.** It doesn't send its statements through your `query` and `execute`, but by way of an *activity*, which it starts through the member `activitySource`. If your client passes on that of the runtime, these statements run without the user. So your client needs an `activitySource` of its own, whose statements run on prepared connections, too. Its activities also need the `scope` `'connection'`, because the cache can store the result of a whole call of the ORM client, and give it to the next user. [Code that wraps a runtime](#code-that-wraps-a-runtime-also-has-to-wrap-activitysource-or-it-misses-the-statements-of-the-orm-client) has to replace the same member.
+- **The cache answers one user with the rows of another.** It leaves out queries on a [dedicated connection](the-cache.md#the-cache-never-answers-a-read-in-a-transaction-or-on-a-dedicated-connection), and recognizes them by their `scope`. So you pass `scope: 'connection'` with each plan that you run on your connection.
+- **Your class inherits methods that prepare nothing.** `connection()` and `execute()` of the runtime still work, and give or use an ordinary connection. So the application must never get the object itself, but only a client whose methods all use prepared connections.
+- **The preparation fails halfway.** For example, the role is set, and the user isn't. Then you run no query on this connection and destroy it, because its state is unknown.
+- **A pooler gives each transaction another connection.** What you have set for one user is then on a connection that also serves others. So the application must not connect through such a pooler. Supabase's *transaction pooler* is one ([The extension for Supabase](../extensions/supabase.md#the-role-and-the-user-are-set-on-the-connection-before-a-query-and-reset-afterwards)).
 
-Two rules apply to every extension that sets up connections:
+**Send the values as parameters, and never put them into the text of the statement.** A user's name or id comes from outside, and as text it could change the statement, which is an *SQL injection*. PostgreSQL takes no parameter in `SET role = …`, but it does in this function:
 
-- **It takes each connection from the runtime, and never from the driver.**[^POS-64988] The runtime checks the contract signature before it gives out the first connection. If the check came later, it would need a second connection while the first is held, and a pool with only one would block itself.
-- **If several runtimes share a driver, none of them closes it.** Their owner closes the runtimes first, and then the driver, once.[^POS-56585]
-
-[^POS-64988]: **POS-64988.** An extension that sets up connections must take each one from the runtime, and never from the driver. *Applies to:* Extensions that extend the runtime of a SQL database, because the runtime checks the contract signature before it gives out the first connection.
-[^POS-56585]: **POS-56585.** If several runtimes share a driver, none of them may close it: their owner closes the runtimes first, and then the driver, once. *Applies to:* SQL databases, for example the two runtimes of the client for Supabase. If the application has passed its own pool, the client leaves the pool open.
-
-## A package that runs queries for the user can report them to middleware as one call
-
-The runtime sees single statements, and can't know that three of them are one call of the ORM client. So the ORM client tells it. It starts an *[activity](../../glossary.md#activity)*, and sends its statements beneath it.[^POS-74785] This is how it begins:
-
-[^POS-74785]: **POS-74785.** The ORM client must report each of its calls to the runtime as an activity, and send the statements of the call beneath it. *Applies to:* The ORM client on SQL databases.
-
-```ts
-const call = await startActivityOn(runtime, {
-  kind: 'orm-call',
-  contentHash: () => ormCallContentHash(runtime, method, plan),
-  annotations,
-});
-if (call.intercepted) {
-  // first check that call.intercepted.result is a possible result of this call
-  await call.end({ outcome: 'succeeded' });
-  return call.intercepted.result;
-}
-const rows = await call.query(plan).toArray();
+```sql
+SELECT set_config($1, $2, false)
 ```
 
-In every case, the package has to end the activity with `call.end`: with the outcome `succeeded` and the result, with `failed` if its work has thrown an error, or with `stopped` if the caller has stopped reading.[^POS-63612] Otherwise middleware isn't told of the end, and `db.close()` waits forever for the activity.
+The first parameter is the name of the setting, such as `role`, and the second its value. With `false`, the setting applies to the connection until it is reset, and not only to one transaction.
 
-[^POS-63612]: **POS-63612.** A package that starts an activity has to end it in every case: as succeeded, with the result, as failed, or as stopped if the caller has stopped reading. *Applies to:* Every activity that a package starts, on SQL databases. If a middleware has answered it, the package needn't pass the result. If the activity isn't ended, middleware isn't told of the end, and `db.close()` waits forever. Without the result, a cache can't store it.
+Supabase's client for its own tables sets no user, on purpose. Why is explained on [The extension for Supabase](../extensions/supabase.md#asservicerole-also-gives-access-to-supabases-own-tables).
 
-Any other package can do the same, because these functions are public.[^POS-71370] The ORM client has no way of its own into the runtime. A package chooses a kind with a hyphen, which can never be one of the runtime's own.[^POS-96813]
+## A package can report several statements to middleware as one activity
 
-[^POS-71370]: **POS-71370.** The functions with which a package reports its work as an activity must be public, and the ORM client must use the same ones. *Applies to:* SQL databases. The ORM client has no way of its own into the runtime.
-[^POS-96813]: **POS-96813.** The kind of an activity that a package has defined must contain a hyphen, and one that the runtime has defined must not. *Applies to:* Every activity. The kinds of the runtime are `statement` and `transaction` so far, and a later release can add others. A package that breaks this gets an error, from TypeScript and at run time. *Why:* [Writing a middleware](writing-middleware.md#middleware-sees-statements-transactions-and-calls-of-the-orm-client-as-a-tree-of-activities)
+You start an *[activity](../../glossary.md#activity)* for the call, and send its statements beneath it. A middleware can then show them together, answer the whole call, or act when all of it is final. Without this, the runtime can't know that the statements belong together. It is possible on SQL databases. On MongoDB, middleware sees only single statements.
 
-If a middleware has already answered the call, the package checks that the answer is a possible result of this call, returns it, and sends nothing. If the answer doesn't fit, the package ends the call as failed and doesn't return it.[^POS-50198] `contentHash` gives a hash of what the call does, for a cache that needs a key. It is computed only if a middleware asks.[^POS-48214]
+This package, for example, needs two queries for a report. `orders` and `returns` are their plans, and `checkReport` is a function of the package:
 
-[^POS-50198]: **POS-50198.** If a middleware has answered an activity, the package that started it has to check the answer, return it and send nothing. *Applies to:* Every activity that a package starts, on SQL databases. The framework doesn't know the type of the answer, so only the package can tell whether it fits. If it doesn't fit, the package ends the activity as failed and doesn't return the answer. Otherwise it ends the activity as succeeded.
-[^POS-48214]: **POS-48214.** The hash of an activity's content must be computed only if a middleware asks for it. *Applies to:* Every activity that a package starts, on SQL databases. The package supplies the function `contentHash` for it.
+```ts
+import { planContentHashOn, startActivityOn } from '@prisma/orm-family-sql/runtime';
 
-The types that applications see don't show these functions, because an application doesn't need them.[^POS-38822]
+const call = await startActivityOn(runtime, {
+  kind: 'sales-report',
+  contentHash: async () => {
+    const first = await planContentHashOn(runtime, orders);
+    const second = await planContentHashOn(runtime, returns);
+    return `sales-report-${first}-${second}`;
+  },
+});
 
-[^POS-38822]: **POS-38822.** The types that applications see must not show the functions for activities. *Applies to:* `db`, `tx` and what `db.runtime()` returns, on SQL databases.
+let report;
+try {
+  if (call.intercepted) {
+    // a middleware has answered; checkReport throws if this can't be a report
+    report = checkReport(call.intercepted.result);
+  } else {
+    report = {
+      orders: await call.query(orders).toArray(),
+      returns: await call.query(returns).toArray(),
+    };
+  }
+} catch (error) {
+  await call.end({ outcome: 'failed' });
+  throw error;
+}
 
-## The runtime refuses three ways in which a package can misuse its activities
+if (call.intercepted) await call.end({ outcome: 'succeeded' });
+else await call.end({ outcome: 'succeeded', result: report });
+return report;
+```
 
-These are:
+The ORM client uses the same public functions, and has no way of its own into the runtime. It starts an activity even if a call sends only one statement, or none. Otherwise, middleware would see different things for the same code, because how many statements a call needs depends on the database ([ADR 271](../../../architecture%20docs/adrs/ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities,%20each%20started,%20ended%20and%20finalized.md)).
 
-- **A statement for an activity that has already ended,** or whose transaction is being or has been committed or rolled back. Nothing is sent.[^POS-15886]
-- **A statement of an activity on a connection, if a transaction has been opened there since the activity started, and is still open.**[^POS-45755] Suppose that a package has started an activity on a connection, and then a transaction is opened there. A statement of the activity would run in the transaction, but would be reported as committed before the transaction has committed. Middleware relies on this outcome, for example to remove an entry from a cache.
-- **Ending an activity while a statement of it is still running.** The activity then fails, and the error says how many statements or activities are open.[^POS-94976] This is a mistake in the package. If the runtime ended them silently, nobody would find it.
+You choose the `kind`. It has to contain a hyphen, so that it can never be one of the runtime's own. Without one, you get an error. `contentHash` returns a hash of what the call does, for a cache that needs a key, and is called only if a middleware asks for it. `planContentHashOn` gives you the hash of one plan.
 
-[^POS-15886]: **POS-15886.** The runtime must refuse a statement for an activity that has already ended, or whose transaction is being or has been committed or rolled back. *Applies to:* SQL databases, and just so a new activity or transaction beneath it. Nothing is sent.
-[^POS-45755]: **POS-45755.** The runtime must refuse a statement that an activity sends on a connection while a transaction is open there that was opened after the activity had started. *Applies to:* SQL databases, for activities that a package has started on a connection. The statement would run in the transaction, but be reported as committed before that has committed. The package sends it on the transaction instead, or starts the activity there. On a client with a single connection and no pool, the runtime can't see it if a statement is sent through `db`.
-[^POS-94976]: **POS-94976.** If a package ends an activity while a statement or an activity beneath it is still open, the activity must fail, and the error must say how many are open. *Applies to:* SQL databases. If the runtime ended them silently, nobody would find the mistake.
+**You have to end the activity in every case:** as `succeeded` with the result, as `failed` if your code has thrown an error, or as `stopped` if the user has stopped reading. Otherwise, middleware isn't told of the end, and `db.close()` waits for it forever.
 
-## The ORM client can use a runtime, a connection or a transaction, because all three run plans in the same way
+**If several writes belong together, run them with `call.transaction`.** It runs your function in a transaction beneath the activity, and rolls back if the function throws an error:
 
-The ORM client is `db.orm`, a part of the client `db`. It sends its plans to the client's runtime, to a connection, or, as `tx.orm`, to a transaction. All three have the same two functions: run a plan for its rows, and run a plan for the number of changed rows.[^POS-27644] So the ORM client runs its plans in the same way on each. It asks only whether a transaction is open, because a write of several statements then needs a savepoint.[^POS-21693] It takes this interface from the same place as the runtime, and declares none of its own, which could become different over time.[^POS-19465]
+```ts
+await call.transaction(async (tx) => {
+  await tx.execute(insertOrder);
+  await tx.execute(insertItems);
+});
+```
 
-[^POS-27644]: **POS-27644.** The runtime, a connection and a transaction must have the same two functions, one that runs a plan for its rows and one that runs it for the number of changed rows. *Applies to:* SQL databases, so that the ORM client runs its plans in the same way on each.
-[^POS-21693]: **POS-21693.** The ORM client may ask only whether a transaction is open, and must otherwise not distinguish where it sends its plans. *Applies to:* The ORM client on SQL databases, for a write that takes several statements and then needs a savepoint.
-[^POS-19465]: **POS-19465.** The ORM client must take the interface through which it runs plans from the same place as the runtime, and declare none of its own. *Applies to:* The ORM client on SQL databases.
+If the activity was started in a transaction, this becomes a savepoint of it ([Transactions](transactions.md)).
 
-Some code wraps a runtime, for example to record each statement. If it replaces these two functions, it also has to wrap the member `activitySource`, through which activities are started, each activity that this starts, and the `tx` of the activity's transactions.[^POS-32660] The ORM client sends its statements by way of an activity, and they would otherwise go past the wrapper.
+**If middleware has answered the call, you send nothing.** The framework doesn't know what a possible result of your call is, so you check the answer. If it fits, you end the activity as succeeded, without a result of your own, and return the answer. If it doesn't fit, you end the activity as failed, and don't return it.
 
-[^POS-32660]: **POS-32660.** Code that wraps a runtime and replaces its two functions for running plans also has to wrap the member `activitySource`, each activity that it starts, and the `tx` of a transaction that is opened on such an activity. *Applies to:* SQL databases, because the statements of the ORM client would otherwise go past the wrapper.
+The runtime refuses what would make the report to middleware wrong:
+
+- **A statement for an activity that has ended,** or whose transaction is being or has been committed or rolled back. Nothing is sent.
+- **A statement on a connection where a transaction was opened after the activity had started, and is still open.** It would run in this transaction, but be reported as committed before the transaction has committed. Send it on the transaction, or start the activity there. On a client with a single connection and no pool, the runtime can't see this if the statement is sent through `db`.
+- **An end that comes too early,** while a statement or another activity beneath the activity is still open. The activity then fails, and the error says how many are open. If the runtime ended them silently, nobody would find the mistake.
+
+You can start an activity on the runtime, on a connection or on a transaction. All three run plans with the same two functions, `query` for rows and `execute` for the number of changed rows, so your package can work in the same way on each.
+
+The types that applications see don't show the functions for activities, because an application doesn't need them.
+
+## Code that wraps a runtime also has to wrap `activitySource`, or it misses the statements of the ORM client
+
+If your code replaces `query` and `execute` of a runtime, for example to record each statement, the statements of the ORM client go past it. They are sent by way of an activity, which is started through the member `activitySource`. So your wrapper has to replace four things more:
+
+- `activitySource` itself
+- `query` and `execute` of each activity that it starts
+- what each activity uses to start further ones, its own `activitySource` and `startActivity`
+- `query`, `execute` and `activitySource` of the `tx` that the `transaction` of such an activity gives to its function
+
+An extension that prepares connections doesn't wrap this member, but [supplies one of its own](#if-your-extension-sets-a-user-or-a-role-on-the-connection-no-query-may-run-without-it).
+
+## A runtime of your own has to refuse plans for another contract, and call all middleware in its order
+
+You can also write a whole runtime, which takes the same plans. Applications will use it with the same middleware, so it has to keep the same promises ([ADR 017](../../../architecture%20docs/adrs/ADR%20017%20-%20Extension%20Compatibility%20Policy.md)):
+
+- **It checks the hash of the contract in each plan before it runs the plan,** and refuses a plan for another contract or another target.
+- **It never changes a plan.** Whoever wants another query makes a new plan.
+- **It calls the hooks of the application's middleware,** those that observe and those that change or answer a query ([Writing a middleware](writing-middleware.md)), in the order in which the middleware is registered.
+- **Its documentation says when it calls middleware, and what for.**
+- **It doesn't turn an error into a warning** if a plan violates a rule, unless the application has set this explicitly.

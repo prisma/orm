@@ -1,8 +1,7 @@
 ---
 type: Subject Page
 title: "Choosing a type"
-description: "What each convenience type stands for on PostgreSQL, what is the same on other databases and what isn't, which types tools write, how explicit types are named, and what to know about BigNumber, JSON and Temporal. For example: Json is a json column on PostgreSQL, and a jsonb column only with storage: jsonb. Why a field has two kinds of type is on \"Types and values\"."
-x-presents: [POS-20206]
+description: "Which type you give a field: for an amount, a large number, a moment, a calendar date, a text, a few fixed values, JSON, or a column type that Prisma ORM doesn't know. For each, what your code gets, what can be lost, and what another choice costs. For example: `Json` is a `json` column on PostgreSQL, and one that can be indexed is written `Json(storage: jsonb)`. Why a field has a type for the application and one for the database is explained on Types and values."
 x-belongs-to: /design/subjects/types-and-values.md
 ---
 
@@ -10,136 +9,180 @@ x-belongs-to: /design/subjects/types-and-values.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Types and values](../types-and-values.md). <!-- recall -->
 
-A *convenience type*, such as `DateTime`, says what kind of value a field has for the application. It stands for an *explicit type*, such as `TimestamptzJsDate(3)`, which fixes how the value is stored and as what the application reads it. This page shows which explicit type each one stands for, and the rules by which types are named. The list of all types on all databases is in the reference [Scalar types](../../../reference/scalar-types.md).
+You choose the type of a field by what its value is for your application: a number, an amount, a moment, a text. For each kind, there is a type to begin with, such as `Decimal` or `DateTime`. It works on every JavaScript platform, without anything to install, and decides what your code gets and how the database stores the value.
 
-## On PostgreSQL, each convenience type stands for an explicit type
+If this doesn't suit a field, two arguments change it: `as` says what your code gets, and `storage` what the database stores. `views BigInt(as: number)`, for example, is a large integer that your code gets as a `number`, and `code String(storage: varchar, length: 12)` a text of at most 12 characters. A combination that doesn't exist is refused where you write it.
 
-| Convenience type | Explicit type | Column | Value in the application | Other choices |
+This page is about PostgreSQL. What differs on other databases is in the [last section](#only-postgresql-has-jsonb-and-money-and-sqlite-stores-a-decimal-as-text), and all types of all databases are in the reference [Scalar types](../../../reference/scalar-types.md).
+
+## You begin with a name such as `Decimal` or `DateTime`, and add arguments only for a reason
+
+You begin with a type by its name alone, and only for a document do we recommend one with an argument, `Json(storage: jsonb)`. The last column says for which reason you usually take something else:
+
+| The value is | Type | Your code gets | Column | You take something else if |
 | --- | --- | --- | --- | --- |
-| `Int` | `Int4` | `int4` | `number` | `storage: int2` |
-| `BigInt` | `Int8BigInt` | `int8` | JavaScript's `bigint` | `as: number`, or `storage: numeric` for integers of any size |
-| `Float` | `Float8` | `float8` | `number` | `storage: float4` |
-| `Decimal` | `NumericBigNumber` | `numeric` | `BigNumber` | `as: string` |
-| `String` | `Text` | `text` | `string` | `storage: varchar` or `char` |
-| `Boolean` | `Bool` | `bool` | `boolean` | |
-| `Bytes` | `Bytea` | `bytea` | `Uint8Array` | |
-| `Json` | `PlainJson` | `json` | a JSON value | `storage: jsonb` |
-| `DateTime` | `TimestamptzJsDate(3)` | `timestamptz(3)` | JavaScript's `Date` | `as: temporal` or `string`, both without the `(3)`, or `storage: timestamp` |
-| `Date` | `DateString` | `date` | text, such as `"2027-03-14"` | `as: temporal` |
-| `Time` | `TimeString` | `time` | text | `as: temporal`, `storage: timetz` |
-| `Duration` | `IntervalString` | `interval` | text, such as `"PT1H30M"` | `as: parts`, which gives months, days and microseconds |
+| an ordinary integer | `Int` | `number` | `int4` | it may pass two billion: `BigInt` |
+| a large integer | `BigInt` | JavaScript's `bigint` | `int8` | your code needs a `number`, and no value passes 2^53 − 1: `as: number`. It may pass 64 bits: `storage: numeric` |
+| a decimal number | `Decimal` | `BigNumber` | `numeric` | you only print it: `as: string` |
+| a measured number | `Float` | `number` | `float8` | every digit counts: `Decimal` |
+| a text | `String` | `string` | `text` | the database is to limit its length: `storage: varchar, length: 12` |
+| yes or no | `Boolean` | `boolean` | `bool` | |
+| bytes | `Bytes` | `Uint8Array` | `bytea` | |
+| a document whose fields you don't know | `Json(storage: jsonb)` | a JSON value | `jsonb` | the text has to stay as it was written: `Json` alone |
+| a moment | `DateTime` | JavaScript's `Date` | `timestamptz(3)` | you need more digits than milliseconds: `as: temporal` or `as: string` |
+| a calendar date | `Date` | text, such as `"2027-03-14"` | `date` | you calculate with it: `as: temporal` |
+| a time of day | `Time` | text | `time` | the same |
+| a duration | `Duration` | text, such as `"PT1H30M"` | `interval` | you need its parts: `as: parts` |
 
-Further arguments, such as `precision`, `scale` and `length`, are passed on to the explicit type.[^POS-50811] If it doesn't take one, this is an error: `String(length: 12)` is refused, because a `text` column has no length, and the team writes `String(storage: varchar, length: 12)`. Not every combination exists either. `BigInt(storage: numeric, as: number)` is refused, and so is `Time(as: temporal, storage: timetz)`, because the `Temporal` type for a time of day has no place for the offset that the column stores ([ADR 279](../../../architecture%20docs/adrs/ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md), [ADR 316](../../../architecture%20docs/adrs/ADR%20316%20-%20PostgreSQL%20scalars%20get%20convenience%20types.md)).
+A model with some of these types looks like this:
 
-[^POS-50811]: **POS-50811.** Arguments of a convenience type other than `storage` and `as` must be passed on to the explicit type, and one that this type doesn't take must be an error. *Applies to:* Every convenience type, such as `precision`, `scale` and `length`.
+```prisma
+enum OrderStatus {
+  open
+  paid
+  shipped
+}
 
-For some types, the explicit name already says what kind of value the field has. `Uuid`, `Inet` and `Money` are examples. They have no convenience type.[^POS-21661]
+model Order {
+  id        Uuid        @id @onCreate(uuid(7))
+  price     Decimal(precision: 10, scale: 2)
+  views     BigInt(as: number) @default(0)
+  paidAt    DateTime?
+  deliverOn Date?
+  code      String(storage: varchar, length: 12)
+  status    OrderStatus @default(open)
+  payment   Json(storage: jsonb)?
+}
+```
 
-[^POS-21661]: **POS-21661.** A type whose explicit name already says what kind of value it has should have no convenience type. *Applies to:* For example `Uuid`, `Inet` and `Money` on PostgreSQL.
+Names such as `Decimal` and `DateTime` are *[convenience types](../../glossary.md#convenience-type)*. Each stands for exactly one *[explicit type](../../glossary.md#explicit-type)*, which leaves nothing open, such as `TimestamptzJsDate(3)` for `DateTime`. You can also write an explicit type directly ([how they are named](adding-a-type.md#an-explicit-type-is-named-after-its-column-type-and-also-after-the-kind-of-value-if-there-are-several)). Some have no convenience type, because their name already says what the value is: `Uuid`, `Inet` for an internet address, and `Money`. Your code gets all three as text. The table leaves out a few choices for smaller or older columns: `Int(storage: int2)`, `Float(storage: float4)`, `String(storage: char)` and `Time(storage: timetz)`.
 
-`BigInt` is a type of its own beside `Int`, and not an `Int` with another storage.[^POS-83166] Whoever writes an application thinks of an id that may become very large as something else than an ordinary number. The usual value for it is another one, too.
+Arguments such as `precision`, `scale` and `length` go to the explicit type, and are written with their names. One that it doesn't take is an error.
 
-[^POS-83166]: **POS-83166.** `BigInt` must be a convenience type of its own beside `Int`, and not an `Int` with another storage. *Applies to:* Every database.
+## `Decimal` is read with every digit, and `Money` depends on a setting of the database
 
-## A convenience type means the same on every database, but may be stored and handled differently
+Your code gets a `Decimal` as a `BigNumber`, an object that has every digit of the value in the database. The column of `price Decimal(precision: 10, scale: 2)` has two digits after the point. If you write a value with more, the database rounds it, and you get no error. `Decimal` without arguments has no such limit on PostgreSQL, so nothing is rounded to cents there. What the other databases do is in the [last section](#only-postgresql-has-jsonb-and-money-and-sqlite-stores-a-decimal-as-text).
 
-`Date` is a calendar date on every database. PostgreSQL and MySQL have a column type for it, SQLite stores it as text, and MongoDB as a date at midnight in UTC.[^POS-38212] Each database has values of its own for the arguments `storage` and `as`.[^POS-98766]
+`BigNumber` is a class of the library `bignumber.js`. You import it from the package for your database, as in `import { BigNumber } from '@prisma/orm-postgres/runtime'`, on MongoDB from `@prisma/orm-mongo/bson`, and a `Decimal` field takes only values of this class. This is what you need to know of it:
 
-[^POS-38212]: **POS-38212.** On MongoDB, a calendar date must be stored as a BSON date at midnight in UTC, and reading one at another time must fail with an error that names the field. *Applies to:* The type `Date` on MongoDB. In a Prisma 6 schema, `DateTime @db.Date` is a moment, and stays one.
-[^POS-98766]: **POS-98766.** A convenience type must be usable by its name alone, and take the argument `storage` for another column type, and `as` for another kind of value in the application if at least one database offers several. *Applies to:* Every convenience type. `storage` is there even if a database has only one column type for it. `Int`, `Float`, `String`, `Boolean`, `Bytes` and `Json` have no `as`. The two arguments are the same on every database, except that `Decimal` on SQLite has no `as`. Their values are each database's own. *Why:* [Types and values](../types-and-values.md#a-convenience-type-such-as-datetime-names-the-kind-of-value-and-not-the-column-type)
+- `plus`, `minus` and `times` are exact. `div` rounds to 20 digits after the point, unless you set another number.
+- You compare two values with `eq` or `lt`, and not with `===` or `<`.
+- It keeps no zeros at the end: `1.50` becomes `1.5`. With `as: string`, you get the text as the database has it.
+- `toFixed()` prints all digits. `toString()` and `JSON.stringify` write very large and very small numbers with an exponent, such as `1e+21`.
+- `toNumber()` rounds.
 
-For dates and times, the kind of value without arguments is the same everywhere: `DateTime` gives a JavaScript `Date`, and the others give text.[^POS-69131][^POS-40743] `Decimal` is an exception: it gives a `BigNumber`, but on SQLite, which has no column type for decimals, it is stored and read as text, and has no `as`.[^POS-69697]
+A `Float` isn't exact, in the database already. So it suits measured values, and no amounts.
 
-[^POS-69131]: **POS-69131.** A field of the type `DateTime` must be read as a JavaScript `Date`. *Applies to:* Every database, unless the team writes `as: temporal` or `as: string`. *Why:* [Types and values](../types-and-values.md#datetime-is-read-as-a-javascript-date-and-calendar-dates-as-text)
-[^POS-40743]: **POS-40743.** Fields of the types `Date`, `Time` and `Duration` must be read as text in ISO 8601. *Applies to:* Every database, unless the team chooses another value with `as`. *Why:* [Types and values](../types-and-values.md), [Types and values: `DateTime` is read as a JavaScript `Date`, and calendar dates as text](../types-and-values.md#datetime-is-read-as-a-javascript-date-and-calendar-dates-as-text)
-[^POS-69697]: **POS-69697.** A field of the type `Decimal` must be read as a `BigNumber`. *Applies to:* Every database except SQLite, where it is text, unless the team writes `as: string`. *Why:* [Types and values](../types-and-values.md), [Types and values: Prisma ORM reads a `BigInt` or a `Decimal` with all its digits, or reports an error](../types-and-values.md#prisma-orm-reads-a-bigint-or-a-decimal-with-all-its-digits-or-reports-an-error)
+**`Money` is PostgreSQL's own type for amounts, and needs a check before you use it.** Your code gets text with two digits after the point, such as `-1234.56`, so you can't calculate with it. PostgreSQL prints such amounts as its setting `lc_monetary` says, and Prisma ORM can read them only in the form `$1,234.56`:
 
-The same name can still behave differently where the databases differ. What is said of MySQL here also holds for MariaDB ([ADR 315](../../../architecture%20docs/adrs/ADR%20315%20-%20Each%20target%20declares%20the%20convenience%20date%20and%20time%20types%20over%20its%20own%20explicit%20types.md), [ADR 322](../../../architecture%20docs/adrs/ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md)):
+- **If the setting prints another form,** such as `1.234,56 €`, each read fails, and the error says what to set.
+- **If its currency doesn't have two digits after the point,** such as the Japanese yen, amounts can be stored wrongly when they are written. If you correct the setting afterwards, these rows are read as other amounts than you have written, without an error.
 
-- **Durations.** PostgreSQL compares two durations by their length. A database without a type for them stores the text, and there `PT60M` and `PT1H` aren't equal.[^POS-54770][^POS-60178]
-- **`String` on MySQL** without arguments is a `varchar(191)`, because MySQL can't index a `text` column as a whole.[^POS-55407]
-- **`Decimal` on MySQL** without arguments is a `decimal(65,30)`.[^POS-83085] MySQL's own `decimal` without arguments has no digits after the point. The scale is 30 also if only `precision` is written, so `Decimal(precision: 10)` is refused, and the team writes both.[^POS-83085]
-- **A moment or a time of day on MySQL** that the application writes with more digits than the column stores is cut.[^POS-11015] Otherwise the server could round it, possibly into the next second or day. Digits below a microsecond are refused, because no column of MySQL stores them, and a default with too many digits is refused as well. A parameter in raw SQL whose codec is given without a precision is sent whole, so the server can round it when it stores it.[^POS-11015]
-- **A sum on MySQL** over a decimal field can be too small if it needs more than 65 digits and the query groups rows, because the server may cut it to the largest value of its type without an error.[^POS-20725] This is possible for a `Decimal` without arguments.
-- **A decimal on MongoDB** can have 34 significant digits, not counting zeros at the end of a whole number. The library that writes it refuses most longer values, but rounds a few without an error.[^POS-21304]
-- **`Json` on MongoDB** is any JSON value, and refuses everything else, also deep inside the value.[^POS-15510] `Bson` takes everything that MongoDB can store, such as an `ObjectId` inside a document.
+So the setting has to be right before the first write. The values `C`, `POSIX` and `en_US` are right. You can set it for the role with which your application logs in: `ALTER ROLE … SET lc_monetary = 'C'`. Prisma ORM doesn't set it, because some connection poolers refuse a connection that asks for it ([ADR 254](../../../architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md)).
 
-[^POS-54770]: **POS-54770.** On a database without a type for durations, a `Duration` must be stored as the text in ISO 8601 that the application has written, and be read only as text. *Applies to:* SQLite, MySQL, MariaDB and MongoDB. The text isn't brought into another form, so an application that filters by durations has to write them in one form.
-[^POS-60178]: **POS-60178.** On a database without a type for durations, two texts for the same duration, such as `PT60M` and `PT1H`, aren't equal. *Applies to:* SQLite, MySQL, MariaDB and MongoDB, which store the text. PostgreSQL compares durations by their length.
-[^POS-55407]: **POS-55407.** `String` on MySQL must be a `varchar(191)`. *Applies to:* MySQL and MariaDB, without arguments, because MySQL can't index a `text` column as a whole.
-[^POS-83085]: **POS-83085.** `Decimal` on MySQL must have the precision 65 and the scale 30 wherever the team doesn't write them, so without arguments it is a `decimal(65,30)`. *Applies to:* MySQL and MariaDB, also with `as: string`, because their own `decimal` without arguments has no digits after the point. Each of the two is filled in by itself: `Decimal(precision: 40)` is a `decimal(40,30)`, and `Decimal(precision: 10)` is refused.
-[^POS-11015]: **POS-11015.** A moment or a time of day that the application writes with more digits than the column stores must be cut, and not rounded. *Applies to:* MySQL and MariaDB, up to a microsecond. Digits below that are refused, and so is a default with too many digits. A parameter in raw SQL whose codec is given without a precision is sent whole, so the server can round it when it stores it.
-[^POS-20725]: **POS-20725.** A `sum` over a decimal field on MySQL can be too small without an error if it needs more than 65 digits and the query groups rows. *Applies to:* MySQL and MariaDB, for columns of more than 43 digits, such as a `Decimal` without arguments. Rows are grouped by `groupBy`, and on MariaDB also by an `include` over several parents. A total without grouping is always exact.
-[^POS-21304]: **POS-21304.** A decimal on MongoDB can have 34 significant digits: most longer values are refused, and a few are rounded without an error. *Applies to:* Values that the application writes to a `Decimal` field on MongoDB. Zeros at the end of a whole number don't count.
-[^POS-15510]: **POS-15510.** `Json` on MongoDB must refuse everything that isn't a JSON value, also deep inside the value, and `Bson` must take everything that MongoDB can store. *Applies to:* MongoDB, wherever the codec of the field converts the value: when the ORM client writes it, and when it is read by the type of the field. The error names the path inside the field. Values that are written directly into the query builder or a raw command are sent as they are. For data that contains dates or ids of MongoDB, the field has the type `Bson`.
+## `BigInt` is for integers that may pass two billion
 
-## An explicit type is named after the column type, and a suffix says which value the application gets
+For an id or a counter that may pass 2.1 billion, where the 32 bits of an `Int` end, you write `BigInt`. Your code gets JavaScript's `bigint`. This has one cost that you meet early: `JSON.stringify` refuses a `bigint`.
 
-`timestamptz` can be read as a JavaScript `Date`, as `Temporal` or as text. So there are `TimestamptzJsDate`, `TimestamptzTemporal` and `TimestamptzString`. All of them have a suffix, because one without a suffix would look like the obvious choice.[^POS-66635] A column type that is read in only one way needs none, as with `Int4` or `Uuid`. If a database has no column type for something, the explicit type is named after what the text means, as with `DateString` on SQLite.[^POS-38722]
+If your code needs a `number`, you write `views BigInt(as: number)`. This works up to 2^53 − 1. A larger value is an error, when it is read and when it is written, and is never rounded.
 
-[^POS-66635]: **POS-66635.** If a data type can be read as several kinds of value, the names of all its explicit types must have a suffix that says which one. *Applies to:* Every database, such as `TimestamptzJsDate` and `TimestamptzString`. What counts is the data type and not the column type: SQLite stores texts, dates and JSON documents in `text` columns, but as different data types, so `Text` needs no suffix. The recorded exception is `Decimal128` on MongoDB, which has none.
-[^POS-38722]: **POS-38722.** An explicit type must be named after the column type of its database, or, if the database has none for such a value, after what the stored value means. *Applies to:* Every database, such as `Int4` on PostgreSQL and `DateString` on SQLite. If this would be the name of a convenience type, another name is used, first of all the second name that the database has for the type, such as `Int4` for `int` on MySQL. MySQL also uses its second name where this is PostgreSQL's name for the same column type, such as `Float8` for `double`, so that one column type has one name on all SQL databases. Exceptions are recorded, such as `PlainJson`, and the types for `decimal` on MySQL, which are called `NumericBigNumber` and `NumericString` as on PostgreSQL. *Why:* [Types and values](../types-and-values.md#the-contract-stores-the-data-type-of-a-field-and-the-codec-that-converts-its-values)
+For integers of any size, there is `BigInt(storage: numeric)`, which your code also gets as a `bigint`.
 
-An explicit type and a convenience type never have the same name.[^POS-56250] If the rule would lead to this, the explicit type gets the second name that the database has for the type, such as `Int4` on MySQL, or a suffix. Where neither gives a meaningful name, an exception is recorded: `PlainJson` on every database, `BsonString` on MongoDB and `IntegerBoolean` on SQLite. There are two more exceptions. On MongoDB, `Decimal128` gives text and has no suffix, although `Decimal128BigNumber` reads the same type. On MySQL, the types for `decimal` have the names that PostgreSQL's have, `NumericBigNumber` and `NumericString`, so that one column type has one name on all SQL databases.
+## `DateTime` is for a moment, and `Date` for a day in the calendar
 
-[^POS-56250]: **POS-56250.** An explicit type and a convenience type must never have the same name. *Applies to:* Every database. Where they would, the explicit type gets the first of these that is possible: the second name that the database has for the type, such as `Int4` on MySQL; a suffix for the value, if this gives a meaningful name, such as `DecimalString` on SQLite; or a recorded exception, such as `PlainJson`.
+`DateTime` is a moment, such as the time of a payment, which is the same everywhere in the world. Your code gets a JavaScript `Date`.
 
-This rule is the same on all databases, but the names of explicit types can differ.[^POS-92786] A common name for types that differ would only hide the difference ([ADR 257](../../../architecture%20docs/adrs/ADR%20257%20-%20Scalar%20types%20are%20named%20after%20the%20target%20on%20every%20surface.md)).
+**A JavaScript `Date` has only milliseconds.** If a column stores more digits after the second, as with `DateTime(precision: 6)` or in a column that you already have, the others are dropped when your code reads the value, without an error. If you write this value back, they are gone in the database, too.
 
-[^POS-92786]: **POS-92786.** The names of explicit types may differ from database to database, but the rule by which they are named must be the same. *Applies to:* Every database, because a common name for types that differ would only hide the difference.
+A day in the calendar isn't a moment. As a JavaScript `Date`, a day of delivery could become the day before, depending on the time zone. So `deliverOn Date?` gives you text, such as `"2027-03-14"`, and a JavaScript `Date` isn't offered for it. `Time` and `Duration` are text, too, because not every JavaScript platform has types for them.
 
-## Prisma ORM can rename a type, but never the id of its codec
+**With `as: string` or `as: temporal`, a `DateTime` gets another column.** The column of a `DateTime` has three digits after the second, and with these two choices six. If you change an existing field and want to keep its column, you add `precision: 3`.
 
-A type in the source can get a better name. The old one remains until the next major version, and is marked as deprecated.[^POS-62188] It gives the same contract. In a Prisma schema, `contract emit` warns and names the new one, and in TypeScript, the editor shows the old one as deprecated.
+`as: temporal` gives you values of `Temporal`, newer JavaScript types for dates and times. Your platform needs a global `Temporal` to read such values, and to generate them with `now()`. Where it is missing, you load a polyfill, or this fails. Test this in production mode. A development server may load code of Prisma ORM's commands, which bring a polyfill of their own, and then hides that yours is missing.
 
-[^POS-62188]: **POS-62188.** If Prisma ORM renames a type in the source, the old name must remain until the next major version, marked as deprecated, and give the same contract. *Applies to:* Every name of a type in a Prisma schema and in TypeScript, from release 8.0. For a Prisma schema, `contract emit` warns and names the new one. In TypeScript, the editor shows the old one as deprecated.
+`storage: timestamp` is for columns that you already have, such as those that Prisma 7 has created for `DateTime`. Such a column has no time zone, and Prisma ORM reads and writes it as UTC.
 
-The id of a *codec*, the part that converts the values, is another matter. An id such as `pg/int8@1` stands in every contract, enters its hash, and so stands behind the signatures of databases and in migrations. A new id would change all of them without a change to any table. So it stays, even if it no longer matches the name of the type: `Int8BigInt` has the codec `pg/int8@1` ([ADR 257](../../../architecture%20docs/adrs/ADR%20257%20-%20Scalar%20types%20are%20named%20after%20the%20target%20on%20every%20surface.md)).[^POS-64041]
+## `String` has no maximum length on PostgreSQL
 
-[^POS-64041]: **POS-64041.** Prisma ORM must not rename the id of a codec. *Applies to:* Every codec, because its id stands in every contract and enters the hash, even if it no longer matches the name of the type. If one ever has to change, both ids must be accepted for one release line, and `contract emit` writes the new one.
+If the database is to refuse longer texts, you write `code String(storage: varchar, length: 12)`. `String(length: 12)` alone is refused, because a `text` column has no length.
 
-## `contract infer` writes convenience types wherever one fits
+For an id, there are types of their own. For a UUID, `Uuid` takes less space than text, and the database refuses what isn't one. For the other kinds of ids that the client can generate, there are types such as `Ulid` ([Generated values](generated-values.md#each-kind-of-generated-id-has-a-type-alias-such-as-ulid)).
 
-It writes `DateTime` for a `timestamptz(3)` column, and `Json(storage: jsonb)` for a `jsonb` column.[^POS-70939] It adds only the arguments that differ from the defaults.[^POS-70939] So the result looks like a schema that somebody has written. Enums and value objects are an exception: it writes the check constraints of both as `@@check`, and doesn't make an `enum` or a value object of them.[^POS-83162] If no convenience type fits, it writes the explicit type.[^POS-70939] If neither the target nor an extension has a type to write for a column, the command fails and names the column.[^POS-70939] If the usual type can't read a default in the database at all, such as `infinity` in a `timestamptz` column, it takes the first other choice with the same column type that can read it. If the usual type is only too coarse for the default, because the default has digits below a millisecond, the type stays, and the default is written as raw SQL with the tag `sql`.[^POS-52744] `contract infer` looks only at the default, and not at the rows ([ADR 279](../../../architecture%20docs/adrs/ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md)).
+## A field with a few fixed values is an `enum`
 
-[^POS-70939]: **POS-70939.** `contract infer` and `contract print` must write a convenience type wherever one fits, and only the arguments that differ from the defaults. *Applies to:* Every column for whose type the target or an extension of the config has a name in the source. If no convenience type fits, they write the explicit type. If `contract infer` finds columns whose type nobody knows, or for which there is no name to write, such as `tsquery`, it fails, names all such columns and writes no schema.
-[^POS-83162]: **POS-83162.** `contract infer` must write the check constraint of an enum or a value object as `@@check`, and not make an `enum` or a value object of it. *Applies to:* Databases on PostgreSQL.
-[^POS-52744]: **POS-52744.** If the usual type can't read the default of a column at all, `contract infer` must take the first other choice with the same column type that can. *Applies to:* Every column with a default, such as `infinity` in a `timestamptz` column, which becomes `DateTime(as: string, …)`. It looks only at the default, and not at the rows. If the usual type is only too coarse for the default, because the default has digits below a millisecond, the type stays, and the default is written with the tag `sql`.
+If a field has only a few values, such as the status of an order, you declare them as an `enum`, and take its name as the type, as `OrderStatus` in the model above. TypeScript then knows the values, and on PostgreSQL the database refuses all others, in the tables that Prisma ORM manages. If another value is in the column all the same, for example in a table that Prisma ORM doesn't manage, a query returns it as it is, although the TypeScript type doesn't show it. The column has an ordinary type, here `text`. You can add or remove a value later with an ordinary change to the table ([Enums, lists and structured data](enums-and-structured-data.md)).
 
-## On PostgreSQL, `Json` is a `json` column, and `Json(storage: jsonb)` can be indexed
+## JSON that you index or compare needs `Json(storage: jsonb)`
 
-A `json` column of PostgreSQL stores the text of the document as it is. A `jsonb` column stores a form of its own: spaces and the order of the keys are lost, and of two equal keys only the last remains. For that, PostgreSQL can compare the document, index it and require it to be unique. `jsonb` would suit most applications better. `Json` still means `json`, for two reasons: it is the exact name of that type, and Prisma 8 schemas that already use `Json` keep their column. In a Prisma 7 schema, `Json` was a `jsonb` column, so it becomes `Json(storage: jsonb)`. Only `Json @db.Json` was a `json` column, and becomes `Json` ([ADR 316](../../../architecture%20docs/adrs/ADR%20316%20-%20PostgreSQL%20scalars%20get%20convenience%20types.md)).[^POS-20206]
+PostgreSQL has two column types for JSON, and only one of them can be indexed:
 
-[^POS-20206]: **POS-20206.** `Json` without arguments must stand for a `json` column on PostgreSQL, and `Json(storage: jsonb)` for a `jsonb` column. *Applies to:* PostgreSQL, in a contract source for Prisma 8. In a Prisma 7 schema, `Json` is a `jsonb` column, so it becomes `Json(storage: jsonb)` when the team moves to a Prisma 8 schema, but `Json @db.Json` is a `json` column and becomes `Json`. A `jsonb` column would suit most applications better, because it can be compared and indexed. *Why:* [Types and values](../types-and-values.md#structured-data-is-a-value-object-if-the-team-knows-its-fields-and-otherwise-json)
+- **`Json(storage: jsonb)`** can be compared, indexed and made unique. Spaces and the order of the keys are lost, and of two equal keys, only the last remains. It suits most applications better.
+- **`Json`** is a `json` column. It keeps the text as it was written, and can't be compared, indexed or made unique.
 
-A document can also be `null` in JSON. This is a value, and isn't the same as `NULL` in SQL, which means that the column has no value ([ADR 168](../../../architecture%20docs/adrs/ADR%20168%20-%20Postgres%20JSON%20and%20JSONB%20typed%20columns.md)).[^POS-13569]
+`Json` alone still means `json`, because `json` is the exact name of that type in PostgreSQL, and because existing models with `Json` would otherwise get another column ([ADR 316](../../../architecture%20docs/adrs/ADR%20316%20-%20PostgreSQL%20scalars%20get%20convenience%20types.md)). In a Prisma 7 schema, `Json` was a `jsonb` column, so it becomes `Json(storage: jsonb)`. Only `Json @db.Json` was a `json` column, and becomes `Json`.
 
-[^POS-13569]: **POS-13569.** The value `null` inside a JSON column is a value, and must not be taken for `NULL` in SQL, which means that the column has no value. *Applies to:* `json` and `jsonb` columns on PostgreSQL. This is about what the column contains, and no promise that the application can tell the two apart when it reads them.
+JSON is for data whose fields you don't know, such as the answer of a payment provider. If you know the fields, as with an address, you describe the data as a *[value object](../../glossary.md#value-object)*, and TypeScript knows them ([Enums, lists and structured data](enums-and-structured-data.md#on-postgresql-a-value-object-is-a-jsonb-column-with-a-check-constraint)).
 
-## The application imports `BigNumber` from its facade
+A document can also be `null` in JSON. In the column, this isn't the same as no value, but your code may get `null` for both.
 
-`BigNumber` is a class of the library `bignumber.js`. The package of Prisma ORM for the database exports it, for PostgreSQL `@prisma/orm-postgres/runtime`, and a `Decimal` field takes only values of this class.[^POS-75383] The version of the library is fixed exactly, because the class is part of the application's types and because the codec relies on what it does ([ADR 322](../../../architecture%20docs/adrs/ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md)).[^POS-32791]
+## `Raw` is for a column type that neither the target nor an extension knows
 
-[^POS-75383]: **POS-75383.** The package for the database must export `BigNumber`, and a `Decimal` field must take only values of this class. *Applies to:* Every database on which `Decimal` gives a `BigNumber`. With `as: string`, the field takes text.
-[^POS-32791]: **POS-32791.** The version of `bignumber.js` must be fixed exactly. *Applies to:* Every package of Prisma ORM that uses it, because the class is part of the application's types.
+First look whether an [extension](../extensions.md) has the type. If the column only has to exist, you write `Raw` with the name that the database gives the type, on SQL databases only:
 
-Whoever works with it should know this:
+```prisma
+area Raw(sql`circle`)?
+```
 
-- `plus`, `minus` and `times` are exact. `div` rounds to 20 digits after the point, unless the application sets another number.
-- Two values are compared with methods such as `eq` and `lt`, and not with `===` and `<`.
-- It keeps no trailing zeros: `1.50` becomes `1.5`. With `as: string`, the application gets the text as the database has it.
-- `toFixed()` prints all digits. `toString()` and `JSON.stringify` use an exponent for very large and very small numbers, such as `1e+21` and `1e-7`.
-- `toNumber()` rounds, and Prisma ORM never calls it.[^POS-96143]
+Prisma ORM creates and verifies the column. It doesn't interpret its values: your code gets them as the database gives them, with the type `unknown`, and the ORM client can't filter or sort by them. Raw SQL can. If you want more, [write an extension that adds the type](adding-a-type.md).
 
-[^POS-96143]: **POS-96143.** Prisma ORM must never call `toNumber()` of a `BigNumber`, because it rounds. *Applies to:* Every codec for decimals.
+You have to write the name in full, as the database prints it: `integer`, for example, and not the short form `int4` that the table above has. If the name is wrong, `contract emit` doesn't notice it. The migration then fails, and `db verify` names the right one.
 
-If the application writes a value with more digits after the point than the column has, PostgreSQL rounds it.[^POS-27410]
+`Raw` exists so that a project with such a column can use Prisma ORM at all ([ADR 273](../../../architecture%20docs/adrs/ADR%20273%20-%20A%20column%20of%20a%20type%20no%20data%20type%20claims%20is%20a%20raw%20column.md)).
 
-[^POS-27410]: **POS-27410.** If the application writes a decimal with more digits after the point than the column has, the database rounds it, and Prisma ORM doesn't refuse it. *Applies to:* PostgreSQL, MySQL and MariaDB. On MySQL and MariaDB, the codec refuses a value with more than 30 digits after the point, or fewer if the column has more than 35 digits before it. A default with too many digits is refused on all of them. *Why:* [Types and values](../types-and-values.md#prisma-orm-reads-a-bigint-or-a-decimal-with-all-its-digits-or-reports-an-error)
+## If you change a type later, check whether the column changes, too
 
-## An application that uses `Temporal` may need a polyfill
+`migration plan` keeps your data, or asks you before some of it could be lost. What it does depends on the change:
 
-The codecs for `Temporal` look for the global one when they read a value. So does `now()` when it generates a value for such a field. If there is none, this fails with an error that says so.[^POS-21259] The commands of Prisma ORM bring a substitute, but only for their own process.[^POS-41908] A development server that loads code of the commands into the application can hide the gap: there, everything works, and in production it fails. To write a value that the application gives, no global `Temporal` is needed, and the value can come from any implementation ([ADR 314](../../../architecture%20docs/adrs/ADR%20314%20-%20Code%20shared%20by%20several%20targets'%20type%20implementations%20lives%20in%20one%20package.md)).[^POS-21259]
+| You change | What happens |
+| --- | --- |
+| only `as`, as from `Decimal` to `Decimal(as: string)`, but not of a `DateTime` | The column stays. The migration has no operations, because only the contract has changed |
+| `as` of a `DateTime` from the default to `string` or `temporal` | The column gets six digits after the second, unless you add `precision: 3`. All values stay, and you aren't asked |
+| `as` of a `DateTime` back to the default | The column gets three digits again, unless you add `precision: 6`. You are asked, because digits could be lost |
+| to a type that keeps every value, such as `Int` to `BigInt`, `Float(storage: float4)` to `Float`, or a number to `String` | The migration changes the column, and all values stay. You aren't asked |
+| to any other type or `storage`, such as `Json` to `Json(storage: jsonb)`, `Float` to `Decimal`, or `String` to `Int` | You are asked, because values could be lost. This is so even for some changes that lose nothing, such as `Int` to `Decimal` |
+| to a smaller `length`, `precision` or `scale` | You are asked, because values could be cut or rounded |
 
-[^POS-21259]: **POS-21259.** If a value is to be read or generated as `Temporal` and neither a global `Temporal` nor the substitute of the commands is there, this must fail with an error that says so. *Applies to:* Applications on a platform without `Temporal`, which have to load a polyfill. A process that also loads code of the commands, such as a development server, has their substitute and doesn't fail. To write a value that the application gives, none is needed. *Why:* [Types and values](../types-and-values.md#datetime-is-read-as-a-javascript-date-and-calendar-dates-as-text)
-[^POS-41908]: **POS-41908.** Prisma ORM must never set a global `Temporal`, and must accept values from any implementation of it. *Applies to:* Every client and every command. The code of the commands brings a substitute, which only Prisma ORM uses, and only in the process that has loaded this code. *Why:* [Types and values](../types-and-values.md#datetime-is-read-as-a-javascript-date-and-calendar-dates-as-text)
+If you are asked, you have two answers. Say that `code` becomes an `Int`:
+
+- **With `--convert Order.code`,** you write yourself how the values are converted, in the file of the migration.
+- **With `--delete Order.code`,** you accept a loss. The values aren't deleted: the database converts them itself. It cuts a text that is too long for the new `length`, and rounds a number that has too many digits after the point. If it can't convert a value, such as `abc` to an integer, the migration fails ([Planning a migration](../migrations/planning.md)).
+
+On MySQL and MariaDB, `migration plan` refuses to change the type of a column. You write such a migration by hand, beginning with `migration new`.
+
+## Only PostgreSQL has `jsonb` and `Money`, and SQLite stores a `Decimal` as text
+
+A convenience type means the same everywhere, and for dates and times, your code also gets the same kind of value. But each database has its own column types, and its own values for `storage` and `as` ([ADR 315](../../../architecture%20docs/adrs/ADR%20315%20-%20Each%20target%20declares%20the%20convenience%20date%20and%20time%20types%20over%20its%20own%20explicit%20types.md), [ADR 322](../../../architecture%20docs/adrs/ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md)).
+
+**Only PostgreSQL has these choices:** `Json(storage: jsonb)`, `BigInt(storage: numeric)`, `Money`, `Inet`, `Duration(as: parts)`, and the smaller or older column types `int2`, `float4`, `char` and `timetz` as `storage`.
+
+For the other choices on this page, this is what differs. What isn't in the table is written as on PostgreSQL:
+
+| Choice | SQLite | MySQL and MariaDB | MongoDB |
+| --- | --- | --- | --- |
+| `Uuid` with `@onCreate(uuid(7))` | there is no `Uuid`. `sql.UuidString` stores the id as text | the same as on SQLite | `Uuid` exists, but the client can't generate one. The usual id is an `ObjectId`, which the database fills in |
+| other generated ids, such as `Ulid` | `sql.Ulid` | `sql.Ulid` | don't exist |
+| `Int` | 64 bits in the database, but your code gets at most 2^53 − 1 | the same as on PostgreSQL | the same as on PostgreSQL |
+| `Decimal` | stored as text with all its digits. Your code gets a `string`, so there is no `as`. You can filter only by equal text, and can't sort or add up | `decimal(65,30)` without arguments | up to 34 significant digits. Most longer values are refused, and a few are rounded without an error |
+| `precision` and `scale` of a `Decimal` | don't exist | write both, because `Decimal(precision: 10)` is refused. Too many digits after the point are rounded, as on PostgreSQL, but more than 30 are refused | don't exist |
+| `String` | no `length`, and no `storage: varchar` | `varchar(191)`, because MySQL can't index a `text` column as a whole. For longer texts, write a `length`, or `String(storage: text)` for up to 65,535 bytes, which can't be an `@id`, nor `@unique` on MySQL | no `length`, and no `storage: varchar` |
+| `enum` | nothing refuses other values | the database refuses other values if the enum consists of texts, in strict mode, which is the default. For an enum of integers, nothing does | the ORM client refuses other values, and in the collections that Prisma ORM manages, a validator does, too |
+| `Json` | stored as text | can't be compared or sorted | takes only JSON values. `Bson` takes everything that MongoDB can store, such as an `ObjectId` |
+| a value object | the database doesn't check its fields | the same as on SQLite | a document inside the document. In the collections that Prisma ORM manages, a validator checks it |
+| `DateTime` | stored as text in UTC, always with three digits after the second. There is no `precision` and no `storage: timestamp`, and `as: string` and `as: temporal` bring no more digits | three or six digits, as on PostgreSQL. More digits than the column has are cut, and not rounded into the next second. Digits below a microsecond are refused. `storage: timestamp` takes only moments from 1970 to January 2038, and others are refused when they are written | always three digits after the second, with the same limits as on SQLite |
+| `Date` | stored as text | the same as on PostgreSQL | a date at midnight in UTC |
+| `Time` | stored as text, always with three digits after the second | six digits after the second. More are cut, as for a `DateTime` | stored as text, always with three digits after the second |
+| `Duration` | stored as text. `PT60M` and `PT1H` aren't equal, as they are on PostgreSQL | the same as on SQLite | the same as on SQLite |
+| `Raw` | the same as on PostgreSQL | `include` can't load such a column | doesn't exist |
+| `@default` | the same as on PostgreSQL | the same as on PostgreSQL | is refused, because the database fills in no default values |
+
+A sum on MySQL and MariaDB over a decimal field can be too small, without an error, if it needs more than 65 digits and the query groups rows. This is possible for a `Decimal` without arguments.

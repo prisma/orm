@@ -1,7 +1,7 @@
 ---
 type: Subject Page
 title: "Writing a middleware"
-description: "Which hooks a middleware has and when each runs, what it gets and may do there, what an error in it causes, which outcome it is told, how an annotation is defined, and how the cache is built from this. For example: an error in the hook `activityFinalized` is only logged. What middleware is for is explained on Runtime and middleware."
+description: "Which hooks a middleware has and when each runs, what it gets and may do there, what an error in it causes, which outcome it is told, how an annotation is defined, and what a condition that keeps the data of customers apart needs. For example: an error in the hook `activityFinalized` is only logged. What middleware is for is explained on Runtime and middleware."
 x-presents: [POS-97150]
 x-belongs-to: /design/subjects/runtime-and-middleware.md
 ---
@@ -10,13 +10,33 @@ x-belongs-to: /design/subjects/runtime-and-middleware.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Runtime and middleware](../runtime-and-middleware.md). <!-- recall -->
 
-A middleware is an object with a name and with hooks, functions that the runtime calls while it runs queries. All hooks are optional.[^POS-95188] [Runtime and middleware](../runtime-and-middleware.md#an-application-adds-middleware-for-what-the-runtime-doesnt-do-itself-such-as-logging-and-caching) shows a small one that warns of slow queries. This page is for somebody who writes one.
+A middleware is an object with a name and with hooks, functions that the runtime calls while it runs queries. With them, it can observe a query, change it, answer it, or stop it. All hooks are optional.[^POS-95188] This is a whole one, which warns of slow queries:
+
+```ts
+import type { SqlMiddleware } from '@prisma/orm-postgres/family-runtime';
+
+export const slowQueryWarning: SqlMiddleware = {
+  name: 'slow-query-warning',
+  familyId: 'sql',
+  async activityEnded(activity, result, ctx) {
+    if (result.kind !== 'statement' || result.latencyMs <= 250) return;
+    ctx.log.warn({ code: 'APP.SLOW_QUERY', message: `Query took ${result.latencyMs}ms` });
+  },
+};
+```
+
+`familyId` says that it is for SQL databases. The application lists it when it creates the client, in `middleware` ([Runtime and middleware](../runtime-and-middleware.md#you-add-middleware-to-check-log-or-cache-your-queries)).
+
+The calls of middleware have to be cheap enough to leave on.[^POS-72663] With Prisma ORM's own, the cache, they are meant to take a median of less than one millisecond.[^POS-95822]
+
+[^POS-72663]: **POS-72663.** The check of the contract signature and the calls of middleware must be cheap enough to leave on. *Applies to:* Every application.
+[^POS-95822]: **POS-95822.** The calls of middleware are meant to take a median of less than one millisecond. *Applies to:* A client with Prisma ORM's own middleware, the cache.
 
 [^POS-95188]: **POS-95188.** Every hook of a middleware must be optional. *Applies to:* Every middleware. It must have a name. If it is written for one family, it also names the family, and if it is written for one database, it names both the family and the database.
 
-## Middleware sees statements, transactions and calls of the ORM client as a tree of activities
+## On SQL databases, middleware sees which statements belong to a transaction or to a call of the ORM client
 
-An *[activity](../../glossary.md#activity)* is one act: a statement that is sent, a transaction, or something that a package does for the user, such as a call of the ORM client. An activity can lie beneath another one.[^POS-73758] If the ORM client creates a user together with a post, the call is at the top, its transaction lies beneath it, and the statements beneath the transaction:
+Middleware sees a tree of activities. An *[activity](../../glossary.md#activity)* is one act: a statement that is sent, a transaction, or something that a package does for the user, such as a call of the ORM client. An activity can lie beneath another one.[^POS-73758] If the ORM client creates a user together with a post, the call is at the top, its transaction lies beneath it, and the statements beneath the transaction:
 
 [^POS-73758]: **POS-73758.** Middleware must see the activities as a tree, so that it can tell which statements belong to which transaction or call. *Applies to:* Every activity. A statement in a transaction lies beneath it, and one that a call of the ORM client sends lies beneath the call. The ORM client reports its calls on SQL databases only, and on MongoDB, each statement stands alone. *Why:* [Runtime and middleware](../runtime-and-middleware.md#middleware-is-told-that-a-statement-has-ended-and-later-whether-its-changes-were-committed)
 
@@ -34,11 +54,11 @@ Each activity has an `id`, and a `kind`: `statement`, `transaction`, or a kind s
 [^POS-60935]: **POS-60935.** A middleware should ignore activities of a kind that it doesn't know. *Applies to:* Every middleware, because any package can add a kind, and so can the runtime in a later release of Prisma 8.
 [^POS-16249]: **POS-16249.** Two runs of the same plan must be two activities, each with an `id` of its own. *Applies to:* Every plan on every database.
 
-Without this tree, nothing would stand for the call of the ORM client. A middleware couldn't tell which statements belong to it, answer it as a whole, or do something when it has been committed ([ADR 271](../../../architecture%20docs/adrs/ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities,%20each%20started,%20ended%20and%20finalized.md)).
+The tree is there so that a middleware can treat a call of the ORM client as one thing. Without it, a middleware couldn't tell which statements belong to the call, answer it as a whole, or do something when it has been committed ([ADR 271](../../../architecture%20docs/adrs/ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities,%20each%20started,%20ended%20and%20finalized.md)).
 
 ## A middleware has three hooks that observe every activity, and others that change a statement or answer it
 
-The three that observe are the *[lifecycle events](../../glossary.md#lifecycle-event)*, and the others are the *[interceptors](../../glossary.md#interceptor)*. These are the hooks for a statement, in the order in which they run:[^POS-44587]
+The three hooks that observe are the *[lifecycle events](../../glossary.md#lifecycle-event)*, and the others are the *[interceptors](../../glossary.md#interceptor)*. These are the hooks for a statement, in the order in which they run:[^POS-44587]
 
 [^POS-44587]: **POS-44587.** The hooks of a statement must run in this order: `activityStarted`, `beforeCompile`, `beforeEncode`, `intercept`, `onRow`, `activityEnded`, `activityFinalized`. *Applies to:* Every statement; `beforeCompile` only on SQL databases. `beforeEncode` also runs if a middleware then answers the statement, and `intercept` gets the parameters as they would be sent. For a prepared statement, `beforeCompile` runs only when it is prepared.
 
@@ -49,7 +69,7 @@ The three that observe are the *[lifecycle events](../../glossary.md#lifecycle-e
 | `beforeEncode` | Before codecs convert the parameters | Change their values[^POS-11009] |
 | `intercept.onQuery`, `intercept.onExecute` | Before the statement is sent | Supply the rows, or the number of changed rows[^POS-35400] |
 | `onRow` | For each row from the database | Observe[^POS-93570] |
-| `activityEnded` | The activity has ended: it succeeded, failed, or was stopped by the caller | Observe. It gets the time it took, and whether the result came from the database or from a middleware[^POS-23088][^POS-53796] |
+| `activityEnded` | The activity has ended: it succeeded, failed, or was stopped by the caller | Observe. For a statement, it gets the time it took, and whether the result came from the database or from a middleware[^POS-23088][^POS-53796] |
 | `activityFinalized` | The effects of the activity are final | Observe. It gets the outcome, in `result.outcome`[^POS-58291] |
 
 [^POS-55785]: **POS-55785.** Middleware must be told of each activity that it has started, that it has ended, and that it is finalized. *Applies to:* Every activity on every database: a statement, a transaction, and a call of the ORM client on SQL databases. If the hook of another middleware has thrown at the start, those after it aren't told of the start, and then neither of the end nor that the activity is finalized. An activity that never ends is never finalized. *Why:* [Runtime and middleware: The runtime takes each plan through the same steps, and sends at most one statement for it](../runtime-and-middleware.md#the-runtime-takes-each-plan-through-the-same-steps-and-sends-at-most-one-statement-for-it), [Runtime and middleware: Middleware is told that a statement has ended, and later whether its changes were committed](../runtime-and-middleware.md#middleware-is-told-that-a-statement-has-ended-and-later-whether-its-changes-were-committed)
@@ -78,9 +98,27 @@ Two separate hooks answer a statement, because rows and a number are different t
 [^POS-54839]: **POS-54839.** Rows and the number of changed rows must each be answered in a hook of their own, so that TypeScript refuses a middleware that supplies the one in place of the other. *Applies to:* Statements on every database, with `intercept.onQuery` and `intercept.onExecute`.
 [^POS-31226]: **POS-31226.** A middleware that answers an insert whose key the database generates has to supply this key as `insertId`. *Applies to:* Inserts of one row by the ORM client on a SQL database, if the contract doesn't require `db.returning`. Otherwise the call fails.
 
+## Each task of a middleware has its hook, such as `beforeEncode` to refuse a statement
+
+A middleware that is to refuse a statement uses `beforeEncode`, for example, and one that is to log it uses `activityEnded`:
+
+| A middleware is to | Hook | Because |
+| --- | --- | --- |
+| change what a SQL query means | `beforeCompile` | there is no SQL yet. It can't change raw SQL. For a prepared statement it is called only once, so what it adds can't depend on the present request |
+| refuse a statement | `beforeEncode` | nothing has been sent, and it is called for each statement, also on each run of a prepared one, and if another middleware then answers |
+| change several parameters together, for example have them encrypted in one call | `beforeEncode` | it gets all parameters of the statement, as the application has written them. (On MongoDB, a value that is written directly into a query of the builder or a raw command is no parameter) |
+| answer a statement | `intercept.onQuery` or `intercept.onExecute` | the statement is complete, so the hash that a cache needs can be computed |
+| answer a whole call of the ORM client | `intercept.onActivity` | no statement has been sent for it yet |
+| measure or log a statement | `activityEnded` | for a statement, it gets the time, and whether the result came from the database |
+| pass on a change, for example to a cache or another service | `activityFinalized` | a statement that has ended can still be rolled back. The hook gets the outcome |
+
+Any hook that is called before the statement is sent can refuse it by throwing an error. `beforeEncode` is in the table because it gets the finished statement with its parameters, and because it still runs if another middleware then answers.
+
+The author also chooses the kind of activity. A rule for every query belongs to statements, because a query of the builder or in raw SQL has no call of the ORM client above it. An [annotation](#an-annotation-tells-a-middleware-about-a-single-query-for-example-who-has-made-a-write) is on what the user has annotated. For a call of the ORM client, this is the call, and not one of its statements. A middleware that does the same thing for a call and for the statements beneath it, such as announce a write, does it twice ([ADR 271](../../../architecture%20docs/adrs/ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities,%20each%20started,%20ended%20and%20finalized.md)).
+
 ## The hooks run in the order in which the application lists the middleware
 
-For `beforeCompile`, this means that each one gets the query that the one before it has returned.[^POS-16248][^POS-41868] If the first adds "not deleted" and the second "of this customer", the query has both conditions at the end. The adapter writes the SQL once, however many middleware there are.[^POS-54347] One that changes nothing returns nothing.[^POS-54149]
+Each hook runs for all middleware in the order of the list, before the next hook begins.[^POS-41868] First comes `beforeCompile` of each one, then `beforeEncode` of each one, and so on. In `beforeCompile`, each one gets the query that the one before it has returned.[^POS-16248] If the first adds "not deleted" and the second "published", the query has both conditions at the end. The adapter writes the SQL once, however many middleware there are.[^POS-54347] One that changes nothing returns nothing.[^POS-54149]
 
 [^POS-16248]: **POS-16248.** Each middleware that rewrites a query must get the query that the one before it has returned. *Applies to:* Queries on SQL databases, with `beforeCompile`. *Why:* [Runtime and middleware](../runtime-and-middleware.md#middleware-can-rewrite-a-query-change-its-parameters-answer-it-or-stop-it)
 [^POS-41868]: **POS-41868.** The hooks of several middleware must run in the order in which the application lists the middleware. *Applies to:* Every hook, on every database. *Why:* [Extensions](../extensions.md#an-extensions-codecs-convert-values-and-its-middleware-sees-every-query), [Runtime and middleware](../runtime-and-middleware.md#an-application-adds-middleware-for-what-the-runtime-doesnt-do-itself-such-as-logging-and-caching)
@@ -92,13 +130,28 @@ When a query is answered, the first answer wins.[^POS-90082] So a cache usually 
 [^POS-90082]: **POS-90082.** If several middleware could answer a query, the answer of the first one in the list must count, and those after it must not be asked. *Applies to:* A statement, and a whole call of the ORM client. The three lifecycle events still run for all middleware, and for a statement, `beforeCompile` and `beforeEncode` have already run for all. `onRow` doesn't run, because no row comes from the database. If a whole call is answered, no statement is started, so the hooks for statements don't run. Only `beforeCompile` can run, if a middleware asks for the hash of the call. *Why:* [Runtime and middleware](../runtime-and-middleware.md#middleware-can-rewrite-a-query-change-its-parameters-answer-it-or-stop-it)
 [^POS-49123]: **POS-49123.** A cache should stand first in the list of middleware. *Applies to:* Usually, because the first answer wins.
 
-For a SQL database, the [contract signature](../runtime-and-middleware.md#the-client-warns-if-a-sql-database-was-last-signed-for-another-contract-and-runs-the-query-all-the-same) is compared before a statement can be answered.[^POS-81178] So an answer to a statement doesn't suppress the warning. If a whole call of the ORM client is answered, there is no statement, and nothing is compared for it.
+For a SQL database, the [contract signature](../runtime-and-middleware.md#if-a-sql-database-is-signed-with-another-contract-than-the-applications-the-client-only-logs-a-warning) is compared before a statement can be answered.[^POS-81178] So an answer to a statement doesn't suppress the warning. If a whole call of the ORM client is answered, there is no statement, and nothing is compared for it.
 
 [^POS-81178]: **POS-81178.** The runtime must compare the contract signature before a middleware can answer a statement, so that the answer doesn't suppress the warning. *Applies to:* The first statement of a client on a SQL database. If a whole call of the ORM client is answered, there is no statement, and nothing is compared for it.
 
+## An answer from middleware can contain the wrong rows in a transaction or on a dedicated connection
+
+An answer from middleware leaves out the database, so nothing that depends on the connection plays a part in it:
+
+- **In a transaction** (`ctx.inTransaction()`), a read has to see the transaction's own changes, which aren't committed yet.[^POS-85036]
+- **On a dedicated connection,** which the application or an extension keeps for certain queries (`ctx.scope` is `'connection'`), settings such as a role can decide which rows a query returns. On Supabase, for example, all queries for a user run on such a connection. An answer that was stored for one user must not reach another.[^POS-66069]
+
+[^POS-85036]: **POS-85036.** A middleware that keeps results must neither answer a read in a transaction from them nor keep the result of such a read. *Applies to:* Every middleware like the cache, because the read has to see the transaction's own changes, which others must not see yet.
+[^POS-66069]: **POS-66069.** A result that was stored for one user must not reach another: a middleware that keeps results must leave out reads on a connection that somebody holds, unless it knows that no setting of the connection decides what they return. *Applies to:* Every middleware like the cache. On Supabase, all queries for a user run on such a connection.
+
+A middleware that keeps results neither answers such a read from them nor keeps what it returns. Prisma ORM's cache goes by this.[^POS-91226] The context shows both cases. On a dedicated connection, a middleware may answer from its results and keep new ones if it knows that no setting there decides which rows come back. A key that is computed from a statement contains its parameters, but not who has asked. If the rows depend on the user in a way that the statement doesn't show, the user has to be added to the key. The cache also takes a key that somebody has written into the query, such as `profile`. This one contains no parameters, so it has to name the user whenever the rows depend on the user ([ADR 271](../../../architecture%20docs/adrs/ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities,%20each%20started,%20ended%20and%20finalized.md)).[^POS-17502]
+
+[^POS-91226]: **POS-91226.** The cache must neither answer reads in a transaction or on a connection that somebody holds, nor store their results. *Applies to:* Every read, also an annotated one. *Why:* [Extensions](../extensions.md#on-supabase-the-application-chooses-a-role-before-it-can-query), [The extension for Supabase](../extensions/supabase.md#the-role-and-the-user-are-set-on-the-connection-before-a-query-and-reset-afterwards)
+[^POS-17502]: **POS-17502.** If the rows of a cached read depend on the user, the user has to be part of the key. *Applies to:* Every key, whether it is computed or named in the annotation. The key that the cache computes by default contains the parameters, so it is enough if the statement has the user as a parameter. Otherwise the annotation has to name a key that contains the user. The cache's option `deriveKey` can add the user only to the keys of statements such as those of the query builder: it isn't used for a call of the ORM client, nor if the annotation names a key.
+
 ## A rewritten query has to be valid, and values from outside belong into parameters
 
-This interceptor leaves out deleted users. It is here only because it is short. For soft delete, Prisma ORM recommends another way: a function that hides deleted rows, which a query of the ORM client applies with [`with`](../queries/orm-client.md#a-filter-that-several-queries-need-is-written-once-as-a-function) ([ADR 293](../../../architecture%20docs/adrs/ADR%20293%20-%20Validations,%20soft%20delete%20and%20lifecycle%20hooks%20are%20not%20in%20the%20core.md)).[^POS-71901]
+A rewritten query is a new tree that a middleware returns from `beforeCompile`. The middleware below leaves out deleted users. It is the example only because it is short. For soft delete, Prisma ORM recommends another way: a function that hides deleted rows, which a query of the ORM client applies with [`with`](../queries/orm-client.md#you-share-a-part-of-a-query-as-a-method-of-its-model-or-as-a-function) ([ADR 293](../../../architecture%20docs/adrs/ADR%20293%20-%20Validations,%20soft%20delete%20and%20lifecycle%20hooks%20are%20not%20in%20the%20core.md)).[^POS-71901]
 
 [^POS-71901]: **POS-71901.** For soft delete, an application should use a nullable column such as `deletedAt` and a function that hides the deleted rows, which its queries apply with `with`. *Applies to:* The ORM client on every database. Prisma ORM has nothing of its own for it. On SQL databases, a middleware that rewrites queries is possible, too.
 
@@ -113,7 +166,7 @@ async beforeCompile(draft) {
 }
 ```
 
-It covers queries that begin at the table `users`. Users that are joined or read in a subquery would need more code.
+This middleware covers queries that begin at the table `users`. Users that are joined or read in a subquery would need more code.
 
 The nodes of the tree can't be changed, so `withWhere` returns a new tree.[^POS-58249] The log says at debug level which middleware has returned one.[^POS-65519] The plan carries no note of it.
 
@@ -128,6 +181,17 @@ Prisma ORM doesn't check the changed query before its SQL is written.[^POS-29580
 A value that comes from a user goes into the tree as a parameter, together with the codec that converts it: `ParamRef.of(value, { codec: { codecId: 'pg/text@1' } })`.[^POS-24473] It then reaches the database separately from the SQL. `LiteralExpr.of(value)` puts the value into the SQL itself, and is meant for fixed values only. With a value from outside, it would allow SQL injection.
 
 [^POS-24473]: **POS-24473.** A middleware that puts a value from outside into a query must put it there as a parameter, with `ParamRef.of` and the codec, and never as a literal. *Applies to:* Queries on SQL databases. `LiteralExpr.of` is for fixed values only, because it writes the value into the SQL itself.
+
+## In a multi-tenant application, prepared statements, the cache and raw SQL can get past the condition that middleware adds for the tenant
+
+In a multi-tenant application, the condition for the *tenant*, the customer to whom the data belongs, has to be in each query, or somebody sees the rows of others. This can go wrong in four places:
+
+- **Each table with data of customers needs the condition,** also one that is joined or read in a subquery.
+- **If the middleware finds no customer, it has to stop the query,** and not let it pass without the condition.
+- **A prepared statement keeps the customer from the moment when it was prepared.** An application therefore sends such a query as an ordinary one. If it prepares the query when the server starts, there is no customer yet, and the middleware stops it.
+- **The cache looks only at the key.** It answers a call of the ORM client before there is a statement, so the condition isn't added, and a computed key may lack it. For a query of the query builder, it is added, but with a key that the application has written, the cache still returns what it has under this key. So if the rows depend on the customer, the application has to write a key that names them ([The cache](the-cache.md)).
+
+Middleware also can't add the condition to raw SQL. So such an application needs a safeguard in the database as well ([Runtime and middleware](../runtime-and-middleware.md#middleware-cant-add-a-condition-to-raw-sql-so-it-cant-enforce-a-rule-for-every-query)).
 
 ## Each activity has a context, in which a middleware keeps its state
 
@@ -150,11 +214,11 @@ All hooks of an activity get the same context, `ctx`. `beforeCompile` is an exce
 [^POS-99201]: **POS-99201.** `mode`, which is `strict` or `permissive`, must be the only setting that applies to all middleware. *Applies to:* Every client. Whatever else a middleware can be told is an option of its own.
 [^POS-20552]: **POS-20552.** A middleware may use `ctx.mode` to decide whether it stops a statement that breaks its rules or only warns. *Applies to:* Every middleware. The runtime itself doesn't act on it.
 
-There are also the contract, the log, and a hash of a statement, from which a cache can make its key.[^POS-38878]
+The context also has the contract, the log, and a hash of a statement, from which a cache can make its key.[^POS-38878]
 
 [^POS-38878]: **POS-38878.** The hash of a statement must be computed from the contract's storage hash, the text and the parameters, and not show in which way the query was written. *Applies to:* The hash that can serve as the key of a cached result. On MongoDB, the command takes the place of the text and the parameters. SQL that differs only in spaces or in upper and lower case has another hash. *Why:* [Plans, and new ways to write a query](../queries/plans.md#a-new-way-to-write-queries-is-free-in-its-form-but-its-plans-follow-the-rules-of-all-plans)
 
-What a middleware reports to other systems leaves out the SQL text and the values of the parameters, unless its user has asked for them.[^POS-53296] They can contain personal data ([ADR 024](../../../architecture%20docs/adrs/ADR%20024%20-%20Telemetry%20Schema.md)).
+A middleware that reports queries to another system should leave out the SQL and the values of the parameters, unless its user has asked for them.[^POS-53296] These can contain personal data ([ADR 024](../../../architecture%20docs/adrs/ADR%20024%20-%20Telemetry%20Schema.md)).
 
 [^POS-53296]: **POS-53296.** A middleware that reports queries to another system should by default leave out the SQL text and the values of the parameters, because they can contain personal data. *Applies to:* Every such middleware, unless its user has asked for them. *Why:* [Runtime and middleware](../runtime-and-middleware.md#an-application-adds-middleware-for-what-the-runtime-doesnt-do-itself-such-as-logging-and-caching)
 
@@ -189,7 +253,7 @@ The outcome is `committed`, `rolled-back` or `unknown`.[^POS-58291] It follows w
 [^POS-60481]: **POS-60481.** If a query is sent through `db` while a transaction is open on the only connection of a client without a pool, middleware is told that its change was committed before the transaction has committed. *Applies to:* PostgreSQL, on a connection of the serverless client or on a client that was given a single client of the library `pg`. The runtime can't see that the query runs in the transaction. *Why:* [Transactions](transactions.md#in-a-transaction-queries-are-written-on-tx-in-the-same-way-as-on-db)
 [^POS-48689]: **POS-48689.** An activity must be finalized at most once. *Applies to:* Every activity on every database. One that doesn't end is never finalized.
 
-This hook logs the outcome of each transaction:
+A middleware reads the outcome in the result of the hook, as in this one, which logs the outcome of each transaction:
 
 ```ts
 async activityFinalized(activity, result, ctx) {
@@ -223,7 +287,7 @@ In a transaction, all activities are finalized when it ends, with its outcome:[^
 [^POS-66461]: **POS-66461.** A transaction whose commit failed must be finalized as unknown. *Applies to:* The outermost transaction on SQL databases, also if PostgreSQL has answered the commit with a rollback. A savepoint that can't be released is rolled back, and finalized as rolled back.
 [^POS-69978]: **POS-69978.** A transaction must be finalized as rolled back if it was rolled back, could not begin, or ran out of time, and no commit was tried. *Applies to:* SQL databases, also if the rollback itself has failed.
 
-The second row is `unknown` because it depends on the database and the error which changes were kept.
+The outcome in the second row is `unknown`, because it depends on the database and the error which changes were kept.
 
 **A savepoint** that is rolled back is finalized at once, with all that is beneath it, and a statement that failed in it no longer counts.[^POS-70115] One that isn't rolled back is finalized with the outermost transaction.
 
@@ -235,14 +299,14 @@ The second row is `unknown` because it depends on the database and the error whi
 
 ## Each transaction keeps its activities in memory if a middleware uses `activityFinalized`
 
-The runtime has to finalize the activities of a transaction when it ends, so until then it keeps them, with their plans and parameters.[^POS-89912] The more statements a transaction has, the more memory this takes. If no middleware has the hook, nothing is kept.[^POS-16104] The cache has it.
+If a middleware has this hook, the runtime keeps the activities of a transaction, with their plans and parameters, until the transaction ends, because it has to finalize them then.[^POS-89912] The more statements a transaction has, the more memory this takes. If none has it, nothing is kept.[^POS-16104] The cache has it.
 
 [^POS-89912]: **POS-89912.** If a middleware has the hook `activityFinalized`, the runtime must keep the activities of a transaction, with their plans and parameters, until the transaction ends. *Applies to:* SQL databases, if the middleware was given to the client when it was created. The cache has this hook.
 [^POS-16104]: **POS-16104.** If no middleware has the hook `activityFinalized`, the runtime must not keep the activities of a transaction. *Applies to:* SQL databases. It then keeps only whether a statement has failed.
 
-## A hook that waits for another connection can bring the application to a standstill
+## A hook that waits for a second connection from the pool can cause a deadlock
 
-A hook can send statements itself.[^POS-70271] But in a transaction, `activityFinalized` runs while the transaction still holds its connection, and the commit returns to the caller only when all these hooks have finished.[^POS-63973] If a hook then waits for a second connection from the same pool, all connections can be held by transactions that wait in this way. So it must not do this.[^POS-53187] A slow hook also holds up the connection.
+In a transaction, `activityFinalized` must not wait for a second connection from the same pool.[^POS-53187] A hook can send statements itself.[^POS-70271] But this one runs while the transaction still holds its connection, and the commit returns to the caller only when all these hooks have finished.[^POS-63973] All connections can then be held by transactions that wait in this way. A slow hook also holds up the connection.
 
 [^POS-70271]: **POS-70271.** A hook of a middleware may send statements itself. *Applies to:* Every hook, except where it would wait for a connection or a savepoint that waits for it. Each such statement is an activity of its own, with its own hooks, so a hook that reacts to writes has to recognize those that it has sent itself.
 [^POS-63973]: **POS-63973.** The commit or rollback of a transaction must return to the caller only when the hooks `activityFinalized` have finished for every activity that is finalized with it, and the transaction holds its connection until then. *Applies to:* SQL databases, so a slow hook holds up the connection. The commit or rollback doesn't wait for an activity that is still running, such as a statement whose rows are still being read, nor for what has already ended beneath such an activity: their hooks run when it ends. When a savepoint is released, nothing is finalized yet.
@@ -252,9 +316,9 @@ For a similar reason, a hook that runs before its statement is answered must not
 
 [^POS-77400]: **POS-77400.** A hook that runs before its statement is answered must not wait for a transaction that has to wait for this statement. *Applies to:* Every middleware on SQL databases: a nested transaction on the same `tx`, a write of the ORM client with several statements on the same `tx`, and `connection.transaction()` on the connection on which the statement runs.
 
-## With an annotation, a user tells a middleware something about a single query
+## An annotation tells a middleware about a single query, for example who has made a write
 
-The middleware defines which annotation there is, and whether it is meant for reads, for writes or for both:[^POS-56412]
+An *annotation* is a note that a user attaches to a single query, and that a middleware reads. The middleware defines which annotation there is, and whether it is meant for reads, for writes or for both:[^POS-56412]
 
 [^POS-56412]: **POS-56412.** A middleware must define its own annotations, and say for each whether it is meant for reads, for writes or for both. *Applies to:* Every annotation. There are no finer kinds yet, such as "insert", and they can be added without breaking anything. *Why:* [Runtime and middleware](../runtime-and-middleware.md#middleware-can-rewrite-a-query-change-its-parameters-answer-it-or-stop-it)
 
@@ -271,7 +335,7 @@ The `namespace` keeps the annotations of different middleware apart.[^POS-35820]
 [^POS-64016]: **POS-64016.** The namespaces `codecs` and the names of databases, such as `pg`, must be left to Prisma ORM. *Applies to:* The namespaces of annotations. Nothing refuses one that uses such a name, but Prisma ORM makes no promise for it.
 [^POS-55350]: **POS-55350.** An annotation must be refused on a kind of query for which it isn't meant, by TypeScript and at run time. *Applies to:* Every annotation, such as `cacheAnnotation` on a write. The check at run time is for code without types. *Why:* [Runtime and middleware](../runtime-and-middleware.md#middleware-can-rewrite-a-query-change-its-parameters-answer-it-or-stop-it)
 
-There are only two kinds of queries here, reads and writes.[^POS-56412] Finer ones, such as "insert", can be added later without breaking anything.
+An annotation distinguishes only two kinds of queries, reads and writes.[^POS-56412] Finer ones, such as "insert", can be added later without breaking anything.
 
 In the query builder, `annotate` is a method of its own. In the ORM client, it is called in a function at the end of the call, as in `all((meta) => meta.annotate(…))`.[^POS-61766] This function leaves room for other options that a single call may get later. A query in raw SQL can't have an annotation.[^POS-15760]
 
@@ -281,51 +345,3 @@ In the query builder, `annotate` is a method of its own. In the ORM client, it i
 An annotation belongs to what the user has annotated. On a call of the ORM client, it stands on the activity of the call, and the statements beneath it have none.[^POS-42248] If it were copied to them, it would say that the user had annotated each statement.
 
 [^POS-42248]: **POS-42248.** An annotation must stand on the activity that the user has annotated, and must not be copied to the statements beneath it. *Applies to:* Calls of the ORM client on SQL databases. An annotation on a query of the query builder stands on its statement.
-
-## A stored result can be wrong for a read in a transaction or on a connection that somebody holds
-
-If a middleware answers a read, the database isn't asked, and nothing that depends on the connection plays a part:
-
-- **In a transaction** (`ctx.inTransaction()`), a read has to see the transaction's own changes, which aren't committed yet.[^POS-85036]
-- **On a connection that somebody holds** (`ctx.scope` is `'connection'`), settings such as a role can decide which rows a query returns. On Supabase, for example, all queries for a user run on such a connection. An answer that was stored for one user must not reach another.[^POS-66069]
-
-[^POS-85036]: **POS-85036.** A middleware that keeps results must neither answer a read in a transaction from them nor keep the result of such a read. *Applies to:* Every middleware like the cache, because the read has to see the transaction's own changes, which others must not see yet.
-[^POS-66069]: **POS-66069.** A result that was stored for one user must not reach another: a middleware that keeps results must leave out reads on a connection that somebody holds, unless it knows that no setting of the connection decides what they return. *Applies to:* Every middleware like the cache. On Supabase, all queries for a user run on such a connection.
-
-So the cache neither answers such reads nor stores their results.[^POS-91226] The context shows other middleware both cases. A key that is computed from a statement contains its parameters, but not who has asked. If the rows depend on the user in a way that the statement doesn't show, the user has to be added to the key. The cache also takes a key that somebody has written into the query, such as `profile`. This one contains no parameters, so it has to name the user whenever the rows depend on the user ([ADR 271](../../../architecture%20docs/adrs/ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities,%20each%20started,%20ended%20and%20finalized.md)).[^POS-17502]
-
-[^POS-91226]: **POS-91226.** The cache must neither answer reads in a transaction or on a connection that somebody holds, nor store their results. *Applies to:* Every read, also an annotated one. *Why:* [Extensions](../extensions.md#on-supabase-the-application-chooses-a-role-before-it-can-query), [The extension for Supabase](../extensions/supabase.md#the-role-and-the-user-are-set-on-the-connection-before-a-query-and-reset-afterwards)
-[^POS-17502]: **POS-17502.** If the rows of a cached read depend on the user, the user has to be part of the key. *Applies to:* Every key, whether it is computed or named in the annotation. The key that the cache computes by default contains the parameters, so it is enough if the statement has the user as a parameter. Otherwise the annotation has to name a key that contains the user. The cache's option `deriveKey` can add the user only to the keys of statements such as those of the query builder: it isn't used for a call of the ORM client, nor if the annotation names a key.
-
-## The cache answers only annotated reads, and leaves the lifetime of entries to its store
-
-The cache is a middleware built from these hooks and annotations alone.[^POS-27326] It keeps its entries in a *store*, which can be exchanged ([ADR 266](../../../architecture%20docs/adrs/ADR%20266%20-%20The%20cache%20middleware%20passes%20data%20to%20its%20store,%20and%20the%20store%20decides%20how%20to%20cache.md)).[^POS-22554]
-
-[^POS-27326]: **POS-27326.** The cache must be built from the hooks and annotations alone that every middleware can use. *Applies to:* The cache of Prisma ORM, so that anybody can write another one.
-[^POS-22554]: **POS-22554.** The cache must keep its entries in a store that an application can exchange. *Applies to:* The cache of Prisma ORM, for example for one that uses Redis.
-
-**How long entries live and how they are grouped is up to the store.**[^POS-65175] Applications want different things, for example to remove all entries of a table at once. If the cache decided this, it would suit some and be in the way of others. The store that comes with the cache keeps a limited number of entries for a fixed time.[^POS-43741] An application can write another one, for example for Redis.
-
-[^POS-65175]: **POS-65175.** How long entries of the cache live and how they are grouped must be decided by the store, and not by the cache. *Applies to:* Every store. The cache decides which reads it answers, the key of each, and that only a read that has completed is stored.
-[^POS-43741]: **POS-43741.** The store that comes with the cache must keep a limited number of entries for a fixed time. *Applies to:* The store that `createInMemoryCacheStore` makes: 1000 entries for a minute, unless the application sets something else.
-
-**A write removes only the entries that it names.** The cache doesn't work out by itself which ones a write concerns.[^POS-97741]
-
-[^POS-97741]: **POS-97741.** The cache must remove only the entries that a write or the application names, and not work out by itself which ones a write concerns. *Applies to:* Every write. It names them by their keys, or by data that the store knows how to group.
-
-**A slow read is kept from bringing back old rows.** Suppose that a read has begun before a write, and ends after the write has removed the entry. It would store the old rows again. So the store keeps a version for each key, which each removal raises.[^POS-84796] The read learns the version when it begins, and its rows are stored only if the version is still the same.[^POS-93646] The store has to remember a raised version for as long as a read can take.[^POS-33497] The one that comes with the cache remembers it for the lifetime of an entry, so a read that takes even longer can still store old rows.
-
-[^POS-84796]: **POS-84796.** The store of a cache must keep a version for each key, and raise it each time a write or the application has the key removed. *Applies to:* Every store, also for keys without an entry. It doesn't raise the version when an entry expires or makes room for another. One that groups entries also keeps a version for each group.
-[^POS-93646]: **POS-93646.** The rows of a read must be stored only if the version of the key is still the same as when the read began. *Applies to:* Every store, so that a slow read doesn't bring back old rows. In a store that groups entries, the versions of the groups that the read names must be the same, too.
-[^POS-33497]: **POS-33497.** A store has to remember a raised version for as long as a read can take. *Applies to:* Every store. The one that comes with the cache remembers it for the lifetime of an entry, so a read that takes even longer can still store old rows.
-
-## Prisma 8 never gets `$on` and `$extends` from Prisma 7, because middleware and packages cover them
-
-With `$on`, an application of Prisma 7 listens to events, such as each query. In Prisma 8, middleware sees all of this, so a second interface for events would only repeat it ([ADR 291](../../../architecture%20docs/adrs/ADR%20291%20-%20Prisma%208%20has%20no%20$on%20events.md)).[^POS-38428] With `$extends`, it adds behavior or methods to the client. In Prisma 8, middleware adds behavior, and packages and the application's own collection classes add methods ([ADR 289](../../../architecture%20docs/adrs/ADR%20289%20-%20Prisma%208%20has%20no%20$extends%20client%20extensions.md)).[^POS-35262]
-
-[^POS-38428]: **POS-38428.** Prisma 8 must have no `$on`, because middleware sees all of these events. *Applies to:* Every client.
-[^POS-35262]: **POS-35262.** Prisma 8 must have no `$extends`: behavior is added by middleware, and methods by packages and by an application's own collection classes. *Applies to:* Every client. *Why:* [Extensions](../extensions.md#an-extensions-codecs-convert-values-and-its-middleware-sees-every-query)
-
-Functions that a model calls before or after it is saved, such as `beforeSave`, rules for validating a model, and soft delete never become part of the core either, because an extension or the application itself can provide them.[^POS-85715] In place of the first, there is middleware on the lifecycle events, or code of the application. The application can validate its data itself, and hide deleted rows with a function that its queries apply ([ADR 293](../../../architecture%20docs/adrs/ADR%20293%20-%20Validations,%20soft%20delete%20and%20lifecycle%20hooks%20are%20not%20in%20the%20core.md)).
-
-[^POS-85715]: **POS-85715.** The core must have no functions that a model calls before or after it is saved, no rules for validating a model, and no soft delete. *Applies to:* Prisma 8. An extension or the application can provide them. In place of such functions, an application uses middleware on the lifecycle events, or its own code. It validates its data itself, and hides deleted rows with a function that its queries apply.

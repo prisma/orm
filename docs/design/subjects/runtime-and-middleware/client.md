@@ -10,16 +10,18 @@ x-belongs-to: /design/subjects/runtime-and-middleware.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Runtime and middleware](../runtime-and-middleware.md). <!-- recall -->
 
-The client is the object `db` with which an application runs its queries. This page explains its life: how it is created and told where the database is, how it reports problems, and how it is closed. The examples are for PostgreSQL.
+The client is the object `db` with which an application runs its queries. The application creates it with the contract, tells it where the database is, and closes it at the end. This page explains this life of the client, and how it reports problems. The examples are for PostgreSQL.
 
-## The client takes its contract as a typed value, and TypeScript infers the types of the other options
+The package for PostgreSQL has two functions that create a client: `postgres()` for a server that goes on running, and `postgresServerless()` for a platform that runs code for each request. The choice depends on who shares the connection to the database. On a server, many callers share one client, which keeps a pool of connections. On the other platforms, each request has a connection of its own. This decides when a connection is opened, whether the order of queries matters, and what closing does.
 
-`postgres({ contract, … })` names no type.[^POS-27466] The contract is a value that already has its type: `contractFromJson<Contract>(json)` returns it for an emitted contract, and `defineContract` for one that is written in TypeScript.[^POS-68760] If the type had to be written at the call of the client, TypeScript would no longer infer the types of the other options from their values. An application's own collection classes, for example, would then be missing from the types ([ADR 274](../../../architecture%20docs/adrs/ADR%20274%20-%20A%20client%20takes%20a%20typed%20contract%20value,%20so%20every%20other%20option%20is%20inferred.md)).
+## The call that creates a client needs no type, because the contract has one already
+
+The contract that a client takes is a value that already has its type: `contractFromJson<Contract>(json)` returns it for an emitted contract, and `defineContract` if the models are written in TypeScript.[^POS-68760] So nobody writes a type at the call `postgres({ contract, … })`.[^POS-27466] If the type had to be written there, TypeScript would no longer infer the types of the other options from their values. An application's own collection classes, for example, would then be missing from the types ([ADR 274](../../../architecture%20docs/adrs/ADR%20274%20-%20A%20client%20takes%20a%20typed%20contract%20value,%20so%20every%20other%20option%20is%20inferred.md)).
 
 [^POS-27466]: **POS-27466.** The call that creates a client must name no type, so that TypeScript infers the types of the other options from their values. *Applies to:* Every client on every database.
 [^POS-68760]: **POS-68760.** A client must take its contract as a value that already has its type. *Applies to:* Every client: `contractFromJson<Contract>(json)` returns such a value for an emitted contract, and `defineContract` for a contract in TypeScript.
 
-These classes are an option of the client, and no part of the contract.[^POS-19431] The contract is data that is hashed and compared, and the classes are code of the application.
+An application's own collection classes are an option of the client, and no part of the contract.[^POS-19431] The contract is data that is hashed and compared, and the classes are code of the application.
 
 [^POS-19431]: **POS-19431.** An application's own collection classes must be an option of the client, and no part of the contract. *Applies to:* The ORM client on SQL databases, because the contract is data and the classes are code.
 
@@ -28,14 +30,14 @@ A contract is validated once, however many clients are made from it.[^POS-36205]
 [^POS-36205]: **POS-36205.** A contract must be validated only once, however many clients are made from it. *Applies to:* Every contract value. A second installed version of Prisma ORM validates it again.
 [^POS-11007]: **POS-11007.** Nobody may change a contract value after it was validated, nor the JSON from which it was made. *Applies to:* Every contract value that is given to a client, and the JSON that was passed to `contractFromJson`, because a client that is created later doesn't validate them again.
 
-## A client can't change its database once it is connected
+## Once a client is connected, it can't switch to another database
 
-On PostgreSQL, the address of the database is a URL, or a pool or a client of the library `pg` that the application has already. Other databases have forms of their own, such as the path of a file for SQLite. The address is an option of the client, or it is passed to `connect`, as in `db.connect({ url })`.[^POS-43173] The client takes on its address with the first query, `db.runtime()` or `connect`. From then on, it stays the same for the life of the client.[^POS-29388]
+A client, except the serverless one, takes on its address with the first query, `db.runtime()` or `connect`, and keeps it for its whole life.[^POS-29388] The address is an option of the client, or it is passed to `connect`, as in `db.connect({ url })`.[^POS-43173] On PostgreSQL, it is a URL, or a pool or a client of the library `pg` that the application has already. Other databases have forms of their own, such as the path of a file for SQLite.
 
 [^POS-43173]: **POS-43173.** An application must be able to give a client the address of its database either as an option of the client or to `connect`. *Applies to:* Every client on every database, with two exceptions: the serverless client takes the address only with `connect`, and the client for Supabase only as an option, because it has no `connect`.
 [^POS-29388]: **POS-29388.** A client can't change its database once it has taken on an address, with the first query, the first `connect` or the first `db.runtime()`. *Applies to:* Every client on every database, except the serverless client: it takes on no address itself, and each `connect` opens a connection to the address that it is given. The client for Supabase has neither `connect` nor `runtime()`, and takes on its address with the first query. If the first `connect` has failed, a client for MySQL, MariaDB, SQLite or MongoDB can try again.
 
-`connect()` without an address can be called at any time and any number of times until the client is closed.[^POS-58830] It waits if another call is just connecting the client, and returns the client's runtime.[^POS-81627] This matters because the modules of an application share one client. Each can call `connect()` without having to know whether another one has sent a query before. It is no test that the database can be reached: a client for PostgreSQL or MySQL opens its first connection with the first query.[^POS-58952]
+Once a client has been given an address, in whichever way, `connect()` without one can be called at any time and any number of times until the client is closed.[^POS-58830] It waits if another call is just connecting the client, and returns the client's runtime.[^POS-81627] This matters because the modules of an application share one client. Each can call `connect()` without having to know whether another one has sent a query before. It is no test that the database can be reached: a client for PostgreSQL or MySQL opens its first connection with the first query.[^POS-58952]
 
 [^POS-58830]: **POS-58830.** `connect()` without an address must be callable at any time and any number of times, until the client is closed. *Applies to:* Every client that has `connect` and was given an address, so not the client for Supabase. If a client for PostgreSQL has failed to take on its address, every later call fails with the same error. The serverless client opens a new connection with each `connect`, which always needs an address.
 [^POS-81627]: **POS-81627.** `connect` must return the client's runtime, after waiting for another call that is just connecting the client. *Applies to:* Every client that has `connect`, so not the client for Supabase. The `connect` of the serverless client returns a new connection instead.
@@ -52,11 +54,11 @@ Prisma 8 never gets a built-in router that sends reads to *replicas*, copies of 
 
 ## A serverless client opens a new database connection for each web request
 
-Platforms such as Cloudflare Workers, AWS Lambda and Vercel functions run code for each request, and may discard a running instance between two requests. A connection to the database that is kept beyond a request fails there in four ways: it goes stale unnoticed, requests that run at the same time share it, nobody closes it, and Cloudflare forbids its use in another request.
+`postgresServerless({ contract })` creates a client that holds no connection, because a connection that is kept beyond a request fails on serverless platforms.[^POS-56561] Such platforms, for example Cloudflare Workers, AWS Lambda and Vercel functions, run code for each request, and may discard a running instance between two requests. A connection that is kept there fails in four ways: it goes stale unnoticed, requests that run at the same time share it, nobody closes it, and Cloudflare forbids its use in another request.
 
-So `postgresServerless({ contract })` creates a client that holds no connection.[^POS-56561] Each request opens one, and closes it when it ends:[^POS-58723]
+Each request opens a connection, and closes it when it ends:[^POS-58723]
 
-[^POS-56561]: **POS-56561.** The serverless client must hold no database connection itself, and each request that sends a query must open its own. *Applies to:* PostgreSQL, with `postgresServerless`, for platforms that run code for each request, such as Cloudflare Workers. *Why:* [Runtime and middleware](../runtime-and-middleware.md#an-application-creates-its-client-once-and-the-client-connects-when-it-is-first-used), [Supported platforms](../supported-platforms.md#the-serverless-client-for-postgresql-opens-a-connection-for-each-request)
+[^POS-56561]: **POS-56561.** The serverless client must hold no database connection itself, and each request that sends a query must open its own. *Applies to:* PostgreSQL, with `postgresServerless`, for platforms that run code for each request, such as Cloudflare Workers. *Why:* [Runtime and middleware](../runtime-and-middleware.md#an-application-creates-its-client-once-and-the-client-connects-when-it-is-first-used)
 [^POS-58723]: **POS-58723.** Each request must close the connection that it has opened with the serverless client when it ends. *Applies to:* PostgreSQL. `await using` does this when the block ends.
 
 ```ts
@@ -73,19 +75,19 @@ export default {
 
 `db` has here everything that a client has, except `connect`.[^POS-90064] So code that was written for one also works with the other. `await using` shows, at the place where the connection is opened, how long it lives.
 
-[^POS-90064]: **POS-90064.** A connection of the serverless client must have everything that the client made by `postgres()` has, except `connect`. *Applies to:* PostgreSQL. Code that was written for `db` of the one then also works with the other, if it sends every query in a transaction through `tx`, ends a loop over rows before the next query if `cursor` is set, and awaits every query before the connection is closed. A function for both types its parameter as `PostgresServerlessConnection<Contract>`, because `PostgresClient<Contract>` refuses a connection. *Why:* [Runtime and middleware](../runtime-and-middleware.md#an-application-creates-its-client-once-and-the-client-connects-when-it-is-first-used), [Supported platforms](../supported-platforms.md#the-serverless-client-for-postgresql-opens-a-connection-for-each-request)
+[^POS-90064]: **POS-90064.** A connection of the serverless client must have everything that the client made by `postgres()` has, except `connect`. *Applies to:* PostgreSQL. Code that was written for `db` of the one then also works with the other, if it sends every query in a transaction through `tx`, ends a loop over rows before the next query if `cursor` is set, and awaits every query before the connection is closed. A function for both types its parameter as `PostgresServerlessConnection<Contract>`, because `PostgresClient<Contract>` refuses a connection. *Why:* [Runtime and middleware](../runtime-and-middleware.md#an-application-creates-its-client-once-and-the-client-connects-when-it-is-first-used)
 
 This `connect` opens the connection to the database before it returns.[^POS-95993] If the database can't be reached, the request learns it here, and not in the middle of its first query. The price is that a request which needs no query should be answered before.[^POS-63999]
 
 [^POS-95993]: **POS-95993.** `connect` of the serverless client must open the connection to the database before it returns, and fail if the database can't be reached. *Applies to:* PostgreSQL. A client made by `postgres()` opens its first connection with the first query.
 [^POS-63999]: **POS-63999.** A request that needs no query should be answered before `connect` of the serverless client is called. *Applies to:* PostgreSQL, because `connect` opens a database connection even if no query follows.
 
-There is one such function for all these platforms, and none for each.[^POS-65566] They all give the application a URL, so a function for each would save almost nothing. And there is no variant without the ORM client, because code that was written for `db` would then work with the one and fail with the other ([ADR 263](../../../architecture%20docs/adrs/ADR%20263%20-%20A%20serverless%20Postgres%20connection%20has%20the%20same%20query%20interface%20as%20a%20postgres%20client.md)).[^POS-81714]
+`postgresServerless` is one function for all these platforms, and there is none for each.[^POS-65566] They all give the application a URL, so a function for each would save almost nothing. And there is no variant without the ORM client, because code that was written for `db` would then work with the one and fail with the other ([ADR 263](../../../architecture%20docs/adrs/ADR%20263%20-%20A%20serverless%20Postgres%20connection%20has%20the%20same%20query%20interface%20as%20a%20postgres%20client.md)).[^POS-81714]
 
-[^POS-65566]: **POS-65566.** There must be one function that creates a serverless client for all platforms, and none for each platform. *Applies to:* PostgreSQL. All these platforms give the application a URL. *Why:* [Supported platforms](../supported-platforms.md#the-serverless-client-for-postgresql-opens-a-connection-for-each-request)
+[^POS-65566]: **POS-65566.** There must be one function that creates a serverless client for all platforms, and none for each platform. *Applies to:* PostgreSQL. All these platforms give the application a URL.
 [^POS-81714]: **POS-81714.** The serverless client must have no variant without the ORM client. *Applies to:* PostgreSQL.
 
-**With a single connection, order matters.** Prisma ORM doesn't notice a mistake here, and the request may wait forever:[^POS-64144]
+**With a single connection, the order of queries matters.** Prisma ORM doesn't notice a mistake here, and the request may wait forever:[^POS-64144]
 
 [^POS-64144]: **POS-64144.** Prisma ORM doesn't detect it if code on a connection of the serverless client sends a query through `db` inside a transaction, or during a loop over rows that are fetched in batches, so the application has to avoid both. *Applies to:* PostgreSQL. The connection has only one database connection, so the query can end up in the transaction, or the request waits forever.
 
@@ -99,13 +101,33 @@ A client with a pool takes a second connection for a query in such a loop, if it
 
 ## On PostgreSQL, a read fetches its whole result at once unless the application asks for batches
 
-With the option `cursor`, the driver uses a cursor of the database, and fetches the rows of a read in batches.[^POS-96924] It is off by default, for both kinds of clients, because reading with a cursor never comes to an end behind Hyperdrive, the usual way from a Cloudflare Worker to a PostgreSQL database other than Prisma Postgres.[^POS-96924] A default that hangs there without an error would be worse than one that needs more memory ([ADR 263](../../../architecture%20docs/adrs/ADR%20263%20-%20A%20serverless%20Postgres%20connection%20has%20the%20same%20query%20interface%20as%20a%20postgres%20client.md)).
+With the option `cursor`, the driver uses a cursor of the database, and fetches the rows of a read in batches.[^POS-96924] A loop over the rows is written in the same way with and without it: there is no second method for large results.[^POS-12073] The option is off by default, for both kinds of clients, because reading with a cursor never comes to an end behind Hyperdrive, the usual way from a Cloudflare Worker to a PostgreSQL database other than Prisma Postgres.[^POS-96924] A default that hangs there without an error would be worse than one that needs more memory ([ADR 263](../../../architecture%20docs/adrs/ADR%20263%20-%20A%20serverless%20Postgres%20connection%20has%20the%20same%20query%20interface%20as%20a%20postgres%20client.md)).
 
+[^POS-12073]: **POS-12073.** There must be no second method for reading large results, and no choice of a mode at the call. *Applies to:* Every query that can return many rows, on every database.
 [^POS-96924]: **POS-96924.** On PostgreSQL, a read must fetch its whole result at once, unless the application sets the option `cursor`, with which the driver fetches the rows in batches. *Applies to:* Clients made by `postgres()` and `postgresServerless()`, and the client for Supabase. A batch has 100 rows if the application names no size. *Why:* [Runtime and middleware](../runtime-and-middleware.md#the-application-reads-the-rows-of-a-result-one-by-one-or-all-at-once)
+
+## An application can abort a plan or a prepared statement with an `AbortSignal`
+
+An application can abort a query that it runs from a plan, for example when the user has closed the browser, by passing an `AbortSignal`: `db.query(plan, { signal })`.[^POS-23267] The query then fails at the next moment at which the runtime looks at the signal. While the runtime waits for the database, it doesn't look, so an `execute` that was already sent still gives its result.[^POS-49006]
+
+[^POS-23267]: **POS-23267.** An application must be able to abort a query by an `AbortSignal` that it passes with the plan. *Applies to:* Every plan that is run with `query` or `execute`, and every run of a prepared statement, on every database: `db.query(plan, { signal })`, or the same functions of the client's runtime. On MongoDB, where `db.query` is the query builder, only those of the runtime.
+[^POS-49006]: **POS-49006.** If a query is aborted by its `AbortSignal`, it must fail for the application at the next moment at which the runtime looks at the signal. *Applies to:* Every query to which a signal was given. On SQL databases, these moments are before any work, while the hook `beforeEncode` is working, while codecs convert values, and between two rows. On MongoDB, they are before any work, while `beforeEncode` is working, and while codecs convert the parameters. While the runtime waits for the database, it doesn't look, so an `execute` that was already sent still gives its result.
+
+A statement that was sent goes on in the database.[^POS-64488] The exception is a read whose rows the driver fetches while the application reads them, as with `cursor`.
+
+[^POS-64488]: **POS-64488.** Aborting a query by its `AbortSignal` doesn't cancel a statement that was already sent to the database. *Applies to:* Every query to which a signal was given, on every database. So a write that was aborted may still be stored, even if the application gets an error. The exception is a read whose rows the driver fetches while the application reads them, as with `cursor` on PostgreSQL or `stream` on MySQL and MariaDB: if it is aborted between two rows, the driver ends it, as when the application leaves the loop early. An `INSERT`, `UPDATE` or `DELETE` that returns rows still runs to its end.
+
+## A driver checks a connection of its pool that was idle, and takes another one if it is dead
+
+Before a driver for a SQL database sends a statement on a connection of its pool that was idle for a while, it checks that the connection is alive.[^POS-13288] If it is dead, the driver takes another one.[^POS-45783] MongoDB's driver has another way: it may send a read or a write again, by a protocol of MongoDB with which the server makes this safe.[^POS-93181] What happens if a connection breaks after a statement was sent is on [Runtime and middleware](../runtime-and-middleware.md#if-the-connection-to-a-sql-database-breaks-you-decide-whether-to-try-again).
+
+[^POS-13288]: **POS-13288.** A SQL driver must check that a connection of a pool is alive before it sends a statement on it, if the connection was idle for a while. *Applies to:* Drivers with a pool. Each driver decides after how long, for example after a second on PostgreSQL. No option turns the check off.
+[^POS-45783]: **POS-45783.** If the check finds that a connection of a pool is dead, the driver must take another one. *Applies to:* Drivers for SQL databases with a pool. Nothing of the application has been sent by then.
+[^POS-93181]: **POS-93181.** MongoDB's driver may send a read or a write again, by MongoDB's own protocol. *Applies to:* Retryable reads and retryable writes on MongoDB, because the server makes them safe. The ORM client doesn't send an `upsert` again after a duplicate key.
 
 ## The client logs to the console if the application passes no logger
 
-Some problems don't stop a query, and only the log tells of them:
+A client without the option `log` writes errors, warnings and information to the console.[^POS-55053] Otherwise, nobody would learn of problems that don't stop a query:
 
 - The contract signature is missing, differs or can't be read. The codes of these warnings begin with `CONTRACT.SIGNATURE_`.
 - The connection lacks a [capability](../databases/capabilities.md) that the contract requires.[^POS-61587]
@@ -116,9 +138,9 @@ Some problems don't stop a query, and only the log tells of them:
 [^POS-97150]: **POS-97150.** If a middleware throws in `activityFinalized`, its error must only be logged. *Applies to:* Every activity on every database, because a caller who got an error now might repeat a write that is already stored. *Why:* [Writing a middleware](writing-middleware.md), [Writing a middleware: An error in `activityFinalized` is only logged, and in the other hooks it usually reaches the caller](writing-middleware.md#an-error-in-activityfinalized-is-only-logged-and-in-the-other-hooks-it-usually-reaches-the-caller)
 [^POS-37272]: **POS-37272.** If `db.close()` is waiting only for transactions or activities that somebody has started and not ended, the client must log a warning. *Applies to:* Every client on a SQL database, once for each close.
 
-So a client without the option `log` writes errors, warnings and information to the console.[^POS-55053] If it wrote nothing, nobody would learn, for example, that the application is connected to the wrong database. Messages at debug level are left out, because at least one comes with every statement.[^POS-11107] Each message is an object with fields, such as a code, and not only a line of text.[^POS-33995]
+Messages at debug level are left out, because at least one comes with every statement.[^POS-11107] Each message is an object with fields, such as a code, and not only a line of text.[^POS-33995]
 
-[^POS-55053]: **POS-55053.** If the application passes no logger, the client must write errors, warnings and information to the console. *Applies to:* Every client on every database. Debug events are dropped, because they come with every statement. An application that wants silence passes a logger whose methods do nothing. *Why:* [Errors](../errors.md#prisma-orm-warns-about-a-problem-that-neednt-stop-the-work)
+[^POS-55053]: **POS-55053.** If the application passes no logger, the client must write errors, warnings and information to the console. *Applies to:* Every client on every database. Debug events are dropped, because they come with every statement. An application that wants silence passes a logger whose methods do nothing.
 [^POS-11107]: **POS-11107.** Without a logger of the application, the client must leave out messages at debug level. *Applies to:* Every client on every database. A logger that the application passes gets them, too, if it has a method for them.
 [^POS-33995]: **POS-33995.** Each message that the client logs must be an object with fields, and not only a line of text. *Applies to:* Every message, on the console and to the application's own logger.
 
@@ -130,7 +152,7 @@ An application that wants something else passes its own logger.[^POS-86986] If a
 
 ## `db.close()` refuses new work and waits for work that has started
 
-This section is about clients for SQL databases. What counts as new depends on who uses the client:
+On SQL databases, `db.close()` waits for the queries, transactions and calls of the ORM client that have started, and refuses those that begin later. When it begins to refuse them depends on who uses the client:
 
 - **A client made by `postgres()` refuses new work at once.**[^POS-76795] Many callers share it, and if they went on querying, it would never close. It waits for the queries, transactions and calls of the ORM client that have started.[^POS-58351] Those may still send the statements that they need.[^POS-36758]
 - **A connection of a serverless client first waits until it is idle.**[^POS-89130] All its work belongs to one request. A chain of queries, such as a write of the ORM client that then reads what it has written, runs to its end. The connection refuses what begins after a moment without work.
@@ -140,11 +162,11 @@ This section is about clients for SQL databases. What counts as new depends on w
 [^POS-36758]: **POS-36758.** Work that has started before `db.close()` may still send the statements that it needs. *Applies to:* Transactions, calls of the ORM client and other activities that a package has started, on SQL databases.
 [^POS-89130]: **POS-89130.** A connection of the serverless client must, when it is closed, still accept new queries until nothing has been running for a moment, and refuse what begins after that. *Applies to:* PostgreSQL, because all work on such a connection belongs to one request, and a chain of queries can then finish. Nobody should rely on how long the moment is. *Why:* [Runtime and middleware](../runtime-and-middleware.md#closing-the-client-lets-running-work-finish-and-refuses-new-work)
 
-The second way has a price. If somebody forgets an `await` before the end of the request, `first()` still works, because it starts when it is called. `all()` fails, because it starts only when it is read.[^POS-91005] So a mistake can stay hidden until somebody changes the code.
+On a connection of a serverless client, a forgotten `await` can therefore stay hidden. If somebody forgets an `await` before the end of the request, `first()` still works, because it starts when it is called. `all()` fails, because it starts only when it is read.[^POS-91005] So every query has to be awaited before the end of the request.
 
 [^POS-91005]: **POS-91005.** Every query on a connection of the serverless client has to be awaited before the block that closes the connection ends. *Applies to:* PostgreSQL. A result that is read only later, such as that of `all()`, is refused then. Calls that start at once, such as `first()`, still finish, so the mistake can stay hidden.
 
-**A transaction that is open is never cut off.** This is also true of a connection that somebody holds: work on it isn't refused.[^POS-18690]
+**`db.close()` never cuts off an open transaction.** This is also true of a *dedicated connection*, which your code or an extension keeps for certain queries, as the one for Supabase does for those of one user: work on it isn't refused.[^POS-18690]
 
 [^POS-18690]: **POS-18690.** Closing a client must never cut off an open transaction, nor refuse work on a connection that somebody holds. *Applies to:* Every client on a SQL database.
 
@@ -160,12 +182,10 @@ A closed client can't be opened again.[^POS-86417] The application creates a new
 
 [^POS-86417]: **POS-86417.** A closed client can't be opened again. *Applies to:* Every client on every database. The application creates a new one. The serverless client itself can open any number of connections.
 
-## A query on a closed client fails through its promise, and a wrong call throws at once
-
-A client can be closed or not connected, or its transaction has ended. A method that returns a promise or a result then reports this through it: the promise rejects, and so does the result when it is read.[^POS-84094] So whoever handles errors with `.catch` sees this one, too. A method that returns a plain value throws, such as `db.runtime()` on a SQL database.
+**On every database, a query on a closed client fails through its promise.** The same applies if the client isn't connected, or if a transaction has ended. A method that returns a promise or a result reports this through it: the promise rejects, and so does the result when it is read.[^POS-84094] So whoever handles errors with `.catch` sees this one, too. A method that returns a plain value throws, such as `db.runtime()` on a SQL database.
 
 [^POS-84094]: **POS-84094.** If a client is closed or not connected, or its transaction has ended, a method that returns a promise or a result must report this through it, and not throw at the call. *Applies to:* Every client on every database. A method that returns a plain value throws, such as `db.runtime()` on a SQL database. On MongoDB, `db.runtime()` returns a promise, which rejects.
 
-A mistake in the call itself, such as a query that needs a capability which isn't in the contract, normally throws at the call.[^POS-79272]
+**On SQL databases, a wrong call normally throws at once,** such as a query that needs a capability which isn't in the contract.[^POS-79272] `connect`, `db.transaction` and `db.prepare` are exceptions: the promise that they return rejects, for example because of a wrong option. And that a plan is for another contract shows only when it runs.
 
 [^POS-79272]: **POS-79272.** A mistake in the call itself must throw at the call, and not only when the result is read. *Applies to:* Every client on a SQL database, for example a query of the ORM client that needs a capability which isn't in the contract, or a prepared statement that is given something other than a runtime, a connection or a transaction. There are exceptions. `connect`, `db.transaction` and `db.prepare` reject their promise, for example for a wrong address, for wrong options, for a capability that isn't in the contract, or for a declared parameter that isn't used. A plan that was built for another contract, and a missing or `undefined` value for a prepared statement, are reported when the statement runs.

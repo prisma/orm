@@ -10,7 +10,7 @@ x-belongs-to: /design/subjects/types-and-values.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Types and values](../types-and-values.md). <!-- recall -->
 
-If a query leaves out a field, the client can generate its value before it sends the query. The model names a function for this, such as `uuid(7)`. In the contract, it becomes a *generator*, the part of the client that makes the value. The value then goes to the database like any that the application has given: the codec of the field converts it, and it is a parameter of the statement ([ADR 158](../../../architecture%20docs/adrs/ADR%20158%20-%20Execution%20mutation%20defaults.md)).[^POS-71749]
+A generated value is one that the client makes for a field that a query has left out, before it sends the query. The model names a function for this, such as `uuid(7)`. In the contract, it becomes a *generator*, the part of the client that makes the value. The value then goes to the database like any that the application has given: the codec of the field converts it, and it is a parameter of the statement ([ADR 158](../../../architecture%20docs/adrs/ADR%20158%20-%20Execution%20mutation%20defaults.md)).[^POS-71749]
 
 [^POS-71749]: **POS-71749.** A value that the client generates must go to the database like any that the application has given: converted by the codec of the field, and as a parameter of the statement. *Applies to:* Every generated value.
 
@@ -25,7 +25,7 @@ model Article {
 }
 ```
 
-On SQL databases, the functions are `now`, `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid`, and on MongoDB `now`.[^POS-13722] A package can add others.[^POS-44014] `@default` never names one of them for the client.[^POS-30401] `@default(now())` is the function of the database, and `@default(uuid())` is refused with a message that names `@onCreate(uuid())`. In Prisma 7, both looked alike, although one was run by the database and the other by the client ([ADR 275](../../../architecture%20docs/adrs/ADR%20275%20-%20Client%20generators%20are%20field%20attributes%2C%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md)).
+`@onCreate` generates a value for a new record, and `@onUpdate` for an update. On SQL databases, the functions are `now`, `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid`, and on MongoDB `now`.[^POS-13722] A package can add others.[^POS-44014] `@default` never names one of them for the client.[^POS-30401] `@default(now())` is the function of the database, and `@default(uuid())` is refused with a message that names `@onCreate(uuid())`. In Prisma 7, both looked alike, although one was run by the database and the other by the client ([ADR 275](../../../architecture%20docs/adrs/ADR%20275%20-%20Client%20generators%20are%20field%20attributes%2C%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md)).
 
 [^POS-13722]: **POS-13722.** On SQL databases, the client must be able to generate values with `now`, `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid`, and on MongoDB with `now`. *Applies to:* `@onCreate` and `@onUpdate`. A package can add other functions.
 [^POS-44014]: **POS-44014.** An extension may bring functions that generate a value in the client. *Applies to:* Every extension, for example for the id of a new record. *Why:* [Extensions](../extensions.md#an-extensions-codecs-convert-values-and-its-middleware-sees-every-query)
@@ -35,9 +35,9 @@ A field can have `@default` and `@onCreate` together. Prisma ORM doesn't warn ab
 
 [^POS-97673]: **POS-97673.** A field may have `@default` and `@onCreate` together, and Prisma ORM must not warn about it. *Applies to:* SQL databases. The client's value serves writes of the ORM client and the query builder, and the default all others, also raw SQL. *Why:* [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
 
-## The codec of a field decides which kind of value `now()` generates
+## `now()` generates a JavaScript `Date`, a `Temporal` value or text, depending on how the field is read
 
-The team doesn't choose this. A field has a *codec*, the part that converts its values, and Prisma ORM selects the generator by the function in the model and this codec.[^POS-33319] So `now()` stands for several generators, one for each kind of value. If the column stores only some digits of a second, the time is rounded down to them, so that the client has the same value as the database.[^POS-22157]
+Prisma ORM selects the generator by the function in the model and the *codec* of the field, the part that converts its values.[^POS-33319] The team doesn't choose it. So `now()` stands for several generators, one for each kind of value. If the column stores only some digits of a second, the time is rounded down to them, so that the client has the same value as the database.[^POS-22157]
 
 [^POS-33319]: **POS-33319.** Prisma ORM must select the generator by the function in the model and the codec of the field, and the team doesn't choose it. *Applies to:* Every generated value, so `now()` stands for several generators.
 [^POS-22157]: **POS-22157.** A generated time must be rounded down to the digits that the column stores. *Applies to:* `now()` for a column with a precision, so that the client has the same value as the database.
@@ -51,7 +51,7 @@ Which columns a function can fill is declared, and Prisma ORM never infers it by
 
 ## Each kind of generated id has a type alias, such as `Ulid`
 
-An id in text form has a fixed length, and nobody should have to know it. So `Ulid` stands for `Char(26)`, and there are `UuidString`, `Nanoid`, `Cuid2` and `Ksuid`:[^POS-91075]
+`Ulid` stands for `Char(26)`, the column type for an id that `ulid()` generates. An id in text form has a fixed length, and nobody should have to know it. There are also `UuidString`, `Nanoid`, `Cuid2` and `Ksuid`:[^POS-91075]
 
 [^POS-91075]: **POS-91075.** Each kind of generated id in text form must have a type alias that stands for a column of the right length, such as `Ulid` for `Char(26)`. *Applies to:* SQL databases: `Ulid`, `UuidString`, `Nanoid`, `Cuid2` and `Ksuid`. On SQLite, MySQL and MariaDB, the names begin with `sql.`.
 
@@ -68,17 +68,19 @@ model Book {
 }
 ```
 
-Such a name is an *alias*, a short name for a type with its arguments. It never generates a value.[^POS-82125] `authorId` shows why: it needs the same column as the id of the author, but copies the value and must not get a new one. A foreign key into the tables of an extension also needs a type that fits the column to which it refers. Whoever writes the model has to choose it, because Prisma ORM doesn't adapt the type.[^POS-72454] On SQLite, MySQL and MariaDB, the names begin with `sql.`, as in `sql.Ulid`.[^POS-91075]
+Such a name is an *alias*, a short name for a type with its arguments. The alias of an id never generates a value.[^POS-82125] `authorId` shows why: it needs the same column as the id of the author, but copies the value and must not get a new one. A foreign key into the tables of an extension also needs a type that fits the column to which it refers. Whoever writes the model has to choose it, because Prisma ORM doesn't adapt the type.[^POS-72454] On SQLite, MySQL and MariaDB, the names begin with `sql.`, as in `sql.Ulid`.[^POS-91075]
 
 [^POS-82125]: **POS-82125.** The type alias of a generated id must never generate a value. *Applies to:* `Ulid`, `UuidString`, `Nanoid`, `Cuid2` and `Ksuid`, because a field that refers to such an id needs the same column but must not get a new value. Other aliases, such as `temporal.CreatedAt`, can generate one.
 [^POS-72454]: **POS-72454.** A field that refers to a column of an extension needs a type that fits this column: Prisma ORM doesn't adapt the field's type. *Applies to:* Foreign keys to tables of an extension. Whoever writes the model is responsible for it. *Why:* [Extensions](../extensions.md#an-extensions-tables-have-their-own-contract-and-the-applications-models-can-refer-to-them)
 
-If an id is longer than its column, `contract emit` refuses the field, as with `uuid()` on a `Ulid`.[^POS-16951] SQLite is the exception, because it stores longer values as well. A longer column is accepted, but it is wrong in another way: PostgreSQL fills up a `char` column with spaces, so the stored id isn't the one that the client has generated. On PostgreSQL, the type `Uuid` is better for a UUID than text: it takes less space, and the database refuses what isn't a UUID.[^POS-88338] With `uuid(7)`, new ids are also added at the end of the index ([ADR 310](../../../architecture%20docs/adrs/ADR%20310%20-%20Each%20generated%20identifier%20has%20a%20type%20alias%20for%20its%20column.md)).
+`contract emit` refuses a field whose generated id is longer than its column, as with `uuid()` on a `Ulid`.[^POS-16951] SQLite is the exception, because it stores longer values as well. A longer column is accepted, but it is wrong in another way: PostgreSQL fills up a `char` column with spaces, so the stored id isn't the one that the client has generated ([ADR 310](../../../architecture%20docs/adrs/ADR%20310%20-%20Each%20generated%20identifier%20has%20a%20type%20alias%20for%20its%20column.md)).
+
+**On PostgreSQL, the type `Uuid` is better for a UUID than text:** it takes less space, and the database refuses what isn't a UUID.[^POS-88338] With `uuid(7)`, new ids are also added at the end of the index ([ADR 310](../../../architecture%20docs/adrs/ADR%20310%20-%20Each%20generated%20identifier%20has%20a%20type%20alias%20for%20its%20column.md)).
 
 [^POS-16951]: **POS-16951.** `contract emit` must refuse a field whose generated id is longer than its column. *Applies to:* SQL databases except SQLite, which stores longer values as well. A longer column is accepted.
 [^POS-88338]: **POS-88338.** On PostgreSQL, a UUID should be stored in a column of the type `Uuid`, and not as text. *Applies to:* PostgreSQL. With `uuid(7)`, new ids are also added at the end of the index.
 
-`temporal.CreatedAt` and `temporal.UpdatedAt` are aliases as well.[^POS-83313] They stand for a `DateTime` with `now()` on creation, or on creation and on each update. The team can define aliases of its own in a `types` block, and add `@default`, `@onCreate` or `@onUpdate` to them, but never `@id` or `@unique`, which say something about the model and not about a type.[^POS-29265] The contract doesn't contain the alias: each column has the type and the attributes itself ([ADR 275](../../../architecture%20docs/adrs/ADR%20275%20-%20Client%20generators%20are%20field%20attributes%2C%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md)).[^POS-18404]
+Other aliases do generate a value, such as `temporal.CreatedAt` and `temporal.UpdatedAt`.[^POS-83313] They stand for a `DateTime` with `now()` on creation, or on creation and on each update. The team can define aliases of its own in a `types` block, and add `@default`, `@onCreate` or `@onUpdate` to them, but never `@id` or `@unique`, which say something about the model and not about a type.[^POS-29265] The contract doesn't contain the alias: each column has the type and the attributes itself ([ADR 275](../../../architecture%20docs/adrs/ADR%20275%20-%20Client%20generators%20are%20field%20attributes%2C%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md)).[^POS-18404]
 
 [^POS-83313]: **POS-83313.** `temporal.CreatedAt` must stand for a `DateTime` with `now()` on creation, and `temporal.UpdatedAt` for one with `now()` on creation and on each update. *Applies to:* Every database that has these aliases.
 [^POS-29265]: **POS-29265.** A team may define type aliases of its own and add `@default`, `@onCreate` or `@onUpdate` to them, but never `@id` or `@unique`. *Applies to:* The `types` block of a Prisma schema, because an id and a unique key say something about the model and not about a type.
@@ -86,7 +88,7 @@ If an id is longer than its column, `contract emit` refuses the field, as with `
 
 ## Each record gets its own id, but all records of one call get the same time
 
-If one call creates ten articles, each gets an id of its own.[^POS-52475] `now()` runs once, and all ten get the same time, in this model also in `createdAt` and `updatedAt`.[^POS-52475] A third kind is possible, one value for all fields of a record, such as a number that connects them. Whoever writes a generator says which kind it is ([ADR 256](../../../architecture%20docs/adrs/ADR%20256%20-%20Mutation-default%20generators%20are%20a%20framework%20runtime%20concern.md)).[^POS-52475]
+Ids are generated for each record, and a time only once for a call. If one call creates ten articles, each gets an id of its own.[^POS-52475] `now()` runs once, and all ten get the same time, in this model also in `createdAt` and `updatedAt`. A third kind is possible, one value for all fields of a record, such as a number that connects them. Whoever writes a generator says which kind it is ([ADR 256](../../../architecture%20docs/adrs/ADR%20256%20-%20Mutation-default%20generators%20are%20a%20framework%20runtime%20concern.md)).[^POS-52475]
 
 [^POS-52475]: **POS-52475.** A generator must say how often it runs: once for each field, once for all fields of a record, or once for a whole call. *Applies to:* Every generator. One for ids gives each record its own, and `now()` gives all records of one call the same time.
 
@@ -113,12 +115,12 @@ The contract stores the name of the generator in the section `execution`, togeth
 }
 ```
 
-It contains no code, so any tool can read it.[^POS-84006] The generator itself comes from the support for the database or from an extension. If one is missing, creating the client fails, and the error lists all that are missing, with their fields.[^POS-28896] Otherwise the application would start, and fail only when somebody writes a record.
+The contract contains no code, so any tool can read it.[^POS-84006] The generator itself comes from the support for the database or from an extension. If one is missing, creating the client fails, and the error lists all that are missing, with their fields.[^POS-28896] Otherwise the application would start, and fail only when somebody writes a record.
 
 [^POS-84006]: **POS-84006.** A contract must contain only data and no executable logic. *Applies to:* Every contract. *Why:* [Data contract](../data-contract.md#tools-read-contractjson-and-never-run-the-contract-source), [From a source to the files](../data-contract/emitting.md#a-typescript-source-has-to-be-deterministic-and-build-plain-data), [Migrations](../migrations.md#a-contract-describes-the-schema-that-the-application-needs), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
 [^POS-28896]: **POS-28896.** If a generator that the contract names is missing, creating the client must fail, with an error that lists all that are missing and their fields. *Applies to:* Every client.
 
-A generator says nothing that the database has to satisfy, so the section has a hash of its own. Migrations and signatures go by other hashes, so neither is needed when the team changes a generator.[^POS-69525] Existing records keep the ids that they have ([ADR 158](../../../architecture%20docs/adrs/ADR%20158%20-%20Execution%20mutation%20defaults.md), [ADR 256](../../../architecture%20docs/adrs/ADR%20256%20-%20Mutation-default%20generators%20are%20a%20framework%20runtime%20concern.md)).
+A changed generator needs no migration and no new signature.[^POS-69525] It says nothing that the database has to satisfy, so the section has a hash of its own, and migrations and signatures go by other hashes. Existing records keep the ids that they have ([ADR 158](../../../architecture%20docs/adrs/ADR%20158%20-%20Execution%20mutation%20defaults.md), [ADR 256](../../../architecture%20docs/adrs/ADR%20256%20-%20Mutation-default%20generators%20are%20a%20framework%20runtime%20concern.md)).
 
 [^POS-69525]: **POS-69525.** A changed generator must need neither a migration nor a new signature. *Applies to:* Every generated value, because it stands in the section `execution`, which has a hash of its own. Existing records keep their values. *Why:* [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
 

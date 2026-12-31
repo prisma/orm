@@ -1,8 +1,7 @@
 ---
 type: Subject Page
 title: "Running a migration"
-description: "What `db migrate` guarantees while it runs: which path it takes, what it checks before, during and after, what a run leaves behind if it stops, how two runs at the same time are dealt with, and which part of Prisma ORM is responsible for what. For example: a postcheck may pass beforehand only if the whole effect of its operation is already there. What a database permits belongs to \"Changing a database\"."
-x-presents: [POS-61871]
+description: "What `db migrate` does in a database: which migrations it runs, when it refuses, how it checks each operation, when it updates the signature, and what is left if a run fails. What happens when two runs meet, and which postcheck an operation needs. For example: a failed run is repeated with the same command, and skips what is done already. What a team can find out beforehand belongs to \"Checking a migration before the deploy\", and what a database allows to \"The change policy and the data protection policy\"."
 x-belongs-to: /design/subjects/migrations.md
 ---
 
@@ -10,164 +9,127 @@ x-belongs-to: /design/subjects/migrations.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
-`db migrate` runs the migrations that a database still needs. It checks each of their operations in the database, and after each migration it writes into the [contract signature](../../glossary.md#contract-signature) which [contract](../../glossary.md#contract) the database now satisfies. **A migration that doesn't do what it promises can't change the signature:** it is written only after the checks have passed, and at the end of the run, the whole schema is compared with the contract as well.[^POS-43362] So if a run stops, because a query fails or the connection breaks, the signature still says where the next run has to begin. So the safety of a migration comes from three things: the checks before and after its operations, operations that can be run again, and the signature in the database.[^POS-48552]
+`db migrate` brings a database to the contract that your application needs, by running the migrations that lead there. Three things make this safe. It checks the database before and after it changes something. It skips what is done already, so a run can be repeated. And after each migration that has succeeded, it records in the database to which contract this led, in the *[contract signature](../../glossary.md#contract-signature)*. It relies on no list of scripts that once ran, and on no trial in another database.
 
-[^POS-43362]: **POS-43362.** A migration that doesn't do what it promises must not change the signature: the signature may name a contract only if the schema satisfies it. *Applies to:* Every contract space, on every target, in every command that signs. The exception is the Prisma contract space, because introspection hides its tables. For a contract in the middle of a path, `db migrate` relies on the checks of the operations. *Why:* [Data contract](../data-contract.md#hashes-identify-a-contract-and-db-verify-compares-the-databases-schema-with-it), [Migrations](../migrations.md), [Migrations: `db migrate` checks the database before and after each operation](../migrations.md#db-migrate-checks-the-database-before-and-after-each-operation)
-[^POS-48552]: **POS-48552.** The safety of a migration must come from the checks before and after its operations, from operations that can be run again, and from the contract signature in the database. *Applies to:* Every target. It does not rest on a history of what was once run, or on trying the migration in another database first.
+If `db migrate` has stopped, first look whether it has refused or failed:
 
-## Before the first operation
+- **It has refused** to begin. The tables of your application and its extensions haven't been changed.
+- **It has failed** while it was working. PostgreSQL and SQLite undo everything that the run did to your tables. MySQL, MariaDB and MongoDB keep what has been done.
 
-**`db migrate` takes a path through the [migration graph](../migrations.md): the migrations that a database needs, in their order.** The path starts at the contract that the signature names. A database without a signature counts as satisfying only the empty contract. A database that already has tables gets its signature from `db sign` first. The path ends at the contract that `--to` names, or else at the project's present one.[^POS-49694] It is the shortest.[^POS-20340] If `--to` names a [ref](refs.md), the path must also provide the [data invariants](../../glossary.md#invariant) that the ref requires and the signature doesn't list yet.[^POS-30677] If no path provides them, the command refuses. If two are equally short, a fixed rule decides, so the same files give the same path everywhere ([ADR 208](../../../architecture%20docs/adrs/ADR%20208%20-%20Invariant-aware%20migration%20routing.md)).[^POS-19087] `migration status` and the dry run work out the path with the same code and the same data invariants,[^POS-55587] so they can't show another one than `db migrate` takes.
+The error says what was wrong, and whether the database was changed. In most cases, you correct the cause and run the same command again. It goes on from where the database is.
 
-[^POS-49694]: **POS-49694.** Without `--to`, `db migrate` must go to the project's present contract, as `contract emit` has written it. *Applies to:* The application's contract space, on every target, also in a dry run. The contract space of an extension goes to the newest contract that the extension brings. *Why:* [Migrations](../migrations.md#db-migrate-runs-the-migrations-that-a-database-still-needs)
-[^POS-20340]: **POS-20340.** `db migrate` must take the shortest path from the contract in the signature to the target. *Applies to:* Every contract space, on every target. If the target requires data invariants, it is the shortest path that provides them (POS-30677).
-[^POS-30677]: **POS-30677.** `db migrate` must take a path whose migrations provide every data invariant that the target requires and the signature does not record yet. *Applies to:* Every contract space, on every target. If there is no such path, the command refuses. *Why:* [Migrations](../migrations.md#db-migrate-runs-the-migrations-that-a-database-still-needs)
-[^POS-19087]: **POS-19087.** If several paths are equally short, a fixed rule must decide between them, so that the same files give the same path everywhere. *Applies to:* Every command that finds a path, on every target.
-[^POS-55587]: **POS-55587.** `migration status` and `db migrate --dry-run` must work out the path with the same code and the same data invariants as `db migrate`. *Applies to:* Every contract space, on every target.
+The example continues that of [Planning a migration](planning.md). Production, on PostgreSQL, is at contract E, and two migrations behind. `add-tracking` leads to F, and adds the optional field `Parcel.trackingCode`. `tidy-parcels` leads from F to G. Among other things, it renames `User.name` to `fullName`, adds a required field `phone`, drops the table `Coupon`, and turns the weight of a parcel from a text in kilograms into a whole number of grams. The [ref](refs.md) `production` names G, and the deploy runs:
 
-If the project uses extensions, each has a path and a signature of its own, and one run takes them all, [the extensions first](contract-spaces.md#extensions-come-first).
+```bash
+prisma db migrate --to production
+```
 
-**The path never comes from the [ledger](../../glossary.md#ledger),** the log of what changed the database and when. Prisma ORM only appends to it,[^POS-65438] but its lifecycle belongs to the user, who may clean it up, so no decision may depend on a row being there. The signature says which contract the database satisfies, and the ledger how it got there.[^POS-84180] It shows the history in `migration log` and explains errors. Only for [Prisma's own tables](contract-spaces.md#prismas-own-tables) may a release read it, if it meets a database that a later release has already changed.
+## `db migrate` takes the shortest path from the contract in the signature to the contract of your code, or to one that you name with `--to`
 
-[^POS-65438]: **POS-65438.** Prisma ORM must only append to the ledger, and never change or remove an entry. *Applies to:* Every command, on every target. The user may remove entries. A migration of Prisma's own tables may move them to another table.
-[^POS-84180]: **POS-84180.** Commands must find out from the contract signature where a database is, and never from the ledger, which is a log of how it got there. *Applies to:* Finding a path and running migrations, on every target. The ledger may explain an error, and show in `migration status` and `migration log` which migrations ran. The exception is the Prisma contract space, where a release may read the ledger if it meets a database that a later release has already changed. *Why:* [Migrations](../migrations.md#each-database-records-which-contract-it-satisfies)
+The *target contract* of `db migrate` is the one that `--to` names, or else the contract of the present code, and the start is the contract in the database's signature. In the example, the signature of production names E, and the ref `production` names G. So `db migrate` runs `add-tracking` and then `tidy-parcels`.
 
-**A run refuses before its first operation** in each of these cases:
+If several paths lead to the target, `db migrate` takes the shortest. A [ref can also require data changes](refs.md), by the ids that are called *[data invariants](../../glossary.md#invariant)*. Then `db migrate` takes the shortest path that makes the required changes which this database hasn't had yet, and refuses if there is none. If two paths are equally short, a fixed rule decides, so that the same files give the same path everywhere. `migration status` and the [dry run](previewing.md) use the same code, so they show the path that a run will take.
 
-- The signature names a contract outside the migration graph.[^POS-62109]
-- A migration doesn't match its migration hash,[^POS-33344] because a file was damaged, written only in part or edited by hand.
-- A migration doesn't match its `migration.ts`.[^POS-99938]
-- A migration still has a placeholder.[^POS-48458]
-- The server lacks a capability that the contract requires.[^POS-88275]
-- The [change policy or the data protection policy](changing-a-database.md#which-changes-a-database-allows) of the database forbids the run.[^POS-86008][^POS-79931]
+A database without a signature counts as empty. If yours has tables already, [sign it first](verifying.md#if-a-database-has-its-tables-already-you-sign-it-with-db-sign).
 
-[^POS-62109]: **POS-62109.** `db migrate` must refuse, before it runs an operation, if a signature in the database names a contract that is not in the migration graph of its contract space. *Applies to:* Every contract space, on every target, also in a dry run. An extension that ships no migrations is the exception. `migration status` only warns. *Why:* [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
-[^POS-33344]: **POS-33344.** `db migrate` must refuse a migration whose content does not match the hash that it carries. *Applies to:* Every migration on every target, before the run changes anything but Prisma's own tables, which are brought up to date first. *Why:* [Migrations](../migrations.md#the-team-reviews-exactly-the-operations-that-will-run)
-[^POS-99938]: **POS-99938.** If `migration.ts` is there, `db migrate` must evaluate it before the run, and refuse if what it emits differs from `ops.json`. *Applies to:* Every migration with this file. A deploy can leave it out, and nothing of it is ever run against the database (POS-52617). *Why:* [Migrations](../migrations.md#the-team-reviews-exactly-the-operations-that-will-run)
-[^POS-48458]: **POS-48458.** Every migration on disk must carry the hash of its content, so there is no draft of a migration. *Applies to:* Every migration that a command writes. The hash covers the operations, the storage hashes of both contracts, its date, and the data invariants that it provides, because these decide which refs it can satisfy. If a placeholder is not filled yet, `ops.json` is an empty list, and `db migrate` refuses the migration. *Why:* [Planning a migration](planning.md#every-migration-on-disk-can-be-checked)
-[^POS-88275]: **POS-88275.** A command must refuse a database whose server lacks a capability that the contract requires, before it runs the first operation on the user's schema. *Applies to:* `db migrate`, `db init`, `db update` and `db sign`, on every SQL database and for every contract space. `db migrate --dry-run` doesn't check it (POS-79473). *Why:* [Data contract](../data-contract.md#the-team-lists-the-required-capabilities-and-prisma-orm-adds-none), [Databases](../databases.md#the-contract-lists-the-capabilities-that-the-application-requires-such-as-returning), [Capabilities](../databases/capabilities.md#the-commands-refuse-a-database-that-lacks-a-capability-and-the-client-warns-about-its-connection), [Supported platforms](../supported-platforms.md#prisma-orm-uses-newer-sql-only-if-the-contract-lists-the-capability)
-[^POS-86008]: **POS-86008.** A command must refuse to change a database if the change policy doesn't permit the strategy that the command uses. *Applies to:* `db migrate` and a Composer deploy need `migrate`. `db init`, `db update`, their dry runs and `db sign` need `reconcile`. The policy of the database counts, or with `--permit-policy-change` the one that the ref declares. The only exception is `db sign --force`. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md), [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
-[^POS-79931]: **POS-79931.** Under the level `forbidden`, `db update` must refuse an operation that the setting covers, even with `--delete` or `--allow`, and `db migrate` must refuse a run that contains a migration with one. *Applies to:* The settings `dataLoss` and `accessWidening`, in every contract space, on every target. The level of the database counts, or with `--permit-policy-change` the one that the ref declares, if it declares one. A migration that copies the data elsewhere before it drops the original is refused, too: only `--rename`, or `--convert` in `migration plan`, avoids the loss. Raw SQL and a data transform count as a loss only if their recorded class is `destructive`, and never for `accessWidening`. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+If the project uses extensions with migrations of their own, `db migrate` runs these first, and then those of the application ([Contract spaces](contract-spaces.md)).
 
-By then, it has changed nothing but, if necessary, Prisma's own tables.[^POS-35999]
+Let `db migrate` connect to the database itself, and not through a service with a cache, such as Cloudflare's Hyperdrive, because it has to read the signature as it is now. And run it in CI, in a deploy or on your own computer, but not in a serverless request, which may end before the work is done.
 
-[^POS-35999]: **POS-35999.** A command that refuses to change a database must do so before it runs the first operation on the user's schema. *Applies to:* Every command that changes a database, on every target, whatever the reason: a policy, a signature outside the migration graph, a migration whose files don't agree, or a capability that the server lacks. Prisma's own tables may have been brought up to date before. What a run finds only while it runs is a failure and no refusal. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+## `db migrate` first checks the files, the migration graph and the database
 
-A missing capability isn't [drift](../../glossary.md#drift), a schema that differs from the contract,[^POS-95954] because no change to the tables can fix it. The error says what is missing, and advises to upgrade the database or to remove the capability from the contract. It names no command, because no command of Prisma ORM can change the server.[^POS-75084]
+`db migrate` checks the files, the graph and the database before it runs the first operation, and refuses if something is wrong there. A refused command changes nothing in the tables of the application and its extensions, but it may already have brought Prisma ORM's own tables up to date. What it only finds out while it works isn't a refusal, but a [failure](#after-a-failed-run-correct-the-cause-and-run-the-same-command-again).
 
-[^POS-95954]: **POS-95954.** A capability that the server lacks must be reported as a refusal of its own, and never as drift. *Applies to:* Every command that compares a database with a contract, on every SQL database. *Why:* [Capabilities](../databases/capabilities.md#the-commands-refuse-a-database-that-lacks-a-capability-and-the-client-warns-about-its-connection)
-[^POS-75084]: **POS-75084.** An error of a migration command must lead its reader to a concrete remedy. *Applies to:* Every command of the subject Migrations. The reader is often an agent, which does what the error offers. If no command can help, for example because the version of the server lacks a capability, the error says what is missing, and what the user can do without a command, such as to upgrade the database or to remove the capability from the contract. Resetting or dropping the database is never a remedy. *Why:* [Migrations](../migrations.md#prisma-orm-reports-a-mistake-as-early-as-it-can-and-says-what-to-do-next)
+`db migrate` refuses if no path leads to the target. A common cause is a missing migration: somebody changes the models, plans no migration, and runs `db migrate` without `--to`. The error names the `migration plan` to run. (With `--to production`, there would be no refusal and nothing to run, because the ref still names the old contract. [`db verify`](verifying.md) notices that.)
 
-## A deploy needs no TypeScript
+Other common cases:
 
-**Only the operations in `ops.json` reach the database.**[^POS-52617] They are written as they will run:[^POS-27063] when the author runs `migration.ts`, everything is worked out that depends on the contract or on Prisma ORM's version, and the run only passes on the result. Nothing in `migration.ts` decides what happens in the database. If the file is in the deploy, `db migrate` evaluates it once, before the run, and only [to compare the result with `ops.json`](../migrations.md#the-team-reviews-exactly-the-operations-that-will-run). If it isn't, there is nothing to compare, and the run takes the operations from the two JSON files alone. (For what else it reads, see [Planning a migration](planning.md#every-migration-on-disk-can-be-checked).)
-
-[^POS-52617]: **POS-52617.** What `db migrate` runs against the database must come from `ops.json` alone. *Applies to:* Every migration on every target. `migration.ts` is evaluated only before the run, for the comparison in POS-99938. *Why:* [Migrations](../migrations.md#the-team-reviews-exactly-the-operations-that-will-run), [Structures that recur in the code](../packages-and-layering/recurring-structures.md#opsjson-and-contractjson-are-authoritative-and-not-the-objects-in-memory)
-[^POS-27063]: **POS-27063.** The operations in `ops.json` must be written as they will run, so that nothing is left to be worked out during the run. *Applies to:* Every migration on every target. What depends on the contract or on the version of Prisma ORM is worked out when `migration.ts` runs. *Why:* [Structures that recur in the code](../packages-and-layering/recurring-structures.md#opsjson-and-contractjson-are-authoritative-and-not-the-objects-in-memory)
-
-That only `ops.json` counts has four reasons ([ADR 192](../../../architecture%20docs/adrs/ADR%20192%20-%20ops.json%20is%20the%20migration%20contract.md)):
-
-- **The same migration does the same everywhere.** The result of a program can depend on installed packages, on the environment or on the version of Node.js, and a list of operations can't.
-- **A reviewer sees what will happen,** and not only what the author intended.
-- **No code of a user decides what runs in production.** Whatever somebody changes in `migration.ts` has to pass through `ops.json`, which is reviewed and protected by the migration hash. A deploy without `migration.ts` evaluates no such code at all.
-- **Migrations can run wherever there is a connection to the database,** also without a TypeScript toolchain.
-
-## What the database keeps of past migrations
-
-Beside the ledger, a database can also keep the `to`-contract of each migration that has run in it, in the *[contract store](../../glossary.md#contract-store)*. Tools such as Prisma Studio read it to show what each migration has changed. No run reads it.[^POS-76109] It is a capability that a target can offer, and today PostgreSQL does. The project decides whether contracts are stored.[^POS-71244] If the project insists on it and a contract can't be stored, `db migrate` refuses before it changes anything[^POS-26110] but, if necessary, Prisma's own tables ([ADR 344](../../../architecture%20docs/adrs/ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md)).
-
-[^POS-76109]: **POS-76109.** No run may depend on the contracts that a database keeps in its contract store. *Applies to:* Every command, on every target that has a contract store, such as PostgreSQL.
-[^POS-71244]: **POS-71244.** The project must decide whether the contracts of its migrations are stored in the database. *Applies to:* Every target that can store them.
-[^POS-26110]: **POS-26110.** If the project insists on storing the contracts and one can't be stored, a run must refuse before it runs a migration of the project. *Applies to:* `db.ledgerContracts: true`, in `db migrate`, `db init` and `db update`. Prisma's own tables may have been brought up to date before, except on a target that can't store contracts at all.
-
-## Every operation is checked before and after
-
-An operation is data and no program:[^POS-79929] a list of commands in three phases, with no behaviour of its own. Operations that change data have the same phases as those that change tables ([ADR 191](../../../architecture%20docs/adrs/ADR%20191%20-%20Generic%20three-phase%20migration%20operation%20envelope.md)):[^POS-49675]
-
-[^POS-79929]: **POS-79929.** An operation must be data, a list of commands without behaviour of its own, and no program. *Applies to:* Every operation in `ops.json`, on every target.
-[^POS-49675]: **POS-49675.** `db migrate` must run the checks of each operation before and after it, and compare the schema with the last `to`-contract after the operations. *Applies to:* Every migration on every target. An operation whose postchecks all pass beforehand is skipped, and one without a postcheck never is. The schema is compared once for a contract space, after its last migration, and not for the Prisma contract space, because introspection hides its tables. *Why:* [ADR 364](../../../architecture%20docs/adrs/ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)
-
-1. **Precheck:** is what the operation needs there?
-2. **Execute.**
-3. **Postcheck:** has what it promised happened?
-
-No operation relies on the checks of another one.[^POS-95331] A check that looks for a table, a column or another object also says as data what it expects,[^POS-14148] for example that the index `User_email_idx` is absent. The error is written from this, and nothing has to be guessed from the wording of a description.
-
-[^POS-95331]: **POS-95331.** No operation may rely on the checks of another one. *Applies to:* Every operation that the planner writes, on every target.
-[^POS-14148]: **POS-14148.** A check that looks for an object must say as data what it expects, and errors must be written from this and never from a description. *Applies to:* Prechecks and postchecks for a table, column, index or another object, on every target. A check of data or of a state carries none.
-
-Before an operation runs, `db migrate` also tries its postchecks, and if all of them pass already, it skips the operation. So a run can be repeated. This works because of a rule for all postchecks:
-
-> Before an operation runs, its postchecks may all pass only if its full effect is already there.[^POS-61871]
-
-[^POS-61871]: **POS-61871.** Before an operation runs, its postchecks may all pass only if its full effect is already there. *Applies to:* Every operation on every target, because the runner skips an operation that has postchecks, if they all pass beforehand. Where the full effect cannot be checked, ADR 038 says which weaker check is allowed, and that the comparison at the end of the run finds most of what the checks miss.
-
-Take an operation that changes a default from `open` to `closed`. The postcheck "the column has a default" looks reasonable. But it passes for the old default, too, so the operation would be skipped and never do its work. Nor can the postcheck compare the default itself. PostgreSQL prints an expression in a form of its own, so a comparison would find differences where there are none. So on PostgreSQL, a postcheck compares only structure, such as the columns of an index, and never the text of an expression.[^POS-21626] SQLite keeps the text as it was written, so there it can be compared.
-
-[^POS-21626]: **POS-21626.** A postcheck must compare the structure that the database reports, and never the text of an expression that the database prints in a form of its own. *Applies to:* Every postcheck, with two exceptions. The type of a PostgreSQL column is compared as the database prints it, because the plan predicts this text. On SQLite, a default and the stored `CREATE TABLE` are compared as text, because SQLite keeps them as they were written.
-
-So for some operations, the full effect can't be checked reliably. They are exceptions to the rule: they carry a weaker postcheck or none, and the comparison at the end of the run finds most of what is missed. [ADR 038](../../../architecture%20docs/adrs/ADR%20038%20-%20Operation%20idempotency%20classification%20%26%20enforcement.md) lists these cases. An operation that an author writes in raw SQL has only the checks that the author writes with it. And `setValidation` on MongoDB has none unless it says `checkDocuments: true` ([ADR 188](../../../architecture%20docs/adrs/ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)). An operation without a postcheck is never skipped, so it runs again when the run is repeated.[^POS-49675]
-
-For the checks of a change of data, the author writes only one query, `check`, which finds the rows that still have to be changed. If it finds none beforehand, the postcheck passes already, and the operation is skipped. Afterwards, it has to find none. Without `check`, there is no precheck and no postcheck, so the operation always runs.[^POS-51217]
-
-[^POS-51217]: **POS-51217.** For a change of data, one query must serve as precheck and postcheck: before the operation it finds rows that still have to be changed, and afterwards none. *Applies to:* The query `check` of a data transform, on every target. If it finds no rows before the operation, the operation is skipped. If `check` is left out, the operation has no checks and always runs.
-
-## The signature is updated after each migration
-
-After each migration, `db migrate` writes its `to`-contract into the signature. Before each migration, it compares the signature with the `from`-contract.[^POS-72669] For the contracts in the middle of the path, it relies on the checks of the operations. Before it writes the last signature, `db migrate` compares the whole schema with the contract at the end of the path. It makes the same comparison as `db verify` without `--strict`, so the two can't disagree on whether a database satisfies a contract.[^POS-73759] Tables, columns, constraints and indexes that the contract doesn't mention are passed over. A row-level security policy that it doesn't mention on a table whose control policy is `managed` or `tolerated` is a difference,[^POS-94619] because it can change who sees which rows ([ADR 224](../../../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md)).
-
-[^POS-72669]: **POS-72669.** `db migrate` must compare the signature with the `from`-contract of each migration before it runs the migration, stop if they differ, and write the `to`-contract into the signature after it. *Applies to:* Every migration on the path, in each contract space, on every target. A contract space without a signature counts as satisfying only the empty contract. After the last migration, it writes the signature only once the schema has been compared (POS-43362), except in the Prisma contract space. *Why:* [Data contract](../data-contract.md#hashes-identify-a-contract-and-db-verify-compares-the-databases-schema-with-it), [Migrations](../migrations.md#db-migrate-checks-the-database-before-and-after-each-operation)
-[^POS-73759]: **POS-73759.** The comparison of the schema at the end of a run must be the one that `db verify` makes without `--strict`. *Applies to:* `db migrate`, on every target. So tables, columns, constraints and indexes that the contract doesn't mention are passed over.
-[^POS-94619]: **POS-94619.** A row-level security policy that the contract doesn't mention must count as a difference between the schema and the contract. *Applies to:* PostgreSQL, on a table that the contract declares and whose control policy is `managed` or `tolerated`, with and without `--strict`. On an `external` table it is accepted, and on an `observed` one it is a warning, only with `--strict`.
-
-Three commands sign the application's tables without running a migration. `db init` and `db update` compare the schema after their changes, and `db sign` compares it and changes only the signature.[^POS-69583] `db sign` also covers a case in which there is nothing to migrate: if only the list of [capabilities](../../glossary.md#capability) that a contract requires has changed, no table is different. It checks that the server provides them, and records the new list by its [profile hash](../../glossary.md#profile-hash).[^POS-34207] Like `db sign` in general, this needs a database whose [change policy](changing-a-database.md#which-changes-a-database-allows) permits `reconcile`.[^POS-86008]
-
-[^POS-69583]: **POS-69583.** `db sign` must refuse if the schema does not satisfy the contract, and must never change the schema. *Applies to:* Every target, for each contract space by itself: a space that fails is not signed. Prisma's own tables are brought up to date first. *Why:* [Migrations](../migrations.md#db-update-changes-a-database-without-a-migration)
-[^POS-34207]: **POS-34207.** If only the list of capabilities that a contract requires has changed, `db sign` must record the hash of the new list in the signature, without a migration and without any DDL. *Applies to:* Every SQL database whose change policy permits `reconcile`, after a check that it provides the capabilities. *Why:* [Data contract](../data-contract.md#hashes-identify-a-contract-and-db-verify-compares-the-databases-schema-with-it)
-
-`db sign` never adds a data invariant.[^POS-89728] The signature lists those that a migration has provided, and `db sign` runs none. So it refuses to sign the contract space of an extension that requires a data invariant which the signature doesn't list.[^POS-89728] `db migrate` has to run the extension's migrations there ([ADR 312](../../../architecture%20docs/adrs/ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity%2C%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md)).
-
-[^POS-89728]: **POS-89728.** `db sign` must never record a data invariant. *Applies to:* Every contract space, on every target. An invariant records that a migration ran, and `db sign` runs none. It keeps those that the signature has already, and refuses the space of an extension whose `head` ref requires others.
-
-## If a run stops halfway
-
-| Database | What is left |
+| `db migrate` refuses, because | What to do |
 | --- | --- |
-| PostgreSQL, SQLite | Nothing of its migrations. They all run in one transaction, which is undone.[^POS-92668] If the run first updated Prisma's own tables, that update stays |
-| MySQL, MariaDB, MongoDB | The operations that ran. The signature still names the contract from before the failed migration[^POS-72669] |
+| no path has a data change that the ref requires | Write a migration that has it ([Refs](refs.md#db-migrate-refuses-if-it-would-leave-out-a-data-change-that-the-ref-requires-and-the-database-hasnt-had)) |
+| a migration doesn't match its hash, has an open placeholder, or doesn't match its `migration.ts`, if this file is there | Correct the files ([The files of a migration](migration-files.md)) |
+| no migration starts or ends at the contract in the signature | [Use new migrations or `db update`, not a reset](changing-a-database.md#if-the-contract-in-a-databases-signature-is-in-none-of-your-migrations-the-database-needs-no-reset) |
+| the server lacks a [capability](../../glossary.md#capability) that the contract lists, for example one that only a newer version has. Only SQL databases are checked for this | Upgrade the server, or take the capability out of the contract. This isn't drift, and no migration can change it |
+| a policy of the database forbids the change | Correct what you were about to do, and leave the policy alone ([The change policy and the data protection policy](policies.md)) |
+| the ref declares other policies than the database has | Report it to whoever owns the database |
 
-[^POS-92668]: **POS-92668.** All operations of a run, in every contract space, must run in one transaction, which is undone if the run fails. *Applies to:* PostgreSQL and SQLite, for `db migrate`, `db init` and `db update`: the migrations of the application and of extensions, and the operations that `db init` and `db update` plan for the application. The Prisma contract space is brought up to date before, and stays so. On MySQL, MariaDB and MongoDB, the operations that ran stay.
+Each error leads to something that you can do, and this is never to reset the database. The reader is often an agent, and does what the message says.
 
-In both cases, the user removes the cause and starts the same command again. It starts at the contract in the signature, and on the second group it skips every operation whose postchecks show that it is already in place. The error says whether the database was changed,[^POS-91191] because the user can't see it from outside.
+## `db migrate` runs exactly the reviewed operations
 
-[^POS-91191]: **POS-91191.** The error of a run that failed must say whether the database was changed. *Applies to:* Every run that changes a database, on every target.
+`db migrate` takes the operations from `ops.json` as the team has reviewed them, and works out none from the contract. They are data, lists of finished commands without code of their own. Whatever depends on the contract or on the version of Prisma ORM was worked out when the file was written ([The files of a migration](migration-files.md)). If an index of the contract is missing at the end, `db migrate` doesn't create it, but fails.
 
-## Two runs at the same time
+On a SQL database, Prisma ORM never writes the values of a change of data into the SQL. In `ops.json`, they stand beside the SQL, and they go to the driver as parameters.
 
-Two deploys that start together would plan the same path and change the same tables. So a run takes a lock where the database has one, and the other waits or fails. MongoDB has no such lock. There, a run writes the signature only if nobody else has changed it, and otherwise fails.[^POS-32592]
+## `db migrate` checks the database before and after each operation
 
-[^POS-32592]: **POS-32592.** Two runs that change the same database at the same time must not go unnoticed. *Applies to:* Every target. Where the database has locks, the second run waits or fails. On MongoDB, a run that finds that another one has changed the signature fails.
+`db migrate` uses the checks of an operation to skip work that is done already, and to stop if the database isn't as expected. A migration is planned from files, and the real database can differ from them. So an operation brings its own checks along, and doesn't rely on those of another one. When the column `name` is renamed to `fullName`, the *precheck* asks whether there is a `name` and no `fullName`, and the *postcheck* asks for the opposite.
 
-While a run waits or works, somebody can also change the policies of the database. So a run compares them again before it changes the first contract space, and under the lock where there is one. If they aren't the ones that it was checked against, it fails and doesn't override them.[^POS-81969] On MongoDB, it checks them once more after it has written, and can then only report the change.
+`db migrate` tries the postchecks first. If there are some and they all pass, the work is done already, and the operation is skipped. Otherwise it runs the prechecks, the operation, and the postchecks again. If one of these fails, the run stops. If a check looks for a table, a column or the like, the error message is written from what it expects, and never from the text that describes it.
 
-[^POS-81969]: **POS-81969.** A run must fail with `MIGRATION.CONCURRENT_CHANGE`, and never override the change, if another process has changed the policies since they were checked. *Applies to:* Every target. A target with a lock compares them under the lock before it changes the first contract space. MongoDB has none, so it compares them before and again after its writes, and reports the change without being able to prevent it. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+A change of data on PostgreSQL and MongoDB has one query for both checks. This is `check`, which finds the rows that still have to be changed. If it finds none beforehand, there is nothing to do. Afterwards, it must find none. If the author leaves `check` out, nothing is checked, and the change is always made.
 
-## Who is responsible for what
+## `db migrate` signs the database with the next contract only if the migration has succeeded
 
-Each part does what it has the knowledge for:
+The *contract signature* says which contract the database was checked against, and this was true when it was written. (On the way to the target contract, only the operations are checked, as described below.) The contract binds the application and its database: the database must have what the contract lists, and the application can use only this in its queries, unless it writes one in raw SQL, whose names Prisma ORM doesn't check. Every later run relies on the signature, so a migration that doesn't do what it promises can't change it.
 
-- **The planner** decides which operations are necessary. The **runner** carries out what it is given, and never adds or changes an operation.[^POS-71994] So whether the signature names a contract in the graph is checked before the runner starts, by the command,[^POS-48517] which knows the graph. Nor does the planner ask the user itself: it hands its questions to the program that called it, such as the command line, and never depends on a terminal.[^POS-50311]
-- **The verifier** compares a schema with a contract, for `db verify` and at the end of a run.
-- **The runner reports what failed, as facts. The command line writes the advice,** because only it knows which command the user gave and what they could do next ([ADR 245](../../../architecture%20docs/adrs/ADR%20245%20-%20Errors%20are%20structured%20at%20origin%3B%20results%20carry%20one%20ok%20discriminator.md)).[^POS-70648]
-- **Reading the migration files doesn't judge them.**[^POS-35993] Each command decides what a fault means for its own task. `migration check` lists all of them, a command that changes or verifies a database refuses, and `migration list` shows what is there. If reading already failed at the first fault, `migration check` could never show the second. Only a file in a format that this release doesn't know stops every command. Each command reads the files once, into one model of all contract spaces with their migrations, refs and graphs, and asks only this model afterwards.[^POS-12915] So two parts of a command can't come to different views of the same files.
-- **What all databases have in common stands in one place, and never asks which database it works on.**[^POS-83604] That is the graph, the signature, the three phases and the commands. The [target](../../glossary.md#target), the code for one database, brings the operations and what runs them. So a new database adds a target and changes nothing in the common part, and somebody who knows migrations on one database knows them on the next ([ADR 198](../../../architecture%20docs/adrs/ADR%20198%20-%20Runner%20decoupled%20from%20driver%20via%20visitor%20SPIs.md), [Principles](../../principles.md)). The runner, too, depends on interfaces, and never on the driver of one database.[^POS-11150] Behind these interfaces, a change of data takes the same driver as the queries of the application, and on MongoDB also the same adapter.[^POS-59739]
+Before each migration, `db migrate` compares the signature with the contract at which this migration starts, and stops if they differ. After the migration, it writes the next contract into the signature, and the data invariants that the migration has provided. After `add-tracking`, the signature names F.
 
-[^POS-71994]: **POS-71994.** The runner must carry out the operations that it is given, and never add or change one. *Applies to:* Every run, on every target. It skips an operation whose postchecks all pass beforehand (POS-49675).
-[^POS-48517]: **POS-48517.** Whether the signature names a contract in the graph must be checked by the command, before the runner starts. *Applies to:* Every contract space, on every target.
-[^POS-50311]: **POS-50311.** The part that plans must hand its questions to the program that called it, and never depend on a terminal. *Applies to:* `migration plan` and `db update`, also through the control API.
-[^POS-70648]: **POS-70648.** The runner must report what failed as facts, and the command line must write the advice. *Applies to:* Every failure of a run, on every target. *Why:* [Errors](../errors.md#an-error-is-created-where-the-mistake-is-found-and-isnt-replaced-on-the-way)
-[^POS-35993]: **POS-35993.** Faults in the migration files must be reported by the command that needs to act on them, and must not stop the files from being loaded. *Applies to:* Every command that reads migrations. `migration check` lists all faults, commands that change or verify a database refuse, and commands that only show the files show what is on disk. A file in a format version that this release does not know, or with none, stops every command.
-[^POS-12915]: **POS-12915.** A command must read the migration files once, into one model of all contract spaces, and never read them again for another view. *Applies to:* Every command that reads migrations, refs or their graph.
-[^POS-83604]: **POS-83604.** The common part of migrations must never branch on which database it works with, and the target must bring what is specific to it. *Applies to:* The graph, the signature, the phases of an operation and the commands on one side, and the operations and how they are run on the other.
-[^POS-11150]: **POS-11150.** The runner must depend on interfaces, and never on the driver of one database. *Applies to:* Every target. The adapter of a target brings the code that runs its operations.
-[^POS-59739]: **POS-59739.** A change of data in a migration must reach the database through the same driver as the queries of the application. *Applies to:* Every operation that changes data, on every target. On MongoDB, it also goes through the same adapter. On SQL databases, the SQL is finished already when `ops.json` is written.
+`db migrate` compares the whole schema with the contract at the end of the path, here G, before it writes this contract into the signature. [`db verify`](verifying.md) without `--strict` makes the same comparison, so the two can't disagree. `db init`, `db update` and `db sign` make it, too, before they sign a database.
+
+For a contract in the middle of the path, such as F, `db migrate` has checked only the operations, and not the whole schema. And a data invariant says that a change was made once, not that the data is still right.
+
+## After a failed run, correct the cause and run the same command again
+
+When you run the command again, it starts at the contract in the signature, and skips the operations whose postchecks pass. What the failed run has left behind depends on the database.
+
+PostgreSQL and SQLite undo what the run did to your tables, because a run is one transaction there, with all its migrations. In production, for example, a few old parcels have the weight `1.2 kg` instead of `1.2`. PostgreSQL can't turn this into a number, so the conversion in `tidy-parcels` fails, and the run stops. Everything is undone, `add-tracking` included, and the signature names E as before.
+
+MySQL, MariaDB and MongoDB keep what has been done, because they can't undo it. Suppose that this application ran on MySQL. Its author would have written `tidy-parcels` by hand, because Prisma ORM plans no renames and conversions there, and would have given each operation a postcheck. When the conversion fails, `add-tracking` is complete, and the signature names F. Of `tidy-parcels`, the column `phone` is there and `Coupon` is gone, but the weight is still a text. The schema satisfies neither F nor G. Even so, nobody has to repair it by hand.
+
+Whatever the database, the author corrects the conversion so that it can read `1.2 kg`, runs `migration.ts`, and has the new operation reviewed. If staging has run this migration already, this is still allowed, because [nothing would have been different there](migration-files.md#you-can-correct-a-migration-until-it-is-deployed). Or somebody corrects the old parcels in the database, and the migration stays as it is. Then the deploy runs the same command again. On PostgreSQL, it starts at E. On MySQL, it starts at F, and skips the operations that are done.
+
+On MySQL, MariaDB and MongoDB, some operations run a second time. Some have no postcheck, so `db migrate` can't see that the work is done. [Leave a postcheck out](#if-you-write-an-operation-yourself-its-postcheck-the-check-after-it-must-show-that-all-its-work-is-done) only if the operation does no harm twice. Others have one, but a later operation of the same run has changed what it looks for.
+
+If an old version of the application is still running when a table is renamed or a column dropped, its queries for them fail. The application doesn't stop because of the signature ([Runtime and middleware](../runtime-and-middleware.md)).
+
+## `db migrate` takes a lock, so that two runs don't change a database at the same time, except on MongoDB
+
+`db migrate` takes a lock, if the database has one, so that a second run which starts at the same time waits or fails. Without it, both would take the same path and change the same tables. A run that has waited looks at the signature again:
+
+- **It names the target already,** usually because both deploy the same commit. The run skips all operations and succeeds.
+- **It names any other contract than the one at which this run was to start.** Then the run fails, even if that contract lies on its path. Start it again, and it looks for a path from where the database is now.
+
+**Two deploys can make a change of data twice, if nothing in it checks whether it is done.** In a migration that changes only data, the contract is the same before and after. So the second run can't tell from the contract that the work is done, and runs the operations. How you prevent this depends on the database:
+
+- On PostgreSQL, always write a `check`. The second run then finds nothing left to do.
+- On MySQL and MariaDB, you write every change of data as raw SQL. Give the operation a precheck and a postcheck.
+- On SQLite, you do the same in a migration that changes only data. If a migration also changes the contract, use a `dataTransform`. It has only `run` there, and no `check`, so write `run` in such a way that it changes nothing when the work is done.
+
+The first migration of a new application can make a change of data twice, too. If both deploys begin while the database has no signature, neither of them expects one. So the second one doesn't notice that the first has finished.
+
+On MongoDB, make sure that your deploys run one after the other, because it has no such lock. Two runs work there at the same time. If their migrations change the contract, the one that writes the signature second finds that somebody else has changed it, and fails. Prisma ORM doesn't repeat this run by itself. The two runs may have had different migrations, and you should learn that they met. A change of data can be made twice here even with a `check`, because both runs can look for the rows before either has changed them.
+
+A run compares the [policies of the database](policies.md) once more when it has the lock, and fails if somebody has changed them meanwhile. It leaves the new ones in place. On MongoDB, which has no lock, it compares them before its operations and again after them, so it may notice a change only then.
+
+## If you write an operation yourself, its postcheck, the check after it, must show that all its work is done
+
+The *postcheck*, the check that runs after an operation, may pass only if the whole work of the operation is done. `db migrate` relies on it twice: afterwards to see that the operation has worked, and beforehand to decide whether to skip it. If it also passes in another situation, work is skipped that was never done.
+
+Compare in a postcheck what the database reports as structure, such as the columns of an index, and never a text that it prints in a form of its own. (Two kinds of text can be compared: on PostgreSQL the type of a column, because the plan can predict how it is printed, and on SQLite a default or the stored `CREATE TABLE`, because SQLite keeps them as they were written.) Take an operation that changes the default of a column from `'open'` to `'closed'`. "The column has a default" sounds like a reasonable postcheck. But it passes for the old default, too, so the operation would be skipped, and the default would stay `'open'`. A postcheck that compares the text of the default is no better. PostgreSQL prints it in a form of its own, so the check could fail although the change has worked.
+
+If the full effect can't be checked reliably, as with this default, there are three ways out, and only then ([ADR 038](../../../architecture%20docs/adrs/ADR%20038%20-%20Operation%20idempotency%20classification%20%26%20enforcement.md)):
+
+- **Leave the postcheck out,** if the operation does no harm when it runs again.
+- **Check less,** if the operation creates something. For a check constraint, compare the name and the kind, but not the condition. Without any postcheck, the operation would fail where the constraint exists. This has a price: a constraint of the same name with another condition is taken for the right one.
+- **Write a change of data instead,** if the postcheck would pass before the operation as well as after it. This is so if a conversion changes the values of a column, but not its type. Then `check` looks at the rows.
+
+The comparison at the end of the run finds most of what such a postcheck misses, but not everything.
+
+## The ledger, the record of past changes, never decides which migrations run
+
+The *[ledger](../../glossary.md#ledger)* is a record in the database of what has changed it and when, and `db migrate` doesn't use it to find the migrations of your application and its extensions. It goes by the signature. The ledger belongs to you, and if a run relied on it, its path would depend on how long you keep your records. If somebody has shortened the ledger, a deploy runs the migrations that it would have run anyway. What is lost is the history: `migration log` can't show it any more, and an error can't explain from it how the database came to its present contract. Prisma ORM itself only appends to the ledger.
+
+Neither the ledger nor the signature contains data of the application, except the values that an author has written into an operation, which stay in the ledger with it.
+
+A database on PostgreSQL can also keep the contracts to which its migrations have led, in its [contract store](../../glossary.md#contract-store), for tools such as Prisma Studio. No run needs them. But if your configuration says that every contract must be kept, a run is refused if one of them can't be stored.
