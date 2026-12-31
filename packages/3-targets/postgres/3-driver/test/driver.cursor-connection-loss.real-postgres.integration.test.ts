@@ -212,56 +212,6 @@ describe.runIf(admin !== undefined)('a call whose connection is lost under a cur
       timeouts.databaseOperation,
     );
 
-    it.each(['goes on', 'stops'])(
-      'when the network cuts it while the caller works on a batch, after the rows of that batch, if the caller %s',
-      async (then) => {
-        const driver = open(kind, 2);
-        const read: unknown[] = [];
-
-        const reading = (async () => {
-          for await (const row of driver.query<{ value: string }>({
-            sql: `SELECT value FROM ${table} ORDER BY id`,
-          })) {
-            read.push(row.value);
-            if (read.length === 1) {
-              proxy.cutNow();
-              await vi.waitFor(() =>
-                expect(driver.state === 'closed' || kind === 'pool').toBe(true),
-              );
-              await new Promise((resolve) => setTimeout(resolve, 50));
-            } else if (then === 'stops') break;
-          }
-        })();
-
-        await expect(reading).rejects.toThrow();
-        expect(read).toEqual(['a', 'b']);
-        await expectNextCall(driver);
-      },
-      timeouts.databaseOperation,
-    );
-
-    it(
-      'when the server ends it in the middle of a batch, after the rows that had arrived',
-      async () => {
-        const driver = open(kind, 100);
-        const read: string[] = [];
-
-        const reading = (async () => {
-          for await (const row of driver.query<{ n: string }>({
-            sql: `SELECT n, repeat('x', 100000) AS fills_the_send_buffer, CASE WHEN n = 5 THEN pg_terminate_backend(pg_backend_pid()) END AS ends_it FROM generate_series(1, 9) n`,
-          })) {
-            read.push(row.n);
-          }
-        })();
-
-        await expect(reading).rejects.toBeInstanceOf(SqlConnectionError);
-        expect(read.length).toBeGreaterThan(0);
-        expect(read).toEqual(['1', '2', '3', '4', '5'].slice(0, read.length));
-        await expectNextCall(driver);
-      },
-      timeouts.databaseOperation,
-    );
-
     it(
       'when it is cut at the COMMIT after the cursor',
       async () => {

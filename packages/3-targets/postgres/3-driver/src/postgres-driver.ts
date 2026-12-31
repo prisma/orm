@@ -28,7 +28,6 @@ import type {
   QueryResultRow,
 } from 'pg';
 import Cursor from 'pg-cursor';
-import { BatchReadError, rowsThenError } from './batch-read-error';
 import { createBatchSizer } from './batch-sizes';
 import { callbackToPromise } from './callback-to-promise';
 import {
@@ -548,9 +547,6 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     name?: string,
   ): AsyncIterable<Row> {
     const client = this.heldClient() ?? (await this.acquireClient());
-    let failure:
-      | { readonly arrivedRows: BatchReadError['arrivedRows']; readonly error: unknown }
-      | undefined;
     try {
       // A cursor occupies the connection for the stream's whole lifetime,
       // so the lock spans it (BEGIN…COMMIT included); released in `finally`
@@ -600,28 +596,20 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       try {
         assertClientUsable(client);
         while (true) {
+          assertUsableWhileOpen();
           const next = await stream.next();
+          assertUsableWhileOpen();
           if (next.done) break;
           yield blindCast<Row, 'postgres cursor rows are dynamically shaped'>(next.value);
         }
-        assertUsableWhileOpen();
         noteSuccessWhileOpen();
       } finally {
         await close();
       }
     } catch (error) {
-      if (!(error instanceof BatchReadError)) throw normalizeStatementError(client, error);
-      failure = {
-        arrivedRows: error.arrivedRows,
-        error: normalizeStatementError(client, error.cause),
-      };
+      throw normalizeStatementError(client, error);
     } finally {
       await this.releaseClient(client);
-    }
-    // The client is free by now, so that the end of a transaction does not wait for a caller that is still reading these rows.
-    if (failure === undefined) return;
-    for await (const row of rowsThenError(failure.arrivedRows, failure.error)) {
-      yield blindCast<Row, 'postgres cursor rows are dynamically shaped'>(row);
     }
   }
 
@@ -737,11 +725,6 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     query.on('error', (error: unknown) => {
       failure ??= { error };
     });
-    // When a batch fails, pg-cursor gives only the error, so its rows are collected here as they arrive. Rows that arrive after `query_timeout` has passed are left out, because otherwise the rows that a caller gets would depend on timing.
-    let arrived: Record<string, unknown>[] = [];
-    query.on('row', (row: Record<string, unknown>) => {
-      if (failure === undefined) arrived.push(row);
-    });
     // Awaited, because what wraps `query()` may answer with a promise of the cursor.
     const cursor: unknown = await client.query(Object.assign(query, config));
     if (!isOpenCursor(cursor)) {
@@ -760,29 +743,19 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     }
 
     const inTransaction = openInTransaction?.(cursor);
-    // Checked with each request and not with each row, so that a caller still gets the rest of a batch that had arrived before the connection was lost.
-    const assertUsable = () => {
-      if (!inTransaction?.closedByEnd) assertClientUsable(client);
-    };
     const read = async (size: number) => {
-      assertUsable();
       const rows = await readCursor(client, cursor, size);
       if (failure !== undefined) throw failure.error;
-      assertUsable();
       return rows;
     };
     const batchSizer = createBatchSizer(cursorBatchSize);
     let size = batchSizer.first;
     try {
       while (true) {
-        arrived = [];
         const requestedAt = performance.now();
         const rows = await (inTransaction === undefined
           ? read(size)
-          : inTransaction.read(size, read)
-        ).catch((error: unknown) => {
-          throw new BatchReadError(arrived, error);
-        });
+          : inTransaction.read(size, read));
         if (rows.length === 0) {
           break;
         }

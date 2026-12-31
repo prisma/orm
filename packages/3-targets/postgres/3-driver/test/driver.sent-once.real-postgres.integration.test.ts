@@ -245,33 +245,6 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
     );
 
     it(
-      'when query_timeout ends the wait for a row, after others of its batch have arrived',
-      async () => {
-        const holder = new pg.Client({ connectionString: serverUrl });
-        await holder.connect();
-        const free = atEnd(() => holder.end());
-        await holder.query('SELECT pg_advisory_lock($1)', [process.pid]);
-        const driver = open(kind, { batchSize: 100 }, { query_timeout: QUERY_TIMEOUT_MILLIS });
-        const read: unknown[] = [];
-
-        void sleep(3 * QUERY_TIMEOUT_MILLIS).then(free);
-        const reading = (async () => {
-          for await (const row of driver.query<{ n: string }>({
-            sql: `SELECT n, repeat('x', 100000) AS fills_the_send_buffer, CASE WHEN n = 3 THEN pg_advisory_xact_lock(${process.pid})::text END AS waits FROM generate_series(1, 3) n`,
-          })) {
-            read.push(row.n);
-          }
-        })();
-
-        await expect(reading).rejects.toMatchObject(timedOut);
-        // The server sends its output only when a buffer is full, so the end of row 2 may still be there when `query_timeout` passes. Row 3 waits for the lock, which is freed only later.
-        expect(read[0]).toBe('1');
-        expect(read).not.toContain('3');
-      },
-      timeouts.databaseOperation,
-    );
-
-    it(
       'when the caller throws into the rows of a cursor',
       async () => {
         const driver = open(kind, { batchSize: 1 });

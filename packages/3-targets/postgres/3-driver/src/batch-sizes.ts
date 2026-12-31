@@ -14,7 +14,7 @@ export interface BatchSizer {
   readonly next: (milliseconds: number) => number;
 }
 
-/** With a number, every batch has that many rows. With `'auto'`, the first batch has 100 rows, and each later one at most as many as have already arrived. So when a loop stops early, the database has sent at most 100 rows or twice as many as the loop received, whichever is more. A batch also aims to take no longer than a second, because nothing goes over the connection while the loop works on it, and a load balancer may close a connection that is silent for minutes. */
+/** With a number, every batch has that many rows. With `'auto'`, the first batch has 100 rows, and each later one at most as many as have already arrived. So when a loop stops early, the database has sent at most 100 rows or twice as many as the loop received, whichever is more. A batch of more than 100 rows also aims to take no longer than a second, because nothing goes over the connection while the loop works on it, and a load balancer may close a connection that is silent for minutes. The time alone never asks for fewer than 100 rows: where each request takes long, smaller batches would only make the loop slower. */
 export function createBatchSizer(batchSize: number | 'auto'): BatchSizer {
   if (batchSize !== 'auto') {
     return { first: batchSize, batchArrived: () => {}, next: () => batchSize };
@@ -30,7 +30,15 @@ export function createBatchSizer(batchSize: number | 'auto'): BatchSizer {
     next: (milliseconds) => {
       const rowsInBytes = Math.floor((TARGET_AUTO_BATCH_BYTES * last.rows) / last.bytes);
       const rowsInTime = Math.floor((TARGET_AUTO_BATCH_MILLISECONDS * last.rows) / milliseconds);
-      return Math.max(1, Math.min(arrived, MAX_AUTO_BATCH_SIZE, rowsInBytes, rowsInTime));
+      return Math.max(
+        1,
+        Math.min(
+          arrived,
+          MAX_AUTO_BATCH_SIZE,
+          rowsInBytes,
+          Math.max(FIRST_AUTO_BATCH_SIZE, rowsInTime),
+        ),
+      );
     },
   };
 }

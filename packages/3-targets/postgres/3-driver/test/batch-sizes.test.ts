@@ -64,12 +64,12 @@ describe('auto', () => {
   });
 
   it('asks for no more rows than take about a second', () => {
-    expect(requestedSizes('auto', [10, 10, 10, 10], [5, 5, 5, 50])).toEqual([
-      100, 100, 200, 200, 20,
+    expect(requestedSizes('auto', [10, 10, 10, 10], [5, 5, 5, 4])).toEqual([
+      100, 100, 200, 200, 250,
     ]);
   });
 
-  it('asks for one row when a single one takes longer than a second', () => {
-    expect(requestedSizes('auto', [10, 10], [3000, 3000])).toEqual([100, 1, 1]);
+  it('asks for no fewer than 100 rows because of the time', () => {
+    expect(requestedSizes('auto', [10, 10, 10], [50, 3000, 0])).toEqual([100, 100, 100, 300]);
   });
 });

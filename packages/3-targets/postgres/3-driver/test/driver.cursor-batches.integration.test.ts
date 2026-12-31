@@ -10,16 +10,6 @@ type Row = { n: string };
 const selectNumbers = (count: number) => `SELECT n FROM generate_series(1, ${count}) n`;
 const SELECT_FAILING_AT_950 = 'SELECT n, 1 / (950 - n) AS one FROM generate_series(1, 2000) n';
 
-const preparedHandle = () => {
-  let name: unknown;
-  return {
-    get: () => name,
-    set: (value: unknown) => {
-      name = value;
-    },
-  };
-};
-
 describe('a loop over a cursor', () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let driver: ReturnType<typeof createBoundDriverFromBinding>;
@@ -138,101 +128,21 @@ describe('a loop over a cursor', () => {
     timeouts.databaseOperation,
   );
 
-  describe.each([[{ batchSize: 'auto' }], [{}], [{ batchSize: 1000 }]] as const)(
-    'that meets a failing row, with %o',
-    (cursor) => {
-      const failure = {
-        rows: 949,
-        last: '949',
-        error: expect.objectContaining({ sqlState: '22012' }),
-      };
+  it.each([
+    [{ batchSize: 'auto' }, 800],
+    [{}, 900],
+    [{ batchSize: 1000 }, 0],
+  ] as const)(
+    'with %o gets no row of the batch that fails at row 950, but the error after %i rows, and leaves the connection usable',
+    async (cursor, rows) => {
+      open(cursor);
 
-      it.each([
-        ['a plain statement', () => ({ sql: SELECT_FAILING_AT_950 })],
-        [
-          'a named statement',
-          () => ({ sql: SELECT_FAILING_AT_950, preparedStatementHandle: preparedHandle() }),
-        ],
-      ])(
-        'gets every row before it, then the error, and leaves the connection usable: %s',
-        async (_, request) => {
-          open(cursor);
-
-          expect(await loop(driver, request())).toEqual(failure);
-          expect(await loop(driver, { sql: selectNumbers(3) })).toMatchObject({
-            rows: 3,
-            last: '3',
-          });
-        },
-        timeouts.databaseOperation,
-      );
-
-      it(
-        'does the same in a transaction, which can then be rolled back',
-        async () => {
-          open(cursor);
-          const connection = await driver.acquireConnection();
-          const transaction = await connection.beginTransaction();
-
-          expect(await loop(transaction, { sql: SELECT_FAILING_AT_950 })).toEqual(failure);
-
-          await transaction.rollback();
-          expect(await loop(connection, { sql: selectNumbers(3) })).toMatchObject({
-            rows: 3,
-            last: '3',
-          });
-          await connection.release();
-        },
-        timeouts.databaseOperation,
-      );
-
-      it(
-        'gets the error also when it stops at one of the rows before it, because everything the statement did is undone',
-        async () => {
-          open(cursor);
-          await driver.execute({ sql: 'CREATE TABLE reserved (n int)' });
-          await driver.execute({
-            sql: `CREATE FUNCTION reserve(n int) RETURNS int LANGUAGE plpgsql AS
-              $$ BEGIN INSERT INTO reserved VALUES (n); RETURN 1 / (950 - n); END $$`,
-          });
-
-          expect(
-            await loop(
-              driver,
-              { sql: 'SELECT n, reserve(n) FROM generate_series(1, 2000) n' },
-              940,
-            ),
-          ).toEqual({ ...failure, rows: 940, last: '940' });
-          expect(await loop(driver, { sql: 'SELECT n FROM reserved' })).toMatchObject({ rows: 0 });
-
-          await driver.execute({ sql: 'DROP FUNCTION reserve; DROP TABLE reserved' });
-        },
-        timeouts.databaseOperation,
-      );
-
-      it(
-        'does not keep the end of its transaction waiting, which reports the error as its cause',
-        async () => {
-          open(cursor);
-          const connection = await driver.acquireConnection();
-          const transaction = await connection.beginTransaction();
-          const rows = transaction
-            .query<Row>({ sql: SELECT_FAILING_AT_950 })
-            [Symbol.asyncIterator]();
-          for (let read = 0; read < 940; read++) await rows.next();
-
-          await expect(transaction.commit()).rejects.toMatchObject({
-            code: 'DRIVER.TRANSACTION_ROLLED_BACK',
-            cause: { sqlState: '22012' },
-          });
-          expect(await rows.next()).toMatchObject({ value: { n: '941' } });
-          await expect(rows.return?.()).rejects.toMatchObject({ sqlState: '22012' });
-
-          expect(await loop(connection, { sql: selectNumbers(3) })).toMatchObject({ rows: 3 });
-          await connection.release();
-        },
-        timeouts.databaseOperation,
-      );
+      expect(await loop(driver, { sql: SELECT_FAILING_AT_950 })).toMatchObject({
+        rows,
+        error: { sqlState: '22012' },
+      });
+      expect(await loop(driver, { sql: selectNumbers(3) })).toMatchObject({ rows: 3, last: '3' });
     },
+    timeouts.databaseOperation,
   );
 });
