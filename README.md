@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 20:10 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 20:11 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 4 pull requests to approve, and 4 other things.
 
@@ -102,7 +102,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | [#31769](https://github.com/prisma/orm/pull/31769) | On MySQL and MariaDB, `db migrate` signs the database after each migration, so an interrupted run doesn't repeat finished ones | Reduced and approved by its engineer. Goes on when [#31646](https://github.com/prisma/orm/pull/31646) has merged |
 | [#31696](https://github.com/prisma/orm/pull/31696) | An interrupted migration that replaces an index under its name can go on, where today every further run stops at its first operation | Reduced to this one fault, which ordinary users can meet. Follows [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31640](https://github.com/prisma/orm/pull/31640) | A Prisma 7 schema with `relationMode = "prisma"` can be read, on PostgreSQL. Our #31631 waits for it | Not ours: the session fionn-56 has it and asks you itself |
-| [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Follows [#31784](https://github.com/prisma/orm/pull/31784), and holds only `db.orm` by model name then. About 150 files, so an owner has to ask Steward for its evaluation |
+| [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Built. All its reviewers read it now, and their findings go into one push. It follows [#31784](https://github.com/prisma/orm/pull/31784). About 170 files count, so an owner has to ask Steward for its evaluation |
 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` on MongoDB leaves alone collections, indexes and validators that no contract declares, as on the other databases. Until now it refused to run | On hold: you first decide what `db init` is for, and whether every database should refuse it once the database is signed. That is being researched |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says correctly what it takes away, also the tables of an extension that the project has removed | Built and approved by its engineer. Follows [#31700](https://github.com/prisma/orm/pull/31700) |
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | One more push: a planned migration could empty a field that the new contract still lists. Then an owner has to ask Steward, because it has more than 100 files, and then you |
