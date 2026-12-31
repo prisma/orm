@@ -27,7 +27,7 @@ Use this instead:
 | What has to change | `migration plan`, which compares two contracts and needs no database[^POS-74183] |
 | Whether the migration files agree with each other | `migration check`, which reads only files[^POS-74183] |
 | Whether a database has drifted | `db verify`, which compares it with the contract |
-| What a deploy will do | `db migrate --dry-run`, which reads the target database and runs no operation[^POS-35483] ([Checking a migration before the deploy](../../design/subjects/migrations/previewing.md)) |
+| What a deploy will do | `db migrate --dry-run`, which reads the target database and runs no operation[^POS-35483] ([Checking a migration before the deploy](../../design/subjects/migrations/previewing.md#db-migrate---dry-run-lists-the-migrations-that-the-deploy-will-run)) |
 
 [^POS-74183]: **POS-74183.** `migration plan` and `migration check` must work from files alone, and never connect to a database. *Applies to:* Every target.
 [^POS-35483]: **POS-35483.** `db migrate --dry-run` must write nothing, take none of the locks that the run takes, and read only Prisma's own tables, so that a role that may read nothing else can run it. *Applies to:* Every target.

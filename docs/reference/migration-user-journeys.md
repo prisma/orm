@@ -21,7 +21,7 @@ The journeys are grouped by the user's *posture*, not by namespace:
 - **Adopting** — bringing pre-existing state into the migration graph
 - **Recovering** — undoing or reconciling history
 
-The CLI verb taxonomy ([namespacing rule](../design/subjects/migrations/commands.md)) intentionally cuts across postures: a single posture pulls verbs from several namespaces. That is correct — the namespaces describe what a verb's *subject* is, not what the user's posture is.
+The CLI verb taxonomy ([namespacing rule](../design/subjects/migrations/commands.md#a-commands-verb-and-help-say-whether-it-changes-a-database)) intentionally cuts across postures: a single posture pulls verbs from several namespaces. That is correct — the namespaces describe what a verb's *subject* is, not what the user's posture is.
 
 ---
 
@@ -96,7 +96,7 @@ migration ref set production staging                     # production takes stag
 db migrate --to production --db $PRODUCTION_DATABASE_URL # runs the data changes production has not had
 ```
 
-A ref's `invariants` say which data changes a database must have had to reach its contract; a deploy to the ref takes a route that runs the ones the database has not had. `ref invariant add` refuses an id no migration provides. A promotion takes the union of both refs' ids, so it never drops a data change production required, such as a hotfix's. Deleting an id takes `ref invariant delete`, and a refused deploy is not a reason for it ([Refs](../design/subjects/migrations/refs.md)).
+A ref's `invariants` say which data changes a database must have had to reach its contract; a deploy to the ref takes a route that runs the ones the database has not had. `ref invariant add` refuses an id no migration provides. A promotion takes the union of both refs' ids, so it never drops a data change production required, such as a hotfix's. Deleting an id takes `ref invariant delete`, and a refused deploy is not a reason for it ([Refs](../design/subjects/migrations/refs.md#you-add-the-required-data-changes-and-policies-to-a-ref-yourself)).
 
 **Exercised by:** `ref-invariant-add.test.ts`, `ref-invariant-delete.test.ts`, `ref-set.test.ts` (the ref commands; the deploys are covered by the `db migrate --to <ref>` journeys above).
 
