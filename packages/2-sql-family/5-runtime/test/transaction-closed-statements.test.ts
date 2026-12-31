@@ -243,7 +243,7 @@ describe('withTransaction when the callback returns', () => {
     expect(await pending).toMatchObject({
       ...transactionClosed,
       message: expect.stringContaining(
-        'its changes were committed or rolled back with the transaction.',
+        'The statement may have been sent. Its changes are stored only if the whole transaction is committed.',
       ),
       why: expect.stringContaining('still being read'),
       nextActions: [

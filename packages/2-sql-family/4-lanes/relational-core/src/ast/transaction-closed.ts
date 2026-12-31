@@ -5,7 +5,7 @@ export function resultAfterTransactionClosedError(): Error {
   return Object.assign(
     runtimeError(
       'RUNTIME.TRANSACTION_CLOSED',
-      'The transaction ended before the result of this statement was read. The statement may have been sent, and then its changes were committed or rolled back with the transaction. Consume query results and await execute calls before the transaction ends.',
+      'The transaction ended before the result of this statement was read. The statement may have been sent. Its changes are stored only if the whole transaction is committed. Consume query results and await execute calls before the transaction ends.',
       {},
     ),
     {
