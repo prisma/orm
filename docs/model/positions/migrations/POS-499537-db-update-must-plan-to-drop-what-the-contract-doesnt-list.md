@@ -12,4 +12,5 @@ The application's contract space, on every target, although such a table is no d
 
 * [Migrations](../../../design/subjects/migrations.md)
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
+* [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

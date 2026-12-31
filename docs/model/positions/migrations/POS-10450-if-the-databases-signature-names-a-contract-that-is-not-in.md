@@ -10,6 +10,7 @@ The application's contract space, in `db migrate`, its dry run and the warning o
 # Presented in
 
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
+* [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)
 * [ADR 307: No recovery resets or drops a database](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)

@@ -10,3 +10,4 @@ The Prisma contract space, on every target. The migrations of an extension do co
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Contract spaces](../../design/subjects/migrations/contract-spaces.md)

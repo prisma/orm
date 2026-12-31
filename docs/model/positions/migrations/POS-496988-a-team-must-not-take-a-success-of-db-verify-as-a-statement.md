@@ -10,4 +10,5 @@ Every target. Other examples are triggers. A migration can record that it has cr
 
 # Presented in
 
+* [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)
 * [Verifying and signing a database](../../../design/subjects/migrations/verifying.md)

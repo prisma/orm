@@ -6,3 +6,7 @@ description: "The author of an extension must plan the migrations for its tables
 # Scope
 
 Every extension with tables of its own
+
+# Presented in
+
+* [Contract spaces](../../design/subjects/migrations/contract-spaces.md)

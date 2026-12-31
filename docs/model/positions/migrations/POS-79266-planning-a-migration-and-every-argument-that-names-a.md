@@ -10,3 +10,4 @@ description: "Planning a migration and every argument that names a contract or a
 # Presented in
 
 * [Migrations](../../../design/subjects/migrations.md)
+* [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)

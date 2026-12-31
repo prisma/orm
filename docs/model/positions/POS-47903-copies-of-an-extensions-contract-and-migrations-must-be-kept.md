@@ -6,3 +6,7 @@ description: "Copies of an extension's contract and migrations must be kept in t
 # Scope
 
 Every extension with a contract of its own
+
+# Presented in
+
+* [Contract spaces](../../design/subjects/migrations/contract-spaces.md)

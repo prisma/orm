@@ -9,4 +9,5 @@ description: "A command that only reads a database must not change Prisma's own 
 
 # Presented in
 
+* [Contract spaces](../../design/subjects/migrations/contract-spaces.md)
 * [Checking a migration before the deploy](../../design/subjects/migrations/previewing.md)

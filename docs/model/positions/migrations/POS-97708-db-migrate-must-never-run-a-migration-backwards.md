@@ -12,3 +12,4 @@ Every migration on every target. To go back to an earlier contract, a further mi
 * [Glossary](../../../design/glossary.md)
 * [Migrations](../../../design/subjects/migrations.md)
 * [Changing a database](../../../design/subjects/migrations/changing-a-database.md)
+* [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)

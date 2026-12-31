@@ -11,4 +11,5 @@ Every target, in `migration plan`, `db init` and `db update`. The policy `tolera
 
 * [Data contract](../../design/subjects/data-contract.md)
 * [Changing a database](../../design/subjects/migrations/changing-a-database.md)
+* [Contract spaces](../../design/subjects/migrations/contract-spaces.md)
 * [The change policy and the data protection policy](../../design/subjects/migrations/policies.md)

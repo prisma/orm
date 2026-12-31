@@ -11,5 +11,6 @@ The change policy and the data protection policy, in every command and in the co
 # Presented in
 
 * [Errors](../../../design/subjects/errors.md)
+* [Contract spaces](../../../design/subjects/migrations/contract-spaces.md)
 * [The change policy and the data protection policy](../../../design/subjects/migrations/policies.md)
 * [Running a migration](../../../design/subjects/migrations/running.md)
