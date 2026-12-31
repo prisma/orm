@@ -12,6 +12,7 @@ import {
   failureFields,
   type Harness,
   makeHarness,
+  makeRunPlan,
 } from './mongo-runner-harness';
 
 /** Runs `ops` with the name of a migration directory, because a dataTransform always comes from a migration.ts. */
@@ -60,14 +61,15 @@ const NOT_REPLICATED = new MongoWriteConcernError({
   },
 });
 
+const STEPS =
+  'The steps that come before the next run are in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN';
 const INTERRUPTED = (id: string) =>
-  `Operation ${id} was interrupted, and its copy may have finished or may still be running: ${LOST.message}`;
+  `Operation ${id} was interrupted, and its copy may have finished or may still be running. ${STEPS}: ${LOST.message}`;
 const KEEPS_RUNNING = 'MongoDB can keep running a copy after the connection that sent it drops.';
 const ADDS_AGAIN =
-  'If the copy finished, or still finishes, the next run adds the same documents to collection measurements a second time.';
+  'If the copy finished, or still finishes, the next run copies the same documents into collection measurements again.';
 const DELETE_NOT_RUN = `Operation ${deletion.id}, which deletes the copied documents from collection events, has not run.`;
-const REFERENCE =
-  'The steps that come before the next run are in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN. The operations that ran before the failure stay applied.';
+const REFERENCE = `${STEPS}. The operations that ran before the failure stay applied.`;
 
 /** Makes the counts that precede the copy return `counts`, and then the copy fail with `error`. */
 const failAfterCounts = (harness: Harness, error: unknown, counts: readonly number[]) => {
@@ -115,7 +117,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
       move: 'whose source held nothing to copy',
       operations: [unionCopy, deletion],
       counted: [3, 0],
-      why: `If documents were written to collection events after the runner counted, the copy can have taken them, and the next run then adds them to collection measurements a second time. ${KEEPS_RUNNING} Just before the copy started, the runner counted 3 documents in collection measurements, and 0 in collection events that the copy selects. ${DELETE_NOT_RUN}`,
+      why: `If documents were written to collection events after the runner counted, the copy can have taken them, and the next run then copies them into collection measurements again. ${KEEPS_RUNNING} Just before the copy started, the runner counted 3 documents in collection measurements, and 0 in collection events that the copy selects. ${DELETE_NOT_RUN}`,
       meta: {
         sourceCollection: 'events',
         countsBeforeCopy: { inTarget: 3, selected: 0 },
@@ -180,7 +182,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
     const { code, why, meta } = failureFields(result.assertNotOk());
     expect({ code, why, counts: meta['countsBeforeCopy'] }).toEqual({
       code: 'MIGRATION.COPY_OUTCOME_UNKNOWN',
-      why: `${ADDS_AGAIN} ${KEEPS_RUNNING} The runner has no exact counts from before the copy, so counting now cannot show whether it finished. ${DELETE_NOT_RUN} ${REFERENCE}`,
+      why: `${ADDS_AGAIN} ${KEEPS_RUNNING} The runner has no exact counts from before the copy. ${DELETE_NOT_RUN} ${REFERENCE}`,
       counts: undefined,
     });
   });
@@ -358,19 +360,23 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
       passes: 1,
       message: 'failed before its copy started',
       why: 'The copy has written nothing. The failed apply changed nothing.',
-      databaseUnchanged: true,
+      meta: { databaseUnchanged: true },
     },
     {
       when: 'after the copy',
       passes: 3,
-      message:
-        'failed after its copy finished, and another run can write the documents a second time',
-      why: "The copy into collection members finished. The next run can write the documents a second time, unless the operation's check shows that it ran. The operations that ran before the failure stay applied.",
-      databaseUnchanged: false,
+      message: `failed after its copy finished. ${STEPS}`,
+      why: `Operation ${checkedCopy.id} writes into collection members with an aggregate that ends in $merge. The next run can write the documents a second time, unless the operation's check shows that it ran. ${REFERENCE}`,
+      meta: {
+        stage: '$merge',
+        sourceCollection: 'events',
+        targetCollection: 'members',
+        databaseUnchanged: false,
+      },
     },
   ])(
     'knows the outcome when a check $when loses the connection',
-    async ({ passes, message, why, databaseUnchanged }) => {
+    async ({ passes, message, why, meta }) => {
       const harness = makeHarness();
       for (const _ of ['idempotency check', 'precheck']) harness.driver.queueResponse([{ _id: 1 }]);
       harness.driver.failAggregateWith(LOST, passes);
@@ -381,7 +387,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
         code: 'MIGRATION.EXECUTION_FAILED',
         message: `Operation ${checkedCopy.id} ${message}: ${LOST.message}`,
         why,
-        meta: { operationId: checkedCopy.id, databaseUnchanged },
+        meta: { operationId: checkedCopy.id, ...meta },
       });
     },
   );
@@ -394,13 +400,80 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.COPY_OUTCOME_UNKNOWN',
-      message: `Operation ${unionCopy.id} finished its copy, but MongoDB could not confirm that it was replicated, and another run can write the documents a second time: ${NOT_REPLICATED.message}`,
-      why: `The copy finished on the primary. Unless a failover undoes it, the next run adds the same documents to collection measurements a second time. Just before the copy started, the runner counted 3 documents in collection measurements, and 2 in collection events that the copy selects. ${DELETE_NOT_RUN} ${REFERENCE}`,
+      message: `Operation ${unionCopy.id} finished its copy on the primary, but MongoDB could not confirm that it was replicated. ${STEPS}: ${NOT_REPLICATED.message}`,
+      why: `Unless a failover undoes the copy, the next run copies the same documents into collection measurements again. Just before the copy started, the runner counted 3 documents in collection measurements, and 2 in collection events that the copy selects. ${DELETE_NOT_RUN} ${REFERENCE}`,
       meta: { finishedOnPrimary: true, databaseUnchanged: false },
     });
   });
 
-  it('adds the facts to an error that has a code, which it keeps', async () => {
+  it('does not say that a $merge copy finished when MongoDB could not confirm its replication', async () => {
+    const harness = makeHarness();
+    for (const _ of ['idempotency check', 'precheck']) harness.driver.queueResponse([{ _id: 1 }]);
+    harness.driver.failCopiesWith(NOT_REPLICATED, harness.adapter);
+
+    const result = await execute(harness, [checkedCopy, deletion]);
+
+    const { code, message, why, meta } = failureFields(result.assertNotOk());
+    expect({ code, message, why, finished: meta['finishedOnPrimary'] }).toEqual({
+      code: 'MIGRATION.COPY_OUTCOME_UNKNOWN',
+      message: `Operation ${checkedCopy.id} may have finished its copy, but MongoDB could not confirm that it was replicated. ${STEPS}: ${NOT_REPLICATED.message}`,
+      why: `Operation ${checkedCopy.id} writes into collection members with an aggregate that ends in $merge. If the copy finished, the next run can write the documents a second time, unless the operation's check shows that it ran. ${REFERENCE}`,
+      finished: undefined,
+    });
+  });
+
+  it('does not take a copy for a move when no operation after it empties its source', async () => {
+    const harness = makeHarness();
+    failAfterCounts(harness, LOST, [3, 2]);
+
+    const result = await execute(harness, [unionCopy]);
+
+    const { why, meta } = failureFields(result.assertNotOk());
+    expect({ why, meta }).toEqual({
+      why: `Operation ${unionCopy.id} writes into collection measurements with an aggregate that ends in $out. If the copy finished, or still finishes, the next run can write the documents a second time. ${KEEPS_RUNNING} ${REFERENCE}`,
+      meta: {
+        operationId: unionCopy.id,
+        stage: '$out',
+        targetCollection: 'measurements',
+        databaseUnchanged: false,
+      },
+    });
+  });
+
+  it('names every earlier operation without a check, also a move whose source is empty', async () => {
+    const fill = dataTransform('fill status', { run: () => makeRunPlan() });
+    const harness = makeHarness();
+    const responses = [[], [], [], [{ _id: 1 }], [], [], []];
+    for (const rows of responses) harness.driver.queueResponse(rows);
+    harness.driver.failAggregateWith(LOST, 7);
+
+    const result = await execute(harness, [unionCopy, deletion, fill, renameCopy, drop]);
+
+    const { message, why, meta } = failureFields(result.assertNotOk());
+    expect(message).toBe(INTERRUPTED(renameCopy.id));
+    expect(why).toContain(
+      `The next run repeats operations ${unionCopy.id} and ${fill.id}, which ran before and have no check. ${STEPS}.`,
+    );
+    expect(meta).toMatchObject({ repeatedOperations: [unionCopy.id, fill.id] });
+  });
+
+  it('says that the next run repeats everything when checks are off', async () => {
+    const harness = makeHarness();
+    for (const rows of [[], [], [], [{ _id: 1 }]]) harness.driver.queueResponse(rows);
+    harness.driver.failAggregateWith(LOST, 4);
+
+    const result = await execute(harness, [unionCopy, checkedCopy], {
+      prechecks: true,
+      postchecks: false,
+      idempotencyChecks: true,
+    });
+
+    expect(failureFields(result.assertNotOk()).why).toContain(
+      'With checks turned off, the next run repeats every operation that ran before.',
+    );
+  });
+
+  it('adds the facts, and whether the database was changed, to an error that has a code, which it keeps', async () => {
     const harness = makeHarness();
     const lost = structuredError('DRIVER.CONNECTION_FAILED', 'The connection was lost', {
       why: 'The server closed it.',
@@ -416,7 +489,8 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
     ).rejects.toMatchObject({
       code: 'DRIVER.CONNECTION_FAILED',
       message: 'The connection was lost',
-      why: `The server closed it. Operation ${checkedCopy.id} was interrupted, and its copy may have finished or may still be running. Operation ${checkedCopy.id} writes into collection members with an aggregate that ends in $merge. If the copy finished, or still finishes, the next run can write the documents a second time. ${KEEPS_RUNNING} The steps that come before the next run are in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN.`,
+      why: `The server closed it. Operation ${checkedCopy.id} was interrupted, and its copy may have finished or may still be running. ${STEPS}. Operation ${checkedCopy.id} writes into collection members with an aggregate that ends in $merge. If the copy finished, or still finishes, the next run can write the documents a second time. ${KEEPS_RUNNING} ${REFERENCE}`,
+      meta: { databaseUnchanged: false },
     });
   });
 
@@ -439,7 +513,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
         (sentence) => !/^(If|MongoDB|Just|Unless|Operations?|The|What) /.test(sentence),
       ),
     ).toEqual([]);
-    expect(why).not.toMatch(/\b(you|your|must|should|first|wait|again|mongosh)\b/i);
+    expect(why).not.toMatch(/\b(you|your|must|should|first|wait|mongosh)\b/i);
   });
 
   it.each([

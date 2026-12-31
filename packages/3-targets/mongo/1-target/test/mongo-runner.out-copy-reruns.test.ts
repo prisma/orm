@@ -58,38 +58,45 @@ const LOST = new Error('connection 3 to 127.0.0.1:27017 closed');
 const copyAndDelete = [...COPY_COUNTS, [], [{ _id: 1 }], [], []];
 const stopsAtCheckedTransform = [...copyAndDelete, [{ _id: 1 }], []];
 
-const DUPLICATES = `To find them, group collection measurements by _id and keep each _id that appears more than once, for example with db.getCollection("measurements").aggregate([{ $group: { _id: '$_id', n: { $sum: 1 } } }, { $match: { n: { $gt: 1 } } }]) in mongosh.`;
+const STEPS =
+  'The steps that come before the next run are in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN';
+const SUMMARY = `Operation ${unionCopy.id} finished copying, but the source is not emptied yet. ${STEPS}`;
+const REPEATED = (id: string, source: string, into = 'measurements') =>
+  `Operation ${id} finished its copy and has no check, so the next run copies the documents that are still in collection ${source} into collection ${into} again. Just before the copy started, the runner counted 0 documents in collection ${into}, and 0 in collection ${source} that the copy selects.`;
+const DELETION = `Operation ${deletion.id}, which deletes the copied documents from collection events,`;
+const STAY = 'The operations that ran before the failure stay applied.';
 
-/** What the next run does with the source: readings is copied whole and dropped, events only by the copy's filter. */
-const RERUN_COPIES = (source: string) =>
-  source === 'readings'
-    ? 'The next run copies every document of collection readings into collection measurements again, then drops collection readings, so before you run it, leave in collection readings only the documents that collection measurements does not hold yet.'
-    : `The next run copies every document of collection ${source} that the copy selects into collection measurements again, then deletes them from collection ${source}, so before you run it, leave in collection ${source} every document the copy does not select, and of those it selects only the ones that collection measurements does not hold yet.`;
-const SETTLE_BY_HAND = (source: string) =>
-  `delete nothing from either collection, and do not run the command again, until you have compared collections measurements and ${source} by hand and settled which documents each should keep: only you can tell which of their documents are which. ${RERUN_COPIES(source)}`;
-const UNSURE = (source: string) =>
-  `If you cannot be sure that nothing wrote to or deleted from either collection since the apply started, ${SETTLE_BY_HAND(source)} Otherwise`;
-const WRITES_STOPPED_EVENTS =
-  'Writes to collections measurements and events must still be stopped: that delete also removes any document written to collection events since the copy, which the copy did not take.';
-const WRITES_STOPPED_READINGS =
-  'Writes to collections measurements and readings must still be stopped: deleting the documents of collection readings or dropping it also removes any document written to collection readings since the copy, which the copy did not take.';
-const STOPPED_EVENTS = `${WRITES_STOPPED_EVENTS} ${UNSURE('events')}`;
-const STOPPED_READINGS = `${WRITES_STOPPED_READINGS} ${UNSURE('readings')}`;
-const unfinished = `Operation data_transform.move Measurement to measurements copied documents into collection measurements with an $out stage, and operation ${deletion.id}, which deletes them from collection events, has not finished. ${STOPPED_EVENTS}, before you run the command again, finish that delete yourself, on collection events with the filter and collation of its deleteDocuments call in the migration's migration.ts: the copy has no check, so it runs again, and it would add the documents still in collection events to collection measurements a second time. Do not delete documents from collection measurements instead. If the command was already run again before the delete finished, collection measurements holds some of the moved documents two or more times, under the same _id. ${DUPLICATES}`;
-
-describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
-  it('says to finish the delete on the source when the apply stops between the copy and the delete', async () => {
+describe('MongoMigrationRunner, a stop after a move into a time-series collection finished its copy', () => {
+  it('reports the delete that has not run when the apply stops between the copy and the delete', async () => {
     const harness = makeHarness();
     harness.driver.failUpdateManyWith(badValue);
 
     const result = await execute(harness, [unionCopy, failingUpdate, deletion]);
 
+    expect(failureFields(result.assertNotOk())).toMatchObject({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      message: `${SUMMARY}: Operation ${failingUpdate.id} failed: MongoDB error 2 (BadValue): bad value`,
+      why: expect.stringMatching(/^Operation .* stay applied\.$/),
+      meta: {
+        operationId: failingUpdate.id,
+        databaseUnchanged: false,
+        finishedMoves: [
+          {
+            operationId: unionCopy.id,
+            sourceCollection: 'events',
+            targetCollection: 'measurements',
+            countsBeforeCopy: { inTarget: 0, selected: 0 },
+            sourceRemovalsNotFinished: [deletion.id],
+          },
+        ],
+      },
+    });
     expect(failureFields(result.assertNotOk()).why).toContain(
-      `run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. ${unfinished} The operations that ran before the failure stay applied.`,
+      `${REPEATED(unionCopy.id, 'events')} ${DELETION} has not run. ${STEPS}. Documents the update`,
     );
   });
 
-  it('says the same when the delete itself fails', async () => {
+  it('says that the delete may not have finished when it fails itself', async () => {
     const harness = makeHarness();
     for (const rows of [...COPY_COUNTS, [], [{ _id: 1 }]]) harness.driver.queueResponse(rows);
     harness.driver.failUpdateManyWith(badValue);
@@ -98,12 +105,12 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
-      message: `Operation ${deletion.id} failed: MongoDB error 2 (BadValue): bad value`,
-      why: `Documents the delete removed before the error stay removed. Fix what MongoDB names, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. ${unfinished} The operations that ran before the failure stay applied.`,
+      message: `${SUMMARY}: Operation ${deletion.id} failed: MongoDB error 2 (BadValue): bad value`,
+      why: `${REPEATED(unionCopy.id, 'events')} ${DELETION} may not have finished. ${STEPS}. Documents the delete removed before the error stay removed. Fix what MongoDB names, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. ${STAY}`,
     });
   });
 
-  it('gives the same advice when the delete throws, as a lost connection does', async () => {
+  it('gives only facts when the delete throws, as a lost connection does', async () => {
     const harness = makeHarness();
     for (const rows of [...COPY_COUNTS, [], [{ _id: 1 }]]) harness.driver.queueResponse(rows);
     harness.driver.failUpdateManyWith(new Error('connection 3 to 127.0.0.1:27017 closed'));
@@ -112,12 +119,12 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
-      message: `Operation ${deletion.id} failed: connection 3 to 127.0.0.1:27017 closed`,
-      why: `Fix what the error names, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. ${unfinished} The operations that ran before the failure stay applied.`,
+      message: `${SUMMARY}: Operation ${deletion.id} failed: connection 3 to 127.0.0.1:27017 closed`,
+      why: `${REPEATED(unionCopy.id, 'events')} ${DELETION} may not have finished. ${STEPS}. ${STAY}`,
     });
   });
 
-  it('adds the advice to a structured error that an operation after the copy throws', async () => {
+  it('adds the facts to a structured error that an operation after the copy throws, and says that the database was changed', async () => {
     const writingCheck = dataTransform('fill name', {
       check: { source: () => rawAggregate('events', [{ $out: 'elsewhere' }]) },
       run: () => makeRunPlan(),
@@ -126,7 +133,8 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     await expect(execute(harness, [unionCopy, writingCheck, deletion])).rejects.toMatchObject({
       code: 'MIGRATION.DATA_TRANSFORM_CHECK_NOT_READ_ONLY',
-      why: `A migration check must only read, so that running it cannot change the database; the $out stage of its pipeline writes its results to a collection. ${unfinished}`,
+      why: `A migration check must only read, so that running it cannot change the database; the $out stage of its pipeline writes its results to a collection. ${REPEATED(unionCopy.id, 'events')} ${DELETION} has not run. ${STEPS}. ${STAY}`,
+      meta: expect.objectContaining({ databaseUnchanged: false }),
     });
   });
 
@@ -183,8 +191,12 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     const result = await execute(harness, [unionCopy, readingsCopy, deletion, otherDeletion]);
 
-    expect(failureFields(result.assertNotOk()).why).toContain(
-      `Documents the delete removed before the error stay removed. Fix what MongoDB names, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. ${unfinished} Operation data_transform.move Reading to readings copied documents into collection readings with an $out stage, and operation ${otherDeletion.id}, which deletes them from collection events, has not finished.`,
+    const { message, why } = failureFields(result.assertNotOk());
+    expect(message).toMatch(
+      `Operations ${unionCopy.id} and ${readingsCopy.id} finished copying, but the source is not emptied yet.`,
+    );
+    expect(why).toContain(
+      `${REPEATED(unionCopy.id, 'events')} ${DELETION} may not have finished. ${REPEATED(readingsCopy.id, 'events', 'readings')} Operation ${otherDeletion.id}, which deletes the copied documents from collection events, has not run. ${STEPS}.`,
     );
   });
 
@@ -205,7 +217,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     const result = await execute(harness, [groupsCopy, failingUpdate, deletion, sampleDeletion]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      `Operation data_transform.move Measurement and Sample to measurements copied documents into collection measurements with an $out stage, and operations ${deletion.id} and ${sampleDeletion.id}, which delete them from collection events, have not finished. Writes to collections measurements and events must still be stopped: those deletes also remove any document written to collection events since the copy, which the copy did not take. ${UNSURE('events')}, before you run the command again, finish those deletes yourself, on collection events, each with the filter and collation of its deleteDocuments call in the migration's migration.ts: the copy has no check, so it runs again, and it would add the documents still in collection events to collection measurements a second time. Do not delete documents from collection measurements instead. If the command was already run again before the deletes finished, collection measurements holds some of the moved documents two or more times, under the same _id. ${DUPLICATES}`,
+      `Operations ${deletion.id} and ${sampleDeletion.id}, which delete the copied documents from collection events, have not run.`,
     );
   });
 
@@ -228,12 +240,12 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.PRECHECK_FAILED',
       why: expect.stringContaining(
-        `with an $out stage, and operation ${sampleDeletion.id}, which deletes them from collection events, has not finished.`,
+        `Operation ${sampleDeletion.id}, which deletes the copied documents from collection events, has not run.`,
       ),
     });
   });
 
-  it('pairs a copy whose stages rename the field its filter reads with the delete that has its filter, and leaves an unsure user to settle the collections by hand', async () => {
+  it('pairs a copy whose stages rename the field its filter reads with the delete that has its filter', async () => {
     const renamingCopy = dataTransform('move Measurement to measurements', {
       run: () =>
         rawAggregate('measurements', [
@@ -251,11 +263,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     const result = await execute(harness, [renamingCopy, failingUpdate, deletion]);
 
-    const { why } = failureFields(result.assertNotOk());
-    expect(why).toContain(
-      `operation ${deletion.id}, which deletes them from collection events, has not finished.`,
-    );
-    expect(why).toContain(STOPPED_EVENTS);
+    expect(failureFields(result.assertNotOk()).why).toContain(`${DELETION} has not run.`);
   });
 
   it('throws an InvariantError again as it is, with no advice', async () => {
@@ -389,10 +397,14 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     const result = await execute(harness, operations);
 
-    expect(failureFields(result.assertNotOk()).why).not.toContain('$out');
+    const { message, meta } = failureFields(result.assertNotOk());
+    expect({ message, moves: meta['finishedMoves'] }).toEqual({
+      message: expect.not.stringContaining('COPY_OUTCOME_UNKNOWN'),
+      moves: undefined,
+    });
   });
 
-  it('says to delete the documents of the source or drop it when the apply stops between a copy of the whole source and its drop', async () => {
+  it('reports the drop that has not run when the apply stops between a copy of the whole source and its drop', async () => {
     const harness = makeHarness();
     harness.driver.failUpdateManyWith(badValue);
     const drop = dropCollection('readings');
@@ -400,7 +412,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     const result = await execute(harness, [renameCopy, failingUpdate, drop]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      `Operation data_transform.copy readings to measurements copied the documents of collection readings into collection measurements with an $out stage, and operation ${drop.id}, which drops collection readings, has not run. ${STOPPED_READINGS}, before you run the command again, delete the documents of collection readings or drop it yourself: the copy has no check, so it runs again, and it would add the documents of collection readings to collection measurements a second time. Do not delete documents from collection measurements instead. If the command was already run again before collection readings was dropped, its documents are in collection measurements more than once: each of them is there two or more times, under the same _id. ${DUPLICATES} The operations that ran before the failure stay applied.`,
+      `${REPEATED(renameCopy.id, 'readings')} Operation ${drop.id}, which drops collection readings, has not run. ${STEPS}.`,
     );
   });
 
@@ -428,7 +440,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     const result = await execute(harness, [renameCopy, drop]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      `Operation ${renameCopy.id} copied the documents of collection readings into collection measurements with an $out stage, and operation ${drop.id}, which drops collection readings, was running when the apply stopped and may not have finished. If collection readings is gone, run the command again. ${STOPPED_READINGS}, before you run the command again, delete the documents of collection readings or drop it yourself:`,
+      `${REPEATED(renameCopy.id, 'readings')} Operation ${drop.id}, which drops collection readings, may not have finished. ${STEPS}.`,
     );
   });
 
@@ -478,8 +490,8 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     });
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
-      message: `Operation ${deletion.id} failed: MongoDB error 2 (BadValue): bad value`,
-      why: expect.stringContaining(unfinished),
+      message: `${SUMMARY}: Operation ${deletion.id} failed: MongoDB error 2 (BadValue): bad value`,
+      why: expect.stringContaining(`${DELETION} may not have finished.`),
     });
   });
 
@@ -495,11 +507,11 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     });
 
     expect(failureFields(result.assertNotOk()).message).toBe(
-      `Operation ${deletion.id} failed: connection 3 to 127.0.0.1:27017 closed`,
+      `${SUMMARY}: Operation ${deletion.id} failed: connection 3 to 127.0.0.1:27017 closed`,
     );
   });
 
-  it('keeps the advice for a copy that finished when the callback after it throws', async () => {
+  it('keeps the facts about a copy that finished when the callback after it throws', async () => {
     const harness = makeHarness();
     const broke = new Error('the progress display broke');
 
@@ -511,8 +523,8 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
-      message: `The apply stopped after operation ${unionCopy.id} finished: the progress display broke`,
-      why: `Fix what the error names, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. ${unfinished} The operations that ran before the failure stay applied.`,
+      message: `${SUMMARY}: The apply stopped after operation ${unionCopy.id} finished: the progress display broke`,
+      why: `${REPEATED(unionCopy.id, 'events')} ${DELETION} may not have finished. ${STEPS}. ${STAY}`,
     });
   });
 

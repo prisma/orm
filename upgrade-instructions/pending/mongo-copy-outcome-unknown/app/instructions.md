@@ -11,7 +11,7 @@ changes:
 
 ## `mongo-copy-outcome-unknown`
 
-This applies only to a project on MongoDB, and there to code or a script that reads the error code of `db migrate` or `db update` and compares it with `MIGRATION.EXECUTION_FAILED`.
+This applies only to a project on MongoDB, and there to code or a script that reads the error code of `db migrate` and compares it with `MIGRATION.EXECUTION_FAILED`.
 
 A `dataTransform` can copy documents with a raw aggregate that ends in `$out` or `$merge`. When the runner doesn't learn whether such a copy finished, for example because its connection dropped, the failure has the new code. Every other failure keeps its code.
 

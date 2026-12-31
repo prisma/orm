@@ -115,20 +115,17 @@ import {
   unrewritableFieldNameReason,
   unrewritableKeyReason,
 } from './migration-factories';
+import type { ApplyProgress, CopyCounts, SentCopy } from './mongo-apply-progress';
 import {
-  type ApplyProgress,
-  type CopyCounts,
-  operationsThatMayHaveRun,
-  type SentCopy,
-} from './mongo-apply-progress';
-import {
-  type InterruptedCopy,
-  type InterruptedCopyReport,
-  interruptedCopyReport,
+  type CopyReport,
+  copyReport,
+  type EarlierOperations,
+  finishedMovesReport,
+  type RepeatableCopy,
 } from './mongo-interrupted-copies';
 import { deserializeMongoOps } from './mongo-ops-serializer';
 import {
-  outCopyRerunText,
+  finishedMoves,
   pendingRemovals,
   type UnionCopy,
   unionCopyOf,
@@ -248,19 +245,18 @@ export type MongoMigrationRunnerResult = Result<
   MongoMigrationRunnerFailure
 >;
 
-/** The same failure, with `advice` at the end of its why. */
-function withAdvice(
+/** The same failure, with what `report` says before its message and its why. */
+function withReport(
   failure: MongoMigrationRunnerFailure,
-  advice: string | undefined,
+  { summary, why, meta }: CopyReport,
 ): MongoMigrationRunnerFailure {
-  if (advice === undefined) return failure;
-  const advised = migrationRunnerFailure(failure.code, failure.message, {
-    why: withSentence(failure.why, advice),
-    meta: failure.meta,
+  const reported = migrationRunnerFailure(failure.code, `${summary}: ${failure.message}`, {
+    why: failure.why === undefined ? why : `${why} ${failure.why}`,
+    meta: { ...meta, ...failure.meta },
     ...ifDefined('cause', failure.cause),
   });
-  if (failure.stack !== undefined) advised.stack = failure.stack;
-  return advised;
+  if (failure.stack !== undefined) reported.stack = failure.stack;
+  return reported;
 }
 
 function withSentence(why: string | undefined, sentence: string): string {
@@ -271,16 +267,20 @@ function withSentence(why: string | undefined, sentence: string): string {
 /** The same thrown error, with another message, why or advice. */
 function rewritten(
   error: StructuredError,
-  changes: Partial<Pick<StructuredError, 'message' | 'why'> & Advice>,
+  changes: Partial<Pick<StructuredError, 'message' | 'why' | 'meta'> & Advice>,
 ): StructuredError {
-  const { message, why, fix, nextActions } = { ...error, message: error.message, ...changes };
+  const { message, why, fix, nextActions, meta } = {
+    ...error,
+    message: error.message,
+    ...changes,
+  };
   const advised = structuredError(error.code, message, {
     ...ifDefined('why', why),
     ...ifDefined('fix', fix),
     ...ifDefined('nextActions', nextActions),
     ...ifDefined('where', error.where),
     ...ifDefined('severity', error.severity),
-    ...ifDefined('meta', error.meta),
+    ...ifDefined('meta', meta),
     ...ifDefined('docsUrl', error.docsUrl),
     ...ifDefined('cause', error.cause),
   });
@@ -306,28 +306,23 @@ function namingOperation(
     : error;
 }
 
-/**
- * The failure for an error thrown while an operation ran, such as a dropped connection, or right
- * after it finished, so the re-run text reaches the user.
- */
+/** The failure for an error thrown while an operation ran, such as a dropped connection, or right after it finished. */
 function thrownFailure(
   operation: AnyMongoMigrationOperation,
   error: unknown,
   stoppedOperationFinished: boolean,
-  before: Ran,
 ): MongoMigrationRunnerFailure {
-  const reason = error instanceof Error ? error.message : String(error);
   return migrationRunnerFailure(
     'MIGRATION.EXECUTION_FAILED',
     stoppedOperationFinished
-      ? `The apply stopped after operation ${operation.id} finished: ${reason}`
-      : `Operation ${operation.id} failed: ${reason}`,
-    {
-      why: rerunText('Fix what the error names, then run the command again', before),
-      meta: { operationId: operation.id },
-      cause: error,
-    },
+      ? `The apply stopped after operation ${operation.id} finished: ${reasonOf(error)}`
+      : `Operation ${operation.id} failed: ${reasonOf(error)}`,
+    { meta: { operationId: operation.id }, cause: error },
   );
+}
+
+function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function asSentence(text: string): string {
@@ -388,39 +383,44 @@ function unrepeatableCopySentBy(
   return inFlight && copyTargetOfTransform(operation) !== undefined ? sentCopy : undefined;
 }
 
-function copyOutcomeUnknownFailure(
-  error: unknown,
-  { summary, why, meta }: InterruptedCopyReport,
-): MongoMigrationRunnerFailure {
-  return migrationRunnerFailure(
-    'MIGRATION.COPY_OUTCOME_UNKNOWN',
-    `${summary}: ${error instanceof Error ? error.message : String(error)}`,
-    { why, meta, cause: error },
-  );
-}
-
-/**
- * The failure when a data transform with an `$out` or `$merge` copy threw before it sent the copy,
- * or after the copy finished, as in one of its checks.
- */
-function failureBeforeOrAfterCopy(
+/** The failure when a data transform with an `$out` or `$merge` copy threw before it sent the copy, as in one of its checks. */
+function copyNotStartedFailure(
   operation: AnyMongoMigrationOperation,
   error: unknown,
-  sentCopy: SentCopy | undefined,
-  nextRunChecks: boolean,
 ): MongoMigrationRunnerFailure {
-  const unless = nextRunChecks ? ", unless the operation's check shows that it ran" : '';
   return migrationRunnerFailure(
     'MIGRATION.EXECUTION_FAILED',
-    `Operation ${operation.id} failed ${sentCopy === undefined ? 'before its copy started' : 'after its copy finished, and another run can write the documents a second time'}: ${error instanceof Error ? error.message : String(error)}`,
+    `Operation ${operation.id} failed before its copy started: ${reasonOf(error)}`,
     {
-      why:
-        sentCopy === undefined
-          ? 'The copy has written nothing.'
-          : `The copy into collection ${sentCopy.into} finished. The next run can write the documents a second time${unless}.`,
+      why: 'The copy has written nothing.',
       meta: { operationId: operation.id },
       cause: error,
     },
+  );
+}
+
+/** The same thrown error, saying whether the database is as it was before the failed apply, as a failure does. */
+function withOutcome(error: StructuredError, databaseUnchanged: boolean): StructuredError {
+  const { why, meta } = withDatabaseUnchanged(
+    migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', error.message, {
+      why: error.why,
+      meta: { ...error.meta },
+    }),
+    databaseUnchanged,
+  );
+  return rewritten(error, { ...ifDefined('why', why), meta });
+}
+
+/** The failure for a copy that the next run may repeat; its code says whether the runner learned its outcome. */
+function copyFailure(
+  error: unknown,
+  { outcome }: RepeatableCopy,
+  { summary, why, meta }: CopyReport,
+): MongoMigrationRunnerFailure {
+  return migrationRunnerFailure(
+    outcome === 'finished' ? 'MIGRATION.EXECUTION_FAILED' : 'MIGRATION.COPY_OUTCOME_UNKNOWN',
+    `${summary}: ${reasonOf(error)}`,
+    { why, meta, cause: error },
   );
 }
 
@@ -1722,33 +1722,52 @@ function copyStartedBy(plan: MongoQueryPlan): SentCopy | undefined {
       };
 }
 
-/** The interrupted copy of `operation`. A write-concern error on `$out` means that the primary ran the copy to its end; a `$merge` that gets one is reported with the server's answer. */
-function interruptedCopyOf(
+/**
+ * The copy that `operation` sent before `error` was thrown. A write-concern error on `$out` means
+ * that the primary ran it to its end; on `$merge`, which writes as it goes, it does not.
+ */
+function repeatableCopyOf(
   operation: AnyMongoMigrationOperation,
   sentCopy: SentCopy,
   error: unknown,
   progress: Readonly<ApplyProgress>,
   nextRunChecks: boolean,
-): InterruptedCopy {
+): RepeatableCopy {
   const copy = unionCopyOf(operation);
+  const removals =
+    copy === undefined
+      ? []
+      : pendingRemovals(progress, progress.finished, copy).map(({ id }) => id);
+  const answered = typeof error === 'object' && error !== null && isWriteConcernError(error);
   return {
     operationId: operation.id,
     sentCopy,
+    outcome: sentCopy.confirmedFinished
+      ? 'finished'
+      : !answered
+        ? 'unknown'
+        : sentCopy.stage === '$out'
+          ? 'finishedOnPrimary'
+          : 'notConfirmed',
     move:
-      copy === undefined
+      copy === undefined || removals.length === 0
         ? undefined
-        : {
-            copy,
-            counts: progress.copyCounts,
-            removals: pendingRemovals(progress, progress.finished, copy).map(({ id }) => id),
-          },
-    finishedOnPrimary:
-      sentCopy.stage === '$out' &&
-      typeof error === 'object' &&
-      error !== null &&
-      isWriteConcernError(error),
+        : { copy, counts: progress.copyCounts.get(progress.finished), removals },
     nextRunChecks,
   };
+}
+
+/**
+ * The operations that ran before the one that the apply stopped at, and that the next run repeats
+ * because they have no check. Left out are the moves in `finishedMoves`, whose own facts say so.
+ */
+function earlierOperationsOf(progress: Readonly<ApplyProgress>, skips: boolean): EarlierOperations {
+  const { operations, finished } = progress;
+  const reported = new Set(finishedMoves(progress).map(({ operationId }) => operationId));
+  const repeated = operations
+    .slice(0, finished)
+    .filter(({ id, postcheck }) => postcheck.length === 0 && !reported.has(id));
+  return { repeated: repeated.map(({ id }) => id), checksOff: !skips && finished > 0 };
 }
 
 /** What a later operation of the migration does to the validator of the collection a copy writes into, and the name the collection has by then. */
@@ -2129,7 +2148,9 @@ function rewriteFailure(
       );
     }
     const copy = copyTargetOf(plan);
-    if (copy?.stage === '$out' && isWriteConcernError(error)) return undefined;
+    if (copy !== undefined && isWriteConcernError(error) && !isPlannerMergeMove(op.run)) {
+      return undefined;
+    }
     if (copy !== undefined) {
       const name =
         copy.database === undefined ? copy.collection : `${copy.database}.${copy.collection}`;
@@ -2315,10 +2336,17 @@ export class MongoMigrationRunner {
       inFlight: false,
       inFlightMayHaveWritten: false,
       recordWriteUnresolved: false,
-      copyCounts: undefined,
+      copyCounts: new Map(),
       sentCopy: undefined,
     };
-    const advice = () => outCopyRerunText(progress);
+    const skips = runSkips(options.executionChecks);
+    const movesReport = () =>
+      finishedMovesReport(finishedMoves(progress), earlierOperationsOf(progress, skips));
+    const databaseUnchanged = () =>
+      options.databaseChangedBefore !== true &&
+      !changedDatabase &&
+      !progress.recordWriteUnresolved &&
+      !(progress.inFlight && progress.inFlightMayHaveWritten);
     const prismaContractSpace = isPrismaContractSpace(options.plan.spaceId ?? APP_SPACE_ID);
     const releaseCandidateAtStart = prismaContractSpace
       ? await this.releaseCandidateCollectionExists()
@@ -2334,52 +2362,55 @@ export class MongoMigrationRunner {
       );
     } catch (thrown) {
       if (isInvariantError(thrown)) throw thrown;
-      const text = advice();
+      const moves = movesReport();
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
       if (stopped === undefined) throw thrown;
       const ofExtension = !prismaContractSpace && spaceOfPlan(options.plan) !== APP_SPACE_ID;
       const error = namingOperation(thrown, stopped, ofExtension);
       const sentCopy = unrepeatableCopySentBy(stopped, progress);
-      const nextRunChecks = runSkips(options.executionChecks) && hasCheck(stopped);
       if (prismaContractSpace && !isStructuredError(error)) {
         const removedDuringRun =
           releaseCandidateAtStart === true &&
           (await this.releaseCandidateCollectionExists()) === false;
         result = notOk(prismaContractSpaceThrownFailure(stopped, error, removedDuringRun));
-      } else if (sentCopy?.confirmedFinished === false) {
-        const report = interruptedCopyReport(
-          interruptedCopyOf(stopped, sentCopy, error, progress, nextRunChecks),
-        );
-        if (isStructuredError(error)) {
-          const why = withSentence(error.why, `${report.summary}. ${report.why}`);
-          throw rewritten(error, { why: text === undefined ? why : withSentence(why, text) });
-        }
-        result = notOk(copyOutcomeUnknownFailure(error, report));
-      } else if (text === undefined) {
-        if (!inFlight || isStructuredError(error) || copyTargetOfTransform(stopped) === undefined)
-          throw error;
-        result = notOk(failureBeforeOrAfterCopy(stopped, error, sentCopy, nextRunChecks));
-      } else if (isStructuredError(error)) {
-        throw rewritten(error, { why: withSentence(error.why, text) });
       } else {
-        result = notOk(
-          thrownFailure(stopped, error, !inFlight, {
-            operations: operationsThatMayHaveRun(progress),
-            skips: runSkips(options.executionChecks),
-          }),
-        );
+        const copy =
+          sentCopy === undefined
+            ? undefined
+            : repeatableCopyOf(stopped, sentCopy, error, progress, skips && hasCheck(stopped));
+        const report =
+          copy === undefined ? undefined : copyReport(copy, earlierOperationsOf(progress, skips));
+        if (isStructuredError(error)) {
+          const reports = [
+            ...(report === undefined ? [] : [`${report.summary}. ${report.why}`]),
+            ...(moves === undefined ? [] : [moves.why]),
+          ];
+          throw reports.length === 0
+            ? error
+            : withOutcome(
+                rewritten(error, { why: withSentence(error.why, reports.join(' ')) }),
+                databaseUnchanged(),
+              );
+        }
+        if (copy !== undefined && report !== undefined) {
+          result = notOk(copyFailure(error, copy, report));
+        } else if (moves !== undefined) {
+          result = notOk(thrownFailure(stopped, error, !inFlight));
+        } else if (inFlight && copyTargetOfTransform(stopped) !== undefined) {
+          result = notOk(copyNotStartedFailure(stopped, error));
+        } else {
+          throw error;
+        }
       }
     }
+    const moves = result.ok ? undefined : movesReport();
     return result.ok
       ? ok({ ...result.value, changedDatabase })
       : notOk(
           withDatabaseUnchanged(
-            withAdvice(result.failure, advice()),
-            options.databaseChangedBefore !== true &&
-              !changedDatabase &&
-              !progress.recordWriteUnresolved &&
-              !(progress.inFlight && progress.inFlightMayHaveWritten),
+            moves === undefined ? result.failure : withReport(result.failure, moves),
+            databaseUnchanged(),
           ),
         );
   }
@@ -2427,8 +2458,8 @@ export class MongoMigrationRunner {
     let operationsExecuted = 0;
 
     for (const [operationIndex, operation] of operations.entries()) {
-      progress.copyCounts = undefined;
-      progress.copyCounts = await this.copyCountsBefore(operation);
+      const counts = await this.copyCountsBefore(operation);
+      if (counts !== undefined) progress.copyCounts.set(operationIndex, counts);
       progress.sentCopy = undefined;
       progress.inFlightMayHaveWritten = false;
       options.callbacks?.onOperationStart?.(operation);

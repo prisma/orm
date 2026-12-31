@@ -40,22 +40,12 @@ const copy = dataTransform('move Measurement documents to measurements', {
     ]),
 });
 const deletion = deleteDocuments({ collection: 'events', filter });
-const UNCHANGED = 'nothing wrote to or deleted from either collection since the apply started';
-/** What the next run does with the source: readings is copied whole and dropped, events only by the copy's filter. */
-const RERUN_COPIES = (source: string) =>
-  source === 'readings'
-    ? 'The next run copies every document of collection readings into collection measurements again, then drops collection readings, so before you run it, leave in collection readings only the documents that collection measurements does not hold yet.'
-    : `The next run copies every document of collection ${source} that the copy selects into collection measurements again, then deletes them from collection ${source}, so before you run it, leave in collection ${source} every document the copy does not select, and of those it selects only the ones that collection measurements does not hold yet.`;
-const SETTLE_BY_HAND = (source: string) =>
-  `delete nothing from either collection, and do not run the command again, until you have compared collections measurements and ${source} by hand and settled which documents each should keep: only you can tell which of their documents are which. ${RERUN_COPIES(source)}`;
-const UNSURE = (source: string) =>
-  `If you cannot be sure that ${UNCHANGED}, ${SETTLE_BY_HAND(source)} Otherwise`;
-const WRITES_STOPPED =
-  'Writes to collections measurements and events must still be stopped: that delete also removes any document written to collection events since the copy, which the copy did not take.';
-const STOPPED = `${WRITES_STOPPED} ${UNSURE('events')}`;
+/** The why of a move that finished its copy of 2 documents into the empty collection measurements. */
+const FINISHED = (id: string, source: string) =>
+  `Operation ${id} finished its copy and has no check, so the next run copies the documents that are still in collection ${source} into collection measurements again. Just before the copy started, the runner counted 0 documents in collection measurements, and 2 in collection ${source} that the copy selects.`;
 /** The why of a copy whose connection dropped; `target` and `selected` are what the runner counted before it. */
 const UNKNOWN = (target: string, selected: number) =>
-  `If the copy finished, or still finishes, the next run adds the same documents to collection measurements a second time. MongoDB can keep running a copy after the connection that sent it drops. Just before the copy started, the runner counted ${target} in collection measurements, and ${selected} in collection events that the copy selects. Operation ${deletion.id}, which deletes the copied documents from collection events, has not run. The steps that come before the next run are in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN.`;
+  `If the copy finished, or still finishes, the next run copies the same documents into collection measurements again. MongoDB can keep running a copy after the connection that sent it drops. Just before the copy started, the runner counted ${target} in collection measurements, and ${selected} in collection events that the copy selects. Operation ${deletion.id}, which deletes the copied documents from collection events, has not run.`;
 const failing = dataTransform('an operation that fails', {
   run: () => rawAggregate('events', [{ $nonsenseStage: 1 }]),
 });
@@ -174,7 +164,7 @@ describe('MongoMigrationPlanner and runner - a move into a new time-series colle
         ...(await state()),
       }).toEqual({
         advice: expect.stringContaining(
-          `Operation data_transform.move Measurement documents to measurements copied documents into collection measurements with an $out stage, and operation ${deletion.id}, which deletes them from collection events, has not finished. ${STOPPED}, before you run the command again, finish that delete yourself, on collection events with the filter and collation of its deleteDocuments call in the migration's migration.ts`,
+          `${FINISHED(copy.id, 'events')} Operation ${deletion.id}, which deletes the copied documents from collection events, has not run.`,
         ),
         second: 'applied',
         ...moved,
@@ -579,7 +569,7 @@ describe('MongoMigrationPlanner and runner - a move of two groups of models into
         further: await live.furtherPlanLabels(groupsTo),
       }).toEqual({
         advice: expect.stringContaining(
-          `Operation ${groupsCopy.id} copied documents into collection measurements with an $out stage, and operations ${measurementDeletion.id} and ${sampleDeletion.id}, which delete them from collection events, have not finished. Writes to collections measurements and events must still be stopped: those deletes also remove any document written to collection events since the copy, which the copy did not take. ${UNSURE('events')}, before you run the command again, finish those deletes yourself`,
+          `Operations ${measurementDeletion.id} and ${sampleDeletion.id}, which delete the copied documents from collection events, have not run.`,
         ),
         second: 'applied',
         measurements: [
@@ -661,7 +651,7 @@ describe('MongoMigrationPlanner and runner - the copy of the time-series rename 
         ...(await state()),
       }).toEqual({
         advice: expect.stringContaining(
-          `Operation data_transform.copy readings to measurements copied the documents of collection readings into collection measurements with an $out stage, and operation ${drop.id}, which drops collection readings, has not run. Writes to collections measurements and readings must still be stopped: deleting the documents of collection readings or dropping it also removes any document written to collection readings since the copy, which the copy did not take. ${UNSURE('readings')}, before you run the command again, delete the documents of collection readings or drop it yourself`,
+          `${FINISHED('data_transform.copy readings to measurements', 'readings')} Operation ${drop.id}, which drops collection readings, has not run.`,
         ),
         second: 'applied',
         readings: [],
