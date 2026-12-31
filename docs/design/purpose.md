@@ -75,7 +75,7 @@ It does not need to optimise for:
 - **Do not assume the folders under `projects/` are a roadmap.** They describe work in progress.
 - **Do not assume the ORM client is the only way to query.** The ORM is optional[^POS-35435] and builds the same relational AST as the SQL query builder, and there is a raw SQL lane ([ADR 015](../architecture%20docs/adrs/ADR%20015%20-%20ORM%20as%20Optional%20Extension.md), [ADR 247](../architecture%20docs/adrs/ADR%20247%20-%20Whole-query%20raw%20SQL%20is%20the%20fragment%20mechanism%20at%20statement%20position.md)). A request is often answered by a surface that already exists.
 
-[^POS-758402]: **POS-758402.** A feature that Prisma ORM lacks may be taken as unwanted only if a recorded decision refuses it. *Scope:* Everybody who judges or proposes a feature. The decision is an entry on "Declined features" or an accepted ADR, and not the folder `projects/`, which describes work in progress.
+[^POS-758402]: **POS-758402.** A feature that Prisma ORM lacks may be taken as unwanted only if a recorded decision refuses it. *Scope:* Everybody who judges or proposes a feature. The decision is an entry on "Declined features" or an accepted ADR, and not the folder `projects/`, which describes work in progress. *Explained in:* [Declined features](subjects/declined-features.md#declined-features)
 [^POS-35435]: **POS-35435.** An application must be able to query without using the ORM client. *Scope:* Every application on a SQL database, with the query builder or raw SQL. The facade contains the ORM client all the same. *Explained in:* [Principles](principles.md#compose-dont-configure-you-add-parts-and-set-no-global-flags), [Queries](subjects/queries.md#the-query-builder-writes-one-sql-statement-from-tables-and-columns)
 
 ## Agent guidance
@@ -86,7 +86,7 @@ If you are an agent working in this repo:
 - Before you judge a feature request or a pull request, or propose a feature, read the [vision](./00-purpose/vision.md) too, and judge it by [direction fit](../oss/pr-triage.md#step-5--direction-fit).
 - Open [Declined features](subjects/declined-features.md) before you propose a new surface. If an entry there covers the request, cite it.[^POS-322466]
 
-[^POS-322466]: **POS-322466.** Whoever judges or proposes a feature of Prisma ORM must first compare it with the purpose, the vision and the declined features. *Scope:* Agents that work in Prisma ORM's repository, for feature requests, pull requests and proposals of their own.
+[^POS-322466]: **POS-322466.** Whoever judges or proposes a feature of Prisma ORM must first compare it with the purpose, the vision and the declined features. *Scope:* Agents that work in Prisma ORM's repository, for feature requests, pull requests and proposals of their own. *Explained in:* [Declined features](subjects/declined-features.md#declined-features)
 
 <!-- recall:begin -->
 
