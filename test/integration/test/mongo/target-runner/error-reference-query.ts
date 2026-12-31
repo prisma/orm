@@ -15,7 +15,7 @@ const REFERENCE = fileURLToPath(
 export async function runErrorReferenceQuery(db: Db, otherDatabase?: string): Promise<Document[]> {
   const [, entry] =
     readFileSync(REFERENCE, 'utf8').split('### MIGRATION.COPY_OUTCOME_UNKNOWN\n') ?? [];
-  const command = entry?.match(/```js\n(db\..*)\n```/)?.[1];
+  const command = entry?.match(/^ *`(db\.getSiblingDB\(.*)`$/m)?.[1];
   if (command === undefined) throw new Error('The error reference has no query for a running copy');
   const shell = {
     getName: () => db.databaseName,

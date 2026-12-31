@@ -10,9 +10,8 @@ const MOVE_LIMITS =
 const OUT_LIMITS =
   'Stop writes to collection "measurements" too, for the whole apply, re-runs included: an $out stage replaces the collection with what it read, so a document written there while the copy runs is lost. An $out stage cannot write into a sharded collection.';
 
-function rerun(from: string): string {
-  return `The copy has no check, so it runs again on every run of the migration, and a run after the delete has finished writes back what collection "measurements" already holds. If the apply stops after the copy has started and before the delete has finished, follow the steps under MIGRATION.COPY_OUTCOME_UNKNOWN in the error reference before you run db migrate again. Otherwise it can copy the documents still in collection "${from}" into collection "measurements" a second time. Until then, delete nothing by hand: the copy may not have finished, so collection "${from}" may hold the only copy, and a delete by _id in collection "measurements" can also remove a document that it already held, because a time-series collection does not enforce a unique _id.`;
-}
+const RERUN =
+  'The copy has no check, so it runs again on every run of the migration, and a run after the delete has finished writes back what collection "measurements" already holds. If the apply stops after the copy has started and before the delete has finished, do not run db migrate again and do not delete documents from either collection yet. A new run could copy the documents twice, and a delete could remove documents that were never copied. First follow the steps under MIGRATION.COPY_OUTCOME_UNKNOWN in the error reference.';
 
 function unionText(moving: string): string {
   return `${LIMITS} So its run reads the documents collection "measurements" holds, adds those of ${moving} with a $unionWith stage, and writes them all back with an $out stage, which rewrites the whole collection:`;
@@ -58,7 +57,7 @@ describe('MongoMigrationPlanner, a document move into a time-series collection',
         '  rawAggregate("measurements", [\n    { $unionWith: { coll: "events", pipeline: [{ $match: <a filter that selects only those documents> }] } },\n    { $out: "measurements" },\n  ])',
       ],
       unions: [expect.stringContaining(unionText('model "Measurement"'))],
-      reruns: [rerun('events')],
+      reruns: [RERUN],
       limits: `${MOVE_LIMITS} ${OUT_LIMITS}`,
       apply: ONE_RUN,
     });
@@ -101,7 +100,7 @@ describe('MongoMigrationPlanner, a document move into a time-series collection',
         '  rawAggregate("measurements", [\n    { $unionWith: { coll: "tasks", pipeline: [{ $match: <a filter that selects only those documents> }] } },\n    { $out: "measurements" },\n  ])',
       ],
       unions: [expect.stringContaining(unionText('model "Reading"'))],
-      reruns: [rerun('tasks')],
+      reruns: [RERUN],
       limits: `${MOVE_LIMITS} ${OUT_LIMITS}`,
       apply: ONE_RUN,
     });
@@ -132,7 +131,7 @@ describe('MongoMigrationPlanner, a document move into a time-series collection',
         '  rawAggregate("measurements", [\n    { $unionWith: { coll: "events", pipeline: [{ $match: <a filter that selects only those documents> }] } },\n    { $out: "measurements" },\n  ])',
       ],
       unions: [expect.stringContaining(unionText('model "Measurement"'))],
-      reruns: [rerun('events')],
+      reruns: [RERUN],
       limits: `${MOVE_LIMITS} ${OUT_LIMITS}`,
       apply: ONE_RUN,
     });
@@ -169,7 +168,7 @@ describe('MongoMigrationPlanner, a document move into a time-series collection',
       ],
       unions: [expect.stringContaining(unionText('models "Measurement" and "Sample"'))],
       reruns: [
-        'The copy has no check, so it runs again on every run of the migration, and a run after the deletes have finished writes back what collection "measurements" already holds. If the apply stops after the copy has started and before the deletes have finished, follow the steps under MIGRATION.COPY_OUTCOME_UNKNOWN in the error reference before you run db migrate again. Otherwise it can copy the documents still in collection "events" into collection "measurements" a second time. Until then, delete nothing by hand: the copy may not have finished, so collection "events" may hold the only copy, and a delete by _id in collection "measurements" can also remove a document that it already held, because a time-series collection does not enforce a unique _id.',
+        'The copy has no check, so it runs again on every run of the migration, and a run after the deletes have finished writes back what collection "measurements" already holds. If the apply stops after the copy has started and before the deletes have finished, do not run db migrate again and do not delete documents from either collection yet. A new run could copy the documents twice, and a delete could remove documents that were never copied. First follow the steps under MIGRATION.COPY_OUTCOME_UNKNOWN in the error reference.',
       ],
       limits: `${MOVE_LIMITS} ${OUT_LIMITS}`,
       apply: ONE_RUN,
@@ -215,7 +214,7 @@ describe('MongoMigrationPlanner, a document move into a time-series collection',
         expect.stringContaining(unionText('model "Measurement"')),
         expect.stringContaining(unionText('model "Sample"')),
       ],
-      reruns: [rerun('events'), rerun('logs')],
+      reruns: [RERUN, RERUN],
       limits: `${MOVE_LIMITS} ${OUT_LIMITS}`,
       apply:
         'Both dataTransforms go in that one migration.ts. Run it to emit its ops.json, and apply it once with db migrate.',

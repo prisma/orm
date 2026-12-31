@@ -62,10 +62,10 @@ const stopsAtCheckedTransform = [...copyAndDelete, [{ _id: 1 }], []];
 const STEPS =
   'The steps that come before the next run are in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN.';
 const COPIED = (id: string, source: string, into = 'measurements') =>
-  `Before that, operation ${id} copied documents from collection ${source} into collection ${into}, and they may not all have been removed from collection ${source}.`;
+  `Before the failure, operation ${id} finished its copy from collection ${source} into collection ${into}.`;
 const STATE = `${COPIED(unionCopy.id, 'events')} Another run now can write documents twice. ${STEPS}`;
-const REPEATED = (id: string, source: string, into = 'measurements') =>
-  `Operation ${id} finished its copy and has no check, so the next run copies the documents that are still in collection ${source} into collection ${into} again. Just before the copy started, the runner counted 0 documents in collection ${into}, and 0 in collection ${source} for the copy to add.`;
+const REPEATED = (id: string, source: string) =>
+  `Operation ${id} finished its copy and has no check, so the next run repeats it. Collection ${source} held no document to copy just before the copy started. Only documents written there after that can be copied twice.`;
 const DELETION = `Operation ${deletion.id}, which deletes the copied documents from collection events,`;
 const STAY = 'The operations that ran before the failure stay applied.';
 
@@ -97,7 +97,7 @@ describe('MongoMigrationRunner, a stop after a move into a time-series collectio
       },
     });
     expect(failureFields(result.assertNotOk()).why).toMatch(
-      /^Documents the update changed before the error stay changed, .* Fix what MongoDB names; .* with node\. Operation /,
+      /^Documents the update changed before the error stay changed\. .* give the same result when it runs twice, .* Fix what MongoDB names; .* does not touch the database\. Operation /,
     );
     expect(
       endsWith(
@@ -128,7 +128,9 @@ describe('MongoMigrationRunner, a stop after a move into a time-series collectio
 
     const { message, why } = failureFields(result.assertNotOk());
     expect(message.endsWith(STEPS)).toBe(true);
-    expect(why).toContain('Each document needs its own value of the indexed fields.');
+    expect(why).toContain(
+      'Give each document its own value of the indexed fields, or remove the duplicates.',
+    );
     expect(why).not.toContain('run the command again');
     expect(
       endsWith(
@@ -238,10 +240,32 @@ describe('MongoMigrationRunner, a stop after a move into a time-series collectio
 
     const { message, why } = failureFields(result.assertNotOk());
     expect(message).toContain(
-      `${COPIED(unionCopy.id, 'events')} ${COPIED(readingsCopy.id, 'events', 'readings')} Another run now`,
+      `Before the failure, operation ${unionCopy.id} finished its copy from collection events into collection measurements; operation ${readingsCopy.id} finished its copy from collection events into collection readings. Another run now`,
     );
     expect(why).toContain(
-      `${REPEATED(unionCopy.id, 'events')} ${DELETION} may not have finished. ${REPEATED(readingsCopy.id, 'events', 'readings')} Operation ${otherDeletion.id}, which deletes the copied documents from collection events, has not run. ${STEPS}`,
+      `${REPEATED(unionCopy.id, 'events')} ${DELETION} may not have finished. ${REPEATED(readingsCopy.id, 'events')} Operation ${otherDeletion.id}, which deletes the copied documents from collection events, has not run. ${STEPS}`,
+    );
+  });
+
+  it('says what a time-series target holds now that the copy into it has finished', async () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.collections = [
+      { name: 'events', type: 'collection' },
+      { name: 'measurements', type: 'timeseries' },
+    ];
+    for (const rows of [[{ documents: 3 }], [{ documents: 2 }], []]) {
+      harness.driver.queueResponse(rows);
+    }
+    harness.driver.failUpdateManyWith(badValue);
+
+    const result = await execute(harness, [unionCopy, failingUpdate, deletion]);
+
+    const { message, why } = failureFields(result.assertNotOk());
+    expect(message).toContain(
+      `Before the failure, operation ${unionCopy.id} finished its copy from collection events into collection measurements, and collection events may still hold documents that it copied. Another run now can write documents twice.`,
+    );
+    expect(why).toContain(
+      `Operation ${unionCopy.id} finished its copy and has no check, so the next run copies the documents that are still in collection events into collection measurements again. Just before the copy started, the runner counted 3 documents in time-series collection measurements, and 2 in collection events for the copy to add. If nothing else has changed collection measurements since, it now holds 5. ${DELETION} has not run.`,
     );
   });
 

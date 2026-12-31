@@ -1,3 +1,4 @@
+import { DEFAULT_DATABASE_POLICIES } from '@internal/framework-components/control';
 import { AggregateCommand, MongoMergeStage } from '@internal/mongo-query-ast/execution';
 import { structuredError } from '@internal/utils/structured-error';
 import { MongoServerError, MongoWriteConcernError } from 'mongodb';
@@ -53,6 +54,17 @@ const out = dataTransform('written $out', {
 });
 const mergePlan = () => rawAggregate('events', [{ $merge: { into: 'copies', on: 'email' } }]);
 const merge = dataTransform('written $merge', { run: mergePlan });
+const mergeIntoSource = dataTransform('$merge into its own source', {
+  run: () =>
+    rawAggregate('items', [
+      { $match: {} },
+      { $set: { n: { $add: ['$n', 1] } } },
+      { $merge: { into: 'items' } },
+    ]),
+});
+const outReadingTarget = dataTransform('$out that reads its target', {
+  run: () => rawAggregate('events', [{ $unionWith: { coll: 'copies' } }, { $out: 'copies' }]),
+});
 const checked = dataTransform('checked $merge', {
   check: { source: () => rawAggregate('events', [{ $match: FILTER }, { $limit: 1 }]) },
   run: mergePlan,
@@ -88,12 +100,13 @@ const updateThrows = (error: unknown) => (harness: Harness) =>
   harness.driver.failUpdateManyWith(error);
 const UNKNOWN = 'MIGRATION.COPY_OUTCOME_UNKNOWN';
 
-/** The copy throws, or MongoDB answers with an error. */
 const whileCopying: readonly Way[] = [
   { way: 'move', operations: [move, moved] },
   { way: 'written $out', operations: [out] },
   { way: 'written $merge', operations: [merge] },
   { way: 'built $merge', operations: [builtMerge] },
+  { way: '$merge into its own source', operations: [mergeIntoSource] },
+  { way: '$out that reads its target', operations: [outReadingTarget] },
 ].flatMap(({ way, operations }) => [
   { way: `${way}: lost connection`, operations, arrange: copyThrows(LOST), code: UNKNOWN },
   { way: `${way}: write concern`, operations, arrange: copyThrows(NOT_REPLICATED), code: UNKNOWN },
@@ -339,7 +352,6 @@ async function endingOf({ operations, harness: options, arrange, options: execut
   };
 }
 
-/** Any wording that sends the reader into a new run. */
 const RUN_AGAIN =
   /\b(re-?run|run (it|them|the command|the migration|the apply|db migrate|db update)\b)/i;
 const WHERE_THE_STEPS_ARE =
@@ -362,7 +374,9 @@ describe('MongoMigrationRunner, every way to stop when a new run would repeat a 
       );
       if (code !== OWN_CODE.code) {
         expect(
-          message.endsWith(`Another run now can write documents twice. ${WHERE_THE_STEPS_ARE}`),
+          message.endsWith(
+            `Another run now ${way.operations.includes(out) ? 'replaces everything in collection copies, also documents written there since' : 'can write documents twice'}. ${WHERE_THE_STEPS_ARE}`,
+          ),
         ).toBe(true);
       }
       expect(`${message} ${why} ${advice}`).not.toMatch(RUN_AGAIN);
@@ -407,6 +421,20 @@ describe('MongoMigrationRunner, every way to stop when a new run would repeat a 
     const { code, message, why } = await endingOf(way);
 
     expect(code).toBe('MIGRATION.EXECUTION_FAILED');
+    expect(`${message} ${why}`).not.toContain('COPY_OUTCOME_UNKNOWN');
+  });
+
+  it('does not lead to the steps once the signature is written, because the next run starts after the migration', async () => {
+    const { code, message, why } = await endingOf({
+      way: '',
+      operations: [out],
+      harness: {
+        prismaCollectionOps: { ...NOOP_SIGNATURE_OPS, recordDatabasePolicies: async () => false },
+      },
+      options: { databasePolicies: DEFAULT_DATABASE_POLICIES },
+    });
+
+    expect(code).toBe('MIGRATION.CONCURRENT_CHANGE');
     expect(`${message} ${why}`).not.toContain('COPY_OUTCOME_UNKNOWN');
   });
 

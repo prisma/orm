@@ -335,6 +335,7 @@ export function makeContract(profileHash: string): MongoContract {
   // `introspectSchema` stub produces a passing verify.
   return {
     profileHash,
+    domain: { namespaces: {} },
     storage: {
       storageHash: 'dest',
       namespaces: {

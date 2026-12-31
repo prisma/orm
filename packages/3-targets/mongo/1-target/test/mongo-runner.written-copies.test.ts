@@ -108,7 +108,7 @@ describe('MongoMigrationRunner, a copy that somebody wrote', () => {
     expect(failureFields(result.assertNotOk())).toEqual({
       code: 'MIGRATION.COPY_OUTCOME_UNKNOWN',
       message: INTERRUPTED(copy.id),
-      why: `Operation ${copy.id} writes into collection ${into} with an aggregate that ends in ${stage}. If the copy finished, or still finishes, the next run ${stage === '$out' ? `replaces everything in collection ${into} with what it writes, and can write documents a second time if it reads collection ${into} itself` : 'can write the documents a second time, or change them again'}. ${KEEPS_RUNNING} ${REFERENCE}`,
+      why: `Operation ${copy.id} writes into collection ${into} with an aggregate that ends in ${stage}. ${stage === '$out' ? `The next run repeats the copy. A repeated copy replaces everything in collection ${into}. The copy also reads collection ${into}, so documents can end up there twice.` : 'If the copy finished, or still finishes, the next run can write the documents a second time, or change them again.'} ${KEEPS_RUNNING} ${REFERENCE}`,
       meta: {
         operationId: copy.id,
         stage,

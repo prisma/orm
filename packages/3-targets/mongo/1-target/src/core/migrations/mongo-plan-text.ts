@@ -120,6 +120,11 @@ export function timeSeriesCopyLimits(collection: string): string {
   return `Collection "${collection}" is a time-series collection, which a $merge stage cannot write into, and an $out stage replaces everything it holds.`;
 }
 
+/** What not to do when the apply stops between the start of a copy into a time-series collection and the end of the operations that empty its source. */
+function ifApplyStopsText(beforeText: string): string {
+  return `If the apply stops after the copy has started and ${beforeText}, do not run db migrate again and do not delete documents from either collection yet. A new run could copy the documents twice, and a delete could remove documents that were never copied. First follow the steps under MIGRATION.COPY_OUTCOME_UNKNOWN in the error reference.`;
+}
+
 /**
  * The copy of every document of collection `from` into the time-series collection `to` that
  * replaces it, as it goes in `migration.ts`, and what its re-run does: the plan drops `from` after
@@ -132,7 +137,7 @@ export function timeSeriesRenameCopyText(from: string, to: string): string {
     `${CODE_INDENT}${CODE_INDENT}${oneLine(jsonToTsSource({ $out: to }))},`,
     `${CODE_INDENT}])`,
   ].join('\n');
-  return `${timeSeriesCopyLimits(to)} So its run reads the documents collection "${to}" holds, adds those of collection "${from}" with a $unionWith stage, and writes them all back with an $out stage, which rewrites the whole collection:\n\n${call}\n\nThe copy has no check, so it runs again on every run of the migration; once collection "${from}" is dropped, it adds nothing. If the apply stops after the copy has started and before the drop has finished, follow the steps under MIGRATION.COPY_OUTCOME_UNKNOWN in the error reference before you run db migrate again. Otherwise it can copy the documents of collection "${from}" into collection "${to}" a second time. Until then, delete nothing by hand: the copy may not have finished, so collection "${from}" may hold the only copy.`;
+  return `${timeSeriesCopyLimits(to)} So its run reads the documents collection "${to}" holds, adds those of collection "${from}" with a $unionWith stage, and writes them all back with an $out stage, which rewrites the whole collection:\n\n${call}\n\nThe copy has no check, so it runs again on every run of the migration; once collection "${from}" is dropped, it adds nothing. ${ifApplyStopsText('before the drop has finished')}`;
 }
 
 function rawAggregateCall(
@@ -210,10 +215,8 @@ function unionDeletesText(
   const after = one
     ? `After it, add ${deletes}:`
     : `After it, add the operations that delete the documents of ${movingText(move)} from collection "${from}", one for each $unionWith stage, with that stage's filter:`;
-  const stop = one
-    ? 'If the apply stops after the copy has started and before the delete has finished,'
-    : 'If the apply stops after the copy has started and before the deletes have finished,';
-  return `${after}\n\n${calls}\n\n${collationWhy}\n\nThe copy has no check, so it runs again on every run of the migration, and a run after the ${one ? 'delete has' : 'deletes have'} finished writes back what collection "${to}" already holds. ${stop} follow the steps under MIGRATION.COPY_OUTCOME_UNKNOWN in the error reference before you run db migrate again. Otherwise it can copy the documents still in collection "${from}" into collection "${to}" a second time. Until then, delete nothing by hand: the copy may not have finished, so collection "${from}" may hold the only copy, and a delete by _id in collection "${to}" can also remove a document that it already held, because a time-series collection does not enforce a unique _id.`;
+  const before = `before the ${one ? 'delete has' : 'deletes have'} finished`;
+  return `${after}\n\n${calls}\n\n${collationWhy}\n\nThe copy has no check, so it runs again on every run of the migration, and a run after the ${one ? 'delete has' : 'deletes have'} finished writes back what collection "${to}" already holds. ${ifApplyStopsText(before)}`;
 }
 
 /**
@@ -313,7 +316,7 @@ function sharedTargetText(moves: readonly DocumentMove[]): string {
 function stopText(moves: readonly DocumentMove[]): string {
   const checked = moves.filter((move) => move.order.validatorChange === 'replaced');
   const start = moves.some(({ timeSeries }) => timeSeries)
-    ? 'If the apply stops after a copy into a time-series collection has started, follow the steps under MIGRATION.COPY_OUTCOME_UNKNOWN in the error reference before you run db migrate again. If it stops earlier, fix what stopped it and run db migrate again.'
+    ? 'If the apply stops, read its error. If it refers to MIGRATION.COPY_OUTCOME_UNKNOWN, follow the steps under that name in the error reference before you run db migrate again. Otherwise fix what stopped it and run db migrate again.'
     : 'If the apply stops, fix what stopped it and run db migrate again.';
   return `${start}${checked
     .map(

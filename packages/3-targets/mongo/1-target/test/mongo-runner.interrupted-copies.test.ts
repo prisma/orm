@@ -265,7 +265,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.COPY_OUTCOME_UNKNOWN',
       message: `Operation ${unionCopy.id} got no confirmation that its copy was replicated: ${NOT_REPLICATED.message}. Its copy finished on the primary, and a failover can still undo it. ${TWICE}`,
-      why: `Unless a failover undoes the copy, the next run copies the same documents into collection measurements again. Just before the copy started, the runner counted 3 documents in collection measurements, and 2 in collection events for the copy to add. If nothing else has changed collection measurements, it holds 5 once the copy has finished. ${DELETE_NOT_RUN} ${REFERENCE}`,
+      why: `Unless a failover undoes the copy, the next run copies the same documents into collection measurements again. Just before the copy started, the runner counted 3 documents in collection measurements, and 2 in collection events for the copy to add. If nothing else has changed collection measurements since, it now holds 5. ${DELETE_NOT_RUN} ${REFERENCE}`,
       meta: { databaseUnchanged: false },
     });
   });
@@ -278,7 +278,7 @@ describe('MongoMigrationRunner, a copy whose outcome the runner does not learn',
 
     const { why, meta } = failureFields(result.assertNotOk());
     expect({ why, meta }).toEqual({
-      why: `Operation ${unionCopy.id} writes into collection measurements with an aggregate that ends in $out. If the copy finished, or still finishes, the next run replaces everything in collection measurements with what it writes, and can write documents a second time if it reads collection measurements itself. ${KEEPS_RUNNING} ${REFERENCE}`,
+      why: `Operation ${unionCopy.id} writes into collection measurements with an aggregate that ends in $out. The next run repeats the copy. A repeated copy replaces everything in collection measurements. The copy also reads collection measurements, so documents can end up there twice. ${KEEPS_RUNNING} ${REFERENCE}`,
       meta: {
         operationId: unionCopy.id,
         stage: '$out',

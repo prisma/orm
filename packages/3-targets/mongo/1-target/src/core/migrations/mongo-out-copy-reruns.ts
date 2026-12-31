@@ -131,7 +131,7 @@ function deletesFromSource(
  * source: the delete with the filter of each `$unionWith` stage, or, for a copy of the whole
  * source, its drop. `undefined` when one of them is missing.
  */
-export function removalsOf(
+export function removalIndexesOf(
   operations: readonly AnyMongoMigrationOperation[],
   index: number,
   copy: UnionCopy,
@@ -155,7 +155,7 @@ export function pendingRemovals(
   index: number,
   copy: UnionCopy,
 ): readonly { readonly index: number; readonly id: string }[] {
-  return (removalsOf(operations, index, copy) ?? []).flatMap((removalIndex) => {
+  return (removalIndexesOf(operations, index, copy) ?? []).flatMap((removalIndex) => {
     const id = operations[removalIndex]?.id;
     return removalIndex < finished || id === undefined ? [] : [{ index: removalIndex, id }];
   });
@@ -173,10 +173,10 @@ export interface MoveWithSourceNotEmptied {
   }[];
 }
 
-/** `nextStarted` says whether the operation after the finished ones had started when the apply stopped. */
+/** `stoppedAtOperation` says whether the apply stopped at the operation after the finished ones, and not between two operations or after the last. */
 export function movesWithSourceNotEmptied(
   progress: Readonly<ApplyProgress>,
-  nextStarted: boolean,
+  stoppedAtOperation: boolean,
 ): readonly MoveWithSourceNotEmptied[] {
   const { operations, finished, copyCounts } = progress;
   return operations.slice(0, finished).flatMap((operation, index) => {
@@ -191,7 +191,7 @@ export function movesWithSourceNotEmptied(
         counts: copyCounts.get(index),
         removals: pending.map((removal) => ({
           id: removal.id,
-          started: nextStarted && removal.index === finished,
+          started: stoppedAtOperation && removal.index === finished,
         })),
       },
     ];

@@ -608,7 +608,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       message:
         'Operation data_transform.move User to members failed: the validator of collection archive.members rejected a document the copy wrote. What its copy wrote before that stays. Another run now can write documents twice. The steps that come before the next run are in the error reference, under MIGRATION.COPY_OUTCOME_UNKNOWN.',
       why: expect.stringContaining(
-        "If a later validator update checks the documents of collection archive.members against a new validator, in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so that update checks the moved documents; then run that migration.ts with node. Otherwise change the pipeline",
+        "If a later validator update checks the documents of collection archive.members against a new validator, in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so that update checks the moved documents; then run that migration.ts with node, which only writes its ops.json again and does not touch the database. Otherwise change the pipeline",
       ),
     });
   });

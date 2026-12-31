@@ -135,7 +135,7 @@ Three commands sign the application's tables without running a migration. `db in
 | PostgreSQL, SQLite | Nothing of its migrations. They all run in one transaction, which is undone. If the run first updated Prisma's own tables, that update stays |
 | MySQL, MariaDB, MongoDB | The operations that ran. The signature still names the contract from before the failed migration[^POS-72669] |
 
-In both cases, the user removes the cause and starts the same command again, except on MongoDB after a copy of documents that has no check: a new run can write them twice, so [the steps in the error reference](../../../reference/error-reference.md#migrationcopy_outcome_unknown) come first. It starts at the contract in the signature, and on the second group it skips every operation whose postchecks show that it is already in place. The error says whether the database was changed,[^POS-91191] because the user can't see it from outside.
+In both cases, the user removes the cause and starts the same command again, except on MongoDB after a copy of documents that has no check: a new run can write them twice, so [the steps in the error reference](../../../reference/error-reference.md#migrationcopy_outcome_unknown) come first. The new run starts at the contract in the signature, and on the second group it skips every operation whose postchecks show that it is already in place. The error says whether the database was changed,[^POS-91191] because the user can't see it from outside.
 
 [^POS-91191]: **POS-91191.** The error of a run that failed must say whether the database was changed. *Applies to:* Every run that changes a database, on every target.
 

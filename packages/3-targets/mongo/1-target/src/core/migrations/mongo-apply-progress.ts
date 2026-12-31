@@ -9,6 +9,8 @@ import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/contr
 export interface CopyCounts {
   readonly target: number;
   readonly selected: number;
+  /** Whether the target is a time-series collection. A user can write the same form of copy for an ordinary one. */
+  readonly targetIsTimeSeries: boolean;
 }
 
 /** An aggregate ending in `$out` or `$merge` that the runner sent. */
@@ -18,6 +20,8 @@ export interface SentCopy {
   readonly runsOn: string;
   /** The collection it writes into, with its database when the stage names one. */
   readonly into: string;
+  /** Whether its pipeline also reads the collection it writes into. An `$out` copy that does not read it duplicates nothing when it is repeated. */
+  readonly readsTarget: boolean;
   /** What the server's answer shows: that the copy finished, or that it stopped after it may have written documents. `undefined` while no answer shows either. */
   readonly confirmedOutcome: 'finished' | 'stoppedPartway' | undefined;
 }
@@ -28,6 +32,8 @@ export interface SentCopy {
  * is false while that operation can have changed nothing: none of its commands has run, or the
  * server refused its first one. `recordWriteUnresolved` is true while a write of the space's
  * signature or of the database's policies has been sent and its outcome is not known.
+ * `signatureWritten` is true once the space's signature is known to be written: the next run then
+ * starts after the migration.
  */
 export interface ApplyProgress {
   operations: readonly AnyMongoMigrationOperation[];
@@ -35,6 +41,7 @@ export interface ApplyProgress {
   inFlight: boolean;
   inFlightMayHaveWritten: boolean;
   recordWriteUnresolved: boolean;
+  signatureWritten: boolean;
   /**
    * By operation index, the documents counted just before each move into a time-series collection.
    * A move has no entry when its counts could not show whether the copy finished: a read failed, a
