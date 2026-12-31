@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A way to write queries that a package adds must be given the contract as a value."
+x-follows-from: [POS-71491, POS-71620]
 ---
 
 # Scope

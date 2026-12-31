@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Neither the runtime nor a middleware may ever have to parse SQL."
+x-follows-from: [POS-47896]
 ---
 
 # Scope

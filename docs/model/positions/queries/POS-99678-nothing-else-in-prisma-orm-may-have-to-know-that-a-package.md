@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Nothing else in Prisma ORM may have to know that a package has added a way to write queries."
+x-serves: [PRI-842620]
 ---
 
 # Scope

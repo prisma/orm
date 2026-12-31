@@ -9,4 +9,5 @@ SQL databases. The ORM client has no way of its own into the runtime
 
 # Presented in
 
+* [Plans, and new ways to write a query](../../design/subjects/queries/plans.md)
 * [Extending the runtime](../../design/subjects/runtime-and-middleware/extending.md)

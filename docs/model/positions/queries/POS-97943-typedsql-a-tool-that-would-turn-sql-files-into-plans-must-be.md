@@ -1,6 +1,8 @@
 ---
 type: Position
 description: "TypedSQL, a tool that would turn `.sql` files into plans, must be a command-line tool of its own if it comes, and stay outside the core."
+x-follows-from: [POS-47896]
+x-serves: [PRI-852760]
 ---
 
 # Scope

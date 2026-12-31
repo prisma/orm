@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A way to write queries that a package adds must use no private parts of the runtime."
+x-follows-from: [POS-71491]
 ---
 
 # Scope

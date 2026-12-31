@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "On PostgreSQL, a query must always name the schema of a table, even if the contract has only one."
+x-follows-from: [POS-17899]
 ---
 
 # Scope
