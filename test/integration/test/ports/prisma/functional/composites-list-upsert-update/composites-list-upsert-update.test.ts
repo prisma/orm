@@ -53,9 +53,9 @@ describe('ports/prisma/functional/composites/list/upsert-update', () => {
     () =>
       withComposites(async ({ db }) => {
         const id = new ObjectId().toHexString();
-        await db.comment_required_list.create(seedB(id));
+        await db.CommentRequiredList.create(seedB(id));
 
-        const comment = await db.comment_required_list.where({ id }).upsert({
+        const comment = await db.CommentRequiredList.where({ id }).upsert({
           create: { id, country: null, contents: [] },
           update: {
             country: 'Mars',
@@ -77,9 +77,9 @@ describe('ports/prisma/functional/composites/list/upsert-update', () => {
     () =>
       withComposites(async ({ db }) => {
         const id = new ObjectId().toHexString();
-        await db.comment_required_list.create(seedB(id));
+        await db.CommentRequiredList.create(seedB(id));
 
-        const comment = await db.comment_required_list.where({ id }).upsert({
+        const comment = await db.CommentRequiredList.where({ id }).upsert({
           create: { id, country: null, contents: [] },
           update: {
             country: 'Mars',
@@ -103,10 +103,10 @@ describe('ports/prisma/functional/composites/list/upsert-update', () => {
     () =>
       withComposites(async ({ db }) => {
         const id = new ObjectId().toHexString();
-        await db.comment_required_list.create(seedB(id));
+        await db.CommentRequiredList.create(seedB(id));
 
         // @ts-expect-error required `contents` list cannot be null
-        const promise = db.comment_required_list.where({ id }).upsert({
+        const promise = db.CommentRequiredList.where({ id }).upsert({
           create: { id, country: null, contents: [] },
           update: {
             country: 'France',
@@ -123,9 +123,9 @@ describe('ports/prisma/functional/composites/list/upsert-update', () => {
     () =>
       withComposites(async ({ db }) => {
         const id = new ObjectId().toHexString();
-        await db.comment_required_list.create(seedB(id));
+        await db.CommentRequiredList.create(seedB(id));
 
-        const comment = await db.comment_required_list.where({ id }).upsert({
+        const comment = await db.CommentRequiredList.where({ id }).upsert({
           create: { id, country: null, contents: [] },
           update: {
             country: 'Mars',
@@ -162,9 +162,9 @@ describe('ports/prisma/functional/composites/list/upsert-update', () => {
     () =>
       withComposites(async ({ db }) => {
         const id = new ObjectId().toHexString();
-        await db.comment_required_list.create(seedB(id));
+        await db.CommentRequiredList.create(seedB(id));
 
-        const comment = await db.comment_required_list.where({ id }).upsert({
+        const comment = await db.CommentRequiredList.where({ id }).upsert({
           create: { id, country: null, contents: [] },
           update: (u) => [u.contents.push({ text: 'Goodbye World', upvotes: [] })],
         });

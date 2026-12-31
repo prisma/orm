@@ -24,7 +24,7 @@ function connect(client: MongoClient, dbName: string) {
   return mongo({ contract: contractFromJson<Contract>(contractJson), mongoClient: client, dbName });
 }
 
-type Owners = ReturnType<typeof connect>['orm']['owners'];
+type Owners = ReturnType<typeof connect>['orm']['Owner'];
 
 /** Runs `fn` with a Prisma client over a passed-in client that has `options`, and a plain driver handle, on a database the contract manages. */
 function withClient(
@@ -62,18 +62,16 @@ describe.each<[string, MongoClientOptions]>([
       withClient(options, async ({ orm }, mongoDb) => {
         const owner = { badge: null, tokens: [], device: null };
 
-        const created = await orm.owners.create({ id: ada, name: 'Ada', tokens: [] });
+        const created = await orm.Owner.create({ id: ada, name: 'Ada', tokens: [] });
         expect(created).toEqual({ id: ada, name: 'Ada', ...owner });
         expectTypeOf(created.id).toEqualTypeOf<string>();
         expectTypeOf(created.badge).toEqualTypeOf<string | null>();
 
-        const posts = await orm.posts
-          .createAll([
-            { id: first, title: 'one', ownerId: ada },
-            { id: second, title: 'two', ownerId: ada },
-            { id: third, title: 'three', ownerId: bob },
-          ])
-          .toArray();
+        const posts = await orm.Post.createAll([
+          { id: first, title: 'one', ownerId: ada },
+          { id: second, title: 'two', ownerId: ada },
+          { id: third, title: 'three', ownerId: bob },
+        ]).toArray();
         expect(posts.map(({ id }) => id)).toEqual([first, second, third]);
 
         const raw = await mongoDb.collection('posts').findOne({ title: 'one' });
@@ -82,16 +80,17 @@ describe.each<[string, MongoClientOptions]>([
           [4, ada],
         ]);
 
-        expect(await orm.owners.where({ id: ada }).first()).toEqual(created);
-        expect(await orm.owners.where({ id: ada }).updateFirst({ name: 'Ada L.' })).toEqual({
+        expect(await orm.Owner.where({ id: ada }).first()).toEqual(created);
+        expect(await orm.Owner.where({ id: ada }).updateFirst({ name: 'Ada L.' })).toEqual({
           ...created,
           name: 'Ada L.',
         });
 
         const upsertBob = (name: string) =>
-          orm.owners
-            .where({ id: bob })
-            .upsert({ create: { id: bob, name, tokens: [] }, update: { name } });
+          orm.Owner.where({ id: bob }).upsert({
+            create: { id: bob, name, tokens: [] },
+            update: { name },
+          });
         expect(await upsertBob('Bob')).toEqual({ id: bob, name: 'Bob', ...owner });
         expect(await upsertBob('Bobby')).toEqual({ id: bob, name: 'Bobby', ...owner });
         expect(
@@ -103,13 +102,13 @@ describe.each<[string, MongoClientOptions]>([
           [4, bob],
         ]);
 
-        const withOwner = await orm.posts.include('owner').orderBy({ id: 1 }).all();
+        const withOwner = await orm.Post.include('owner').orderBy({ id: 1 }).all();
         expect(withOwner.map(({ id, owner: found }) => [id, found?.id])).toEqual([
           [first, ada],
           [second, ada],
           [third, bob],
         ]);
-        const withPosts = await orm.owners.include('posts').orderBy({ id: 1 }).all();
+        const withPosts = await orm.Owner.include('posts').orderBy({ id: 1 }).all();
         expect(withPosts.map(({ id, posts: found }) => [id, found.map((post) => post.id)])).toEqual(
           [
             [ada, [first, second]],
@@ -117,16 +116,15 @@ describe.each<[string, MongoClientOptions]>([
           ],
         );
 
-        const updated = await orm.posts
-          .where({ ownerId: ada })
+        const updated = await orm.Post.where({ ownerId: ada })
           .updateAll({ title: 'new' })
           .toArray();
         expect(updated.map(({ id, title }) => [id, title])).toEqual([
           [first, 'new'],
           [second, 'new'],
         ]);
-        expect((await orm.posts.where({ id: first }).deleteFirst())?.id).toBe(first);
-        const deleted = await orm.posts.where(all()).deleteAll().toArray();
+        expect((await orm.Post.where({ id: first }).deleteFirst())?.id).toBe(first);
+        const deleted = await orm.Post.where(all()).deleteAll().toArray();
         expect(deleted.map(({ id }) => id)).toEqual([second, third]);
         expect(await mongoDb.collection('posts').countDocuments()).toBe(0);
       }));
@@ -138,7 +136,7 @@ describe.each<[string, MongoClientOptions]>([
       withClient(options, async ({ orm }, mongoDb) => {
         const owners = mongoDb.collection('owners');
         const upsertBy = (uuid: string) =>
-          byUuid(orm.owners, uuid).upsert({
+          byUuid(orm.Owner, uuid).upsert({
             create: { id: ada, name: 'created', tokens: [], ...given },
             update: { name: uuid },
           });
@@ -161,7 +159,7 @@ describe.each<[string, MongoClientOptions]>([
     it('keeps the subtype in what an upsert stores and in its list operations', () =>
       withClient(options, async ({ orm }, mongoDb) => {
         const upsertAda = (change: 'addToSet' | 'pull' | 'push', token: string) =>
-          orm.owners.where({ id: ada, name: 'Ada' }).upsert({
+          orm.Owner.where({ id: ada, name: 'Ada' }).upsert({
             create: { id: ada, name: 'Ada', badge: bob, tokens: [first] },
             update: (u) => [u.tokens[change](token)],
           });
@@ -185,8 +183,7 @@ describe.each<[string, MongoClientOptions]>([
         const blobs = mongoDb.collection('blobs');
         const parts = [new UUID(ada), new Binary(bytesOf(ada))];
         await blobs.insertOne({ data: new Binary(bytesOf(bob)), parts });
-        await orm.blobs
-          .where({ data: bytesOf(bob) })
+        await orm.Blob.where({ data: bytesOf(bob) })
           .select('id')
           .upsert({ create: { parts: [] }, update: (u) => [u.parts.pull(bytesOf(ada))] });
         expect((await blobs.findOne())?.['parts'].map(stored)).toEqual([[4, ada]]);
@@ -199,7 +196,7 @@ describe.each<[string, MongoClientOptions]>([
           .insertMany(
             [ada, bob, cid].map((id) => ({ _id: new UUID(id), name: id[0], tokens: [] })),
           );
-        const { owners } = db.orm;
+        const { Owner: owners } = db.orm;
         const ids = async (found: typeof owners) =>
           (await found.orderBy({ id: 1 }).all()).map(({ id }) => id);
 
@@ -228,7 +225,7 @@ describe.each<[string, MongoClientOptions]>([
 
     it('is found in the query builder by the driver`s UUID, and by a prepared statement`s text', () =>
       withClient(options, async (db) => {
-        await db.orm.owners.create({ id: ada, name: 'Ada', tokens: [] });
+        await db.orm.Owner.create({ id: ada, name: 'Ada', tokens: [] });
         const runtime = await db.runtime();
         const names = async (id: UUID | string) =>
           (
@@ -242,7 +239,7 @@ describe.each<[string, MongoClientOptions]>([
               .toArray()
           ).map(({ name }) => name);
         const prepared = await db.prepare({ id: 'mongo/uuid@1' }, (p) =>
-          db.orm.owners.where({ id: p.id }).prepared.first(),
+          db.orm.Owner.where({ id: p.id }).prepared.first(),
         );
 
         expect(await names(new UUID(ada))).toEqual(['Ada']);
@@ -254,8 +251,8 @@ describe.each<[string, MongoClientOptions]>([
       withClient(options, async ({ orm }, mongoDb) => {
         const device = { serial: first, slots: [second, third] };
         const written = { id: ada, name: 'Ada', badge: bob, tokens: [first, second], device };
-        expect(await orm.owners.create(written)).toEqual(written);
-        await orm.owners.create({ id: bob, name: 'Bob', tokens: [] });
+        expect(await orm.Owner.create(written)).toEqual(written);
+        await orm.Owner.create({ id: bob, name: 'Bob', tokens: [] });
 
         const raw = await mongoDb.collection('owners').findOne({ name: 'Ada' });
         expect({
@@ -276,7 +273,7 @@ describe.each<[string, MongoClientOptions]>([
           ],
         });
 
-        const { owners } = orm;
+        const { Owner: owners } = orm;
         const names = async (found: typeof owners) => (await found.all()).map(({ name }) => name);
         expect({
           optional: await names(owners.where({ badge: bob })),
@@ -294,7 +291,7 @@ describe.each<[string, MongoClientOptions]>([
           embeddedList: ['Ada'],
         });
 
-        const one = orm.owners.where({ id: ada });
+        const one = orm.Owner.where({ id: ada });
         expect((await one.updateFirst((u) => [u.tokens.push(third)]))?.tokens).toEqual([
           first,
           second,
@@ -311,7 +308,7 @@ describe.each<[string, MongoClientOptions]>([
     it('refuses to create a document without its Uuid id', () =>
       withClient(options, async ({ orm }, mongoDb) => {
         // @ts-expect-error the id is missing
-        const created = orm.posts.create({ title: 'one', ownerId: ada });
+        const created = orm.Post.create({ title: 'one', ownerId: ada });
 
         await expect(created).rejects.toMatchObject({ code: 'ORM.FIELD_REQUIRED' });
         expect(await mongoDb.collection('posts').countDocuments()).toBe(0);
@@ -329,9 +326,9 @@ describe.each<[string, MongoClientOptions]>([
           ],
         };
         await expect(
-          orm.posts.create({ id: first, title: 'one', ownerId: 'ada' }),
+          orm.Post.create({ id: first, title: 'one', ownerId: 'ada' }),
         ).rejects.toMatchObject(refusal);
-        await expect(orm.posts.where({ ownerId: 'ada' }).all()).rejects.toMatchObject(refusal);
+        await expect(orm.Post.where({ ownerId: 'ada' }).all()).rejects.toMatchObject(refusal);
       }));
 
     it('refuses plain bytes another program stored, which the collection validator accepts', () =>
@@ -342,7 +339,7 @@ describe.each<[string, MongoClientOptions]>([
           ownerId: new UUID(ada),
         });
 
-        await expect(orm.posts.all()).rejects.toMatchObject({
+        await expect(orm.Post.all()).rejects.toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
           details: { path: '_id', collection: 'posts', received: 'binData', subtype: 0 },
           nextActions: [{ kind: 'user-choice' }, { kind: 'open-url' }],
@@ -373,7 +370,7 @@ describe.each<[string, MongoClientOptions]>([
           .collection<{ _id: UUID; name: string; [field: string]: unknown }>('owners')
           .insertOne({ _id: new UUID(ada), name: 'Ada', tokens: [], ...value });
 
-        await expect(orm.owners.where({ id: ada }).first()).rejects.toMatchObject({
+        await expect(orm.Owner.where({ id: ada }).first()).rejects.toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
           details: { path, collection: 'owners', received: 'binData', subtype: 0 },
         });
@@ -383,19 +380,19 @@ describe.each<[string, MongoClientOptions]>([
     it('leaves a Bytes field to subtype 0, and Bson keeps the subtype', () =>
       withClient(options, async ({ orm }, mongoDb) => {
         const bytes = bytesOf(ada);
-        const created = await orm.blobs.create({
+        const created = await orm.Blob.create({
           data: bytes,
           parts: [bytes],
           part: { data: bytes },
           raw: new UUID(ada),
         });
-        const read = await orm.blobs.where({ id: created.id }).first();
+        const read = await orm.Blob.where({ id: created.id }).first();
         for (const row of [created, read]) {
           expect([row?.data, row?.parts, row?.part]).toEqual([bytes, [bytes], { data: bytes }]);
           expect(stored(row?.raw)).toEqual([4, ada]);
         }
 
-        const byId = orm.blobs.where({ id: created.id });
+        const byId = orm.Blob.where({ id: created.id });
         const raw = read?.raw;
         if (raw === undefined || raw === null) throw new Error('raw was not read');
         await byId.updateFirst({ raw });
@@ -410,7 +407,7 @@ describe.each<[string, MongoClientOptions]>([
           const _id = new ObjectId();
           await blobs.insertOne({ _id, ...document });
 
-          const refused = orm.blobs.where({ id: _id.toHexString() });
+          const refused = orm.Blob.where({ id: _id.toHexString() });
           await expect(refused.first()).rejects.toMatchObject({
             code: 'RUNTIME.DECODE_FAILED',
             message: expect.stringContaining('Declare the field Uuid'),
@@ -434,8 +431,8 @@ describe.each<[string, MongoClientOptions]>([
     it('is read by the field`s type in the query builder, and as a Binary in db.raw and after a group', () =>
       withClient(options, async (db) => {
         const bytes = bytesOf(bob);
-        await db.orm.owners.create({ id: ada, name: 'Ada', tokens: [] });
-        await db.orm.blobs.create({ data: bytes, parts: [] });
+        await db.orm.Owner.create({ id: ada, name: 'Ada', tokens: [] });
+        await db.orm.Blob.create({ data: bytes, parts: [] });
         const runtime = await db.runtime();
 
         const [owner] = await runtime.query(db.mql.from('owners').build()).toArray();
@@ -468,7 +465,7 @@ describe.each<[string, MongoClientOptions]>([
       withClient(options, async ({ orm }, mongoDb) => {
         const blobs = mongoDb.collection('blobs');
         await blobs.insertOne({ data: new UUID(ada), parts: [] });
-        const byData = orm.blobs.where({ data: bytesOf(ada) });
+        const byData = orm.Blob.where({ data: bytesOf(ada) });
 
         expect(await byData.first()).toBeNull();
         await byData.upsert({ create: { data: bytesOf(ada), parts: [] }, update: { parts: [] } });
@@ -480,7 +477,7 @@ describe.each<[string, MongoClientOptions]>([
           name: 'Ada',
           tokens: [],
         });
-        expect(await orm.owners.where({ id: ada }).first()).toBeNull();
+        expect(await orm.Owner.where({ id: ada }).first()).toBeNull();
       }));
   },
 );
@@ -509,7 +506,7 @@ describe('a write that returns a document it cannot read', {
     withClient({}, async ({ orm }, mongoDb) => {
       const blobs = mongoDb.collection('blobs');
       await blobs.insertOne({ data: new UUID(ada), parts: [] });
-      const every = orm.blobs.where({ part: null });
+      const every = orm.Blob.where({ part: null });
       const parts = [bytesOf(bob)];
       const write = {
         updateFirst: () => every.updateFirst({ parts }),

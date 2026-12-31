@@ -41,8 +41,8 @@ describe('Mongo list fields', () => {
     'write every scalar list type, empty and filled, stored as the element BSON type and read back',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        await db.series.create(empty);
-        await db.series.create(filled);
+        await db.Series.create(empty);
+        await db.Series.create(filled);
 
         const [stored] = await mongoDb
           .collection('series')
@@ -69,7 +69,7 @@ describe('Mongo list fields', () => {
           types: ['int', 'double', 'long', 'objectId', 'decimal', 'binData', 'date', 'long'],
         });
 
-        const rows = await db.series.all();
+        const rows = await db.Series.all();
         expect(rows.map(({ id: _, ...row }) => row)).toEqual([empty, filled]);
       }),
     timeouts.spinUpMongoMemoryServer,
@@ -79,20 +79,17 @@ describe('Mongo list fields', () => {
     'set, compare and change a whole list and its elements through their element codec',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        await db.series.create(empty);
+        await db.Series.create(empty);
 
-        await db.series
-          .where(MongoFieldFilter.eq('ints', []))
-          .updateFirst({ ints: [3, 4], longs: [1n], ids: [idA] });
-        expect(await db.series.where(MongoFieldFilter.eq('ints', [3, 4])).all()).toHaveLength(1);
-        await db.series
-          .where(MongoFieldFilter.eq('longs', [new MongoParamRef(1n)]))
-          .updateFirst((u) => [
-            u.longs.push(2n),
-            u.ids.addToSet(idB),
-            u.doubles.push(2),
-            u.ints.pop(1),
-          ]);
+        await db.Series.where(MongoFieldFilter.eq('ints', [])).updateFirst({
+          ints: [3, 4],
+          longs: [1n],
+          ids: [idA],
+        });
+        expect(await db.Series.where(MongoFieldFilter.eq('ints', [3, 4])).all()).toHaveLength(1);
+        await db.Series.where(MongoFieldFilter.eq('longs', [new MongoParamRef(1n)])).updateFirst(
+          (u) => [u.longs.push(2n), u.ids.addToSet(idB), u.doubles.push(2), u.ints.pop(1)],
+        );
 
         const [stored] = await mongoDb
           .collection('series')
@@ -114,7 +111,7 @@ describe('Mongo list fields', () => {
           longTypes: ['long', 'long'],
           doubleTypes: ['double'],
         });
-        const [row] = await db.series.all();
+        const [row] = await db.Series.all();
         expect(row).toMatchObject({ ints: [3], longs: [1n, 2n], ids: [idA, idB], doubles: [2] });
       }),
     timeouts.spinUpMongoMemoryServer,
@@ -130,7 +127,7 @@ describe('Mongo list fields', () => {
     (field, codec, rule) =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         await expect(
-          db.series.create({ ...empty, [field]: [null] } as unknown as typeof empty),
+          db.Series.create({ ...empty, [field]: [null] } as unknown as typeof empty),
         ).rejects.toMatchObject({
           code: 'RUNTIME.ENCODE_FAILED',
           message: `Failed to encode field ${field}.0 in collection 'series' with codec '${codec}': ${codec} value ${rule}; received null`,

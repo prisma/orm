@@ -106,7 +106,7 @@ describe('db.prepare through mongo()', { timeout: timeouts.spinUpMongoMemoryServ
     const placeholder = new MongoPreparedParamRef('data', 'mongo/json@1', false);
 
     await expect(
-      db.orm.events.create({ data: placeholder as unknown as Record<string, never> }),
+      db.orm.Event.create({ data: placeholder as unknown as Record<string, never> }),
     ).rejects.toMatchObject({ code: 'ORM.ARGUMENT_INVALID', meta: { name: 'data' } });
     expect(await client.db(dbName).collection('events').countDocuments()).toBe(0);
     await db.close();

@@ -37,13 +37,13 @@ it(
       await createWithValidator(db, 'notes');
       const orm = mongo({ contract, mongoClient: client, dbName }).orm;
 
-      await orm.notes.create({ text: 'hello' });
+      await orm.Note.create({ text: 'hello' });
 
       const stored = await db.collection('notes').find().toArray();
       expect(
         stored.map(({ _id, ...rest }) => ({ objectId: _id instanceof ObjectId, ...rest })),
       ).toEqual([{ objectId: true, text: 'hello' }]);
-      expect(await orm.notes.select('text').all()).toEqual([{ text: 'hello' }]);
+      expect(await orm.Note.select('text').all()).toEqual([{ text: 'hello' }]);
     }),
   timeouts.spinUpMongoMemoryServer,
 );
@@ -56,13 +56,13 @@ it(
       await createWithValidator(db, 'tags');
       const orm = mongo({ contract, mongoClient: client, dbName }).orm;
 
-      expect(await orm.tags.create({ _id: 'red', label: 'Red' })).toEqual({
+      expect(await orm.Tag.create({ _id: 'red', label: 'Red' })).toEqual({
         _id: 'red',
         label: 'Red',
       });
 
       expect(await db.collection('tags').find().toArray()).toEqual([{ _id: 'red', label: 'Red' }]);
-      expect(await orm.tags.all()).toEqual([{ _id: 'red', label: 'Red' }]);
+      expect(await orm.Tag.all()).toEqual([{ _id: 'red', label: 'Red' }]);
       await expect(
         db.collection('tags').insertOne({ _id: new ObjectId(), label: 'x' }),
       ).rejects.toThrow('Document failed validation');

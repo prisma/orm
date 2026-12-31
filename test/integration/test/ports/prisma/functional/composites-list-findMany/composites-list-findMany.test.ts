@@ -53,9 +53,9 @@ describe('ports/prisma/functional/composites/list/findMany', () => {
       withComposites(async ({ db }) => {
         const id1 = new ObjectId().toHexString();
         const id2 = new ObjectId().toHexString();
-        await db.comment_required_list.createAndCount([dataA(id1), dataB(id2)]);
+        await db.CommentRequiredList.createAndCount([dataA(id1), dataB(id2)]);
 
-        const comment = await db.comment_required_list.where({ id: id1 }).all();
+        const comment = await db.CommentRequiredList.where({ id: id1 }).all();
 
         expect(comment).toHaveLength(1);
         expect(comment[0]).toEqual({
@@ -76,9 +76,9 @@ describe('ports/prisma/functional/composites/list/findMany', () => {
       withComposites(async ({ db }) => {
         const id1 = new ObjectId().toHexString();
         const id2 = new ObjectId().toHexString();
-        await db.comment_required_list.createAndCount([dataA(id1), dataB(id2)]);
+        await db.CommentRequiredList.createAndCount([dataA(id1), dataB(id2)]);
 
-        const comment = await db.comment_required_list.where({ contents: contentsA }).all();
+        const comment = await db.CommentRequiredList.where({ contents: contentsA }).all();
 
         expect(comment).toHaveLength(1);
         expect(comment[0]).toEqual({

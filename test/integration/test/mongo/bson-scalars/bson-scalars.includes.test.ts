@@ -43,7 +43,7 @@ describe('Mongo documents read through the ORM', () => {
           role: 'USER',
         });
 
-        const authors = await db.authors.orderBy({ id: 1 }).all();
+        const authors = await db.Author.orderBy({ id: 1 }).all();
 
         expect(authors).toStrictEqual([
           decodedAuthor,
@@ -66,7 +66,7 @@ describe('Mongo documents read through the ORM', () => {
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         await seed(mongoDb);
 
-        const books = await db.books.include('author').all();
+        const books = await db.Book.include('author').all();
 
         expect(books).toStrictEqual([{ ...decodedBook, author: decodedAuthor }]);
       }),
@@ -79,7 +79,7 @@ describe('Mongo documents read through the ORM', () => {
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         await seed(mongoDb);
 
-        const authors = await db.authors.include('books').all();
+        const authors = await db.Author.include('books').all();
 
         expect(authors).toStrictEqual([{ ...decodedAuthor, books: [decodedBook] }]);
       }),

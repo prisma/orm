@@ -246,7 +246,7 @@ const productData = [
 ] as const;
 
 export async function seed(db: Db) {
-  const products = await db.orm.products.createAll(
+  const products = await db.orm.Product.createAll(
     productData.map((p) => ({
       ...p,
       image: { url: `/images/products/${p.code.toLowerCase()}.jpg` },
@@ -269,7 +269,7 @@ export async function seed(db: Db) {
     };
   }
 
-  const users = await db.orm.users.createAll([
+  const users = await db.orm.User.createAll([
     {
       name: 'Alice Chen',
       email: 'alice@example.com',
@@ -291,7 +291,7 @@ export async function seed(db: Db) {
   const bob = users[1];
   if (!alice || !bob) throw new Error('Failed to seed users');
 
-  await db.orm.carts.create({
+  await db.orm.Cart.create({
     userId: alice.id,
     items: [
       {
@@ -307,7 +307,7 @@ export async function seed(db: Db) {
     ],
   });
 
-  const order = await db.orm.orders.create({
+  const order = await db.orm.Order.create({
     userId: bob.id,
     items: [
       {
@@ -321,7 +321,7 @@ export async function seed(db: Db) {
     statusHistory: [{ status: 'placed', timestamp: new Date('2026-03-01T10:00:00Z') }],
   });
 
-  await db.orm.locations.createAll([
+  await db.orm.Location.createAll([
     {
       name: 'Downtown Flagship',
       streetAndNumber: '100 Market St',
@@ -352,7 +352,7 @@ export async function seed(db: Db) {
     },
   ]);
 
-  await db.orm.invoices.create({
+  await db.orm.Invoice.create({
     orderId: order.id,
     items: [{ name: 'Leather Crossbody Bag', amount: 1, unitPrice: 149.99, lineTotal: 149.99 }],
     subtotal: 149.99,

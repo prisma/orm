@@ -59,7 +59,7 @@ describe('prepared ORM reads', { timeout: timeouts.spinUpMongoMemoryServer }, ()
 
   beforeEach(async () => {
     await client.db(dbName).dropDatabase();
-    const users = mongoOrm({ context, runtime }).users;
+    const users = mongoOrm({ context, runtime }).User;
     await users.createAndCount([
       user('Ann', 'Paris', ['admin']),
       user('Bob', 'Lyon', ['staff']),
@@ -84,7 +84,7 @@ describe('prepared ORM reads', { timeout: timeouts.spinUpMongoMemoryServer }, ()
   }
 
   it('runs a filter-expression where on a value-object scalar and a limit with the values of each run', async () => {
-    const users = mongoOrm({ context, runtime }).users;
+    const users = mongoOrm({ context, runtime }).User;
     const run = await prepareRead({ city: 'mongo/string@1', take: 'mongo/int32@1' }, (p) =>
       users
         .where(MongoFieldFilter.eq('homeAddress.city', p.city))
@@ -108,7 +108,7 @@ describe('prepared ORM reads', { timeout: timeouts.spinUpMongoMemoryServer }, ()
   });
 
   it('runs a placeholder on a list field and in an offset', async () => {
-    const users = mongoOrm({ context, runtime }).users;
+    const users = mongoOrm({ context, runtime }).User;
     const run = await prepareRead({ tag: 'mongo/string@1', skip: 'mongo/int32@1' }, (p) =>
       users
         .where({ tags: p.tag })
@@ -128,7 +128,7 @@ describe('prepared ORM reads', { timeout: timeouts.spinUpMongoMemoryServer }, ()
   });
 
   it('runs first() with an object-form where', async () => {
-    const users = mongoOrm({ context, runtime }).users;
+    const users = mongoOrm({ context, runtime }).User;
     const run = await prepareRead({ name: 'mongo/string@1' }, (p) =>
       users.where({ name: p.name }).select('name', 'email').prepared.first(),
     );
@@ -140,7 +140,7 @@ describe('prepared ORM reads', { timeout: timeouts.spinUpMongoMemoryServer }, ()
   });
 
   it('runs firstOrThrow(), which rejects when no document matches', async () => {
-    const users = mongoOrm({ context, runtime }).users;
+    const users = mongoOrm({ context, runtime }).User;
     const run = await prepareRead({ name: 'mongo/string@1' }, (p) =>
       users.where({ name: p.name }).select('name').prepared.firstOrThrow(),
     );
@@ -150,7 +150,7 @@ describe('prepared ORM reads', { timeout: timeouts.spinUpMongoMemoryServer }, ()
   });
 
   it('refuses a limit placeholder that first() replaces, as unused', async () => {
-    const users = mongoOrm({ context, runtime }).users;
+    const users = mongoOrm({ context, runtime }).User;
 
     await expect(
       prepareRead({ take: 'mongo/int32@1' }, (p) => users.limit(p.take).prepared.first()),

@@ -20,7 +20,7 @@ test('contractFromJson takes only a Mongo contract type', () => {
 test('each client infers the contract type from the value', () => {
   expectTypeOf(mongo({ contract })).toEqualTypeOf<MongoClient<Contract>>();
   expectTypeOf(mongoStatic({ contract })).toEqualTypeOf<MongoStaticContext<Contract>>();
-  expectTypeOf(mongo({ contract }).orm.users).toHaveProperty('all');
+  expectTypeOf(mongo({ contract }).orm.User).toHaveProperty('all');
 });
 
 test('no client takes contractJson', () => {

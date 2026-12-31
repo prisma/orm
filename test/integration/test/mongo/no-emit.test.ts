@@ -28,7 +28,7 @@ describeWithMongoDB('Mongo no-emit integration', (ctx) => {
 
     const context = executionContextFor(contract);
     const orm = mongoOrm({ context, runtime: ctx.runtime });
-    const tasks = await orm.tasks.include('assignee').all();
+    const tasks = await orm.Task.include('assignee').all();
 
     expect(tasks).toHaveLength(1);
     expect(tasks[0]).toMatchObject({

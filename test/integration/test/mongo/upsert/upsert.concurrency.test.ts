@@ -20,7 +20,7 @@ interface Case {
 
 const values = { int32: 0, int64: 0n, double: 0, decimal: '0', tags: [], items: [] };
 
-const upsertDoc = (docs: Orm['docs'], key: string, id = new ObjectId().toHexString()) =>
+const upsertDoc = (docs: Orm['Doc'], key: string, id = new ObjectId().toHexString()) =>
   docs.upsert({ create: { ...values, id, key }, update: (u) => [u.int32.inc(1)] });
 
 const byFilter = (filterOn: (id: string) => MongoFilterExpr): Case => ({
@@ -185,7 +185,7 @@ describe('simultaneous Mongo upserts of one new key', {
         account: await openAccount(orm, id, owner).catch((error: Error) => error.message),
       }));
       const results = await Promise.all(calls);
-      const stored = await orm.accounts.where({ id }).first();
+      const stored = await orm.Account.where({ id }).first();
       for (const { owner, account } of results) {
         if (owner === stored?.owner) expect(account).toMatchObject({ id, owner });
         else expect(account).toBe(`Account ${id} belongs to somebody else`);

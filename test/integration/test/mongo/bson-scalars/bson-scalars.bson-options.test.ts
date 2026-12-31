@@ -39,29 +39,27 @@ describe('Mongo Binary fields under the client`s BSON options', {
       dbName,
     });
     try {
-      const created = await db.orm.posts.create({
+      const created = await db.orm.Post.create({
         views: 1n,
         price: '1',
         thumbnail: bytes,
         meta: { a: 'b' },
       });
-      const [listed] = await db.orm.series
-        .createAll([
-          {
-            ints: [],
-            doubles: [],
-            longs: [],
-            ids: [],
-            decimals: [],
-            bytes: [bytes],
-            words: [],
-            flags: [],
-            dates: [],
-            points: [],
-          },
-        ])
-        .toArray();
-      const read = await db.orm.posts.where({ id: created.id }).first();
+      const [listed] = await db.orm.Series.createAll([
+        {
+          ints: [],
+          doubles: [],
+          longs: [],
+          ids: [],
+          decimals: [],
+          bytes: [bytes],
+          words: [],
+          flags: [],
+          dates: [],
+          points: [],
+        },
+      ]).toArray();
+      const read = await db.orm.Post.where({ id: created.id }).first();
 
       for (const value of [created.thumbnail, listed?.bytes[0], read?.thumbnail]) {
         expect(value).toEqual(bytes);

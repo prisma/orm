@@ -10,7 +10,7 @@ describe('relation loading via $lookup', { timeout: timeouts.spinUpMongoMemorySe
   const ctx = setupTestDb('relations_test');
 
   it('loads cart with user via include()', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Alice',
       email: 'alice@example.com',
       address: null,
@@ -37,7 +37,7 @@ describe('relation loading via $lookup', { timeout: timeouts.spinUpMongoMemorySe
   });
 
   it('loads invoice with order via include()', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Carol',
       email: 'carol@example.com',
       address: null,

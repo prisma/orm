@@ -66,7 +66,7 @@ describe('include() of a to-one relation that several documents match', () => {
           { _id: 'p2', ownerId: 'o1', bio: 'ada' },
           { _id: 'p3', ownerId: 'o2', bio: 'bob' },
         ]);
-        const owners = db.owners.select('id').orderBy({ id: 1 });
+        const owners = db.Owner.select('id').orderBy({ id: 1 });
         const read = async (query: typeof owners) =>
           (await query.include('profile').all().toArray()).map(({ id, profile }) => ({
             id,
@@ -103,8 +103,7 @@ describe('include() of a to-one relation that several documents match', () => {
         ]);
         await insert(mongoDb, 'pets', [{ _id: 'a' }, { _id: 'b' }]);
 
-        const rows = await db.owners
-          .select('id')
+        const rows = await db.Owner.select('id')
           .orderBy({ id: 1 })
           .include('listedPet')
           .all()
@@ -135,8 +134,7 @@ describe('include() over keys that are null, missing or lists', () => {
           { _id: 'null', ownerEmail: null, bio: 'x' },
         ]);
 
-        const rows = await db.owners
-          .select('id')
+        const rows = await db.Owner.select('id')
           .orderBy({ id: 1 })
           .include('emailProfile')
           .include('pets')
@@ -172,8 +170,7 @@ describe('include() over keys that are null, missing or lists', () => {
           { _id: 'nullInList', sitterEmails: [null] },
         ]);
 
-        const rows = await db.owners
-          .orderBy({ id: 1 })
+        const rows = await db.Owner.orderBy({ id: 1 })
           .include('pets')
           .include('petsOfEmails')
           .include('sitting')
@@ -253,8 +250,7 @@ describe('include() over keys that are null, missing or lists', () => {
             unchecked,
           );
 
-        const rows = await db.owners
-          .select('id')
+        const rows = await db.Owner.select('id')
           .orderBy({ id: 1 })
           .include('sittingForEmails')
           .all()
@@ -322,8 +318,7 @@ describe('include() of a relation to a variant', () => {
             { _id: 't3', task_kind: 'feature', assigneeId: 'p2', release: '8.2' },
           ]);
 
-          const rows = await db.people
-            .orderBy({ id: 1 })
+          const rows = await db.Person.orderBy({ id: 1 })
             .include('bug')
             .include('bugs')
             .all()

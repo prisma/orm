@@ -34,14 +34,14 @@ test('embeds are present in Scalars', () => {
 });
 
 test('ResultType of a root collection equals Scalars of the emitted model and is not never', () => {
-  expectTypeOf<ResultType<typeof db.users>>().not.toBeNever();
-  expectTypeOf<ResultType<typeof db.users>>().toEqualTypeOf<Scalars<Models.unbound_User>>();
-  expectTypeOf<ResultType<typeof db.tasks>>().not.toBeNever();
-  expectTypeOf<ResultType<typeof db.tasks>>().toEqualTypeOf<Scalars<Models.unbound_AnyTask>>();
+  expectTypeOf<ResultType<typeof db.User>>().not.toBeNever();
+  expectTypeOf<ResultType<typeof db.User>>().toEqualTypeOf<Scalars<Models.unbound_User>>();
+  expectTypeOf<ResultType<typeof db.Task>>().not.toBeNever();
+  expectTypeOf<ResultType<typeof db.Task>>().toEqualTypeOf<Scalars<Models.unbound_AnyTask>>();
 });
 
 test('ResultType of a reference include equals Shape with the relation key', () => {
-  const withAssignee = db.tasks.include('assignee');
+  const withAssignee = db.Task.include('assignee');
   expectTypeOf<ResultType<typeof withAssignee>>().toEqualTypeOf<
     Shape<Models.unbound_AnyTask, { '+': 'assignee' }>
   >();

@@ -23,9 +23,9 @@ describe('the MongoDB convenience date and time types against mongod', () => {
     'write every type as its BSON type and read each back as the value its type gives',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        await db.orders.create(written);
+        await db.Order.create(written);
         const stored = await mongoDb.collection('orders').findOne({ label: 'a' });
-        const read = await db.orders.where({ label: 'a' }).first();
+        const read = await db.Order.where({ label: 'a' }).first();
 
         expect({
           stored: {
@@ -79,9 +79,9 @@ describe('the MongoDB convenience date and time types against mongod', () => {
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
         const before = Date.now();
-        await db.orders.create(written);
+        await db.Order.create(written);
         const after = Date.now();
-        const read = await db.orders.where({ label: 'a' }).first();
+        const read = await db.Order.where({ label: 'a' }).first();
 
         expect({
           createdAt: read?.createdAt instanceof Date,
@@ -117,12 +117,12 @@ describe('the MongoDB convenience date and time types against mongod', () => {
     'refuse to read a calendar date stored at another time than midnight UTC, naming the field',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        await db.orders.create(written);
+        await db.Order.create(written);
         await mongoDb
           .collection('orders')
           .updateOne({ label: 'a' }, { $set: { shipBy: new Date('2024-02-29T09:30:00.000Z') } });
 
-        await expect(db.orders.where({ label: 'a' }).first()).rejects.toMatchObject({
+        await expect(db.Order.where({ label: 'a' }).first()).rejects.toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
           message: expect.stringMatching(
             /^Failed to decode field shipBy of the document with _id \w+ in collection 'orders' with codec 'mongo\/date-string@1': Codec 'mongo\/date-string@1' cannot read 2024-02-29T09:30:00.000Z: a calendar date is stored as a BSON date at midnight UTC\./,

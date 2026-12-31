@@ -18,7 +18,7 @@ describe('a placeholder on one item of a list, in a filter-expression where', ()
     const db = mongo({ contract });
     const filter = MongoFieldFilter.eq('nullableStrings.0', nullableItem);
 
-    expect(db.orm.lists.where(filter).prepared.all().plan.command).toEqual(
+    expect(db.orm.Lists.where(filter).prepared.all().plan.command).toEqual(
       new AggregateCommand('lists', [new MongoMatchStage(filter)]),
     );
     await db.close();
@@ -29,7 +29,7 @@ describe('a placeholder on one item of a list, in a filter-expression where', ()
     async (path) => {
       const db = mongo({ contract });
 
-      expect(() => db.orm.lists.where(MongoFieldFilter.eq(path, nullableItem))).toThrow(
+      expect(() => db.orm.Lists.where(MongoFieldFilter.eq(path, nullableItem))).toThrow(
         expect.objectContaining({
           code: 'ORM.ARGUMENT_INVALID',
           meta: { name: 'item', field: path, nullable: true, list: false },
@@ -45,7 +45,7 @@ describe('a placeholder as an item of a value-object list', () => {
     const db = mongo({ contract });
     const filter = MongoFieldFilter.eq('optionalEntries', [nullableItem]);
 
-    expect(() => db.orm.lists.where(filter)).toThrow(
+    expect(() => db.orm.Lists.where(filter)).toThrow(
       expect.objectContaining({
         code: 'ORM.ARGUMENT_INVALID',
         message:
