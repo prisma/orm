@@ -95,7 +95,7 @@ The JSON of an error is a part of the document that a command prints with `--jso
 
 A *finding*, something that a command was asked to look for, has the same form.[^POS-36863] This is one of `migration check`, for a ref that names an unknown contract, without some of its fields and steps:
 
-[^POS-36863]: **POS-36863.** A finding and a warning in JSON must have the same fields as an error, so that a program reads them with the same code. *Scope:* Every entry of `diagnostics`. It is only data that was never thrown, so it has no stack trace. *Explained in:* [Glossary](../../glossary.md#finding), [Command line](../command-line.md#an-error-says-why-it-happened-and-what-to-do-next), [What a script can rely on](../command-line/what-a-script-can-rely-on.md#with---json-every-command-prints-one-document-of-the-same-form), [Errors](../errors.md#db-verify-reports-a-finding-if-the-database-doesnt-satisfy-the-contract)
+[^POS-36863]: **POS-36863.** A finding and a warning in JSON must have the same fields as an error, so that a program reads them with the same code. *Scope:* Every entry of `diagnostics`. It is only data that was never thrown, so it has no stack trace. *Explained in:* [Glossary](../../glossary.md#finding), [Command line](../command-line.md#an-error-says-why-it-happened-and-what-to-do-next), [What a script can rely on](../command-line/what-a-script-can-rely-on.md#with---json-every-command-prints-one-document-of-the-same-form), [Errors](../errors.md#db-verify-reports-a-finding-if-the-database-doesnt-satisfy-the-contract), [Writing an error or a warning](writing-errors.md#a-check-returns-the-problems-that-it-finds-and-doesnt-throw-them)
 
 ```json
 {

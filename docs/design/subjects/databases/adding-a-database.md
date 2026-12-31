@@ -195,7 +195,7 @@ The driver implements `SqlDriver`, from `@prisma/orm-family-sql/relational-core/
 
 **The errors of your database reach the application in the form that all SQL databases share.**[^POS-99698] A query that fails there throws a `SqlQueryError` or a `SqlConnectionError` ([Errors](../errors.md)).
 
-[^POS-99698]: **POS-99698.** The errors of a SQL database must reach the application in a form that is common to all SQL databases. *Scope:* Every SQL database: a query that fails there throws a `SqlQueryError` or a `SqlConnectionError`. An application on MongoDB doesn't get these two. *Explained in:* [Databases](../databases.md#the-adapter-turns-each-plan-into-exactly-one-statement), [Errors](../errors.md#sqlqueryerror-and-sqlconnectionerror-have-the-same-form-for-every-sql-database)
+[^POS-99698]: **POS-99698.** The errors of a SQL database must reach the application in a form that is common to all SQL databases. *Scope:* Every SQL database: a query that fails there throws a `SqlQueryError` or a `SqlConnectionError`. An application on MongoDB doesn't get these two. *Explained in:* [Databases](../databases.md#the-adapter-turns-each-plan-into-exactly-one-statement), [Errors](../errors.md#sqlqueryerror-and-sqlconnectionerror-have-the-same-form-for-every-sql-database), [Writing an error or a warning](../errors/writing-errors.md#a-check-returns-the-problems-that-it-finds-and-doesnt-throw-them)
 
 ## Applications usually import Prisma ORM from your facade
 

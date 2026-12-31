@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The commands must contain no code for a family or a database, and call what the packages in the config bring."
+x-follows-from: [POS-19607]
 ---
 
 # Scope

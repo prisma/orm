@@ -143,13 +143,13 @@ Your code and your database can each be checked against the contract, without th
 
 Prisma ORM gives no warning whose advice you can't follow.[^PRI-814297] Suppose that a hosting company runs your database server, and that a newer version of it would be faster. A warning to upgrade would come back at every start, whatever you do, and would teach you to ignore warnings, also those that matter.[^ASM-112262] If you can deal with a fault in another way, the warning names that way instead.
 
-[^PRI-814297]: **PRI-814297.** **No warning may give advice that the user can't follow** Prisma ORM gives no warning whose advice the user can't follow. *Explained in:* [Errors](subjects/errors.md#a-warning-gives-only-advice-that-you-can-carry-out)
-[^ASM-112262]: **ASM-112262.** A warning that comes back whatever somebody does teaches them to ignore warnings, also those that matter.
+[^PRI-814297]: **PRI-814297.** **No warning may give advice that the user can't follow** Prisma ORM gives no warning whose advice the user can't follow. *Explained in:* [Errors](subjects/errors.md#a-warning-gives-only-advice-that-you-can-carry-out), [Writing an error or a warning](subjects/errors/writing-errors.md#a-warning-gives-only-advice-that-the-user-can-follow)
+[^ASM-112262]: **ASM-112262.** A warning that comes back whatever somebody does teaches them to ignore warnings, also those that matter. *Explained in:* [Writing an error or a warning](subjects/errors/writing-errors.md#a-warning-gives-only-advice-that-the-user-can-follow)
 
 Prisma ORM still reports every error[^POS-819405], because the rule restricts advice, and not information. It also says what it has left out or couldn't check.[^POS-26187] Otherwise you would take the result for complete.
 
 [^POS-819405]: **POS-819405.** Prisma ORM must report every error, also one about which the user can do nothing. *Scope:* Every error on every database. It then suggests no next step.
-[^POS-26187]: **POS-26187.** Prisma ORM must say what it has left out or couldn't check. *Scope:* Every command. For example, `migration plan` names in a warning each table that it leaves out because it is marked as `external`. *Explained in:* [Errors](subjects/errors.md#a-warning-gives-only-advice-that-you-can-carry-out)
+[^POS-26187]: **POS-26187.** Prisma ORM must say what it has left out or couldn't check. *Scope:* Every command. For example, `migration plan` names in a warning each table that it leaves out because it is marked as `external`. *Explained in:* [Errors](subjects/errors.md#a-warning-gives-only-advice-that-you-can-carry-out), [Writing an error or a warning](subjects/errors/writing-errors.md#a-warning-gives-only-advice-that-the-user-can-follow)
 
 ## Database tools must be safe to delegate to an agent
 

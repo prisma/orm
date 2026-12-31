@@ -12,3 +12,4 @@ Every SQL database: a query that fails there throws a `SqlQueryError` or a `SqlC
 * [Databases](../../../design/subjects/databases.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
 * [Errors](../../../design/subjects/errors.md)
+* [Writing an error or a warning](../../../design/subjects/errors/writing-errors.md)

@@ -10,3 +10,4 @@ Every warning about a choice that is valid for some users, for example not about
 # Presented in
 
 * [Errors](../../../design/subjects/errors.md)
+* [Writing an error or a warning](../../../design/subjects/errors/writing-errors.md)

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Each part of a target must have two descriptors in entry points of their own: `/control` for the commands and `/runtime` for queries."
+x-follows-from: [POS-59468]
 ---
 
 # Scope
