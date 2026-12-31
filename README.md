@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-31 10:50 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
+Updated 2026-12-31 10:53 UTC. You lifted the halt of 28 December, a few pull requests at a time. [#31633](https://github.com/prisma/orm/pull/31633), [#31655](https://github.com/prisma/orm/pull/31655), [#31620](https://github.com/prisma/orm/pull/31620) and [#31647](https://github.com/prisma/orm/pull/31647) are the first.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 2 other things.
 
@@ -98,7 +98,7 @@ Nothing to approve.
 | [#31626](https://github.com/prisma/orm/pull/31626) | `db update` no longer refuses the harmless rename of a model that shares a MongoDB collection with others | Is replaced by about 20 lines, where it had 3600 |
 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | The new reader calls it ready. CI, CodeRabbit and Steward are left, then you. Merges before [#31700](https://github.com/prisma/orm/pull/31700) |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | Goes into [#31695](https://github.com/prisma/orm/pull/31695) |
-| [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Goes on after [#31626](https://github.com/prisma/orm/pull/31626). Its author first lists what does not belong to its purpose |
+| [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Is reduced by about half to the stored list of fields. Rebuilt on `main` after [#31626](https://github.com/prisma/orm/pull/31626) |
 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Is reduced to one point, about half its size: 7.0 is the oldest server, tested and enforced |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Steward found ten points. Seven come from a commit that it shares with [#31686](https://github.com/prisma/orm/pull/31686) and go away when that one has merged; its author corrects the rest. Then Steward once more |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Is reduced to the read itself. The script and the long repair instructions leave it |
