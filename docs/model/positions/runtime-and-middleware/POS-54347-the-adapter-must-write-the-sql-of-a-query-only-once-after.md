@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The adapter must write the SQL of a query only once, after all middleware has rewritten it."
+x-follows-from: [POS-92282]
 ---
 
 # Scope

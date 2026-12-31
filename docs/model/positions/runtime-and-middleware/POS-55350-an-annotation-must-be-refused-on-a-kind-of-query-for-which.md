@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An annotation must be refused on a kind of query for which it isn't meant, by TypeScript and at run time."
+x-follows-from: [POS-56412]
 ---
 
 # Scope

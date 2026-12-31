@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A middleware that puts a value from outside into a query must put it there as a parameter, with `ParamRef.of` and the codec, and never as a literal."
+x-follows-from: [POS-92282]
 ---
 
 # Scope

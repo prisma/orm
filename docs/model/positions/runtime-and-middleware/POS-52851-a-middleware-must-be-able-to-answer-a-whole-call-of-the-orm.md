@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A middleware must be able to answer a whole call of the ORM client, and the client must then send no statement for it."
+x-follows-from: [POS-73758, POS-76927]
 ---
 
 # Scope

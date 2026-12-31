@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Each middleware that rewrites a query must get the query that the one before it has returned."
+x-follows-from: [POS-41868, POS-92282]
 ---
 
 # Scope

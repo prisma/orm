@@ -9,3 +9,4 @@ x-aliases: ["outcome of an activity"]
 
 * [Glossary](../../design/glossary.md)
 * [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)
+* [Writing a middleware](../../design/subjects/runtime-and-middleware/writing-middleware.md)

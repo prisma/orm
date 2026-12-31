@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A middleware that keeps results must neither answer a read in a transaction from them nor keep the result of such a read."
+x-follows-from: [POS-35400]
 ---
 
 # Scope

@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If no middleware has the hook `activityFinalized`, the runtime must not keep the activities of a transaction."
+x-follows-from: [POS-89912]
 ---
 
 # Scope

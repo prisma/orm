@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The commit or rollback of a transaction must return to the caller only when the hooks `activityFinalized` have finished for every activity that is finalized with it, and the transaction holds its connection until then."
+x-follows-from: [POS-76154]
 ---
 
 # Scope

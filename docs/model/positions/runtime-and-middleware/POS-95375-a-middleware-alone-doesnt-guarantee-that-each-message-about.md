@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A middleware alone doesn't guarantee that each message about a change arrives at another service."
+x-follows-from: [POS-97150]
 ---
 
 # Scope

@@ -13,3 +13,4 @@ SQL databases, with the hook `beforeCompile`, because its SQL would change other
 * [Queries](../../../design/subjects/queries.md)
 * [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
 * [Prepared statements](../../../design/subjects/runtime-and-middleware/prepared-statements.md)
+* [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

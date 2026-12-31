@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If several middleware could answer a query, the answer of the first one in the list must count, and those after it must not be asked."
+x-follows-from: [POS-41868]
 ---
 
 # Scope

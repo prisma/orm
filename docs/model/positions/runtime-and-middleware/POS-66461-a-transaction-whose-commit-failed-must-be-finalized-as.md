@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "A transaction whose commit failed must be finalized as unknown."
+x-follows-from: [ASM-855388, POS-76154]
 ---
 
 # Scope

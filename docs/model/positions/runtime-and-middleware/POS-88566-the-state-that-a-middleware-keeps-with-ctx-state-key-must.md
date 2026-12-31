@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The state that a middleware keeps with `ctx.state(key)` must belong to one activity alone, and be dropped when the activity is finalized."
+x-follows-from: [POS-29827]
 ---
 
 # Scope

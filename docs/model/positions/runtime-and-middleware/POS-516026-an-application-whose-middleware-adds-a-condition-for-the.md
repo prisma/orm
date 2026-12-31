@@ -11,3 +11,4 @@ SQL databases, for example a multi-tenant application that keeps the data of its
 # Presented in
 
 * [The cache](../../../design/subjects/runtime-and-middleware/the-cache.md)
+* [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

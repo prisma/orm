@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "Prisma ORM doesn't check a query that a middleware has rewritten before its SQL is written."
+x-follows-from: [POS-92282]
 ---
 
 # Scope

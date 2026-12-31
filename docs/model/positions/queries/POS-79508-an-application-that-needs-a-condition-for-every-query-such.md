@@ -13,3 +13,4 @@ Every application on a SQL database, because middleware can't rewrite raw SQL. A
 * [Principles](../../../design/principles.md)
 * [Queries](../../../design/subjects/queries.md)
 * [Runtime and middleware](../../../design/subjects/runtime-and-middleware.md)
+* [Writing a middleware](../../../design/subjects/runtime-and-middleware/writing-middleware.md)

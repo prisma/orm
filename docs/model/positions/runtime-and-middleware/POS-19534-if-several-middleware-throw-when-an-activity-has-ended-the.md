@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "If several middleware throw when an activity has ended, the caller must get the first error."
+x-follows-from: [POS-39195]
 ---
 
 # Scope

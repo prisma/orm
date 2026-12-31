@@ -8,3 +8,4 @@ description: "An activity is one act that the middleware of the runtime observes
 
 * [Glossary](../../design/glossary.md)
 * [Runtime and middleware](../../design/subjects/runtime-and-middleware.md)
+* [Writing a middleware](../../design/subjects/runtime-and-middleware/writing-middleware.md)

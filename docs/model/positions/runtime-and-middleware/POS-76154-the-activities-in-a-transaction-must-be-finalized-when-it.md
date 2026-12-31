@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The activities in a transaction must be finalized when it ends, with the outcome of the transaction."
+x-follows-from: [POS-21269]
 ---
 
 # Scope

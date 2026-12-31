@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "An activity that is still running when its transaction ends must be finalized when it ends itself, with the outcome of the transaction."
+x-follows-from: [POS-76154]
 ---
 
 # Scope

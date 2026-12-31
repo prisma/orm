@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "The author of a middleware that rewrites a query is responsible for a valid query."
+x-follows-from: [POS-29580]
 ---
 
 # Scope
