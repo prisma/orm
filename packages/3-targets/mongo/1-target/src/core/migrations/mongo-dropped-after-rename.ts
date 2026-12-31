@@ -336,7 +336,7 @@ export async function dropOfRenamedCollection(
               ...undo(holdsThem),
               followStep('db migrate of Prisma 8.0.1 ever stopped on this database'),
               choice(
-                `Only if ${name} does not hold the documents that were in ${from}, and ${EARLIER_STOP_CORRECTED}: restore ${failing.from}, or create it empty if it held nothing, and run the command again, which then drops ${name}`,
+                `Only if ${name} does not hold the documents that were in ${from}, and ${EARLIER_STOP_CORRECTED}: back up the documents in ${name} that you still need, also ones written after a stop. Then restore ${failing.from}, or create it empty if it held nothing, and run the command again, which then drops ${name}`,
               ),
             ],
           }
@@ -423,6 +423,10 @@ function neitherSignNorUpdate(updateCan = ''): string {
   return `Until db migrate has finished, run neither db sign, except as the upgrade instructions say, because it compares only the schema and can record data changes that never ran, nor db update${updateCan}`;
 }
 
+function capitalized(text: string): string {
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
 function holdsText(collection: string, documents: number): string {
   return `${collection} holds ${documents} ${documents === 1 ? 'document' : 'documents'}`;
 }
@@ -441,7 +445,7 @@ function madeByWriteStop(stop: {
 }): Pick<Stop, 'why' | 'steps'> {
   const { stillToRename, name, from, made, counts, undo } = stop;
   /** Neither the collections nor the renames show what `made` was copied from. */
-  const bringUpToDate = `${stopWrites(`${name} and the collection that ${made} was copied from`, 'the run has finished')}. Then compare ${made} with the collection it was copied from, which is often ${name}, and bring into ${made} what changed there after the copy, deletions included, because pending migrations can change those documents, too. If you don't know which collection that is, or a difference is unclear, stop here`;
+  const bringUpToDate = `${stopWrites(`${name} and the collection that ${made} was copied from`, `the run has finished and what only ${name} held is copied back`)}. Then compare ${made} with the collection it was copied from, which is often ${name}, and bring into ${made} what changed there after the copy, deletions included, because pending migrations can change those documents, too. If you don't know which collection that is, or a difference is unclear, stop here. Note, too, which documents that you need only ${name} holds, also ones written after a stop`;
   const copyIsKept = `Only if ${made} was filled on purpose, no pending migration reads or changes ${name} before the drop, and ${EARLIER_STOP_CORRECTED}`;
   const counted = counts.dropped !== undefined && counts.made !== undefined;
   const numbers =
@@ -461,7 +465,10 @@ function madeByWriteStop(stop: {
       ...(counts.made === 0
         ? [
             choice(
-              `${made} is empty, so neither fits. If somebody created it after a stop, drop it, and look at what ${name} holds`,
+              `${made} was empty when Prisma counted, so neither fits. ${capitalized(stopWrites(`${made} and ${name}`, 'the run has finished'))}, and count the documents in ${made} again. If it holds some now, find out which of the two it is`,
+            ),
+            choice(
+              `Only once the writes are stopped and ${made} is still empty: rename ${made} to an unused name, and don't drop it, so that nothing can be lost. Then look at what ${name} holds, and run the command again, which then says what to do about ${name}`,
             ),
           ]
         : []),
@@ -481,6 +488,9 @@ function madeByWriteStop(stop: {
       ),
       choice(
         `${copyIsKept}, and only once ${name} has an unused name and the writes are still stopped: run the command again, which then drops nothing`,
+      ),
+      choice(
+        `${copyIsKept}, and only once that run has finished: copy the documents that you need and that only ${name} held from the collection set aside into the one that ${made} has become, before the application writes again. First make the changes in them that the migrations of that run made to documents, because no run makes them again`,
       ),
       ...undo,
     ],

@@ -281,7 +281,7 @@ describe('dropOfRenamedCollection', () => {
       );
       expect(steps[1]).toMatch(/^If a holds .* follow "mongo-recorded-migrations"/);
       expect(steps.at(-1)).toBe(
-        'Only if a does not hold the documents that were in b, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database: restore b, or create it empty if it held nothing, and run the command again, which then drops a',
+        'Only if a does not hold the documents that were in b, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database: back up the documents in a that you still need, also ones written after a stop. Then restore b, or create it empty if it held nothing, and run the command again, which then drops a',
       );
       const goOn = steps.filter((step) => step.includes('run the command again'));
       expect(goOn).toHaveLength(migrations.length === 2 ? 1 : 2);
@@ -327,7 +327,7 @@ describe('dropOfRenamedCollection', () => {
         /^Only if b was filled on purpose, and a pending migration reads or changes a before the drop, don't rename a, /,
       );
       expect(steps[3]).toMatch(
-        /^Only if b was filled on purpose, no pending migration reads .*: stop the application's writes to a and .*, and keep them stopped until the run has finished\. Then compare b .* is unclear, stop here$/,
+        /^Only if b was filled on purpose, no pending migration reads .*: stop the application's writes to a and .*, and keep them stopped until the run has finished and what only a held is copied back\. Then compare b .* is unclear, stop here\. Note, too, which documents that you need only a holds, also ones written after a stop$/,
       );
       expect(steps[4]).toMatch(
         /^Only if b was filled on purpose, no pending migration reads .*, and only once the writes are stopped and b is up to date: rename a to an unused name\. Don't run db update while /,
@@ -336,6 +336,9 @@ describe('dropOfRenamedCollection', () => {
         /^Only if b was filled on purpose, no pending migration reads .*, and only once a has an unused name and the writes are still stopped: run the command again, which then drops nothing$/,
       );
       expect(steps[6]).toMatch(
+        /^Only if b was filled on purpose, .*, and only once that run has finished: copy the documents that you need and that only a held from the collection set aside into the one that b has become, before the application writes again\. First make the changes in them /,
+      );
+      expect(steps[7]).toMatch(
         /^If an earlier run renamed the real b.* follow "mongo-recorded-migrations"/,
       );
     });
@@ -366,9 +369,11 @@ describe('dropOfRenamedCollection', () => {
         b: { documents: 0 },
       });
 
-      expect(stepsOf(stop)).toContain(
-        'b is empty, so neither fits. If somebody created it after a stop, drop it, and look at what a holds',
-      );
+      expect(stepsOf(stop).slice(1, 3)).toEqual([
+        "b was empty when Prisma counted, so neither fits. Stop the application's writes to b and a, and keep them stopped until the run has finished, and count the documents in b again. If it holds some now, find out which of the two it is",
+        "Only once the writes are stopped and b is still empty: rename b to an unused name, and don't drop it, so that nothing can be lost. Then look at what a holds, and run the command again, which then says what to do about a",
+      ]);
+      expect(stepsOf(stop).join('\n')).not.toMatch(/drop it, and/);
     });
 
     it('says to move the new collection aside before the rename back in one migration', async () => {
@@ -438,7 +443,7 @@ describe('dropOfRenamedCollection', () => {
         `Then compare ${made} with the collection it was copied from, which is often a, and bring into ${made} what changed there after the copy, `,
       );
       expect(step).toContain(
-        "If you don't know which collection that is, or a difference is unclear, stop here",
+        "If you don't know which collection that is, or a difference is unclear, stop here. ",
       );
     },
   );

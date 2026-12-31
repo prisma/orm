@@ -244,7 +244,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
       expect({ command, commands }).toEqual({ command: undefined, commands: undefined });
     }
     expect(shown).toMatch(
-      /→ Look at what old holds, [^\n]*\. Until db migrate has finished, run neither db sign, except as the upgrade instructions say, [^\n]* nor db update, which can drop old[\s\S]*→ If old holds [\s\S]*→ Only if old does not hold the documents that were in new, and the upgrade instructions are done if db migrate of Prisma 8\.0\.1 ever stopped on this database: restore new/,
+      /→ Look at what old holds, [^\n]*\. Until db migrate has finished, run neither db sign, except as the upgrade instructions say, [^\n]* nor db update, which can drop old[\s\S]*→ If old holds [\s\S]*→ Only if old does not hold the documents that were in new, and the upgrade instructions are done if db migrate of Prisma 8\.0\.1 ever stopped on this database: back up the documents in old that you still need, [^\n]* Then restore new/,
     );
     expect(shown).not.toMatch(/prisma\S* db sign/);
     expect(await db.collection('old').countDocuments()).toBe(2);
