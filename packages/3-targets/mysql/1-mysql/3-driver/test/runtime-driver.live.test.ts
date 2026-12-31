@@ -1406,7 +1406,6 @@ function describeRuntimeDriver(server: DriverServer): void {
                   message: `A cancel on this ${server.displayName} connection could not be confirmed, so the connection can no longer be used`,
                   why: expect.stringContaining('before all its rows had been read'),
                   nextActions: [
-                    { kind: 'user-choice', label: expect.stringContaining('run all of it again') },
                     { kind: 'user-choice', label: expect.stringContaining('connection()') },
                   ],
                 };

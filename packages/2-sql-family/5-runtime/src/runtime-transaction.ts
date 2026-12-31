@@ -615,8 +615,7 @@ export function transactionClosedError(): Error {
         },
         {
           kind: 'user-choice' as const,
-          label:
-            'If the transaction timed out or a nested one could not be rolled back, run the whole transaction again. If it ran a statement that commits immediately, as CREATE TABLE does on some databases, first check what was stored.',
+          label: 'If the transaction timed out, give it a longer timeout or less to do.',
         },
         {
           kind: 'edit-file' as const,

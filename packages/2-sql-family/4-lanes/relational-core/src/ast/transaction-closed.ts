@@ -5,17 +5,12 @@ export function resultAfterTransactionClosedError(): Error {
   return Object.assign(
     runtimeError(
       'RUNTIME.TRANSACTION_CLOSED',
-      'The transaction ended before the result of this statement was read. The statement may have been sent, so check whether its changes are stored. Consume query results and await execute calls before the transaction ends.',
+      'The transaction ended before the result of this statement was read. The statement may have been sent, and then its changes were committed or rolled back with the transaction. Consume query results and await execute calls before the transaction ends.',
       {},
     ),
     {
       why: 'The transaction ended while this result was still being read: its callback returned, commit() or rollback() was called, it timed out, its connection was released or destroyed, or a nested transaction in it could not be rolled back.',
       nextActions: [
-        {
-          kind: 'user-choice' as const,
-          label:
-            'If the statement writes, check whether its changes are stored before you send it again.',
-        },
         {
           kind: 'edit-file' as const,
           label:

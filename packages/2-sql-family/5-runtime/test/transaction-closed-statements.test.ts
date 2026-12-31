@@ -216,7 +216,7 @@ describe('withTransaction when the callback returns', () => {
       why: expect.stringContaining('had already ended'),
       nextActions: [
         { kind: 'edit-file', label: expect.stringContaining('commit() or rollback()') },
-        { kind: 'user-choice', label: expect.stringContaining('run the whole transaction again') },
+        { kind: 'user-choice', label: expect.stringContaining('longer timeout') },
         { kind: 'edit-file', label: expect.stringContaining('Remove the second call') },
       ],
     });
@@ -243,11 +243,10 @@ describe('withTransaction when the callback returns', () => {
     expect(await pending).toMatchObject({
       ...transactionClosed,
       message: expect.stringContaining(
-        'The statement may have been sent, so check whether its changes are stored.',
+        'its changes were committed or rolled back with the transaction.',
       ),
       why: expect.stringContaining('still being read'),
       nextActions: [
-        { kind: 'user-choice', label: expect.stringContaining('check whether its changes') },
         { kind: 'edit-file', label: expect.stringContaining('commit() or rollback()') },
       ],
     });

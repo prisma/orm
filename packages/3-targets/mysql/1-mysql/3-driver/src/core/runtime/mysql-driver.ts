@@ -113,20 +113,15 @@ function settle(error: unknown, outcome: Outcome, server: MysqlServer): never {
 }
 
 function cancelNotConfirmed(displayName: string) {
-  const runAgain =
-    'If this happened in a transaction, run all of it again, because its commit was not sent. If it ran a statement that commits immediately, such as CREATE TABLE, first check what was stored.';
   const release =
     'If you took the connection yourself with connection(), release it, which closes it, and go on with another one. If you used db.transaction(), you have nothing to release.';
   return new CliStructuredError(
     'DRIVER.NOT_CONNECTED',
     `A cancel on this ${displayName} connection could not be confirmed, so the connection can no longer be used`,
     {
-      why: `A query on this connection was stopped before all its rows had been read, because your code read no further or because its transaction ended. So the driver cancelled the query with KILL QUERY. ${displayName} did not answer that in time. The cancel may still arrive and would interrupt whatever statement the connection runs then, so the driver sends no more statements on it.`,
-      fix: `${runAgain} ${release}`,
-      nextActions: [
-        { kind: 'user-choice', label: runAgain },
-        { kind: 'user-choice', label: release },
-      ],
+      why: `A query on this connection was stopped before all its rows had been read, because your code read no further or because its transaction ended. So the driver cancelled the query with KILL QUERY. ${displayName} did not answer that in time. The cancel may still arrive and would interrupt whatever statement the connection runs then, so the driver sends no more statements on it. If a transaction was open, its commit was not sent, so nothing that it wrote is stored, unless a statement in it commits immediately, such as CREATE TABLE.`,
+      fix: release,
+      nextActions: [{ kind: 'user-choice', label: release }],
     },
   );
 }
@@ -134,14 +129,14 @@ function cancelNotConfirmed(displayName: string) {
 function connectionReleased(displayName: string) {
   const awaitFirst =
     'If you took the connection yourself with connection(), send statements on it only until you release it, and await each one before release().';
-  const readTheOther =
-    'If this happened in db.transaction(), look at the error that db.transaction() rejects with. If the transaction ran out of time, give it a longer timeout or less to do.';
+  const allowMoreTime =
+    'If db.transaction() ran out of time, give it a longer timeout or less to do.';
   return new CliStructuredError('DRIVER.NOT_CONNECTED', `${displayName} connection was released`, {
-    why: 'The connection was already released or closed when this statement was sent, or it was released or closed while the statement waited for its turn or while its rows were still being read. release() and destroy() do that, and so does Prisma when db.transaction() runs out of time or cannot end its transaction.',
-    fix: `${awaitFirst} ${readTheOther}`,
+    why: 'The connection was already released or closed when this statement was sent, or it was released or closed while the statement waited for its turn or while its rows were still being read. release() and destroy() do that, and so does Prisma when db.transaction() runs out of time or cannot end its transaction. db.transaction() then rejects with an error of its own.',
+    fix: `${awaitFirst} ${allowMoreTime}`,
     nextActions: [
       { kind: 'edit-file', label: awaitFirst },
-      { kind: 'user-choice', label: readTheOther },
+      { kind: 'user-choice', label: allowMoreTime },
     ],
   });
 }
