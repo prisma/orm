@@ -88,7 +88,7 @@ The platform packages follow the domains, with three exceptions.[^POS-45810] `@p
 [^POS-58908]: **POS-58908.** The framework must be published as two packages: its layer `tooling` as `@prisma/orm-toolchain`, and the rest as `@prisma/orm-framework`. *Scope:* The framework. `@prisma/orm-framework` also contains the code that several targets share.
 [^POS-46190]: **POS-46190.** A deployed application is meant not to load `@prisma/orm-toolchain`. *Scope:* Every application, because the commands need large libraries, such as a code formatter. This isn't so yet: families and targets still depend on it.
 [^POS-33629]: **POS-33629.** The ORM client for SQL databases must be published in `@prisma/orm-family-sql`. *Scope:* The ORM client for SQL databases, although it belongs to the extensions domain.
-[^POS-76319]: **POS-76319.** The code that several targets share must be published in `@prisma/orm-framework`. *Scope:* The code in `packages/3-targets/0-shared`, such as the logic for dates and decimal numbers. The package of every target depends on the framework, so there is one copy.
+[^POS-76319]: **POS-76319.** The code that several targets share must be published in `@prisma/orm-framework`. *Scope:* The code in `packages/3-targets/0-shared`, such as the logic for dates and decimal numbers. The package of every target depends on the framework, so there is one copy. *Explained in:* [Packages and layering](../packages-and-layering.md#new-code-goes-into-the-core-only-if-it-cant-be-built-outside)
 
 The MariaDB target package contains only what MariaDB adds, and depends on that of MySQL.[^POS-48862]
 

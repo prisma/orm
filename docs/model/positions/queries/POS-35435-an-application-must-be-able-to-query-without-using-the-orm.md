@@ -12,4 +12,5 @@ Every application on a SQL database, with the query builder or raw SQL. The faca
 
 * [Purpose](../../../design/purpose.md)
 * [Principles](../../../design/principles.md)
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)
 * [Queries](../../../design/subjects/queries.md)

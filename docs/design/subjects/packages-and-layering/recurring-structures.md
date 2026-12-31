@@ -36,7 +36,7 @@ The *framework* is the code for all databases, a *family* that for one kind of d
 
 The framework can call something in a family or a target without importing it, and so can a family in a target. It defines an *affordance* for it: an interface, or an abstract base class if it can describe the difference itself. The family or the target implements this. An example is the emitting of a contract. The framework writes `contract.d.ts`, and has to call something that differs between SQL and MongoDB. It can't import the families, because the framework imports from no other domain:[^POS-77339]
 
-[^POS-77339]: **POS-77339.** If inner code has to call something that is implemented further out, it must call it through an interface or an abstract base class that doesn't stand further out than the caller. *Scope:* Every such call, for example of an adapter by the code that runs SQL queries. The inner code never imports the implementation. If the inner code can describe the difference itself, it has a base class whose methods the outer code fills in, and no interface.
+[^POS-77339]: **POS-77339.** If inner code has to call something that is implemented further out, it must call it through an interface or an abstract base class that doesn't stand further out than the caller. *Scope:* Every such call, for example of an adapter by the code that runs SQL queries. The inner code never imports the implementation. If the inner code can describe the difference itself, it has a base class whose methods the outer code fills in, and no interface. *Explained in:* [Packages and layering](../packages-and-layering.md#the-framework-and-the-families-define-interfaces-and-targets-implement-them)
 
 ```mermaid
 flowchart BT
@@ -49,7 +49,7 @@ Such an interface is known as a *service provider interface*, or SPI. In the dia
 
 The interface is in the innermost layer that has all types which it names.[^POS-18041] One might look for it near its implementations, but they have no influence on its place. Here, this layer is `core`. The interface names types from there, so it can't be further in ([ADR 185](../../../architecture%20docs/adrs/ADR%20185%20-%20SPI%20types%20live%20at%20the%20lowest%20consuming%20layer.md)).
 
-[^POS-18041]: **POS-18041.** An interface that is implemented further out must stand in the innermost layer in which all types that it names are known. *Scope:* Every interface of this kind, wherever its implementations are.
+[^POS-18041]: **POS-18041.** An interface that is implemented further out must stand in the innermost layer in which all types that it names are known. *Scope:* Every interface of this kind, wherever its implementations are. *Explained in:* [Packages and layering](../packages-and-layering.md#the-framework-and-the-families-define-interfaces-and-targets-implement-them)
 
 **This structure is used** if code has to call something that is implemented further out, and if there is more than one implementation, for example one for each family or target.[^POS-26043] The interface for adapters is of this kind, too. It is the one for behavior that differs between databases.
 
@@ -99,7 +99,7 @@ Each part of Prisma ORM uses the level that it knows.[^POS-83720] The contract i
 - The framework's interface gets a field that only one target needs, so that code can be shared. The framework has then learned about a target. The interface is kept small for this reason.[^POS-61820]
 - A family's level adds nothing. It is then left out.[^POS-44180]
 
-[^POS-61820]: **POS-61820.** The framework's interface for data to which targets add kinds must have no field that only one target needs. *Scope:* Migration operations and the contract in memory, because the framework would otherwise have learned about a target. *Explained in:* [Principles](../../principles.md#the-framework-defines-interfaces-and-each-databases-code-implements-them)
+[^POS-61820]: **POS-61820.** The framework's interface for data to which targets add kinds must have no field that only one target needs. *Scope:* Migration operations and the contract in memory, because the framework would otherwise have learned about a target. *Explained in:* [Principles](../../principles.md#the-framework-defines-interfaces-and-each-databases-code-implements-them), [Packages and layering](../packages-and-layering.md#the-framework-and-the-families-define-interfaces-and-targets-implement-them)
 [^POS-44180]: **POS-44180.** If a family has nothing to add to data that framework, family and target define together, its level must be left out. *Scope:* Migration operations and the contract in memory.
 
 A kind may exist on one target only. It still satisfies the framework's interface, so nothing has to treat it as a special case.[^POS-86193]

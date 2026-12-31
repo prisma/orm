@@ -12,4 +12,5 @@ Target descriptors, adapters and drivers
 * [Glossary](../../../design/glossary.md)
 * [Writing a command](../../../design/subjects/command-line/writing-a-command.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)
 * [Where the code of Prisma ORM is](../../../design/subjects/packages-and-layering/where-the-code-stands.md)

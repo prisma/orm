@@ -12,3 +12,4 @@ Every database, for example `@prisma/orm-mysql`
 * [Glossary](../../../design/glossary.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)

@@ -6,3 +6,7 @@ description: "A family must know only one data model and one query language, and
 # Scope
 
 Every family, such as SQL and MongoDB
+
+# Presented in
+
+* [Packages and layering](../../design/subjects/packages-and-layering.md)

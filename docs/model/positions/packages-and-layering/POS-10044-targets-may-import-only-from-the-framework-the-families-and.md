@@ -9,4 +9,5 @@ Every target and every extension. Within the targets domain, a package may impor
 
 # Presented in
 
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)
 * [Where the code of Prisma ORM is](../../../design/subjects/packages-and-layering/where-the-code-stands.md)

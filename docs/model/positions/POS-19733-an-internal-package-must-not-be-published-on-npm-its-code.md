@@ -6,3 +6,7 @@ description: "An internal package must not be published on npm: its code gets th
 # Scope
 
 Every package outside `packages/9-public`
+
+# Presented in
+
+* [Packages and layering](../../design/subjects/packages-and-layering.md)

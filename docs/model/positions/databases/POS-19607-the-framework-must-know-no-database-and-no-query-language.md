@@ -14,3 +14,4 @@ All code of the framework, in `packages/1-framework`, which serves every databas
 * [Glossary](../../../design/glossary.md)
 * [Databases](../../../design/subjects/databases.md)
 * [Extensions](../../../design/subjects/extensions.md)
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)

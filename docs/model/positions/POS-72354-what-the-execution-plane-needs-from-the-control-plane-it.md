@@ -1,6 +1,7 @@
 ---
 type: Position
 description: "What the execution plane needs from the control plane, it must get as data."
+x-follows-from: [POS-81935]
 ---
 
 # Scope
@@ -10,3 +11,4 @@ All code that runs in an application, above all through `contract.json`. A clien
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Packages and layering](../../design/subjects/packages-and-layering.md)

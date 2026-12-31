@@ -14,3 +14,4 @@ Every database. If it has the data model and query language of a family, the fam
 * [Databases](../../../design/subjects/databases.md)
 * [Adding a database](../../../design/subjects/databases/adding-a-database.md)
 * [Adding a family of databases](../../../design/subjects/databases/adding-a-family.md)
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)

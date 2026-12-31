@@ -9,4 +9,5 @@ Every family, so that a change for the one can't break the other
 
 # Presented in
 
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)
 * [Where the code of Prisma ORM is](../../../design/subjects/packages-and-layering/where-the-code-stands.md)

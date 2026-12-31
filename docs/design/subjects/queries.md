@@ -118,7 +118,7 @@ The builder uses the names of tables and columns, so you write `users` and `user
 The builder has no models, relations or includes.[^POS-78513] They belong to the ORM client, which is a layer of its own that your application can do without ([ADR 015](../../architecture%20docs/adrs/ADR%20015%20-%20ORM%20as%20Optional%20Extension.md)).[^POS-35435] They would make the builder larger, and harder to keep working in the same way on every SQL database.
 
 [^POS-78513]: **POS-78513.** The query builder must have no models, no relations and no includes. *Scope:* The query builder for SQL databases. What only an ORM needs belongs to the ORM client.
-[^POS-35435]: **POS-35435.** An application must be able to query without using the ORM client. *Scope:* Every application on a SQL database, with the query builder or raw SQL. The facade contains the ORM client all the same. *Explained in:* [Principles](../principles.md#compose-dont-configure-you-add-parts-and-set-no-global-flags), [Purpose](../purpose.md#what-not-to-assume)
+[^POS-35435]: **POS-35435.** An application must be able to query without using the ORM client. *Scope:* Every application on a SQL database, with the query builder or raw SQL. The facade contains the ORM client all the same. *Explained in:* [Principles](../principles.md#compose-dont-configure-you-add-parts-and-set-no-global-flags), [Purpose](../purpose.md#what-not-to-assume), [Packages and layering](packages-and-layering.md#each-database-has-packages-of-its-own-around-one-framework)
 
 ## Raw SQL is for statements that are clearest in SQL
 

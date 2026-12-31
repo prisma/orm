@@ -10,4 +10,5 @@ All code in the shared plane, such as the types of a contract and the code that 
 # Presented in
 
 * [Glossary](../../../design/glossary.md)
+* [Packages and layering](../../../design/subjects/packages-and-layering.md)
 * [Where the code of Prisma ORM is](../../../design/subjects/packages-and-layering/where-the-code-stands.md)

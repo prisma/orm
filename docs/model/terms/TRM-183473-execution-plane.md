@@ -7,3 +7,4 @@ description: "The execution plane is the code that works while the application r
 # Presented in
 
 * [Glossary](../../design/glossary.md)
+* [Packages and layering](../../design/subjects/packages-and-layering.md)
