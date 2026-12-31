@@ -70,7 +70,7 @@ function isOpened(given: unknown): given is Opened {
 }
 
 /** A copy of `isThenable` on purpose. `isThenable` runs for each row, and V8 slows it down for all rows once it has seen more than four shapes of objects. Calling it here would add shapes. */
-function isPromise(given: unknown): given is PromiseLike<unknown> {
+export function isPromise(given: unknown): given is PromiseLike<unknown> {
   return (
     typeof given === 'object' &&
     given !== null &&

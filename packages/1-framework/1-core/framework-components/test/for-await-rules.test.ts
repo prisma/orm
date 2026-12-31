@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
-import { describe, expect, it } from 'vitest';
+import { runInNewContext } from 'node:vm';
+import { describe, expect, it, vi } from 'vitest';
 import { AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
 import { queryStatement } from '../src/execution/query-statement';
 import type { ActivityContext, ParamRefMutator } from '../src/execution/runtime-middleware';
@@ -115,6 +116,43 @@ it.each(readers)(
   },
 );
 
+describe('a function that gives a list of promises', () => {
+  const lists: ReadonlyArray<readonly [string, () => unknown]> = [
+    ['an array', () => [...promises()]],
+    ['a synchronous generator', promises],
+  ];
+
+  describe.each(lists)('%s', (_list, make) => {
+    it.each(readers)('gives what they give, %s', async (_how, read) => {
+      expect(await read(new AsyncIterableResult<number>(() => untyped(make())))).toEqual([1, 2]);
+    });
+  });
+
+  it.each(readers)('rejects when one of them does, %s', async (_how, read) => {
+    const failure = new Error('row failed');
+    const rows = new AsyncIterableResult<number>(() =>
+      untyped([Promise.resolve(1), Promise.reject(failure)]),
+    );
+
+    await expect(read(rows)).rejects.toBe(failure);
+  });
+});
+
+it('closes a synchronous generator when a loop stops early', async () => {
+  const closed = vi.fn();
+  function* rows() {
+    try {
+      yield 1;
+      yield 2;
+    } finally {
+      closed();
+    }
+  }
+  for await (const _row of new AsyncIterableResult<number>(() => untyped(rows()))) break;
+
+  expect(closed).toHaveBeenCalledTimes(1);
+});
+
 it('documents of a cursor with a field done are rows', async () => {
   const documents = [{ done: true }, { done: false }];
 
@@ -124,12 +162,14 @@ it('documents of a cursor with a field done are rows', async () => {
   );
 });
 
-it('a caller that throws an error into the rows of an array gets that error', async () => {
+it.each([
+  ['promises', () => [...promises()]],
+  ['promises of another realm', () => [runInNewContext('Promise.resolve(1)')]],
+])('a caller that throws an error into a list of %s gets that error', async (_what, list) => {
   const thrown = new Error('thrown in');
-  const layered = new AsyncIterableResult(() => mapRows<number, number>(untyped([1, 2]), (n) => n));
-  const rows = layered[Symbol.asyncIterator]();
-  await rows.next();
+  const rows = new AsyncIterableResult<number>(() => untyped(list()))[Symbol.asyncIterator]();
 
+  expect(await rows.next()).toEqual({ done: false, value: 1 });
   await expect(rows.throw?.(thrown)).rejects.toBe(thrown);
 });
 

@@ -1,6 +1,6 @@
 import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
-import { FirstReadRows, type GetRows } from './first-read-rows';
+import { FirstReadRows, type GetRows, isPromise } from './first-read-rows';
 import {
   ArrayRows,
   CallerIterator,
@@ -60,7 +60,12 @@ function readerOf<Row>(rows: unknown): RowsReader<Row> | undefined {
   if (typeof rows !== 'object' || rows === null) return undefined;
   if (rows instanceof AsyncIterableResult) return takeRows<Row>(rows);
   if (isAsyncIterable<Row>(rows)) return new IteratorRows(rows[Symbol.asyncIterator]());
-  if (isIterable<Row>(rows)) return new ArrayRows(rows);
+  if (isIterable<Row>(rows)) {
+    // The types refuse a list of promises, but a mock beneath the ORM may give one. Only its first row is tested, because a test of each would slow down every list.
+    return Array.isArray(rows) && !isPromise(rows[0])
+      ? new ArrayRows<Row>(rows)
+      : new IteratorRows(eachRowOf<Row>(rows));
+  }
   return undefined;
 }
 
