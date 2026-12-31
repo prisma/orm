@@ -121,11 +121,13 @@ function codecFailure(
   const structured = isStructuredError(error) ? error : undefined;
   if (structured !== undefined && structured.code !== 'RUNTIME.DECODE_FAILED') return error;
   const message = error instanceof Error ? error.message : String(error);
+  // The runtime alone says which document failed and whether a write was stored, also when it leaves them out.
+  const { documentId: _documentId, write: _write, ...codecDetails } = structured?.meta ?? {};
   const failure = decodeFailure(
     document,
     path,
     ` with codec '${codec}': ${message}`,
-    { ...structured?.meta, codec, wirePreview: previewWireValue(wireValue) },
+    { ...codecDetails, codec, wirePreview: previewWireValue(wireValue) },
     structured?.nextActions,
   );
   failure.cause = error;
@@ -146,8 +148,10 @@ function isMember(
   codec: MongoCodec<string>,
 ): boolean {
   const { dataType } = codec;
+  const stored = dataType.toContract(codec.toDataTypeValue(value));
+  if (members.includes(stored)) return true;
   const keyOf = (json: JsonValue) => dataType.equalityKey?.(json) ?? canonicalStringify(json);
-  const key = keyOf(dataType.toContract(codec.toDataTypeValue(value)));
+  const key = keyOf(stored);
   return members.some((member) => keyOf(member) === key);
 }
 

@@ -68,7 +68,7 @@ function registry(): MongoCodecRegistry {
       fromWire: (): string => {
         throw structuredError('RUNTIME.DECODE_FAILED', 'Not today.', {
           nextActions: own,
-          meta: { mood: 'bad', path: 'elsewhere' },
+          meta: { mood: 'bad', path: 'elsewhere', documentId: '9', write: 'applied' },
         });
       },
       fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
@@ -250,10 +250,14 @@ describe('what a decode failure advises', () => {
   });
 
   it("only what the codec advises, when it does, and the codec's details give way", async () => {
-    const failure = await failureOf({ _id: 1, f: 1 }, { f: picky });
-    expect(failure).toMatchObject({
-      message: expect.stringContaining("with codec 'test/picky@1': Not today. A document"),
-      details: { mood: 'bad', path: 'f' },
+    const failure = await failureOf({ f: 1 }, { f: picky });
+    expect(failure.message).toContain("with codec 'test/picky@1': Not today. A document");
+    expect(failure.details).toEqual({
+      mood: 'bad',
+      collection: 'users',
+      path: 'f',
+      codec: 'test/picky@1',
+      wirePreview: '1',
     });
     expect(failure.nextActions).toEqual(own);
   });
