@@ -187,6 +187,7 @@ describe('documentCopiesOf', () => {
             { from: 'b', to: 'a' },
           ],
           droppedStoredNames: [],
+          unmappedStoredNames: [],
           variant: undefined,
         },
       ]),
@@ -202,8 +203,20 @@ describe('documentCopiesOf', () => {
   it('copies models whose documents change alike together', () => {
     expect(
       documentCopiesOf([
-        { name: 'Admin', storedNameMoves: [], droppedStoredNames: [], variant: undefined },
-        { name: 'Staff', storedNameMoves: [], droppedStoredNames: [], variant: undefined },
+        {
+          name: 'Admin',
+          storedNameMoves: [],
+          droppedStoredNames: [],
+          unmappedStoredNames: [],
+          variant: undefined,
+        },
+        {
+          name: 'Staff',
+          storedNameMoves: [],
+          droppedStoredNames: [],
+          unmappedStoredNames: [],
+          variant: undefined,
+        },
       ]),
     ).toEqual([{ models: ['Admin', 'Staff'], droppedStoredNames: [], fieldStages: [] }]);
   });
@@ -215,9 +228,16 @@ describe('documentCopiesOf', () => {
           name: 'Admin',
           storedNameMoves: [{ from: 'n', to: 'name' }],
           droppedStoredNames: [],
+          unmappedStoredNames: [],
           variant: undefined,
         },
-        { name: 'Staff', storedNameMoves: [], droppedStoredNames: [], variant: undefined },
+        {
+          name: 'Staff',
+          storedNameMoves: [],
+          droppedStoredNames: [],
+          unmappedStoredNames: [],
+          variant: undefined,
+        },
       ]),
     ).toEqual([
       {
@@ -236,12 +256,14 @@ describe('documentCopiesOf', () => {
           name: 'Admin',
           storedNameMoves: [{ from: 'a', to: 'x' }],
           droppedStoredNames: [],
+          unmappedStoredNames: [],
           variant: undefined,
         },
         {
           name: 'Staff',
           storedNameMoves: [{ from: 'b', to: 'x' }],
           droppedStoredNames: [],
+          unmappedStoredNames: [],
           variant: undefined,
         },
       ]),
@@ -266,6 +288,7 @@ describe('documentCopiesOf', () => {
           name: 'User',
           storedNameMoves: [{ from: 'name', to: 'fullName' }],
           droppedStoredNames: [],
+          unmappedStoredNames: [],
           variant: { field: 'kind', value: 'member' },
         },
       ]),
@@ -288,6 +311,7 @@ describe('documentCopiesOf', () => {
           name: 'User',
           storedNameMoves: [{ from: 'kind', to: 'oldKind' }],
           droppedStoredNames: [],
+          unmappedStoredNames: [],
           variant: { field: 'kind', value: 'member' },
         },
       ]),
@@ -307,6 +331,7 @@ describe('documentCopiesOf', () => {
           name: 'User',
           storedNameMoves: [{ from: 'name', to: 'fullName' }],
           droppedStoredNames: ['extra'],
+          unmappedStoredNames: [],
           variant: undefined,
         },
       ]),
@@ -322,8 +347,20 @@ describe('documentCopiesOf', () => {
   it('gives a model that drops a field its own copy', () => {
     expect(
       documentCopiesOf([
-        { name: 'Admin', storedNameMoves: [], droppedStoredNames: ['extra'], variant: undefined },
-        { name: 'Staff', storedNameMoves: [], droppedStoredNames: [], variant: undefined },
+        {
+          name: 'Admin',
+          storedNameMoves: [],
+          droppedStoredNames: ['extra'],
+          unmappedStoredNames: [],
+          variant: undefined,
+        },
+        {
+          name: 'Staff',
+          storedNameMoves: [],
+          droppedStoredNames: [],
+          unmappedStoredNames: [],
+          variant: undefined,
+        },
       ]),
     ).toEqual([
       { models: ['Admin'], droppedStoredNames: ['extra'], fieldStages: [{ $unset: ['extra'] }] },

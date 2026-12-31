@@ -33,6 +33,8 @@ export interface MovingModel {
   readonly storedNameMoves: readonly { readonly from: string; readonly to: string }[];
   /** The stored names of its documents that the destination model does not store, so the copy drops them. */
   readonly droppedStoredNames: readonly string[];
+  /** The stored names that the destination lists as unmapped, whose values the copy leaves alone. */
+  readonly unmappedStoredNames: readonly string[];
   /** The variant it is in the target, whose discriminator value its documents must hold there. */
   readonly variant: SelectedVariant | undefined;
 }
@@ -69,15 +71,17 @@ export interface DocumentMoveOrderInput {
 function fieldStagesOf({
   storedNameMoves,
   droppedStoredNames,
+  unmappedStoredNames,
   variant,
 }: MovingModel): readonly Document[] {
-  const written = new Set([
+  const kept = new Set([
     ...storedNameMoves.map(({ to }) => to),
+    ...unmappedStoredNames,
     ...(variant === undefined ? [] : [variant.field]),
   ]);
   const unset = [
     ...new Set([...storedNameMoves.map(({ from }) => from), ...droppedStoredNames]),
-  ].filter((from) => !written.has(from));
+  ].filter((from) => !kept.has(from));
   const set = [
     ...storedNameMoves.map(({ from, to }) => [to, `$${from}`] as const),
     ...(variant === undefined ? [] : [[variant.field, { $literal: variant.value }] as const]),

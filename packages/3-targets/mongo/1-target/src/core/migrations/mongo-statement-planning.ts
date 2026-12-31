@@ -103,7 +103,7 @@ import {
   renameRefused,
   type SharedCollection,
 } from './mongo-storage-renames';
-import { unmappedNamesOf } from './mongo-unmapped-fields';
+import { unmappedNamesIn, unmappedNamesOf } from './mongo-unmapped-fields';
 import {
   type OpFactoryCall,
   RenameCollectionCall,
@@ -1787,7 +1787,7 @@ interface DocumentsSelected {
 /**
  * The documents of a root model that lose `field`: all of them, or, when some of its destination
  * variants now store the field themselves, those whose discriminator value is none of theirs.
- * `undefined` when the root model's own documents still hold the field, whether one of its fields maps it or it is an unmapped field, such as one marked `@ignore`.
+ * `undefined` when the root model itself still stores the field.
  */
 function rootDocumentsLosing(
   contract: ContractWithDomain,
@@ -1795,13 +1795,7 @@ function rootDocumentsLosing(
   storedName: string,
 ): DocumentsSelected | undefined {
   const model = modelAt(contract, root);
-  if (
-    model === undefined ||
-    ownStores(model, storedName) ||
-    unmappedNamesOf(contract, root).has(storedName)
-  ) {
-    return undefined;
-  }
+  if (model === undefined || ownStores(model, storedName)) return undefined;
   const discriminator = model.discriminator?.field;
   const keeping = Object.entries(model.variants ?? {})
     .filter(([, variant]) => {
@@ -1826,7 +1820,7 @@ function rootDocumentsLosing(
 /**
  * The renames that move a field the documents of the origin model at `origin` store, from the
  * origin's stored name to the destination's: of its own fields, and of its bases' fields unless its
- * destination model stores the field itself, so the rename leaves its documents alone.
+ * destination model stores the field itself or lists it as unmapped, so the rename leaves its documents alone.
  */
 function storedNameMoves(
   input: ModelMatchInput,
@@ -1846,7 +1840,9 @@ function storedNameMoves(
     if (sameModel(rename.from, origin)) return [{ from, to }];
     const fromModel = modelAt(input.fromContract, rename.from);
     const ofABase = fromModel !== undefined && bases.includes(fromModel);
-    const keptByDestination = destinationModel !== undefined && ownStores(destinationModel, from);
+    const keptByDestination =
+      (destinationModel !== undefined && ownStores(destinationModel, from)) ||
+      (destination !== undefined && unmappedNamesOf(input.contract, destination).has(from));
     return ofABase && !keptByDestination ? [{ from, to }] : [];
   });
 }
@@ -1881,12 +1877,19 @@ export function movingModelOf(
 ): MovingModel {
   const storedNameMoves = movedStoredNames(input, [origin]);
   if (destination === undefined) {
-    return { name, storedNameMoves, droppedStoredNames: [], variant: undefined };
+    return {
+      name,
+      storedNameMoves,
+      droppedStoredNames: [],
+      unmappedStoredNames: [],
+      variant: undefined,
+    };
   }
+  const unmapped = unmappedNamesOf(input.contract, destination);
   const accounted = new Set([
     ...storedNameMoves.flatMap(({ from, to }) => [from, to]),
     ...storedFieldsOf(input.contract, destination),
-    ...unmappedNamesOf(input.contract, destination),
+    ...unmapped,
   ]);
   return {
     name,
@@ -1894,6 +1897,7 @@ export function movingModelOf(
     droppedStoredNames: [...storedFieldsOf(input.fromContract, origin)].filter(
       (stored) => !accounted.has(stored),
     ),
+    unmappedStoredNames: [...unmapped],
     variant: selectedVariantOf(input.contract.domain, destination),
   };
 }
@@ -1929,8 +1933,8 @@ function storedNamesRenamedInto(
  * name a rename gives to another of its fields, in a collection
  * the plan keeps: removing it is data loss, carried out by unsetting it from the documents that
  * hold it, in a collection whose control policy is `managed`. A variant's field is unset only from that variant's documents, by the discriminator value they hold once the plan's replacements ran, unless its destination
- * base now stores it, or the variant is now a root model whose documents still hold the field unmapped. A base field is unset from the documents of every variant that does not now
- * store it itself.
+ * base now stores it. A base field is unset from the documents of every variant that does not now
+ * store it itself. No field is unset that the new contract lists as unmapped in the collection, whichever model stored it before.
  */
 export function planFieldRemovals(input: FieldRemovalInput): readonly FieldRemoval[] {
   return modelCoordinates(input.fromContract).flatMap((origin) => {
@@ -1955,15 +1959,14 @@ export function planFieldRemovals(input: FieldRemovalInput): readonly FieldRemov
             discriminatorFilter: variantDiscriminatorFilter(variant),
           };
     const takenByRename = storedNamesRenamedInto(input, origin);
+    const unmapped = unmappedNamesIn(input.contract, collection);
     const losing = (storedName: string): DocumentsSelected | undefined => {
+      if (unmapped.has(storedName)) return undefined;
       if (takenByRename.has(storedName)) {
         return ofVariant ?? { filter: undefined, discriminatorFilter: undefined };
       }
       if (ofVariant !== undefined) {
-        const stillStored =
-          storedFieldsOf(input.contract, destination).has(storedName) ||
-          unmappedNamesOf(input.contract, destination).has(storedName);
-        return stillStored ? undefined : ofVariant;
+        return storedFieldsOf(input.contract, destination).has(storedName) ? undefined : ofVariant;
       }
       return rootDocumentsLosing(input.contract, destination, storedName);
     };

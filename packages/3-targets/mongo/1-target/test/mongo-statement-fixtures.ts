@@ -81,6 +81,8 @@ export interface CollectionSpec {
   readonly control?: ControlPolicy;
   readonly timeField?: string;
   readonly collation?: MongoCollationOptionsInput;
+  /** The stored names of the strings that the collection's documents hold, as its one document shape lists them. */
+  readonly holds?: readonly string[];
   /** The validator's whole `$jsonSchema`, in place of the one `required` gives. */
   readonly jsonSchema?: Record<string, unknown>;
 }
@@ -272,6 +274,27 @@ export function contract(
                     keys: [{ field, direction: 1 as const }],
                     unique: true,
                   })),
+                  ...(spec.holds === undefined
+                    ? {}
+                    : {
+                        documentShapes: [
+                          {
+                            fields: Object.fromEntries(
+                              spec.holds.map((field) => [
+                                field,
+                                {
+                                  type: {
+                                    kind: 'scalar',
+                                    codecId: 'mongo/string@1',
+                                    dataType: 'mongo/string',
+                                  },
+                                  nullable: false,
+                                },
+                              ]),
+                            ),
+                          },
+                        ],
+                      }),
                   ...(validatorJsonSchemaOf(spec) === undefined
                     ? {}
                     : {
