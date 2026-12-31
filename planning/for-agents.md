@@ -182,7 +182,7 @@ Go through this on the last commit, each time, also when only wording has change
 
 Then set its tickets to "In Review" in Linear, which means exactly "waits for Will", and back to "In Progress" when it becomes a draft again. Ask once, and again only if something has changed for him.
 
-**When findings keep coming,** stop after the second round and go back to points 1 and 2. A finding outside the central point becomes a ticket, not a commit. Many findings about warnings and advice mean that the cause behind them isn't fixed.
+**When findings keep coming,** stop after the second round and go back to points 1 and 2. A finding outside the central point becomes a ticket, not a commit, unless the pull request itself causes the fault or makes it worse. Many findings about warnings and advice mean that the cause behind them isn't fixed.
 
 ## The page of what needs Will
 
