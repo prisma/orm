@@ -1,5 +1,8 @@
+import postgresDriver from '@internal/driver-postgres/runtime';
 import { AsyncIterableResult, queryStatement } from '@internal/framework-components/runtime';
+import type { SqlQueryable } from '@internal/sql-relational-core/ast';
 import type { SqlMiddleware } from '@internal/sql-runtime';
+import { isOnCallStack } from '@repo/test-utils';
 import pg from 'pg';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import postgres, { type PostgresClient } from '../src/runtime/postgres';
@@ -129,15 +132,52 @@ const readers: ReadonlyArray<readonly [string, (rows: Read) => Promise<unknown>]
   ],
 ];
 
+/** Records how the rows of `on` are read, and of every connection and transaction that it opens. The rows themselves stay the driver's own, so this also notices when the runtime no longer recognizes them. */
+function watchReads<T extends SqlQueryable>(on: T, readAs: string[]): T {
+  const own = on.query.bind(on);
+  const query: SqlQueryable['query'] = (request) =>
+    own(
+      // The driver reads this field when it is about to send, in the turn in which its rows are read.
+      Object.defineProperty({ ...request }, 'preparedStatementHandle', {
+        get() {
+          readAs.push(isOnCallStack('fetchWholeResult') ? 'as a whole' : 'one by one');
+          return request.preparedStatementHandle;
+        },
+      }),
+    );
+  Object.assign(on, { query });
+  for (const opens of ['acquireConnection', 'beginTransaction', 'savepoint']) {
+    const open: unknown = Reflect.get(on, opens);
+    if (typeof open !== 'function') continue;
+    Object.assign(on, {
+      [opens]: async (...args: unknown[]) => watchReads(await open.apply(on, args), readAs),
+    });
+  }
+  return on;
+}
+
 describe.each(readers)('rows that are %s', (_reader, read) => {
-  it.each(Object.entries(ways))('are fetched as lists of values through %s', async (_way, way) => {
-    const { db, sent } = setup();
+  it.each(Object.entries(ways))(
+    'are fetched as lists of values, and taken as a whole, through %s',
+    async (_way, way) => {
+      const readAs: string[] = [];
+      const create = postgresDriver.create.bind(postgresDriver);
+      const created = vi
+        .spyOn(postgresDriver, 'create')
+        .mockImplementation((...args) => watchReads(create(...args), readAs));
+      const { db, sent } = setup();
 
-    await way(db, read);
+      try {
+        await way(db, read);
+      } finally {
+        created.mockRestore();
+      }
 
-    const reads = sent.filter(({ types }) => types !== undefined);
-    expect(new Set(reads.map(({ _rowMode }) => _rowMode))).toEqual(new Set(['array']));
-  });
+      const reads = sent.filter(({ types }) => types !== undefined);
+      expect(new Set(reads.map(({ _rowMode }) => _rowMode))).toEqual(new Set(['array']));
+      expect(new Set(readAs)).toEqual(new Set(['as a whole']));
+    },
+  );
 });
 
 describe('when a library has replaced the global Promise and a hook waits for each row', () => {

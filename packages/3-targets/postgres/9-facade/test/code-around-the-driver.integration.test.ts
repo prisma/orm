@@ -1,5 +1,5 @@
 import postgresDriver from '@internal/driver-postgres/runtime';
-import type { SqlQueryable } from '@internal/sql-relational-core/ast';
+import type { SqlConnection, SqlQueryable } from '@internal/sql-relational-core/ast';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -44,7 +44,8 @@ afterAll(async () => {
   await database.close();
 }, timeouts.spinUpPpgDev);
 
-const client = () => postgres({ contract, pg: pool, verifyContractSignature: false });
+const client = (options: { cursor?: { batchSize: number } } = {}) =>
+  postgres({ contract, pg: pool, verifyContractSignature: false, ...options });
 
 const readUsers = (db: Db): PromiseLike<User[]> =>
   db.orm.public.User.select('id', 'name')
@@ -117,6 +118,53 @@ describe('code around the query() of the driver', () => {
     expect(await connection.query(users(db))).toEqual(stored);
     await connection.release();
     expect(seen.filter(isRead)).toHaveLength(1);
+  });
+
+  describe('that reads a cursor of a held connection and fails', () => {
+    const failure = new Error('cannot mask');
+    /** Yields the rows through an iterator written by hand, which closes the cursor only in `return()`. */
+    function failingAfter(rowsBefore: number, connection: SqlConnection): SqlConnection {
+      const own = connection.query.bind(connection);
+      let failed = false;
+      const query: SqlQueryable['query'] = <Row>(request: Parameters<typeof own>[0]) => {
+        const rows = own<Row>(request)[Symbol.asyncIterator]();
+        if (failed) return { [Symbol.asyncIterator]: () => rows };
+        failed = true;
+        let read = 0;
+        return {
+          [Symbol.asyncIterator]: () => ({
+            next: async () => {
+              const result = await rows.next();
+              if (read++ === rowsBefore) throw failure;
+              return result;
+            },
+            return: async () => {
+              await rows.return?.();
+              return { done: true, value: undefined };
+            },
+          }),
+        };
+      };
+      return Object.assign(connection, { query });
+    }
+
+    it.each([0, 1])('closes it, so that the next query runs: after %i rows', async (rowsBefore) => {
+      const create = postgresDriver.create.bind(postgresDriver);
+      vi.spyOn(postgresDriver, 'create').mockImplementation((...args) => {
+        const driver = create(...args);
+        const acquire = driver.acquireConnection.bind(driver);
+        return Object.assign(driver, {
+          acquireConnection: async () => failingAfter(rowsBefore, await acquire()),
+        });
+      });
+      const db = client({ cursor: { batchSize: 1 } });
+      const connection = await db.runtime().connection();
+
+      await expect(connection.query(users(db))).rejects.toThrow(failure.message);
+      expect(await connection.query(users(db))).toEqual(stored);
+      await connection.release();
+      expect(await db.query(users(db))).toEqual(stored);
+    });
   });
 
   it('changes the rows, for example to mask a value', async () => {

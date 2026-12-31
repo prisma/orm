@@ -243,6 +243,39 @@ describe('trackFirstRead()', () => {
 
     expect(closed).toHaveBeenCalledOnce();
   });
+
+  describe.each([
+    ['the first', 0],
+    ['a later', 1],
+  ])('closes rows that come one by one when %s read fails', (_read, failsAt) => {
+    it.each<[string, () => Promise<never>]>([
+      ['rejects', () => Promise.reject(failure)],
+      [
+        'throws',
+        () => {
+          throw failure;
+        },
+      ],
+    ])('because it %s, and gives its error also when closing fails', async (_how, fail) => {
+      const close = vi.fn(async () => {
+        throw new Error('not closed');
+      });
+      let reads = 0;
+      const rows: AsyncIterable<User> = {
+        [Symbol.asyncIterator]: () => ({
+          next: () => {
+            const value = records[reads];
+            if (reads++ === failsAt || value === undefined) return fail();
+            return Promise.resolve({ done: false, value });
+          },
+          return: close,
+        }),
+      };
+
+      await expect(loop(trackFirstRead(rows, nothing))).rejects.toBe(failure);
+      expect(close).toHaveBeenCalledOnce();
+    });
+  });
 });
 
 it('recordOf() gives a column named __proto__, and the last value under a repeated name', () => {

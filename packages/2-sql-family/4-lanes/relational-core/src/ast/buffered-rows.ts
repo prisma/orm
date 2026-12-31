@@ -116,7 +116,7 @@ function trackRead<T>(read: () => Promise<T>, begin: () => () => void): Promise<
 /**
  * Returns the same rows, but calls `begin` right before the first read. `begin` returns a function, which is called when that read has settled, before the reader gets its result. The first read sends the statement and waits for its answer: every row when the driver has them all at once, and otherwise only the first one.
  *
- * For a `BufferedRows` it returns a `BufferedRows`, so that `fetchWholeResult` still works.
+ * For a `BufferedRows` it returns a `BufferedRows`, so that `fetchWholeResult` still works. It closes other rows when a read fails.
  */
 export function trackFirstRead<Row>(
   rows: AsyncIterable<Row>,
@@ -128,11 +128,20 @@ export function trackFirstRead<Row>(
     [Symbol.asyncIterator]() {
       const iterator = rows[Symbol.asyncIterator]();
       let started = false;
+      const read = () => {
+        if (started) return iterator.next();
+        started = true;
+        return trackRead(() => iterator.next(), begin);
+      };
       return {
-        next: () => {
-          if (started) return iterator.next();
-          started = true;
-          return trackRead(() => iterator.next(), begin);
+        next: async () => {
+          try {
+            return await read();
+          } catch (error) {
+            // `for await` doesn't close an iterator that failed. One written by hand, around a cursor, may leave the cursor open, and the next query on the connection would wait for it forever.
+            await closeQuietly(iterator);
+            throw error;
+          }
         },
         return: async () => {
           await iterator.return?.();
@@ -141,4 +150,11 @@ export function trackFirstRead<Row>(
       };
     },
   };
+}
+
+/** Closes an iterator whose read failed. The reader gets the error of the read, so an error of closing has nobody to go to. */
+async function closeQuietly(iterator: AsyncIterator<unknown>): Promise<void> {
+  try {
+    await iterator.return?.();
+  } catch {}
 }

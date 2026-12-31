@@ -7,13 +7,17 @@ import type { PostgresDriverCreateOptions } from '../src/exports/runtime';
 import postgresRuntimeDriverDescriptor from '../src/exports/runtime';
 import { preparedStatementHandle, queryRows, recordsOf } from './sql-queryable-test-utils';
 
+/** Has pg give each value as the text that the server sent, as the driver does. */
+const asText = { getTypeParser: () => (value: string) => value };
+
+/** What a statement gives: its rows, or the message and the SQLSTATE of its error, which pg calls `code`. */
 const outcome = async (run: () => Promise<unknown>): Promise<unknown> => {
   try {
     return await run();
   } catch (error) {
     if (!(error instanceof Error)) return error;
     const { sqlState, code } = Object.assign({ sqlState: undefined, code: undefined }, error);
-    return { name: error.name, message: error.message, sqlState, code };
+    return { message: error.message, sqlState: sqlState ?? code };
   }
 };
 
@@ -69,17 +73,21 @@ describe('the whole result of query()', { timeout: timeouts.databaseOperation },
       ['several rows', 'select generate_series(1, 3)::int8 as id'],
       ['a column name that repeats', 'select 1 as id, 2 as other, 3 as id'],
       ['no row', 'select 1 as id where false'],
+      ['names that are numbers', 'select 1 as "2", 2 as "1"'],
+      ['bytes', "select '\\x0102'::bytea as a"],
       ['a statement without a result', 'set application_name = $$x$$'],
       ['an empty statement', ''],
       ['an error of the server', 'select 1 / 0'],
       ['a table that is missing', 'select * from missing'],
-    ])('gives what query() gives: %s', async (_name, sql) => {
-      const [looped, asAWhole] = await withDriver(kind, async (driver) => [
+    ])('has the objects that pg makes, and so has a loop: %s', async (_name, sql) => {
+      const [ofPg, looped, asAWhole] = await withDriver(kind, async (driver, pool) => [
+        await outcome(async () => (await pool.query({ text: sql, types: asText })).rows),
         await outcome(() => queryRows(driver, sql)),
         await outcome(async () => recordsOf(await all(driver, { sql }))),
       ]);
 
-      expect(asAWhole).toEqual(looped);
+      expect(asAWhole).toEqual(ofPg);
+      expect(looped).toEqual(ofPg);
     });
 
     it('passes parameters', async () => {
