@@ -29,6 +29,19 @@ describe('readPostgresDefault', () => {
   it.each([
     ['an array literal', '\'{a,"b,c",NULL}\'::text[]', true, ['a', 'b,c', null]],
     ['an empty array literal', "'{}'::integer[]", true, []],
+    [
+      'an array literal with line breaks in an element',
+      '\'{"a\nb\r\nc",d}\'::text[]',
+      true,
+      ['a\nb\r\nc', 'd'],
+    ],
+    [
+      'an array literal with a no-break space at the edge of an element',
+      "'{a\u00a0,\u00a0}'::text[]",
+      true,
+      ['a\u00a0', '\u00a0'],
+    ],
+    ['an array literal with spaces around its elements', "'{ a , b }'::text[]", true, ['a', 'b']],
     ['a constructor', "ARRAY['a'::text, NULL, 'b'::text]", true, ['a', null, 'b']],
     ['an empty constructor', 'ARRAY[]::text[]', true, []],
     ['a constructor of numerals and booleans', 'ARRAY[1, 2]', true, ['1', '2']],

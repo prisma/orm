@@ -28,7 +28,8 @@ CREATE TABLE "brace_defaults" (
   "flags"  boolean[] DEFAULT '{true,false}',
   "roles"  "Role"[] DEFAULT '{USER}',
   "names"  character varying[] DEFAULT '{x}',
-  "days"   date[] DEFAULT '{2024-01-01}'
+  "days"   date[] DEFAULT '{2024-01-01}',
+  "lines"  text[] DEFAULT '{"one\ntwo"}'
 );
 `;
 
@@ -82,6 +83,7 @@ withTempDir(({ createTempDir }) => {
               roles pg.enum(Role)?[]?            @default(["USER"])
               names String(storage: varchar)?[]? @default(["x"])
               days  Date?[]?                     @default([date\`2024-01-01\`])
+              lines String?[]?                   @default(["one\\ntwo"])
 
               @@map("brace_defaults")
             }
