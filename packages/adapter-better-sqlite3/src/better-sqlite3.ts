@@ -40,6 +40,117 @@ type BetterSQLite3Meta = {
   lastInsertRowid: number | bigint
 }
 
+type Placeholder =
+  | { kind: 'anonymous' }
+  | { kind: 'positional'; index: number; key: string }
+  | { kind: 'named'; name: string }
+
+/**
+ * better-sqlite3 binds anonymous `?` from an array, while `?NNN` and `:name`
+ * placeholders require a named object (`{ 1: v }` / `{ name: v }`). Scan `sql`
+ * for placeholders outside quotes/comments and return the arguments to pass to
+ * `.bind()`. Anonymous-only queries keep the plain array in a single slot.
+ */
+function bindArgs(sql: string, args: unknown[]): unknown[] {
+  const placeholders: Placeholder[] = []
+  let i = 0
+  while (i < sql.length) {
+    const char = sql[i]
+    if (char === "'" || char === '"' || char === '`') {
+      i++
+      while (i < sql.length) {
+        if (sql[i] === char) {
+          if (sql[i + 1] === char) {
+            i += 2
+            continue
+          }
+          i++
+          break
+        }
+        i++
+      }
+      continue
+    }
+    if (char === '[') {
+      i++
+      while (i < sql.length && sql[i] !== ']') i++
+      i++
+      continue
+    }
+    if (char === '-' && sql[i + 1] === '-') {
+      while (i < sql.length && sql[i] !== '\n') i++
+      continue
+    }
+    if (char === '/' && sql[i + 1] === '*') {
+      i += 2
+      while (i < sql.length && !(sql[i] === '*' && sql[i + 1] === '/')) i++
+      i += 2
+      continue
+    }
+    if (char === '?') {
+      let j = i + 1
+      while (j < sql.length && sql[j] >= '0' && sql[j] <= '9') j++
+      const key = sql.slice(i + 1, j)
+      const index = key.length > 0 ? Number(key) : 0
+      placeholders.push(index > 0 ? { kind: 'positional', index, key } : { kind: 'anonymous' })
+      i = j
+      continue
+    }
+    if (char === ':' && /[A-Za-z_]/.test(sql[i + 1] ?? '')) {
+      let j = i + 1
+      while (j < sql.length && /[A-Za-z0-9_]/.test(sql[j])) j++
+      placeholders.push({ kind: 'named', name: sql.slice(i + 1, j) })
+      i = j
+      continue
+    }
+    i++
+  }
+
+  if (!placeholders.some((p) => p.kind !== 'anonymous')) {
+    return [args]
+  }
+
+  const bound: Record<string, unknown> = Object.create(null)
+  // SQLite keeps the first spelling of each slot (e.g. `?01` before `?1` expects key "01").
+  const slotKeys = new Map<number, string>()
+  const namedSlots = new Map<string, number>()
+  let maxIndex = 0
+  for (const placeholder of placeholders) {
+    if (placeholder.kind === 'positional') {
+      if (!slotKeys.has(placeholder.index)) {
+        slotKeys.set(placeholder.index, placeholder.key)
+        bound[placeholder.key] = args[placeholder.index - 1]
+      }
+      maxIndex = Math.max(maxIndex, placeholder.index)
+    } else if (placeholder.kind === 'named') {
+      // Args carry no name metadata, so named params bind in order of first
+      // appearance; declaration-order TypedSQL (`:second, :first`) can misbind.
+      if (!namedSlots.has(placeholder.name)) {
+        const slot = ++maxIndex
+        namedSlots.set(placeholder.name, slot)
+        if (!slotKeys.has(slot)) {
+          slotKeys.set(slot, placeholder.name)
+          bound[placeholder.name] = args[slot - 1]
+        }
+      }
+    } else {
+      maxIndex++
+    }
+  }
+
+  if (args.length > maxIndex) {
+    throw new RangeError('Too many parameter values were provided')
+  }
+
+  const positional: unknown[] = []
+  for (let slot = 1; slot <= maxIndex; slot++) {
+    if (!slotKeys.has(slot)) {
+      positional.push(args[slot - 1])
+    }
+  }
+  return positional.length > 0 ? [positional, bound] : [bound]
+}
+
 class BetterSQLite3Queryable<ClientT extends StdClient> implements SqlQueryable {
   readonly provider = 'sqlite'
   readonly adapterName = packageName
@@ -91,7 +202,7 @@ class BetterSQLite3Queryable<ClientT extends StdClient> implements SqlQueryable 
     const release = await this.lock.acquire()
     try {
       const args = query.args.map((arg, i) => mapArg(arg, query.argTypes[i], this.adapterOptions))
-      const stmt = this.client.prepare(query.sql).bind(args)
+      const stmt = this.client.prepare(query.sql).bind(...bindArgs(query.sql, args))
       return stmt.run()
     } catch (e) {
       this.onError(e)
@@ -109,7 +220,7 @@ class BetterSQLite3Queryable<ClientT extends StdClient> implements SqlQueryable 
     const release = await this.lock.acquire()
     try {
       const args = query.args.map((arg, i) => mapArg(arg, query.argTypes[i], this.adapterOptions))
-      const stmt = this.client.prepare(query.sql).bind(args)
+      const stmt = this.client.prepare(query.sql).bind(...bindArgs(query.sql, args))
 
       // Queries that do not return data (e.g. inserts) cannot call stmt.raw()/stmt.columns(). => Use stmt.run() instead.
       if (!stmt.reader) {
