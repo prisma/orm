@@ -77,6 +77,13 @@ describe('canonicalStringify', () => {
       expect(canonicalStringify(a)).not.toBe(canonicalStringify(b));
     });
 
+    it('serializes an invalid Date instead of throwing', () => {
+      expect(canonicalStringify(new Date(Number.NaN))).toBe('Date(Invalid Date)');
+      expect(canonicalStringify({ at: new Date('not a date') })).toBe(
+        '{"at":Date(Invalid Date)}',
+      );
+    });
+
     it('does not collide with a string of the same ISO value', () => {
       const d = new Date('2026-04-27T12:00:00.000Z');
       expect(canonicalStringify(d)).not.toBe(canonicalStringify(d.toISOString()));

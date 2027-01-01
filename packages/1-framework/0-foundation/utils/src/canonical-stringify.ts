@@ -72,7 +72,9 @@ function write(value: unknown, seen: Set<object>): string {
   // Leaf object types are handled before touching `seen`: they can never
   // contain back-references, so cycle tracking is wasted work for them.
   if (value instanceof Date) {
-    return `Date(${value.toISOString()})`;
+    // An invalid Date (NaN time) has no ISO string: toISOString() throws
+    // RangeError. Emit a stable tag instead, like NaN for numbers.
+    return Number.isNaN(value.getTime()) ? 'Date(Invalid Date)' : `Date(${value.toISOString()})`;
   }
 
   // `Buffer` is a `Uint8Array` subclass; this branch covers both, and
