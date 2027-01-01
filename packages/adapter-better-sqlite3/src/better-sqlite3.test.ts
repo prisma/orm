@@ -119,6 +119,76 @@ describe('placeholder binding', () => {
 
     expect(result.rows).toEqual([['a']])
   })
+
+  it('ignores placeholder-like text inside bracket- and backtick-quoted identifiers', async () => {
+    const bracket = await adapter.queryRaw({
+      sql: 'SELECT ? AS [:x]',
+      args: [7],
+      argTypes: [intArg],
+    })
+    const backtick = await adapter.queryRaw({
+      sql: 'SELECT ? AS `:x`',
+      args: [7],
+      argTypes: [intArg],
+    })
+
+    expect(bracket.rows).toEqual([[7]])
+    expect(backtick.rows).toEqual([[7]])
+  })
+
+  it('binds named parameters whose names collide with Object.prototype properties', async () => {
+    const result = await adapter.queryRaw({
+      sql: 'SELECT :toString, :constructor',
+      args: ['first', 'second'],
+      argTypes: [textArg, textArg],
+    })
+
+    expect(result.rows).toEqual([['first', 'second']])
+  })
+
+  it('preserves original digits for leading-zero numbered placeholders', async () => {
+    const single = await adapter.queryRaw({
+      sql: 'SELECT ?01',
+      args: ['padded'],
+      argTypes: [textArg],
+    })
+    const mixedFirst = await adapter.queryRaw({
+      sql: 'SELECT ?01, ?1',
+      args: ['first'],
+      argTypes: [textArg],
+    })
+
+    expect(single.rows).toEqual([['padded']])
+    expect(mixedFirst.rows).toEqual([['first', 'first']])
+  })
+
+  it('binds mixed anonymous, named, and gapped numbered placeholders', async () => {
+    const numberedThenAnon = await adapter.queryRaw({
+      sql: 'SELECT ?1, ?',
+      args: [7, 8],
+      argTypes: [intArg, intArg],
+    })
+    const anonThenNumbered = await adapter.queryRaw({
+      sql: 'SELECT ?, ?2',
+      args: [7, 8],
+      argTypes: [intArg, intArg],
+    })
+    const gapped = await adapter.queryRaw({
+      sql: 'SELECT ?3',
+      args: [null, null, 9],
+      argTypes: [intArg, intArg, intArg],
+    })
+    const combined = await adapter.queryRaw({
+      sql: 'SELECT ?1, :name, ?',
+      args: [7, 'foo', 9],
+      argTypes: [intArg, textArg, intArg],
+    })
+
+    expect(numberedThenAnon.rows).toEqual([[7, 8]])
+    expect(anonThenNumbered.rows).toEqual([[7, 8]])
+    expect(gapped.rows).toEqual([[9]])
+    expect(combined.rows).toEqual([[7, 'foo', 9]])
+  })
 })
 
 describe('queryRaw', () => {
