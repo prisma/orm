@@ -162,6 +162,12 @@ describe('placeholder binding', () => {
     expect(mixedFirst.rows).toEqual([['first', 'first']])
   })
 
+  it.each(['SELECT ?1', 'SELECT :name', 'SELECT ?'])('rejects surplus arguments for %s', async (sql) => {
+    await expect(adapter.queryRaw({ sql, args: [7, 8], argTypes: [intArg, intArg] })).rejects.toThrow(
+      'Too many parameter values were provided',
+    )
+  })
+
   it('binds mixed anonymous, named, and gapped numbered placeholders', async () => {
     const numberedThenAnon = await adapter.queryRaw({
       sql: 'SELECT ?1, ?',

@@ -138,6 +138,10 @@ function bindArgs(sql: string, args: unknown[]): unknown[] {
     }
   }
 
+  if (args.length > maxIndex) {
+    throw new RangeError('Too many parameter values were provided')
+  }
+
   const positional: unknown[] = []
   for (let slot = 1; slot <= maxIndex; slot++) {
     if (!slotKeys.has(slot)) {
