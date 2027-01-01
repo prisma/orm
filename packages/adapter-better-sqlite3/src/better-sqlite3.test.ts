@@ -1,7 +1,7 @@
 import type { ArgType, SqlDriverAdapter } from '@prisma/driver-adapter-utils'
 import { ColumnTypeEnum } from '@prisma/driver-adapter-utils'
 import Database from 'better-sqlite3'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { PrismaBetterSqlite3Adapter, PrismaBetterSqlite3AdapterFactory } from './better-sqlite3'
 
@@ -51,6 +51,73 @@ describe('getConnectionInfo', () => {
     } finally {
       await adapter.dispose()
     }
+  })
+})
+
+describe('placeholder binding', () => {
+  const intArg: ArgType = { scalarType: 'int', arity: 'scalar' }
+  const textArg: ArgType = { scalarType: 'string', arity: 'scalar' }
+
+  let adapter: SqlDriverAdapter
+
+  beforeEach(async () => {
+    adapter = await new PrismaBetterSqlite3AdapterFactory({ url: ':memory:' }).connect()
+    await adapter.executeScript(
+      "CREATE TABLE user (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO user VALUES (1, 'a'), (2, 'b');",
+    )
+  })
+
+  afterEach(async () => {
+    await adapter.dispose()
+  })
+
+  it('binds anonymous ? placeholders from the args array', async () => {
+    const result = await adapter.queryRaw({
+      sql: 'SELECT name FROM user WHERE id = ?',
+      args: [1],
+      argTypes: [intArg],
+    })
+
+    expect(result.rows).toEqual([['a']])
+  })
+
+  it('binds ?NNN by number, not by appearance order', async () => {
+    const result = await adapter.queryRaw({
+      sql: 'SELECT ?2, ?1',
+      args: ['first', 'second'],
+      argTypes: [textArg, textArg],
+    })
+
+    expect(result.rows).toEqual([['second', 'first']])
+
+    // Also cover executeRaw (executeIO takes the same binding path).
+    await adapter.executeRaw({
+      sql: 'INSERT INTO user (id, name) VALUES (?2, ?1)',
+      args: ['c', 3],
+      argTypes: [textArg, intArg],
+    })
+    const inserted = await adapter.queryRaw({ sql: 'SELECT name FROM user WHERE id = 3', args: [], argTypes: [] })
+    expect(inserted.rows).toEqual([['c']])
+  })
+
+  it('reuses the same ?NNN index multiple times', async () => {
+    const result = await adapter.queryRaw({
+      sql: 'SELECT ?1, ?1, ?2, ?2',
+      args: ['first', 'second'],
+      argTypes: [textArg, textArg],
+    })
+
+    expect(result.rows).toEqual([['first', 'first', 'second', 'second']])
+  })
+
+  it('binds :name placeholders, reusing a name multiple times', async () => {
+    const result = await adapter.queryRaw({
+      sql: 'SELECT name FROM user WHERE id = :x OR id = :x',
+      args: [1],
+      argTypes: [intArg],
+    })
+
+    expect(result.rows).toEqual([['a']])
   })
 })
 

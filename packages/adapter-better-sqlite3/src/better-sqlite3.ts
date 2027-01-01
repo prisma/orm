@@ -40,6 +40,88 @@ type BetterSQLite3Meta = {
   lastInsertRowid: number | bigint
 }
 
+type Placeholder = { kind: 'anonymous' } | { kind: 'positional'; index: number } | { kind: 'named'; name: string }
+
+/**
+ * better-sqlite3 binds anonymous `?` from an array, but `?NNN` and `:name`
+ * placeholders require an object (`{ 1: v }` / `{ name: v }`). Scan `sql` for
+ * placeholders outside quotes/comments and build the matching bind value.
+ * Anonymous-only queries keep the plain array.
+ */
+function bindArgs(sql: string, args: unknown[]): unknown[] | Record<string, unknown> {
+  const placeholders: Placeholder[] = []
+  let i = 0
+  while (i < sql.length) {
+    const char = sql[i]
+    if (char === "'" || char === '"') {
+      i++
+      while (i < sql.length) {
+        if (sql[i] === char) {
+          if (sql[i + 1] === char) {
+            i += 2
+            continue
+          }
+          i++
+          break
+        }
+        i++
+      }
+      continue
+    }
+    if (char === '-' && sql[i + 1] === '-') {
+      while (i < sql.length && sql[i] !== '\n') i++
+      continue
+    }
+    if (char === '/' && sql[i + 1] === '*') {
+      i += 2
+      while (i < sql.length && !(sql[i] === '*' && sql[i + 1] === '/')) i++
+      i += 2
+      continue
+    }
+    if (char === '?') {
+      let j = i + 1
+      while (j < sql.length && sql[j] >= '0' && sql[j] <= '9') j++
+      const index = j > i + 1 ? Number(sql.slice(i + 1, j)) : 0
+      placeholders.push(index > 0 ? { kind: 'positional', index } : { kind: 'anonymous' })
+      i = j
+      continue
+    }
+    if (char === ':' && /[A-Za-z_]/.test(sql[i + 1] ?? '')) {
+      let j = i + 1
+      while (j < sql.length && /[A-Za-z0-9_]/.test(sql[j])) j++
+      placeholders.push({ kind: 'named', name: sql.slice(i + 1, j) })
+      i = j
+      continue
+    }
+    i++
+  }
+
+  if (!placeholders.some((p) => p.kind !== 'anonymous')) {
+    return args
+  }
+
+  const bound: Record<string, unknown> = {}
+  let maxNumber = 0
+  let namedIndex = 0
+  for (const placeholder of placeholders) {
+    if (placeholder.kind === 'positional') {
+      bound[placeholder.index] = args[placeholder.index - 1]
+      maxNumber = Math.max(maxNumber, placeholder.index)
+    } else if (placeholder.kind === 'named') {
+      // Args carry no name metadata, so named params bind in order of first
+      // appearance; declaration-order TypedSQL (`:second, :first`) can misbind.
+      if (!(placeholder.name in bound)) {
+        bound[placeholder.name] = args[namedIndex++]
+        maxNumber = Math.max(maxNumber, namedIndex)
+      }
+    } else {
+      maxNumber++
+      bound[maxNumber] = args[maxNumber - 1]
+    }
+  }
+  return bound
+}
+
 class BetterSQLite3Queryable<ClientT extends StdClient> implements SqlQueryable {
   readonly provider = 'sqlite'
   readonly adapterName = packageName
@@ -91,7 +173,7 @@ class BetterSQLite3Queryable<ClientT extends StdClient> implements SqlQueryable 
     const release = await this.lock.acquire()
     try {
       const args = query.args.map((arg, i) => mapArg(arg, query.argTypes[i], this.adapterOptions))
-      const stmt = this.client.prepare(query.sql).bind(args)
+      const stmt = this.client.prepare(query.sql).bind(bindArgs(query.sql, args))
       return stmt.run()
     } catch (e) {
       this.onError(e)
@@ -109,7 +191,7 @@ class BetterSQLite3Queryable<ClientT extends StdClient> implements SqlQueryable 
     const release = await this.lock.acquire()
     try {
       const args = query.args.map((arg, i) => mapArg(arg, query.argTypes[i], this.adapterOptions))
-      const stmt = this.client.prepare(query.sql).bind(args)
+      const stmt = this.client.prepare(query.sql).bind(bindArgs(query.sql, args))
 
       // Queries that do not return data (e.g. inserts) cannot call stmt.raw()/stmt.columns(). => Use stmt.run() instead.
       if (!stmt.reader) {
