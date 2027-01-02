@@ -11,7 +11,7 @@ import type { ContractDefinition, ModelNode } from './contract-definition';
 export interface ModelWithCheckedIndexes {
   readonly model: ModelNode;
   readonly collection: string;
-  /** The condition a variant's own indexes get; undefined for a model that is not a variant, or whose variant the builder refuses. */
+  /** The condition a variant's own indexes get; undefined when the model is not a variant, or is one that the builder refuses. */
   readonly variantScope: PolymorphicIndexScope | undefined;
   readonly indexes: readonly CheckedIndex[];
 }

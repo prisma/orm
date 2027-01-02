@@ -15,7 +15,7 @@ import type {
 import { mergeRedundantIndexes, type RemovedIndex } from './merge-redundant-indexes';
 import { nameIndexes } from './name-indexes';
 
-/** The definition the builder takes, and what its source needs to report the build's refusals. */
+/** The definition to pass to the builder, and what the caller needs to report refusals at the right place in the schema. */
 export interface PreparedIndexes {
   readonly definition: ContractDefinition;
   /** The relations whose index cannot be added. The source refuses the schema when there is one. */

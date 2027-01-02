@@ -110,7 +110,6 @@ export interface ModelNode {
   readonly base?: VariantBaseNode;
 }
 
-/** A model as a Prisma 8 source writes it, before `prepareIndexes`. */
 export interface AuthoredModelNode extends Omit<ModelNode, 'relations'> {
   readonly relations?: readonly AuthoredRelationNode[];
 }

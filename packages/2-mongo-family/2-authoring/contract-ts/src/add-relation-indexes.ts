@@ -29,7 +29,7 @@ export interface RelationIndexRefusal {
   readonly key: RelationKey;
   readonly collection: string;
   readonly name: string;
-  /** The index that has the name: one a model writes, at its written position, or one another relation gets. */
+  /** The index that has the name: either one written on a model, with its position there, or the one another relation gets. */
   readonly takenBy: IndexKey | RelationKey;
   /** Whether that index is unique. Renaming it would drop it and leave its uniqueness unenforced until it is built again. */
   readonly takenByUnique: boolean;
@@ -46,7 +46,7 @@ export function relationIndexChoiceKey(model: string, relation: string): string 
   return JSON.stringify([model, relation]);
 }
 
-/** The definition with an index for each relation that needs one, with the warnings about them, and the relations refused. */
+/** The definition with the relation indexes and their warnings added, and the relations whose index cannot be added. */
 export interface DefinitionWithRelationIndexes {
   readonly definition: ContractDefinition;
   readonly refusals: readonly RelationIndexRefusal[];
@@ -59,7 +59,7 @@ interface IndexableRelation {
   readonly localFields: readonly string[];
   readonly storedFields: readonly string[];
   readonly variantScope: PolymorphicIndexScope | undefined;
-  /** The `index` the source wrote. */
+  /** The relation's `index: true` or `index: false`; undefined when the source writes neither. */
   readonly choice: boolean | undefined;
   readonly name: string;
   readonly onVariant: boolean;
@@ -73,10 +73,10 @@ interface AcceptedIndex {
   readonly hasOtherCollation: boolean;
 }
 
-/** An index relations need, declared by the first of them. */
+/** An index to add for one or more relations. It is built from `relation`, the one with the most fields. */
 interface RelationIndex {
   readonly relation: IndexableRelation;
-  /** The relations it serves, the declaring one included. */
+  /** The relations it serves, `relation` included. */
   readonly servedRelations: readonly IndexableRelation[];
 }
 
@@ -199,7 +199,7 @@ function acceptedIndexes(
   });
 }
 
-/** The indexes the relations need beside the accepted ones, longest first, so that one index serves every relation whose fields it begins with. */
+/** The indexes to add for the relations that no written index serves. Relations with the most fields come first, so that a longer index also serves the relations on its leading fields. */
 function relationIndexesToAdd(
   relations: readonly IndexableRelation[],
   accepted: readonly AcceptedIndex[],
@@ -299,17 +299,17 @@ function toleratedCollectionWarning(relation: IndexableRelation): AuthoringWarni
   const label = `${key.model}.${key.relation}`;
   return {
     code: 'PN_RELATION_INDEX_ON_TOLERATED_COLLECTION',
-    message: `Relation "${label}" adds the index "${name}" to collection "${collection}", whose control policy is "tolerated". Prisma creates the index only together with the collection, so db verify fails if the collection already exists without it. Set index: false on the relation to leave the index out, or index: true to keep it without this warning.`,
+    message: `Relation "${label}" adds the index "${name}" to collection "${collection}", whose control policy is "tolerated". Prisma creates the index only together with the collection, so db verify fails if the collection already exists without it. In that case, create the index in the database yourself. Then set index: true on the relation to stop this warning, or set index: false to leave the index out.`,
     item: `relation "${label}" (index "${name}" on "${collection}")`,
     summary:
-      'relations add an index to a collection whose control policy is "tolerated". Prisma creates such an index only together with its collection, so db verify fails if the collection already exists without it. Set index: false on a relation to leave its index out, or index: true to keep it without this warning.',
+      'relations add an index to a collection whose control policy is "tolerated". Prisma creates such an index only together with its collection, so db verify fails if the collection already exists without it. In that case, create the index in the database yourself. Then set index: true on the relation to stop this warning, or set index: false to leave the index out.',
   };
 }
 
 /**
  * Gives each relation that holds the join fields an ascending index on their stored names, in the order written, with MongoDB's default name, such as `authorId_1`. The index covers the whole collection, also when a variant declares the relation.
  *
- * A relation gets none when it says `index: false`, when its only field is stored as `_id`, when some model of the collection stores more than one of its fields as a list, or when another index of the collection serves it. On an `external` or `observed` collection it gets one only when it says `index: true`; on a `tolerated` one it gets it with a warning, unless it says `index: true`. A relation whose index name an index that does not serve it already has is refused. `prepareIndexes` calls this after `nameIndexes` and before `mergeRedundantIndexes`; the added indexes come after those a model writes.
+ * A relation gets none when it says `index: false`, when its only field is stored as `_id`, when some model of the collection stores more than one of its fields as a list, or when another index of the collection serves it. On an `external` or `observed` collection it gets one only when it says `index: true`; on a `tolerated` one it gets it with a warning, unless it says `index: true`. A relation is refused when an index that does not serve it already has the name of its index. `prepareIndexes` calls this after `nameIndexes` and before `mergeRedundantIndexes`; the added indexes come after those a model writes.
  */
 export function addRelationIndexes(
   definition: ContractDefinition,

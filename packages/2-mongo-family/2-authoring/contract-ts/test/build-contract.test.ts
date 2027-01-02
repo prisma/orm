@@ -277,7 +277,7 @@ describe('buildMongoContractFromDefinition', () => {
         dataTypes,
       ),
     ).toThrow(
-      'Call prepareIndexes on the definition before building it, or name each index in the source.',
+      'Code that builds a definition from a Prisma 8 schema calls prepareIndexes first. Code that describes an existing database sets options.name on each index.',
     );
   });
 

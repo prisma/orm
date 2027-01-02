@@ -476,7 +476,7 @@ describe('the relation indexes of prepareIndexes', () => {
         {
           code: 'PN_RELATION_INDEX_ON_TOLERATED_COLLECTION',
           message:
-            'Relation "Post.author" adds the index "authorId_1" to collection "posts", whose control policy is "tolerated". Prisma creates the index only together with the collection, so db verify fails if the collection already exists without it. Set index: false on the relation to leave the index out, or index: true to keep it without this warning.',
+            'Relation "Post.author" adds the index "authorId_1" to collection "posts", whose control policy is "tolerated". Prisma creates the index only together with the collection, so db verify fails if the collection already exists without it. In that case, create the index in the database yourself. Then set index: true on the relation to stop this warning, or set index: false to leave the index out.',
           item: 'relation "Post.author" (index "authorId_1" on "posts")',
           summary: expect.stringContaining('index: false'),
         },

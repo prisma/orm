@@ -23,7 +23,7 @@ function nonDefaultOptions(collation: MongoCollation): string {
   );
 }
 
-/** Whether two collations, as `effectiveCollation` gives them, are the same to MongoDB: an option written with its usual default is the same as one left out. In the few locales with another default for an option, such as `backwards` in `fr_CA`, that takes two collations that differ in it for the same. */
+/** Whether two collations, as `effectiveCollation` gives them, are the same to MongoDB: an option written with its usual default is the same as one left out. This is wrong in the few locales with another default: in `fr_CA`, where `backwards` defaults to true, `backwards: false` still matches a collation that leaves it out. An index is then taken to serve a relation that it does not serve, which makes an include slow. The opposite mistake would stop a migration, because MongoDB refuses an index that it takes for the same as another. */
 export function collationsMatch(
   first: MongoCollation | undefined,
   second: MongoCollation | undefined,

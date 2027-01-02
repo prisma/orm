@@ -731,14 +731,20 @@ export function relationIndexError(refusal: RelationIndexRefusal): StructuredErr
     takenBy.kind === 'index'
       ? `index ${takenBy.position} of model "${takenBy.model}"`
       : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
-  const wayOut = refusal.takenByUnique
-    ? `Write index({ ${localFields.map((field) => `${field}: 1`).join(', ')} }, { name: '${refusal.suggestedIndexName}' }) on model "${key.model}" for the relation, which leaves the unique index as it is`
-    : takenBy.kind === 'index'
-      ? 'Give that index another name with the index option name'
-      : 'Write an index for one of the two relations with the index option name';
+  const ownIndex = `index({ ${localFields.map((field) => `${field}: 1`).join(', ')} }, { name: '${refusal.suggestedIndexName}' }) on model "${key.model}"`;
+  const problem =
+    takenBy.kind === 'index'
+      ? `${holder} already has that name and does not serve the relation`
+      : `${holder} has the same name`;
+  const wayOut =
+    takenBy.kind === 'relation'
+      ? `Write ${ownIndex} for this relation`
+      : refusal.takenByUnique
+        ? `Keep that unique index, and write ${ownIndex} for the relation`
+        : 'Give that index another name with its option `name`';
   return contractError(
     'CONTRACT.NAME_DUPLICATE',
-    `Relation "${key.model}.${key.relation}" implies the index "${name}" in collection "${collection}", but ${holder} has that name and does not serve the relation. ${wayOut}, or pass index: false to the relation to do without its index.`,
+    `Prisma gives relation "${key.model}.${key.relation}" the index "${name}" in collection "${collection}", but ${problem}. ${wayOut}, or pass index: false to the relation if it needs no index.`,
     {
       meta: {
         kind: 'index',

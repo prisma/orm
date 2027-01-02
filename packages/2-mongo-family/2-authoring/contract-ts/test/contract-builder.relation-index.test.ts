@@ -30,7 +30,7 @@ describe('defineContract with an index that has the name a relation implies', ()
       expect.objectContaining({
         code: 'CONTRACT.NAME_DUPLICATE',
         message:
-          'Relation "Post.author" implies the index "authorId_1" in collection "posts", but index 0 of model "Post" has that name and does not serve the relation. Give that index another name with the index option name, or pass index: false to the relation to do without its index.',
+          'Prisma gives relation "Post.author" the index "authorId_1" in collection "posts", but index 0 of model "Post" already has that name and does not serve the relation. Give that index another name with its option `name`, or pass index: false to the relation if it needs no index.',
         meta: {
           kind: 'index',
           name: 'authorId_1',
@@ -64,8 +64,50 @@ describe('defineContract with a unique index that has the name a relation implie
         },
       }),
     ).toThrow(
-      'Write index({ userId: 1 }, { name: \'userId_lookup\' }) on model "Profile" for the relation, which leaves the unique index as it is, or pass index: false',
+      'Keep that unique index, and write index({ userId: 1 }, { name: \'userId_lookup\' }) on model "Profile" for the relation, or pass index: false',
     );
+  });
+});
+
+describe('defineContract with two relations whose different fields give one index name', () => {
+  it('offers a named index for the second, which is accepted', () => {
+    const define = (indexes: readonly ReturnType<typeof index>[]) => {
+      const Pair = model('Pair', {
+        collection: 'pairs',
+        fields: {
+          id: field.scalar(type.ObjectId()).mongo({ field: '_id' }),
+          a: field.scalar(type.ObjectId()),
+          b: field.scalar(type.ObjectId()),
+        },
+      });
+      return defineContract({
+        family: mongoFamilyPack,
+        target: mongoTargetPack,
+        models: {
+          User,
+          Pair,
+          Post: model('Post', {
+            collection: 'posts',
+            fields: {
+              id: field.scalar(type.ObjectId()).mongo({ field: '_id' }),
+              a: field.scalar(type.ObjectId()),
+              b: field.scalar(type.ObjectId()),
+              a_1_b: field.scalar(type.ObjectId()),
+            },
+            relations: {
+              compound: rel.belongsTo(Pair, { from: ['a', 'b'], to: ['a', 'b'] }),
+              single: rel.belongsTo(User, { from: 'a_1_b', to: User.ref('id') }),
+            },
+            indexes,
+          }),
+        },
+      });
+    };
+
+    expect(() => define([])).toThrow(
+      'Prisma gives relation "Post.single" the index "a_1_b_1" in collection "posts", but the index of relation "Post.compound" has the same name. Write index({ a_1_b: 1 }, { name: \'a_1_b_lookup\' }) on model "Post" for this relation, or pass index: false to the relation if it needs no index.',
+    );
+    expect(() => define([index({ a_1_b: 1 }, { name: 'a_1_b_lookup' })])).not.toThrow();
   });
 });
 
@@ -113,11 +155,11 @@ describe('defineContract with a unique index on one of two variants with the sam
 
   it('offers each variant an index with a name of its own, and both are accepted together', () => {
     expect(() => define({})).toThrow(
-      'Write index({ ownerId: 1 }, { name: \'Article_ownerId_lookup\' }) on model "Article"',
+      'write index({ ownerId: 1 }, { name: \'Article_ownerId_lookup\' }) on model "Article"',
     );
     const article = 'Article_ownerId_lookup';
     expect(() => define({ article })).toThrow(
-      'Write index({ ownerId: 1 }, { name: \'Video_ownerId_lookup\' }) on model "Video"',
+      'write index({ ownerId: 1 }, { name: \'Video_ownerId_lookup\' }) on model "Video"',
     );
     expect(() => define({ article, video: 'Video_ownerId_lookup' })).not.toThrow();
   });
@@ -154,7 +196,7 @@ describe('defineContract with a relation on a tolerated collection', () => {
   it('warns that db verify can fail, and not when the relation says index', () => {
     expect(warningsWith({})).toEqual([
       [
-        'Relation "Post.author" adds the index "authorId_1" to collection "posts", whose control policy is "tolerated". Prisma creates the index only together with the collection, so db verify fails if the collection already exists without it. Set index: false on the relation to leave the index out, or index: true to keep it without this warning.',
+        'Relation "Post.author" adds the index "authorId_1" to collection "posts", whose control policy is "tolerated". Prisma creates the index only together with the collection, so db verify fails if the collection already exists without it. In that case, create the index in the database yourself. Then set index: true on the relation to stop this warning, or set index: false to leave the index out.',
         { code: 'PN_RELATION_INDEX_ON_TOLERATED_COLLECTION' },
       ],
     ]);

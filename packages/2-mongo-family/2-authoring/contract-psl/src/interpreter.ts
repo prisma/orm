@@ -1295,7 +1295,7 @@ export function interpretPslDocumentToMongoContract(
         if (relationNode !== undefined && typeof relation.index === 'string') {
           diagnostics.push({
             code: 'PSL_INVALID_RELATION_ATTRIBUTE',
-            message: `Relation field "${pslModel.name}.${field.name}" has index: "${relation.index}", but on MongoDB index takes true or false, not a name. An index that serves the relation is used without naming it. Remove index, or write index: false for no index.`,
+            message: `Relation field "${pslModel.name}.${field.name}" has index: "${relation.index}", but on MongoDB index takes true or false, not a name. Remove index here. To choose the name of the index, write @@index([${relation.fields.join(', ')}], map: "${relation.index}") on model "${pslModel.name}", unless it is there already.`,
             ...source.at(nodePslSpan(relationNode.syntax, sources)),
           });
         }

@@ -76,7 +76,7 @@ function documentsReadIn(explained: unknown): number {
   );
 }
 
-/** The server's explain of the aggregation `run` sends to `users`. */
+/** Calls `run`, finds in the profiler the aggregation that it sent to `users`, and returns the server's explain output for it. */
 async function explainOf(mongoDb: Db, run: () => Promise<unknown>): Promise<unknown> {
   await mongoDb.command({ profile: 2 });
   await run();

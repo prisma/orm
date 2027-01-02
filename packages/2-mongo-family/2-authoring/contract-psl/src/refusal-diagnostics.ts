@@ -299,7 +299,7 @@ function unsupportedNameDiagnostic(
   }
 }
 
-/** The diagnostic for a relation whose index has a name another index already has, at the relation. `sites` lists each index at the position the schema writes it, also those merged away. */
+/** Reports, on the relation field, that another index already has the name of the relation's index. `sites` must still contain the indexes that `mergeRedundantIndexes` removed, because the refusal counts positions as the schema writes them. */
 export function relationIndexDiagnostic(
   refusal: RelationIndexRefusal,
   sites: SchemaSites,
@@ -310,11 +310,17 @@ export function relationIndexDiagnostic(
     takenBy.kind === 'index'
       ? indexSiteOf(sites, takenBy.model, takenBy.position).label
       : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
-  const wayOut = refusal.takenByUnique
-    ? `Write @@index([${localFields.join(', ')}], map: "${refusal.suggestedIndexName}") on model "${key.model}" for the relation, which leaves the unique index as it is`
-    : takenBy.kind === 'index'
-      ? 'Give that index another name with `map`'
-      : 'Write an @@index with `map` for one of the two relations';
+  const ownIndex = `@@index([${localFields.join(', ')}], map: "${refusal.suggestedIndexName}") on model "${key.model}"`;
+  const problem =
+    takenBy.kind === 'index'
+      ? `${holder} already has that name and does not serve the relation`
+      : `${holder} has the same name`;
+  const wayOut =
+    takenBy.kind === 'relation'
+      ? `Write ${ownIndex} for this relation`
+      : refusal.takenByUnique
+        ? `Keep that unique index, and write ${ownIndex} for the relation`
+        : 'Give that index another name with `map`';
   return atField(
     fieldSiteOf(sites, {
       kind: 'field',
@@ -322,7 +328,7 @@ export function relationIndexDiagnostic(
       field: key.relation,
     }),
     'PSL_INVALID_INDEX',
-    `Relation field "${label}" implies the index "${name}" in collection "${collection}", but ${holder} has that name and does not serve the relation. ${wayOut}, or add \`index: false\` to @relation to do without its index.`,
+    `Prisma gives relation field "${label}" the index "${name}" in collection "${collection}", but ${problem}. ${wayOut}, or add \`index: false\` to @relation if the relation needs no index.`,
   );
 }
 

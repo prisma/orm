@@ -1,5 +1,5 @@
 /**
- * Journey (MongoDB): a contract without relation indexes, as releases before them wrote it, moves to one with them on a database that holds documents.
+ * Journey (MongoDB): a project whose contract was emitted before relations got indexes is upgraded, on a database that already holds documents. Also databases in which somebody built such an index by hand.
  */
 
 import { cpSync } from 'node:fs';

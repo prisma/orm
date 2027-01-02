@@ -50,7 +50,7 @@ describe('the index argument of @relation', () => {
       {
         code: 'PSL_INVALID_RELATION_ATTRIBUTE',
         message:
-          'Relation field "Post.author" has index: "by_author", but on MongoDB index takes true or false, not a name. An index that serves the relation is used without naming it. Remove index, or write index: false for no index.',
+          'Relation field "Post.author" has index: "by_author", but on MongoDB index takes true or false, not a name. Remove index here. To choose the name of the index, write @@index([authorId], map: "by_author") on model "Post", unless it is there already.',
         at: '@relation(fields: [authorId], references: [id], index: "by_author")',
       },
     ]);
@@ -97,7 +97,7 @@ model Post {
       {
         code: 'PSL_INVALID_INDEX',
         message:
-          'Relation field "Post.author" implies the index "authorId_1" in collection "posts", but @@index([authorId], sparse: true) on model "Post" has that name and does not serve the relation. Give that index another name with `map`, or add `index: false` to @relation to do without its index.',
+          'Prisma gives relation field "Post.author" the index "authorId_1" in collection "posts", but @@index([authorId], sparse: true) on model "Post" already has that name and does not serve the relation. Give that index another name with `map`, or add `index: false` to @relation if the relation needs no index.',
         at: 'author   User @relation(fields: [authorId], references: [id])',
       },
     ]);
@@ -124,7 +124,7 @@ model Profile {
     expect(refusalsOf(profile(''))).toMatchObject([
       {
         message:
-          'Relation field "Profile.user" implies the index "userId_1" in collection "profiles", but @@unique([userId], sparse: true) on model "Profile" has that name and does not serve the relation. Write @@index([userId], map: "userId_lookup") on model "Profile" for the relation, which leaves the unique index as it is, or add `index: false` to @relation to do without its index.',
+          'Prisma gives relation field "Profile.user" the index "userId_1" in collection "profiles", but @@unique([userId], sparse: true) on model "Profile" already has that name and does not serve the relation. Keep that unique index, and write @@index([userId], map: "userId_lookup") on model "Profile" for the relation, or add `index: false` to @relation if the relation needs no index.',
       },
     ]);
     expect(refusalsOf(profile('@@index([userId], map: "userId_lookup")'))).toEqual([]);
@@ -167,7 +167,7 @@ model Video {
 }
 `;
     const offered = refusalsOf(variants('', '')).map(
-      ({ message }) => /Write (@@index\(.*?\)) on model/.exec(message)?.[1] ?? message,
+      ({ message }) => /write (@@index\(.*?\)) on model/.exec(message)?.[1] ?? message,
     );
 
     expect(offered).toEqual([
@@ -176,6 +176,44 @@ model Video {
     ]);
     const [article = '', video = ''] = offered;
     expect(refusalsOf(variants(article, video))).toEqual([]);
+  });
+});
+
+describe('a refusal of a relation whose index name the index of another relation has', () => {
+  const schema = (indexes: string) => `model User {
+  id ObjectId @id @map("_id")
+  @@map("users")
+}
+
+model Pair {
+  id ObjectId @id @map("_id")
+  a  ObjectId
+  b  ObjectId
+  @@map("pairs")
+}
+
+model Post {
+  id       ObjectId @id @map("_id")
+  a        ObjectId
+  b        ObjectId
+  a_1_b    ObjectId
+  compound Pair @relation(fields: [a, b], references: [a, b])
+  single   User @relation(fields: [a_1_b], references: [id])
+  ${indexes}
+  @@map("posts")
+}
+`;
+
+  it('offers a named index for the relation, which is accepted', () => {
+    expect(refusalsOf(schema(''))).toEqual([
+      {
+        code: 'PSL_INVALID_INDEX',
+        message:
+          'Prisma gives relation field "Post.single" the index "a_1_b_1" in collection "posts", but the index of relation "Post.compound" has the same name. Write @@index([a_1_b], map: "a_1_b_lookup") on model "Post" for this relation, or add `index: false` to @relation if the relation needs no index.',
+        at: 'single   User @relation(fields: [a_1_b], references: [id])',
+      },
+    ]);
+    expect(refusalsOf(schema('@@index([a_1_b], map: "a_1_b_lookup")'))).toEqual([]);
   });
 });
 

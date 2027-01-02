@@ -53,10 +53,10 @@ function indexSignature(index: IndexNode, fields: readonly FieldNode[]): string 
   );
 }
 
-function toStorageIndex(index: IndexNode, fields: readonly FieldNode[]): MongoIndex {
+function toStorageIndex(index: IndexNode, { modelName, fields }: ModelNode): MongoIndex {
   if (index.options?.name === undefined) {
     throw new InvariantError(
-      `An index on ${Object.keys(index.fields).join(', ')} reached the MongoDB contract builder without a name. Call prepareIndexes on the definition before building it, or name each index in the source.`,
+      `The index on ${Object.keys(index.fields).join(', ')} of model "${modelName}" reached the MongoDB contract builder without a name. Code that builds a definition from a Prisma 8 schema calls prepareIndexes first. Code that describes an existing database sets options.name on each index.`,
     );
   }
   const keys = Object.entries(index.fields).map(([field, direction]) => ({
@@ -78,10 +78,10 @@ function toStorageIndex(index: IndexNode, fields: readonly FieldNode[]): MongoIn
 
 function scopedStorageIndex(
   written: IndexNode,
-  fields: readonly FieldNode[],
+  model: ModelNode,
   polymorphicScope: PolymorphicIndexScope | undefined,
 ): ApplyScopeResult {
-  const storageIndex = toStorageIndex(written, fields);
+  const storageIndex = toStorageIndex(written, model);
   return polymorphicScope === undefined
     ? { kind: 'ok', index: storageIndex }
     : applyPolymorphicScopeToMongoIndex(storageIndex, polymorphicScope);
@@ -168,7 +168,7 @@ export function collationsByCollection(
   );
 }
 
-/** The collation MongoDB gives an index that names `collation`: an index without one has its collection's default one, and `simple` is the same as no collation. */
+/** The collation an index ends up with in MongoDB: its own, or else its collection's default. Undefined for `simple`, which is the same as no collation. */
 export function effectiveCollation(
   collation: MongoCollation | undefined,
   collectionCollation: MongoCollation | undefined,
@@ -278,7 +278,7 @@ export function checkModelIndexes(
     }
     const scoped = scopedStorageIndex(
       written,
-      model.fields,
+      model,
       ignoresVariantScope(written) ? undefined : polymorphicScope,
     );
     if (scoped.kind === 'conflict') {

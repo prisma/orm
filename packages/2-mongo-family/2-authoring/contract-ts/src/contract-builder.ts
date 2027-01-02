@@ -1326,8 +1326,7 @@ type ReferenceOptionsWithIndex<
   To extends RelationTargetFieldsInput<NormalizeModelName<Target>>,
 > = ReferenceOptions<Target, From, To> & {
   /**
-   * Whether the `from` fields get an index, which `include` needs from the other
-   * side. Defaults to `true`; none is added when another index serves the relation.
+   * Whether the `from` fields get an index. Without one, an `include` of this relation from the other model reads the whole collection. Defaults to `true`, or to `false` on a collection whose control policy is `external` or `observed`. None is added when another index serves the relation.
    */
   readonly index?: boolean;
 };

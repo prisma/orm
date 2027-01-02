@@ -237,7 +237,7 @@ export const relationFieldSpec = fieldAttribute('relation', {
     index: {
       type: optional(oneOf(bool(), str())),
       documentation:
-        'Whether the relation’s `fields` get an index, which reading the relation from the other side needs. Defaults to `true`; none is added when another index serves the relation. Write `false` for no index. An index name is refused: an index that serves the relation is used without naming it.',
+        'Whether Prisma adds an index on the relation’s `fields`. Without one, an `include` of the relation from the other side reads the whole collection. Defaults to `true`; none is added when another index serves the relation. To choose the name of the index, write an `@@index` with `map` instead.',
     },
   },
 });
