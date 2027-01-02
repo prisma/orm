@@ -2,7 +2,6 @@ import { type DataTypeValue, dataType, readJsonString } from '@internal/framewor
 import { type MongoCodecRegistry, mongoCodec, newMongoCodecRegistry } from '@internal/mongo-codec';
 import { mongoDataType } from '@internal/mongo-contract/data-type';
 import type { MongoFieldShape } from '@internal/mongo-query-ast/execution';
-import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { NextAction } from '@internal/utils/structured-error';
 import { structuredError } from '@internal/utils/structured-error';
@@ -38,21 +37,6 @@ function registry(): MongoCodecRegistry {
       fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
     }),
   );
-  for (const [name, bsonType] of [
-    ['words', 'string'],
-    ['whole', 'int'],
-    ['list', 'array'],
-  ] as const) {
-    codecs.register(
-      mongoCodec({
-        typeId: `test/${name}@1`,
-        dataType: mongoDataType(`test/${name}`, { read: (json) => json, bsonTypes: [bsonType] }),
-        toWire: (value: string) => value,
-        fromWire: (wire: string) => wire,
-        fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
-      }),
-    );
-  }
   codecs.register(
     mongoCodec({
       typeId: 'test/any@1',
@@ -350,45 +334,6 @@ describe('an include of a required relation that joined no document', () => {
     expect(labels(failure)).toContain(
       'Repair the data: store the User that belongs to the document, or delete the document',
     );
-  });
-
-  const related = (key: string | undefined, referenced: string | undefined): MongoFieldShape => ({
-    ...author,
-    requiredRelation: {
-      ...requiredRelation,
-      keyFields: [{ name: 'authorId', storedName: 'author_id', ...ifDefined('codecId', key) }],
-      referencedFields: [{ name: 'id', storedName: '_id', ...ifDefined('codecId', referenced) }],
-    },
-  });
-  const advice = async (key: string | undefined, referenced: string | undefined) =>
-    labels(await failureOf({ _id: 'a' }, { _id: text, author: related(key, referenced) }));
-  const makeOptional =
-    'If the User may be gone, declare relation author optional: with ? in a Prisma schema, or with optional: true in TypeScript. It then reads as null';
-  const compareTypes =
-    'If the include fails for every document, compare the types of the two fields of the relation: of values of different types, only numbers can be equal';
-
-  it('advises only to give the two fields one type when they can never be equal', async () => {
-    expect(await advice('test/words@1', 'test/amount@1')).toEqual([
-      'Give authorId and the id of User the same type, in the schema and in the stored documents. One is stored as string and the other as number, which are never equal, so this include fails for every document',
-      'Leave the include out of the read',
-    ]);
-  });
-
-  it('does not speak of types when they can be equal, as all numbers can', async () => {
-    const labelsOfNumbers = await advice('test/whole@1', 'test/amount@1');
-    expect(labelsOfNumbers[0]).toBe(makeOptional);
-    expect(labelsOfNumbers).not.toContain(compareTypes);
-  });
-
-  it.each([
-    ['a field has no codec', undefined, 'test/amount@1'],
-    ['a codec can store any type', 'test/words@1', 'test/any@1'],
-    ['a codec does not say what it stores', 'test/text@1', 'test/amount@1'],
-    ['a field is stored as a list', 'test/list@1', 'test/amount@1'],
-  ])('advises last to compare the types when %s', async (_which, key, referenced) => {
-    const all = await advice(key, referenced);
-    expect(all[0]).toBe(makeOptional);
-    expect(all.at(-1)).toBe(compareTypes);
   });
 });
 

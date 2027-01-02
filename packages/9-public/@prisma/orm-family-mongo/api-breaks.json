@@ -5,7 +5,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "fd49eb04e7d24c1c",
+    "fingerprint": "15226969d829920b",
     "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; and `variantFilter`, the condition that a related document is of the variant the relation targets, so that `include()` no longer returns documents of other variants; code that builds an include by hand must set both. See upgrade-instructions/pending/mongo-include-alias and upgrade-instructions/pending/mongo-one-operation-per-field. Its last argument is the contract in place of the contract's storage, because the shape of the result also depends on the contract's control policy. See upgrade-instructions/pending/mongo-reads-refuse. An include can have the optional property `requiredRelation`, which makes a read fail if a required relation finds no document; code that builds an include need not set it. See upgrade-instructions/pending/mongo-required-relation-refuses."
   },
   {
@@ -39,55 +39,55 @@
     "path": "./contract-ts",
     "export": "BuildFailure",
     "test": "type",
-    "kind": "allowed",
+    "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "6d02c639f10171a5",
-    "reason": "It holds `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone. The `contradiction` of its kind `relationNullability` can only be `declared-required` now, because an optional relation over a required key is accepted."
+    "reason": "It holds `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone. The `contradiction` of its kind `relationNullability` can only be `declared-required` now, because an optional relation over a required key is accepted. Code that handles `declared-optional` no longer compiles. See upgrade-instructions/pending/mongo-required-relation-refuses."
   },
   {
     "path": "./contract-ts",
     "export": "BuildRefusal",
     "test": "type",
-    "kind": "allowed",
+    "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "ae3e2776a84bd847",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, which is safe for users: they receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone. The `contradiction` of its kind `relationNullability` can only be `declared-required` now, because an optional relation over a required key is accepted."
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, which is safe for users: they receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone. The `contradiction` of its kind `relationNullability` can only be `declared-required` now, because an optional relation over a required key is accepted. Code that handles `declared-optional` no longer compiles. See upgrade-instructions/pending/mongo-required-relation-refuses."
   },
   {
     "path": "./contract-ts",
     "export": "buildMongoContractFromDefinition",
     "test": "value",
-    "kind": "allowed",
+    "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "f36ddcdf0c63cd4d",
-    "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone. The `contradiction` of its kind `relationNullability` can only be `declared-required` now, because an optional relation over a required key is accepted."
+    "fingerprint": "3e97cdbc0b968c2b",
+    "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone. The `contradiction` of its kind `relationNullability` can only be `declared-required` now, because an optional relation over a required key is accepted. Code that handles `declared-optional` no longer compiles. See upgrade-instructions/pending/mongo-required-relation-refuses."
   },
   {
     "path": "./contract-ts/contract-builder",
     "export": "BuildFailure",
     "test": "type",
-    "kind": "allowed",
+    "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "6d02c639f10171a5",
-    "reason": "It holds `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone. The `contradiction` of its kind `relationNullability` can only be `declared-required` now, because an optional relation over a required key is accepted."
+    "reason": "It holds `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone. The `contradiction` of its kind `relationNullability` can only be `declared-required` now, because an optional relation over a required key is accepted. Code that handles `declared-optional` no longer compiles. See upgrade-instructions/pending/mongo-required-relation-refuses."
   },
   {
     "path": "./contract-ts/contract-builder",
     "export": "BuildRefusal",
     "test": "type",
-    "kind": "allowed",
+    "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "ae3e2776a84bd847",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, which is safe for users: they receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone. The `contradiction` of its kind `relationNullability` can only be `declared-required` now, because an optional relation over a required key is accepted."
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, which is safe for users: they receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone. The `contradiction` of its kind `relationNullability` can only be `declared-required` now, because an optional relation over a required key is accepted. Code that handles `declared-optional` no longer compiles. See upgrade-instructions/pending/mongo-required-relation-refuses."
   },
   {
     "path": "./contract-ts/contract-builder",
     "export": "buildMongoContractFromDefinition",
     "test": "value",
-    "kind": "allowed",
+    "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "f36ddcdf0c63cd4d",
-    "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone. The `contradiction` of its kind `relationNullability` can only be `declared-required` now, because an optional relation over a required key is accepted."
+    "fingerprint": "3e97cdbc0b968c2b",
+    "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone. The `contradiction` of its kind `relationNullability` can only be `declared-required` now, because an optional relation over a required key is accepted. Code that handles `declared-optional` no longer compiles. See upgrade-instructions/pending/mongo-required-relation-refuses."
   },
   {
     "path": "./value/mongodb-types",
@@ -113,7 +113,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "f253903e23d68620",
+    "fingerprint": "f9619631786bf9d8",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`. The shape of a query plan also gains optional properties, which that comparison reports for the same reason."
   },
   {
@@ -122,7 +122,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "69a43a9a35c2b48c",
+    "fingerprint": "612b3377c0efd355",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`. The shape of a query plan also gains optional properties, which that comparison reports for the same reason."
   },
   {
@@ -131,7 +131,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "bb199ef63d61e5d9",
+    "fingerprint": "bc8f0f35734f7ea4",
     "reason": "It takes the contract and the collection in place of the contract's storage, because a read checks each document against the shape, and the control policy, which is outside the storage, decides whether a missing list reads as an empty one. They are required, because a shape made without them would leave values unchecked. See upgrade-instructions/pending/mongo-reads-refuse."
   },
   {
@@ -140,7 +140,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "23f595bda469b46f",
+    "fingerprint": "3d27fb8f1658a25b",
     "reason": "It takes the contract and the collection in place of the contract's storage, because a read checks each document against the shape, and the control policy, which is outside the storage, decides whether a missing list reads as an empty one. They are required, because a shape made without them would leave values unchecked. See upgrade-instructions/pending/mongo-reads-refuse."
   }
 ]

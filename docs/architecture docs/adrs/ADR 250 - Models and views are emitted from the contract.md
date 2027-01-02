@@ -191,7 +191,7 @@ The constraint on `Spec` is a mapped type over `Spec`'s own keys, so a wrong nam
 
 **A separate `RowOf` helper for ORM queries.** Rejected: `ResultType` exists and is documented. Give the collections the marker it reads.
 
-**Refuse an optional relation over a required key on every database.** This was the design before. Rejected for MongoDB: nothing there stops somebody from deleting a user whose posts stay, so an application had no true way to say that an author may be gone. It had to make `authorId` optional, although every post has one, or to keep `author User`, whose include then read `null` against its type. On SQL it stays the rule, because a foreign key, where the database has one, guarantees the related row. A relation can also be declared without one ([ADR 161](ADR%20161%20-%20Explicit%20foreign%20key%20constraint%20and%20index%20configuration.md)), and then nothing guarantees it. The rule refuses the `?` there, too.
+**Refuse an optional relation over a required key on every database.** Rejected for MongoDB: nothing there stops somebody from deleting a user whose posts stay, so an application had no true way to say that an author may be gone. It had to make `authorId` optional, although every post has one, or to keep `author User`, whose include then read `null` against its type. On SQL it stays the rule, because a foreign key, where the database has one, guarantees the related row. A relation can also be declared without one ([ADR 161](ADR%20161%20-%20Explicit%20foreign%20key%20constraint%20and%20index%20configuration.md)), and then nothing guarantees it. The rule refuses the `?` there, too.
 
 ## References
 

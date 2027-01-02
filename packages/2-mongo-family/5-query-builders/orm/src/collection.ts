@@ -26,7 +26,6 @@ import {
   type MongoContractWithTypeMaps,
   type MongoModelStorage,
   type MongoModelsMap,
-  modelAndBasesOf,
   mongoFillsDocumentId,
   mongoModelsOf,
   ownDocumentIdFieldOf,
@@ -363,21 +362,8 @@ function modelOf(contract: MongoContract, modelName: string): ContractModel<Mong
   return model;
 }
 
-/** What a read needs to know of a field that a relation compares. The model of `names` can have inherited it. */
-function relationField(
-  contract: MongoContract,
-  names: ModelStoredNames,
-  fieldName: string,
-): MongoRelationField {
-  const models = mongoModelsOf(contract.domain, defaultMongoDomainNamespaceId);
-  const type = [...modelAndBasesOf(models, names.modelName)]
-    .map((model) => model.fields[fieldName])
-    .find((field) => field !== undefined)?.type;
-  return {
-    name: fieldName,
-    storedName: storedNameOfCallerField(names, fieldName),
-    ...ifDefined('codecId', type?.kind === 'scalar' ? type.codecId : undefined),
-  };
+function relationField(names: ModelStoredNames, fieldName: string): MongoRelationField {
+  return { name: fieldName, storedName: storedNameOfCallerField(names, fieldName) };
 }
 
 function resolveCollectionName(model: ContractModel<MongoModelStorage>, modelName: string): string {
@@ -654,9 +640,8 @@ export class MongoCollectionImpl<
       );
     }
 
-    const key = relationField(this.#contract, this.#storedNames(), localField);
+    const key = relationField(this.#storedNames(), localField);
     const referenced = relationField(
-      this.#contract,
       modelStoredNamesOf(this.#contract, targetModelName),
       foreignField,
     );

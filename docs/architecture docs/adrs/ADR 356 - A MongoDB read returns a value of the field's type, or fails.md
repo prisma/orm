@@ -99,7 +99,7 @@ await db.orm.posts.include('author').all();
 ```
 
 - **With `author User?` it reads as `null`,** and its type is `User | null`. MongoDB accepts this also where `authorId` is required, which SQL refuses ([ADR 250](ADR%20250%20-%20Models%20and%20views%20are%20emitted%20from%20the%20contract.md), decision 9). Otherwise an application whose users can be deleted would have no true way to say so.[^POS-42505]
-- **The error says what the read knows,** which is that no document has this key. It doesn't say that one was deleted: the key can also have been wrong from the start, or belong to another variant.
+- **The error says what the read knows,** which is that no document of the required model has this key. It doesn't say that one was deleted: the key can also have been wrong from the start, or belong to a document of another variant.
 - **It doesn't show the key,** by the rule on [what an error carries](../../design/subjects/errors.md). `details` has the `relation`, the `keyFields`, the `relatedModel` and the `referencedFields`, which the key refers to, and `path` is the stored name of the key. The two are lists because a relation can have several key fields, although an include takes only one so far. The `documentId` leads to the key.
 - **If the key itself is missing, `null` or of another type, and the read fetched it,** the error is about the key, because that is what has to be repaired.
 - **The same read without the include works.**
@@ -142,7 +142,7 @@ An include whose target is a variant also returns the fields of the base as they
 - One document that doesn't fit fails a whole page that worked before. The application finds these documents before it deploys, by reading each of them through its client.
 - A new enum member is deployed everywhere before its value is written.
 - A required field that is added to a collection with documents is written into them before the new contract is deployed.
-- A required relation whose two fields have different types, such as an `authorId String` for an `ObjectId`, never finds a document, so its include always fails. The error then advises only to give them the same type, because an optional relation would hide the fault.
+- A required relation whose two fields have types that are never equal, such as an `authorId String` for an `ObjectId`, never finds a document, so its include always fails. An optional relation would hide the fault, so the error also advises to compare the two types.
 - An application that deletes a user first and the posts afterwards fails reads of those posts in between, if they include the author. It deletes the posts first, or declares the relation optional.
 
 ## Alternatives considered

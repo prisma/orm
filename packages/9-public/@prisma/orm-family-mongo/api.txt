@@ -2204,7 +2204,6 @@
 ./query-ast/execution: interface MongoQueryPlan, readonly required property command: Command
 ./query-ast/execution: interface MongoQueryPlan<Row = unknown, Command extends AnyMongoCommand = AnyMongoCommand> extends QueryPlan<Row>
 ./query-ast/execution: interface MongoRelationField
-./query-ast/execution: interface MongoRelationField, readonly optional property codecId?: string
 ./query-ast/execution: interface MongoRelationField, readonly required property name: string
 ./query-ast/execution: interface MongoRelationField, readonly required property storedName: string
 ./query-ast/execution: interface MongoRequiredRelation
@@ -2979,7 +2978,6 @@
 ./query-ast: interface MongoQueryPlan, readonly required property command: Command
 ./query-ast: interface MongoQueryPlan<Row = unknown, Command extends AnyMongoCommand = AnyMongoCommand> extends QueryPlan<Row>
 ./query-ast: interface MongoRelationField
-./query-ast: interface MongoRelationField, readonly optional property codecId?: string
 ./query-ast: interface MongoRelationField, readonly required property name: string
 ./query-ast: interface MongoRelationField, readonly required property storedName: string
 ./query-ast: interface MongoRequiredRelation

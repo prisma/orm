@@ -23,8 +23,6 @@ export interface MongoRelationField {
   readonly name: string;
   /** Its name in the stored documents. */
   readonly storedName: string;
-  /** The codec of its type, from which a read that fails tells whether the two fields can be equal at all. Left out if the field is not typed by one codec. */
-  readonly codecId?: string;
 }
 
 export type MongoFieldShape =

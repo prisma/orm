@@ -59,13 +59,8 @@ const Sale = model('Sale', {
   fields: { id: id(), sellerCode: field.scalar(type.String()) },
   relations: { seller: rel.belongsTo(Person, { from: 'sellerCode', to: 'code' }) },
 });
-const Comment = model('Comment', {
-  collection: 'comments',
-  fields: { id: id(), authorId: field.scalar(type.String()) },
-  relations: { author: rel.belongsTo(User, { from: 'authorId', to: 'id' }) },
-});
 const contract = defineContract({
-  models: { User, Party, Person, Company, Post, Sale, Profile, Comment },
+  models: { User, Party, Person, Company, Post, Sale, Profile },
 });
 
 let replSet: MongoMemoryReplSet;
@@ -128,6 +123,7 @@ describe('an include of a required relation whose document is gone', () => {
       'If the User may be gone, declare relation author optional: with ? in a Prisma schema, or with optional: true in TypeScript. It then reads as null',
       'Repair the data: restore the User, set authorId to the id of the right User, or delete the document',
       'Leave the include out of the read',
+      'If the include fails for every document, compare the types of the two fields of the relation: of values of different types, only numbers can be equal',
     ]);
     expect(JSON.stringify([error, error.message])).not.toContain(gone.toHexString());
     expect(await posts().select('title').all()).toEqual([{ title: 'Hi' }, { title: 'Hi' }]);
@@ -205,19 +201,6 @@ describe('an include of a required relation whose document is gone', () => {
     );
 
     expect(error.details).toEqual(named);
-  });
-
-  it('says that the types differ when the key can never equal the id', async () => {
-    await stored('users').insertOne({ _id: authorId, name: 'Ada' });
-    await stored('comments').insertOne({ authorId: authorId.toHexString() });
-
-    const error = await failureOf(database().orm.comments.include('author').first());
-
-    expect(error.details).toMatchObject({ relation: 'author', path: 'authorId' });
-    expect(error.nextActions.map(({ label }) => label)).toEqual([
-      'Give authorId and the id of User the same type, in the schema and in the stored documents. One is stored as string and the other as objectId, which are never equal, so this include fails for every document',
-      'Leave the include out of the read',
-    ]);
   });
 
   it('fails updateAll after the write, and says that the write is stored', async () => {

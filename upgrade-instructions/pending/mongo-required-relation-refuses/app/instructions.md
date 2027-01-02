@@ -26,6 +26,8 @@ for await (const _post of db.orm.posts.include('author').all()) {
 await db.close();
 ```
 
+The read stops at the first failure. So repeat it after each repair and each change of the contract, until it completes. If a failure has no `relation` in `error.details`, it is about a field: repair it as `mongo-reads-refuse` says.
+
 If several models share `posts` without a discriminator, read each with a filter that only its own documents match, such as `.where(MongoExistsExpr.exists('title'))`, with `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`.
 
 If a read fails and `error.details` has a `relation`, list all documents for which that relation finds nothing. In this command for `mongosh`, `localField` and `foreignField` are the two fields of the relation as they are stored, and `from` is the collection of the related model. Fill in the two empty filters first, if one of these applies:
@@ -61,7 +63,7 @@ Show the user what you have found, and let them choose:
 - **The related document may be gone,** because the application deletes users and keeps their posts. Declare the relation optional: `author User?` in a Prisma schema, or `optional: true` on `belongsTo`. The key `authorId` stays required, and so does its value in a `create`. Emit the contract again. The database needs no migration. The include is then typed `User | null` and reads as `null`, so the type checker shows each place that has to handle it. In a Prisma 6 schema, `author User?` changes the type in the Prisma 6 client in the same way.
 - **It should not be gone.** Make sure that the document is one of this model, and not of another one that shares the collection. Then repair the reference, or delete the document that holds it, after the user has agreed.
 
-After either choice, read the collection again. The read stops at the first failure and names one relation, so another document or another relation can still be behind it.
+After either choice, read the collection again, because another document or another relation can still be behind the first failure.
 
 **Upgrade everything that reads the contract before you declare a relation optional over a required key.** An earlier release refuses such a contract. This concerns each application and each tool that uses the same `contract.json`, also in CI and in production.
 
