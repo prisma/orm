@@ -333,8 +333,8 @@ export function schemaDriftNextActions(inputs: {
   readonly databaseRefused: boolean;
   /** Whether `db update` would delete something that only the database has, in the application's contract. It brings every contract up to date, so the question comes before it also when another one failed. */
   readonly dbUpdateDeletes: boolean;
-  /** Whether `db update` leaves every difference as it is: what only the database has, in an object that the control policy keeps from being changed, or in an extension's. */
-  readonly dbUpdateChangesNothing: boolean;
+  /** Why `db update` deletes none of the differences, if each is something that only the database has: the control policy of the object excludes it, or it belongs to an extension, whose objects only the extension's migrations change. */
+  readonly leftByDbUpdate: 'control-policy' | 'extension' | undefined;
   /** The command line whose `--config` and `--db` the `db update` it advises repeats. */
   readonly invocation: CliInvocation | undefined;
 }): readonly NextAction[] {
@@ -359,10 +359,14 @@ export function schemaDriftNextActions(inputs: {
   const other =
     issues.length === 0 ||
     issues.some((issue) => issue.explanation?.cause !== 'possibly-equivalent');
-  if (inputs.dbUpdateChangesNothing) {
+  if (inputs.leftByDbUpdate !== undefined) {
+    const reason =
+      inputs.leftByDbUpdate === 'extension'
+        ? 'db update changes this only by a migration of the extension'
+        : 'db update leaves this as it is';
     return [
       runCommandAction(
-        'db update leaves this as it is. Without --strict, db verify only warns about most of what no contract has',
+        `${reason}. Without --strict, db verify accepts or only warns about most of what no contract has`,
         cliCommand(inputs.invocation, 'db verify'),
       ),
       chooseAction('Or, if it may go, remove it from the database by hand'),

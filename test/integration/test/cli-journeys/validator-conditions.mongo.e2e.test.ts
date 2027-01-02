@@ -266,6 +266,19 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     },
   );
 
+  it('removes a condition that holds a reference to another database, and prints it', async () => {
+    const { ctx, db, validator, ours } = await updatedProject('validator_reference');
+    const owner = new BSON.DBRef('users', new BSON.ObjectId('64b000000000000000000009'), 'other');
+    await db.command({ collMod: 'users', validator: { ...ours, $nor: [{ owner }] } });
+
+    const updated = await runDbUpdate(ctx);
+
+    expect(updated.exitCode, outputOf(updated)).toBe(0);
+    const removed = updated.presented?.diagnostics?.find(({ code }) => code === CODE);
+    expect(commandIn(removed?.why ?? '')).toContain('"$db":"other"');
+    expect(await validator()).toEqual(ours);
+  });
+
   it('prints the conditions beside the error of an update that stops', async () => {
     const { ctx, db, validator } = await updatedProject('validator_stops');
     await db.command({ collMod: 'users', validator: CONDITIONS });

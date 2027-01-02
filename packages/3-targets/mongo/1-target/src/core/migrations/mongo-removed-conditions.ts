@@ -43,7 +43,7 @@ function enforcementText({ before, after }: EnforcementChange): string | undefin
   if (changed.length === 0) return undefined;
   const list = changed.map(({ name, was, becomes }) => `${name} from "${was}" to "${becomes}"`);
   const stricter = changed.some(({ name, was }) => was !== DEFAULT_ENFORCEMENT[name]);
-  return `The change also sets ${list.join(' and ')}, and the line doesn't set it back.${stricter ? ' So afterwards MongoDB can refuse writes that it lets through now.' : ''}`;
+  return `The change also sets ${list.join(' and ')}, and the line doesn't set it back.${stricter ? ' So afterwards MongoDB can refuse writes that it let through before.' : ''}`;
 }
 
 /** What an operation would remove from the validator a collection has now. */
@@ -245,11 +245,11 @@ export function removedConditionsFailure(
         `If ${one ? 'it' : 'they'} may go, run this line in mongosh, which removes ${them} from this database:`,
         `db.runCommand(${mongoshText({ collMod: collection, ...kept })})`,
         ...keep,
-        `Before you keep ${them} or add ${them} back, check that ${one ? 'it names' : 'they name'} the fields that the documents have after this migration. After a rename, a condition on the old field guards nothing, or refuses every write.`,
         'This operation did not change the validator.',
         ...(documentsChanged
           ? [
               `An earlier operation of this migration changes documents of ${collection}. Until the migration has finished, MongoDB can refuse every write to these documents, because they don't fit the validator that is still there. The quickest way on is the line that removes ${them}.`,
+              `Before you keep ${them} or add ${them} back, check that ${one ? 'it names' : 'they name'} the fields that the documents have after this migration. After a rename, a condition on the old field guards nothing, or refuses every write.`,
             ]
           : []),
         rerun,

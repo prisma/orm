@@ -528,12 +528,16 @@ function driftDiagnostics(inputs: {
         recovery: { kind: 'db-update' },
         databaseRefused,
         dbUpdateDeletes: deleted.issues.length + deleted.warnings.length > 0,
-        dbUpdateChangesNothing:
+        leftByDbUpdate:
           inputs.strict &&
           result.schema.issues.length > 0 &&
           result.schema.issues.every(
             (issue) => issueOutcome(issue) === 'not-expected' && !deleted.issues.includes(issue),
-          ),
+          )
+            ? space === inputs.appSpaceId
+              ? 'control-policy'
+              : 'extension'
+            : undefined,
         invocation: inputs.invocation,
       }),
     }),

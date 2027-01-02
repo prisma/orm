@@ -2,7 +2,12 @@ import { CollModCommand } from '@internal/mongo-query-ast/control';
 import { DBRef, ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { collMod } from '../src/core/migrations/migration-factories';
-import { executeFromMigrationDirectory, makeHarness, makeRunPlan } from './mongo-runner-harness';
+import {
+  execute,
+  executeFromMigrationDirectory,
+  makeHarness,
+  makeRunPlan,
+} from './mongo-runner-harness';
 
 const $jsonSchema = { bsonType: 'object' };
 const condition = { $expr: { $ne: ['$name', 'root'] } };
@@ -42,6 +47,36 @@ describe('an operation with several collMod steps, over a condition somebody add
   });
 });
 
+describe('a condition with a reference that no check can compare', () => {
+  it('does not stop an operation that db update plans', async () => {
+    const harness = makeHarness();
+    const owner = new DBRef('users', new ObjectId('64b000000000000000000001'), 'other');
+    const collection = (validator: Record<string, unknown>) => ({
+      name: 'users',
+      type: 'collection',
+      options: { validator, validationLevel: 'strict', validationAction: 'error' },
+    });
+    harness.inspectionExecutor.collections = [collection({ $jsonSchema, $nor: [{ owner }] })];
+    const executeDdl = harness.deps.executeDdl;
+    Object.assign(harness.deps, {
+      executeDdl: async (command: Parameters<typeof executeDdl>[0]) => {
+        await executeDdl(command);
+        harness.inspectionExecutor.collections = [collection({ $jsonSchema })];
+      },
+    });
+    const change = collMod(
+      'users',
+      { validator: { $jsonSchema }, validationLevel: 'strict', validationAction: 'error' },
+      { checkDocuments: false },
+    );
+
+    const result = await execute(harness, [{ ...change, precheck: [] }]);
+
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    expect(harness.ddlCalls).toEqual(['ddl:collMod:users']);
+  });
+});
+
 describe('the error of a stop at a condition somebody added by hand', () => {
   async function stopped(
     validator: Record<string, unknown>,
@@ -67,21 +102,20 @@ describe('the error of a stop at a condition somebody added by hand', () => {
   }
 
   const WRITES_REFUSED = 'MongoDB can refuse every write to these documents';
-  const STRICTER = 'MongoDB can refuse writes that it lets through now';
+  const FIELDS = 'check that it names the fields that the documents have after this migration';
+  const STRICTER = 'MongoDB can refuse writes that it let through before';
 
-  it('names the migration, and the fields the condition has to name', async () => {
+  it('names the migration', async () => {
     const { message, why } = await stopped({ $jsonSchema, ...condition });
 
     expect(message).toContain('of migration 20270101T0000_add_plan stopped');
     expect(why).toContain('in the migration.ts of 20270101T0000_add_plan');
-    expect(why).toContain(
-      'check that it names the fields that the documents have after this migration',
-    );
+    expect(why).not.toContain(FIELDS);
     expect(why).not.toContain(WRITES_REFUSED);
     expect(why).not.toContain(STRICTER);
   });
 
-  it('says that writes can be refused once the migration has changed documents', async () => {
+  it('says that writes can be refused, and which fields to name, once the migration has changed documents', async () => {
     const rename = {
       id: 'rename',
       label: 'Rename a field',
@@ -95,6 +129,7 @@ describe('the error of a stop at a condition somebody added by hand', () => {
     const { why } = await stopped({ $jsonSchema, ...condition }, {}, [rename]);
 
     expect(why).toContain(WRITES_REFUSED);
+    expect(why).toContain(FIELDS);
   });
 
   it('says what the line does not restore when the validator only warned', async () => {

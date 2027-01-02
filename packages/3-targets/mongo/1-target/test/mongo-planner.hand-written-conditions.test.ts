@@ -97,7 +97,7 @@ describe('MongoMigrationPlanner, a validator with conditions no contract has', (
   });
 
   it.each([
-    ['warn', ' So afterwards MongoDB can refuse writes that it lets through now.'],
+    ['warn', ' So afterwards MongoDB can refuse writes that it let through before.'],
     ['error', undefined],
   ] as const)(
     'says what the line does not restore, for validationAction %s',

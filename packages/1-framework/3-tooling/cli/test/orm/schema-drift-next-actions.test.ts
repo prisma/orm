@@ -103,7 +103,7 @@ describe('schemaDriftNextActions', () => {
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
         dbUpdateDeletes: false,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
       }),
     ).toEqual([dbUpdate('sign'), describeDatabase('sign again')]);
   });
@@ -118,7 +118,7 @@ describe('schemaDriftNextActions', () => {
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
         dbUpdateDeletes: false,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
       }),
     ).toEqual([dbUpdate('verify'), describeDatabase('verify again')]);
   });
@@ -133,7 +133,7 @@ describe('schemaDriftNextActions', () => {
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
         dbUpdateDeletes: false,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
       }),
     ).toEqual([
       dbUpdate('sign', '{bin} db update --to "staging"'),
@@ -151,7 +151,7 @@ describe('schemaDriftNextActions', () => {
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
         dbUpdateDeletes: false,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
       }),
     ).toEqual([writeAsStored('verify again'), dbUpdate('verify')]);
   });
@@ -166,7 +166,7 @@ describe('schemaDriftNextActions', () => {
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
         dbUpdateDeletes: false,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
       }),
     ).toEqual([
       writeAsStored('sign the emitted contract instead of "staging"'),
@@ -184,7 +184,7 @@ describe('schemaDriftNextActions', () => {
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
         dbUpdateDeletes: false,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
       }),
     ).toEqual([
       writeAsStored('verify again'),
@@ -203,7 +203,7 @@ describe('schemaDriftNextActions', () => {
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
         dbUpdateDeletes: false,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
       }),
     ).toEqual([dbUpdate('verify'), describeDatabase('verify again')]);
   });
@@ -218,7 +218,7 @@ describe('schemaDriftNextActions', () => {
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
         dbUpdateDeletes: false,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
       }),
     ).toEqual([
       writeAsStored('verify again'),
@@ -237,7 +237,7 @@ describe('schemaDriftNextActions', () => {
         recovery: BY_MIGRATIONS,
         databaseRefused: false,
         dbUpdateDeletes: false,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
       }),
     ).toEqual([signEarlier, authorMigrations, describeDatabase('sign again')]);
   });
@@ -252,7 +252,7 @@ describe('schemaDriftNextActions', () => {
         recovery: BY_MIGRATIONS,
         databaseRefused: false,
         dbUpdateDeletes: false,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
       }),
     ).toEqual([
       writeAsStored('sign the emitted contract instead of "staging"'),
@@ -271,7 +271,7 @@ describe('schemaDriftNextActions', () => {
         recovery: BY_DB_UPDATE,
         databaseRefused: true,
         dbUpdateDeletes: false,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
       }),
     ).toEqual([]);
   });
@@ -286,7 +286,7 @@ describe('schemaDriftNextActions', () => {
         recovery: BY_DB_UPDATE,
         databaseRefused: true,
         dbUpdateDeletes: false,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
       }),
     ).toEqual([]);
   });
@@ -306,7 +306,7 @@ describe('schemaDriftNextActions', () => {
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
         dbUpdateDeletes: false,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
       })[0],
     ).toEqual({
       kind: 'run-command',
@@ -329,7 +329,7 @@ describe('schemaDriftNextActions', () => {
         databaseRefused: false,
         issues: [differs],
         dbUpdateDeletes,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
       });
 
     it.each(['verify', 'sign'] as const)(
@@ -343,31 +343,36 @@ describe('schemaDriftNextActions', () => {
       },
     );
 
-    it('does not offer db update where it would change nothing', () => {
-      const offered = schemaDriftNextActions({
-        invocation: undefined,
-        verb: 'verify',
-        contractRef: undefined,
-        recovery: BY_DB_UPDATE,
-        databaseRefused: false,
-        issues: [extra],
-        dbUpdateDeletes: true,
-        dbUpdateChangesNothing: true,
-      });
-      expect(offered).toEqual([
-        {
-          kind: 'run-command',
-          label:
-            'db update leaves this as it is. Without --strict, db verify only warns about most of what no contract has',
-          command: '{bin} db verify',
-        },
-        {
-          kind: 'user-choice',
-          label: 'Or, if it may go, remove it from the database by hand',
-        },
-        describeDatabase('verify again', IF_IT_CAN),
-      ]);
-    });
+    it.each([
+      ['control-policy', 'db update leaves this as it is'],
+      ['extension', 'db update changes this only by a migration of the extension'],
+    ] as const)(
+      'does not offer db update where it would delete nothing: %s',
+      (leftByDbUpdate, reason) => {
+        const offered = schemaDriftNextActions({
+          invocation: undefined,
+          verb: 'verify',
+          contractRef: undefined,
+          recovery: BY_DB_UPDATE,
+          databaseRefused: false,
+          issues: [extra],
+          dbUpdateDeletes: true,
+          leftByDbUpdate,
+        });
+        expect(offered).toEqual([
+          {
+            kind: 'run-command',
+            label: `${reason}. Without --strict, db verify accepts or only warns about most of what no contract has`,
+            command: '{bin} db verify',
+          },
+          {
+            kind: 'user-choice',
+            label: 'Or, if it may go, remove it from the database by hand',
+          },
+          describeDatabase('verify again', IF_IT_CAN),
+        ]);
+      },
+    );
 
     it('changes nothing where db update is not offered', () => {
       expect(actions('sign', BY_MIGRATIONS)).toEqual(actions('sign', BY_MIGRATIONS, false));
@@ -386,7 +391,7 @@ describe('schemaDriftNextActions', () => {
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
         dbUpdateDeletes: false,
-        dbUpdateChangesNothing: false,
+        leftByDbUpdate: undefined,
         ...inputs,
         issues,
       });
