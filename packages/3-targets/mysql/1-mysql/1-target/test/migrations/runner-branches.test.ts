@@ -164,7 +164,7 @@ function run(
     ...(plan.executionChecks === undefined ? {} : { executionChecks: plan.executionChecks }),
     migrationEdges: [
       {
-        from: ORIGIN,
+        from: plan.origin?.storageHash ?? '',
         to: DEST,
         dirName: 'm',
         migrationHash: 'h',
@@ -464,8 +464,8 @@ describe('the MySQL migration runner, applying', () => {
       events: [
         'SELECT GET_LOCK',
         'START TRANSACTION',
-        'updateSignature',
         'writeLedgerEntry',
+        'updateSignature',
         'COMMIT',
         'START TRANSACTION',
         'removeLeftoverSignatures',
@@ -505,7 +505,7 @@ describe('the MySQL migration runner, applying', () => {
     expect((await applied.execute()).ok).toBe(true);
     expect(
       applied.events.filter((event) => /Signature|Ledger|TRANSACTION|COMMIT/.test(event)),
-    ).toEqual(['START TRANSACTION', 'updateSignature', 'writeLedgerEntry', 'COMMIT']);
+    ).toEqual(['START TRANSACTION', 'writeLedgerEntry', 'updateSignature', 'COMMIT']);
   });
 
   it("applies the _prisma space without Prisma's own tables, and does not check its schema, whose tables introspection hides", async () => {

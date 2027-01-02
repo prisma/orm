@@ -210,7 +210,13 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
 
         const result = await execute(family, driver, {
           plan: selfEdgePlan({ failing: true }),
-          migrationEdges: [],
+          migrationEdges: [
+            buildFabricatedMigrationEdge({
+              currentSignatureStorageHash: destination.storageHash,
+              destinationStorageHash: destination.storageHash,
+              operationCount: 1,
+            }),
+          ],
           databasePolicies: RECONCILE_ONLY,
         });
 

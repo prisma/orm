@@ -23,6 +23,6 @@ withTempDir(({ createTempDir }) => {
 
   describe('database policies (MySQL)', () => {
     definePolicyEnforcementJourneys(onMysql, timeouts.databaseOperation);
-    definePolicyMigrateJourneys(onMysql, timeouts.databaseOperation);
+    definePolicyMigrateJourneys(onMysql, timeouts.databaseOperation, true);
   });
 });
