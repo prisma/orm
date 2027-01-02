@@ -195,13 +195,13 @@ describe('mongo contract builder', () => {
       });
     });
 
-    it('rejects an optional flag that contradicts the local fields', () => {
-      expect(() => postWith(field.scalar(type.ObjectId()), { optional: true })).toThrow(
-        expect.objectContaining({
-          code: 'CONTRACT.RELATION_INVALID',
-          message: expect.stringContaining('Relation "Post.author" is optional'),
-        }),
-      );
+    it('belongsTo accepts an optional relation over a required field', () => {
+      expect(
+        authorRelation(postWith(field.scalar(type.ObjectId()), { optional: true })),
+      ).toMatchObject({ nullable: true });
+    });
+
+    it('rejects a required relation over an optional field', () => {
       expect(() => postWith(field.scalar(type.ObjectId()).optional(), { optional: false })).toThrow(
         expect.objectContaining({
           code: 'CONTRACT.RELATION_INVALID',

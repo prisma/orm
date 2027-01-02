@@ -1298,7 +1298,7 @@ export function interpretPslDocumentToMongoContract(
           ),
           ownsReference: true,
         });
-        if (nullability.contradiction !== undefined) {
+        if (nullability.contradiction === 'declared-required') {
           invalidFkPairings.push({
             pairKey: fkRelationPairKey(pslModel.name, target.name),
             ...ifDefined('relationName', relation.name),

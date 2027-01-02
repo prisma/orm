@@ -365,9 +365,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
         'CONTRACT.RELATION_INVALID',
         !refusal.ownsForeignKey
           ? `${location} is required but does not own the foreign key, so nothing in storage guarantees the related document exists`
-          : refusal.contradiction === 'declared-optional'
-            ? `${location} is optional but every local field it joins on is required`
-            : `${location} is required but a local field it joins on is nullable`,
+          : `${location} is required but a local field it joins on is nullable`,
         {
           meta: { modelName: model, relationName: relation, reason: 'to-one-nullability-mismatch' },
         },

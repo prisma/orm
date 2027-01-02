@@ -46,6 +46,7 @@ import type {
   MongoPreparable,
   MongoQueryExecutor,
   MongoQueryPlan,
+  MongoRelationField,
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
 import {
@@ -361,6 +362,10 @@ function modelOf(contract: MongoContract, modelName: string): ContractModel<Mong
   return model;
 }
 
+function relationField(names: ModelStoredNames, fieldName: string): MongoRelationField {
+  return { name: fieldName, storedName: storedNameOfCallerField(names, fieldName) };
+}
+
 function resolveCollectionName(model: ContractModel<MongoModelStorage>, modelName: string): string {
   return model.storage.collection ?? modelName;
 }
@@ -635,6 +640,13 @@ export class MongoCollectionImpl<
       );
     }
 
+    const key = relationField(this.#storedNames(), localField);
+    const referenced = relationField(
+      modelStoredNamesOf(this.#contract, targetModelName),
+      foreignField,
+    );
+    const isRequired =
+      (ref.cardinality === 'N:1' || ref.cardinality === '1:1') && ref.nullable === false;
     const includeExpr: MongoIncludeExpr = {
       relationName,
       alias: includeAliasOf(this.#contract, this.#modelName, relationName, this.#state.includes),
@@ -642,12 +654,20 @@ export class MongoCollectionImpl<
       targetModel,
       variantFilter: variantFilterOf(this.#contract, targetModelName),
       from: resolveCollectionName(targetModel, targetModelName),
-      localField: storedNameOfCallerField(this.#storedNames(), localField),
-      foreignField: storedNameOfCallerField(
-        modelStoredNamesOf(this.#contract, targetModelName),
-        foreignField,
-      ),
+      localField: key.storedName,
+      foreignField: referenced.storedName,
       cardinality: ref.cardinality,
+      ...ifDefined(
+        'requiredRelation',
+        isRequired
+          ? {
+              relation: relationName,
+              keyFields: [key],
+              relatedModel: targetModelName,
+              referencedFields: [referenced],
+            }
+          : undefined,
+      ),
     };
 
     return blindCast<

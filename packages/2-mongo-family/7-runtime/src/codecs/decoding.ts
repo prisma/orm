@@ -6,9 +6,11 @@ import { isMongoDataType } from '@internal/mongo-contract/data-type';
 import type {
   MongoCodecLookup,
   MongoFieldShape,
+  MongoRequiredRelation,
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
 import { bsonClassTag } from '@internal/mongo-value';
+import { assertDefined } from '@internal/utils/assertions';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -153,6 +155,68 @@ function nextActionsFor(
   }
 }
 
+const COMPARE_TYPES: NextAction = {
+  kind: 'edit-file',
+  label:
+    'If the include fails for every document, compare the types of the two fields of the relation: of values of different types, only numbers can be equal',
+};
+
+const OTHER_MODEL_HINT =
+  ' If other models share this collection, this may be a document of one of them, which is not damaged.';
+
+/** The error for the document at `location` when its required relation was included and the related document does not exist. Its `path` is the stored name of the field that holds the key, because the document has no field for the relation itself. */
+function missingRelatedFailure(
+  location: DocumentLocation,
+  requiredRelation: MongoRequiredRelation,
+) {
+  const { relation, relatedModel } = requiredRelation;
+  const [firstKey] = requiredRelation.keyFields;
+  assertDefined(firstKey, `Required relation ${relation} has a key field`);
+  const keyFields = requiredRelation.keyFields.map(({ name }) => name);
+  const referencedFields = requiredRelation.referencedFields.map(({ name }) => name);
+  const key = keyFields.join(' and ');
+  const referenced = referencedFields.join(' and ');
+  const { collection, idShape, storedId } = location;
+  const documentId = describeDocumentId(storedId);
+  const ofDocument =
+    documentId === undefined ? ' of a document' : ` of the document with _id ${documentId}`;
+  const addId: NextAction = {
+    kind: 'edit-file',
+    label: 'To learn which document it is, add its id to the select and read again',
+  };
+  const nextActions: readonly NextAction[] = [
+    ...(idShape === undefined ? [addId] : []),
+    {
+      kind: 'edit-file',
+      label: `If the ${relatedModel} may be gone, declare relation ${relation} optional: with ? in a Prisma schema, or with optional: true in TypeScript. It then reads as null`,
+    },
+    {
+      kind: 'user-choice',
+      label: requiredRelation.keyFields.some(({ storedName }) => isInDocumentId(storedName))
+        ? `Repair the data: store the ${relatedModel} that belongs to the document, or delete the document`
+        : `Repair the data: restore the ${relatedModel}, set ${key} to the ${referenced} of the right ${relatedModel}, or delete the document`,
+    },
+    LEAVE_OUT_INCLUDE,
+    COMPARE_TYPES,
+  ];
+  return Object.assign(
+    runtimeError(
+      'RUNTIME.DECODE_FAILED',
+      `Failed to include relation ${relation}${ofDocument} in collection '${collection}': the relation is required, and there is no ${relatedModel} whose ${referenced} equals the document's ${key}. If other models share collection '${collection}', this may be a document of one of them, which needs no ${relatedModel}.`,
+      {
+        collection,
+        path: firstKey.storedName,
+        ...ifDefined('documentId', documentId),
+        relation,
+        keyFields,
+        relatedModel,
+        referencedFields,
+      },
+    ),
+    { nextActions },
+  );
+}
+
 /** Why a field cannot be decoded. `decodeMongoRow` makes the error of it only at the end, because to learn whether the error may show the `_id`, the `_id` has to be decoded. */
 class Refusal {
   constructor(
@@ -188,10 +252,7 @@ function decodeFailure(
     documentId === undefined ? ofRefusedId : ` of the document with _id ${documentId}`;
   const sentence = /[.!?]$/.test(problem) ? problem : `${problem}.`;
   // A document that is gone needs no repair, and one that was just written is of this model.
-  const otherModel =
-    returnedBy === 'delete' || returnedBy === 'insert'
-      ? ''
-      : ' If other models share this collection, this may be a document of one of them, which is not damaged.';
+  const otherModel = returnedBy === 'delete' || returnedBy === 'insert' ? '' : OTHER_MODEL_HINT;
   return Object.assign(
     runtimeError(
       'RUNTIME.DECODE_FAILED',
@@ -291,6 +352,7 @@ export async function decodeMongoRow(
   const rowObj = blindCast<Record<string, unknown>, 'a non-null object row is a document'>(row);
   const out: Record<string, unknown> = {};
   const tasks: Array<Promise<void>> = [];
+  const missingRelated: MongoRequiredRelation[] = [];
 
   // Queued and not thrown, because the codecs that already run have to be awaited: if one of them failed later, nobody would handle its rejection.
   function fail(
@@ -383,6 +445,10 @@ export async function decodeMongoRow(
     }
     if (fieldShape.kind === 'array' && fieldShape.whenMissing?.kind === 'empty-list') {
       assign([]);
+      return;
+    }
+    if (fieldShape.kind === 'document' && fieldShape.requiredRelation !== undefined) {
+      missingRelated.push(fieldShape.requiredRelation);
       return;
     }
     if (!isElement) {
@@ -508,5 +574,8 @@ export async function decodeMongoRow(
     const documentId = isRefused ? undefined : describeDocumentId(error.location.storedId);
     throw decodeFailure(error, documentId, isRefused);
   }
+  // Checked last, because a missing or wrong key also finds no related document, and then the error should be about the key.
+  const [firstMissing] = missingRelated;
+  if (firstMissing !== undefined) throw missingRelatedFailure(location, firstMissing);
   return out;
 }

@@ -2,7 +2,8 @@
 
 model User {
   id    ObjectId @id @map("_id")
-  posts Post[]
+  posts Post[] @relation("written")
+  edits Post[] @relation("edited")
 }
 
 model Post {
@@ -21,7 +22,9 @@ model Post {
   extra     Json
   meta      Json
   authorId  ObjectId
-  author    User                   @relation(fields: [authorId], references: [id])
+  author    User                   @relation("written", fields: [authorId], references: [id])
+  editorId  ObjectId
+  editor    User?                  @relation("edited", fields: [editorId], references: [id])
   createdAt temporal.CreatedAt
   updatedAt temporal.UpdatedAt
 

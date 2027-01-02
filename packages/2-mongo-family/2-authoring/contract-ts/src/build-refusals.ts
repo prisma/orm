@@ -118,7 +118,7 @@ export type BuildRefusal = NonExhaustive<
       readonly kind: 'relationNullability';
       readonly key: RelationKey;
       readonly ownsForeignKey: boolean;
-      readonly contradiction: 'declared-optional' | 'declared-required';
+      readonly contradiction: 'declared-required';
     }
   | {
       readonly kind: 'ownedModelHasCollection';

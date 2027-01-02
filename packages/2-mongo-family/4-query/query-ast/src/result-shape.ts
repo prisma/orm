@@ -6,6 +6,25 @@ export type MongoResultShape =
   | { readonly kind: 'document'; readonly fields: Readonly<Record<string, MongoFieldShape>> }
   | { readonly kind: 'unknown' };
 
+/** A required relation that a read includes. If the related document does not exist, the read fails, and its error names these values. */
+export interface MongoRequiredRelation {
+  /** The name of the relation. */
+  readonly relation: string;
+  /** The fields that hold the key, in the order of `referencedFields`. An `include` takes only a relation with one. */
+  readonly keyFields: readonly MongoRelationField[];
+  readonly relatedModel: string;
+  /** The fields of the related model that the key refers to. */
+  readonly referencedFields: readonly MongoRelationField[];
+}
+
+/** One of the fields that a relation compares. */
+export interface MongoRelationField {
+  /** The name that the model gives it. */
+  readonly name: string;
+  /** Its name in the stored documents. */
+  readonly storedName: string;
+}
+
 export type MongoFieldShape =
   | {
       readonly kind: 'leaf';
@@ -22,6 +41,8 @@ export type MongoFieldShape =
       readonly row?: true;
       /** Set only on a document that an include joined into the one that was read: the collection that stores it. A decode failure in it names this collection and its own `_id`, and gives the field's path from it. */
       readonly collection?: string;
+      /** Set only beside `collection`, when the relation is required. */
+      readonly requiredRelation?: MongoRequiredRelation;
     }
   | {
       readonly kind: 'array';
@@ -31,6 +52,12 @@ export type MongoFieldShape =
       readonly whenMissing?: NonExhaustive<{ readonly kind: 'empty-list' }, 'kind'>;
     }
   | { readonly kind: 'unknown' };
+
+function freezeRelationFields(
+  fields: readonly MongoRelationField[],
+): readonly MongoRelationField[] {
+  return Object.freeze(fields.map((field) => Object.freeze({ ...field })));
+}
 
 export function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape {
   switch (shape.kind) {
@@ -56,6 +83,16 @@ export function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape {
         fields: Object.freeze(fields),
         ...ifDefined('row', shape.row),
         ...ifDefined('collection', shape.collection),
+        ...ifDefined(
+          'requiredRelation',
+          shape.requiredRelation === undefined
+            ? undefined
+            : Object.freeze({
+                ...shape.requiredRelation,
+                keyFields: freezeRelationFields(shape.requiredRelation.keyFields),
+                referencedFields: freezeRelationFields(shape.requiredRelation.referencedFields),
+              }),
+        ),
       });
     }
     case 'array':

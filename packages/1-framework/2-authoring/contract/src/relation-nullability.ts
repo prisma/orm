@@ -14,11 +14,12 @@ export type ToOneRelationNullability = {
 };
 
 /**
- * The one rule for whether a to-one relation may be absent. The side that holds the reference
- * (in SQL, the foreign key) is nullable exactly when one of its local fields is; the other side
- * is always nullable, because nothing in storage guarantees the related record exists. A
- * declaration that disagrees is reported as a contradiction; `nullable` is always the derived
- * value.
+ * Whether a to-one relation may be absent, where storage guarantees that each reference leads to a
+ * record. The side that holds the reference (in SQL, the foreign key) is then nullable exactly when
+ * one of its local fields is; the other side is always nullable, because nothing in storage
+ * guarantees the related record exists. A declaration that disagrees is reported as a
+ * contradiction; `nullable` is always the derived value. Where storage does not give that
+ * guarantee, the caller may accept `declared-optional` and record the relation as nullable.
  */
 export function resolveToOneRelationNullable(input: {
   readonly declaredNullable: boolean | undefined;

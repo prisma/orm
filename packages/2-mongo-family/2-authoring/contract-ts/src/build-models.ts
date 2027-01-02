@@ -173,7 +173,9 @@ function toOneRelationNullable(
     localFieldNullability: localFields.map((localField) => localField.nullable === true),
     ownsReference: ownsForeignKey,
   });
-  if (contradiction !== undefined) {
+  // MongoDB has no foreign keys, so the related document can be gone although the key is required.
+  if (contradiction === 'declared-optional') return true;
+  if (contradiction === 'declared-required') {
     refusals.push({ kind: 'relationNullability', key, ownsForeignKey, contradiction });
   }
   return nullable;

@@ -166,9 +166,7 @@ function relationNullabilityDiagnostic(
   return atField(
     field,
     'PSL_RELATION_NULLABILITY_MISMATCH',
-    field.symbol.optional
-      ? `${fieldLabel} is optional but every field in @relation(fields: [...]) is required. Make one of those fields optional with "?" or remove "?" from "${field.symbol.name}".`
-      : `${fieldLabel} is required but a field in @relation(fields: [...]) is optional. Add "?" to "${field.symbol.name}" or make those fields required.`,
+    `${fieldLabel} is required but a field in @relation(fields: [...]) is optional. Add "?" to "${field.symbol.name}" or make those fields required.`,
   );
 }
 

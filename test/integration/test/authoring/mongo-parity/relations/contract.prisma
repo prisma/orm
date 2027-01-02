@@ -1,0 +1,19 @@
+// use prisma-8
+
+model User {
+  id ObjectId @id @map("_id")
+
+  @@map("users")
+}
+
+model Post {
+  id         ObjectId  @id @map("_id")
+  authorId   ObjectId
+  editorId   ObjectId
+  reviewerId ObjectId?
+  author     User      @relation("written", fields: [authorId], references: [id])
+  editor     User?     @relation("edited", fields: [editorId], references: [id])
+  reviewer   User?     @relation("reviewed", fields: [reviewerId], references: [id])
+
+  @@map("posts")
+}

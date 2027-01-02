@@ -161,7 +161,7 @@ describe('include() of a relation whose name a stored field has', () => {
     expect(plans[0]?.resultShape).toMatchObject({
       fields: {
         author: { kind: 'leaf', codecId: 'mongo/objectId@1' },
-        author_2: { kind: 'document', nullable: true },
+        author_2: { kind: 'document', nullable: false },
       },
     });
     expect(rows).toEqual([{ id: 'p1', authorId: 'u1', title: 'Hi', author: userRow }]);

@@ -49,6 +49,7 @@ const CASES: readonly string[] = [
   'referential-action-unsupported',
   'relation-argument-invalid',
   'relation-optional-over-required-key',
+  'relation-required-over-optional-key',
   'relations',
   'relations-unresolved',
   'scalars',

@@ -68,7 +68,7 @@ await db.close();
 
 It doesn't show what a read accepts: a missing list that reads as `[]`, see [With a Prisma 6 schema](#with-a-prisma-6-schema), and a discriminator value that no variant declares.
 
-**"Refuses 0" doesn't mean that all data fits,** because some of it isn't checked yet: embedded models, a composite type inside itself below the first level, the length of a `Vector`, and, if the application includes it, a required relation whose document is gone. Look at these with `db.raw` if the application relies on them.
+**"Refuses 0" doesn't mean that all data fits,** because some of it isn't checked yet: embedded models, a composite type inside itself below the first level, and the length of a `Vector`. Look at these with `db.raw` if the application relies on them. These reads also include no relation, so they don't find a required relation whose document is gone. An include of it fails, and `mongo-required-relation-refuses` finds these documents.
 
 ### 2. Repair them
 

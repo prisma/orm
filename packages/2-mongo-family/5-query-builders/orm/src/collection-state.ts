@@ -1,6 +1,6 @@
 import type { ContractModel } from '@internal/contract/types';
 import type { MongoModelStorage } from '@internal/mongo-contract';
-import type { MongoFilterExpr } from '@internal/mongo-query-ast/execution';
+import type { MongoFilterExpr, MongoRequiredRelation } from '@internal/mongo-query-ast/execution';
 import type { MongoPreparedParamRef } from '@internal/mongo-value';
 
 export interface MongoIncludeExpr {
@@ -15,6 +15,8 @@ export interface MongoIncludeExpr {
   readonly localField: string;
   readonly foreignField: string;
   readonly cardinality: '1:1' | 'N:1' | '1:N' | 'N:M';
+  /** Set when the relation is required, so that a read fails if the related document is gone. */
+  readonly requiredRelation?: MongoRequiredRelation;
 }
 
 export interface MongoCollectionState {

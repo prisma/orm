@@ -295,6 +295,59 @@ describe('a decode failure in an included document', () => {
   });
 });
 
+describe('an include of a required relation that joined no document', () => {
+  const requiredRelation = {
+    relation: 'author',
+    keyFields: [{ name: 'authorId', storedName: 'author_id' }],
+    relatedModel: 'User',
+    referencedFields: [{ name: 'id', storedName: '_id' }],
+  };
+  const author: MongoFieldShape = {
+    kind: 'document',
+    nullable: false,
+    fields: { name: text },
+    collection: 'people',
+    requiredRelation,
+  };
+
+  it('fails only when everything else fits, whichever field comes first', async () => {
+    const row = { _id: 'a', author_id: 'b', name: 5 };
+    for (const fields of [
+      { author, name: text },
+      { name: text, author },
+    ]) {
+      expect((await failureOf(row, fields)).details).toMatchObject({ path: 'name' });
+      expect((await failureOf({ ...row, name: 'x' }, fields)).details).toMatchObject({
+        path: 'author_id',
+        relation: 'author',
+      });
+    }
+  });
+
+  it('gives no documentId when the read returned no _id, and says how to learn it', async () => {
+    const failure = await failureOf({ author_id: 'b' }, { author });
+    expect(failure.message).toContain(
+      "Failed to include relation author of a document in collection 'users'",
+    );
+    expect(failure.details).not.toHaveProperty('documentId');
+    expect(labels(failure)).toContain(
+      'To learn which document it is, add its id to the select and read again',
+    );
+  });
+
+  it('names the document when its key is the _id, which no repair can change', async () => {
+    const shape = {
+      ...author,
+      requiredRelation: { ...requiredRelation, keyFields: [{ name: 'id', storedName: '_id' }] },
+    };
+    const failure = await failureOf({ _id: 'a' }, { _id: text, author: shape });
+    expect(failure.details).toMatchObject({ documentId: '"a"', path: '_id', relation: 'author' });
+    expect(labels(failure)).toContain(
+      'Repair the data: store the User that belongs to the document, or delete the document',
+    );
+  });
+});
+
 describe('the _id in a decode failure', () => {
   const secret = 'ada@example.com';
   const people = (fields: Record<string, MongoFieldShape>): MongoFieldShape => ({

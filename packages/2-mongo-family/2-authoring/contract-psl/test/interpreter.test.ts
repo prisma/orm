@@ -705,10 +705,28 @@ model Item {
       ]);
     });
 
-    it.each([
-      ['required relation field on an optional FK field', 'ObjectId?', 'User', 'is required'],
-      ['optional relation field on a required FK field', 'ObjectId', 'User?', 'is optional'],
-    ])('rejects a %s', (_label, fkType, relationType, expectedMessage) => {
+    it('accepts an optional relation field over a required key, and pairs its back-relation', () => {
+      const ir = interpretOk(`
+        model User {
+          id    ObjectId @id @map("_id")
+          posts Post[]
+        }
+
+        model Post {
+          id       ObjectId @id @map("_id")
+          authorId ObjectId
+          author   User? @relation(fields: [authorId], references: [id])
+        }
+      `);
+
+      expect(model(ir, 'Post')).toMatchObject({
+        fields: { authorId: { nullable: false } },
+        relations: { author: { cardinality: 'N:1', nullable: true } },
+      });
+      expect(model(ir, 'User').relations).toMatchObject({ posts: { cardinality: '1:N' } });
+    });
+
+    it('rejects a required relation field over an optional key', () => {
       const result = interpret(`
         model User {
           id    ObjectId @id @map("_id")
@@ -717,8 +735,8 @@ model Item {
 
         model Post {
           id       ObjectId @id @map("_id")
-          authorId ${fkType}
-          author   ${relationType} @relation(fields: [authorId], references: [id])
+          authorId ObjectId?
+          author   User @relation(fields: [authorId], references: [id])
         }
       `);
 
@@ -727,7 +745,7 @@ model Item {
       expect(result.failure.diagnostics).toEqual([
         expect.objectContaining({
           code: 'PSL_RELATION_NULLABILITY_MISMATCH',
-          message: expect.stringContaining(`Relation field "Post.author" ${expectedMessage}`),
+          message: expect.stringContaining('Relation field "Post.author" is required'),
         }),
       ]);
     });

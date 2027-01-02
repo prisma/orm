@@ -26,7 +26,7 @@ const Post = model('Post', {
   },
   relations: {
     author: rel.belongsTo(User, { from: 'authorId', to: User.ref('id') }),
-    editor: rel.belongsTo(User, { from: 'editorId', to: User.ref('id') }),
+    editor: rel.belongsTo(User, { from: 'editorId', to: User.ref('id'), optional: true }),
     owner: rel.belongsTo(User, { from: 'ownerId', to: User.ref('id') }),
   },
   discriminator: { field: 'kind', variants: { Video: { value: 'video' } } },
@@ -47,8 +47,8 @@ const Task = model('Task', {
     testerId: field.scalar(type.ObjectId()),
   },
   relations: {
-    owner: rel.belongsTo(User, { from: 'ownerId', to: User.ref('id') }),
-    tester: rel.belongsTo(User, { from: 'testerId', to: User.ref('id') }),
+    owner: rel.belongsTo(User, { from: 'ownerId', to: User.ref('id'), optional: true }),
+    tester: rel.belongsTo(User, { from: 'testerId', to: User.ref('id'), optional: true }),
   },
   discriminator: { field: 'kind', variants: { Bug: { value: 'bug' } } },
 });
