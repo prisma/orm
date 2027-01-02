@@ -19,6 +19,7 @@ import {
   latestMigrationDirName,
   latestMigrationToHash,
   runContractEmit,
+  runDbInit,
   runDbSchema,
   runDbUpdate,
   runDbVerify,
@@ -217,6 +218,10 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
       const strict = await runDbVerify(ctx, ['--strict']);
       expect(strict.exitCode, outputOf(strict)).not.toBe(0);
       for (const path of paths) expect(outputOf(strict)).toContain(`${path}. Somebody added`);
+
+      const initialized = await runDbInit(ctx);
+      expect(initialized.exitCode === 0, outputOf(initialized)).toBe(beside);
+      expect(await validator()).toEqual(byHand);
 
       const dryRun = await runDbUpdate(ctx, ['--dry-run']);
       expect(dryRun.exitCode, outputOf(dryRun)).toBe(0);

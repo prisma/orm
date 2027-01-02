@@ -120,19 +120,30 @@ describe('MongoMigrationPlanner, a validator with conditions no contract has', (
     expect(nothing).toEqual({ labels: [], warnings: [] });
   });
 
-  it('is refused by db init, which only adds to a schema', () => {
-    const live = { jsonSchema: ours, otherConditions: { $expr } };
-    expect(
-      planned({ from: null, to: current, live }, { allowedOperationClasses: ['additive'] }),
-    ).toMatchObject({
-      kind: 'failure',
-      conflicts: [
-        {
-          kind: 'MIGRATION.POLICY_VIOLATION',
-          summary:
-            'widening operation disallowed: Update validator on users (removes a condition the contract does not have: $expr)',
-        },
-      ],
+  describe('in a plan of db init, which only adds', () => {
+    const additive = { allowedOperationClasses: ['additive'] } as const;
+
+    it.each([
+      ['beside the $jsonSchema of the contract', current, { jsonSchema: ours }],
+      ['where the contract has no validator', users('none', {}), {}],
+    ])('stays %s', (_where, to, live) => {
+      const result = planned(
+        { from: null, to, live: { ...live, otherConditions: { $expr } } },
+        additive,
+      );
+      if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts));
+      expect({ operations: result.plan.operations, warnings: result.warnings ?? [] }).toEqual({
+        operations: [],
+        warnings: [],
+      });
+    });
+
+    it('does not hide that the $jsonSchema differs', () => {
+      const live = { jsonSchema: jsonSchema([]), otherConditions: { $expr } };
+      expect(planned({ from: null, to: current, live }, additive)).toMatchObject({
+        kind: 'failure',
+        conflicts: [{ kind: 'MIGRATION.POLICY_VIOLATION', refusedOperationClass: 'widening' }],
+      });
     });
   });
 

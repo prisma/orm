@@ -883,7 +883,7 @@ Schema verification found that the live database schema does not satisfy the con
 
 **Extension in another named schema (PostgreSQL).** An extension the contract declares in one named schema and that is installed in another fails this check with `extension "vector" is installed in schema "prisma", and the contract declares it in schema "public".`, followed by the same remedy: `prisma db update` plans the move, or add `setExtensionSchema` to the migration.
 
-**On MongoDB, a finding such as `users/validator:$expr`, or an extra `users/validator`,** is a condition that somebody added to the collection's validator by hand or in a `migration.ts`. `db update` removes it, also when nothing else differs, and `db init` refuses, because it only adds to a schema. The database may hold the only copy. `prisma db schema` prints it in full. Without `--strict`, `db verify` only warns about it. If it has to stay, leave `--strict` away, or the command fails each time.
+**On MongoDB, a finding such as `users/validator:$expr`, or an extra `users/validator`,** is a condition that somebody added to the collection's validator by hand or in a `migration.ts`. `db update` removes it, also when nothing else differs, and `db init` leaves it alone. The database may hold the only copy. `prisma db schema` prints it in full. Without `--strict`, `db verify` only warns about it. If it has to stay, leave `--strict` away, or the command fails each time.
 
 ### CONTRACT.SIGNATURE_MISMATCH
 

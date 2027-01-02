@@ -150,7 +150,7 @@ function addedByHand(what: string, controlPolicy: ControlPolicy): NodeMismatchEx
     cause: 'differs',
     text:
       controlPolicy === 'managed'
-        ? `Somebody added ${what} by hand or in a migration.ts. db update removes it, and the database may hold the only copy, so ask first what it is for`
+        ? `Somebody added ${what} by hand or in a migration.ts. db update deletes it, and the database may hold the only copy, so ask first what it is for. To keep it, don't run db update, and run db verify without --strict, because a contract can't hold it`
         : `Prisma leaves ${what} alone, because the control policy of the collection is ${controlPolicy}`,
   };
 }

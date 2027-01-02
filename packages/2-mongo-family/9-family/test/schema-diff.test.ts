@@ -267,7 +267,7 @@ describe('diffMongoSchemas', () => {
     });
 
     it.each([
-      ['managed', 'db update removes it'],
+      ['managed', 'db update deletes it'],
       ['tolerated', 'the control policy of the collection is tolerated'],
       ['observed', 'the control policy of the collection is observed'],
     ] as const)(

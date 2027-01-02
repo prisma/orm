@@ -30,9 +30,9 @@ If there is one, save the part in braces, which is what `mongosh` takes, and ask
 
 If a pipeline runs `prisma db verify --strict`, it now fails on a database that keeps such a rule, also if a `migration.ts` sets it, because a contract can't hold it. Without `--strict` it warns.
 
-### Don't run `db update` or `db init` on a database that has to keep a rule
+### Don't run `db update` on a database that has to keep a rule
 
-In 8.0.1, `prisma db update` left the rule alone as long as the `$jsonSchema` was right. Now it removes the rule on its next run, because it makes the database match the contract, and prints a warning with a line that puts it back. `prisma db init`, which only adds to a schema, now refuses such a database and changes nothing. If a script runs one of them against a database with a rule that has to stay, take it out and use `prisma db migrate`.
+In 8.0.1, `prisma db update` left the rule alone as long as the `$jsonSchema` was right. Now it removes the rule on its next run, because it makes the database match the contract, and prints a warning with a line that puts it back. If a script runs it against a database with a rule that has to stay, take it out and use `prisma db migrate`. `prisma db init` leaves the rule alone.
 
 ### Migrations that set a rule and later drop it
 

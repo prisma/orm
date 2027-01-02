@@ -11,7 +11,7 @@ import {
   RenameCollectionCommand,
 } from '@internal/mongo-query-ast/control';
 import { deepEqual } from '@internal/mongo-schema-ir';
-import { mongoshText } from '@internal/mongo-value/extended-json';
+import { mongoshText } from '@internal/mongo-value/bson-text';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import { sourceOnOneLine } from './op-factory-call';
 
