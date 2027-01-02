@@ -176,8 +176,30 @@ describe('Mongo PSL relations over a list of ids', () => {
     expect(refusalsOf(schemaOf([TAG_IDS, tags], ['posts Post[] @relation("a")']))).toEqual([
       {
         code: 'PSL_ORPHANED_BACKRELATION',
-        message: `Relation field "Tag.posts" has the relation name "a", but on "Post" ${named}. Give both sides of the relation the same name.`,
+        message: `Relation field "Tag.posts" has the relation name "a", but on "Post" ${named}. If these are the two sides of one relation, give both the same name. If not, add the other side to "Post": a relation field with @relation("a", fields: [...], references: [...]).`,
         at: 'posts Post[] @relation("a")',
+      },
+    ]);
+  });
+
+  it('offers a key of its own for a second relation whose key was forgotten', () => {
+    const edited = 'edited Post[] @relation("edited")';
+    expect(
+      refusalsOf(
+        schemaOf(
+          [
+            'authorId ObjectId',
+            'author Tag @relation("author", fields: [authorId], references: [id])',
+          ],
+          ['written Post[] @relation("author")', edited],
+        ),
+      ),
+    ).toEqual([
+      {
+        code: 'PSL_ORPHANED_BACKRELATION',
+        message:
+          'Relation field "Tag.edited" has the relation name "edited", but on "Post" @relation(fields: [authorId], ...) has the name "author". If these are the two sides of one relation, give both the same name. If not, add the other side to "Post": a relation field with @relation("edited", fields: [...], references: [...]).',
+        at: edited,
       },
     ]);
   });
@@ -273,7 +295,7 @@ describe('Mongo PSL relations over a list of ids', () => {
       'a list beside another field',
       [TAG_IDS, 'org String', 'tags Tag[] @relation(fields: [org, tagIDs], references: [org, id])'],
       ['org String', 'posts Post[]'],
-      'Relation field "Post.tags" joins on the list "Post.tagIDs" together with another field. Join on the list alone.',
+      'Relation field "Post.tags" joins on the list "Post.tagIDs" together with another field, which is not supported yet. You can join on the list alone, but the relation then also loads documents that differ in the other field.',
     ],
     [
       'text ids of an ObjectId',

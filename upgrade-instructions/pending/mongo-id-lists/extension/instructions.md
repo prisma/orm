@@ -26,7 +26,7 @@ Why each is refused, and what it did in 8.0.1:
 - **Two types that can never be equal:** an `include` found nothing, without an error.
 - **A relation to one document over a list:** it was right while exactly one document matched. With several, the `include` returned the parent once for each.
 - **A list on both sides:** it loaded every document whose list shares a value with the parent's. That is a search, not a reference from one document to another, and a relation states a reference.
-- **A list as one of several joined fields:** in TypeScript the contract was built, and its `include` failed.
+- **A list as one of several joined fields:** this is not supported yet. In TypeScript the contract was built, and its `include` failed.
 - **A field the variant inherits:** it already failed with an error.
 
 **The two types can never be equal.** Find out which type the stored values have, for example with `db.posts.aggregate([{ $group: { _id: { $type: '$authorId' } } }])` in `mongosh`. If the relation is not used, remove it and its back-reference, and stop here. Otherwise give both fields the same type in the contract, emit it, and tell the plan what to do with the stored values. For a change between two types that MongoDB stores differently, such as text and an ObjectId, `migration plan` stops until you do, also when the values already have the new type:
@@ -48,7 +48,7 @@ authorId ObjectId
 author   User     @relation(fields: [authorId], references: [id])
 ```
 
-**A list of ids.** The relation must be a list (`tags Tag[]`, `rel.hasMany`), join the list alone, and refer to a field that holds one value, usually the id. For a list on both sides that is used as a search, remove the relation and query the other model with `MongoFieldFilter.in('sitterEmails', owner.emails)` from `@prisma/orm-mongo/query-ast/execution`, which also matches the elements of a list.
+**A list of ids.** The relation must be a list (`tags Tag[]`, `rel.hasMany`), join the list alone, and refer to a field that holds one value, usually the id. If another field was joined as well, such as `orgId`, the relation no longer checks it, and also loads documents of another organisation when the list holds their ids: if that can happen, remove the relation and query the other model with both conditions, because an `include` takes no filter. For a list on both sides that is used as a search, remove the relation and query the other model with `MongoFieldFilter.in('sitterEmails', owner.emails)` from `@prisma/orm-mongo/query-ast/execution`, which also matches the elements of a list.
 
 **A field a variant inherits.** A relation can use only fields that its model declares itself. Declare the field in the variant too, with the same type and stored name, but without `@onCreate` or `@onUpdate`. When another model refers to the inherited field, you can also point that relation at the base.
 

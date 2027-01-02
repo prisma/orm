@@ -154,7 +154,7 @@ export function relationJoinWording(problem: RelationJoinProblem, relation: Fiel
     case 'twoLists':
       return `joins two lists, ${joinedFieldText(problem.local)} and ${joinedFieldText(problem.target)}. Join a list to a field that holds one value, such as the id.`;
     case 'listWithSeveralFields':
-      return `joins on the list ${joinedFieldText(problem.list)} together with another field. Join on the list alone.`;
+      return `joins on the list ${joinedFieldText(problem.list)} together with another field, which is not supported yet. You can join on the list alone, but the relation then also loads documents that differ in the other field.`;
     case 'typesNeverEqual':
       return `can never find a document: ${joinedFieldText(problem.local)} is stored as BSON ${bsonTypesText(problem.localTypes, problem.localBinarySubtype)} and ${joinedFieldText(problem.target)} as BSON ${bsonTypesText(problem.targetTypes, problem.targetBinarySubtype)}, and MongoDB never matches the two. Give both fields the same type, or remove the relation.`;
     default: {

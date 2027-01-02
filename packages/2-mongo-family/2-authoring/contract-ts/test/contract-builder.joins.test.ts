@@ -145,8 +145,8 @@ describe('defineContract — a relation over a list of ids', () => {
       refused(
         'tags',
         'list-with-several-fields',
-        'joins on the list "Post.tagIDs" together with another field. Join on the list alone.',
-        'Join on the list alone',
+        'joins on the list "Post.tagIDs" together with another field, which is not supported yet. You can join on the list alone, but the relation then also loads documents that differ in the other field.',
+        'Join on the list alone, if the other field may differ',
       ),
     );
   });

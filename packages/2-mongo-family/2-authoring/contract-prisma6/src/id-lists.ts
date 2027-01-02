@@ -52,5 +52,5 @@ export function mappedIdListProblem(input: {
   readonly storedName: string;
 }): string {
   const { model, relation, idList, storedName } = input;
-  return `Relation field "${model}.${relation}" uses the id list "${model}.${idList}", which is stored as "${storedName}". Prisma 6 keeps its ids in two places: connect, disconnect and include use the stored field "${idList}", while reading or writing "${idList}" itself uses "${storedName}", because of its @map. Prisma 8 can read only one of them, so it can't load this relation. Remove @map from "${idList}". The Prisma 6 client then no longer sees the ids under "${storedName}", so copy them to "${idList}" first, in the two steps that the error reference gives.`;
+  return `Relation field "${model}.${relation}" uses the id list "${model}.${idList}", which is stored as "${storedName}". Prisma 6 keeps its ids in two places: connect, disconnect and include use the stored field "${idList}", while reading or writing "${idList}" itself uses "${storedName}", because of its @map. Prisma 8 can read only one of them, so it can't load this relation. Remove @map from "${idList}". The Prisma 6 client then no longer sees the ids under "${storedName}", so copy them to "${idList}" before you deploy that change, and once more after the old application has stopped. The error reference has both updates.`;
 }

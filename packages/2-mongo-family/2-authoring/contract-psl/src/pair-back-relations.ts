@@ -47,7 +47,7 @@ function orphanedMessage(
     ({ localFields, relationName: name }) =>
       `@relation(fields: [${localFields.join(', ')}], ...) has ${name === undefined ? 'no name' : `the name "${name}"`}`,
   );
-  return `${label} has the relation name "${relationName}", but on "${targetModelName}" ${names.join(' and ')}. Give both sides of the relation the same name.`;
+  return `${label} has the relation name "${relationName}", but on "${targetModelName}" ${names.join(' and ')}. If these are the two sides of one relation, give both the same name. If not, add the other side to "${targetModelName}": a relation field with @relation("${relationName}", fields: [...], references: [...]).`;
 }
 
 /**

@@ -236,8 +236,8 @@ function relationJoinWording(problem: RelationJoinProblem): {
     case 'listWithSeveralFields':
       return {
         reason: 'list-with-several-fields',
-        message: `joins on the list ${joinedFieldText(problem.list)} together with another field. Join on the list alone.`,
-        edit: 'Join on the list alone',
+        message: `joins on the list ${joinedFieldText(problem.list)} together with another field, which is not supported yet. You can join on the list alone, but the relation then also loads documents that differ in the other field.`,
+        edit: 'Join on the list alone, if the other field may differ',
       };
     case 'typesNeverEqual':
       return {

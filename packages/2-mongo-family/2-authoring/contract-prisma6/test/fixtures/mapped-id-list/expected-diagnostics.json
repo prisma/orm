@@ -3,6 +3,6 @@
     "code": "PSL.PRISMA6_MONGO_MAPPED_ID_LIST_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 8,
-    "message": "Relation field \"Post.tags\" uses the id list \"Post.tagIDs\", which is stored as \"tag_ids\". Prisma 6 keeps its ids in two places: connect, disconnect and include use the stored field \"tagIDs\", while reading or writing \"tagIDs\" itself uses \"tag_ids\", because of its @map. Prisma 8 can read only one of them, so it can't load this relation. Remove @map from \"tagIDs\". The Prisma 6 client then no longer sees the ids under \"tag_ids\", so copy them to \"tagIDs\" first, in the two steps that the error reference gives."
+    "message": "Relation field \"Post.tags\" uses the id list \"Post.tagIDs\", which is stored as \"tag_ids\". Prisma 6 keeps its ids in two places: connect, disconnect and include use the stored field \"tagIDs\", while reading or writing \"tagIDs\" itself uses \"tag_ids\", because of its @map. Prisma 8 can read only one of them, so it can't load this relation. Remove @map from \"tagIDs\". The Prisma 6 client then no longer sees the ids under \"tag_ids\", so copy them to \"tagIDs\" before you deploy that change, and once more after the old application has stopped. The error reference has both updates."
   }
 ]
