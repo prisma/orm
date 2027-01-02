@@ -14,10 +14,16 @@ export interface MongoQueryable {
  * After `commit()` or `rollback()`, a statement, the next batch of an open row stream and `commit()` reject with `RUNTIME.TRANSACTION_CLOSED`, unless a statement had failed.
  */
 export interface MongoTransaction extends Pick<MongoQueryable, 'execute'> {
+  /** Waits for the statements that reached the transaction before it. Rejects with `DRIVER.TRANSACTION_ROLLED_BACK` when the transaction has been rolled back, and sends nothing. */
+  answered(): Promise<void>;
   /** Waits for the statements that reached the transaction before it, commits, and ends the session. Rejects with `DRIVER.TRANSACTION_ROLLED_BACK` when nothing was stored. After any other error the transaction may have been stored. */
   commit(): Promise<void>;
-  /** Aborts and ends the session. Never rejects, and does nothing after a commit attempt or an abort. */
-  rollback(): Promise<void>;
+  /**
+   * Aborts and ends the session. Never rejects, and does nothing after a commit attempt or an abort.
+   *
+   * With `reason`, the error of a transaction callback, later work rejects with `DRIVER.TRANSACTION_ROLLED_BACK` and not with `RUNTIME.TRANSACTION_CLOSED`. Its `cause` is the error of the statement that failed first, or this one when none had failed.
+   */
+  rollback(reason?: { readonly error: unknown }): Promise<void>;
 }
 
 export interface MongoDriver<TBinding = void> extends MongoQueryable {

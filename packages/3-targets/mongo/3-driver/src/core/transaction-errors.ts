@@ -7,6 +7,8 @@ import {
 } from '@internal/utils/structured-error';
 
 const UNSUPPORTED = 'DRIVER.TRANSACTION_UNSUPPORTED';
+const ROLLED_BACK = 'DRIVER.TRANSACTION_ROLLED_BACK';
+const SUSPENDED = 'RUNTIME.TRANSACTION_SUSPENDED';
 const STANDALONE_REFUSAL_CODE = 20;
 const STANDALONE_REFUSAL_MESSAGE = 'Transaction numbers are only allowed on a replica set';
 
@@ -53,22 +55,42 @@ export function transactionUnsupportedError(cause: unknown): StructuredError {
   );
 }
 
+/** The advice of `cause` is used when it says exactly what to change, as for a standalone server or an inner transaction that was not awaited. */
+function rolledBackError(
+  because: string,
+  advice: string,
+  whose: string,
+  cause: unknown,
+): StructuredError {
+  const own = isStructuredError(cause) && (cause.code === UNSUPPORTED || cause.code === SUSPENDED);
+  const reason = `${whose} error: ${cause instanceof Error ? cause.message : String(cause)}`;
+  return structuredError(
+    ROLLED_BACK,
+    `The MongoDB transaction was rolled back because ${because} Nothing the transaction wrote was stored. ${own ? '' : `${advice} `}${reason}`,
+    { ...ifDefined('fix', own ? cause.fix : advice), cause },
+  );
+}
+
 export function statementFailedError(cause: unknown): StructuredError {
-  const rolledBack =
-    'The MongoDB transaction was rolled back because a statement in it failed. Nothing the transaction wrote was stored.';
-  const reason = `The statement's error: ${cause instanceof Error ? cause.message : String(cause)}`;
-  if (isStructuredError(cause) && cause.code === UNSUPPORTED) {
-    return structuredError('DRIVER.TRANSACTION_ROLLED_BACK', `${rolledBack} ${reason}`, {
-      ...ifDefined('fix', cause.fix),
-      cause,
-    });
-  }
-  const fix =
-    'Let the error of the failed statement reject the transaction. If the statement fails because a document already exists, use an upsert, or read first.';
-  return structuredError('DRIVER.TRANSACTION_ROLLED_BACK', `${rolledBack} ${fix} ${reason}`, {
-    fix,
+  return rolledBackError(
+    'a statement in it failed.',
+    'Let the error of the failed statement reject the transaction. If the statement fails because a document already exists, use an upsert, or read first.',
+    "The statement's",
     cause,
-  });
+  );
+}
+
+export function callbackFailedError(cause: unknown): StructuredError {
+  const because =
+    isStructuredError(cause) && cause.code === SUSPENDED
+      ? 'the callback of a transaction() call returned while an inner transaction was still open.'
+      : 'the callback of a transaction() call failed. MongoDB cannot undo a part of a transaction, so a failure in an inner transaction rolls back the whole one.';
+  return rolledBackError(
+    because,
+    'Let the error reject the outermost transaction. Do work that may fail without undoing the rest after that transaction. If it fails because a document already exists, use an upsert, or read first.',
+    "The callback's",
+    cause,
+  );
 }
 
 export function transactionClosedError(): StructuredError {
@@ -85,7 +107,7 @@ export function endedByServerError(cause: unknown): StructuredError {
   const fix =
     'Check first that every statement in the transaction callback is sent on the transaction. One that is not can wait for the transaction until the limit, and is then stored on its own. If the transaction needs more time than the server allows, make it shorter. Otherwise run the whole transaction again.';
   return structuredError(
-    'DRIVER.TRANSACTION_ROLLED_BACK',
+    ROLLED_BACK,
     `MongoDB ended the transaction before it was committed, for example because it ran longer than the server allows. Nothing the transaction wrote was stored. ${fix}`,
     { fix, cause },
   );

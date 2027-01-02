@@ -1,5 +1,4 @@
 import type { MongoDriver, MongoTransaction } from '@internal/mongo-lowering';
-import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import { DeleteOneWireCommand } from '@internal/mongo-wire';
 import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it, vi } from 'vitest';
@@ -26,6 +25,7 @@ function setUp(
       await options.answer;
       yield { deletedCount: 1 } as Row;
     },
+    answered: async () => undefined,
     commit: async () => {
       calls.push('commit');
       await options.commit?.();
@@ -173,32 +173,32 @@ describe('MongoRuntime.transaction', () => {
     expect(calls).toEqual(['begin', 'execute', 'commit']);
   });
 
-  it.each([
-    [
-      'gives the result of a write',
-      'deleteOne',
-      { status: 'fulfilled', value: [{ deletedCount: 1 }] },
-    ],
-    [
-      'refuses the rows of a read',
-      'aggregate',
-      { status: 'rejected', reason: { code: 'RUNTIME.TRANSACTION_CLOSED' } },
-    ],
-  ])('%s that was sent before the end and answered after it', async (_name, kind, expected) => {
+  it('refuses the rows, and gives the statistics, of a write that was answered after the end', async () => {
     let answerNow = () => {};
     const answer = new Promise<void>((resolve) => {
       answerNow = resolve;
     });
     const { runtime, calls } = setUp({ answer });
-    const plan = createPlan({ command: { kind } as MongoQueryPlan['command'] });
-    const { rows } = await runtime.transaction(async (tx) => {
-      const rows = Promise.allSettled([tx.query(plan).toArray()]);
-      await vi.waitFor(() => expect(calls).toContain('execute'));
-      return { rows };
+    const { results } = await runtime.transaction(async (tx) => {
+      const results = Promise.allSettled([
+        tx.query(createPlan()).toArray(),
+        tx.execute(createPlan()),
+      ]);
+      await vi.waitFor(() => expect(calls).toEqual(['begin', 'execute', 'execute']));
+      return { results };
     });
     answerNow();
 
-    expect(await rows).toMatchObject([expected]);
+    expect(await results).toMatchObject([
+      {
+        status: 'rejected',
+        reason: {
+          code: 'RUNTIME.TRANSACTION_CLOSED',
+          message: expect.stringContaining('The statement may have been sent'),
+        },
+      },
+      { status: 'fulfilled', value: { affectedRows: 1 } },
+    ]);
   });
 
   it('refuses a statement whose middleware is still running when the callback returns', async () => {

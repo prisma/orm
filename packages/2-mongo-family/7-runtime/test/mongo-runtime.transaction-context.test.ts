@@ -6,10 +6,7 @@ import {
   UpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import { describe, expect, it } from 'vitest';
-import {
-  isReadCommand,
-  type MongoRuntimeTransactionContext,
-} from '../src/mongo-transaction-context';
+import type { MongoRuntimeTransactionContext } from '../src/mongo-transaction-context';
 import { baseMeta, createMockDriver } from './mongo-middleware-fixtures';
 import { preparedRuntime } from './prepare-fixtures';
 
@@ -25,6 +22,7 @@ async function setUp() {
         if (command.kind === 'updateMany') yield { matchedCount: 1, modifiedCount: 1 } as Row;
         else yield* [{ _id: 1 }, { _id: 2 }] as Row[];
       },
+      answered: async () => undefined,
       commit: async () => undefined,
       rollback: async () => undefined,
     }),
@@ -91,32 +89,5 @@ describe('the context of a MongoDB transaction', () => {
     await expect(write.query(tx, params).toArray()).rejects.toMatchObject(transactionClosed);
     await expect(write.execute(tx, params)).rejects.toMatchObject(transactionClosed);
     expect(sent).toEqual(['aggregate']);
-  });
-});
-
-describe('isReadCommand', () => {
-  it.each(['aggregate', 'rawAggregate'] as const)('is true for %s', (kind) => {
-    expect(isReadCommand(kind)).toBe(true);
-  });
-
-  it.each([
-    'insertOne',
-    'insertMany',
-    'updateOne',
-    'updateMany',
-    'deleteOne',
-    'deleteMany',
-    'findOneAndUpdate',
-    'findOneAndDelete',
-    'rawInsertOne',
-    'rawInsertMany',
-    'rawUpdateOne',
-    'rawUpdateMany',
-    'rawDeleteOne',
-    'rawDeleteMany',
-    'rawFindOneAndUpdate',
-    'rawFindOneAndDelete',
-  ] as const)('is false for %s', (kind) => {
-    expect(isReadCommand(kind)).toBe(false);
   });
 });

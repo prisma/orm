@@ -12,11 +12,11 @@ test('transaction() takes no options', () => {
   runtime.transaction(async () => 1, {});
 });
 
-test('the context has the query members of the runtime, and no transaction()', () => {
-  expectTypeOf<Pick<MongoRuntimeTransactionContext, 'query' | 'execute'>>().toEqualTypeOf<
-    Pick<MongoRuntime, 'query' | 'execute'>
+test('the context has the query members and the transaction() of the runtime', () => {
+  type Shared = 'query' | 'execute' | 'transaction';
+  expectTypeOf<Pick<MongoRuntimeTransactionContext, Shared>>().toEqualTypeOf<
+    Pick<MongoRuntime, Shared>
   >();
-  expectTypeOf<MongoRuntimeTransactionContext>().not.toHaveProperty('transaction');
 });
 
 test('a runtime is not accepted as a transaction context', () => {

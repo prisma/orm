@@ -2,6 +2,7 @@ import type { MongoTransaction } from '@internal/mongo-lowering';
 import { type AbstractCursor, BSON, type ClientSession, type Db, type Document } from 'mongodb';
 import { MongoDmlQueryable, type SessionOption } from './mongo-dml-queryable';
 import {
+  callbackFailedError,
   endedByServerError,
   isRefusedArgument,
   isStandaloneRefusal,
@@ -18,7 +19,8 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
   readonly #session: ClientSession;
   readonly #openCursors = new Set<AbstractCursor<Document>>();
   #lastTurn: Promise<unknown> = Promise.resolve();
-  #firstFailure: { readonly error: unknown } | undefined;
+  /** Why the transaction was rolled back: the error that later work rejects with. */
+  #rolledBack: Error | undefined;
   #closed = false;
 
   private constructor(db: Db, session: ClientSession) {
@@ -37,6 +39,10 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
     return new MongoTransactionImpl(db, session);
   }
 
+  answered(): Promise<void> {
+    return this.#inTurn(async () => this.#assertUsable());
+  }
+
   commit(): Promise<void> {
     return this.#inTurn(async () => {
       this.#assertUsable();
@@ -51,8 +57,11 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
     });
   }
 
-  rollback(): Promise<void> {
+  rollback(reason?: { readonly error: unknown }): Promise<void> {
     return this.#inTurn(() => {
+      if (reason !== undefined && !this.#closed) {
+        this.#rolledBack ??= callbackFailedError(reason.error);
+      }
       this.#closed = true;
       return this.#end();
     });
@@ -107,7 +116,7 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
       } catch (cause) {
         if (isRefusedArgument(cause)) throw cause;
         const error = isStandaloneRefusal(cause) ? transactionUnsupportedError(cause) : cause;
-        this.#firstFailure = { error };
+        this.#rolledBack = statementFailedError(error);
         await this.#end();
         throw error;
       }
@@ -115,7 +124,7 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
   }
 
   #assertUsable(): void {
-    if (this.#firstFailure !== undefined) throw statementFailedError(this.#firstFailure.error);
+    if (this.#rolledBack !== undefined) throw this.#rolledBack;
     if (this.#closed) throw transactionClosedError();
   }
 

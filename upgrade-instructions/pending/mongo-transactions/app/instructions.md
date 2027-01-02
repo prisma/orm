@@ -26,7 +26,7 @@ An object that wraps a runtime passes the call on:
 transaction: (fn) => runtime.transaction(fn),
 ```
 
-`fn` receives a `MongoRuntimeTransactionContext`, from the same entry. When the wrapper does something for each `query` or `execute`, do the same for the context before you pass it to `fn`.
+`fn` receives a `MongoRuntimeTransactionContext`, from the same entry. When the wrapper does something for each `query` or `execute`, do the same for the context before you pass it to `fn`, and for the context that its own `transaction(fn)` gives.
 
 ## `mongo-middleware-sees-transactions`
 

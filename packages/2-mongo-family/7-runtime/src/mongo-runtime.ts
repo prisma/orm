@@ -26,7 +26,6 @@ import type {
   MongoAdapter,
   MongoDriver,
   MongoLoweredDraft,
-  MongoQueryable,
   MongoTransaction,
 } from '@internal/mongo-lowering';
 import type {
@@ -46,15 +45,12 @@ import { computeMongoContentHash } from './content-hash';
 import type { MongoExecutionPlan } from './mongo-execution-plan';
 import type { MongoMiddleware, MongoMiddlewareContext } from './mongo-middleware';
 import {
-  assertTransactionOpen,
   commitFailedError,
   createTransactionContext,
-  isReadCommand,
   type MongoRuntimeTransactionContext,
-  pullWhileOpen,
-  type TransactionGuard,
   type TransactionStatements,
 } from './mongo-transaction-context';
+import { TransactionLevel, transactionSuspendedError } from './mongo-transaction-level';
 import {
   createMongoParamRefMutator,
   type MongoParamRefMutator,
@@ -93,10 +89,15 @@ type MongoStatementOptions = StatementOptions<
 interface StatementRoute {
   readonly scope: 'runtime' | 'transaction';
   readonly parent: ActivityParent | undefined;
-  /** Checks once that the route accepts statements, then sends the command. */
-  send(exec: MongoExecutionPlan): AsyncIterable<unknown>;
-  /** Sends the command for its rows. In a transaction it also checks before each further batch of a read. */
-  stream(exec: MongoExecutionPlan): AsyncIterable<Record<string, unknown>>;
+  /** Checks that the runtime or the transaction is still open, then sends the command. */
+  send(exec: MongoExecutionPlan): AsyncIterable<Record<string, unknown>>;
+}
+
+/** An open transaction, or one opened inside it. They share the driver's transaction. */
+interface OpenTransaction {
+  readonly driverTransaction: MongoTransaction;
+  readonly activity: TransactionActivityRun<MongoMiddlewareContext>;
+  readonly level: TransactionLevel;
 }
 
 function isUnknownRecord(value: unknown): value is Record<string, unknown> {
@@ -178,7 +179,7 @@ export interface MongoRuntime extends MongoQueryExecutor {
    *
    * An error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call unchanged, although the transaction is stored.
    *
-   * A transaction has one level. Calling this inside `fn` runs a second, independent transaction.
+   * `tx.transaction(fn)` runs an inner transaction, which is a part of this one. Calling this method inside `fn` runs a second, independent transaction.
    */
   transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R>;
   /**
@@ -237,10 +238,6 @@ class MongoRuntimeImpl
         this.#assertNotClosed();
         return this.#driver.execute(exec.command);
       },
-      stream: (exec) => {
-        this.#assertNotClosed();
-        return this.#driver.execute(exec.command);
-      },
     };
   }
 
@@ -257,7 +254,7 @@ class MongoRuntimeImpl
   }
 
   protected override runDriver(exec: MongoExecutionPlan): AsyncIterable<Record<string, unknown>> {
-    return this.#runtimeRoute.stream(exec);
+    return this.#runtimeRoute.send(exec);
   }
 
   protected override runExecute(exec: MongoExecutionPlan): Promise<RuntimeStatementStats> {
@@ -498,7 +495,7 @@ class MongoRuntimeImpl
     const { resultShape } = exec;
     return run.openRows(
       exec,
-      () => route.stream(exec),
+      () => route.send(exec),
       (row) => {
         checkAborted(codecCtx, 'stream');
         return blindCast<
@@ -579,12 +576,7 @@ class MongoRuntimeImpl
   }
 
   async #runTransaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R> {
-    const activity = await startTransactionActivity<MongoMiddlewareContext>({
-      middleware: this.middleware,
-      context: { ...this.#contextFields, scope: 'transaction' },
-      parent: undefined,
-      holdFinishedChildren: this.middleware.some((mw) => mw.activityFinalized !== undefined),
-    });
+    const activity = await this.#startTransactionActivity(undefined);
     let driverTransaction: MongoTransaction;
     try {
       driverTransaction = await this.#driver.beginTransaction();
@@ -592,27 +584,9 @@ class MongoRuntimeImpl
       await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
       throw error;
     }
+    const transaction = { driverTransaction, activity, level: TransactionLevel.outermost() };
 
-    const guard = { closed: false };
-    const refuseStatements = () => {
-      guard.closed = true;
-      activity.stopAcceptingChildren();
-    };
-    const statements = this.#transactionStatements(driverTransaction, activity, guard);
-
-    let result: R;
-    try {
-      result = await fn(createTransactionContext(statements, guard));
-    } catch (error) {
-      refuseStatements();
-      await driverTransaction.rollback();
-      await activity
-        .end({ by: 'rollback', outcome: 'succeeded', commitAttempted: false })
-        .catch((hookError: unknown) => logDroppedHookError(activity, hookError));
-      throw error;
-    }
-
-    refuseStatements();
+    const result = await this.#runCallback(transaction, fn);
     try {
       await driverTransaction.commit();
     } catch (error) {
@@ -623,25 +597,96 @@ class MongoRuntimeImpl
     return result;
   }
 
-  #transactionStatements(
-    driverTransaction: Pick<MongoQueryable, 'execute'>,
-    activity: ActivityParent,
-    guard: TransactionGuard,
-  ): TransactionStatements {
-    const send: StatementRoute['stream'] = (exec) => {
-      assertTransactionOpen(guard);
-      return driverTransaction.execute(exec.command);
+  async #runInnerTransaction<R>(
+    outer: OpenTransaction,
+    fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>,
+  ): Promise<R> {
+    const { driverTransaction } = outer;
+    const level = outer.level.enter();
+    let activity: TransactionActivityRun<MongoMiddlewareContext>;
+    try {
+      activity = await this.#startTransactionActivity(outer.activity);
+    } catch (error) {
+      level.leave();
+      throw error;
+    }
+    try {
+      await driverTransaction.answered();
+    } catch (error) {
+      level.leave();
+      await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
+      throw error;
+    }
+
+    const result = await this.#runCallback({ driverTransaction, activity, level }, fn);
+    level.leave();
+    await activity.end({ by: 'release', outcome: 'succeeded' });
+    return result;
+  }
+
+  #startTransactionActivity(
+    parent: ActivityParent | undefined,
+  ): Promise<TransactionActivityRun<MongoMiddlewareContext>> {
+    return startTransactionActivity({
+      middleware: this.middleware,
+      context: { ...this.#contextFields, scope: 'transaction' },
+      parent,
+      holdFinishedChildren: this.middleware.some((mw) => mw.activityFinalized !== undefined),
+    });
+  }
+
+  /** Runs `fn`, and resolves with its result once every statement that was sent has succeeded. Otherwise the whole transaction is rolled back, this level has ended and its activity too. */
+  async #runCallback<R>(
+    transaction: OpenTransaction,
+    fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>,
+  ): Promise<R> {
+    const { driverTransaction, activity, level } = transaction;
+    const refuseWork = () => {
+      level.end();
+      activity.stopAcceptingChildren();
     };
+
+    let result: R;
+    try {
+      result = await fn(createTransactionContext(this.#transactionStatements(transaction), level));
+    } catch (error) {
+      refuseWork();
+      await driverTransaction.rollback({ error });
+      level.leave();
+      await activity
+        .end({ by: 'rollback', outcome: 'succeeded', commitAttempted: false })
+        .catch((hookError: unknown) => logDroppedHookError(activity, hookError));
+      throw error;
+    }
+
+    refuseWork();
+    try {
+      if (level.hasOpenInner) {
+        await driverTransaction.rollback({ error: transactionSuspendedError() });
+      }
+      await driverTransaction.answered();
+    } catch (error) {
+      level.leave();
+      await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
+      throw commitFailedError(error);
+    }
+    return result;
+  }
+
+  #transactionStatements(transaction: OpenTransaction): TransactionStatements {
+    const { driverTransaction, activity, level } = transaction;
     const route: StatementRoute = {
       scope: 'transaction',
       parent: activity,
-      send,
-      stream: (exec) =>
-        isReadCommand(exec.command.kind) ? pullWhileOpen(guard, () => send(exec)) : send(exec),
+      send: (exec) => {
+        level.assertOpen();
+        return driverTransaction.execute(exec.command);
+      },
     };
     return {
       query: (plan, options) => this.#queryOn(route, plan, options),
       execute: (plan, options) => this.#executeOn(route, plan, options),
+      transaction: (fn) => this.#runInnerTransaction(transaction, fn),
       [mongoPreparedQuery]: (statement, params, options) =>
         this.#queryPrepared(route, statement, params, options),
       [mongoPreparedExecute]: (statement, params, options) =>

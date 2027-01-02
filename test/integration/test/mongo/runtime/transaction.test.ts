@@ -285,12 +285,12 @@ describe('concurrent work', { timeout: timeouts.spinUpMongoMemoryServer }, () =>
     expect(await stock(1)).toBe(0);
   });
 
-  it('gives the result of a write that reached the driver and was not awaited', async () => {
+  it('stores a write that was sent and not awaited, and refuses its rows', async () => {
     const { insert } = await observed.runtime.transaction(async (tx) => ({
       insert: await sentWithoutAnswer(() => tx.query(insertProduct(3)).toArray()),
     }));
 
-    await expect(insert.answer).resolves.toMatchObject([{ insertedId: expect.anything() }]);
+    await expect(insert.answer).rejects.toMatchObject(transactionClosed);
     expect(await stock(3)).toBe(0);
   });
 

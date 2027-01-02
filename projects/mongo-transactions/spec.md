@@ -93,18 +93,19 @@ On 2026-12-24 with driver 7.5.0, without Prisma. Servers 7.0.50, 8.0.40, 8.2.6 a
 
 A row stream read after the transaction ended fails with `RUNTIME.TRANSACTION_CLOSED`, by the decision that transaction-scoped streams are invalidated and not buffered (ADR 187).
 
-### 2. A transaction has one level
+### 2. An inner transaction is a part of the outer one
 
-`tx` has no `transaction`, in its type or its value. MongoDB has no savepoints. The record on nested transactions (ADR 326) rejects letting an inner call join the outer transaction, because the inner code loses its guarantee without being told. Leaving the member out keeps to that.
-
-So a function that has to take part in a caller's transaction takes `tx`, and the outermost caller opens the transaction:
+`tx` has `transaction(fn)`, and its callback gets a context of the same type, so transactions nest to any depth. A function that opens its own transaction can be called with `db` or with `tx`:
 
 ```ts
-type Tx = MongoTransactionContext<Contract>;
-async function createUser(tx: Tx, input: NewUser) { /* writes through tx */ }
+async function createUser(db: Pick<Db, 'transaction'>, input: NewUser) {
+  return db.transaction(async (tx) => { /* writes through tx */ });
+}
 
 await db.transaction((tx) => createUser(tx, input));
 ```
+
+MongoDB has no savepoints and cannot undo a part of a transaction. So when an inner transaction fails, the whole one is rolled back, also when the caller catches the error. What happens in each case is in section 1 of ADR 357.
 
 A function that calls `db.transaction()` itself, called inside another transaction, runs a second, independent transaction. It does not see the first one's uncommitted writes, and its writes stay when the first is rolled back. If both write one document, the later write fails with a write conflict. Prisma 6 and our PostgreSQL client do the same, except that PostgreSQL waits for the lock.
 

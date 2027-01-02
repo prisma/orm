@@ -126,9 +126,9 @@ describe('middleware', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       ...statement('succeeded'),
       ...statement('failed'),
       'transaction failed',
-      'statement finalized unknown',
-      'statement finalized unknown',
-      'transaction finalized unknown',
+      'statement finalized rolled-back',
+      'statement finalized rolled-back',
+      'transaction finalized rolled-back',
     ]);
   });
 

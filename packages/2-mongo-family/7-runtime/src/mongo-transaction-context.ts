@@ -5,11 +5,9 @@ import {
   type RuntimeStatementStats,
   runtimeError,
 } from '@internal/framework-components/runtime';
-import type { MongoLoweredDraft } from '@internal/mongo-lowering';
 import type { MongoQueryExecutor, MongoQueryPlan } from '@internal/mongo-query-ast/execution';
-import type { AnyMongoDmlWireCommand } from '@internal/mongo-wire';
-import { assertNever } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
+import type { TransactionLevel } from './mongo-transaction-level';
 import {
   type MongoPreparedBridge,
   type MongoPreparedInternals,
@@ -19,116 +17,64 @@ import {
 
 /** What the callback of {@link MongoRuntime.transaction} receives. Everything run through it, and every prepared handle given it as target, belongs to the transaction. */
 export interface MongoRuntimeTransactionContext extends MongoQueryExecutor {
-  /** Whether the transaction has ended. It then refuses every statement, and every further row of a read, with `RUNTIME.TRANSACTION_CLOSED`. */
+  /** Whether the transaction has ended. It then refuses every statement, and every result that has not been read, with `RUNTIME.TRANSACTION_CLOSED`. */
   readonly invalidated: boolean;
   query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>;
   execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>;
+  /**
+   * Runs `fn` in an inner transaction, which is a part of this one. What `fn` sends on its context is stored when the outermost transaction commits. `fn` runs once.
+   *
+   * MongoDB cannot undo a part of a transaction. So when `fn` throws, or a statement in it fails, the whole transaction is rolled back, also when the error is caught: later statements reject with `DRIVER.TRANSACTION_ROLLED_BACK`, and the outermost call rejects.
+   *
+   * Until the call has settled, this transaction refuses other work with `RUNTIME.TRANSACTION_SUSPENDED`. Await it before the callback returns, or nothing is stored.
+   */
+  transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R>;
 }
 
-export type TransactionStatements = Pick<MongoRuntimeTransactionContext, 'query' | 'execute'> &
+export type TransactionStatements = Pick<
+  MongoRuntimeTransactionContext,
+  'query' | 'execute' | 'transaction'
+> &
   MongoPreparedBridge;
 
-/** An ad-hoc plan and a prepared statement have a draft's kind, a command that is ready to send a wire command's. */
-type CommandKind = MongoLoweredDraft['kind'] | AnyMongoDmlWireCommand['kind'];
-
-export interface TransactionGuard {
-  readonly closed: boolean;
-}
-
-export function assertTransactionOpen(guard: TransactionGuard): void {
-  if (guard.closed) {
-    throw runtimeError(
-      'RUNTIME.TRANSACTION_CLOSED',
-      'Cannot use a transaction operation after the transaction has ended. Consume query results and await execute calls inside the transaction callback.',
-      {},
-    );
-  }
-}
-
-/** Reads `rows`, and asks for each next row only while the transaction is open. The check and the request are one synchronous step, so no request reaches the driver after the commit. */
-export async function* pullWhileOpen<Row>(
-  guard: TransactionGuard,
+/** The rows of a statement in a transaction, refused once the transaction has ended: before the first read, when a row arrives, and before a loop reads on. */
+async function* rowsWhileOpen<Row>(
+  level: TransactionLevel,
   rows: () => AsyncIterable<Row>,
 ): AsyncGenerator<Row, void, unknown> {
-  assertTransactionOpen(guard);
+  level.assertAcceptsWork();
   for await (const row of rows()) {
+    level.assertResultReadable();
     yield row;
-    assertTransactionOpen(guard);
-  }
-}
-
-/** Whether the command only reads. An aggregate that writes, with `$out` or `$merge`, is refused by the server in a transaction. */
-export function isReadCommand(kind: CommandKind): boolean {
-  switch (kind) {
-    case 'aggregate':
-    case 'rawAggregate':
-      return true;
-    case 'insertOne':
-    case 'insertMany':
-    case 'updateOne':
-    case 'updateMany':
-    case 'deleteOne':
-    case 'deleteMany':
-    case 'findOneAndUpdate':
-    case 'findOneAndDelete':
-    case 'rawInsertOne':
-    case 'rawInsertMany':
-    case 'rawUpdateOne':
-    case 'rawUpdateMany':
-    case 'rawDeleteOne':
-    case 'rawDeleteMany':
-    case 'rawFindOneAndUpdate':
-    case 'rawFindOneAndDelete':
-      return false;
-    // v8 ignore next 2
-    default:
-      return assertNever(kind, `Unknown command kind: ${kind}`);
-  }
-}
-
-/** The rows of a read end with the transaction. The result of a write that was sent is handed out also after the end, because a refusal would say that the write was not sent. */
-async function* readWhileOpen<Row>(
-  guard: TransactionGuard,
-  commandKind: CommandKind,
-  rows: () => AsyncIterable<Row>,
-): AsyncGenerator<Row, void, unknown> {
-  if (!isReadCommand(commandKind)) {
-    assertTransactionOpen(guard);
-    yield* rows();
-    return;
-  }
-  for await (const row of pullWhileOpen(guard, rows)) {
-    assertTransactionOpen(guard);
-    yield row;
+    level.assertResultReadable();
   }
 }
 
 export function createTransactionContext(
   statements: TransactionStatements,
-  guard: TransactionGuard,
+  level: TransactionLevel,
 ): MongoRuntimeTransactionContext & MongoPreparedBridge {
   return {
     get invalidated() {
-      return guard.closed;
+      return level.closed;
     },
     query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions) {
       return new AsyncIterableResult(
-        readWhileOpen(guard, plan.command.kind, () => statements.query<Row>(plan, options)),
+        rowsWhileOpen(level, () => statements.query<Row>(plan, options)),
       );
     },
     async execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions) {
-      assertTransactionOpen(guard);
+      level.assertAcceptsWork();
       return statements.execute(plan, options);
     },
+    transaction: (fn) => statements.transaction(fn),
     [mongoPreparedQuery]<Row>(
       statement: MongoPreparedInternals,
       params: unknown,
       options?: RuntimeExecuteOptions,
     ) {
       return new AsyncIterableResult(
-        readWhileOpen(guard, statement.draft.kind, () =>
-          statements[mongoPreparedQuery]<Row>(statement, params, options),
-        ),
+        rowsWhileOpen(level, () => statements[mongoPreparedQuery]<Row>(statement, params, options)),
       );
     },
     async [mongoPreparedExecute](
@@ -136,7 +82,7 @@ export function createTransactionContext(
       params: unknown,
       options?: RuntimeExecuteOptions,
     ) {
-      assertTransactionOpen(guard);
+      level.assertAcceptsWork();
       return statements[mongoPreparedExecute](statement, params, options);
     },
   };
