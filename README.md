@@ -1,8 +1,8 @@
 # MongoDB GA: status
 
-Updated 2027-01-02 09:10 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
+Updated 2027-01-02 09:11 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
 
-**[Needs you](#what-needs-you):** 0 pull requests to approve, and 4 other things.
+**[Needs you](#what-needs-you):** 0 pull requests to approve, and 5 other things.
 
 ## How far from GA
 
@@ -85,6 +85,7 @@ Nothing to approve.
 | **May `ContractSourceDiagnostic` in `packages/1-framework` get the optional field `nextActions`?** A warning or an error about a schema then also carries its advice in `contract emit --json`, as ADR 239 asks. The type `NextAction` exists already, and nothing in it is particular to a database. Steward objects to [#31631](https://github.com/prisma/orm/pull/31631) without it. I would say yes | Now: [#31631](https://github.com/prisma/orm/pull/31631) waits for it, and [#31644](https://github.com/prisma/orm/pull/31644) follows |
 | **Ask Steward to evaluate [#31647](https://github.com/prisma/orm/pull/31647),** the new contract format, by the comment `@prisma-steward` on it. Only an owner can, because it has more than 100 files. Everything else on it is finished | Now: nothing else is left on it, and [#31650](https://github.com/prisma/orm/pull/31650) waits for it |
 | **Allow a normal push to [#31650](https://github.com/prisma/orm/pull/31650).** A permission check refused it to the session that builds it. In its chat (workspace `mongo-filter-values`), send: *You may push this branch to [#31650](https://github.com/prisma/orm/pull/31650), without force.* | Before [#31647](https://github.com/prisma/orm/pull/31647) merges: [#31650](https://github.com/prisma/orm/pull/31650) follows it |
+| **Allow one line of a test for [#31625](https://github.com/prisma/orm/pull/31625).** A permission check refused it, because the file is in the framework folder. In the chat "Take over slice 1" (workspace `mongo-relation-index`), send: *You may add `index` to the expected list in `completion-provider.attributes.test.ts`, commit it and push it to [#31625](https://github.com/prisma/orm/pull/31625).* | Before [#31625](https://github.com/prisma/orm/pull/31625) can pass CI |
 | **A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it | Soon: it holds up each review |
 
 ## Pull requests: in work, nothing to do
@@ -109,7 +110,7 @@ Nothing to approve.
 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | After [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | In work again, with [#31695](https://github.com/prisma/orm/pull/31695) |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A MongoDB read fails when a stored value doesn't match its type. Until now it returned the wrong value | Steward's public evaluation is being asked for. Then your approval |
-| [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Cut to the index of a relation, and takes in `main` |
+| [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Cut, with `main` taken in, and in review. Follows a small pull request for TML-4468, and needs your permission for one line of a test |
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | After [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
 | [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | Cut to 50 files. All its reviewers read it now, and their findings go into one push |
 | [#31644](https://github.com/prisma/orm/pull/31644) | Many-to-many relations over a list of ids | Being reduced, because it has about 100 files. Follows [#31631](https://github.com/prisma/orm/pull/31631) |
