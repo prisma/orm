@@ -274,15 +274,15 @@ export class PipelineChain<
    * nested-path shape `N` is preserved (the lookup adds a sidecar array
    * field; existing keys are untouched).
    *
-   * The single callback receives a `from` callable that grounds the
-   * foreign-root literal sequentially before the inner `on(...)`
-   * callback is type-checked — see `lookup-builder.ts`. The resulting
+   * The callback receives `from`. TypeScript infers the collection's name from
+   * `from('users')` first, so it knows the type of `foreign` when it checks
+   * the `on(...)` callback. The resulting
    * `Shape` gains the `As` key as a `ModelArrayField<ModelName>` so
    * `ResolveRow` produces `Array<ForeignRow>` (with concrete leaf
    * types) instead of the legacy `unknown[]`.
    */
-  lookup<RootName extends string, ModelName extends string, As extends string>(
-    fn: (from: LookupFrom<TContract, Shape, N>) => LookupResult<RootName, ModelName, As>,
+  lookup<Collection extends string, ModelName extends string, As extends string>(
+    fn: (from: LookupFrom<TContract, Shape, N>) => LookupResult<Collection, ModelName, As>,
   ): PipelineChain<
     TContract,
     Shape & Record<As, ModelArrayField<ModelName>>,
@@ -293,7 +293,7 @@ export class PipelineChain<
   > {
     const fromCallable = createLookupFrom<TContract, Shape, N>(this.#contract);
     const result = fn(fromCallable);
-    const extracted = extractLookupResult(result, this.#contract);
+    const extracted = extractLookupResult(result);
     return this.#withStage<
       Shape & Record<As, ModelArrayField<ModelName>>,
       'update-cleared',

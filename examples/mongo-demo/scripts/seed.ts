@@ -16,14 +16,14 @@ async function main() {
   }
 
   console.log('Connecting to MongoDB...');
-  const { orm, runtime } = await createClient(url, DB_NAME);
+  const db = await createClient(url, DB_NAME);
 
   try {
     console.log('Seeding data...');
-    await seed(orm);
+    await seed(db.orm);
     console.log('Seed complete.');
   } finally {
-    await runtime.close();
+    await db.close();
   }
 }
 

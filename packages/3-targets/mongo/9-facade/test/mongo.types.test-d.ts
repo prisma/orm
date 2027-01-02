@@ -1,6 +1,11 @@
 import type { ContractEnumAccessor } from '@internal/contract/enum-accessor';
 import type { ProfileHashBase, StorageHashBase } from '@internal/contract/types';
-import type { AsyncIterableResult, RuntimeLog } from '@internal/framework-components/runtime';
+import type {
+  AsyncIterableResult,
+  RuntimeExecuteOptions,
+  RuntimeLog,
+  RuntimeStatementStats,
+} from '@internal/framework-components/runtime';
 import type { MongoContractWithTypeMaps, MongoTypeMaps } from '@internal/mongo-contract';
 import type {
   CreateInput,
@@ -265,8 +270,12 @@ test('MongoStaticContext.context.contract is TContract (not unknown)', () => {
 type QueryRow = { id: string };
 declare const queryPlan: MongoQueryPlan<QueryRow>;
 
-test('MongoClient has no row execute facade', () => {
-  expectTypeOf<MongoClient<Contract>>().not.toHaveProperty('execute');
+test('db.query(plan) and db.execute(plan) are typed as the runtime types them', () => {
+  expectTypeOf(enumDb.query(queryPlan)).toEqualTypeOf<AsyncIterableResult<QueryRow>>();
+  expectTypeOf(enumDb.execute(queryPlan)).toEqualTypeOf<Promise<RuntimeStatementStats>>();
+  expectTypeOf<Parameters<typeof enumDb.query>[1]>().toEqualTypeOf<
+    RuntimeExecuteOptions | undefined
+  >();
 });
 
 test('db.runtime().query(plan) is typed AsyncIterableResult<Row>', async () => {
@@ -277,4 +286,34 @@ test('db.runtime().query(plan) is typed AsyncIterableResult<Row>', async () => {
 
 test('mongo() takes the same log as the SQL clients', () => {
   expectTypeOf<MongoOptions<Contract>['log']>().toEqualTypeOf<RuntimeLog | undefined>();
+});
+
+test('from() accepts collection names of type string, and leaves the check to run time', () => {
+  const prefix: string = 'app_';
+  const id = field.scalar(type.ObjectId());
+  const contract = defineContract({
+    models: {
+      Cat: model('Cat', { collection: prefix + 'cats', fields: { _id: id } }),
+      Dog: model('Dog', { collection: prefix + 'dogs', fields: { _id: id } }),
+    },
+  });
+  const computed = {} as MongoClient<typeof contract>;
+  computed.mql.from(prefix + 'cats');
+  computed.mql.from('app_cats');
+  computed.raw.collection(prefix + 'cats');
+});
+
+test('from() accepts collection names of a template literal type', () => {
+  const prefix: string = 'app_';
+  const id = field.scalar(type.ObjectId());
+  const contract = defineContract({
+    models: {
+      Cat: model('Cat', { collection: `${prefix}cats`, fields: { _id: id } }),
+      Dog: model('Dog', { collection: `${prefix}dogs`, fields: { _id: id } }),
+    },
+  });
+  const computed = {} as MongoClient<typeof contract>;
+  computed.mql.from(`${prefix}cats`);
+  computed.mql.from('app_cats');
+  computed.raw.collection(`${prefix}cats`);
 });

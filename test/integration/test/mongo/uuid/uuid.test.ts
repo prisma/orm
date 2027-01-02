@@ -234,7 +234,7 @@ describe.each<[string, MongoClientOptions]>([
           (
             await runtime
               .query(
-                db.query
+                db.mql
                   .from('owners')
                   .match((f) => f._id.eq(id))
                   .build(),
@@ -438,11 +438,11 @@ describe.each<[string, MongoClientOptions]>([
         await db.orm.blobs.create({ data: bytes, parts: [] });
         const runtime = await db.runtime();
 
-        const [owner] = await runtime.query(db.query.from('owners').build()).toArray();
-        const [blob] = await runtime.query(db.query.from('blobs').build()).toArray();
+        const [owner] = await runtime.query(db.mql.from('owners').build()).toArray();
+        const [blob] = await runtime.query(db.mql.from('blobs').build()).toArray();
         const [grouped] = await runtime
           .query(
-            db.query
+            db.mql
               .from('owners')
               .group((f) => ({ _id: null, latest: acc.max(f._id) }))
               .build(),

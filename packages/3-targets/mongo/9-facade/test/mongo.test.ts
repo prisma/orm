@@ -113,11 +113,11 @@ describe('mongo() facade', () => {
     fakeRuntime.close.mockClear();
   });
 
-  it('exposes orm and query eagerly without connecting the driver', () => {
+  it('exposes orm and mql eagerly without connecting the driver', () => {
     const db = mongo({ contract: fakeContract, url: 'mongodb://localhost:27017/mydb' });
 
     expect(db.orm).toBe(fakeOrm);
-    expect(db.query).toBe(fakeQuery);
+    expect(db.mql).toBe(fakeQuery);
     expect(mocks.mongoOrm).toHaveBeenCalledTimes(1);
     expect(mocks.mongoQuery).toHaveBeenCalledTimes(1);
 
@@ -400,6 +400,22 @@ describe('mongo() facade', () => {
     },
   );
 
+  it.each(['query', 'execute'] as const)(
+    'db.%s rejects on a client that is closed or has no binding',
+    async (member) => {
+      const closed = mongo({ contract: fakeContract, url: 'mongodb://localhost:27017/mydb' });
+      await closed.close();
+      const unbound = mongo({ contract: fakeContract });
+
+      await expect(Promise.resolve(closed[member]({} as never))).rejects.toMatchObject({
+        code: 'DRIVER.NOT_CONNECTED',
+      });
+      await expect(Promise.resolve(unbound[member]({} as never))).rejects.toMatchObject({
+        code: 'RUNTIME.BINDING_MISSING',
+      });
+    },
+  );
+
   it('close() while a build is in flight locks the client and still closes the runtime after the build fails', async () => {
     mocks.driverConnect.mockReset().mockRejectedValueOnce(new Error('connection refused'));
 
@@ -447,6 +463,39 @@ describe('mongo() facade', () => {
       expect(mocks.driverConnect).toHaveBeenCalledTimes(1);
       expect(fakeRuntimeWithQuery.query).toHaveBeenCalledWith(fakePlan);
     });
+
+    it('db.query and db.execute connect once and pass the plan and options to the runtime', async () => {
+      const plan = { id: 'fake-plan' } as never;
+      const options = { signal: new AbortController().signal };
+      const runtime = {
+        ...fakeRuntime,
+        query: vi.fn(async function* () {
+          yield { id: 1 };
+        }),
+        execute: vi.fn(async () => ({ affectedRows: 3 })),
+      };
+      mocks.createMongoRuntime.mockReturnValue(runtime);
+      const db = mongo({ contract: fakeContract, url: 'mongodb://localhost:27017/mydb' });
+
+      expect(await db.query(plan, options)).toEqual([{ id: 1 }]);
+      expect(await db.execute(plan, options)).toEqual({ affectedRows: 3 });
+
+      expect(runtime.query).toHaveBeenCalledWith(plan, options);
+      expect(runtime.execute).toHaveBeenCalledWith(plan, options);
+      expect(mocks.driverConnect).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['query', 'execute'] as const)(
+      'db.%s with a signal that is already aborted rejects without connecting',
+      async (member) => {
+        const db = mongo({ contract: fakeContract, url: 'mongodb://localhost:27017/mydb' });
+
+        await expect(
+          Promise.resolve(db[member]({} as never, { signal: AbortSignal.abort() })),
+        ).rejects.toMatchObject({ code: 'RUNTIME.ABORTED' });
+        expect(mocks.driverConnect).not.toHaveBeenCalled();
+      },
+    );
 
     it('rejects runtime access after close()', async () => {
       const db = mongo({ contract: fakeContract, url: 'mongodb://localhost:27017/mydb' });
@@ -569,7 +618,7 @@ describe('mongo() facade', () => {
       expect(db.context).toEqual(fakeContext);
     });
 
-    it('builds query, raw and orm from the one execution context', () => {
+    it('builds mql, raw and orm from the one execution context', () => {
       mongo({ contract: fakeContract, url: 'mongodb://localhost:27017/mydb' });
       const context = fakeContext;
       expect(mocks.mongoQuery).toHaveBeenCalledWith({ context });

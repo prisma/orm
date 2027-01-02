@@ -195,7 +195,7 @@ const contractJson = {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const query = mongoStatic({ contract: contractFromJson<TContract>(contractJson) }).query;
+const query = mongoStatic({ contract: contractFromJson<TContract>(contractJson) }).mql;
 
 function products() {
   return query.from('products');

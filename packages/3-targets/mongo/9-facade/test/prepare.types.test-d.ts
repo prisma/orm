@@ -30,10 +30,10 @@ const db = mongo({ contract });
 describe('db.prepare declarations', () => {
   test('reject unknown codec ids', () => {
     // @ts-expect-error -- 'mongo/missing@1' is not one of the contract's codecs
-    void db.prepare({ email: 'mongo/missing@1' }, () => db.query.from('accounts').build());
+    void db.prepare({ email: 'mongo/missing@1' }, () => db.mql.from('accounts').build());
     // @ts-expect-error -- the object form is checked too
     void db.prepare({ email: { codecId: 'mongo/missing@1' } }, () =>
-      db.query.from('accounts').build(),
+      db.mql.from('accounts').build(),
     );
   });
 
@@ -41,7 +41,7 @@ describe('db.prepare declarations', () => {
     const statement = await db.prepare(
       { email: 'mongo/string@1', nickname: { codecId: 'mongo/string@1', nullable: true } },
       (p) =>
-        db.query
+        db.mql
           .from('accounts')
           .match((f) => f.email.eq(p.email))
           .match((f) => f.email.ne(p.nickname))
@@ -57,7 +57,7 @@ describe('db.prepare declarations', () => {
 describe('the handle db.prepare returns', () => {
   test('has execute for updates and deletes', async () => {
     const update = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.query
+      db.mql
         .from('accounts')
         .match((f) => f.email.eq(p.email))
         .updateMany((f) => [f.email.set(p.email)]),
@@ -65,7 +65,7 @@ describe('the handle db.prepare returns', () => {
     expectTypeOf(update).toHaveProperty('execute');
 
     const remove = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.query
+      db.mql
         .from('accounts')
         .match((f) => f.email.eq(p.email))
         .deleteMany(),
@@ -75,7 +75,7 @@ describe('the handle db.prepare returns', () => {
 
   test('has no execute for reads and inserts', async () => {
     const read = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.query
+      db.mql
         .from('accounts')
         .match((f) => f.email.eq(p.email))
         .build(),
@@ -83,18 +83,18 @@ describe('the handle db.prepare returns', () => {
     expectTypeOf(read).not.toHaveProperty('execute');
 
     const insert = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.query.from('accounts').insertOne({ email: p.email }),
+      db.mql.from('accounts').insertOne({ email: p.email }),
     );
     expectTypeOf(insert).not.toHaveProperty('execute');
   });
 
   test('refuses a limit whose codec does not take a number', () => {
     void db.prepare({ take: 'mongo/int32@1' }, (p) =>
-      db.query.from('accounts').limit(p.take).build(),
+      db.mql.from('accounts').limit(p.take).build(),
     );
     void db.prepare({ take: 'mongo/string@1' }, (p) =>
       // @ts-expect-error -- the string codec's input is not a number
-      db.query.from('accounts').limit(p.take).build(),
+      db.mql.from('accounts').limit(p.take).build(),
     );
   });
 });
@@ -180,13 +180,13 @@ describe('MongoPrepareMember', () => {
       db.orm.accounts.where({ email: p.email }).prepared.all(),
     );
     const plan = await member.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.query
+      db.mql
         .from('accounts')
         .match((f) => f.email.eq(p.email))
         .build(),
     );
     const update = await member.prepare({ email: 'mongo/string@1' }, (p) =>
-      db.query
+      db.mql
         .from('accounts')
         .match((f) => f.email.eq(p.email))
         .updateMany((f) => [f.email.set(p.email)]),
@@ -200,7 +200,7 @@ describe('MongoPrepareMember', () => {
     expectTypeOf(plan).toEqualTypeOf<MongoPreparedStatement<Params, PlanRow>>();
     expectTypeOf(update).toEqualTypeOf<MongoPreparedExecution<Params, UpdateResult>>();
     // @ts-expect-error -- 'mongo/missing@1' is not one of the contract's codecs
-    void member.prepare({ email: 'mongo/missing@1' }, () => db.query.from('accounts').build());
+    void member.prepare({ email: 'mongo/missing@1' }, () => db.mql.from('accounts').build());
   });
 
   test('the upgrade note replacements type-check', async () => {
@@ -213,9 +213,9 @@ describe('MongoPrepareMember', () => {
 });
 
 describe('targets', () => {
-  test('a MongoRuntime is a target and the client is not', () => {
+  test('a MongoRuntime is a target, and passing the client compiles, as on PostgreSQL', () => {
     expectTypeOf<MongoRuntime>().toExtend<MongoQueryExecutor>();
-    expectTypeOf(db).not.toExtend<MongoQueryExecutor>();
+    expectTypeOf(db).toExtend<MongoQueryExecutor>();
   });
 
   test('mongoStatic() has no prepare', () => {

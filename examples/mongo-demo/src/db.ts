@@ -1,5 +1,4 @@
 import { createCacheMiddleware } from '@prisma/orm-extension-middleware-cache';
-import type { MongoRuntime } from '@prisma/orm-mongo/family-runtime';
 import mongo from '@prisma/orm-mongo/runtime';
 import { contractFromJson } from '@prisma/orm-mongo/static';
 import type { Contract } from './contract';
@@ -14,9 +13,8 @@ export async function createClient(connectionUri: string, dbName: string) {
     dbName,
     middleware: [createCacheMiddleware()],
   });
-  const runtime = await db.runtime();
-  return { orm: db.orm, runtime, query: db.query, contract: db.contract, enums: db.enums };
+  await db.connect();
+  return db;
 }
 
 export type Db = Awaited<ReturnType<typeof createClient>>;
-export type { MongoRuntime };
