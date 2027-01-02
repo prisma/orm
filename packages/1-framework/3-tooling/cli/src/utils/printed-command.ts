@@ -135,7 +135,7 @@ export function givesStatement(
   return (invocation?.statementArgs ?? []).length !== statementsWithout(invocation, verbs).length;
 }
 
-function statementsWithout(
+export function statementsWithout(
   invocation: CliInvocation | undefined,
   verbs: readonly string[],
 ): readonly string[] {

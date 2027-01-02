@@ -12,12 +12,13 @@ export function expectPassed(result: EngineCommandResult, label: string): Engine
   return result;
 }
 
-/** The next actions of a `db update` that stops because it would drop `names`, and nothing else: how to keep them comes before each `--delete`. */
+/** Runs `db update` with `args`, expects it to stop because it would drop exactly `names`, and returns the two steps that come before each `--delete`: what to look at, and how to keep the data. */
 export async function refusedDropAdvice(
   ctx: JourneyContext,
   names: readonly string[],
+  args: readonly string[] = [],
 ): Promise<{ readonly look: string; readonly keep: string }> {
-  const run = await runDbUpdate(ctx, ['--no-interactive', '--json']);
+  const run = await runDbUpdate(ctx, [...args, '--no-interactive', '--json']);
   const error = engineError(run);
   expect(error?.code, run.stdout).toBe('CLI.CONSENT_REQUIRED');
   const labels = (error?.nextActions ?? []).map(({ label }) => label);
@@ -27,11 +28,18 @@ export async function refusedDropAdvice(
   return { look, keep };
 }
 
-/** Runs the commands a text prints, in order, as printed. */
-export async function runPrinted(ctx: JourneyContext, text: string): Promise<readonly string[]> {
+/** Runs the `prisma` commands a text prints, in order, as printed, and `afterPlan` once the first has run. */
+export async function runPrinted(
+  ctx: JourneyContext,
+  text: string,
+  afterPlan: () => Promise<void> = async () => {},
+): Promise<readonly string[]> {
   const commands = [...text.matchAll(/`prisma ([^`]+)`/g)].map((match) =>
     (match[1] ?? '').split(/\s+/),
   );
-  for (const argv of commands) expectPassed(await runOnEngine(ctx, argv), argv.join(' '));
+  for (const [index, argv] of commands.entries()) {
+    expectPassed(await runOnEngine(ctx, argv), argv.join(' '));
+    if (index === 0) await afterPlan();
+  }
   return commands.map((argv) => argv.slice(0, 2).join(' '));
 }

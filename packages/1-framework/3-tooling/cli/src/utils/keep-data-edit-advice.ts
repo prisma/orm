@@ -1,4 +1,5 @@
 import type { KeepDataEdit } from '@internal/framework-components/control';
+import { DOCS_BASE } from '@internal/utils/structured-error';
 import type { MigrationPlanArguments } from '../control-api/operations/plan-arguments';
 import type { KeepDataAdvice, KeepDataEditAdvice } from '../control-api/statements/plan-questions';
 import { statementFlag } from '../control-api/statements/statement-flag';
@@ -7,6 +8,7 @@ import {
   dbUpdateApplyCommand,
   printedWayToTarget,
   quotedPlan,
+  statementsWithout,
 } from './printed-command';
 import { runWrittenFile } from './runner-failure-advice';
 
@@ -104,12 +106,15 @@ export function dbUpdateStorageDropAdvice(
   ];
 }
 
+/** Where the ORM's error reference says how a database gets to a start for a migration. The engine has an entry of its own for `CLI.CONSENT_REQUIRED`, which does not. */
+const KEEP_UNDECLARED_URL = `${DOCS_BASE}#keep-what-no-contract-declares`;
+
 function migrationInsteadOfUpdate(
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments,
 ): string {
-  const renames = (invocation.statementArgs ?? []).filter((flag) => flag.startsWith('--rename'));
-  const way = printedWayToTarget(invocation, migrationPlan, renames);
+  const statements = statementsWithout(invocation, ['delete', 'allow']);
+  const way = printedWayToTarget(invocation, migrationPlan, statements);
   const instead = 'To keep it where it is, use a migration instead of db update';
   switch (way.kind) {
     case 'at-target':
@@ -118,9 +123,20 @@ function migrationInsteadOfUpdate(
       return `${instead}: the migrations on disk already lead to the contract. Check with \`${way.apply} --dry-run\` that they do not delete it, and then run \`${way.apply}\`.`;
     case 'none':
       return migrationPlan.from.kind === 'none'
-        ? `${instead}. None can start from this database yet: ${way.reason}. What to do first is in the error reference, under CLI.CONSENT_REQUIRED.`
+        ? `${instead}. None can start from this database yet: ${way.reason}. What to do first: ${KEEP_UNDECLARED_URL}`
         : `${instead}. ${way.reason}.`;
-    default:
-      return `${instead}: run ${quotedPlan(way)}, check that the migration does not delete it, and then run \`${dbUpdateApplyCommand(invocation, migrationPlan.to)}\`.`;
+    default: {
+      const planned = `${instead}: run ${quotedPlan(way)}, check that the migration does not delete it`;
+      return lacksInvariants(migrationPlan)
+        ? `${planned}; then ${way.afterPlan}.`
+        : `${planned}, and then run \`${dbUpdateApplyCommand(invocation, migrationPlan.to)}\`.`;
+    }
   }
+}
+
+/** Whether the target requires data changes that no migration on the way provides yet, without which `db migrate` refuses. */
+function lacksInvariants({ migrationsToTarget }: MigrationPlanArguments): boolean {
+  return (
+    migrationsToTarget?.kind === 'plan-needed' && migrationsToTarget.missingInvariants.length > 0
+  );
 }

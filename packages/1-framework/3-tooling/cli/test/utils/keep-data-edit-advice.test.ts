@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { asNamespaceId } from '@internal/contract/types';
+import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import {
   dbUpdateKeepDataEditAdvice,
@@ -137,14 +139,17 @@ describe('what db update says of a drop of what no model of the origin contract 
     ]);
   });
 
-  it('repeats the renames of the run, and not its deletes, which the migration has no question for', () => {
+  it('repeats the renames and conversions of the run, and not its deletes, which the migration has no question for', () => {
     expect(
       keep(
-        { ...PROJECT, statementArgs: ['--rename User:Person', '--delete audit_log'] },
+        {
+          ...PROJECT,
+          statementArgs: ['--rename User:Person', '--convert Bug', '--delete audit_log'],
+        },
         toEmitted(from),
       ),
     ).toEqual([
-      'To keep it where it is, use a migration instead of db update: run `prisma migration plan --from sha256:0123 --rename User:Person`, check that the migration does not delete it, and then run `prisma db migrate`.',
+      'To keep it where it is, use a migration instead of db update: run `prisma migration plan --from sha256:0123 --rename User:Person --convert Bug`, check that the migration does not delete it, and then run `prisma db migrate`.',
     ]);
   });
 
@@ -164,7 +169,35 @@ describe('what db update says of a drop of what no model of the origin contract 
 
   it('says why no migration starts where the database is, and where to read on', () => {
     expect(keep(PROJECT, toEmitted({ kind: 'none', reason: NOT_RECORDED_REASON }))).toEqual([
-      `To keep it where it is, use a migration instead of db update. None can start from this database yet: ${NOT_RECORDED_REASON}. What to do first is in the error reference, under CLI.CONSENT_REQUIRED.`,
+      `To keep it where it is, use a migration instead of db update. None can start from this database yet: ${NOT_RECORDED_REASON}. What to do first: https://www.prisma.io/docs/orm/reference/error-reference#keep-what-no-contract-declares`,
+    ]);
+  });
+
+  it('adds the data changes that the target requires, without which db migrate refuses', () => {
+    const migrationsToTarget = {
+      kind: 'plan-needed',
+      missingInvariants: ['emails-lower'],
+    } as const;
+
+    expect(keep(PROJECT, { ...toEmitted(from), migrationsToTarget })).toEqual([
+      'To keep it where it is, use a migration instead of db update: run `prisma migration plan --from sha256:0123`, check that the migration does not delete it; then add to it a `dataTransform` with `invariantId` "emails-lower"; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `prisma db migrate`.',
+    ]);
+  });
+
+  it('links to a heading of the error reference when no migration can start yet', () => {
+    const text = keep(PROJECT, toEmitted({ kind: 'none', reason: NOT_RECORDED_REASON })).join();
+    const [page, fragment] = text.match(/https:\S+/)?.[0].split('#') ?? [];
+    const headings = readFileSync(
+      join(import.meta.dirname, '../../../../../../docs/reference/error-reference.md'),
+      'utf-8',
+    )
+      .split('\n')
+      .filter((line) => /^#+ /.test(line))
+      .map((line) => line.replace(/^#+ /, '').toLowerCase().replaceAll(' ', '-'));
+
+    expect(page).toBe('https://www.prisma.io/docs/orm/reference/error-reference');
+    expect(headings.filter((heading) => heading === fragment)).toEqual([
+      'keep-what-no-contract-declares',
     ]);
   });
 

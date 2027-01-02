@@ -3,17 +3,21 @@
  * collection can hold and how to keep it before it says how to delete it, and each way works.
  */
 
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import {
   engineDiagnosticCodes,
+  latestMigrationDirName,
   runDbInit,
   runDbUpdate,
   runDbVerify,
+  runMigrationPlan,
+  selfEmitMigration,
 } from '../utils/journey-test-helpers';
 import {
+  documents,
   type MongoJourney,
   operationLabels,
   planAndMigrate,
@@ -33,6 +37,25 @@ model ${name} {
 const schema = (...models: readonly string[]) => `// use prisma-8\n${models.join('')}`;
 const USER = model('User', 'user');
 const POST = model('Post', 'post');
+const tasks = (bug: string) => `
+model Task {
+  id   ObjectId @id @map("_id")
+  type String
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Bug {
+  id ObjectId @id @map("_id")
+  @@base(Task, "${bug}")
+}
+`;
+
+const NAMES_LOWER = `dataTransform('names-lower', {
+  invariantId: 'names-lower',
+  check: { source: () => rawAggregate('user', [{ $match: { name: 'Ada' } }]) },
+  run: () => rawUpdateMany('user', { name: 'Ada' }, { $set: { name: 'ada' } }),
+})`;
 
 async function addAuditLog({ db }: MongoJourney): Promise<void> {
   await db.createCollection('audit_log', { validator: { what: { $type: 'string' } } });
@@ -73,6 +96,67 @@ describe('MongoDB: db update beside a collection no contract declares', {
     expectPassed(await runDbVerify(journey.ctx, []), 'db verify');
     const settled = await refusedDropAdvice(journey.ctx, ['audit_log']);
     expect(settled.keep).toContain('leave out db update');
+  });
+
+  it('prints the migration with the conversion that the command was given', async () => {
+    const journey = setup('update_undeclared_convert');
+    await addAuditLog(journey);
+    const before = await auditLog(journey);
+    await useSchema(journey, schema(tasks('bug')), 'first contract');
+    expectPassed(await runDbInit(journey.ctx, []), 'db init');
+    await journey.db.collection('tasks').insertOne({ type: 'bug' });
+    await useSchema(journey, schema(tasks('defect')), 'second contract');
+
+    const { keep } = await refusedDropAdvice(journey.ctx, ['audit_log'], ['--convert', 'Bug']);
+    expect(await runPrinted(journey.ctx, keep)).toEqual(['migration plan', 'db migrate']);
+
+    expect(await documents(journey.db, 'tasks')).toEqual([{ type: 'defect' }]);
+    expect(await auditLog(journey)).toEqual(before);
+    expectPassed(await runDbVerify(journey.ctx, []), 'db verify');
+  });
+
+  it('prints the migration with the data change that the ref requires', async () => {
+    const journey = setup('update_undeclared_invariant');
+    const { ctx, db } = journey;
+    const migrations = join(ctx.testDir, 'migrations/app');
+    await addAuditLog(journey);
+    const before = await auditLog(journey);
+    await useSchema(journey, schema(USER), 'first contract');
+    expectPassed(await runDbInit(ctx, []), 'db init');
+    await db.collection('user').insertOne({ name: 'Ada' });
+    await useSchema(journey, schema(USER, POST), 'second contract');
+    expectPassed(await runMigrationPlan(ctx, ['--name', 'lacks-it']), 'migration plan');
+    const lacksIt = join(migrations, latestMigrationDirName(ctx), 'migration.json');
+    const { to } = JSON.parse(readFileSync(lacksIt, 'utf-8'));
+    mkdirSync(join(migrations, 'refs'), { recursive: true });
+    writeFileSync(
+      join(migrations, 'refs/production.json'),
+      JSON.stringify({ formatVersion: 1, hash: to, invariants: ['names-lower'] }),
+    );
+
+    const { keep } = await refusedDropAdvice(ctx, ['audit_log'], ['--to', 'production']);
+    const ran = await runPrinted(ctx, keep, async () => {
+      const dir = join(migrations, latestMigrationDirName(ctx));
+      const path = join(dir, 'migration.ts');
+      const scaffold = readFileSync(path, 'utf-8');
+      const module = scaffold.match(/from ['"]([^'"]*\/migration)['"]/)?.[1];
+      writeFileSync(
+        path,
+        scaffold
+          .replace(
+            /^import /m,
+            () =>
+              `import { dataTransform, rawAggregate, rawUpdateMany } from '${module}';\nimport `,
+          )
+          .replace('return [', () => `return [\n${NAMES_LOWER},\n`),
+      );
+      expect((await selfEmitMigration(ctx, ['--dir', dir])).exitCode).toBe(0);
+    });
+    expect(ran).toEqual(['migration plan', 'db migrate']);
+
+    expect(await documents(db, 'user')).toEqual([{ name: 'ada' }]);
+    expect(await auditLog(journey)).toEqual(before);
+    expect(await collectionNames(journey)).toEqual(['audit_log', 'post', 'user']);
   });
 
   it('keeps the collection when the contract declares it as external', async () => {
