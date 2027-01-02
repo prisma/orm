@@ -293,7 +293,7 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
   });
 
   /** A project at its first migration, with documents and a rule added by hand, and a second migration planned that renames a field in every document before it changes the validator. */
-  async function stoppedProject(dbName: string) {
+  async function stoppedProject(dbName: string, rules: Document = CONDITIONS) {
     const project = await newProject(dbName);
     const { ctx, db, validator, emit } = project;
     await emit('  nick String?');
@@ -303,7 +303,7 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     await db
       .collection('users')
       .insertMany([{ name: 'Ada', nick: 'a' }, { name: 'Bob', nick: 'b' }, { name: 'Cleo' }]);
-    const before = { ...(await validator()), ...CONDITIONS };
+    const before = { ...(await validator()), ...rules };
     await db.command({ collMod: 'users', validator: before });
     await emit('  handle String?');
     const dir = await planned(ctx, 'rename_nick', [
@@ -318,7 +318,10 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     const output = outputOf(stopped);
     expect(stopped.exitCode, output).not.toBe(0);
     expect(output).toContain('MIGRATION.PRECHECK_FAILED');
-    expect(output).toContain('would remove the conditions $nor, $expr');
+    const names = Object.keys(rules);
+    expect(output).toContain(
+      `would remove the ${names.length === 1 ? 'condition' : 'conditions'} ${names.join(', ')}`,
+    );
     expect(await validator()).toEqual(before);
     const users = () =>
       db
@@ -368,6 +371,31 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     const verified = await runDbVerify(ctx);
     expect(verified.exitCode, outputOf(verified)).toBe(0);
     expect(outputOf(verified)).toContain('users/validator:$expr');
+  });
+
+  it('finishes a stopped migration that sets a condition under the new name of its field, after the line that removes the one on the old name', async () => {
+    const { ctx, db, validator, dir, output, users, renamed } = await stoppedProject(
+      'validator_renamed_field',
+      { nick: { $ne: 'root' } },
+    );
+    expect(output).toContain(
+      'If you write it into the migration.ts with another field, also run the line that removes it from this database.',
+    );
+
+    await rewrite(ctx, dir, (source) =>
+      source.replace(
+        /(collMod\(\s*'users',\s*\{\s*validator: \{)/,
+        (start) => `${start} handle: { $ne: 'root' },`,
+      ),
+    );
+    await paste(db, commandsIn(output)[1] ?? '');
+    const finished = await runMigrate(ctx);
+
+    expect(finished.exitCode, outputOf(finished)).toBe(0);
+    expect(await users()).toEqual(renamed);
+    const kept = await validator();
+    expect(Object.keys(kept).sort()).toEqual(['$jsonSchema', 'handle']);
+    expect(kept['handle']).toEqual({ $ne: 'root' });
   });
 
   it('stops at a migration that drops a condition an earlier, deployed one set, and goes on after the line that removes it', async () => {

@@ -103,6 +103,8 @@ describe('the error of a stop at a condition somebody added by hand', () => {
 
   const WRITES_REFUSED = 'MongoDB can refuse every write to these documents';
   const FIELDS = 'check that it names the fields that the documents have after this migration';
+  const OTHER_FIELD =
+    'If you write it into the migration.ts with another field, also run the line that removes it from this database.';
   const STRICTER = 'MongoDB can refuse writes that it let through before';
 
   it('names the migration', async () => {
@@ -111,25 +113,36 @@ describe('the error of a stop at a condition somebody added by hand', () => {
     expect(message).toContain('of migration 20270101T0000_add_plan stopped');
     expect(why).toContain('in the migration.ts of 20270101T0000_add_plan');
     expect(why).not.toContain(FIELDS);
+    expect(why).not.toContain(OTHER_FIELD);
     expect(why).not.toContain(WRITES_REFUSED);
     expect(why).not.toContain(STRICTER);
   });
 
-  it('says that writes can be refused, and which fields to name, once the migration has changed documents', async () => {
-    const rename = {
-      id: 'rename',
-      label: 'Rename a field',
-      operationClass: 'data' as const,
-      name: 'rename',
-      precheck: [],
-      run: [makeRunPlan()],
-      postcheck: [],
-    };
+  const rename = {
+    id: 'rename',
+    label: 'Rename a field',
+    operationClass: 'data' as const,
+    name: 'rename',
+    precheck: [],
+    run: [makeRunPlan()],
+    postcheck: [],
+  };
 
+  it('says that writes can be refused, and which fields to name, once the migration has changed documents', async () => {
     const { why } = await stopped({ $jsonSchema, ...condition }, {}, [rename]);
 
     expect(why).toContain(WRITES_REFUSED);
     expect(why).toContain(FIELDS);
+    expect(why).toContain(OTHER_FIELD);
+  });
+
+  it('does not speak of the migration.ts when the migration cannot set the condition', async () => {
+    const owner = new DBRef('users', new ObjectId('64b000000000000000000001'), 'other');
+
+    const { why } = await stopped({ $jsonSchema, $nor: [{ owner }] }, {}, [rename]);
+
+    expect(why).toContain(FIELDS);
+    expect(why).not.toContain(OTHER_FIELD);
   });
 
   it('says what the line does not restore when the validator only warned', async () => {

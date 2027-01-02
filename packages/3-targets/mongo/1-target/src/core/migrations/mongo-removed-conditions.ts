@@ -249,7 +249,7 @@ export function removedConditionsFailure(
         ...(documentsChanged
           ? [
               `An earlier operation of this migration changes documents of ${collection}. Until the migration has finished, MongoDB can refuse every write to these documents, because they don't fit the validator that is still there. The quickest way on is the line that removes ${them}.`,
-              `Before you keep ${them} or add ${them} back, check that ${one ? 'it names' : 'they name'} the fields that the documents have after this migration. After a rename, a condition on the old field guards nothing, or refuses every write.`,
+              `Before you keep ${them} or add ${them} back, check that ${one ? 'it names' : 'they name'} the fields that the documents have after this migration. After a rename, a condition on the old field guards nothing, or refuses every write.${notInMigration === undefined ? ` If you write ${them} into the migration.ts with another field, also run the line that removes ${them} from this database.` : ''}`,
             ]
           : []),
         rerun,
