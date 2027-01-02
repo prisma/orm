@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Each target declares the scalar convenience types over its own explicit types"
+description: "On every database, `Int`, `BigInt`, `Float`, `Decimal`, `String`, `Boolean`, `Bytes` and `Json` are convenience types over the target's own explicit types. The record has the naming rules, and the tables of MongoDB, SQLite and MySQL, which MariaDB shares. A bare `Decimal` reads a `BigNumber` from `bignumber.js`, but text on SQLite. `Decimal(as: string)` reads text. MySQL has no `avg` of decimals."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 322 — Each target declares the scalar convenience types over its own explicit types
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 **Status:** Accepted. The MongoDB, SQLite and MySQL sections are decided. MariaDB shares MySQL's. Amended December 3, 2026: on PostgreSQL, MySQL (with MariaDB) and MongoDB a `Decimal` without `as` reads a `BigNumber`, an object that holds every digit of a decimal, where it read decimal text, as the [amendment of December 3, 2026](#amendment-december-3-2026--a-bare-decimal-reads-a-bignumber) records.
 **Builds on:** [ADR 279 — Convenience types choose an explicit type from their arguments](ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md), [ADR 316 — PostgreSQL scalars get convenience types](ADR%20316%20-%20PostgreSQL%20scalars%20get%20convenience%20types.md), [ADR 315 — Each target declares the convenience date and time types over its own explicit types](ADR%20315%20-%20Each%20target%20declares%20the%20convenience%20date%20and%20time%20types%20over%20its%20own%20explicit%20types.md)

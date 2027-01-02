@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Prisma 8 does not split large `IN` lists"
+description: "An `in` list that a user writes reaches the database as written, and is never split into several queries. To load related rows, use `.include(...)`. Only the lists of keys that the ORM client builds itself, where it loads includes with one query per relation, are split: at most 10,000 parameters and about 1 MiB of keys in each statement."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 302 — Prisma 8 does not split large `IN` lists
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-22

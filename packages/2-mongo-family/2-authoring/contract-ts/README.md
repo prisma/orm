@@ -22,7 +22,7 @@ It also holds the builder every MongoDB contract source calls ([ADR 306](../../.
 The current implementation supports:
 
 - aggregate roots and collection-backed models
-- typed reference relations via `rel.belongsTo`, `rel.hasOne`, and `rel.hasMany`; `rel.hasMany` also takes a list of ids on either side (`from: 'tagIDs', to: 'id'`, and `from: 'id', to: 'tagIDs'` on the other model). A join that would load the wrong documents or none is refused ([ADR 354](../../../../docs/architecture%20docs/adrs/ADR%20354%20-%20A%20one-to-many%20relation%20promises%20a%20list%2C%20not%20a%20single%20parent.md))
+- typed reference relations via `rel.belongsTo`, `rel.hasOne`, and `rel.hasMany`; `rel.hasMany` also takes a list of ids on either side (`from: 'tagIDs', to: 'id'`, and `from: 'id', to: 'tagIDs'` on the other model). A join that would load the wrong documents or none is refused ([`CONTRACT.RELATION_INVALID`](../../../../docs/reference/error-reference.md#contractrelation_invalid))
 - owned models via `owner` plus parent `storageRelations`; a relation without `{ from, to }` embeds its target, which must name the embedding model as its `owner` (the rules are in [Embedded documents](../../../../docs/architecture%20docs/subsystems/10.%20MongoDB%20Family.md#embedded-documents))
 - discriminator-based polymorphism via `base`, `discriminator`, and `variants`
 - top-level value objects referenced from fields

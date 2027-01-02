@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Database initialization & adoption"
+description: "A database comes under Prisma's management in one of three ways: new and empty, existing and taken over at once, or existing and taken over table by table. Reading an existing schema never changes the database, and later tables come with normal migrations. `migration check` verifies a baseline without a database, and `db migrate --dry-run` previews the deploy where the database can be reached."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 122 — Database Initialization & Adoption
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 
@@ -394,7 +403,7 @@ const db_b = connect({
 ### Checks before the apply
 
 - `migration check` verifies the baseline and every later migration offline
-- `db migrate --dry-run` previews the apply where the target database can be reached, and changes nothing. Without that access there is no preview, and the apply is the check ([ADR 349](ADR%20349%20-%20A%20dry%20run%20takes%20exactly%20the%20inputs%20of%20the%20run%20it%20previews.md))
+- `db migrate --dry-run` previews the apply where the target database can be reached, and changes nothing. Without that access there is no preview, and the apply is the check ([Changing a database](../../design/subjects/migrations/changing-a-database.md#what-a-dry-run-shows))
 - Nothing is applied to a shadow database ([ADR 364](ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)); the runner enforces each operation's checks during the real apply
 
 ### Rollback Paths

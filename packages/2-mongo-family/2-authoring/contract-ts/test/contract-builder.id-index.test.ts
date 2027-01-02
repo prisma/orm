@@ -40,6 +40,7 @@ describe('an index on the id alone', () => {
         code: 'CONTRACT.INDEX_INVALID',
         message: expect.stringContaining('MongoDB has its own index on _id and creates no other'),
         meta: expect.objectContaining({ reason: 'document-id' }),
+        nextActions: [{ kind: 'edit-file', label: 'Remove the index on the id' }],
       }),
     );
   });

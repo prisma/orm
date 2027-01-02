@@ -1,14 +1,16 @@
 /**
- * Prints, for each case, how many bytes each finished query still keeps in use until a full garbage collection. The database is a stand-in that answers on a later turn of the event loop.
+ * Prints, for each case, how many bytes each finished query still keeps in use until a full garbage collection. The database is a stand-in that answers on a later turn of the event loop. The ORM and SQL builder cases replace pg's client by one that keeps nothing, and the driver cases run pg's own.
  *
  * It measures the built packages, so run `pnpm build` after a change to the source. To measure one case only, pass its name as the argument.
  */
 import { constants, PerformanceObserver } from 'node:perf_hooks';
 import { getHeapSpaceStatistics } from 'node:v8';
+import postgresDriver from '@internal/driver-postgres/runtime';
 import postgres from '@internal/postgres/runtime';
 import { contractFromJson } from '@internal/postgres/static';
 import pg from 'pg';
 import contractJson from '../fixtures/generated/contract.json' with { type: 'json' };
+import { clientOfStandInServer } from './stand-in-server.mjs';
 
 const warmUpCalls = 5_000;
 const windows = 8;
@@ -42,20 +44,23 @@ function answerTo(request) {
 
 const idleClients = [];
 
-function standInClient() {
-  const client = {
-    on: () => client,
-    once: () => client,
-    off: () => client,
-    removeListener: () => client,
-    release: () => idleClients.push(client),
-    query: (request) => new Promise((resolve) => setImmediate(() => resolve(answerTo(request)))),
-  };
-  return client;
+/** The driver takes a client whose class has these two methods for one of pg, and asks it for rows as lists. */
+class StandInClient {
+  query(request) {
+    return new Promise((resolve) => setImmediate(() => resolve(answerTo(request))));
+  }
+  getTypeParser() {}
+  on() {}
+  once() {}
+  off() {}
+  removeListener() {}
+  release() {
+    idleClients.push(this);
+  }
 }
 
 const pool = new pg.Pool({ max: concurrency });
-pool.connect = async () => idleClients.pop() ?? standInClient();
+pool.connect = async () => idleClients.pop() ?? new StandInClient();
 
 const db = postgres({
   contract: contractFromJson(contractJson),
@@ -63,6 +68,18 @@ const db = postgres({
   verifyContractSignature: false,
 });
 const { Post } = db.orm.public;
+
+const rowsPerStatement = 50;
+const pgClients = await Promise.all(
+  Array.from({ length: concurrency }, async () => {
+    const driver = postgresDriver.create({ cursor: { disabled: true } });
+    const client = await clientOfStandInServer(rowsPerStatement);
+    await driver.connect({ kind: 'pgClient', client, ownedByDriver: false });
+    return driver;
+  }),
+);
+const statement = (id) => ({ sql: 'select * from things where id = $1', params: [id] });
+const driverFor = (id) => pgClients[id % concurrency];
 
 const cases = {
   read: (id) => Post.where((p) => p.id.eq(id)).first(),
@@ -86,6 +103,16 @@ const cases = {
       .build();
     for await (const row of db.query(plan)) row.title.length;
   },
+  aggregate: () => Post.aggregate((a) => ({ id: a.count(), views: a.sum('views') })),
+  groupedAggregate: () =>
+    Post.groupBy('userId')
+      .having((having) => having.count().gt(1))
+      .aggregate((a) => ({ id: a.count() })),
+  driverQueryAll: (id) => driverFor(id).queryAll(statement(id)),
+  driverQuery: async (id) => {
+    for await (const row of driverFor(id).query(statement(id))) row.column0.length;
+  },
+  driverExecute: (id) => driverFor(id).execute(statement(id)),
 };
 
 let fullCollections = 0;

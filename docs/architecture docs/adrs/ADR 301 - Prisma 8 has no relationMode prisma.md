@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Prisma 8 has no `relationMode = \"prisma\"`"
+description: "Prisma 8 never imitates foreign keys in the client, as Prisma 7 does with `relationMode = \"prisma\"`. Use foreign keys in the database instead."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 301 — Prisma 8 has no `relationMode = "prisma"`
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-22

@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Prisma 8 has no `omit` under that name"
+description: "Prisma 8 won't have an option called `omit` that leaves fields out of a result. It is meant to get its own way to do this, under another name. Name the fields you want with `select(...)`."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 300 — Prisma 8 has no `omit` under that name
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-22

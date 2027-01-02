@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Value objects in the contract"
+description: "A value object, such as an address, is structured data without an identity of its own. Unlike a model, it can't be queried directly, has no relations or lifecycle hooks, and is stored inside the row or document that holds it: as JSON on SQL, as a subdocument on MongoDB. It can contain others. Its definition now stands in the storage part of the contract (ADR 309), not where the examples show it."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 178 — Value objects in the contract
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 
@@ -43,7 +52,7 @@ Three things to notice:
 
 1. **Value objects live in `valueObjects`, not `models`.** They are typed data structures with no framework guarantees — no identity, no lifecycle hooks, no referential integrity. Models are full framework citizens with all of those.
 2. **Fields reference value objects via `type`, not `codecId`.** `"type": "Address"` means "this field holds an Address value object." `codecId` is for scalar types with a codec. The two are mutually exclusive.
-3. **`many: { elementNullable: false }` expresses a list of non-null value objects.** `nullable` controls whether the whole list can be null; `many.elementNullable` controls whether its elements can be null. Relations use `cardinality` instead, such as `1:N` and `N:1`; `1:N` promises a list and nothing about the other side ([ADR 354](ADR%20354%20-%20A%20one-to-many%20relation%20promises%20a%20list%2C%20not%20a%20single%20parent.md)).
+3. **`many: { elementNullable: false }` expresses a list of non-null value objects.** `nullable` controls whether the whole list can be null; `many.elementNullable` controls whether its elements can be null. Relations use `cardinality` instead, such as `1:N` and `N:1`; see [Cardinality](#cardinality-many-on-value-objects-cardinality-on-relations).
 
 The resulting TypeScript row type:
 
@@ -153,7 +162,26 @@ Value object references describe cardinality with `many`: omission or `false` me
 
 A nullable list permits the whole value to be null, which is distinct from an empty list. Nullable elements permit null entries inside a present list without making the container nullable. The four list shapes correspond to `Address[]`, `(Address | null)[]`, `Address[] | null`, and `(Address | null)[] | null`. [ADR 258](ADR%20258%20-%20List%20cardinality%20has%20independent%20container%20and%20element%20nullability.md) describes the shared representation and family-specific enforcement.
 
-Relations keep `cardinality: "1:N" | "N:1" | "1:1"` because one relation can differ from another even when both load one document: "I have one manager" (`N:1`, my key) is different from "I have one passport" (`1:1`). `1:N` says that this side loads a list, not that each related document has one parent ([ADR 354](ADR%20354%20-%20A%20one-to-many%20relation%20promises%20a%20list%2C%20not%20a%20single%20parent.md)). Value object references have no inverse relation; their `many` descriptor records list cardinality and element nullability without relation cardinality.
+Relations keep `cardinality: "1:N" | "N:1" | "1:1"`, because it can say something about the other side: "I have one manager" (`N:1`, several people can have the same one) is different from "I have one passport" (`1:1`, nobody else has it) even though both load one record. Value object references have no inverse relation; their `many` descriptor records list cardinality and element nullability without relation cardinality.
+
+**`1:N` promises only that the model with the relation loads a list.** It does not promise that each related record has one parent. In MongoDB, a post often keeps the ids of its tags in a list:
+
+```prisma
+model Post {
+  id     ObjectId   @id @map("_id")
+  tagIDs ObjectId[]
+  tags   Tag[]      @relation(fields: [tagIDs], references: [id])
+}
+
+model Tag {
+  id    ObjectId @id @map("_id")
+  posts Post[]
+}
+```
+
+Both relations are `1:N`, although a tag can be on many posts. `Post.tags` joins `tagIDs` to `id`, and `Tag.posts` the same two fields the other way round. Nothing marks such a relation but the `many` on the joined field, which says which model holds the ids. So a tool must not conclude from `1:N` that it may move or delete a related record together with its parent. A related record has one parent only if it holds the key itself, in a field without `many`, and the field that the key refers to is unique.
+
+When both models keep a list, each list is a relation of its own. Nothing in the database keeps the two equal, and the contract doesn't claim it.
 
 ### Fixed-length lists don't need contract representation
 
@@ -232,6 +260,12 @@ Value objects can be polymorphic using the same `discriminator`/`variants`/`base
 ### Open questions
 
 - **Contract key naming.** `valueObjects` is the working name. The exact key (`valueObjects`, `types`, `composites`) is cosmetic and should be decided before the contract shape stabilizes.
+
+## Alternatives considered
+
+- **`1:N` as a promise about both sides,** so that each related record has one parent. A relation over a list of ids would then need another cardinality. But nothing backs the promise: `1:1` takes a unique index to be true, and `1:N` asks for none.
+- **`N:M` for a relation over a list of ids.** `N:M` means that two models are linked through the rows of a third, which the relation names in `through`. A list of ids has no third model.
+- **A marker on the relation,** such as `"keys": "list"`. It would repeat the `many` of the joined field, and could disagree with it.
 
 ## Related
 

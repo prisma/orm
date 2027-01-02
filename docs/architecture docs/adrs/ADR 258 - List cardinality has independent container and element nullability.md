@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "List cardinality has independent container and element nullability"
+description: "Whether a list can be `null` and whether its elements can be are separate: `Foo?[]` allows `null` elements, `Foo[]?` a `null` list. The contract stores this as `many: { elementNullable }`, and refuses the old `many: true`. If elements can't be `null`, PostgreSQL always gets a check, which nobody can waive. A list without this check, or from a Prisma 7 schema, is read as having nullable elements."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/types-and-values.md"
+---
+
 # ADR 258 — List cardinality has independent container and element nullability
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 Status: **Accepted**
 

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Dual authoring conflict resolution"
+description: "If a project has its contract both in the Prisma schema language and in TypeScript, the config says which one counts, and nothing reconciles them silently. This holds because the config names one source (ADR 006). The rest of the record no longer holds."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 035 — Dual authoring conflict resolution
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## Context
 

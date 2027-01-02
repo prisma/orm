@@ -48,6 +48,7 @@ import {
   checkDatabasePolicies,
   MongoMigrationRunner,
   type MongoMigrationRunnerExecuteOptions,
+  readPlanOperations,
 } from './mongo-runner';
 import { MongoTargetSchemaVerifier } from './mongo-target-schema-verifier';
 import {
@@ -239,6 +240,8 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
           leftoverSignatures,
         }): Promise<MigrationRunnerResult> {
           ensureNoSpaceDeclaresReservedCollection(perSpaceOptions);
+          // A refused operation stops the run before any space changes the database.
+          for (const spaceOptions of perSpaceOptions) readPlanOperations(spaceOptions);
           const writesPolicies = perSpaceOptions.some(
             ({ databasePolicies }) => databasePolicies !== undefined,
           );

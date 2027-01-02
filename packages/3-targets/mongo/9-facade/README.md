@@ -79,7 +79,7 @@ export default definePrismaConfig({
 What the project needs around that file:
 
 - `db.connection` is the database URL Prisma 6 reads from its `datasource` block, usually the same `DATABASE_URL` variable. The schema keeps `url` in the `datasource` block as Prisma 6 wants it; this source reads only `provider`, which must be `"mongodb"`.
-- The schema uses only what Prisma 8 supports on MongoDB. A construct it does not support (a `@default` other than `now()` on a `DateTime`, a `view`, and so on) fails `contract emit` with one `PSL.PRISMA6_MONGO_*` diagnostic per construct and writes nothing. Nearly every one gives the edit, and says what the edit does to the running Prisma 6 app or that Prisma 6 refuses the construct too. The codes are listed in the [error reference](../../../../docs/reference/error-reference.md).
+- The schema uses only what Prisma 8 supports on MongoDB. A construct it does not support (a `@default` other than `now()` on a `DateTime`, a `view`, and so on) fails `contract emit` with one `PSL.PRISMA6_MONGO_*` diagnostic per construct and writes nothing. A `PSL.PRISMA6_MONGO_*` message names the edit, and what it does to the app that still runs Prisma 6, or that Prisma 6 refuses the construct too. The codes are listed in the [error reference](../../../../docs/reference/error-reference.md).
 - Prisma 8 does not perform `onDelete` and `onUpdate`; the Prisma 6 client does that itself. `contract emit` accepts them and gives one warning, `PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED`, that lists the relations concerned, those with only a Prisma 6 default included. Before you move a delete to Prisma 8, [do its action in your code](../../../../docs/reference/error-reference.md#pslprisma6_mongo_referential_actions_not_applied).
 - A many-to-many relation is read from the list of ids on each side. Prisma 6 updates both lists on `connect`, and Prisma 8 only the one you write, so `contract emit` lists these relations in the warning `PSL.PRISMA6_MONGO_ID_LISTS_NOT_SYNCED`. Before you move such a write to Prisma 8, [write both lists](../../../../docs/reference/error-reference.md#pslprisma6_mongo_id_lists_not_synced).
 - A relation between a text key and an ObjectId id works in Prisma 6 and can never match in MongoDB. The contract leaves it out, and the warning `PSL.PRISMA6_MONGO_RELATIONS_LEFT_OUT` gives the queries to use instead.
@@ -136,9 +136,12 @@ During the transition Prisma 6 keeps owning the database: Prisma 6's `db push` c
 
 Code that moves from the Prisma 6 client to the Prisma 8 client reads the same documents with these differences:
 
-- **The id keeps its name and its type.** `id String @id @default(auto()) @map("_id") @db.ObjectId` is `id` in Prisma 8 too, a hex string. An id of another type, such as `id Int @id @map("_id")`, is read and written as that type, and must be passed to `create`, as in Prisma 6. An id with `@default(now())` can be left out of a `create` of one document; `now()` gives all documents of one operation the same value, so a `createAll` or `createAndCount` of several must pass the ids. If another program stored UUIDs in a `Bytes` id, reading one fails with `RUNTIME.DECODE_FAILED`, also through an `include`. A filter by such an id gives no error and finds nothing, so an `upsert` inserts a second document. Keep that model on Prisma 6, or use `db.raw`, until the project moves to a Prisma 8 schema, where the id can be a `Uuid`.
+- **The id keeps its name and, but for `Bytes @db.ObjectId`, its type.** `id String @id @default(auto()) @map("_id") @db.ObjectId` is `id` in Prisma 8 too, a hex string. What to know:
+  - An id of another type, such as `id Int @id @map("_id")`, is read and written as that type, and must be passed to `create`, as in Prisma 6. A `Bytes @db.ObjectId` id is a hex string in Prisma 8, as described below.
+  - An id with `@default(now())` can be left out of a `create` of one document; `now()` gives all documents of one operation the same value, so a `createAll` or `createAndCount` of several must pass the ids.
+  - If another program stored UUIDs in a `Bytes` id, reading one fails with `RUNTIME.DECODE_FAILED`, also through an `include`. A filter for an equal id gives no error and finds nothing, so an `upsert` inserts a second document. Keep that model on Prisma 6, or use `db.raw`, until the project moves to a Prisma 8 schema, where the id can be a `Uuid`.
 - **`Unsupported("...")` fields are visible.** The Prisma 6 client hides such a field; the Prisma 8 client types it as `BsonValue`, any BSON value. A `create` must pass a required one. What to know:
-  - A row read without `select` now holds the value, so use `select` where a row leaves the application, such as in an API response, and don't pass a request body straight to `create`.
+  - A row read without `select` now holds the value, so use `select` where a row leaves the application, such as in an API response (it takes whole top-level fields, so remove a field inside an embedded document from the object yourself), and don't pass a request body straight to `create`.
   - A stored 64-bit integer in the safe-integer range, or a whole double, reads as a plain number. Writing that number back stores a 32-bit integer when it fits in one, and a double otherwise, so the stored type can change. So leave the field out of updates.
   - If you have to write the value itself, wrap the number in `Long` from `@prisma/orm-mongo/bson` or in `Double` from the `mongodb` driver.
   - A composite value is written as a whole, with every key, and one written without the field deletes the stored value.
@@ -203,7 +206,7 @@ import { ObjectId } from '@internal/mongo/bson';
 const id = new ObjectId();
 ```
 
-Exports: `BigNumber`, `Binary`, `Decimal128`, `Long`, `MongoClient`, `ObjectId`, `Timestamp`, `UUID`.
+Exports: `BigNumber`, `Binary`, `BSONRegExp`, `BSONSymbol`, `Code`, `Decimal128`, `Double`, `Int32`, `Long`, `MaxKey`, `MinKey`, `MongoClient`, `ObjectId`, `Timestamp`, `UUID`.
 
 The query builder (`db.query`) and `db.raw` send values as given, so compare a `Uuid` field there with `new UUID(text)`, as an `ObjectId` field with `new ObjectId(hex)`. Text matches nothing, without an error. The ORM takes the text.
 

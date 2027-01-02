@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "One Query → One Statement"
+description: "Every plan that a query lane builds becomes exactly one database statement, with no hidden reads or writes after it. Work that needs several statements is written as several plans, for example in a transaction. The ORM client is excepted: one of its calls may run several plans, each of them one statement (ADR 164). What it says of a pipeline API no longer holds."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 003 — One Query → One Statement
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## Context
 

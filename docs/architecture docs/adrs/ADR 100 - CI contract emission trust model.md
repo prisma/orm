@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "CI contract emission trust model"
+description: "When CI emits a contract written in TypeScript, it treats the source as untrusted input. The record describes means for this: a sandbox without network or file access, a list of allowed imports, a file on how the contract was emitted, and signatures. That CI compares the emitted files with the committed ones stands in ADR 008."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 100 — CI contract emission trust model
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 
 ## Context

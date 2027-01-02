@@ -63,17 +63,6 @@ function hasExecutionDefaults(field: FieldNode): boolean {
   );
 }
 
-function generatesField(
-  models: readonly ModelNode[],
-  modelName: string,
-  fieldName: string,
-): boolean {
-  const field = models
-    .find((model) => model.modelName === modelName)
-    ?.fields.find((candidate) => candidate.fieldName === fieldName);
-  return field !== undefined && hasExecutionDefaults(field);
-}
-
 /**
  * The phases a field generates: its resolved execution defaults, with the generators its calls resolve to for its codec. Undefined when a call is refused.
  */
@@ -173,7 +162,6 @@ export function buildExecutionDefaults(input: {
           key,
           baseModel: model.base.model,
           collection: model.collection ?? collectionByModelName.get(model.base.model),
-          generatedOnBase: generatesField(models, model.base.model, fieldName),
         });
         continue;
       }

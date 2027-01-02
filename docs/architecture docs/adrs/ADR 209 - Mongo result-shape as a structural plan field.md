@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Mongo result-shape as a structural plan field"
+description: "A MongoDB plan carries a nested `resultShape`, built from the contract by the ORM or query builder, that tells the runtime which codec decodes each field of a row. The runtime never reads the contract for this. Without a `resultShape`, as for raw commands, rows are returned as the driver gives them; a position marked `unknown` passes through. Users never build a codec registry themselves."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 209 — Mongo result-shape as a structural plan field
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 > **Decision (in one sentence):** Mongo plans carry a recursive structural `resultShape` field that tells the runtime how to decode each row; if no `resultShape` is attached, the runtime yields the row from the driver verbatim.
 

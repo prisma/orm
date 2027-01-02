@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "ContractView is a typed, by-name accessor over a contract"
+description: "`ContractView` lets code read a contract by name, such as `view.collection.carts`, in place of the full path in the file. It is a separate object for each target that also contains the whole contract. The contract itself gets no methods, and nothing is added to `contract.json`. On PostgreSQL, schemas stand under `view.namespace`, so that their names can't hide a field of the contract."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 233 — ContractView is a typed, by-name accessor over a contract
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 

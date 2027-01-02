@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Repository Layer"
+description: "One call of the ORM client may run several statements, although each plan is still one. The contract's required capabilities choose the strategy, for example one query per include where the one-query include can't run. Writes with several statements run in a transaction, reads don't."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 164 — Repository Layer
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## Context
 

@@ -9,7 +9,7 @@ changes:
         - '\b(?:Bytes|Binary)\b'
   - id: mongo-raw-results-hold-binary
     summary: |
-      On MongoDB, Prisma's own commands ignore the driver option `promoteBuffers: true`, set on a `MongoClient` you pass in or in the connection URL. Rows of `db.raw`, and of `db.query` after a stage such as `group` or `lookup`, hold the driver's `Binary` where they held a `Buffer`.
+      On MongoDB, Prisma's own commands ignore the driver option `promoteBuffers: true`, set on a `MongoClient` you pass in or in the connection URL. Rows of `db.raw`, and of `db.query` after a stage such as `group` or `lookup`, hold the driver's `Binary` where they held a `Buffer`, and so do `Bson` fields.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,env,env.*}"
       matches:
@@ -42,7 +42,7 @@ Subtype 0 read in the usual byte order: 35 of 35 have a valid UUID version and v
 
 Run it for every `Bytes` field, and for every field related to it, on both sides. An `include` finds nothing when one side holds plain bytes and the other UUIDs, so related fields change together, or not at all.
 
-A filter gives no error either: a `Bytes` field doesn't find a stored UUID, and a `Uuid` field doesn't find plain bytes, so an `upsert` inserts a second document.
+A filter for an equal value gives no error either: a `Bytes` field doesn't find a stored UUID, and a `Uuid` field doesn't find plain bytes, so an `upsert` inserts a second document. A filter such as `$ne` can match them, and then reading the document fails.
 
 If the contract comes from `prisma6Schema(...)`, go to "The contract comes from a Prisma 6 schema". Otherwise, what the field and all its related fields hold decides:
 
@@ -53,9 +53,9 @@ If the contract comes from `prisma6Schema(...)`, go to "The contract comes from 
 
 ### Only UUIDs of subtype 4
 
-Declare the fields `Uuid` (`type.Uuid()` in TypeScript) in the same change as the upgrade, and emit the contract. A field of a model needs no migration. For a field inside an embedded document, plan and apply one; it has no operations.
+Declare the fields `Uuid` (`type.Uuid()` in TypeScript) in the same change as the upgrade, and emit the contract. A field of a model needs no migration. For a field of a composite type (`valueObject` in TypeScript), plan and apply one; it has no operations.
 
-`migration plan` doesn't notice that stored values may not fit. For a field inside an embedded document it prints `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, but what that says about the validator doesn't hold here: to the validator, both types are binary data. So go by `count`, for every one of these fields and against each database. If it shows plain bytes, follow "Rewrite the stored values" before the application reads them. A document that still holds plain bytes makes the read fail with `RUNTIME.DECODE_FAILED`.
+For a field of a model, `migration plan` doesn't notice the change. The part of the contract that describes the database records only the field's BSON type, and both types are binary data. For a field of a composite type (`valueObject` in TypeScript) it prints the warning `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, but it doesn't check the stored values. The validator can't tell them apart either. So go by `count`, for every one of these fields and against each database. If it shows plain bytes, follow "Rewrite the stored values" before the application reads them. A document that still holds plain bytes makes the read fail with `RUNTIME.DECODE_FAILED`.
 
 If your application writes one of these fields, its old version writes plain bytes. Stop it before you deploy the new one, and run `count` once more in between.
 
@@ -100,7 +100,7 @@ It exits with 1 and says why. Values that are no UUID, such as other text, stay 
 
 ### Leave the field as it is
 
-This is for values that are no UUIDs, for programs that can't be stopped, and for a byte order that nobody knows. Declare the field `Bson`, emit and migrate. It reads every subtype as the driver's `Binary`, and writes it back unchanged. Code that used the `Uint8Array` now calls `.value()` on it.
+This is for values that are no UUIDs, for programs that can't be stopped, and for a byte order that nobody knows. Declare the field `Bson`, emit and migrate. It reads binary data of every subtype as the driver's `Binary`, and writes it back unchanged. Code that used the `Uint8Array` now calls `.value()` on it. Text stays a string.
 
 Deploy a version whose filters ask for every form that `count` shows. It still writes plain bytes, because an old version that is still running finds nothing else:
 
@@ -121,10 +121,12 @@ That is for the usual byte order. What an older driver wrote, and copies of it, 
 ```ts
 const bytes = Buffer.from(uuid.buffer); // a copy, in the order of C#
 for (const [start, end] of [[0, 4], [4, 6], [6, 8]]) bytes.subarray(start, end).reverse();
-const forms = [new Binary(bytes, 3), bytes];
+const forms = [uuid, new Binary(bytes, 3), bytes]; // subtypes 4 and 3, and plain bytes
 ```
 
 For Java, reverse `[0, 8]` and `[8, 16]`. Without knowing the order, you can't look up a document by the text of its UUID, only by bytes read from a stored value.
+
+If `count` shows text, add it to `forms` in each spelling that the field holds: `uuid.toString()` finds only lower-case text with hyphens.
 
 - **If another program looks for UUIDs,** it doesn't find the documents with plain bytes. Once no old version runs, write the form that it looks for: `uuid`, or `new Binary(bytes, 3)` if it uses the order of an older driver. Before that, make sure that `forms` in your own filters has that form, too.
 - **A unique index** takes each form for a value of its own. Look for every form that `count` shows, and the one you write, before you insert.
@@ -157,10 +159,10 @@ const write = db.raw.collection('User').updateOne({ name: 'Ada' }, { $set: { dev
 await runtime.execute(write.build());
 ```
 
-A model whose `Bytes` `@id` holds UUIDs can't be used through the ORM: a read refuses the id, also in an `include`, and a filter by it finds nothing, so an `upsert` inserts a second document. Keep that model on Prisma 6 until the move, or use `db.raw`.
+A model whose `Bytes` `@id` holds UUIDs can't be used through the ORM: a read refuses the id, also in an `include`, and a filter for an equal id finds nothing, so an `upsert` inserts a second document. Keep that model on Prisma 6 until the move, or use `db.raw`.
 
 When the project moves to a Prisma 8 schema, follow the steps above from `count` on.
 
 ## `mongo-raw-results-hold-binary`
 
-This applies only when `promoteBuffers: true` is set on the `MongoClient` passed to `mongo({ mongoClient })`, or in the connection URL. In rows of `db.raw`, and of `db.query` after a stage such as `group` or `lookup`, binary data is now the driver's `Binary`: its bytes are `value.value()`, its subtype `value.sub_type`. Other results, and the application's own use of the client, are unchanged.
+This applies only when `promoteBuffers: true` is set on the `MongoClient` passed to `mongo({ mongoClient })`, or in the connection URL. In rows of `db.raw`, in rows of `db.query` after a stage such as `group` or `lookup`, and in a `Bson` field, binary data is now the driver's `Binary`: its bytes are `value.value()`, its subtype `value.sub_type`. A `Bytes` field is still a `Uint8Array`, and the application's own use of the client is unchanged.

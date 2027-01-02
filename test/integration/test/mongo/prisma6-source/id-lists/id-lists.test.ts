@@ -8,7 +8,7 @@ import { type MongoPortContext, withMongoPort } from '../../../_harness/mongo';
 import type { Contract } from './_fixture/generated/contract';
 import contractJson from './_fixture/generated/contract.json' with { type: 'json' };
 
-/** The documents the Prisma 6.19.3 client stored, by `id-lists` and `key-type-actions` in `projects/mongo-prisma6-reader/prisma6-probe`. */
+/** The documents the Prisma 6.19.3 client stored. `id-lists` holds the run for the lists, in `projects/mongo-prisma6-reader/prisma6-probe`. */
 const documents: Record<string, BSON.Document[]> = BSON.EJSON.parse(
   readFileSync(join(__dirname, '_fixture/documents.json'), 'utf-8'),
   { relaxed: false },

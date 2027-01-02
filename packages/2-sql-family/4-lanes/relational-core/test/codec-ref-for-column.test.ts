@@ -6,6 +6,7 @@ import {
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
+import { frozenCodecRef } from '../src/ast/codec-types';
 import { codecRefForStorageColumn } from '../src/codec-ref-for-column';
 
 const DATA_TYPE_OF_CODEC: Readonly<Record<string, string>> = {
@@ -168,6 +169,43 @@ describe('codecRefForStorageColumn', () => {
       codecId: 'pg/numeric@1',
       typeParams: { precision: 19 },
       many: true,
+    });
+  });
+});
+
+describe('the codec reference of a column', () => {
+  const storageOf = (table: StorageTable) =>
+    new SqlStorage({
+      storageHash: STORAGE_HASH,
+      namespaces: {
+        public: createTestSqlNamespace({ id: 'public', entries: { table: { users: table } } }),
+      },
+    });
+
+  it('is one frozen object for every query, and a tree keeps it as it is', () => {
+    const storage = storageOf(enumTable());
+    const ref = codecRefForStorageColumn(storage, 'public', 'users', 'status');
+
+    expect(ref).toEqual({ codecId: 'pg/enum@1', typeParams: { typeName: 'aal_level' } });
+    expect([Object.isFrozen(ref), Object.isFrozen(ref?.typeParams)]).toEqual([true, true]);
+    expect(codecRefForStorageColumn(storage, 'public', 'users', 'status')).toBe(ref);
+    expect(ref && frozenCodecRef(ref)).toBe(ref);
+  });
+
+  it('is read again from a column that can change', () => {
+    const column = { codecId: 'pg/int4@1', dataType: 'pg/int4', nullable: false };
+    const table = { ...enumTable(), columns: { status: column } } as unknown as StorageTable;
+    const storage = {
+      namespaces: { public: { id: 'public', entries: { table: { users: table } } } },
+    } as unknown as SqlStorage;
+    expect(codecRefForStorageColumn(storage, 'public', 'users', 'status')).toEqual({
+      codecId: 'pg/int4@1',
+    });
+
+    column.codecId = 'pg/text@1';
+
+    expect(codecRefForStorageColumn(storage, 'public', 'users', 'status')).toEqual({
+      codecId: 'pg/text@1',
     });
   });
 });

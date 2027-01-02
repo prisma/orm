@@ -303,8 +303,6 @@ export type BuildRefusal = NonExhaustive<
       readonly key: FieldKey;
       readonly baseModel: string;
       readonly collection: string | undefined;
-      /** Whether the base's own field already generates a value. */
-      readonly generatedOnBase: boolean;
     }
   | { readonly kind: 'generatedWithoutCollection'; readonly key: FieldKey }
   /** A field stored as `_id` that generates a value on update. */

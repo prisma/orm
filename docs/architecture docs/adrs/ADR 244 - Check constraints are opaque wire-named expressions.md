@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Check constraints are opaque wire-named expressions"
+description: "The contract holds a check constraint as SQL text that Prisma never parses. Its name ends in a hash of the text, and two checks are the same if their names are. A check adopted under its existing name is compared by its text. Enums and lists get checks on PostgreSQL, only in tables that Prisma manages, and no column can opt out. A check edited in the database under the same name goes unnoticed."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 244 — Check constraints are opaque wire-named expressions
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 Status: **Accepted**
 

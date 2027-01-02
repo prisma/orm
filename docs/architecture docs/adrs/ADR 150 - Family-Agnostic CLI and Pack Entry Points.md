@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Family‑Agnostic CLI and Pack Entry Points"
+description: "An application names its family, target, adapter and extensions only in `prisma.config.ts`. No flag adds them, and nothing is discovered. The command line imports no code for a family, and calls what the config supplies. Each package has separate entry points: `/control` for tools and `/runtime` for execution. The helper functions that the record names may be out of date."
+x-belongs-to: "/design/subjects/databases.md"
+x-concerns:
+  - "/design/subjects/command-line.md"
+---
+
 # ADR 150 — Family‑Agnostic CLI and Pack Entry Points
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Databases](../../design/subjects/databases.md). <!-- recall -->
 
 ## Status
 Accepted

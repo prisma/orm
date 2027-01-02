@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Control policy: a framework-locked vocabulary with family-owned dispatch"
+description: "Each stored object in a contract has a control policy, which says whether Prisma may change it and how strictly it is checked: `managed` (the default), `tolerated`, `external` or `observed`. It comes from the object, or else from the contract's default. Only the framework adds values. Under the default `external`, no object can be managed. Columns and namespaces have no policy of their own."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 224 — Control policy: a framework-locked vocabulary with family-owned dispatch
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-06-04

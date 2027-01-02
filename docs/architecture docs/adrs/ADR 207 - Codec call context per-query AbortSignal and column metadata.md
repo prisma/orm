@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Codec call context: per-query `AbortSignal` and column metadata"
+description: "Each call of a codec for a query gets a context with the caller's `AbortSignal`. In SQL, it also names the column when a value is read, but not when one is written. If the signal aborts, the query fails promptly with `RUNTIME.ABORTED`. A codec that calls a service passes the signal on, and nothing stops one that doesn't. The statement in the database isn't cancelled."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 207 — Codec call context: per-query `AbortSignal` and column metadata
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 > **Update — `targetTypes` is removed** by [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md): a codec names the data type it represents, and the data type declares how the database names the type. Where this ADR names `targetTypes`, it describes the codec shape of its time.
 

@@ -10,13 +10,9 @@ To run it, start a one-member replica set in a container and run `go.sh` in a No
 
 `ignored-relation-side/` holds relations with `@ignore` on one side only, one-to-many and one-to-one: the client has none of them on either side.
 
-`optional-relations/` holds an optional relation over a required key and the two edits our message offers: the client refuses to delete the owner (P2014) until the key is optional, and an include fails over a missing owner once the relation is required.
+`optional-relations/` holds an optional relation over a required key and the two edits our message offers: the client refuses to delete the owner (P2014) until the key is optional, and an include fails over a missing owner once the relation is required. In a one-to-one relation the optional key is unique, so the delete of a second owner fails.
 
 `id-lists/` holds the evidence for relations over a list of ids, run the same way: which forms `prisma validate` accepts, the documents the client stores, a mapped list, an ignored side, and a single relation field over a list. The integration test in `test/integration/test/mongo/prisma6-source/id-lists` uses its documents.
-
-`key-type-actions/` holds what the client does when a document is deleted that others refer to with a text key, whether a `Bytes` key works, and the repair of a mapped id list in two passes. Run it the same way.
-
-`key-directions/` holds an ObjectId key to a text and to a `Bytes` id, a relation whose other side is `@ignore`, a key that is not the text of an ObjectId among others, and a mapped id list whose other side is `@ignore`.
 
 `nested-indexes/` pushes one schema for each form of an index on a field inside a composite type, and on the id, and prints the indexes MongoDB then has.
 
@@ -39,5 +35,7 @@ To run it, start a one-member replica set in a container and run `go.sh` in a No
 The types of the ids, counted by `count-id-types.py` in the same folder. It prints `180 schemas, 684 ids: {'String @db.ObjectId': 587, 'String': 97}`, so none of the ids is `Bytes`.
 
 A relation between a text key and an ObjectId id, counted by `count-key-types.py`: 11 schemas (6%), 22 relations of 436. In 5 of them it is the `userId` of an `Account` or `Session` model, copied from a sign-in library.
+
+What the reader does with them, counted on 2026-12-29 by loading each file of that folder with `prisma6Contract` and the MongoDB binding: 55 of the 180 give a contract, and 125 are refused. No schema gets `PSL.PRISMA6_MONGO_CONTRACT_INVALID`. In the first count, 128 were refused, and the translations in the spec left 116.
 
 Refused today: 128. Refused with the translations in the spec: 116. If literal defaults were read too: 69.

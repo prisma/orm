@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Storage Hash vs Profile Hash (formerly “core hash”)"
+description: "A contract has two separate hashes, and the database's contract signature stores both. The storage hash covers what is stored and decides whether a migration applies. The profile hash covers only the capabilities that the contract requires. At run time, a difference in either one only leads to a warning, while `prisma db verify` fails."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 004 — Storage Hash vs Profile Hash (formerly “core hash”)
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## Context
 

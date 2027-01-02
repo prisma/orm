@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Public npm surface: single `@prisma` scope with consolidated publish packages"
+description: "All published packages are `@prisma/orm-*`: facades, extensions, library integrations, and the platform packages they are built on. All others are private. Each module is published from one package, and others re-export it, never bundle a copy. Application code imports from the facade and extensions, with two exceptions in the config. No package of this repository publishes a command: the `prisma` command runs ours."
+x-belongs-to: "/design/subjects/packages-and-layering.md"
+---
+
 # ADR 242 — Public npm surface: single `@prisma` scope with consolidated publish packages
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Packages and layering](../../design/subjects/packages-and-layering.md). <!-- recall -->
 
 > **Partially superseded by [ADR 324](ADR%20324%20-%20Generated%20files%20import%20from%20the%20module%20the%20facade%20names.md) (2026-11).** The emitter no longer picks an import root by reading the application's manifest, and a decomposed install is no longer read from it. The config names the modules generated files import from, and the facade puts them there; "Who each package is for" now says so. The sentence under "Decomposing a facade" that "the emitter reads that from the manifest" describes the earlier mechanism. The rule that generated code imports only from packages the application depends on directly stands.
 

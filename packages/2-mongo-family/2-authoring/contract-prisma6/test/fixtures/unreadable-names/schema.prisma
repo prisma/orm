@@ -1,0 +1,41 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model unbound {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  notes mixin[]
+}
+
+model mixin {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId String  @db.ObjectId
+  owner   unbound @relation(fields: [ownerId], references: [id])
+  NaN     String
+  size    Infinity @default(Infinity)
+  shape   Shape
+
+  // a comment may say NaN
+  @@index([NaN])
+  @@index([shape.1v])
+  @@index(
+    [
+      ownerId,
+      NaN,
+    ]
+  )
+}
+
+enum	Infinity {
+  Infinity @map("inf")
+  Small
+}
+
+type Shape {
+  1v   String  @default("x")
+  2nd  String  @map("second")
+  3rd  String  @map(name: "_third")
+  4th  String  // was @map("fourth")
+  NaN  Int?
+}

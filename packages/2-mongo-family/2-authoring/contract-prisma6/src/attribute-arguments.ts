@@ -1,6 +1,6 @@
 import type { ResolvedAttribute } from '@internal/psl-parser';
-import { IdentifierAst, StringLiteralExprAst } from '@internal/psl-parser/syntax';
-import { listElements } from './indexes';
+import { StringLiteralExprAst } from '@internal/psl-parser/syntax';
+import { fieldNameOf, listElements } from './indexes';
 
 export function stringArgument(attribute: ResolvedAttribute): string | undefined {
   const argument =
@@ -19,7 +19,7 @@ export function identifierList(
   if (expression === undefined) return undefined;
   const names: string[] = [];
   for (const element of listElements(expression)) {
-    const name = IdentifierAst.cast(element.syntax)?.name();
+    const name = fieldNameOf(element);
     if (name === undefined) return undefined;
     names.push(name);
   }

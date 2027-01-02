@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Execution Mode Selection & Streaming Semantics"
+description: "The runtime would estimate the size of a result with EXPLAIN or a first batch, and then choose between reading all rows and streaming them. By ADR 124, the options of the driver decide whether rows stream, and never the runtime."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 125 — Execution Mode Selection & Streaming Semantics
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 > **Update — the hooks are replaced.** The middleware hooks this ADR describes do not exist. [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) replaced them with lifecycle events and interceptors on a tree of activities.
 

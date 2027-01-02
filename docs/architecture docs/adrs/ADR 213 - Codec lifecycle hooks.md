@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Codec lifecycle hooks"
+description: "A codec can add its own operations to a migration when a column that uses it is added, dropped or altered, with the hook `onFieldEvent`. The hook runs only while planning, can't read the database, and adds operations to the application's migration only, after those that change the structure. PostgreSQL and SQLite call it."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/types-and-values.md"
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 213 — Codec lifecycle hooks
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Status
 

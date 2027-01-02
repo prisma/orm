@@ -4,20 +4,25 @@ Welcome. This is a contract‑first, agent‑friendly data layer.
 
 ## Start Here
 
-- [Docs Index](docs/README.md) — How the docs are organized and what to read next
+- [Documents](docs/README.md) — Decisions and guides, by subject
 - [Architecture Overview](docs/Architecture%20Overview.md) — High-level design principles
 - [Testing Guide](docs/Testing%20Guide.md) — Philosophy, patterns, and commands
 - [Rules Index](.agents/rules/README.md) — All agent rules organized by topic
-- [ADRs](docs/architecture%20docs/adrs/) — Architecture Decision Records
+- Onboarding: [Getting Started](docs/onboarding/Getting-Started.md), [Repo Map & Layering](docs/onboarding/Repo-Map-and-Layering.md), [Conventions](docs/onboarding/Conventions.md), [Testing](docs/onboarding/Testing.md), [Common Tasks Playbook](docs/onboarding/Common-Tasks-Playbook.md), [Cursor Cloud Agents](docs/onboarding/Cursor-Cloud-Agents.md)
 
-### Modular Onboarding
+## The design of Prisma ORM
 
-- [Getting Started](docs/onboarding/Getting-Started.md) — Build, test, and run demo
-- [Repo Map & Layering](docs/onboarding/Repo-Map-and-Layering.md) — Package organization and import rules
-- [Conventions](docs/onboarding/Conventions.md) — TypeScript, tooling, and code style
-- [Testing](docs/onboarding/Testing.md) — Test commands, patterns, and organization
-- [Common Tasks Playbook](docs/onboarding/Common-Tasks-Playbook.md) — Add operation, split monolith, fix import
-- [Cursor Cloud Agents](docs/onboarding/Cursor-Cloud-Agents.md) — Setup, secrets, lockfile discipline, snapshot management
+**Before you design, build, review or debug something, read the page of its [subject](docs/README.md#contents).** Its principles also decide what no rule mentions. **Then search for decisions:**
+
+1. `recall search 'transaction'`, then in other words: it finds only what you type. Each line is a decision, an *Entry*, and its cases. Read them all: one for "every database" also applies to MongoDB.
+2. If the first line says `not in the model:`, also read the pages named last that concern your task.
+3. If nothing applies, decide from the principles, and say so.
+
+**If your task conflicts with a decision, stop and tell your user.** To review a pull request, search on `main`.
+
+If `recall` is missing: `uv tool install prisma-recall==0.10.0`. If that fails, search `docs/` as text, and say so.
+
+**Before you change a page in `docs/` or record a decision,** read [how to do it](docs/onboarding/Knowledge-Base.md). A new binding page, such as an ADR, needs an Entry for each decision.
 
 ## Project Overview
 
@@ -35,7 +40,7 @@ The repo keeps a single canonical home for each kind of agent surface, with pres
 - **Skills — canonical home:** `skills-contrib/<skill-name>/SKILL.md`. These are the tracked, deliverable source-of-truth files.
 - **Skills — presentation symlinks:** `.claude/skills/<skill-name>` and `.agents/skills/<skill-name>` are symlink directories pointing into `skills-contrib/`. They exist so the various agent harnesses (Cursor, Claude Code, …) can find the skills at the paths they expect. Both symlink trees are gitignored.
 - **Skills — wired post-install:** the symlink trees (and any tooling-specific copies) are materialized by the `prepare` script in [`package.json`](./package.json), which runs `skills add ./skills-contrib --skill '*' --agent universal claude-code -y`. After `pnpm install`, `.claude/skills/` and `.agents/skills/` are populated. If you add a new skill under `skills-contrib/`, re-run `pnpm install` (or just the prepare hook) to wire it into the tooling locations. `pnpm lint:skills` validates skill frontmatter in CI.
-- **Drive upstream in ignite:** `drive-*` skills and the [Drive process](https://github.com/prisma/ignite/blob/main/docs/engineering/drive-process.md) live in prisma/ignite (`skills/.pilot/`); install with `npx skills add prisma/ignite/skills/.pilot --skill '*'`. This repo keeps only `drive/` project-context overlays.
+- **Drive upstream in ignite:** `drive-*` skills and the [Drive process](https://github.com/prisma/ignite/blob/main/docs/engineering/drive-process.md) live in prisma/ignite (`skills/.pilot/`); install with `npx skills add prisma/ignite/skills/.pilot --skill '*'`. This repo keeps only `drive/` project-context overlays; reviewers read `drive/code/README.md`, `drive/calibration/`.
 - **Rules — canonical home:** `.agents/rules/<rule-name>.mdc` — the only tracked copy (rule files must end in `.mdc`). The `.cursor/rules/` and `.claude/rules/` trees are gitignored presentation mirrors containing only relative symlinks back into `.agents/rules/`.
 - **Rules — wired post-install:** like skills, the symlink trees are materialized by `prepare` (which runs `node scripts/sync-agent-rules.mjs` after `skills add`). After `pnpm install` the trees are regenerated. A rule added only to `.cursor/rules` is gitignored and silently lost, so **always add it under `.agents/rules/`** and run `pnpm rules:sync`. `pnpm lint:rules:symlinks` enforces tree/canonical consistency in CI.
 - **Practical implication for editors and sub-agents:** when amending or authoring a skill or rule, **edit at the canonical path** (`skills-contrib/` for skills, `.agents/rules/` for rules) — not at the symlinked path. `git status` reports the canonical path, so edit there.
@@ -112,19 +117,12 @@ See `architecture.config.json` for the complete mapping and `pnpm lint:deps` to 
 
 ## Frequent Tasks
 
-- Day-to-day playbook (add SQL operation, split monolith, fix import violation, etc.): [Common Tasks Playbook](docs/onboarding/Common-Tasks-Playbook.md)
 - Shape and deliver a project (spec → plan → implement): run `drive-start-workflow`; methodology in [prisma/ignite](https://github.com/prisma/ignite/blob/main/docs/engineering/drive-process.md); project artifacts live under `projects/` (see [`projects/README.md`](projects/README.md))
 - Cut the next npm minor release: `.agents/skills/publish-npm-version/SKILL.md` ([`docs/oss/releasing.md`](docs/oss/releasing.md))
 
 ## Check requests and proposals against the vision
 
-Before you judge a feature request or pull request, or propose a feature or solution, read the [project intent](docs/design/00-purpose/project-intent.md), [vision](docs/design/00-purpose/vision.md) and [steering list](docs/architecture%20docs/ADR-INDEX.md#steering-list), then judge it by [direction fit](docs/oss/pr-triage.md#step-5--direction-fit).
-
-## Subsystem Deep Dives
-
-See [`docs/architecture docs/subsystems/`](docs/architecture%20docs/subsystems/) — Data Contract, Contract Emitter & Types, Query Lanes, Runtime & Middleware Framework, Adapters & Targets, Error Handling, Migration System.
-
-- [Telemetry](docs/Telemetry.md) — user-facing reference for what the CLI collects, the consent prompt, opt-out signals, and the per-user config file.
+Before you judge a feature request or pull request, or propose a feature or solution, read the [purpose](docs/design/purpose.md), the [vision](docs/design/00-purpose/vision.md) and [Declined features](docs/design/subjects/declined-features.md), then judge it by [direction fit](docs/oss/pr-triage.md#step-5--direction-fit).
 
 ## Ask First
 

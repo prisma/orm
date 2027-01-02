@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Thin Core, Fat Targets"
+description: "The core holds contracts, plans, the lifecycle and verification, and no behaviour of one database. What is specific to a database stands in its target and adapter, behind interfaces. Query code asks which capabilities the contract requires, and never which database it runs on. Targets and drivers declare capabilities, adapters don't. Its package names and list of hooks are out of date."
+x-belongs-to: "/design/principles.md"
+---
+
 # ADR 005 — Thin Core, Fat Targets
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Principles](../../design/principles.md). <!-- recall -->
 
 > **Update — the hooks are removed.** The middleware hooks `beforeExecute` and `afterExecute` this ADR describes no longer exist, and `onError` is not part of the middleware interface: a failed statement ends with the `activityEnded` outcome `failed`. [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) replaced them with lifecycle events and interceptors on a tree of activities. `beforeCompile` remains.
 

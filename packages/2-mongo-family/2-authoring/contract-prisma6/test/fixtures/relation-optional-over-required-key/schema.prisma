@@ -11,6 +11,7 @@ model User {
   notes   Note[]
   drafts  Draft[]
   logins  Login[]
+  badge   Badge?
 
   @@unique([id, name])
 }
@@ -43,4 +44,10 @@ model Login {
   id String @id @default(auto()) @map("_id") @db.ObjectId
   userId String @db.ObjectId
   user   User?  @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Badge {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId String @unique @db.ObjectId
+  owner   User?  @relation(fields: [ownerId], references: [id])
 }

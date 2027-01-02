@@ -1,6 +1,7 @@
 import { enumMemberError } from '@internal/contract-authoring';
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
-import { DOCUMENT_ID, type MongoContractRefusal } from '@internal/mongo-contract';
+import type { MongoContractRefusal } from '@internal/mongo-contract';
+import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 import type { FutureCase } from '@internal/utils/types';
@@ -359,7 +360,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
     case 'storedNameSharedWithBase':
       return contractError(
         'CONTRACT.NAME_DUPLICATE',
-        `Variant model "${refusal.key.owner.name}" field "${refusal.key.field}" is stored as "${refusal.storedName}", which its base "${refusal.baseModel}" stores field "${refusal.baseField}" under. A variant's documents hold its base's fields too, so ${refusal.storedName === DOCUMENT_ID ? 'the variant already has the id: remove the field from it' : 'give the field another stored name'}.`,
+        `Variant model "${refusal.key.owner.name}" field "${refusal.key.field}" is stored as "${refusal.storedName}", which its base "${refusal.baseModel}" stores field "${refusal.baseField}" under. A variant's documents hold its base's fields too, so give the field another stored name.`,
         {
           meta: {
             kind: 'field',
@@ -494,6 +495,12 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
             indexSignature: refusal.signature,
             reason: refusal.rule,
           },
+          ...ifDefined(
+            'nextActions',
+            refusal.rule === 'document-id'
+              ? [{ kind: 'edit-file' as const, label: 'Remove the index on the id' }]
+              : undefined,
+          ),
         },
       );
     case 'indexScopeConflict':
@@ -601,7 +608,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
       return defaultError(
         refusal.key,
         'executionDefaults-on-variant',
-        `has executionDefaults, but "${refusal.key.owner.name}" is a variant of "${refusal.baseModel}". Execution defaults apply to every document in collection "${refusal.collection}", ${refusal.generatedOnBase ? `and "${refusal.baseModel}.${refusal.key.field}" already declares them, so remove .onCreate() and .onUpdate() from "${refusal.key.owner.name}.${refusal.key.field}", or the whole field when no relation joins on it.` : 'so declare them on the base model.'}`,
+        `has executionDefaults, but "${refusal.key.owner.name}" is a variant of "${refusal.baseModel}". Execution defaults apply to every document in collection "${refusal.collection}", so declare them on the base model.`,
       );
     case 'documentIdGeneratedOnUpdate':
       return defaultError(

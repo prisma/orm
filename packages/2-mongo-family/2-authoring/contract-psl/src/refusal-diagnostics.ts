@@ -4,7 +4,7 @@ import {
   describeDiscriminatorRefusal,
   enumMemberProblemDiagnostic,
 } from '@internal/framework-components/authoring';
-import { DOCUMENT_ID, type MongoContractRefusal } from '@internal/mongo-contract';
+import type { MongoContractRefusal } from '@internal/mongo-contract';
 import type {
   BuildRefusal,
   FieldKey,
@@ -367,7 +367,7 @@ export function refusalDiagnostic(
       return atField(
         fieldSiteOf(sites, refusal.key),
         'PSL_DUPLICATE_STORED_NAME',
-        `Fields "${refusal.baseModel}.${refusal.baseField}" and "${refusal.key.owner.name}.${refusal.key.field}" are both stored as "${refusal.storedName}", and a variant's documents hold its base's fields too. ${refusal.storedName === DOCUMENT_ID ? `"${refusal.key.owner.name}" already has the id: remove "${refusal.key.field}" from it.` : 'Give each field its own stored name with @map.'}`,
+        `Fields "${refusal.baseModel}.${refusal.baseField}" and "${refusal.key.owner.name}.${refusal.key.field}" are both stored as "${refusal.storedName}", and a variant's documents hold its base's fields too. Give each field its own stored name with @map.`,
       );
     case 'documentIdOnVariant':
       return atField(
@@ -506,7 +506,7 @@ export function refusalDiagnostic(
       return atField(
         field,
         'PSL_GENERATOR_ON_VARIANT_FIELD',
-        `Generated value on variant "${refusal.key.owner.name}" field "${refusal.key.field}": execution defaults apply to every document in collection "${refusal.collection}", ${refusal.generatedOnBase ? `and "${refusal.baseModel}.${refusal.key.field}" already declares them, so remove @onCreate and @onUpdate from "${refusal.key.owner.name}.${refusal.key.field}", or the whole field when no relation joins on it.` : 'so declare them on the base model.'}`,
+        `Generated value on variant "${refusal.key.owner.name}" field "${refusal.key.field}": execution defaults apply to every document in collection "${refusal.collection}", so declare them on the base model.`,
       );
     }
     case 'generatedConflict': {

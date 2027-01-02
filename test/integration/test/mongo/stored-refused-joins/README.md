@@ -1,6 +1,6 @@
 # A contract 8.0.1 wrote with joins that `defineContract` now refuses
 
-The published packages `prisma` 8.0.1 and `@prisma/orm-mongo` 8.0.1-ea.0 wrote `8.0.1/contract.json` on 2026-12-27. It holds two relations the builder no longer accepts ([ADR 354](../../../../../docs/architecture%20docs/adrs/ADR%20354%20-%20A%20one-to-many%20relation%20promises%20a%20list%2C%20not%20a%20single%20parent.md)). A later release refuses the source, but must still read this file and run on it.
+The published packages `prisma` 8.0.1 and `@prisma/orm-mongo` 8.0.1-ea.0 wrote `8.0.1/contract.json` on 2026-12-27. It holds two relations the builder no longer accepts ([`CONTRACT.RELATION_INVALID`](../../../../../docs/reference/error-reference.md#contractrelation_invalid)). A later release refuses the source, but must still read this file and run on it.
 
 | Relation | What it joins |
 | --- | --- |

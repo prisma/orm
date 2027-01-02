@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Contract authoring DSL for SQL"
+description: "A SQL contract in TypeScript describes models, fields and relations first. Only what makes sense in SQL alone, such as table names and named indexes, stands in `.sql()`. Column names follow a naming strategy, models are referred to by typed values, and types come from the target and extensions. Only the side with the foreign key states it. Field presets were removed (ADR 275)."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 181 — Contract authoring DSL for SQL
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 
@@ -63,7 +72,7 @@ Three things to notice:
 
 ## Design principles
 
-1. **Semantic model first, storage second.** Authors describe their application's domain graph — models, fields, relations, identity — before they describe how it maps to SQL. Most contracts need no `.sql()` block at all. This is a concrete application of the framework's [domain-first surfaces](../../Architecture%20Overview.md#domain-first-surfaces) principle.
+1. **Semantic model first, storage second.** Authors describe their application's domain graph — models, fields, relations, identity — before they describe how it maps to SQL. Most contracts need no `.sql()` block at all. This is a concrete application of the framework's [domain-first surfaces](../../design/principles.md#domain-first-surfaces-users-write-about-models-fields-and-relations-and-not-about-tables) principle.
 2. **Pack-driven vocabulary.** Helpers like `type.String()`, `type.Char(36)` and `type.temporal.CreatedAt()` are not hardcoded DSL keywords. They come from composition units — families, targets, and extension packs — that contribute type constructors and type aliases ([ADR 170](ADR%20170%20-%20Pack-provided%20type%20constructors%20and%20field%20presets.md), [ADR 275](ADR%20275%20-%20Client%20generators%20are%20field%20attributes%2C%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md)). The vocabulary changes as framework composition changes.
 3. **Typed local references.** Inside `.sql()`, `cols` provides typed refs to the model's scalar fields only. Relation fields cannot appear in constraint authoring. Cross-model refs use model tokens.
 4. **Same canonical output.** The contract DSL lowers to the same `contract.json` and `contract.d.ts` consumed by `schema()`, `sql()`, `orm()`, the runtime, and migration tooling. Downstream inference is unchanged.

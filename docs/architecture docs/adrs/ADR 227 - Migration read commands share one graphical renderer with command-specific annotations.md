@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Migration read commands share one graphical renderer with command-specific annotations"
+description: "`migration list`, `graph` and `status` draw the same tree with one renderer, and differ only in what they write beside a migration. The chain with the contract that the app emits now is always the trunk. `@contract` appears only in the application's space, `@db` wherever a database is connected. The tree is never part of machine output, so `list` and `graph` stay separate commands."
+x-belongs-to: "/design/subjects/migrations/drawing-the-graph.md"
+---
+
 # ADR 227 — Migration read commands share one graphical renderer with command-specific annotations
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Drawing the migration graph](../../design/subjects/migrations/drawing-the-graph.md). <!-- recall -->
 
 ## Status
 
@@ -87,7 +96,7 @@ Two reserved labels sit on contract nodes:
 - **`@contract`** — the live working contract. It only appears in the application space; extension spaces have no working contract of their own, so passing `isAppSpace: false` suppresses it.
 - **`@db`** — the database's current position. It is per-space and appears wherever a database is connected.
 
-Both render in sigil form (`@contract`, `@db`) in the tree and in `--legend` output, and those are exactly the tokens `migration status --to` and `db migrate --to` accept — the graph shows you what you're allowed to type. `migration status` and `db migrate --dry-run` no longer take `--from`, and `migration plan --from` takes neither label ([ADR 349](./ADR%20349%20-%20A%20dry%20run%20takes%20exactly%20the%20inputs%20of%20the%20run%20it%20previews.md)).
+Both render in sigil form (`@contract`, `@db`) in the tree and in `--legend` output, and those are exactly the tokens `migration status --to` and `db migrate --to` accept — the graph shows you what you're allowed to type. `migration status` and `db migrate --dry-run` no longer take `--from`, and `migration plan --from` takes neither label ([Changing a database](../../design/subjects/migrations/changing-a-database.md#what-a-dry-run-shows)).
 
 ### Every space, by default
 

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Referential actions for foreign keys"
+description: "A foreign key in the contract can state what the database does when the referenced row is deleted or updated: `onDelete` and `onUpdate`, with values such as `cascade` or `setNull`. If one is left out, the database's own default applies. `setNull` on a column that can't be null is refused. Prisma never carries out such an action itself where the database has no constraint."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 166 — Referential actions for foreign keys
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## Context
 Foreign keys in the contract IR declare structural relationships between tables (columns → referenced table/columns). A foreign key and the index that backs it are discrete entities ([ADR 161](ADR%20161%20-%20Explicit%20foreign%20key%20constraint%20and%20index%20configuration.md)). However, there is no way to express **referential actions** — the database behavior that fires when a referenced row is deleted or updated (`ON DELETE CASCADE`, `ON UPDATE SET NULL`, etc.).

@@ -28,5 +28,17 @@
     "file": "schema.prisma",
     "line": 31,
     "message": "Relation field \"Author.books\" has the relation name \"written\", but \"Book.author\" has no relation name, so they are not one relation. Prisma 6 refuses this too. Give both the same name in @relation, or neither a name."
+  },
+  {
+    "code": "PSL_ORPHANED_BACKRELATION",
+    "file": "schema.prisma",
+    "line": 42,
+    "message": "Relation fields \"Student.courses\" and \"Course.students\" are both lists, and neither names a key. Prisma 6 refuses this on MongoDB too. Remove both, or make one of them a single field with @relation(fields: [...], references: [...])."
+  },
+  {
+    "code": "PSL_ORPHANED_BACKRELATION",
+    "file": "schema.prisma",
+    "line": 47,
+    "message": "Relation fields \"Course.students\" and \"Student.courses\" are both lists, and neither names a key. Prisma 6 refuses this on MongoDB too. Remove both, or make one of them a single field with @relation(fields: [...], references: [...])."
   }
 ]

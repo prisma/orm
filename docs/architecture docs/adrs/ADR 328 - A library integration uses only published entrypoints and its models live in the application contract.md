@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "A library integration uses only published entrypoints, and its models live in the application's contract"
+description: "A package that connects an outside library, such as `@prisma/orm-better-auth`, imports only packages that Prisma publishes, as exact peer dependencies. The library's tables are models in the application's own contract, not in a contract space. The package reports missing models, and adds them to the Prisma schema only when the developer asks. It never changes the database's tables."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/packages-and-layering.md"
+---
+
 # ADR 328 — A library integration uses only published entrypoints, and its models live in the application's contract
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-23

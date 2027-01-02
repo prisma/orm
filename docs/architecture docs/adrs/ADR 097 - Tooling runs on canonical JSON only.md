@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Tooling runs on canonical JSON only"
+description: "Tools such as the migration planner and runner, Studio and hosted services read the emitted `contract.json`, and never run a contract written in TypeScript. Only emitting runs it. So a project with a TypeScript contract emits before it uses such a tool."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 097 — Tooling runs on canonical JSON only
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 
 ## Context

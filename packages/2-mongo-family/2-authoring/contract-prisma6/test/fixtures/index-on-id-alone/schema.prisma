@@ -10,4 +10,5 @@ model Post {
   @@index([id])
   @@index([id(sort: Desc)], map: "id_desc")
   @@unique([id, title])
+  @@unique([id])
 }

@@ -25,6 +25,7 @@ model Post {
   single  Tag      @relation("single", fields: [tagIDs], references: [id])
   count   Int
   counted Tag      @relation("counted", fields: [count], references: [code])
+  oneText Tag      @relation("one-text", fields: [textIDs], references: [id])
 }
 
 model Label {

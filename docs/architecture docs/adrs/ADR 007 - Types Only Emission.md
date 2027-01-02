@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Types-Only Emission and No Runtime Client Codegen"
+description: "Prisma 8 generates no client code. `contract emit` writes only `contract.json` and the types in `contract.d.ts`, and queries are built from the contract at run time. Instead of a generated client, import the emitted contract and pass it to the client. The function `makeT` described here doesn't exist any more."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 007 — Types-Only Emission and No Runtime Client Codegen
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## Context
 

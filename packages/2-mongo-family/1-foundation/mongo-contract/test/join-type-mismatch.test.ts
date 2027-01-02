@@ -19,6 +19,8 @@ describe('joinTypeMismatchOf', () => {
     ['a codec that can store an array or text', 'test/text-or-list@1', 'mongo/objectId@1'],
     ['Json, which can hold an array', 'mongo/json@1', 'mongo/objectId@1'],
     ['a symbol and text', 'test/symbol@1', 'mongo/string@1'],
+    ['two UUIDs', 'mongo/uuid@1', 'mongo/uuid@1'],
+    ['a UUID and binary of any subtype', 'mongo/uuid@1', 'test/any-binary@1'],
     ['a codec no pack provides', 'unknown/codec@1', 'mongo/objectId@1'],
   ])('finds none for %s, in either direction', (_case, local, target) => {
     expect(mismatch(local, target)).toBeUndefined();
@@ -28,6 +30,13 @@ describe('joinTypeMismatchOf', () => {
   it.each([
     ['text and an ObjectId', 'mongo/string@1', 'mongo/objectId@1', ['string'], ['objectId']],
     ['text and a number', 'mongo/string@1', 'mongo/int32@1', ['string'], ['int']],
+    [
+      'a UUID and bytes, which have different binary subtypes',
+      'mongo/uuid@1',
+      'mongo/binary@1',
+      ['binData subtype 4'],
+      ['binData subtype 0'],
+    ],
     [
       'two codecs that share only null',
       'test/number-or-null@1',

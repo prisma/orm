@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "A SQL codec that never waits is used without a promise"
+description: "A SQL codec that only calculates extends `SyncCodecImpl`, and its values are read and written without a promise. One that has to wait, for example for a key, extends `CodecImpl`. An overridden asynchronous method is always called. The choice is made for each column and parameter. Lists are always awaited, and promises in a middleware's rows come first. MongoDB's codecs are always awaited."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 362 — A SQL codec that never waits is used without a promise
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 ## Status
 

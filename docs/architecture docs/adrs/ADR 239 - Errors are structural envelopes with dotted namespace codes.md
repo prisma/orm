@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Errors are structural envelopes with dotted namespace codes"
+description: "Every error for users has a code such as `MIGRATION.HASH_MISMATCH`, from a closed list of namespaces, and is recognized by its fields and not its class. It advises by typed `nextActions`, not prose. Problems that a command was asked to find are results with an exit code from 4 to 99, not errors. Bugs throw `InvariantError` and exit 1. A published code is removed only with a record."
+x-belongs-to: "/design/subjects/errors.md"
+x-concerns:
+  - "/design/subjects/command-line.md"
+---
+
 # ADR 239 — Errors are structural envelopes with dotted namespace codes
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Errors](../../design/subjects/errors.md). <!-- recall -->
 
 Status: **Accepted**. Amended 2026-08-11: completed-with-findings settlement (`Diagnostic` values in completed envelopes with documented exit codes) and typed `nextActions` remediation.
 

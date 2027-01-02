@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Scalar types use the authoring type-constructor channel"
+description: "All types of columns are contributed in one way, as type constructors. A plain name such as `Text` means `Text()`. Each target contributes its own types, so the SQL family knows none of PostgreSQL's, and the same constructors serve the Prisma schema language and `type.*` in TypeScript. There is no `@db.X(args)`: write `X(args)` as the type of the field, such as `Varchar(191)`."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+  - "/design/subjects/data-contract/prisma-schema-language.md"
+---
+
 # ADR 241 — Scalar types use the authoring type-constructor channel
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 Status: **Accepted**.
 

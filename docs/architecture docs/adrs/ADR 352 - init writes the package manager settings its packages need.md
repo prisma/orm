@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "`init` writes the package manager settings its packages need"
+description: "Before it installs, `prisma orm init` may write the package manager settings that its packages need, and says so. No other command does. Today it tells pnpm 11 and later to skip esbuild's build script. It never allows a script to run, and never replaces a choice of the project. If an install fails, `init` reports it and works around nothing."
+x-belongs-to: "/design/subjects/command-line.md"
+---
+
 # ADR 352 — `init` writes the package manager settings its packages need
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Command line](../../design/subjects/command-line.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-12-22

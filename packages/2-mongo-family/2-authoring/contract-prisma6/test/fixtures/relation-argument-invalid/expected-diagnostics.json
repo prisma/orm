@@ -3,19 +3,19 @@
     "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
     "file": "schema.prisma",
     "line": 17,
-    "message": "Relation field \"Post.author\": @relation fields and references must name the same number of scalar fields of \"Post\" and \"User\"."
+    "message": "Relation field \"Post.author\": @relation fields and references must name the same number of scalar fields of \"Post\" and \"User\". Prisma 6 refuses this too. For each field in fields, name the field it refers to in references."
   },
   {
     "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
     "file": "schema.prisma",
     "line": 23,
-    "message": "Relation field \"Comment.author\": @relation fields must be a list of field names."
+    "message": "Relation field \"Comment.author\": @relation fields must be a list of field names. Write it in brackets, as in fields: [authorId]."
   },
   {
     "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
     "file": "schema.prisma",
     "line": 23,
-    "message": "Relation field \"Comment.author\": @relation references must be a list of field names."
+    "message": "Relation field \"Comment.author\": @relation references must be a list of field names. Write it in brackets, as in references: [id]."
   },
   {
     "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",

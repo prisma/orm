@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Drift Detection, Recovery & Reconciliation"
+description: "Names the ways in which a database can differ from its contract and its signature, and how each is found and repaired. A database that lacks a capability the contract requires is not drift, and gets an error of its own. A database is moved with `db update` or migrations, and never by a reset (ADR 307). A corrective migration is checked with `migration check`."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 123 — Drift Detection, Recovery & Reconciliation
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted; its reset recoveries and its "auto-reset" development policy are superseded by [ADR 307 — No recovery resets or drops a database](ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md).
 

@@ -22,6 +22,7 @@ model Post {
   tier      Tier     @default(FREE)
   subtitle  String   @default("none") @map("subtitle_text")
   plan      Tier     @default(FREE) @map("plan_value")
+  answer    Answer   @default(true)
   address   Address
   other_address Address @default("{}")
 }
@@ -48,4 +49,9 @@ enum Tier {
 enum Role {
   USER
   ADMIN
+}
+
+enum Answer {
+  true @map("yes")
+  no
 }

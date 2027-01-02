@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Aggregate roots and relation strategies"
+description: "The contract lists in `roots` which models can be queried directly, and under which name, such as `users` for the model `User`. Tools never infer this from the storage of a model. A model outside `roots` is reached through a relation or its base model. The second half of this record, a `strategy` on each relation, no longer holds: ADR 177 replaced it with an owner on the model."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 174 — Aggregate roots and relation strategies
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 > **Partial supersession:** The **relation strategy** design (`"strategy": "reference" | "embed"`) in this ADR has been superseded by [ADR 177 — Ownership replaces relation strategy](ADR%20177%20-%20Ownership%20replaces%20relation%20strategy.md). Embedding is now expressed via `"owner": "ParentModel"` on the owned model, with `storage.relations` on the parent mapping the relation to its physical location. The **aggregate roots** design (`roots` section) remains unchanged.
 
@@ -170,7 +179,7 @@ This design means:
 ### Costs
 
 - **Reference relation join details are now explicit.** A `"strategy": "reference"` relation carries `on: { localFields, targetFields }` to make both sides of the FK join unambiguous regardless of cardinality. A `"strategy": "embed"` relation carries `field` to identify the parent field that holds the embedded data.
-- ~~**Many-to-many without a join model** (Mongo: `student.courseIds: ObjectId[]`)~~: **Resolved.** It is a reference relation with cardinality `1:N` whose joined field is a list. See [ADR 354 — A one-to-many relation promises a list, not a single parent](ADR%20354%20-%20A%20one-to-many%20relation%20promises%20a%20list%2C%20not%20a%20single%20parent.md).
+- ~~**Many-to-many without a join model** (Mongo: `student.courseIds: ObjectId[]`)~~: **Resolved.** It is a reference relation with cardinality `1:N` whose joined field is a list: the related documents have a collection of their own, and `on` names the joined fields. See [ADR 178](ADR%20178%20-%20Value%20objects%20in%20the%20contract.md#cardinality-many-on-value-objects-cardinality-on-relations) for what `1:N` promises.
 - ~~**Value objects**~~: **Resolved.** Value objects are now a top-level `valueObjects` section in the contract. See [ADR 178 — Value objects in the contract](ADR%20178%20-%20Value%20objects%20in%20the%20contract.md).
 
 ### Open questions

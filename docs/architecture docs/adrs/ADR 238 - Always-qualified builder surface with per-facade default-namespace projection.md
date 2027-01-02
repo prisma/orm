@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Always-qualified builder surface with per-facade default-namespace projection"
+description: "On PostgreSQL, a query always names the namespace, as in `db.sql.public.users`, even if the contract has only one. On SQLite and MongoDB, which have a single namespace, it is left out. The database decides this, and never the contract. An unknown namespace, table or model is a type error, and gives `undefined` at run time instead of throwing."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 238 — Always-qualified builder surface with per-facade default-namespace projection
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 Status: **Accepted**.
 

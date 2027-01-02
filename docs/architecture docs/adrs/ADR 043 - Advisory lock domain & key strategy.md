@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Advisory lock domain & key strategy"
+description: "Runners that change the same database derive the same lock key, so that they don't change its schema at the same time. PostgreSQL uses an advisory lock. The record says how long each target waits for its lock. MongoDB has no lock (ADR 190)."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 043 — Advisory lock domain & key strategy
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 

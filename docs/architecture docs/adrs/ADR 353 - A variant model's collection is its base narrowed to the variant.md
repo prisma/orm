@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "A variant model's collection is its base narrowed to the variant"
+description: "In the SQL ORM, `db.Bug` is the same collection as `db.Task.variant('bug')`, also as the target of a relation: only bugs, with the fields of both models. If a variant has its own table, writes reach that and the base's. A variant is no filter, so updating or deleting all bugs needs `where(all())`. In MongoDB, a variant is reached only through `variant()` on its base."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 353 — A variant model's collection is its base narrowed to the variant
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-12-22

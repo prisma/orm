@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Extension and Alternate Runtime Compatibility Policy"
+description: "A query lane or runtime written by somebody else has to keep to the contract, the plan model and the middleware interface: plans stay immutable, and a runtime checks the contract's hash before it executes one. Package versions, listed as peer dependencies, say what works together. A hosted runtime reads only JSON contracts. The levels L0 to L2 are meant to say how much an implementation supports."
+x-belongs-to: "/design/subjects/extensions.md"
+---
+
 # ADR 017 — Extension and Alternate Runtime Compatibility Policy
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 ## Context
 

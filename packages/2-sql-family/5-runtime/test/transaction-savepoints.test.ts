@@ -52,6 +52,7 @@ describe('RuntimeTransaction.transaction()', () => {
         events: HookEvent[],
       ) => {
         await expect(savepoint.commit()).rejects.toThrow('release failed');
+        await rejectsWith(savepoint.execute(update), 'TRANSACTION_CLOSED');
         await rejectsWith(transaction.execute(update), 'TRANSACTION_SUSPENDED');
         expect(finalized(events)).toBe('');
         await savepoint.rollback();
