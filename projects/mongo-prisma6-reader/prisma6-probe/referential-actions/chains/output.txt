@@ -23,3 +23,41 @@ delete Project <- Cascade Task <- Restrict its subtask in the same project: FAIL
   TaskR [{"_id":"parent","projectId":"project"},{"_id":"child","projectId":"project","parentId":"parent"}]
 delete a Project that is gone, with a Cascade Task that still refers to it: FAILS P2025; left:
   TaskN [{"_id":"task","projectId":"gone"}]
+change Account.email <- onUpdate Cascade Login.accountEmail <- onUpdate Restrict Device: FAILS P2014; left:
+  Account [{"_id":"account","email":"old"}]
+  Login [{"_id":"login","accountEmail":"old"}]
+  DeviceR [{"_id":"device","k":"old"}]
+change Account.email <- onUpdate Cascade Login.accountEmail <- onUpdate Cascade Device: succeeds; left:
+  Account [{"_id":"account","email":"new"}]
+  Login [{"_id":"login","accountEmail":"new"}]
+  DeviceC [{"_id":"device","k":"new"}]
+delete a Team whose slug is null <- Cascade Member, Restrict Domain: succeeds; left:
+  Team []
+  Member [{"_id":"member of red","k":"red"},{"_id":"member with null","k":null},{"_id":"member without key"}]
+  Domain [{"_id":"domain with null","k":null},{"_id":"domain without key"}]
+delete a Team whose slug is missing <- Cascade Member, Restrict Domain: succeeds; left:
+  Team []
+  Member [{"_id":"member of red","k":"red"},{"_id":"member with null","k":null},{"_id":"member without key"}]
+  Domain [{"_id":"domain with null","k":null},{"_id":"domain without key"}]
+delete a Team whose slug is 'red' <- Cascade Member, Restrict Domain: succeeds; left:
+  Team []
+  Member [{"_id":"member with null","k":null},{"_id":"member without key"}]
+  Domain [{"_id":"domain with null","k":null},{"_id":"domain without key"}]
+delete a Room whose number is null <- Cascade Seat, key of two fields: succeeds; left:
+  Room []
+  Seat [{"_id":"seat with null","building":"A","number":null},{"_id":"seat without number","building":"A"}]
+change a Team whose slug is null <- Cascade Member, Restrict Domain: succeeds; left:
+  Team [{"_id":"team","slug":"green"}]
+  Member [{"_id":"member of red","k":"red"},{"_id":"member with null","k":null},{"_id":"member without key"}]
+  Domain [{"_id":"domain with null","k":null},{"_id":"domain without key"}]
+change a Team whose slug is missing <- Cascade Member, Restrict Domain: succeeds; left:
+  Team [{"_id":"team","slug":"green"}]
+  Member [{"_id":"member of red","k":"red"},{"_id":"member with null","k":null},{"_id":"member without key"}]
+  Domain [{"_id":"domain with null","k":null},{"_id":"domain without key"}]
+change a Team whose slug is 'red' <- Cascade Member, Restrict Domain: succeeds; left:
+  Team [{"_id":"team","slug":"green"}]
+  Member [{"_id":"member of red","k":"green"},{"_id":"member with null","k":null},{"_id":"member without key"}]
+  Domain [{"_id":"domain with null","k":null},{"_id":"domain without key"}]
+change a Room whose number is null <- Cascade Seat, key of two fields: succeeds; left:
+  Room [{"_id":"room","building":"A","number":"1"}]
+  Seat [{"_id":"seat with null","building":"A","number":null},{"_id":"seat without number","building":"A"}]

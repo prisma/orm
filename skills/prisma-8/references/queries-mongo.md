@@ -8,7 +8,7 @@ Shared concepts (result consumption, script teardown, cross-target pitfalls, cap
 
 **Mongo** (`mongo({ contract, ... })` from `@prisma/orm-mongo/runtime`):
 
-- **`db.orm.<root>`** — ORM. A root is the collection's name in the database: the `@@map` name, or else the model name. `User` with `@@map("users")` is `db.orm.users`; without it, `db.orm.User`. Same fluent chaining; `.where({ field: value })` object equality is the idiomatic filter form.
+- **`db.orm.<root>`** — ORM. A root is the collection's name in the database: the `@@map` name, or else the model name. Only a TypeScript contract that sets `roots` names them itself. `User` with `@@map("users")` is `db.orm.users`; without it, `db.orm.User`. Same fluent chaining; `.where({ field: value })` object equality is the idiomatic filter form.
 - **`db.query`** — typed aggregation-pipeline builder. Start with `db.query.from('<root>')`, chain `.match(...)` / `.project(...)` / `.group(...)` / `.lookup(...)`, terminal with `.build()`. Run via `(await db.runtime()).query(plan)` for anything that returns documents; `execute(plan)` is only for a write you want an affected count from, and it throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED` on a find or aggregate.
 
 Reach for the ORM first; drop to `db.query` when the ORM can't express the shape. Lane choice is local — one query function picks one lane, not the whole app.
@@ -518,7 +518,7 @@ In an ORM read, a placeholder goes in `limit`, `offset`, a scalar field's value 
 1. **Reaching for the lower-level lane when the ORM would have done.** Default to the ORM; drop to `db.query` only for shapes the ORM can't express.
 2. **Using `.all()` when you wanted one row.** Use `.where({ ... }).first()` — not `.all()`.
 3. **Calling `.updateFirst()` / `.deleteFirst()` without `.where()`.** Mutations other than `.create` / `.createAll` require a filter with a condition; one without throws `ORM.WHERE_MISSING` when it runs. To change every document, write `.where(all())` before `updateAll`, `updateAndCount`, `deleteAll` or `deleteAndCount`.
-4. **Guessing the ORM root.** It is the `@@map` name, or else the model name exactly as written: `db.orm.users` for a `User` with `@@map("users")`, `db.orm.User` without. The keys of `roots` in `contract.json` list them.
+4. **Guessing the ORM root.** It is the `@@map` name, or else the model name exactly as written: `db.orm.users` for a `User` with `@@map("users")`, `db.orm.User` without. A TypeScript contract can set other names with `roots`. The keys of `roots` in `contract.json` list them all.
 5. **Expecting Postgres-style lambda `.where((u) => u.email.eq(...))` on ORM.** Prefer object equality `.where({ email: '...' })`; richer operators need `MongoFilterExpr` helpers (a gap in the database package today).
 6. **Two operations on one field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws; see *One operation per field* in [Workflow — ORM writes](#workflow--orm-writes).
 7. **Expecting `db.transaction(...)`.** The Mongo package does not expose it today. Multi-document atomicity requires MongoDB transactions on a replica set via the driver — not yet wrapped in the Prisma 8 database package. Route to *What Prisma 8 doesn't do yet* / `references/feedback.md` if the user needs this.

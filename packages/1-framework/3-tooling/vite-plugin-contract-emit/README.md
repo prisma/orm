@@ -23,7 +23,7 @@ This plugin integrates with Vite's dev server to automatically emit contract art
 - **Config-only fallback warning**: Falls back to watching the config path and warns when loader-resolved inputs cannot be determined
 - **Error overlay**: Emission failures are surfaced via Vite's error overlay
 - **Console logging**: Compact success/error messages with optional debug output
-- **Source warnings**: Prints each warning the contract source reports, with its file, position and code, as `contract emit` does
+- **Source warnings**: After a successful emit, prints each warning the contract source reported, with its file, position and code
 
 ## Installation
 
