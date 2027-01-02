@@ -292,7 +292,18 @@
                           "bsonType": "string"
                         },
                         "severity": {
-                          "bsonType": "int"
+                          "anyOf": [
+                            {
+                              "bsonType": "int"
+                            },
+                            {
+                              "bsonType": ["long", "double"],
+                              "maximum": 2147483647,
+                              "minimum": -2147483648,
+                              "multipleOf": 1
+                            }
+                          ],
+                          "bsonType": ["int", "long", "double"]
                         },
                         "title": {
                           "bsonType": "string"
@@ -313,7 +324,18 @@
                           "bsonType": "string"
                         },
                         "priority": {
-                          "bsonType": "int"
+                          "anyOf": [
+                            {
+                              "bsonType": "int"
+                            },
+                            {
+                              "bsonType": ["long", "double"],
+                              "maximum": 2147483647,
+                              "minimum": -2147483648,
+                              "multipleOf": 1
+                            }
+                          ],
+                          "bsonType": ["int", "long", "double"]
                         },
                         "title": {
                           "bsonType": "string"
@@ -373,7 +395,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "d2ff735cb0cd0fd3e0e844c580ac61c7178dec62e2ccdf8e55034cc7f412b09d"
+    "storageHash": "81bfcf5412702e1f5b943d9d193227f7f82dfd596d0689354e0161ef615fb4ec"
   },
   "requiredCapabilities": [],
   "extensions": {},
