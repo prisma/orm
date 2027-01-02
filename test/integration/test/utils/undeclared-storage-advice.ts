@@ -28,18 +28,18 @@ export async function refusedDropAdvice(
   return { look, keep };
 }
 
-/** Runs the `prisma` commands a text prints, in order, as printed, and `afterPlan` once the first has run. */
+/** Runs the `prisma` commands a text prints, in order, as printed, and `afterFirstCommand` once the first has run. */
 export async function runPrinted(
   ctx: JourneyContext,
   text: string,
-  afterPlan: () => Promise<void> = async () => {},
+  afterFirstCommand: () => Promise<void> = async () => {},
 ): Promise<readonly string[]> {
   const commands = [...text.matchAll(/`prisma ([^`]+)`/g)].map((match) =>
     (match[1] ?? '').split(/\s+/),
   );
   for (const [index, argv] of commands.entries()) {
     expectPassed(await runOnEngine(ctx, argv), argv.join(' '));
-    if (index === 0) await afterPlan();
+    if (index === 0) await afterFirstCommand();
   }
   return commands.map((argv) => argv.slice(0, 2).join(' '));
 }

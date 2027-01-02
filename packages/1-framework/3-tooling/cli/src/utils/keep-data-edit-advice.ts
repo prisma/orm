@@ -127,7 +127,7 @@ function migrationInsteadOfUpdate(
         : `${instead}. ${way.reason}.`;
     default: {
       const planned = `${instead}: run ${quotedPlan(way)}, check that the migration does not delete it`;
-      return lacksInvariants(migrationPlan)
+      return planMustProvideInvariants(migrationPlan)
         ? `${planned}; then ${way.afterPlan}.`
         : `${planned}, and then run \`${dbUpdateApplyCommand(invocation, migrationPlan.to)}\`.`;
     }
@@ -135,7 +135,7 @@ function migrationInsteadOfUpdate(
 }
 
 /** Whether the target requires data changes that no migration on the way provides yet, without which `db migrate` refuses. */
-function lacksInvariants({ migrationsToTarget }: MigrationPlanArguments): boolean {
+function planMustProvideInvariants({ migrationsToTarget }: MigrationPlanArguments): boolean {
   return (
     migrationsToTarget?.kind === 'plan-needed' && migrationsToTarget.missingInvariants.length > 0
   );
