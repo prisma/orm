@@ -51,7 +51,7 @@ An `autoincrement()` default is different: `setDefault` then creates and attache
 The Postgres, SQLite and MongoDB runners all do the same thing for each operation:
 
 1. **Postchecks first.** Run the postchecks. If the list is not empty and every postcheck holds, the operation is already applied: skip it and continue. Postgres and SQLite record the skip with the reason `postcheck_pre_satisfied`. An empty list never skips. Before MongoDB's runner skips a `createIndex`, it [waits until the index is finished](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-is-in-the-list-before-it-is-finished).
-2. **Prechecks.** Run the prechecks. If one fails, halt with `MIGRATION.PRECHECK_FAILED`.
+2. **Prechecks.** Run the prechecks. If one fails, halt with `MIGRATION.PRECHECK_FAILED`. MongoDB's runner first asks whether the operation is the drop of an index that has been [replaced under its name](#a-mongodb-index-that-is-replaced-under-its-name), and skips it then.
 3. **Execute.** Run the operation's statements or commands. On a database error, halt.
 4. **Postchecks again.** If one fails, halt with `MIGRATION.POSTCHECK_FAILED`.
 
@@ -63,12 +63,27 @@ The runner options `prechecks`, `postchecks` and `idempotencyChecks` can each tu
 
 Separately, the SQL runners skip every operation of a migration when the signature is already at its destination and the plan has an origin that differs from the destination. The final check still runs.
 
+### A MongoDB index that is replaced under its name
+
+A migration from `@@index([email])` to `@unique` drops the index `email_1` and creates another one with this name. If it stops after that, the next run finds the new index. The drop's postcheck, "no index `email_1`", doesn't hold, and its precheck, "`email_1` with the old keys and options", doesn't either. Without an exception, every later run would stop there.
+
+The runner skips the `dropIndex` if all of this is true:
+
+- No index with this name has the old definition. Prechecks that the author of the migration has added must hold: if one fails, the run stops.
+- The next operation of the same migration that creates, drops or renames the collection, or creates or drops an index with this name on it, is a `createIndex` with this name.
+- The postcheck of that `createIndex` holds.
+
+A collection can't have two indexes with one name. So if the new one is there, the old one is gone, and the drop has its full effect. The runner decides this from the commands of the two operations, each of which must have only the one command. It works for the operations in every `ops.json`, also those that earlier releases wrote.
+
+No operation relies on the checks of another one here: each still carries its own. But whoever changes the postcheck of `createIndex` also changes when a `dropIndex` before it is skipped.
+
 ## Conflict matrix
 
 | Before the operation | Result |
 |---|---|
 | Postchecks all hold (list not empty) | Skip as already applied |
 | Postchecks do not all hold, a precheck fails | Halt: `MIGRATION.PRECHECK_FAILED` |
+| The same, but on MongoDB the operation drops an index that has been replaced under its name | Skip as already applied |
 | Prechecks hold, execution fails | Halt with the database error |
 | Prechecks hold, execution succeeds, a postcheck fails | Halt: `MIGRATION.POSTCHECK_FAILED` |
 | All operations done, database differs from the end contract | Halt: `MIGRATION.SCHEMA_VERIFY_FAILED` |

@@ -50,7 +50,6 @@ import { deriveProvidedInvariants } from '@internal/migration-tools/invariants';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import {
   canonicalize,
-  defaultMongoIndexName,
   type MongoContract,
   modelFieldStoredAs,
   propertyBsonTypesOf,
@@ -137,6 +136,7 @@ import {
 } from './mongo-out-copy-reruns';
 import { byHandRenamePlacement, thenEmit } from './mongo-plan-text';
 import { type PlannedMigration, plannedMigrationsOf } from './mongo-planned-migrations';
+import { indexNameOf, indexReplacementOf } from './mongo-replaced-index';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -1648,10 +1648,6 @@ function isDuplicateKeyError(error: unknown): error is object {
   );
 }
 
-function indexNameOf(command: CreateIndexCommand): string {
-  return command.name ?? defaultMongoIndexName(command.keys);
-}
-
 /** Whether MongoDB refused to create an index because an existing one has the same name or the same keys, and another definition. */
 function isIndexConflictError(error: object): boolean {
   const code: unknown = Reflect.get(error, 'code');
@@ -2686,6 +2682,14 @@ export class MongoMigrationRunner {
             filterEvaluator,
           );
           if (failing !== undefined) {
+            const later = operations.slice(
+              operationIndex + 1,
+              migrations[progress.currentMigration]?.end,
+            );
+            if (skips && (await this.indexIsReplaced(operation, later, filterEvaluator))) {
+              progress.finished = operationIndex + 1;
+              continue;
+            }
             const failedCheck = failedCheckOf(operation.id, 'precheck', failing);
             const migration: MigrationOfOperation = {
               space,
@@ -3806,6 +3810,22 @@ export class MongoMigrationRunner {
   ): Promise<MongoCollation | undefined> {
     const collections = await inspectionExecutor.listCollections(new ListCollectionsCommand());
     return collectionCollationIn(collections, collection);
+  }
+
+  /** Whether `operation` drops an index whose name a later operation of its migration has already given to the new index. A collection cannot have two indexes of one name, so the old one is gone. See ADR 038, "Runner behavior". */
+  private async indexIsReplaced(
+    operation: MongoMigrationPlanOperation,
+    later: readonly AnyMongoMigrationOperation[],
+    filterEvaluator: FilterEvaluator,
+  ): Promise<boolean> {
+    const replacement = indexReplacementOf(operation, later);
+    if (replacement === undefined) return false;
+    const holds = (checks: readonly MongoMigrationCheck[]) =>
+      this.evaluateChecks(checks, this.deps.inspectionExecutor, filterEvaluator);
+    for (const check of replacement.oldIndex) {
+      if (await holds([check])) return false;
+    }
+    return (await holds(replacement.added)) && (await holds(replacement.newIndex));
   }
 
   private async allChecksSatisfied(
