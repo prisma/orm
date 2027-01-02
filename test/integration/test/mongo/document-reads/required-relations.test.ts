@@ -100,9 +100,9 @@ const related = {
   collection: 'posts',
   path: 'author_id',
   relation: 'author',
-  field: 'authorId',
+  keyField: 'authorId',
   relatedModel: 'User',
-  relatedField: 'id',
+  referencedField: 'id',
 };
 const named = { ...related, documentId: postId.toHexString() };
 
@@ -116,12 +116,12 @@ describe('an include of a required relation whose document is gone', () => {
     expect(error).toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
       message:
-        "Failed to include relation author of the document with _id 65f0000000000000000000a1 in collection 'posts': the relation is required, and there is no User whose id equals the authorId of the document. If other models share this collection, this may be a document of one of them, which is not damaged.",
+        "Failed to include relation author of the document with _id 65f0000000000000000000a1 in collection 'posts': the relation is required, and there is no User whose id equals the document's authorId. If other models share collection 'posts', this may be a document of one of them, which needs no User.",
     });
     expect(error.details).toEqual(named);
     expect(error.nextActions.map(({ label }) => label)).toEqual([
       'If the User may be gone, declare relation author optional: with ? in a Prisma schema, or with optional: true in TypeScript. It then reads as null',
-      'Repair the reference: give authorId the id of a User that exists',
+      'Repair the data: restore the User, set authorId to the id of the right User, or delete the document',
       'Leave the include out of the read',
     ]);
     expect(JSON.stringify([error, error.message])).not.toContain(gone.toHexString());
@@ -132,6 +132,9 @@ describe('an include of a required relation whose document is gone', () => {
     await stored('posts').insertOne(post);
 
     const withoutId = await failureOf(posts().select('title').include('author').first());
+    expect(withoutId.message).toContain(
+      "Failed to include relation author of a document in collection 'posts': the relation is required",
+    );
     expect(withoutId.details).toEqual(related);
     expect(withoutId.nextActions[0]).toMatchObject({
       label: 'To learn which document it is, add its id to the select and read again',

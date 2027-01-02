@@ -1328,8 +1328,8 @@ type BelongsToOptions<
 > = ReferenceOptions<Target, From, To> & {
   /**
    * Whether the related document may be absent. Defaults to whether any `from`
-   * field is optional. `true` is also right over required fields, when the
-   * related document may be gone; `false` over an optional one is rejected.
+   * field is optional. Set it to `true` although all of them are required if
+   * the related document may be gone. `false` is rejected if one is optional.
    */
   readonly optional: Nullable;
 };

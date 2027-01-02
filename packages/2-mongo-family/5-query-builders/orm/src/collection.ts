@@ -635,7 +635,7 @@ export class MongoCollectionImpl<
       );
     }
 
-    const storedField = storedNameOfCallerField(this.#storedNames(), localField);
+    const storedKeyField = storedNameOfCallerField(this.#storedNames(), localField);
     const isRequired =
       (ref.cardinality === 'N:1' || ref.cardinality === '1:1') && ref.nullable === false;
     const includeExpr: MongoIncludeExpr = {
@@ -645,21 +645,21 @@ export class MongoCollectionImpl<
       targetModel,
       variantFilter: variantFilterOf(this.#contract, targetModelName),
       from: resolveCollectionName(targetModel, targetModelName),
-      localField: storedField,
+      localField: storedKeyField,
       foreignField: storedNameOfCallerField(
         modelStoredNamesOf(this.#contract, targetModelName),
         foreignField,
       ),
       cardinality: ref.cardinality,
       ...ifDefined(
-        'requiredBy',
+        'requiredRelation',
         isRequired
           ? {
               relation: relationName,
-              field: localField,
-              storedField,
+              keyField: localField,
+              storedKeyField,
               relatedModel: targetModelName,
-              relatedField: foreignField,
+              referencedField: foreignField,
             }
           : undefined,
       ),

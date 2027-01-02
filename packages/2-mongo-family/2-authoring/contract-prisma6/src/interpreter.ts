@@ -1563,11 +1563,11 @@ interface RelationArguments {
 interface RelationSides {
   readonly model: string;
   readonly target: string;
-  readonly canLoseKey: boolean;
+  readonly canSetKeyToNull: boolean;
 }
 
 /**
- * What removing `onDelete` or `onUpdate` does to the Prisma 6 app. The Prisma 6 client emulates referential actions on MongoDB with these defaults: `onDelete` is `Restrict` where the key is required, also on an optional relation (a delete fails with P2014), and `SetNull` where both are optional, and `onUpdate` is `Cascade`.
+ * What removing `onDelete` or `onUpdate` does to the Prisma 6 app. The Prisma 6 client emulates referential actions on MongoDB with these defaults: `onUpdate` is `Cascade`. `onDelete` is `SetNull` if the relation and its key are both optional. Otherwise it is `Restrict`, and deleting a document that another one refers to fails with P2014.
  */
 function referentialActionRemoval(
   key: 'onDelete' | 'onUpdate',
@@ -1581,7 +1581,7 @@ function referentialActionRemoval(
           when: 'its default',
           effect: `changing the field a ${sides.model} refers to in a ${sides.target} updates the key in its ${sides.model} documents`,
         }
-      : sides.canLoseKey
+      : sides.canSetKeyToNull
         ? {
             action: 'SetNull',
             when: 'its default for an optional key',
@@ -1598,8 +1598,7 @@ function referentialActionRemoval(
   return `The Prisma 6 client emulates referential actions, so removing "${key}: ${declared}" also changes the Prisma 6 app: its client then applies ${fallback.action}, ${fallback.when}, so ${fallback.effect}.`;
 }
 
-/** Whether every field that `@relation(fields: [...])` names is optional. */
-function isKeyOptional(relation: ResolvedAttribute, model: ModelSymbol): boolean {
+function areAllKeyFieldsOptional(relation: ResolvedAttribute, model: ModelSymbol): boolean {
   const fields = relation.args.find((arg) => arg.kind !== 'positional' && arg.name === 'fields');
   const names = (fields === undefined ? undefined : identifierList(fields)) ?? [];
   return names.every((name) => model.fields[name]?.optional === true);
@@ -1751,7 +1750,7 @@ function readRelationFields(
             {
               model: symbol.name,
               target: field.typeName,
-              canLoseKey: field.optional && isKeyOptional(relation, symbol),
+              canSetKeyToNull: field.optional && areAllKeyFieldsOptional(relation, symbol),
             },
             sourceId,
             diagnostics,

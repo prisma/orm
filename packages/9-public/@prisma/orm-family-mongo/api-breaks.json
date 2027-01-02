@@ -5,8 +5,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "8e4368253c77f494",
-    "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; and `variantFilter`, the condition that a related document is of the variant the relation targets, so that `include()` no longer returns documents of other variants; code that builds an include by hand must set both. See upgrade-instructions/pending/mongo-include-alias and upgrade-instructions/pending/mongo-one-operation-per-field. Its last argument is the contract in place of the contract's storage, because the shape of the result also depends on the contract's control policy. See upgrade-instructions/pending/mongo-reads-refuse. An include can have the optional property `requiredBy`, which makes a read fail if a required relation finds no document; code that builds an include need not set it. See upgrade-instructions/pending/mongo-required-relation-refuses."
+    "fingerprint": "11532331f35dc0c2",
+    "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; and `variantFilter`, the condition that a related document is of the variant the relation targets, so that `include()` no longer returns documents of other variants; code that builds an include by hand must set both. See upgrade-instructions/pending/mongo-include-alias and upgrade-instructions/pending/mongo-one-operation-per-field. Its last argument is the contract in place of the contract's storage, because the shape of the result also depends on the contract's control policy. See upgrade-instructions/pending/mongo-reads-refuse. An include can have the optional property `requiredRelation`, which makes a read fail if a required relation finds no document; code that builds an include need not set it. See upgrade-instructions/pending/mongo-required-relation-refuses."
   },
   {
     "path": "./contract-prisma6/provider",
@@ -59,7 +59,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "d83a33ff24c47837",
+    "fingerprint": "67255d4e213eee26",
     "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone. The `contradiction` of its kind `relationNullability` can only be `declared-required` now, because an optional relation over a required key is accepted."
   },
   {
@@ -86,7 +86,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "d83a33ff24c47837",
+    "fingerprint": "67255d4e213eee26",
     "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone. The `contradiction` of its kind `relationNullability` can only be `declared-required` now, because an optional relation over a required key is accepted."
   },
   {
@@ -113,7 +113,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "9cffce0e99762858",
+    "fingerprint": "cbcae8d7dae92fc6",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`. The shape of a query plan also gains optional properties, which that comparison reports for the same reason."
   },
   {
@@ -122,7 +122,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "f0964c0c9a1421b4",
+    "fingerprint": "7a1265e40e783d33",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`. The shape of a query plan also gains optional properties, which that comparison reports for the same reason."
   },
   {
@@ -131,7 +131,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "da903a624edac4b3",
+    "fingerprint": "d797a95138a149ce",
     "reason": "It takes the contract and the collection in place of the contract's storage, because a read checks each document against the shape, and the control policy, which is outside the storage, decides whether a missing list reads as an empty one. They are required, because a shape made without them would leave values unchecked. See upgrade-instructions/pending/mongo-reads-refuse."
   },
   {
@@ -140,7 +140,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "d35eed515194aa76",
+    "fingerprint": "44b8fa7da6477c3a",
     "reason": "It takes the contract and the collection in place of the contract's storage, because a read checks each document against the shape, and the control policy, which is outside the storage, decides whether a missing list reads as an empty one. They are required, because a shape made without them would leave values unchecked. See upgrade-instructions/pending/mongo-reads-refuse."
   }
 ]

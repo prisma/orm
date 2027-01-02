@@ -405,12 +405,12 @@ describe('compileMongoQuery', () => {
   });
 
   it('describes what a required relation joins as required, with what its failure names', () => {
-    const requiredBy = {
+    const requiredRelation = {
       relation: 'author',
-      field: 'authorId',
-      storedField: 'authorId',
+      keyField: 'authorId',
+      storedKeyField: 'authorId',
       relatedModel: 'User',
-      relatedField: '_id',
+      referencedField: '_id',
     };
     const state: MongoCollectionState = {
       ...emptyCollectionState(),
@@ -425,7 +425,7 @@ describe('compileMongoQuery', () => {
           localField: 'authorId',
           foreignField: '_id',
           cardinality: 'N:1',
-          requiredBy,
+          requiredRelation,
         },
       ],
     };
@@ -436,7 +436,9 @@ describe('compileMongoQuery', () => {
       testPostModel,
       emptyContract,
     );
-    expect(resultShape).toMatchObject({ fields: { author: { nullable: false, requiredBy } } });
+    expect(resultShape).toMatchObject({
+      fields: { author: { nullable: false, requiredRelation } },
+    });
   });
 
   it.each([

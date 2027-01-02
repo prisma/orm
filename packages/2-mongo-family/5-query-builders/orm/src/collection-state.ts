@@ -16,7 +16,7 @@ export interface MongoIncludeExpr {
   readonly foreignField: string;
   readonly cardinality: '1:1' | 'N:1' | '1:N' | 'N:M';
   /** Set when the relation is required, so that a read fails if the related document is gone. */
-  readonly requiredBy?: MongoRequiredRelation;
+  readonly requiredRelation?: MongoRequiredRelation;
 }
 
 export interface MongoCollectionState {

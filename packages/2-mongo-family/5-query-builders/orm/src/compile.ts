@@ -51,10 +51,10 @@ function includeShape(
   return isToOne(include)
     ? {
         kind: 'document',
-        nullable: include.requiredBy === undefined,
+        nullable: include.requiredRelation === undefined,
         fields,
         collection,
-        ...ifDefined('requiredBy', include.requiredBy),
+        ...ifDefined('requiredRelation', include.requiredRelation),
       }
     : {
         kind: 'array',

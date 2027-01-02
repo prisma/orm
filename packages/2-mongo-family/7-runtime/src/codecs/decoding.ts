@@ -154,15 +154,19 @@ function nextActionsFor(
   }
 }
 
-const MAY_BE_OF_OTHER_MODEL =
+const OTHER_MODEL_HINT =
   ' If other models share this collection, this may be a document of one of them, which is not damaged.';
 
-/** The failure of an include of a required relation that joined no document to the one at `location`. Its `path` is the stored key, because that is what the document holds of the relation. */
-function missingRelatedFailure(location: DocumentLocation, requiredBy: MongoRequiredRelation) {
-  const { relation, field, storedField, relatedModel, relatedField } = requiredBy;
+/** The error for the document at `location` when its required relation was included and the related document does not exist. Its `path` is the stored name of the field that holds the key, because the document has no field for the relation itself. */
+function missingRelatedFailure(
+  location: DocumentLocation,
+  requiredRelation: MongoRequiredRelation,
+) {
+  const { relation, keyField, storedKeyField, relatedModel, referencedField } = requiredRelation;
   const { collection, idShape, storedId } = location;
   const documentId = describeDocumentId(storedId);
-  const ofDocument = documentId === undefined ? '' : ` of the document with _id ${documentId}`;
+  const ofDocument =
+    documentId === undefined ? ' of a document' : ` of the document with _id ${documentId}`;
   const addId: NextAction = {
     kind: 'edit-file',
     label: 'To learn which document it is, add its id to the select and read again',
@@ -175,24 +179,24 @@ function missingRelatedFailure(location: DocumentLocation, requiredBy: MongoRequ
     },
     {
       kind: 'user-choice',
-      label: isInDocumentId(storedField)
-        ? `Repair the reference: store the ${relatedModel} that belongs to the document, or delete the document`
-        : `Repair the reference: give ${field} the ${relatedField} of a ${relatedModel} that exists`,
+      label: isInDocumentId(storedKeyField)
+        ? `Repair the data: store the ${relatedModel} that belongs to the document, or delete the document`
+        : `Repair the data: restore the ${relatedModel}, set ${keyField} to the ${referencedField} of the right ${relatedModel}, or delete the document`,
     },
     LEAVE_OUT_INCLUDE,
   ];
   return Object.assign(
     runtimeError(
       'RUNTIME.DECODE_FAILED',
-      `Failed to include relation ${relation}${ofDocument} in collection '${collection}': the relation is required, and there is no ${relatedModel} whose ${relatedField} equals the ${field} of the document.${MAY_BE_OF_OTHER_MODEL}`,
+      `Failed to include relation ${relation}${ofDocument} in collection '${collection}': the relation is required, and there is no ${relatedModel} whose ${referencedField} equals the document's ${keyField}. If other models share collection '${collection}', this may be a document of one of them, which needs no ${relatedModel}.`,
       {
         collection,
-        path: storedField,
+        path: storedKeyField,
         ...ifDefined('documentId', documentId),
         relation,
-        field,
+        keyField,
         relatedModel,
-        relatedField,
+        referencedField,
       },
     ),
     { nextActions },
@@ -234,8 +238,7 @@ function decodeFailure(
     documentId === undefined ? ofRefusedId : ` of the document with _id ${documentId}`;
   const sentence = /[.!?]$/.test(problem) ? problem : `${problem}.`;
   // A document that is gone needs no repair, and one that was just written is of this model.
-  const otherModel =
-    returnedBy === 'delete' || returnedBy === 'insert' ? '' : MAY_BE_OF_OTHER_MODEL;
+  const otherModel = returnedBy === 'delete' || returnedBy === 'insert' ? '' : OTHER_MODEL_HINT;
   return Object.assign(
     runtimeError(
       'RUNTIME.DECODE_FAILED',
@@ -430,8 +433,8 @@ export async function decodeMongoRow(
       assign([]);
       return;
     }
-    if (fieldShape.kind === 'document' && fieldShape.requiredBy !== undefined) {
-      missingRelated.push(fieldShape.requiredBy);
+    if (fieldShape.kind === 'document' && fieldShape.requiredRelation !== undefined) {
+      missingRelated.push(fieldShape.requiredRelation);
       return;
     }
     if (!isElement) {
@@ -557,7 +560,7 @@ export async function decodeMongoRow(
     const documentId = isRefused ? undefined : describeDocumentId(error.location.storedId);
     throw decodeFailure(error, documentId, isRefused);
   }
-  // Only once everything else fits: where the key itself is wrong, the key has to be repaired.
+  // Checked last, because a missing or wrong key also finds no related document, and then the error should be about the key.
   const [firstMissing] = missingRelated;
   if (firstMissing !== undefined) throw missingRelatedFailure(location, firstMissing);
   return out;
