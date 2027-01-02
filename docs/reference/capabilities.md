@@ -257,7 +257,7 @@ SQLite's version is that of the SQLite library in the process that runs the comm
 
 ## MongoDB
 
-A MongoDB contract lists no capabilities, because MongoDB's components declare none.
+A MongoDB contract lists no capabilities, because MongoDB's components declare none. The server's version is still checked: signing, verifying and the migration commands refuse a server older than MongoDB 7.0.3, or one whose version they can't read, with the codes in [Where each check happens](#where-each-check-happens).
 
 ## Capabilities that choose how includes load
 
