@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'833e0a8d8877673cf099268e6ec3b7c4387c10b25eded6c3c909facbe73ff573'>;
+  StorageHashBase<'0063d8a3a98bea95ded56e3cbaa8312d38b6feeada79395c5f32382a01682f2b'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -243,7 +243,18 @@ type ContractBase = Omit<
                         readonly additionalProperties: false;
                         readonly bsonType: 'object';
                         readonly properties: {
-                          readonly amount: { readonly bsonType: 'int' };
+                          readonly amount: {
+                            readonly anyOf: readonly [
+                              { readonly bsonType: 'int' },
+                              {
+                                readonly bsonType: readonly ['long', 'double'];
+                                readonly maximum: 2147483647;
+                                readonly minimum: -2147483648;
+                                readonly multipleOf: 1;
+                              },
+                            ];
+                            readonly bsonType: readonly ['int', 'long', 'double'];
+                          };
                           readonly brand: { readonly bsonType: 'string' };
                           readonly image: {
                             readonly additionalProperties: false;
@@ -256,7 +267,18 @@ type ContractBase = Omit<
                             readonly additionalProperties: false;
                             readonly bsonType: 'object';
                             readonly properties: {
-                              readonly amount: { readonly bsonType: 'double' };
+                              readonly amount: {
+                                readonly anyOf: readonly [
+                                  { readonly bsonType: 'double' },
+                                  { readonly bsonType: 'int' },
+                                  {
+                                    readonly bsonType: 'long';
+                                    readonly maximum: 9007199254740991;
+                                    readonly minimum: -9007199254740991;
+                                  },
+                                ];
+                                readonly bsonType: readonly ['double', 'int', 'long'];
+                              };
                               readonly currency: { readonly bsonType: 'string' };
                             };
                             readonly required: readonly ['amount', 'currency'];
@@ -387,18 +409,84 @@ type ContractBase = Omit<
                         readonly additionalProperties: false;
                         readonly bsonType: 'object';
                         readonly properties: {
-                          readonly amount: { readonly bsonType: 'int' };
-                          readonly lineTotal: { readonly bsonType: 'double' };
+                          readonly amount: {
+                            readonly anyOf: readonly [
+                              { readonly bsonType: 'int' },
+                              {
+                                readonly bsonType: readonly ['long', 'double'];
+                                readonly maximum: 2147483647;
+                                readonly minimum: -2147483648;
+                                readonly multipleOf: 1;
+                              },
+                            ];
+                            readonly bsonType: readonly ['int', 'long', 'double'];
+                          };
+                          readonly lineTotal: {
+                            readonly anyOf: readonly [
+                              { readonly bsonType: 'double' },
+                              { readonly bsonType: 'int' },
+                              {
+                                readonly bsonType: 'long';
+                                readonly maximum: 9007199254740991;
+                                readonly minimum: -9007199254740991;
+                              },
+                            ];
+                            readonly bsonType: readonly ['double', 'int', 'long'];
+                          };
                           readonly name: { readonly bsonType: 'string' };
-                          readonly unitPrice: { readonly bsonType: 'double' };
+                          readonly unitPrice: {
+                            readonly anyOf: readonly [
+                              { readonly bsonType: 'double' },
+                              { readonly bsonType: 'int' },
+                              {
+                                readonly bsonType: 'long';
+                                readonly maximum: 9007199254740991;
+                                readonly minimum: -9007199254740991;
+                              },
+                            ];
+                            readonly bsonType: readonly ['double', 'int', 'long'];
+                          };
                         };
                         readonly required: readonly ['amount', 'lineTotal', 'name', 'unitPrice'];
                       };
                     };
                     readonly orderId: { readonly bsonType: 'objectId' };
-                    readonly subtotal: { readonly bsonType: 'double' };
-                    readonly tax: { readonly bsonType: 'double' };
-                    readonly total: { readonly bsonType: 'double' };
+                    readonly subtotal: {
+                      readonly anyOf: readonly [
+                        { readonly bsonType: 'double' },
+                        { readonly bsonType: 'int' },
+                        {
+                          readonly bsonType: 'long';
+                          readonly maximum: 9007199254740991;
+                          readonly minimum: -9007199254740991;
+                        },
+                      ];
+                      readonly bsonType: readonly ['double', 'int', 'long'];
+                    };
+                    readonly tax: {
+                      readonly anyOf: readonly [
+                        { readonly bsonType: 'double' },
+                        { readonly bsonType: 'int' },
+                        {
+                          readonly bsonType: 'long';
+                          readonly maximum: 9007199254740991;
+                          readonly minimum: -9007199254740991;
+                        },
+                      ];
+                      readonly bsonType: readonly ['double', 'int', 'long'];
+                    };
+                    readonly total: {
+                      readonly anyOf: readonly [
+                        { readonly bsonType: 'double' },
+                        { readonly bsonType: 'int' },
+                        {
+                          readonly bsonType: 'long';
+                          readonly maximum: 9007199254740991;
+                          readonly minimum: -9007199254740991;
+                        },
+                      ];
+                      readonly bsonType: readonly ['double', 'int', 'long'];
+                    };
                   };
                   readonly required: readonly [
                     '_id',
@@ -475,7 +563,18 @@ type ContractBase = Omit<
                         readonly additionalProperties: false;
                         readonly bsonType: 'object';
                         readonly properties: {
-                          readonly amount: { readonly bsonType: 'int' };
+                          readonly amount: {
+                            readonly anyOf: readonly [
+                              { readonly bsonType: 'int' },
+                              {
+                                readonly bsonType: readonly ['long', 'double'];
+                                readonly maximum: 2147483647;
+                                readonly minimum: -2147483648;
+                                readonly multipleOf: 1;
+                              },
+                            ];
+                            readonly bsonType: readonly ['int', 'long', 'double'];
+                          };
                           readonly brand: { readonly bsonType: 'string' };
                           readonly image: {
                             readonly additionalProperties: false;
@@ -488,7 +587,18 @@ type ContractBase = Omit<
                             readonly additionalProperties: false;
                             readonly bsonType: 'object';
                             readonly properties: {
-                              readonly amount: { readonly bsonType: 'double' };
+                              readonly amount: {
+                                readonly anyOf: readonly [
+                                  { readonly bsonType: 'double' },
+                                  { readonly bsonType: 'int' },
+                                  {
+                                    readonly bsonType: 'long';
+                                    readonly maximum: 9007199254740991;
+                                    readonly minimum: -9007199254740991;
+                                  },
+                                ];
+                                readonly bsonType: readonly ['double', 'int', 'long'];
+                              };
                               readonly currency: { readonly bsonType: 'string' };
                             };
                             readonly required: readonly ['amount', 'currency'];
@@ -586,7 +696,18 @@ type ContractBase = Omit<
                     readonly description: { readonly bsonType: 'string' };
                     readonly embedding: {
                       readonly bsonType: readonly ['null', 'array'];
-                      readonly items: { readonly bsonType: 'double' };
+                      readonly items: {
+                        readonly anyOf: readonly [
+                          { readonly bsonType: 'double' },
+                          { readonly bsonType: 'int' },
+                          {
+                            readonly bsonType: 'long';
+                            readonly maximum: 9007199254740991;
+                            readonly minimum: -9007199254740991;
+                          },
+                        ];
+                        readonly bsonType: readonly ['double', 'int', 'long'];
+                      };
                     };
                     readonly image: {
                       readonly additionalProperties: false;
@@ -599,7 +720,18 @@ type ContractBase = Omit<
                       readonly additionalProperties: false;
                       readonly bsonType: 'object';
                       readonly properties: {
-                        readonly amount: { readonly bsonType: 'double' };
+                        readonly amount: {
+                          readonly anyOf: readonly [
+                            { readonly bsonType: 'double' },
+                            { readonly bsonType: 'int' },
+                            {
+                              readonly bsonType: 'long';
+                              readonly maximum: 9007199254740991;
+                              readonly minimum: -9007199254740991;
+                            },
+                          ];
+                          readonly bsonType: readonly ['double', 'int', 'long'];
+                        };
                         readonly currency: { readonly bsonType: 'string' };
                       };
                       readonly required: readonly ['amount', 'currency'];

@@ -786,7 +786,25 @@
                       "bsonType": "bool"
                     },
                     "age": {
-                      "bsonType": "int"
+                      "anyOf": [
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": [
+                            "long",
+                            "double"
+                          ],
+                          "maximum": 2147483647,
+                          "minimum": -2147483648,
+                          "multipleOf": 1
+                        }
+                      ],
+                      "bsonType": [
+                        "int",
+                        "long",
+                        "double"
+                      ]
                     },
                     "avatar": {
                       "bsonType": [
@@ -833,10 +851,44 @@
                                   "bsonType": "object",
                                   "properties": {
                                     "lat": {
-                                      "bsonType": "double"
+                                      "anyOf": [
+                                        {
+                                          "bsonType": "double"
+                                        },
+                                        {
+                                          "bsonType": "int"
+                                        },
+                                        {
+                                          "bsonType": "long",
+                                          "maximum": 9007199254740991,
+                                          "minimum": -9007199254740991
+                                        }
+                                      ],
+                                      "bsonType": [
+                                        "double",
+                                        "int",
+                                        "long"
+                                      ]
                                     },
                                     "lng": {
-                                      "bsonType": "double"
+                                      "anyOf": [
+                                        {
+                                          "bsonType": "double"
+                                        },
+                                        {
+                                          "bsonType": "int"
+                                        },
+                                        {
+                                          "bsonType": "long",
+                                          "maximum": 9007199254740991,
+                                          "minimum": -9007199254740991
+                                        }
+                                      ],
+                                      "bsonType": [
+                                        "double",
+                                        "int",
+                                        "long"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -914,10 +966,44 @@
                                 "bsonType": "object",
                                 "properties": {
                                   "lat": {
-                                    "bsonType": "double"
+                                    "anyOf": [
+                                      {
+                                        "bsonType": "double"
+                                      },
+                                      {
+                                        "bsonType": "int"
+                                      },
+                                      {
+                                        "bsonType": "long",
+                                        "maximum": 9007199254740991,
+                                        "minimum": -9007199254740991
+                                      }
+                                    ],
+                                    "bsonType": [
+                                      "double",
+                                      "int",
+                                      "long"
+                                    ]
                                   },
                                   "lng": {
-                                    "bsonType": "double"
+                                    "anyOf": [
+                                      {
+                                        "bsonType": "double"
+                                      },
+                                      {
+                                        "bsonType": "int"
+                                      },
+                                      {
+                                        "bsonType": "long",
+                                        "maximum": 9007199254740991,
+                                        "minimum": -9007199254740991
+                                      }
+                                    ],
+                                    "bsonType": [
+                                      "double",
+                                      "int",
+                                      "long"
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -975,12 +1061,46 @@
                       ]
                     },
                     "score": {
-                      "bsonType": "double"
+                      "anyOf": [
+                        {
+                          "bsonType": "double"
+                        },
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": "long",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991
+                        }
+                      ],
+                      "bsonType": [
+                        "double",
+                        "int",
+                        "long"
+                      ]
                     },
                     "scores": {
                       "bsonType": "array",
                       "items": {
-                        "bsonType": "double"
+                        "anyOf": [
+                          {
+                            "bsonType": "double"
+                          },
+                          {
+                            "bsonType": "int"
+                          },
+                          {
+                            "bsonType": "long",
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991
+                          }
+                        ],
+                        "bsonType": [
+                          "double",
+                          "int",
+                          "long"
+                        ]
                       }
                     },
                     "settings": {
@@ -996,7 +1116,25 @@
                       ]
                     },
                     "visits": {
-                      "bsonType": "long"
+                      "anyOf": [
+                        {
+                          "bsonType": "long"
+                        },
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": "double",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "multipleOf": 1
+                        }
+                      ],
+                      "bsonType": [
+                        "long",
+                        "int",
+                        "double"
+                      ]
                     }
                   },
                   "required": [
@@ -1114,7 +1252,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "a0800d94d339454e0e4df2ea32484e75358f5743526f806f5ff8275855eadc4a"
+    "storageHash": "ea4c18d69d047b398f115bf44728929f5051e3ec1073c8ded754f030904a709d"
   },
   "requiredCapabilities": [],
   "extensions": {},

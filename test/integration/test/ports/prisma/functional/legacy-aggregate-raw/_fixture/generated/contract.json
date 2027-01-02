@@ -361,7 +361,25 @@
                       "bsonType": "objectId"
                     },
                     "age": {
-                      "bsonType": "int"
+                      "anyOf": [
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": [
+                            "long",
+                            "double"
+                          ],
+                          "maximum": 2147483647,
+                          "minimum": -2147483648,
+                          "multipleOf": 1
+                        }
+                      ],
+                      "bsonType": [
+                        "int",
+                        "long",
+                        "double"
+                      ]
                     },
                     "email": {
                       "bsonType": "string"
@@ -390,7 +408,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "05b0e0c196387ca34a963af622068be0f3446cdb81cb690357a5889824f09634"
+    "storageHash": "22caa217fb71d326239f59eb45ccf5f8b80a78002e3044a62c96a6e19397f1af"
   },
   "requiredCapabilities": [],
   "extensions": {},

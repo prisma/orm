@@ -18,7 +18,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'a0800d94d339454e0e4df2ea32484e75358f5743526f806f5ff8275855eadc4a'>;
+  StorageHashBase<'ea4c18d69d047b398f115bf44728929f5051e3ec1073c8ded754f030904a709d'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -217,7 +217,18 @@ type ContractBase = Omit<
                   readonly properties: {
                     readonly _id: { readonly bsonType: 'objectId' };
                     readonly active: { readonly bsonType: 'bool' };
-                    readonly age: { readonly bsonType: 'int' };
+                    readonly age: {
+                      readonly anyOf: readonly [
+                        { readonly bsonType: 'int' },
+                        {
+                          readonly bsonType: readonly ['long', 'double'];
+                          readonly maximum: 2147483647;
+                          readonly minimum: -2147483648;
+                          readonly multipleOf: 1;
+                        },
+                      ];
+                      readonly bsonType: readonly ['int', 'long', 'double'];
+                    };
                     readonly avatar: { readonly bsonType: readonly ['null', 'binData'] };
                     readonly balance: { readonly bsonType: 'decimal' };
                     readonly email: { readonly bsonType: 'string' };
@@ -240,8 +251,30 @@ type ContractBase = Omit<
                                   readonly additionalProperties: false;
                                   readonly bsonType: 'object';
                                   readonly properties: {
-                                    readonly lat: { readonly bsonType: 'double' };
-                                    readonly lng: { readonly bsonType: 'double' };
+                                    readonly lat: {
+                                      readonly anyOf: readonly [
+                                        { readonly bsonType: 'double' },
+                                        { readonly bsonType: 'int' },
+                                        {
+                                          readonly bsonType: 'long';
+                                          readonly maximum: 9007199254740991;
+                                          readonly minimum: -9007199254740991;
+                                        },
+                                      ];
+                                      readonly bsonType: readonly ['double', 'int', 'long'];
+                                    };
+                                    readonly lng: {
+                                      readonly anyOf: readonly [
+                                        { readonly bsonType: 'double' },
+                                        { readonly bsonType: 'int' },
+                                        {
+                                          readonly bsonType: 'long';
+                                          readonly maximum: 9007199254740991;
+                                          readonly minimum: -9007199254740991;
+                                        },
+                                      ];
+                                      readonly bsonType: readonly ['double', 'int', 'long'];
+                                    };
                                   };
                                   readonly required: readonly ['lat', 'lng'];
                                 },
@@ -281,8 +314,30 @@ type ContractBase = Omit<
                                 readonly additionalProperties: false;
                                 readonly bsonType: 'object';
                                 readonly properties: {
-                                  readonly lat: { readonly bsonType: 'double' };
-                                  readonly lng: { readonly bsonType: 'double' };
+                                  readonly lat: {
+                                    readonly anyOf: readonly [
+                                      { readonly bsonType: 'double' },
+                                      { readonly bsonType: 'int' },
+                                      {
+                                        readonly bsonType: 'long';
+                                        readonly maximum: 9007199254740991;
+                                        readonly minimum: -9007199254740991;
+                                      },
+                                    ];
+                                    readonly bsonType: readonly ['double', 'int', 'long'];
+                                  };
+                                  readonly lng: {
+                                    readonly anyOf: readonly [
+                                      { readonly bsonType: 'double' },
+                                      { readonly bsonType: 'int' },
+                                      {
+                                        readonly bsonType: 'long';
+                                        readonly maximum: 9007199254740991;
+                                        readonly minimum: -9007199254740991;
+                                      },
+                                    ];
+                                    readonly bsonType: readonly ['double', 'int', 'long'];
+                                  };
                                 };
                                 readonly required: readonly ['lat', 'lng'];
                               },
@@ -311,10 +366,32 @@ type ContractBase = Omit<
                       readonly bsonType: 'string';
                       readonly enum: readonly ['reader', 'editor'];
                     };
-                    readonly score: { readonly bsonType: 'double' };
+                    readonly score: {
+                      readonly anyOf: readonly [
+                        { readonly bsonType: 'double' },
+                        { readonly bsonType: 'int' },
+                        {
+                          readonly bsonType: 'long';
+                          readonly maximum: 9007199254740991;
+                          readonly minimum: -9007199254740991;
+                        },
+                      ];
+                      readonly bsonType: readonly ['double', 'int', 'long'];
+                    };
                     readonly scores: {
                       readonly bsonType: 'array';
-                      readonly items: { readonly bsonType: 'double' };
+                      readonly items: {
+                        readonly anyOf: readonly [
+                          { readonly bsonType: 'double' },
+                          { readonly bsonType: 'int' },
+                          {
+                            readonly bsonType: 'long';
+                            readonly maximum: 9007199254740991;
+                            readonly minimum: -9007199254740991;
+                          },
+                        ];
+                        readonly bsonType: readonly ['double', 'int', 'long'];
+                      };
                     };
                     readonly settings: {
                       readonly bsonType: readonly [
@@ -328,7 +405,19 @@ type ContractBase = Omit<
                         'null',
                       ];
                     };
-                    readonly visits: { readonly bsonType: 'long' };
+                    readonly visits: {
+                      readonly anyOf: readonly [
+                        { readonly bsonType: 'long' },
+                        { readonly bsonType: 'int' },
+                        {
+                          readonly bsonType: 'double';
+                          readonly maximum: 9007199254740991;
+                          readonly minimum: -9007199254740991;
+                          readonly multipleOf: 1;
+                        },
+                      ];
+                      readonly bsonType: readonly ['long', 'int', 'double'];
+                    };
                   };
                   readonly required: readonly [
                     '_id',

@@ -504,7 +504,25 @@
                           "bsonType": "string"
                         },
                         "duration": {
-                          "bsonType": "int"
+                          "anyOf": [
+                            {
+                              "bsonType": "int"
+                            },
+                            {
+                              "bsonType": [
+                                "long",
+                                "double"
+                              ],
+                              "maximum": 2147483647,
+                              "minimum": -2147483648,
+                              "multipleOf": 1
+                            }
+                          ],
+                          "bsonType": [
+                            "int",
+                            "long",
+                            "double"
+                          ]
                         },
                         "kind": {
                           "enum": [
@@ -776,7 +794,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "5aed579896f18c4efabba0741707a3eca104bfcf39e72a99fb60e057b9f85e6d"
+    "storageHash": "004c60bbf57e72911a77d7de3977421d4e866f6a16c1d3f66a022eb7bf51e0a4"
   },
   "requiredCapabilities": [],
   "extensions": {},

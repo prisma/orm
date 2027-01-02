@@ -440,7 +440,25 @@
                           "bsonType": "objectId"
                         },
                         "severity": {
-                          "bsonType": "int"
+                          "anyOf": [
+                            {
+                              "bsonType": "int"
+                            },
+                            {
+                              "bsonType": [
+                                "long",
+                                "double"
+                              ],
+                              "maximum": 2147483647,
+                              "minimum": -2147483648,
+                              "multipleOf": 1
+                            }
+                          ],
+                          "bsonType": [
+                            "int",
+                            "long",
+                            "double"
+                          ]
                         },
                         "title": {
                           "bsonType": "string"
@@ -574,7 +592,25 @@
                           "bsonType": "objectId"
                         },
                         "level": {
-                          "bsonType": "int"
+                          "anyOf": [
+                            {
+                              "bsonType": "int"
+                            },
+                            {
+                              "bsonType": [
+                                "long",
+                                "double"
+                              ],
+                              "maximum": 2147483647,
+                              "minimum": -2147483648,
+                              "multipleOf": 1
+                            }
+                          ],
+                          "bsonType": [
+                            "int",
+                            "long",
+                            "double"
+                          ]
                         }
                       },
                       "required": [
@@ -686,7 +722,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "c3bcf7c00ef05b9f4a9e3a8f40706056f073c46ddc7c1523adbfbfc59d3f4b25"
+    "storageHash": "f4e2dfc2559df5fa8952697ce3e3397bcbd3b95a8a3f4fe681629ca192205e8d"
   },
   "requiredCapabilities": [],
   "extensions": {},

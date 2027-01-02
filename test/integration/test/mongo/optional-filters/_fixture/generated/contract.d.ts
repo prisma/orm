@@ -17,7 +17,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'bd15b61cddf7f7264afd6240f7b6191eadced91b67c46dd1ff49efdf76de3847'>;
+  StorageHashBase<'297359a84dd59b7e22d0bf76495ee5363abc7e4ca649852fed70511d34fd6268'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -84,17 +84,50 @@ type ContractBase = Omit<
                   readonly bsonType: 'object';
                   readonly properties: {
                     readonly _id: { readonly bsonType: 'objectId' };
-                    readonly authorId: { readonly bsonType: readonly ['null', 'int'] };
+                    readonly authorId: {
+                      readonly anyOf: readonly [
+                        { readonly bsonType: readonly ['null', 'int'] },
+                        {
+                          readonly bsonType: readonly ['long', 'double'];
+                          readonly maximum: 2147483647;
+                          readonly minimum: -2147483648;
+                          readonly multipleOf: 1;
+                        },
+                      ];
+                      readonly bsonType: readonly ['null', 'int', 'long', 'double'];
+                    };
                     readonly createdAt: { readonly bsonType: 'date' };
                     readonly published: { readonly bsonType: 'bool' };
                     readonly slug: { readonly bsonType: 'string' };
                     readonly status: { readonly bsonType: 'string' };
-                    readonly stock: { readonly bsonType: 'int' };
+                    readonly stock: {
+                      readonly anyOf: readonly [
+                        { readonly bsonType: 'int' },
+                        {
+                          readonly bsonType: readonly ['long', 'double'];
+                          readonly maximum: 2147483647;
+                          readonly minimum: -2147483648;
+                          readonly multipleOf: 1;
+                        },
+                      ];
+                      readonly bsonType: readonly ['int', 'long', 'double'];
+                    };
                     readonly tags: {
                       readonly bsonType: 'array';
                       readonly items: { readonly bsonType: 'string' };
                     };
-                    readonly tenantId: { readonly bsonType: 'int' };
+                    readonly tenantId: {
+                      readonly anyOf: readonly [
+                        { readonly bsonType: 'int' },
+                        {
+                          readonly bsonType: readonly ['long', 'double'];
+                          readonly maximum: 2147483647;
+                          readonly minimum: -2147483648;
+                          readonly multipleOf: 1;
+                        },
+                      ];
+                      readonly bsonType: readonly ['int', 'long', 'double'];
+                    };
                     readonly title: { readonly bsonType: 'string' };
                   };
                   readonly required: readonly [
