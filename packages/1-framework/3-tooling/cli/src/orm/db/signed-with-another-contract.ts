@@ -12,7 +12,7 @@ export interface StorageHashMismatch {
 }
 
 /**
- * Reads the application's signature, and returns both hashes if it names another contract. A signature that cannot be read counts as none, because the run reads it again and reports the failure itself.
+ * Reads the application's signature, and returns both hashes if it names another contract. A signature that cannot be read counts as none: the run reads it again, and either reports the failure or first brings Prisma's own tables up to date.
  */
 export async function readStorageHashMismatch(
   client: Pick<ControlClient, 'readSignature'>,
