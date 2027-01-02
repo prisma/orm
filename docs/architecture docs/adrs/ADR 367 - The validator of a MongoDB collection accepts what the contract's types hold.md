@@ -125,7 +125,7 @@ MongoDB returns the validator with its branches and types in the order in which 
 
 ## Consequences
 
-- **A number keeps the type that another program gave it until Prisma sets the field.** An `inc` keeps a `double` a `double`, and a sum over `long` values is a `double` if one of them is. A program in a typed language that reads the collection without Prisma can meet all three types.
+- **A number keeps the type that another program gave it until Prisma sets the field.** An `inc` keeps a `double` a `double`, and a sum over `long` values is a `double` if one of them is, so it is rounded from 2^53 on. A program in a typed language that reads the collection without Prisma can meet all three types.
 - **When a field changes its type, a cast reaches every value that the old validator accepted.** It gives each number the result that the number has in the type that Prisma writes.[^POS-98414] To do so it converts the number to that type first: MongoDB turns the `double` 9007199254740991 into the `decimal` 9.00719925474099E+15, and the `long` into 9007199254740991. A number that the old type can't hold is left as it is, and the check of the documents names it if the new type can't hold it either.
 - **`BigInt(as: number)` can hold a value that it refuses to read:** a `long` above 2^53 - 1. It is a codec of the same data type as `BigInt`, and the validator goes by the data type.
 - **The validator is longer,** in `contract.json` and in the database.

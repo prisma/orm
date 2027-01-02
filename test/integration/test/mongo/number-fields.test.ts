@@ -208,18 +208,24 @@ describe('the validator of a number field', () => {
           row('d', 5),
         ]);
 
-        const client2 = mongo({ contract, mongoClient: client, dbName });
-        const plan = client2.query
-          .from('readings')
-          .group((f) => ({
-            _id: null,
-            int: acc.sum(f.int),
-            big: acc.sum(f.big),
-            float: acc.sum(f.float),
-          }))
-          .build();
-        const sums = await (await client2.runtime()).query(plan);
-        expect(sums).toEqual([{ _id: null, int: 13, big: 13n, float: 13 }]);
+        const builder = mongo({ contract, mongoClient: client, dbName });
+        const sums = async () => {
+          const plan = builder.query
+            .from('readings')
+            .group((f) => ({
+              _id: null,
+              int: acc.sum(f.int),
+              big: acc.sum(f.big),
+              float: acc.sum(f.float),
+            }))
+            .build();
+          return (await builder.runtime()).query(plan);
+        };
+        const mixed = await sums();
+        expect(mixed).toEqual([{ _id: null, int: 13, big: 13, float: 13 }]);
+        await db.collection('readings').deleteMany({});
+        await orm.readings.createAll([row('a', 6), row('b', 7)]);
+        expect(await sums()).toEqual(mixed);
       }),
     timeouts.spinUpMongoMemoryServer,
   );
