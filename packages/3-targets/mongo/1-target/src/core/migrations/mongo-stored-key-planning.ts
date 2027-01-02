@@ -22,8 +22,11 @@ import {
   ownEmbedStoredNamesOf,
   ownStoredNameOf,
   ownStoredNamesOf,
+  propertyBsonTypesOf,
   type SelectedVariant,
+  type ValidatorDocumentShape,
   validatorDocumentShapesOf,
+  validatorRootShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
@@ -587,12 +590,12 @@ function declaredKeys(
 }
 
 /** The keys each root field's objects are declared with, over every kind of document a validator describes. */
-function declaredKeysOf(jsonSchema: unknown) {
+function declaredKeysOf(shapes: readonly ValidatorDocumentShape[]) {
   const byField = new Map<
     string,
     Map<string, { readonly steps: readonly JsonPathStep[]; readonly keys: Set<string> }>
   >();
-  for (const shape of validatorDocumentShapesOf(jsonSchema)) {
+  for (const shape of shapes) {
     for (const [field, schema] of Object.entries(shape.properties)) {
       const found = byField.get(field) ?? new Map();
       byField.set(field, found);
@@ -602,8 +605,69 @@ function declaredKeysOf(jsonSchema: unknown) {
   return byField;
 }
 
+/** Whether values that fit a schema can hold a key at a path: `declared` when the schema names it, `undeclared` when it accepts one it does not name, as the schema of a `Json` field does. */
+type KeyInSchema = 'declared' | 'undeclared' | 'absent';
+
+function keyInSchema(schema: unknown, steps: readonly JsonPathStep[]): KeyInSchema {
+  const [step, ...rest] = steps;
+  if (step === undefined) return 'declared';
+  if (!isRecord(schema)) return 'absent';
+  const { properties, items } = schema;
+  const branches = [schema['oneOf'], schema['anyOf']].flat().filter(isRecord);
+  const types = propertyBsonTypesOf(schema);
+  const own = (): KeyInSchema => {
+    const isWalkable =
+      types.length === 0
+        ? branches.length === 0
+        : types.includes(step.kind === 'wildcard' ? 'array' : 'object');
+    if (!isWalkable) return 'absent';
+    if (step.kind === 'wildcard') {
+      return items === undefined ? 'undeclared' : keyInSchema(items, rest);
+    }
+    if (isRecord(properties) && Object.hasOwn(properties, step.name)) {
+      return keyInSchema(properties[step.name], rest);
+    }
+    return schema['additionalProperties'] === false ? 'absent' : 'undeclared';
+  };
+  const found = [own(), ...branches.map((branch) => keyInSchema(branch, steps))];
+  return (
+    found.find((each) => each === 'undeclared') ??
+    found.find((each) => each === 'declared') ??
+    'absent'
+  );
+}
+
+/** The shapes of the new validator that stored documents of `shape` may have to fit: for a variant, those of its discriminator value, and none when the variant is gone. Nothing in a document names its root model. */
+function shapesAfterOf(
+  { discriminator }: ValidatorDocumentShape,
+  shapesAfter: readonly ValidatorDocumentShape[],
+): readonly ValidatorDocumentShape[] {
+  return shapesAfter.filter(
+    (after) =>
+      discriminator === undefined ||
+      after.discriminator === undefined ||
+      after.discriminator.value === discriminator.value,
+  );
+}
+
+/** Whether every stored document that can hold the key is of a kind that is known to have lost it. */
+function isLostByAllHolders(
+  steps: readonly JsonPathStep[],
+  shapesBefore: readonly ValidatorDocumentShape[],
+  shapesAfter: readonly ValidatorDocumentShape[],
+): boolean {
+  const keyIn = ({ properties, closed }: ValidatorDocumentShape) =>
+    keyInSchema({ properties, additionalProperties: !closed }, steps);
+  return shapesBefore.every((shape) => {
+    const before = keyIn(shape);
+    if (before !== 'declared') return before === 'absent';
+    const after = shapesAfterOf(shape, shapesAfter);
+    return after.length > 0 && after.every((each) => keyIn(each) === 'absent');
+  });
+}
+
 /**
- * Without an origin contract, a key inside a root field is known removed when the origin validator declares it on the objects at a path and the destination validator declares those objects without it. It is named by its storage name, the collection, field and keys joined by dots.
+ * Without an origin contract, a key inside a root field is known removed when the origin validator declares it on the objects at a path and the destination validator declares those objects without it. The removal reaches every document of the collection, so it is left out unless each kind of document that can hold the key has lost it, and when a root model is gone, because nothing says which documents are its own. It is named by its storage name, the collection, field and keys joined by dots.
  */
 function validatorKeyRemovals(
   input: StoredKeyInput,
@@ -613,8 +677,12 @@ function validatorKeyRemovals(
     if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
     const after = input.destination.collection(collection)?.validator?.jsonSchema;
     if (after === undefined || origin.validator === undefined) return [];
-    const kept = declaredKeysOf(after);
-    return [...declaredKeysOf(origin.validator.jsonSchema)].flatMap(([field, objects]) => {
+    const before = origin.validator.jsonSchema;
+    if (validatorRootShapesOf(after).length < validatorRootShapesOf(before).length) return [];
+    const shapesBefore = validatorDocumentShapesOf(before);
+    const shapesAfter = validatorDocumentShapesOf(after);
+    const kept = declaredKeysOf(shapesAfter);
+    return [...declaredKeysOf(shapesBefore)].flatMap(([field, objects]) => {
       const keptObjects = kept.get(field);
       if (keptObjects === undefined || unrewritableKeyReason(field) !== undefined) return [];
       return [...objects].flatMap(([text, { steps, keys }]) => {
@@ -625,12 +693,16 @@ function validatorKeyRemovals(
         return [...keys]
           .filter((key) => !keptKeys.has(key) && unrewritableKeyReason(key) === undefined)
           .sort()
-          .map((key) => ({
-            call: new RemoveStoredKeyCall({
-              collection,
-              field,
-              path: jsonPathText([...steps, { kind: 'member', name: key }]),
-            }),
+          .map((key) => ({ key, path: [...steps, { kind: 'member' as const, name: key }] }))
+          .filter(({ path }) =>
+            isLostByAllHolders(
+              [{ kind: 'member', name: field }, ...path],
+              shapesBefore,
+              shapesAfter,
+            ),
+          )
+          .map(({ key, path }) => ({
+            call: new RemoveStoredKeyCall({ collection, field, path: jsonPathText(path) }),
             subject: {
               kind: 'storage' as const,
               name: [collection, field, ...members, key].join('.'),

@@ -81,7 +81,7 @@ Then apply the contract. **Where Prisma 8 has only signed a database so far, or 
 
 Do not run `db migrate` first on a database that has the collection. Unless the collection already has exactly the validator and options of the contract, it stops with `MIGRATION.PRECHECK_FAILED`, and the first thing the error offers is to drop the collection. **Do not drop it: it holds your documents.** Run `db update` instead, except on a database where you must never run it, as said above.
 
-If you may not run `db update` on a database, set the options by hand in `mongosh`. The `createCollection` call in the plan's `migration.ts` has them. In a project without migrations, don't plan one for this: `prisma db update --dry-run`, which changes nothing, prints them in its `collMod` commands for the collection, of which there can be two. Take only those: the others can drop collections. The collection needs every option of that call, not only the validator: add the others, such as `changeStreamPreAndPostImages`, to the `collMod` command. Some, such as `capped` or `collation`, cannot be changed on an existing collection; if they differ, change the contract to match the collection. First find the documents that do not fit, and correct them, because `collMod` does not check them:
+If you may not run `db update` on a database, set the options by hand in `mongosh`. The `createCollection` call in the plan's `migration.ts` has them. In a project without migrations, don't plan one for this: `prisma db update --dry-run`, which changes nothing, prints them in its `collMod` commands for the collection, of which there can be two. Take only those: the others can drop collections. If the dry run stops with `MIGRATION.DATA_PROTECTION_FORBIDS`, because it would drop another collection and the database's policy forbids that, it prints no commands. The validator, with its level and action, and the other options are then in `contract.json`, in the collection's entry under `storage`. The collection needs every option of that call, not only the validator: add the others, such as `changeStreamPreAndPostImages`, to the `collMod` command. Some, such as `capped` or `collation`, cannot be changed on an existing collection; if they differ, change the contract to match the collection. If the collection does not exist yet, `collMod` fails: let the program that owns the database create it first, or create it with `db.createCollection` and every option of that call, and skip `collMod`. Otherwise first find the documents that do not fit, and correct them, because `collMod` does not check them:
 
 ```js
 const schema = { /* the $jsonSchema of the createCollection call */ }
@@ -94,7 +94,7 @@ db.runCommand({
 })
 ```
 
-If you use migrations, then run `prisma db migrate`.
+If you use migrations, then run `prisma db migrate`, except on a database where you must never run it, as said above.
 
 ### A model has both an owner and a collection
 

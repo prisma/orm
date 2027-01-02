@@ -15,9 +15,9 @@ import {
 const live = useUsersDatabase('runner_document_check_reasons_test');
 const PLAN = { name: { bsonType: 'string' }, plan: { bsonType: 'string' } };
 const BY_HAND =
-  'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "users", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).';
+  'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "users", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }). To remove a field, use { $unset: { <field>: "" } } in place of { $set: … }.';
 const BY_HAND_IN_MIGRATION =
-  'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them with a dataTransform in the migration\'s migration.ts, or in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "users", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).';
+  'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them with a dataTransform in the migration\'s migration.ts, or in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "users", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }). To remove a field, use { $unset: { <field>: "" } } in place of { $set: … }.';
 
 function run(operations: readonly AnyMongoMigrationOperation[], destination = usersContract(PLAN)) {
   return live.run(operations, destination);
@@ -354,6 +354,51 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
         requires: ['x'],
         retypes: [],
       });
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'names a field no value object declares any more, in an optional one, in a list and in a list inside one, by the path that $unset takes',
+    async () => {
+      const object = (properties: Record<string, unknown>) => ({
+        bsonType: 'object',
+        properties,
+        additionalProperties: false,
+      });
+      const validator = (kept: Record<string, unknown>) => {
+        const place = object({ street: { bsonType: 'string' }, ...kept });
+        return object({
+          _id: { bsonType: 'objectId' },
+          home: { oneOf: [{ bsonType: 'null' }, place] },
+          places: { bsonType: ['null', 'array'], items: { oneOf: [{ bsonType: 'null' }, place] } },
+          firm: object({ offices: { bsonType: 'array', items: place } }),
+        });
+      };
+      await live.db().createCollection('users', {
+        validator: { $jsonSchema: validator({ city: { bsonType: 'string' } }) },
+      });
+      const place = { street: 's', city: 'c' };
+      await live
+        .db()
+        .collection('users')
+        .insertOne({
+          home: place,
+          places: [null, { street: 's' }, place, place],
+          firm: { offices: [place] },
+        });
+      const change = collMod(
+        'users',
+        { validator: { $jsonSchema: validator({}) } },
+        { id: 'validator.users.update', checkDocuments: true },
+      );
+
+      const result = await run([change]);
+
+      if (result.ok) throw new Error('Expected the validator change to stop at its document check');
+      expect(result.failure.why).toContain(
+        'That document has "home.city", a field the new validator does not name, has "places.$[].city", a field the new validator does not name, and has "firm.offices.$[].city", a field the new validator does not name.',
+      );
     },
     timeouts.spinUpMongoMemoryServer,
   );
