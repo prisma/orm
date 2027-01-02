@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Extension codecs & branded types"
+description: "An extension brings codecs for its data types, which convert values between database and application, and TypeScript types that tell these values apart, such as `Vector<1536>`. The core contains none of them, and a query plan's identity doesn't depend on a codec's implementation. The codec interface and the error codes in the record no longer hold: ADR 208 describes a codec."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/types-and-values.md"
+---
+
 # ADR 114 — Extension codecs & branded types
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 ## Context
 

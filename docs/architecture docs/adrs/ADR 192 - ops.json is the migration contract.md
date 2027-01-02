@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "ops.json is the migration contract"
+description: "Only `ops.json` and `migration.json` count when a migration is applied. `migration.ts` is a tool for writing them, and `db migrate` never loads it. `ops.json` holds what the database receives, such as finished SQL with its parameters, so nothing is compiled at that time. The hash of the two files is checked first."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 192 — ops.json is the migration contract
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## At a glance
 
@@ -28,7 +37,7 @@ A strictly-equivalent way to state the "no TypeScript at apply time" decision: `
 
 This invariant is target-agnostic. The wire-protocol leaf grammar differs by target — and that is the only thing that differs:
 
-- **MongoDB.** The driver consumes structured JSON commands. Post-lowering = a `kind`-discriminated AST of commands. `ops.json` carries that AST verbatim, and the runner rehydrates each command via arktype-validated class deserialization (`CreateIndexCommand`, `UpdateManyCommand`, `AggregateCommand`; see [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)) before dispatch.
+- **MongoDB.** The driver consumes structured JSON commands. Post-lowering = a `kind`-discriminated AST of commands. `ops.json` carries that AST, with [BSON values as Extended JSON](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values), and the runner rehydrates each command via arktype-validated class deserialization (`CreateIndexCommand`, `UpdateManyCommand`, `AggregateCommand`; see [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)) before dispatch.
 - **SQL.** The driver consumes `(sql_template, params[])`. Post-lowering = exactly that pair. `ops.json` carries the rendered SQL template and the wire-format parameter array, and the runner forwards both to `driver.query`.
 
 In both cases, codec resolution, expression lowering, identifier quoting, parameter encoding, and any other contract-driven compilation belong on the **emit** side of the boundary. Their results land in `ops.json` as inert data. The apply-time runner is a dispatcher, not a compiler.

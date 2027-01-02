@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "Triaging external contributor PRs"
+description: "It decides what a pull request from outside has to meet: which version line takes what, when it is stale and closed, whose comments count as a maintainer's decision, and that only an accepted decision record or a maintainer's own words justify a refusal. It explains how to check that CI is safe to run, that a bug is real, and that a feature fits the direction."
+x-belongs-to: "/design/policies/governance.md"
+---
+
 # Triaging external contributor PRs
+
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Governance](../design/policies/governance.md). <!-- recall -->
 
 This page is the criteria a maintainer — or an agent working for one — applies to an unsolicited pull request from [outside the maintainer team](#who-counts-as-external). It covers the decision, not the mechanics of reviewing code: once a PR passes triage it goes into ordinary review.
 
@@ -18,7 +27,7 @@ Approving a workflow run executes the contributor's code on our runners. Decide 
 
 ### What the platform already protects
 
-[Supply chain](./supply-chain.md#fork-pr-runtime-posture) has the full posture; the short version is that a fork PR runs with a read-only `GITHUB_TOKEN`, no access to repository secrets, on GitHub-hosted runners, with cold caches, and we use `pull_request` rather than `pull_request_target` anywhere in [`.github/workflows/`](../../.github/workflows/). A malicious fork PR therefore cannot steal a secret or publish a package. What it can still do is abuse runner time, poison a PR-scoped cache, or exfiltrate anything the build itself downloads.
+[Supply chain](../design/policies/releases/supply-chain.md#fork-pr-runtime-posture) has the full posture; the short version is that a fork PR runs with a read-only `GITHUB_TOKEN`, no access to repository secrets, on GitHub-hosted runners, with cold caches, and we use `pull_request` rather than `pull_request_target` anywhere in [`.github/workflows/`](../../.github/workflows/). A malicious fork PR therefore cannot steal a secret or publish a package. What it can still do is abuse runner time, poison a PR-scoped cache, or exfiltrate anything the build itself downloads.
 
 That posture is what makes approving fork CI a routine decision rather than a fraught one. It is not a reason to skip the read below.
 
@@ -79,7 +88,7 @@ A change that adds a new option, method, or behaviour is a feature even when the
 These are objective. Check them early, because they can be fixed by the contributor while direction is being decided, and none of them require you to have read the code.
 
 - **DCO sign-off on every commit.** Each commit needs a `Signed-off-by:` trailer matching its author. See [`CONTRIBUTING.md`](../../CONTRIBUTING.md#developer-certificate-of-origin-dco). The [DCO app](https://github.com/apps/dco) checks this on every PR and reports a required check named `DCO`. It is an app rather than a workflow, so it runs on a fork PR before anyone approves CI. It skips merge commits, so a merge commit made in GitHub's web UI does not fail it.
-- **No CLA.** This repository uses the DCO instead of a Contributor License Agreement ([governance](./governance.md#contributor-provenance)). A CLA-assistant comment on an older `v7` PR is left over from the `prisma/prisma` repository and does not apply.
+- **No CLA.** This repository uses the DCO instead of a Contributor License Agreement ([governance](../design/policies/governance.md#contributor-provenance)). A CLA-assistant comment on an older `v7` PR is left over from the `prisma/prisma` repository and does not apply.
 - **CI green.** On a fork PR this is unanswerable until step 0 has been decided and the run approved, so do not record "CI failing" for a PR that has never been allowed to run. Distinguish *failing* from *not yet run*.
 - **Conventional commit title**, one logical change, tests updated in the same PR.
 
@@ -91,7 +100,7 @@ This applies to features and refactors on `main`, to feature requests, and to wh
 
 Before answering, check these, and cite what you found:
 
-- The [project intent](../design/00-purpose/project-intent.md), the [vision](../design/00-purpose/vision.md) and the [steering list](../architecture%20docs/ADR-INDEX.md#steering-list).
+- The [project intent](../design/purpose.md), the [vision](../design/00-purpose/vision.md) and the page [Declined features](../design/subjects/declined-features.md).
 - The [`prisma-8` skill](../../skills/prisma-8/), which says what Prisma 8 does today. Most of its references (queries, migrations, contract and others) include a "What Prisma 8 doesn't do yet" section. Read each entry for what it actually says: it may name a whole feature, only part of one, or a way Prisma 8 already covers the need, and some entries also say whether the feature can be requested. For example, the contract reference says model validations stay out of the core (ADR 293), while scopes can be requested. Where an entry says nothing about requests, check the decision records before treating the feature as an open request.
 - The specs and plans under [`projects/`](../../projects/). They describe work in progress, not a roadmap.
 
@@ -104,7 +113,7 @@ Give the PR, or the feature request, one of these four verdicts, with one senten
 | `unclear` | The documents do not clearly speak to it, or they point in different directions |
 | `not_applicable` | A bug, or anything else where direction means nothing |
 
-The verdict informs the decision; it does not make it. Only an `Accepted` ADR that covers the change, or a [maintainer](./governance.md#maintainer-team)'s own earlier words on an issue or a pull request, grounds a decline. Never decline what a maintainer has proposed or accepted, an item with a milestone, or a security item.
+The verdict informs the decision; it does not make it. Only an entry on [Declined features](../design/subjects/declined-features.md) or an `Accepted` ADR that covers the change, or a [maintainer](../design/policies/governance.md#maintainer-team)'s own earlier words on an issue or a pull request, grounds a decline. Never decline what a maintainer has proposed or accepted, an item with a milestone, or a security item.
 
 Questions that resolve most cases:
 

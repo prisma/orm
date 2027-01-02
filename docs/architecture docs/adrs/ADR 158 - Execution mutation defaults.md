@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Execution mutation defaults"
+description: "If a write leaves out a field, the client can generate its value, such as an ID by `cuid()`. The contract names only the generator, in its part `execution`, and not in `storage`, so a change of generator needs no migration. A value that the caller gives wins, then the generator, then the database's own default. A field may have both a generator and a database default."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 158 — Execution mutation defaults
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 **Amended by [ADR 275](ADR%20275%20-%20Client%20generators%20are%20field%20attributes%2C%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md):** generators are authored with `@onCreate(fn())` and `@onUpdate(fn())`, so §1's update scope is no longer future work. §3's compatibility check is a binding of a generator function to codec ids, which the stack assembles. §4's precedence covers `@default(...)` with `@onCreate(...)` on one column: the client writes its value on writes through the ORM and the database default fills other inserts.
 

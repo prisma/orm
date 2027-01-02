@@ -1354,11 +1354,12 @@ describe('ORM client integration examples', () => {
   // `@internal/middleware-cache` middleware via `cacheAnnotation(...)`.
   // The middleware short-circuits repeated executions of the same plan via
   // its `intercept.onQuery` handler, so a cache hit means the SQL driver is *not*
-  // invoked again. We assert that contract by spying on `driver.query`.
+  // invoked again. We assert that contract by spying on `driver.queryAll`,
+  // through which the PostgreSQL driver answers when it uses no cursor.
   // ---------------------------------------------------------------------------
 
   it(
-    'ormClientFindUserByIdCached serves the second call from the cache (driver.query not invoked again)',
+    'ormClientFindUserByIdCached serves the second call from the cache (driver.queryAll not invoked again)',
     async () => {
       await withDevDatabase(async ({ connectionString }) => {
         await initTestDatabase({ connection: connectionString, contract });
@@ -1371,7 +1372,7 @@ describe('ORM client integration examples', () => {
           await seedOrmClientData(runtime);
 
           // Spy *after* seeding so we don't count seed inserts.
-          const driverQuerySpy = vi.spyOn(driver, 'query');
+          const driverQuerySpy = vi.spyOn(driver, 'queryAll');
 
           const first = await ormClientFindUserByIdCached(seededUserIds.admin, orm);
           const driverCallsAfterFirst = driverQuerySpy.mock.calls.length;
@@ -1409,7 +1410,7 @@ describe('ORM client integration examples', () => {
             'admin-renamed@example.com',
             orm,
           );
-          const driverQuerySpy = vi.spyOn(driver, 'query');
+          const driverQuerySpy = vi.spyOn(driver, 'queryAll');
           const after = await ormClientFindUserByIdCached(seededUserIds.admin, orm);
 
           expect({
@@ -1436,7 +1437,7 @@ describe('ORM client integration examples', () => {
 
         try {
           await seedOrmClientData(runtime);
-          const driverQuerySpy = vi.spyOn(driver, 'query');
+          const driverQuerySpy = vi.spyOn(driver, 'queryAll');
 
           // Prime the cache.
           await ormClientFindUserByIdCached(seededUserIds.admin, orm);
@@ -1467,7 +1468,7 @@ describe('ORM client integration examples', () => {
 
         try {
           await seedOrmClientData(runtime);
-          const driverQuerySpy = vi.spyOn(driver, 'query');
+          const driverQuerySpy = vi.spyOn(driver, 'queryAll');
 
           const first = await ormClientGetUsersCached(2, orm);
           const callsAfterFirst = driverQuerySpy.mock.calls.length;
@@ -1502,11 +1503,12 @@ describe('ORM client integration examples', () => {
 
         try {
           await seedOrmClientData(runtime);
-          const driverQuerySpy = vi.spyOn(driver, 'query');
+          const driverQuerySpy = vi.spyOn(driver, 'queryAll');
 
           // Prime the cache under an explicit key.
           const first = await ormClientGetUsersCached(2, orm, { key: 'user-list:demo' });
           const callsAfterFirst = driverQuerySpy.mock.calls.length;
+          expect(callsAfterFirst).toBeGreaterThan(0);
           expect(first).toHaveLength(2);
 
           // Different limit (→ different identity key) but same explicit

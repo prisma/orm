@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "db migrate advances the db ref when the connection comes from the config"
+description: "After `db migrate`, the `db` ref names the contract that the development database has reached, so the next `migration plan` starts there. This happens only if the connection comes from `prisma.config.ts` and no CI is detected. `--advance-ref` and `--no-advance-ref` override it. If the ref can't be written, the command warns and succeeds. No ref is ever set to the empty contract."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 327 — db migrate advances the db ref when the connection comes from the config
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-22

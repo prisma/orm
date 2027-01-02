@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Unified contract representation"
+description: "There is one `Contract` type for all databases, organized by models. Authoring produces it, the emitter writes it to `contract.json`, and the runtime reads it, with no other form in between. The framework defines and validates models, fields and relations. Each family, such as SQL or MongoDB, supplies its own storage types and their validation. The type shown is older than namespaces."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 182 — Unified contract representation
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 

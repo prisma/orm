@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Extension-aware migration ops"
+description: "An extension such as pgvector brings its own migration operations, with checks and names that don't depend on chance. Its checks are in the form of the database family. A PostgreSQL extension that they need is an entity of the contract, and nothing infers it (ADR 312). A vector index is declared as an expression index, with an index type that the pgvector package registers."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 116 — Extension-aware migration ops
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 > **Note (2026-12-21):** The `createVectorIndex` migration operation this ADR describes does not exist. An HNSW or IVFFlat index is declared as an expression index whose expression names the operator class, with the `hnsw` and `ivfflat` index types the pgvector package registers. See [Indexes in the pgvector README](../../../packages/3-extensions/pgvector/README.md#indexes).
 

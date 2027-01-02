@@ -124,7 +124,7 @@ function main() {
   }
   console.error(
     `\n${FORBIDDEN_TOKEN} runs with the base repo's secrets and is the ` +
-      '"Pwn Request" entry point. See docs/oss/supply-chain.md and ' +
+      '"Pwn Request" entry point. See docs/design/policies/releases/supply-chain.md and ' +
       'scripts/lint-workflow-triggers.mjs for context.',
   );
   return 1;

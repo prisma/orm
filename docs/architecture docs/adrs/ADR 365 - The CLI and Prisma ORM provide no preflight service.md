@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "The CLI and Prisma ORM provide no preflight service"
+description: "A service that evaluates a migration before the deploy, to find out whether it would fail, comes from the user's stack: a target or an extension provides it as an optional capability. Prisma ORM hands the migration to it and shows the result. The Prisma platform is expected to offer one, with the same access as everybody else."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 365 — The CLI and Prisma ORM provide no preflight service
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted
 

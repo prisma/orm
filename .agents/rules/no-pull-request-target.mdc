@@ -29,4 +29,4 @@ Don't paper over the lint with a per-file override. Open a PR that:
 2. Demonstrates that the workflow does not check out, build, install, or otherwise execute fork-controlled content.
 3. Updates `scripts/lint-workflow-triggers.mjs` to reflect the new policy (e.g. an explicit allow-list keyed on filename and event declaration shape).
 
-See `docs/oss/supply-chain.md` for the broader fork-PR posture.
+See `docs/design/policies/releases/supply-chain.md` for the broader fork-PR posture.

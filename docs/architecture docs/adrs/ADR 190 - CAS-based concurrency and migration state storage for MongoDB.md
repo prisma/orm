@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "CAS-based concurrency and migration state storage for MongoDB"
+description: "On MongoDB, Prisma keeps signatures, policies and the ledger in `prisma_signatures`, `prisma_config` and `prisma_ledger`. There is no lock: a run writes a signature only if it is still the one it read, and otherwise fails with `MIGRATION.CONCURRENT_CHANGE`, without a retry. So a race is reported, not prevented. Only the signature says where the database is, and never the ledger."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 190 — CAS-based concurrency and migration state storage for MongoDB
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## At a glance
 

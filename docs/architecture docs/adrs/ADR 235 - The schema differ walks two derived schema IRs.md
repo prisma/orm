@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "The schema differ walks two derived schema IRs"
+description: "A contract and a live database are turned into two trees of the same shape, and one generic function compares them. It reports each node that is missing, extra or different, with its path, and knows no kind of node by name. Planner and `db verify` use the same list, and judge it themselves. Nodes pair by kind and `id`. Roles are only checked for existence, and never created by a migration."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 235 — The schema differ walks two derived schema IRs
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 Status: **Accepted**.
 

@@ -55,6 +55,8 @@ export interface HookEvent {
 }
 
 export interface DriverFailures {
+  /** Whether the driver answers a query with all its rows at once, as PostgreSQL's does without a cursor. */
+  readonly answersWithWholeResults?: boolean;
   readonly begin?: Error;
   readonly query?: Error;
   readonly execute?: Error;
@@ -67,6 +69,7 @@ export interface DriverFailures {
   readonly savepoint?: Error;
   readonly releaseSavepoint?: Error;
   readonly rollbackToSavepoint?: Error;
+  readonly savepointEndHeldUntil?: Promise<void>;
 }
 
 function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver {
@@ -79,6 +82,12 @@ function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver 
     execute: vi.fn().mockImplementation(async () => {
       if (failures.execute) throw failures.execute;
       return { affectedRows: 1 };
+    }),
+    ...(failures.answersWithWholeResults === true && {
+      queryAll: vi.fn().mockImplementation(async () => {
+        if (failures.query) throw failures.query;
+        return { columns: ['id'], rows: [[1], [2]] };
+      }),
     }),
   };
   const settle =
@@ -94,10 +103,22 @@ function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver 
       ...queryable,
       commit: vi
         .fn()
-        .mockImplementation(settle(`RELEASE SAVEPOINT ${name}`, failures.releaseSavepoint)),
+        .mockImplementation(
+          settle(
+            `RELEASE SAVEPOINT ${name}`,
+            failures.releaseSavepoint,
+            failures.savepointEndHeldUntil,
+          ),
+        ),
       rollback: vi
         .fn()
-        .mockImplementation(settle(`ROLLBACK TO SAVEPOINT ${name}`, failures.rollbackToSavepoint)),
+        .mockImplementation(
+          settle(
+            `ROLLBACK TO SAVEPOINT ${name}`,
+            failures.rollbackToSavepoint,
+            failures.savepointEndHeldUntil,
+          ),
+        ),
       savepoint: vi.fn().mockImplementation(openSavepoint),
     };
   };

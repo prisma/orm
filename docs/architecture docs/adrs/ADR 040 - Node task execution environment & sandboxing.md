@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Node task execution environment & sandboxing"
+description: "Scripts attached to a migration would run in a sandbox, with declared rights on the database, files and network, and limits on time and memory. Later records decide otherwise: `db migrate` runs no user code at all. Data changes are data transforms, written in `migration.ts` and stored as operations in `ops.json` (ADR 176, 192)."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 040 — Node task execution environment & sandboxing
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 

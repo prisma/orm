@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Plans are Immutable"
+description: "A plan doesn't change once it is built. Whatever transforms it, such as a middleware that rewrites the query, returns a new plan, and diagnostics or measurements are kept outside it. What the record says of `planHash`, of the ID of a plan and of plans for migrations no longer holds."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 002 — Plans are Immutable
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## Context
 

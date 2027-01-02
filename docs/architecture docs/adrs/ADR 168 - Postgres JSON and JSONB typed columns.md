@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Postgres JSON and JSONB typed columns"
+description: "PostgreSQL's `json` and `jsonb` are separate storage types, each with its own codec, `pg/json@1` and `pg/jsonb@1`. Both read as `JsonValue`. JSON `null` is a value, and not SQL `NULL`. The helpers `json(schema?)` and `jsonb(schema?)` no longer hold: ADR 208 puts columns typed by a schema into extension packages, such as `arktypeJson(schema)`."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 168 — Postgres JSON and JSONB typed columns
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 ## Context
 

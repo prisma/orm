@@ -3,6 +3,7 @@ import { nodePslSpan, type PslSpan, type ResolvedAttribute } from '@internal/psl
 import {
   ArrayLiteralAst,
   type AttributeArgAst,
+  BooleanLiteralExprAst,
   type ExpressionAst,
   FunctionCallAst,
   IdentifierAst,
@@ -70,6 +71,10 @@ export function prisma6IndexNameProblem(name: string): string | undefined {
   return undefined;
 }
 
+const EXPECTS_FIELDS =
+  'expects a list of field names. Write them in brackets, as in ([email, name]).';
+const SORT_VALUES = 'sort must be Asc or Desc. Write one of them, as in sort: Desc.';
+
 interface ParseContext {
   readonly owner: string;
   /** `@` for a field attribute, `@@` for a model attribute. */
@@ -130,7 +135,7 @@ function readSort(
     if (key !== 'sort') continue;
     direction = sortDirection(arg.value());
     if (direction === undefined) {
-      return unsupported(attribute, 'sort must be Asc or Desc.', span, ctx);
+      return unsupported(attribute, SORT_VALUES, span, ctx);
     }
   }
   return { direction };
@@ -142,6 +147,14 @@ export function listElements(expression: ExpressionAst): readonly ExpressionAst[
   return array === undefined ? [expression] : [...array.elements()];
 }
 
+/** The field a list names. Prisma 6 also takes a field named `true` or `false` there, which the parser reads as a boolean. */
+export function fieldNameOf(expression: ExpressionAst): string | undefined {
+  const name = IdentifierAst.cast(expression.syntax)?.name();
+  if (name !== undefined) return name;
+  const boolean = BooleanLiteralExprAst.cast(expression.syntax)?.value();
+  return boolean === undefined ? undefined : String(boolean);
+}
+
 function readFields(
   attribute: ResolvedAttribute,
   expression: ExpressionAst | undefined,
@@ -149,11 +162,11 @@ function readFields(
   ctx: ParseContext,
 ): readonly IndexField[] | undefined {
   if (expression === undefined) {
-    return unsupported(attribute, 'expects a list of field names.', span, ctx);
+    return unsupported(attribute, EXPECTS_FIELDS, span, ctx);
   }
   const fields: IndexField[] = [];
   for (const element of listElements(expression)) {
-    const name = IdentifierAst.cast(element.syntax)?.name();
+    const name = fieldNameOf(element);
     if (name !== undefined) {
       fields.push({ name, direction: undefined });
       continue;
@@ -181,12 +194,7 @@ function readFields(
       return undefined;
     }
     if (call === undefined || callee === undefined) {
-      return unsupported(
-        attribute,
-        'expects a list of field names.',
-        nodePslSpan(element.syntax, ctx.sources),
-        ctx,
-      );
+      return unsupported(attribute, EXPECTS_FIELDS, nodePslSpan(element.syntax, ctx.sources), ctx);
     }
     const sort = readSort(attribute, call.args(), ctx);
     if (sort === undefined) return undefined;
@@ -204,7 +212,12 @@ function readName(
   const name =
     expression === undefined ? undefined : StringLiteralExprAst.cast(expression.syntax)?.value();
   return name === undefined
-    ? unsupported(attribute, 'expects a string name.', span, ctx)
+    ? unsupported(
+        attribute,
+        'expects a string name. Write it in quotes, as in map: "name".',
+        span,
+        ctx,
+      )
     : { name };
 }
 
@@ -244,7 +257,7 @@ export function parseIndexAttribute(
     );
   }
   if (fields === undefined || fields.length === 0) {
-    return unsupported(attribute, 'expects a list of field names.', attribute.span, ctx);
+    return unsupported(attribute, EXPECTS_FIELDS, attribute.span, ctx);
   }
   return { kind: attribute.name, fields, map: map ?? legacyName, span: attribute.span };
 }
@@ -269,7 +282,7 @@ export function parseFieldUnique(
     if (key === 'sort') {
       direction = sortDirection(arg.expression);
       if (direction === undefined) {
-        return unsupported(attribute, 'sort must be Asc or Desc.', arg.span, ctx);
+        return unsupported(attribute, SORT_VALUES, arg.span, ctx);
       }
       continue;
     }

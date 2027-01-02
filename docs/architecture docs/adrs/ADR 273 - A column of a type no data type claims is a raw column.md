@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "A column of a type no data type claims is a raw column"
+description: "A column of a database type that Prisma doesn't model, such as `ltree`, is declared ``Raw(sql`ltree`)``. Its values pass through unchanged, typed `unknown`, and the ORM offers no filters or ordering on it. Migrations write the text as given, and `db verify` compares it with the type that the catalog prints. Prisma 7's `Unsupported(\"...\")` is read as a raw column without a field."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/migrations.md"
+---
+
 # ADR 273 — A column of a type no data type claims is a raw column
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 ## Decision
 

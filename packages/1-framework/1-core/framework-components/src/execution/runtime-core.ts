@@ -3,11 +3,7 @@ import type { CodecCallContext } from '../shared/codec-types';
 import { AsyncIterableResult } from './async-iterable-result';
 import type { ExecutionPlan, QueryPlan } from './query-plan';
 import { checkAborted } from './race-against-abort';
-import {
-  executeStatement,
-  type StatementActivityRun,
-  streamStatement,
-} from './run-with-middleware';
+import { executeStatement } from './run-with-middleware';
 import type {
   ActivityContext,
   ActivityContextFields,
@@ -17,6 +13,7 @@ import type {
   RuntimeMiddleware,
   RuntimeStatementStats,
 } from './runtime-middleware';
+import { StatementRows } from './statement-rows';
 
 /**
  * Constructor options shared by every concrete `RuntimeCore` subclass. `ctx` holds the context fields every statement's activity context starts from.
@@ -65,22 +62,26 @@ export abstract class RuntimeCore<
     options?: RuntimeExecuteOptions,
   ): AsyncIterableResult<Row> {
     const codecCtx = codecContextOf(options);
-    const statement = streamStatement(
-      {
-        middleware: this.middleware,
-        plan,
-        context: this.contextFieldsFor(codecCtx, options),
-        parent: undefined,
-      },
-      (run) =>
-        statementRows<TExec, Row>(
-          run,
-          codecCtx,
-          async () => this.lower(await this.runBeforeCompile(plan), codecCtx),
-          (exec) => this.runDriver(exec),
-        ),
+    const context = this.contextFieldsFor(codecCtx, options);
+    return new AsyncIterableResult(
+      new StatementRows<TExec, ParamRefMutator, ActivityContext, Row>({
+        begin: () => ({ middleware: this.middleware, plan, context, parent: undefined }),
+        open: async (run) => {
+          checkAborted(codecCtx, 'stream');
+          const exec = await this.lower(await this.runBeforeCompile(plan), codecCtx);
+          await run.beforeEncode(exec);
+          return run.openRows(
+            exec,
+            () => this.runDriver(exec),
+            (row) =>
+              blindCast<
+                Row,
+                'the caller types rows through the plan; the runtime treats them as opaque records'
+              >(row),
+          );
+        },
+      }),
     );
-    return new AsyncIterableResult(rowsOf(statement));
   }
 
   execute(plan: TPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats> {
@@ -108,27 +109,6 @@ export abstract class RuntimeCore<
   ): ActivityContextFields<ActivityContext> {
     return { ...this.ctx, ...codecCtx, scope: options?.scope ?? this.ctx.scope };
   }
-}
-
-async function* statementRows<TExec extends ExecutionPlan, Row>(
-  run: StatementActivityRun<TExec, ParamRefMutator, ActivityContext>,
-  codecCtx: CodecCallContext,
-  lowerPlan: () => Promise<TExec>,
-  runDriver: (exec: TExec) => AsyncIterable<Record<string, unknown>>,
-): AsyncGenerator<Row, void, unknown> {
-  checkAborted(codecCtx, 'stream');
-  const exec = await lowerPlan();
-  await run.beforeEncode(exec);
-  yield* run.runQuery(exec, () =>
-    blindCast<
-      AsyncIterable<Row>,
-      'the caller types rows through the plan; the runtime treats them as opaque records'
-    >(runDriver(exec)),
-  );
-}
-
-async function* rowsOf<Row>(rows: AsyncIterable<Row>): AsyncGenerator<Row, void, unknown> {
-  yield* rows;
 }
 
 function codecContextOf(options: RuntimeExecuteOptions | undefined): CodecCallContext {

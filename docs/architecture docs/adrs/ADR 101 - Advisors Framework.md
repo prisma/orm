@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Advisors framework"
+description: "A common way for commands and CI to give advice on the state of a project's migrations, such as \"create a baseline\". Advice has a severity, evidence and suggested commands, and blocks nothing unless a project sets the mode `enforce`."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 101 — Advisors framework
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 
 ## Context

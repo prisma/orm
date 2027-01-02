@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Result decoding & codecs registry"
+description: "Codecs, and not the database driver, decide which JavaScript value a column gives. Each has a versioned ID with a namespace, so that extensions can add their own. A failure is reported as `RUNTIME.DECODE_FAILED`. The order of precedence with hints per query, the overrides in `createRuntime`, `registerCodec` and the synchronous decoding described here no longer hold."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 030 — Result decoding & codecs registry
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 > **Partial supersession:** the runtime-shape and codec-invocation parts of this ADR — specifically the codec query-time method signatures (synchronous `encode` / `decode`), the **Decoding pipeline** section's row-by-row synchronous loop, and the **Streaming and cursors** statement that "codecs must be synchronous and non-blocking" — have been superseded by [ADR 204 — Single-Path Async Codec Runtime](ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md). Codec query-time methods are now uniformly `Promise`-returning at the public interface and the runtime always awaits them. The **registry model**, **precedence rules**, **lane hints**, **error-mapping codes**, and **PPg/preflight policy** in this ADR remain unchanged. Dispatch strategy for awaited codec calls is owned by ADR 204 and the runtime subsystem, not this ADR.
 

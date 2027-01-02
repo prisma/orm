@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Runtime Driver Lifecycle (Instantiation vs Binding vs Connection)"
+description: "A driver is created without a connection and without reading the environment. `connect(binding)` then gives it its URL, pool or client, and before that every use fails at once. \"Driver\" means our interface, not the library below it. A target declares the session settings that it needs, and the driver sets them on each connection. A codec never sets one: it refuses a value that it can't read."
+x-belongs-to: "/design/subjects/databases.md"
+---
+
 # ADR 159 — Runtime Driver Lifecycle (Instantiation vs Binding vs Connection)
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Databases](../../design/subjects/databases.md). <!-- recall -->
 
 **Status:** Implemented  
 **Date:** 2026-02-15  

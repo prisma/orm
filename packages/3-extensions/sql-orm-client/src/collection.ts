@@ -33,7 +33,7 @@ import type { SimplifyDeep } from '@internal/utils/simplify-deep';
 import { createAggregateBuilder, isAggregateSelector } from './aggregate-builder';
 import { resolveAggregate } from './aggregate-codecs';
 import { emptyAggregateResult } from './aggregate-empty-result';
-import { aggregateOperationNames } from './aggregate-operations';
+import { AggregateReducers } from './aggregate-reducers';
 import {
   callerColumn,
   mapCursorValuesToColumns,
@@ -55,6 +55,7 @@ import {
 } from './collection-contract';
 import {
   consumeFirstRow,
+  type DescribeCollectionRowsOptions,
   describeCollectionFirst,
   describeCollectionFirstOrThrow,
   describeCollectionRows,
@@ -372,6 +373,43 @@ type ModelFragmentBody<
     ? Collection<TContract, ModelName>
     : Collection<TContract, ModelName, InferRootRow<TContract, ModelName, NsId>, RootState<NsId>>;
 
+function assertIncludeRefinementMode(includeRefinementMode: boolean, action: string): void {
+  if (includeRefinementMode) return;
+  throw ormError(
+    'ORM.INCLUDE_INVALID',
+    `${action} is only available inside include() refinement callbacks`,
+    { meta: { action } },
+  );
+}
+
+/** What a reducer reads from its collection. No private member is among them, because a `Proxy` around a collection has none. */
+type ReducedCollection = Pick<
+  CollectionBase<Contract<SqlStorage>, string>,
+  'ctx' | 'modelName' | 'namespaceId' | 'state' | 'includeRefinementMode'
+>;
+
+/**
+ * Scalar reducer — reduces a to-many relation to the operation's value over the related rows. Use inside an `include(...)` refinement callback as `include(..., (rel) => rel.count())`; throws if called elsewhere. The parent row's relation field becomes that value instead of an array. A call without a field aggregates over rows; a call with one aggregates the field's storage column.
+ */
+function includeScalarReducer(
+  collection: ReducedCollection,
+  operation: string,
+  field: string | undefined,
+): IncludeScalar<unknown> {
+  assertIncludeRefinementMode(collection.includeRefinementMode, `${operation}()`);
+  const { state } = collection;
+  if (field === undefined) return createIncludeScalar(operation, state);
+  const { table, column } = callerColumn(
+    collection.ctx.context.contract,
+    collection.namespaceId,
+    collection.modelName,
+    state.tables,
+    state.variantValue,
+    field,
+  );
+  return createIncludeScalar(operation, state, table.column(column));
+}
+
 export class CollectionBase<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -405,6 +443,11 @@ export class CollectionBase<
     modelName: ModelName,
     options: CollectionInit<TContract>,
   ) {
+    // First, because V8 then builds the fields on an object that already has its final prototype, which costs less than half as much.
+    Object.setPrototypeOf(
+      this,
+      aggregateReducers.prototypeFor(new.target.prototype, ctx.context.aggregateDescriptors),
+    );
     this.ctx = ctx;
     this.contract = ctx.context.contract;
     this.modelName = modelName;
@@ -418,67 +461,6 @@ export class CollectionBase<
       );
     this.registry = options.registry ?? new Map<string, CollectionConstructor<TContract>>();
     this.includeRefinementMode = options.includeRefinementMode ?? false;
-    this.#installAggregateReducers();
-  }
-
-  /**
-   * Install one include-scalar reducer per operation the composed registry contributes — the runtime mirror of the contract's emitted aggregate map, which types the reducers as {@link AggregateIncludeReducers} on the public {@link Collection} surface. The reducers live on the instance because their names are the registry's, not the class declaration's.
-   *
-   * A name in {@link reservedCollectionMemberNames} gets no reducer; ORM composition refuses it with `ORM.AGGREGATE_OPERATION_RESERVED`. So does a name in {@link objectMemberNames}, which ORM composition refuses too. A member a custom collection class declares, at any depth, keeps its name, and the operation gets no reducer there. A method of this class that is not reserved, which a later 8.x release may add, is shadowed by the reducer, so an extension that already used the name keeps working; such a member must be a method, because an instance field is already the instance's own property here and keeps its name.
-   */
-  #installAggregateReducers(): void {
-    for (const operation of aggregateOperationNames(this.ctx.context.aggregateDescriptors)) {
-      if (
-        reservedCollectionMemberNames.has(operation) ||
-        objectMemberNames.has(operation) ||
-        Object.hasOwn(this, operation) ||
-        this.#declaredByCustomClass(operation)
-      ) {
-        continue;
-      }
-      Object.defineProperty(this, operation, {
-        value: (field?: string) => this.#includeScalarReducer(operation, field),
-        writable: true,
-        enumerable: false,
-        configurable: true,
-      });
-    }
-  }
-
-  #declaredByCustomClass(name: string): boolean {
-    for (
-      let prototype: unknown = Object.getPrototypeOf(this);
-      typeof prototype === 'object' && prototype !== null && prototype !== CollectionBase.prototype;
-      prototype = Object.getPrototypeOf(prototype)
-    ) {
-      if (Object.hasOwn(prototype, name)) return true;
-    }
-    return false;
-  }
-
-  /**
-   * Scalar reducer — reduces a to-many relation to the operation's value over
-   * the related rows. Use inside an `include(...)` refinement callback as
-   * `include(..., (rel) => rel.count())`; throws if called elsewhere. The
-   * parent row's relation field becomes that value instead of an array. A
-   * call without a field aggregates over rows; a call with one aggregates the
-   * field's storage column.
-   */
-  #includeScalarReducer(operation: string, field: string | undefined): IncludeScalar<unknown> {
-    this.#assertIncludeRefinementMode(`${operation}()`);
-    if (field === undefined) {
-      return createIncludeScalar(operation, this.state);
-    }
-    const { tables, variantValue } = this.state;
-    const { table, column } = callerColumn(
-      this.contract,
-      this.namespaceId,
-      this.modelName,
-      tables,
-      variantValue,
-      field,
-    );
-    return createIncludeScalar(operation, this.state, table.column(column));
   }
 
   /**
@@ -1478,7 +1460,7 @@ export class CollectionBase<
         ? CollectionRowOf<Spec[K]>[]
         : never;
   }> {
-    this.#assertIncludeRefinementMode('combine()');
+    assertIncludeRefinementMode(this.includeRefinementMode, 'combine()');
 
     const branches: Record<string, IncludeCombineBranch> = {};
     for (const [name, value] of Object.entries(spec)) {
@@ -1917,6 +1899,14 @@ export class CollectionBase<
       modelName: this.modelName,
       namespaceId: this.namespaceId,
     };
+  }
+
+  /** The rows a create, an update or an upsert returns: whole rows when no field is selected, which the types refuse. */
+  #writtenRows() {
+    const rows = this.#descriptionOptions();
+    return this.state.selectedFields?.length === 0
+      ? { ...rows, state: { ...this.state, selectedFields: undefined } }
+      : rows;
   }
 
   #forFirst(method: 'first' | 'firstOrThrow', args: FirstArguments) {
@@ -2401,9 +2391,9 @@ export class CollectionBase<
       this.state.variantValue,
     );
     const rows = queryGraph<Row>(
-      createGraph(this.#descriptionOptions(), parsed),
+      createGraph(this.#writtenRows(), parsed),
       this.#on(queryable),
-      this.#descriptionOptions(),
+      this.#writtenRows(),
     ).toArray();
     const [created] = await rows;
     if (created !== undefined) {
@@ -2521,7 +2511,7 @@ export class CollectionBase<
     const ownTableVariant = ownTableVariantOf(this.#descriptionOptions());
     if (ownTableVariant) {
       const graph = createVariantGraph(
-        this.#descriptionOptions(),
+        this.#writtenRows(),
         ownTableVariant,
         rows.map((scalarData) => ({
           scalarData,
@@ -2530,11 +2520,11 @@ export class CollectionBase<
         })),
         'createAll',
       );
-      return (queryable) => queryGraph(graph, this.#on(queryable), this.#descriptionOptions());
+      return (queryable) => queryGraph(graph, this.#on(queryable), this.#writtenRows());
     }
 
-    const graph = createAllGraph(this.#descriptionOptions(), rows, conflictSkip, 'rows');
-    return (queryable) => queryGraph(graph, this.#on(queryable), this.#descriptionOptions());
+    const graph = createAllGraph(this.#writtenRows(), rows, conflictSkip, 'rows');
+    return (queryable) => queryGraph(graph, this.#on(queryable), this.#writtenRows());
   }
 
   #resolveConflictSkip(
@@ -2751,7 +2741,7 @@ export class CollectionBase<
     }
 
     const graph = upsertGraph(
-      this.#descriptionOptions(),
+      this.#writtenRows(),
       blindCast<
         Record<string, unknown>,
         'resolved upsert create input is a model-field record for storage mapping'
@@ -2764,7 +2754,7 @@ export class CollectionBase<
       this.#writeCall('upsert', annotations, ormResults.row<Row>),
       async (queryable) => {
         const row = await consumeFirstRow(
-          queryGraph<Row>(graph, this.#on(queryable), this.#descriptionOptions()),
+          queryGraph<Row>(graph, this.#on(queryable), this.#writtenRows()),
         );
         if (row) {
           return row;
@@ -2876,12 +2866,12 @@ export class CollectionBase<
       this.state.variantValue,
     );
     const graph = updateFirstGraph(
-      this.#descriptionOptions(),
+      this.#writtenRows(),
       scalarData,
       relationMutations,
       variantRelationMutations,
     );
-    return consumeFirstRow(queryGraph<Row>(graph, this.#on(queryable), this.#descriptionOptions()));
+    return consumeFirstRow(queryGraph<Row>(graph, this.#on(queryable), this.#writtenRows()));
   }
 
   /**
@@ -2938,11 +2928,11 @@ export class CollectionBase<
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'updateAll');
     const graph = updateAllGraph(
-      this.#descriptionOptions(),
+      this.#writtenRows(),
       updateValuesOf(this.#descriptionOptions(), this.#updateData(data)),
       'rows',
     );
-    return this.#rowsCall('updateAll', annotations, graph);
+    return this.#rowsCall('updateAll', annotations, graph, this.#writtenRows());
   }
 
   #updateData(
@@ -2966,11 +2956,16 @@ export class CollectionBase<
     );
   }
 
-  #rowsCall(method: string, annotations: Annotations | undefined, graph: Graph) {
+  #rowsCall(
+    method: string,
+    annotations: Annotations | undefined,
+    graph: Graph,
+    rows: DescribeCollectionRowsOptions,
+  ) {
     return streamOrmCall(
       this.ctx.runtime,
       this.#writeCall(method, annotations, ormResults.rows<Row>),
-      (queryable) => queryGraph<Row>(graph, this.#on(queryable), this.#descriptionOptions()),
+      (queryable) => queryGraph<Row>(graph, this.#on(queryable), rows),
     );
   }
 
@@ -3095,7 +3090,7 @@ export class CollectionBase<
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'deleteAll');
     const graph = deleteAllGraph(this.#descriptionOptions(), 'rows');
-    return this.#rowsCall('deleteAll', annotations, graph);
+    return this.#rowsCall('deleteAll', annotations, graph, this.#descriptionOptions());
   }
 
   /**
@@ -3125,18 +3120,6 @@ export class CollectionBase<
 
   #descriptionWithoutIncludes() {
     return { ...this.#descriptionOptions(), state: { ...this.state, includes: [] } };
-  }
-
-  #assertIncludeRefinementMode(action: string): void {
-    if (this.includeRefinementMode) {
-      return;
-    }
-
-    throw ormError(
-      'ORM.INCLUDE_INVALID',
-      `${action} is only available inside include() refinement callbacks`,
-      { meta: { action } },
-    );
   }
 
   #lock(strength: LockStrength, options: LockWaitRequest | undefined): this {
@@ -3310,6 +3293,21 @@ export const reservedCollectionMemberNames: ReadonlySet<string> = new Set(
   reservedCollectionMembers,
 );
 
+const aggregateReducers = new AggregateReducers({
+  base: () => CollectionBase.prototype,
+  isMember: (operation) =>
+    reservedCollectionMemberNames.has(operation) || objectMemberNames.has(operation),
+  reduce: (collection, operation, field) =>
+    includeScalarReducer(
+      blindCast<
+        ReducedCollection,
+        'a reducer is read from a collection or from a wrapper that passes on its properties'
+      >(collection),
+      operation,
+      field,
+    ),
+});
+
 /**
  * The public collection surface: the chainable builder and terminal methods
  * the class declares, plus one include-scalar reducer per operation the
@@ -3329,8 +3327,8 @@ export type Collection<
 /**
  * The constructor face of {@link Collection}: constructing — or subclassing,
  * as custom collections registered via `orm({ collections })` do — yields the
- * intersection surface, whose reducer members the constructor installs from
- * the registry the execution context carries.
+ * intersection surface, whose reducer members a collection inherits, one for
+ * each aggregate operation of the registry the execution context carries.
  */
 interface CollectionSurfaceConstructor {
   new <
@@ -3347,5 +3345,5 @@ interface CollectionSurfaceConstructor {
 
 export const Collection = blindCast<
   CollectionSurfaceConstructor,
-  'the constructor installs one reducer per aggregate operation the registry contributes'
+  'a collection inherits one reducer for each aggregate operation of the registry'
 >(CollectionBase);

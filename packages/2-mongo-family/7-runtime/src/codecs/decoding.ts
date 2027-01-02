@@ -43,7 +43,7 @@ function describeDocumentId(id: unknown): string | undefined {
 }
 
 /**
- * Every decode failure names the collection and field, and the `_id` of the document when the row carries one; inside a document shape marked `row`, that document's `_id` and the field's path from it. A codec's own `RUNTIME.DECODE_FAILED` keeps its code and details, with the location added; any other structured envelope (a dotted `code`, per `isStructuredError`) and an `InvariantError` pass through unchanged; everything else is wrapped in a `RUNTIME.DECODE_FAILED` envelope. The original error is the `cause`.
+ * Every decode failure names the collection and field, and the `_id` of the document when the row carries one; inside a document shape marked `row`, that document's `_id` and the field's path from it. A codec's own `RUNTIME.DECODE_FAILED` keeps its code, details and next actions, with the location added; any other structured envelope (a dotted `code`, per `isStructuredError`) and an `InvariantError` pass through unchanged; everything else is wrapped in a `RUNTIME.DECODE_FAILED` envelope. The original error is the `cause`.
  */
 function wrapDecodeFailure(
   error: unknown,
@@ -76,7 +76,10 @@ function wrapDecodeFailure(
     },
   );
   wrapped.cause = error;
-  throw wrapped;
+  throw Object.assign(
+    wrapped,
+    ifDefined('nextActions', isStructuredError(error) ? error.nextActions : undefined),
+  );
 }
 
 function ownValue(document: Readonly<Record<string, unknown>>, key: string): unknown {

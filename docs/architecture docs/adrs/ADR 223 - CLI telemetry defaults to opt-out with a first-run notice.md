@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "CLI telemetry defaults to opt-out with a first-run notice"
+description: "Telemetry is on until the user switches it off, by `prisma telemetry disable`, in the config file or by an environment variable. It never runs in CI. Before the first event, a notice on stderr says so and names the ways to switch it off. No command asks for consent, not even `init`. Whoever had switched it off earlier stays opted out. The `telemetry` command itself sends nothing."
+x-belongs-to: "/design/subjects/command-line/telemetry.md"
+---
+
 # ADR 223 — CLI telemetry defaults to opt-out with a first-run notice
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Telemetry](../../design/subjects/command-line/telemetry.md). <!-- recall -->
 
 ## Status
 

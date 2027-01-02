@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Contract authoring lint rules"
+description: "A linter is meant to find what makes a TypeScript contract unstable, such as computed keys, later changes to it, or reads of `process.env`: as a plugin for ESLint, and as a command for use before a commit. The rule behind this, that a contract is pure data, stands in ADR 096."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 099 — Contract authoring lint rules
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 
 ## Context

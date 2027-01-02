@@ -1,4 +1,17 @@
+---
+type: ADR
+title: "Data types and casts"
+description: "Each value has a data type, such as `pg/int8`. It alone defines the type's name in the database, its parameters, and the one form of a value in the contract. A codec only converts this value for the application and the database. A written value needs the column's type, or a cast that this type declares, and is never rounded. Dates, JSON and bytes have a tag, but MongoDB's calendar date is text."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+  - "/design/subjects/extensions.md"
+  - "/design/subjects/migrations.md"
+---
+
 # ADR 254 — Data types and casts
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 Status: **Accepted.** Implemented for the Postgres, SQLite and MongoDB targets and their extensions. Amended 2026-10-20: a type-constructor argument that is a value names a data type and is admitted by the cast rule (see "Columns and type constructors"). Amended 2026-10-22: MongoDB values are written and cast as SQL values are, and enum members and discriminator values are read by one framework function in both families (see "Enum members and discriminator values"). Amended by [ADR 279](ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md) on 2026-10-22: a type constructor still names one codec, and a second kind of type declaration, a type choice, resolves to a type constructor from its arguments, so a column always stores the codec and parameters of a type constructor. Amended 2026-10-27: the Postgres target sets `lc_monetary=C` so `money` reads exactly (see "Money"). Amended 2026-11-20: that is reversed. The Postgres target no longer sets `lc_monetary` on runtime connections, because a per-transaction connection pooler refuses a connection that asks for it; the database must print `money` in the `C` form, and the codec refuses any other form (see "Money"). Amended 2026-12-01: a data type's parameter schema is any Standard Schema, from any copy of arktype or any other library, and the type declares its parameter keys beside it as `paramKeys`; the framework reads parameters only through those two, and a type constructor maps its arguments only onto keys the data type declares (see "How a data type names its database type" and "Assembly").
 

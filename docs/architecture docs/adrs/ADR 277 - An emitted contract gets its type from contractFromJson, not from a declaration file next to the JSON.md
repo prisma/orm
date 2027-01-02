@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "An emitted contract gets its type from `contractFromJson`, not from a declaration file next to the JSON"
+description: "`contractFromJson<Contract>(json)` is the only way to give an emitted contract its type. The emitter writes `contract.json` and `contract.d.ts`, and no file that types the JSON import, also not as an option, because every application would need the compiler setting `allowArbitraryExtensions`. It writes no TypeScript module either. Nothing notices if somebody pairs a type with the wrong JSON file."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 277 — An emitted contract gets its type from `contractFromJson`, not from a declaration file next to the JSON
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-19

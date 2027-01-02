@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Codec trait system"
+description: "A codec declares what its values can do with five fixed traits: `equality`, `order`, `boolean`, `numeric` and `textual`. Queries offer an operator only on a column whose codec has the trait, in the types and at runtime, and not by lists of codec IDs or database types. Without traits, only operations registered for it are available. An application can't add traits to a codec that it didn't write."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+---
+
 # ADR 202 — Codec trait system
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 > **Update — `targetTypes` is removed** by [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md): a codec names the data type it represents, and the data type declares how the database names the type. Where this ADR names `targetTypes`, it describes the codec shape of its time.
 

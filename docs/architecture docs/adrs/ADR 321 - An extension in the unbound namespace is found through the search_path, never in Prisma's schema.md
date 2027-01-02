@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "An extension in the unbound namespace is found through the search_path, never in Prisma's schema"
+description: "A PostgreSQL extension that a contract declares in `namespace unbound` may be in any schema on the connection's search path. Prisma creates it without naming a schema and never moves it. If it is in a schema reserved for Prisma's own tables, `prisma` or `prisma_contract`, verification fails and advises declaring it in a named schema. Without a namespace, a declaration means `public`."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/migrations.md"
+---
+
 # ADR 321 — An extension in the unbound namespace is found through the search_path, never in Prisma's schema
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-06

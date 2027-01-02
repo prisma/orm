@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Contract authoring DSL for SQL"
+description: "A SQL contract in TypeScript describes models, fields and relations first. Only what makes sense in SQL alone, such as table names and named indexes, stands in `.sql()`. Column names follow a naming strategy, models are referred to by typed values, and types come from the target and extensions. Only the side with the foreign key states it. Field presets were removed (ADR 275)."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 181 — Contract authoring DSL for SQL
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 

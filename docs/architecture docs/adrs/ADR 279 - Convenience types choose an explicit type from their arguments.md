@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Convenience types choose an explicit type from their arguments"
+description: "A convenience type, such as `DateTime`, is named for what a field means. Its arguments `as:` and `storage:` choose one explicit type, such as `TimestamptzJsDate`, and the contract stores only that. Defaults need no setup, and a combination that isn't listed is refused. Tools write the convenience form. On PostgreSQL, `Date` is a calendar date, read as text by default, never as a JavaScript date."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 279 — Convenience types choose an explicit type from their arguments
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 **Status:** Accepted
 **Builds on:** [ADR 241 — Scalar types use the authoring type-constructor channel](ADR%20241%20-%20Scalar%20types%20use%20the%20authoring%20type-constructor%20channel.md), [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md), [ADR 257 — Scalar types are named after the target on every surface](ADR%20257%20-%20Scalar%20types%20are%20named%20after%20the%20target%20on%20every%20surface.md)

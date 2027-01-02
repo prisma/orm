@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "An earlier Prisma version's schema is a contract source"
+description: "Prisma 8 reads the schema of a project that still runs Prisma 7 directly, with `prisma7Schema(path)`, or `prisma6Schema(path)` for MongoDB. So `db sign` accepts the existing database unchanged. Each construct is described exactly or refused with an error, never approximated. The rules of Prisma 8 aren't loosened for it. This lasts only as long as the older version is supported."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 252 — An earlier Prisma version's schema is a contract source
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 Status: **Accepted**
 

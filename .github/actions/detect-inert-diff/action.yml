@@ -52,6 +52,7 @@ runs:
             packages/*) inert=false; break ;; # package READMEs ship and are run by integration tests
             *.md) ;;             # any markdown, anywhere
             docs/*) ;;           # documentation tree
+            recall.yaml) ;;      # what Recall checks in docs/
             projects/*) ;;       # transient project artefacts (never imported)
             skills-contrib/*) ;; # skill sources (linted, not tested)
             .agents/*) ;;        # rules/skills (linted, not tested)

@@ -42,3 +42,15 @@ model NullThing {
   ownerId Int?
   owner   NullOwner? @relation(fields: [ownerId], references: [id])
 }
+
+// The second edit in a one-to-one relation, whose key is unique
+model OneOwner {
+  id    Int       @id @map("_id")
+  thing OneThing?
+}
+
+model OneThing {
+  id      Int       @id @map("_id")
+  ownerId Int?      @unique
+  owner   OneOwner? @relation(fields: [ownerId], references: [id])
+}

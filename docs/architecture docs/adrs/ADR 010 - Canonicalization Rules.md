@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Canonicalization Rules for contract.json"
+description: "Each database family brings its part of a contract into one normal form. It leaves out only the defaults that it names, and orders the lists whose order means nothing. The framework only sorts keys and encodes, and knows no field's meaning. The storage hash is the SHA-256 of this text. Options that belong to a target or an extension are kept exactly as written."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 010 — Canonicalization Rules for contract.json
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Domain:** Contract & Schema

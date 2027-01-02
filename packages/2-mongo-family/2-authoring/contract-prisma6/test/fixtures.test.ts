@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { fixturesDir, loadPrisma6Schema, serializeMongoContract } from './support';
 
 const CASES: readonly string[] = [
+  'argument-forms',
   'block-dotted-value',
   'block-id',
   'block-name-clash',
@@ -18,6 +19,8 @@ const CASES: readonly string[] = [
   'enums',
   'fulltext',
   'generator-ignored',
+  'generator-not-closed-before-datasource',
+  'generator-not-closed-before-model',
   'id-invalid',
   'id-json',
   'ids',
@@ -42,6 +45,7 @@ const CASES: readonly string[] = [
   'native-types',
   'optional-generated-field',
   'provider-mismatch',
+  'provider-mismatch-with-unreadable-name',
   'provider-missing',
   'referential-actions',
   'relation-argument-invalid',
@@ -53,11 +57,14 @@ const CASES: readonly string[] = [
   'schema-read-failed',
   'schema-unsupported',
   'self-relations',
+  'spaces-and-boolean-names',
+  'syntax-errors',
   'text-index-limit',
   'timestamps',
   'unknown-attribute',
   'unknown-top-level-block',
   'unnamed-relation-beside-named',
+  'unreadable-names',
   'unsupported-fields',
   'unsupported-type',
   'unsupported-type-model-ignored',
@@ -72,6 +79,18 @@ interface ExpectedDiagnostic {
   readonly file: string;
   readonly line: number | undefined;
   readonly message: string;
+}
+
+/** Every refusal says where it is and what to change. Only a schema that cannot be read has no line. */
+const EDIT =
+  /\b(?:[Aa]dd|Close|Correct|Declare|Give|Index|List|Make|[Mm]ark|Merge|[Pp]ass|provide|[Rr]emove|[Rr]ename|Write|are rewritten|name the field)\b/;
+
+function withoutLineOrEdit(diagnostics: readonly ExpectedDiagnostic[]): readonly unknown[] {
+  return diagnostics.filter(
+    ({ code, line, message }) =>
+      code !== 'PSL.PRISMA6_MONGO_SCHEMA_READ_FAILED' &&
+      (line === undefined || !EDIT.test(message)),
+  );
 }
 
 function compareOrWrite(path: string, actual: unknown): void {
@@ -121,6 +140,7 @@ describe('Prisma 6 MongoDB fixtures', () => {
         message: diagnostic.message,
       }));
       expect(diagnostics.length).toBeGreaterThan(0);
+      expect(withoutLineOrEdit(diagnostics)).toEqual([]);
       compareOrWrite(diagnosticsPath, diagnostics);
     });
   }

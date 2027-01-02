@@ -83,6 +83,12 @@ const asUuid: Cast = (value) => {
     {
       why: 'A UUID is 16 bytes, written as 32 hexadecimal digits.',
       fix: 'Write the UUID as in "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11".',
+      nextActions: [
+        {
+          kind: 'edit-file',
+          label: 'Write the UUID as in "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"',
+        },
+      ],
     },
   );
 };

@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Codec-dispatched type rendering"
+description: "The codec decides which TypeScript type a field has, and no family overrides this. `contract.d.ts` lists the resulting type of every field in `FieldOutputTypes`, while the field itself keeps the parameters that `contract.json` has. A type that follows from parameters, such as `Vector<1536>`, is now declared once as a type function. `renderOutputType` remains for types that only text can express."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 186 — Codec-dispatched type rendering
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 > **Retrospective note.** This ADR introduced the `renderOutputType` slot on the codec record (and shows `defineCodec({...})` examples). Both the codec authoring shape and the home of `renderOutputType` have since moved on: [ADR 208](ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md) relocated `renderOutputType` to the unified `CodecDescriptor`, and the `defineCodec({...})` factory was retired in favor of class-based descriptors (`CodecDescriptorImpl`) and codecs (`CodecImpl`). The decision this ADR records — that the codec is the dispatch authority for type rendering — is unchanged; only the slot's home and the authoring syntax have moved. The slot's scope has also narrowed: a codec whose output type is a function of its type parameters, such as `pg/vector@1`, now declares that type once in its pack's type function (`types.codecTypes.parameterizedOutputTypes`), which the emitter references and `defineContract` applies, and `renderOutputType` remains only for an output type no type can compute, such as an arktype schema's text. See [Codec authoring guide](../../reference/codec-authoring-guide.md).
 

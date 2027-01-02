@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "A table may hold columns its model does not map"
+description: "A table can have columns that no field maps, and a table can have no model at all. Migrations create and check them like any others, but the ORM never returns, writes or accepts them, not even from untyped code. `@ignore` and `@@ignore` in a Prisma 7 schema are read this way. A junction table that a relation goes through is a model."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+  - "/design/subjects/migrations.md"
+---
+
 # ADR 267 — A table may hold columns its model does not map
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## Decision
 

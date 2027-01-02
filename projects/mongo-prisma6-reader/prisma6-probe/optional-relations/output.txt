@@ -11,10 +11,13 @@ Applying the following changes:
 [+] Collection `StrictThing`
 [+] Collection `NullOwner`
 [+] Collection `NullThing`
-🚀  Your database indexes are now in sync with your Prisma schema. Done in 55ms
+[+] Collection `OneOwner`
+[+] Collection `OneThing`
+[+] Unique index `OneThing_ownerId_key` on ({"ownerId":1})
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 73ms
 Running generate... (Use --skip-generate to skip the generators)
 ✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
-.3_prisma@6.19.3/node_modules/@prisma/client in 37ms
+.3_prisma@6.19.3/node_modules/@prisma/client in 58ms
 === run
 === an optional relation over a required key
   delete the owner FAILS P2014 The change you are trying to make would violate the required relation 'LooseOwnerToLooseThing' between the `LooseThing` and `LooseOwner` models.
@@ -28,3 +31,7 @@ Running generate... (Use --skip-generate to skip the generators)
   delete the owner {"id":1}
   the thing after it {"id":1,"ownerId":null}
   include an owner that is missing {"id":2,"ownerId":9,"owner":null}
+=== a one-to-one relation over an optional key, which is unique
+  delete owner 1 {"id":1}
+  delete owner 2 FAILS P2002 Unique constraint failed on the constraint: `OneThing_ownerId_key`
+  the things after it [{"id":1,"ownerId":null},{"id":2,"ownerId":2}]

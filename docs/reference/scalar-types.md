@@ -1,4 +1,13 @@
+---
+type: Reference
+title: "Scalar types"
+description: "Every scalar type of PostgreSQL, SQLite, MySQL, MariaDB and MongoDB: its name in PSL and TypeScript, its codec id, what the database stores and what the application reads. The page also compares the types across databases and with the names in Prisma 6 and 7, and explains what each type refuses, how defaults are written, and how to work with a `BigNumber`."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # Scalar types
+
+> **This page isn't binding.** It belongs to [Types and values](../design/subjects/types-and-values.md), where you find what has been decided. <!-- recall -->
 
 Each target names its scalar types after what the database stores ([ADR 257](../architecture%20docs/adrs/ADR%20257%20-%20Scalar%20types%20are%20named%20after%20the%20target%20on%20every%20surface.md)). This page lists every scalar type per target, then maps the types across targets by concept, with the Prisma 6/7 name for readers migrating a schema. Other docs link here rather than repeat the lists.
 
@@ -89,7 +98,7 @@ MongoDB stores binary data with a subtype: 0 is plain bytes and 4 is a UUID. Mon
 
 `Uuid` and `Bytes` refuse to read any other subtype, with `RUNTIME.DECODE_FAILED` naming the field and the document, because the value they return could not be written back as it was. This holds for the ORM, and for query builder rows whose fields are read by their types. Rows of `db.raw`, and of the query builder after a stage such as `group` or `lookup`, are not read by types: they hold the driver's `Binary`, with its subtype, and nothing is refused. What to know:
 
-- **A filter gives no error.** It sends the subtype of the field's type, so on a `Bytes` field it doesn't find a stored UUID, and on a `Uuid` field it doesn't find 16 plain bytes. An `upsert` then inserts a second document. When other programs write a field too, check a `Uuid` field with the query below, and any field with the script's `count`, which shows every form.
+- **A filter for an equal value gives no error.** It sends the subtype of the field's type, so on a `Bytes` field it doesn't find a stored UUID, and on a `Uuid` field it doesn't find 16 plain bytes. An `upsert` then inserts a second document. A filter such as `$ne` can match them, and then reading the document fails. When other programs write a field too, check a `Uuid` field with the query below, and any field with the script's `count`, which shows every form.
 - **A write can fail after it was applied.** `updateFirst`, `updateAll`, `upsert` and `deleteFirst` return the document, and read it after the change. `deleteAll` reads the documents first, so when it fails, nothing was deleted. `select` without the field avoids the error.
 - **A Prisma 6 schema has no `Uuid`.** With `prisma6Schema`, leave the field out with `select`, and read it with `db.raw`, until the project moves to a Prisma 8 schema. `Unsupported("...")` is read as `Bson`, but it hides the field from the Prisma 6 client.
 - **The collection validator can't check a subtype.** MongoDB's `$jsonSchema` knows only `binData`, so the database accepts any binary value another program writes to either field.
@@ -146,7 +155,7 @@ await client.close();
 
 A `String` field can also stay as it is. To make it, or a `Bson` field, `Uuid`, rewrite the values, declare the type, and plan with `prisma migration plan --convert User.deviceId`. The values are already right, so delete the `dataTransform` from the new `migration.ts`, run the file, then `prisma db migrate`. `--convert` is refused for a field inside an embedded document: leave it out there, and the plan prints the warning `MIGRATION.DOCUMENTS_NOT_REWRITTEN`. The migration stops if a value is still text, but it doesn't notice plain bytes.
 
-A change from `Bytes` to `Uuid` is not noticed at all, because to the collection validator both are binary data. `migration plan` has nothing to do for a field of a model. For a field inside an embedded document it prints `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, but what that says about the validator doesn't hold here.
+No plan or validator checks the stored values when a field changes from `Bytes` to `Uuid`, because to MongoDB both are binary data. `migration plan` has nothing to do for a field of a model. For a field of a composite type (`valueObject` in TypeScript) it prints `MIGRATION.DOCUMENTS_NOT_REWRITTEN`.
 
 So in each of these cases, first count what the field holds, with `count` of `mongo-uuids.mjs` or the query above, against each database. If there are plain bytes, rewrite them, with one of the two scripts, before the application reads them. A document that still holds plain bytes makes the read fail with `RUNTIME.DECODE_FAILED`.
 
@@ -154,7 +163,7 @@ So in each of these cases, first count what the field holds, with `count` of `mo
 
 #### If the programs can't be stopped
 
-Declare the field `Bson` instead, and leave the values as they are. It reads every form as the driver's `Binary`, and a filter asks for each:
+Declare the field `Bson` instead, and leave the values as they are. It reads UUIDs and plain bytes as the driver's `Binary`, and a filter asks for each:
 
 ```ts
 import { UUID } from '@prisma/orm-mongo/bson';
@@ -166,9 +175,9 @@ const forms = [uuid, uuid.buffer].map((form) => new MongoParamRef(form)); // a U
 await db.orm.users.where(MongoFieldFilter.in('deviceId', forms)).first();
 ```
 
-This, and what follows, is for UUIDs and plain bytes in the usual byte order. If an older driver wrote some of the values, so that `count` of `mongo-uuids.mjs` shows subtype 3, or if they are in that driver's order, both filters and writes differ: follow "Leave the field as it is" in the instructions of that script instead.
+This is for UUIDs and plain bytes in the usual byte order. If the field also holds text, it reads that as a string, and the filter needs the text too: `[uuid, uuid.buffer, uuid.toString()]`. That finds only lower-case text with hyphens, as `uuid()` of Prisma 6 writes it. It doesn't find another spelling, such as upper case or without hyphens, and gives no error, so add each spelling that the field holds. If an older driver wrote some of the values, so that `count` of `mongo-uuids.mjs` shows subtype 3, or if they are in that driver's order, both filters and writes differ: follow "Leave the field as it is" in the instructions of that script instead.
 
-Write `uuid`, so that other programs find it, but plain bytes, `uuid.buffer`, as long as an old version of your application with a `Bytes` field runs. A unique index takes the two forms for two values, so look for both before you insert. An `include` finds only documents that hold the same form on both sides. An `_id` can't be `Bson`: read documents with such an `_id` with `db.raw`.
+Write `uuid`, so that other programs find it, but plain bytes, `uuid.buffer`, as long as an old version of your application with a `Bytes` field runs, or text if its field is a `String`. A unique index takes each form for a value of its own, so look for all of them before you insert. An `include` finds only documents that hold the same form on both sides. An `_id` can't be `Bson`: read documents with such an `_id` with `db.raw`.
 
 ### Values through the Mongo ORM
 

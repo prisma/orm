@@ -95,7 +95,7 @@ export function createGeneratorHelpers<const Component extends GeneratorFunction
       if (contribution.signature === undefined) continue;
       const keys = positionalKeys(contribution.signature);
       const name = contribution.name;
-      helpers[name] = (...values) => ({
+      const helper = (...values: readonly unknown[]): GeneratorFunctionCall => ({
         name,
         args: Object.fromEntries(
           keys.flatMap((key, index) =>
@@ -103,6 +103,7 @@ export function createGeneratorHelpers<const Component extends GeneratorFunction
           ),
         ),
       });
+      helpers[name] = helper;
     }
   }
   return blindCast<

@@ -223,6 +223,17 @@ describe('written Mongo values', () => {
         message: 'value: "nope" is not a UUID: write 32 hexadecimal digits, as 8-4-4-4-12.',
       }),
     );
+    expect(() => mongoUuid.casts[mongoString.id]?.('nope')).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.CAST_REFUSED',
+        nextActions: [
+          {
+            kind: 'edit-file',
+            label: 'Write the UUID as in "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"',
+          },
+        ],
+      }),
+    );
     expect(() => mongoUuid.casts[mongoString.id]?.(1)).toThrow(
       expect.objectContaining({ code: 'CONTRACT.CAST_REFUSED', message: 'Expected text, got 1.' }),
     );

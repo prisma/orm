@@ -11,7 +11,7 @@ import {
   type ExecutionMutationDefaultValue,
   type ValueSetRef,
 } from '@internal/contract/types';
-import { type EnumTypeHandle, resolveToOneRelationNullable } from '@internal/contract-authoring';
+import type { EnumTypeHandle } from '@internal/contract-authoring';
 import {
   type AuthoringEntityContext,
   type DataTypeSupport,
@@ -73,8 +73,9 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import { basename } from 'pathe';
 import { identifierList, stringArgument } from './attribute-arguments';
 import { blockNameClashes } from './block-names';
-import { prisma6Diagnostic } from './diagnostics';
+import { parserDiagnostic, prisma6Diagnostic } from './diagnostics';
 import {
+  fieldNameOf,
   type IndexAttribute,
   type IndexDirection,
   parseFieldUnique,
@@ -92,8 +93,12 @@ import {
 import {
   fieldSiteKey,
   type IndexSite,
+  isToldByAnother,
   type Prisma6Sites,
+  type RefusalWords,
   refusalDiagnostic,
+  refusalWordsKey,
+  type Site,
 } from './refusal-diagnostics';
 import {
   isKeySideIgnored,
@@ -104,6 +109,7 @@ import {
   UNNAMED_RELATION,
 } from './relation-sides';
 import type { Prisma6TargetBinding } from './target-binding';
+import { SHARED_FIELD_NAME } from './unreadable-names';
 
 export interface Prisma6Document {
   readonly document: DocumentAst;
@@ -115,6 +121,8 @@ export interface Prisma6Document {
 export interface InterpretPrisma6DocumentsInput {
   readonly documents: readonly Prisma6Document[];
   readonly seedDiagnostics: readonly ContractSourceDiagnostic[];
+  /** The names the parser does not read. A schema with one is refused for them alone, once its provider is known to be right. */
+  readonly unreadableNames: readonly ContractSourceDiagnostic[];
   readonly binding: Prisma6TargetBinding;
   readonly generatorFunctions: GeneratorFunctionRegistry;
   readonly authoringContributions: AssembledAuthoringContributions;
@@ -124,7 +132,7 @@ export interface InterpretPrisma6DocumentsInput {
   readonly reportWarning?: (warning: ContractSourceDiagnostic) => void;
 }
 
-const SUMMARY = 'Prisma 6 MongoDB schema interpretation failed';
+export const INTERPRETATION_FAILED = 'Prisma 6 MongoDB schema interpretation failed';
 
 interface Located<T> {
   readonly symbol: T;
@@ -158,6 +166,7 @@ interface ModelBuild {
 
 function requireString(
   attribute: ResolvedAttribute,
+  prefix: '@' | '@@',
   owner: string,
   sourceId: string,
   diagnostics: Diagnostics,
@@ -166,7 +175,7 @@ function requireString(
   if (value === undefined) {
     diagnostics.push({
       code: 'PSL_INVALID_ATTRIBUTE_ARGUMENT',
-      message: `${owner}: attribute "@${attribute.name}" expects one string argument.`,
+      message: `${owner}: attribute "${prefix}${attribute.name}" expects one string argument. Prisma 6 refuses this too. Write the name in quotes, as in ${prefix}${attribute.name}("name").`,
       sourceId,
       span: attribute.span,
     });
@@ -247,7 +256,7 @@ export function interpretPrisma6Documents(
     }
     diagnostics.push({
       code: 'PSL_DUPLICATE_DECLARATION',
-      message: `Duplicate declaration of ${kind} "${name}"; first declared in ${basename(previous)}.`,
+      message: `Duplicate declaration of ${kind} "${name}"; first declared in ${basename(previous)}. Prisma 6 refuses this too. Rename or remove one of them.`,
       sourceId,
       span,
     });
@@ -272,7 +281,7 @@ export function interpretPrisma6Documents(
         ({ dropped }) => dropped.span.start.offset === span.start.offset,
       );
       if (isClash && diagnostic.code === 'PSL_DUPLICATE_DECLARATION') continue;
-      diagnostics.push({ code: diagnostic.code, message: diagnostic.message, sourceId, span });
+      diagnostics.push(parserDiagnostic(diagnostic, sourceId, span));
     }
     const unsupported = (keyword: string, span: PslSpan): void => {
       diagnostics.push({
@@ -290,7 +299,7 @@ export function interpretPrisma6Documents(
         for (const inclusion of holder.node.inclusions()) {
           diagnostics.push({
             code,
-            message: `Unsupported mixin inclusion "${printSyntax(inclusion.syntax).trim()}"`,
+            message: `Unsupported mixin inclusion "${printSyntax(inclusion.syntax).trim()}". Prisma 6 has no mixins. Write its members here, and remove the inclusion.`,
             sourceId,
             span: nodePslSpan(inclusion.syntax, sources),
           });
@@ -364,12 +373,16 @@ export function interpretPrisma6Documents(
   const providerMismatch =
     isDatasourceDropped && datasources.length === 0
       ? undefined
-      : checkDatasource(datasources, input.documents[0]?.sourceId ?? 'schema.prisma', binding);
+      : checkDatasource(datasources, input.documents[0], binding);
   if (providerMismatch !== undefined) {
     return notOk({
-      summary: SUMMARY,
+      summary: INTERPRETATION_FAILED,
       diagnostics: inSourceOrder([...input.seedDiagnostics, providerMismatch], input.documents),
     });
+  }
+
+  if (input.unreadableNames.length > 0) {
+    return notOk({ summary: INTERPRETATION_FAILED, diagnostics: input.unreadableNames });
   }
 
   const enums = new Map<string, EnumTypeHandle>();
@@ -384,6 +397,7 @@ export function interpretPrisma6Documents(
   const modelNames = new Set([...models.map((m) => m.symbol.name), ...ignoredModels]);
   const compositeTypeNames = new Set(compositeTypes.map((c) => c.symbol.name));
   const enumNames = new Set(enumBlocks.map((located) => located.symbol.name));
+  const words: RefusalWords = new Map();
   const typeContext: TypeContext = {
     binding,
     generatorFunctions: input.generatorFunctions,
@@ -392,15 +406,14 @@ export function interpretPrisma6Documents(
     compositeTypeNames,
     refusedTypeNames,
     relationUniques: new RelationUniques(modelSymbols),
+    words,
     diagnostics,
     namespaceId: input.defaultNamespaceId,
   };
 
   const valueObjects: ValueObjectNode[] = compositeTypes.map((located) => ({
     name: located.symbol.name,
-    fields: [...readCompositeFields(located, typeContext)].map(([fieldName, field]) =>
-      fieldNodeOf(fieldName, field),
-    ),
+    fields: readCompositeFields(located, typeContext),
   }));
 
   const builds = new Map<string, ModelBuild>();
@@ -415,7 +428,7 @@ export function interpretPrisma6Documents(
     readRelationFields(
       build,
       builds,
-      { foreignKeys, invalidFkPairings, backRelations },
+      { foreignKeys, invalidFkPairings, backRelations, words },
       diagnostics,
       input.defaultNamespaceId,
     );
@@ -451,8 +464,18 @@ export function interpretPrisma6Documents(
   }
 
   const modelNodes: ModelNode[] = [];
-  const sites: Prisma6Sites = { fields: new Map(), indexes: new Map(), enums: enumSites };
+  const declarations = new Map<string, Site>(enumSites);
+  const collections = new Map<string, Site>();
+  const sites: Prisma6Sites = {
+    fields: new Map(),
+    indexes: new Map(),
+    enums: enumSites,
+    declarations,
+    collections,
+    words,
+  };
   for (const { symbol, sourceId } of compositeTypes) {
+    declarations.set(symbol.name, { sourceId, span: symbol.span });
     for (const field of Object.values(symbol.fields)) {
       sites.fields.set(fieldSiteKey(symbol.name, field.name), {
         sourceId,
@@ -462,7 +485,10 @@ export function interpretPrisma6Documents(
     }
   }
   for (const [modelName, build] of builds) {
-    const { sourceId } = build.located;
+    const { sourceId, symbol: model } = build.located;
+    const map = model.attributes.find((attribute) => attribute.name === 'map');
+    declarations.set(modelName, { sourceId, span: model.span });
+    collections.set(modelName, { sourceId, span: map?.span ?? model.span });
     const indexes = buildIndexes(build, typeContext);
     sites.indexes.set(modelName, indexes);
     for (const fieldName of [...build.fields.keys(), ...build.relations.keys()]) {
@@ -512,11 +538,15 @@ export function interpretPrisma6Documents(
   if (!built.ok) {
     const fallbackSourceId = input.documents[0]?.sourceId ?? 'schema.prisma';
     for (const refusal of built.failure.refusals) {
+      if (isToldByAnother(refusal)) continue;
       diagnostics.push(refusalDiagnostic(refusal, sites, fallbackSourceId));
     }
   }
   if (!built.ok || diagnostics.length > 0) {
-    return notOk({ summary: SUMMARY, diagnostics: inSourceOrder(diagnostics, input.documents) });
+    return notOk({
+      summary: INTERPRETATION_FAILED,
+      diagnostics: inSourceOrder(diagnostics, input.documents),
+    });
   }
   const notApplied = referentialActionsNotApplied(readRelationActions(allModels));
   if (notApplied !== undefined) input.reportWarning?.(notApplied);
@@ -610,7 +640,7 @@ function reportDottedBlockValues(
     for (const path of dottedPathsIn(value)) {
       diagnostics.push({
         code: 'PSL_INVALID_EXTENSION_BLOCK_MEMBER',
-        message: `${block.keyword} "${block.name}": the value of "${entry.key()?.name() ?? ''}" holds the dotted path ${path.path().join('.')}, which Prisma 6 does not accept in a ${block.keyword} block.`,
+        message: `${block.keyword} "${block.name}": the value of "${entry.key()?.name() ?? ''}" holds the dotted path ${path.path().join('.')}, which Prisma 6 does not accept in a ${block.keyword} block. Write a quoted string, or env("DATABASE_URL").`,
         sourceId,
         span: nodePslSpan(path.syntax, sources),
       });
@@ -621,17 +651,18 @@ function reportDottedBlockValues(
 /** The provider-mismatch diagnostic, or `undefined` when the schema names a provider the target reads. */
 function checkDatasource(
   datasources: readonly Located<BlockSymbol>[],
-  fallbackSourceId: string,
+  firstDocument: Prisma6Document | undefined,
   binding: Prisma6TargetBinding,
 ): ContractSourceDiagnostic | undefined {
   const [datasource] = datasources;
   const [namedProvider] = binding.providers;
   if (datasource === undefined) {
+    const start = { line: 0, character: 0 };
     return prisma6Diagnostic(
       'PSL.PRISMA6_MONGO_PROVIDER_MISMATCH',
       `No datasource block found. If the schema is split over several files, pass the directory that holds them all. Otherwise add a block \`datasource db\` with the two settings \`provider = "${namedProvider}"\` and \`url = env("DATABASE_URL")\`.`,
-      fallbackSourceId,
-      undefined,
+      firstDocument?.sourceId ?? 'schema.prisma',
+      firstDocument?.sourceFile.rangeToPslSpan({ start, end: start }),
     );
   }
   const block = datasource.symbol;
@@ -648,7 +679,7 @@ function checkDatasource(
   return prisma6Diagnostic(
     'PSL.PRISMA6_MONGO_PROVIDER_MISMATCH',
     provider === undefined
-      ? `The datasource block declares no string \`provider\`; this contract source reads Prisma 6 schemas for provider "${namedProvider}".`
+      ? `The datasource block declares no string \`provider\`; this contract source reads Prisma 6 schemas for provider "${namedProvider}". Write \`provider = "${namedProvider}"\`.`
       : `The datasource provider is "${provider}"; this contract source reads Prisma 6 schemas for provider "${namedProvider}". Pass the schema of the database with that provider.`,
     datasource.sourceId,
     parameter === undefined ? block.span : nodePslSpan(parameter.syntax, datasource.sources),
@@ -678,8 +709,6 @@ function buildEnum(
   const values: Record<string, string> = Object.create(null);
   const writtenValues: Record<string, WrittenValue> = Object.create(null);
   const parameterSpans: Record<string, PslSpan> = Object.create(null);
-  const memberByValue = new Map<string, string>();
-  let hasDuplicateValue = false;
   for (const entry of block.entries) {
     const name = entry.key()?.name();
     if (name === undefined) continue;
@@ -688,33 +717,25 @@ function buildEnum(
       const attribute = readResolvedAttribute(attributeNode, sources);
       if (attribute.name === 'map') {
         value =
-          requireString(attribute, `Enum member "${block.name}.${name}"`, sourceId, diagnostics) ??
-          value;
+          requireString(
+            attribute,
+            '@',
+            `Enum member "${block.name}.${name}"`,
+            sourceId,
+            diagnostics,
+          ) ?? value;
       } else {
         diagnostics.push(
           unknownAttribute(`Enum member "${block.name}.${name}"`, attribute, '@', sourceId),
         );
       }
     }
-    const span = nodePslSpan(entry.syntax, sources);
-    const sameValue = memberByValue.get(value);
-    if (sameValue === undefined) {
-      memberByValue.set(value, name);
-    } else if (sameValue !== name) {
-      hasDuplicateValue = true;
-      diagnostics.push({
-        code: 'PSL_ENUM_DUPLICATE_MEMBER_VALUE',
-        message: `Enum "${block.name}": members "${sameValue}" and "${name}" are both stored as "${value}", and Prisma 8 needs a different stored value for each member. Remove one of them, and use the other in the Prisma 6 code. Stored documents stay as they are.`,
-        sourceId,
-        span,
-      });
-    }
     values[name] = value;
     writtenValues[name] = { kind: 'string', text: value };
-    parameterSpans[name] = span;
+    parameterSpans[name] = nodePslSpan(entry.syntax, sources);
   }
-  if (hasDuplicateValue) return undefined;
-  if (memberByValue.size === 0) {
+  const names = Object.keys(values);
+  if (names.length === 0) {
     const { start, end } = block.span;
     const hasUnreadMember = diagnostics.some(
       ({ sourceId: file, span }) =>
@@ -742,6 +763,18 @@ function buildEnum(
     });
     return undefined;
   }
+  /** The enum factory refuses two members with one value; its message has no edit. */
+  const withEdit = (refused: ContractSourceDiagnostic): ContractSourceDiagnostic => {
+    if (refused.code !== 'PSL_ENUM_DUPLICATE_MEMBER_VALUE') return refused;
+    const offset = refused.span?.start.offset;
+    const later = names.find((name) => parameterSpans[name]?.start.offset === offset);
+    const stored = later === undefined ? undefined : values[later];
+    const earlier = names.find((name) => values[name] === stored);
+    return {
+      ...refused,
+      message: `Enum "${block.name}": members "${earlier}" and "${later}" are both stored as "${stored}", and Prisma 8 needs a different stored value for each member. Remove one of them, and use the other in the Prisma 6 code. Stored documents stay as they are.`,
+    };
+  };
   const context: AuthoringEntityContext = {
     family: input.binding.target.familyId,
     target: input.binding.target.targetId,
@@ -755,8 +788,10 @@ function buildEnum(
     diagnostics: {
       push: (diagnostic) => {
         diagnostics.push(
-          blindCast<ContractSourceDiagnostic, 'entity factory diagnostics are span-compatible'>(
-            diagnostic,
+          withEdit(
+            blindCast<ContractSourceDiagnostic, 'entity factory diagnostics are span-compatible'>(
+              diagnostic,
+            ),
           ),
         );
       },
@@ -814,6 +849,7 @@ interface TypeContext {
   readonly compositeTypeNames: ReadonlySet<string>;
   readonly refusedTypeNames: ReadonlySet<string>;
   readonly relationUniques: RelationUniques;
+  readonly words: RefusalWords;
   readonly diagnostics: Diagnostics;
   readonly namespaceId: string;
 }
@@ -977,7 +1013,8 @@ function resolveFieldType(
       ...many,
     };
   }
-  if (ctx.refusedTypeNames.has(field.typeName)) return undefined;
+  /** The parser has reported a field without a type. */
+  if (ctx.refusedTypeNames.has(field.typeName) || field.typeName === '') return undefined;
   if (ctx.enumNames.has(field.typeName)) {
     return nativeType === undefined ? undefined : nativeTypeUnsupported(nativeType);
   }
@@ -988,7 +1025,9 @@ function resolveFieldType(
     diagnostics.push(
       prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_UNSUPPORTED_TYPE',
-        `${label} has unknown type "${field.typeName}": it is not a scalar type, an enum, a composite type, or a model. Correct the type name.`,
+        owner.kind === 'type'
+          ? `${label} has type "${field.typeName}", which is not a scalar type, an enum or a composite type. Prisma 6 refuses it in a composite type too. Correct the type, or remove the field.`
+          : `${label} has unknown type "${field.typeName}": it is not a scalar type, an enum, a composite type, or a model. Correct the type name.`,
         sourceId,
         field.span,
       ),
@@ -1004,67 +1043,64 @@ function resolveFieldType(
   return { type: { kind: 'scalar', codecId }, nullable: field.optional, ...many };
 }
 
-function readCompositeFields(
-  located: Located<CompositeTypeSymbol>,
-  ctx: TypeContext,
-): Map<string, ContractField> {
+function readCompositeFields(located: Located<CompositeTypeSymbol>, ctx: TypeContext): FieldNode[] {
   const { symbol, sourceId } = located;
   for (const attribute of symbol.attributes) {
     ctx.diagnostics.push(unknownAttribute(`Type "${symbol.name}"`, attribute, '@@', sourceId));
   }
-  const fields = new Map<string, ContractField>();
+  const owner: FieldOwner = { kind: 'type', name: symbol.name };
+  const fields: FieldNode[] = [];
   for (const field of Object.values(symbol.fields)) {
     if (field.malformedType) continue;
     const label = `Field "${symbol.name}.${field.name}"`;
     let nativeType: ResolvedAttribute | undefined;
-    let rejected = false;
+    let storedName: string | undefined;
+    let generatedValues: ExecutionMutationDefaultPhases | undefined;
     for (const attribute of field.attributes) {
       if (attribute.name.startsWith('db.')) {
         nativeType = attribute;
       } else if (attribute.name === 'map') {
-        ctx.diagnostics.push(
+        const mappedName = stringArgument(attribute) ?? field.name;
+        storedName = mappedName;
+        ctx.words.set(refusalWordsKey('valueObjectFieldStoredName', symbol.name, field.name), () =>
           prisma6Diagnostic(
             'PSL.PRISMA6_MONGO_COMPOSITE_MAP_UNSUPPORTED',
-            `${label}: @map on a field of a composite type is not supported: Prisma 8 stores each field of a value object under its own name. ${compositeMapEdit(field, stringArgument(attribute) ?? field.name)}`,
+            `${label}: @map on a field of a composite type is not supported: Prisma 8 stores each field of a value object under its own name. ${compositeMapEdit(field, mappedName)}`,
             sourceId,
             attribute.span,
           ),
         );
-        rejected = true;
       } else if (attribute.name === 'default') {
-        ctx.diagnostics.push(
-          defaultUnsupported(
-            label,
-            attribute,
-            { kind: 'type', name: symbol.name },
-            field,
-            false,
-            sourceId,
-            ctx,
-          ),
-        );
-        rejected = true;
+        const unsupported = () =>
+          defaultUnsupported(label, attribute, owner, field, false, sourceId, ctx);
+        if (defaultKind(attribute) === 'now' && field.typeName === 'DateTime') {
+          generatedValues = {
+            onCreate: dateTimeNowGenerator(
+              ctx.generatorFunctions,
+              ctx.binding.scalarCodecIds.DateTime,
+            ),
+          };
+          ctx.words.set(
+            refusalWordsKey('generatedOnValueObject', symbol.name, field.name),
+            unsupported,
+          );
+        } else {
+          ctx.diagnostics.push(unsupported());
+        }
       } else {
         ctx.diagnostics.push(unknownAttribute(label, attribute, '@', sourceId));
-        rejected = true;
       }
     }
-    if (rejected) continue;
-    const resolved = resolveFieldType(
-      field,
-      { kind: 'type', name: symbol.name },
-      nativeType,
-      false,
-      sourceId,
-      ctx,
-    );
-    if (resolved !== undefined) fields.set(field.name, resolved);
+    const resolved = resolveFieldType(field, owner, nativeType, false, sourceId, ctx);
+    if (resolved === undefined) continue;
+    fields.push({
+      ...fieldNodeOf(field.name, resolved),
+      ...ifDefined('storedName', storedName),
+      ...ifDefined('generatedValues', generatedValues),
+    });
   }
   return fields;
 }
-
-/** The field names Prisma 6 and Prisma 8 both accept. Prisma 6 also accepts one that starts with a digit. */
-const SHARED_FIELD_NAME = /^\p{L}[\p{L}0-9_-]*$/u;
 
 function compositeMapEdit(field: FieldSymbol, storedName: string): string {
   const fieldName = field.name;
@@ -1126,7 +1162,7 @@ function mappedEnumDefault(
   ctx: TypeContext,
 ): string | undefined {
   const expression = defaultExpression(attribute);
-  const name = expression === undefined ? undefined : IdentifierAst.cast(expression.syntax)?.name();
+  const name = expression === undefined ? undefined : fieldNameOf(expression);
   const member = ctx.enums
     .get(field.typeName)
     ?.enumMembers.find((candidate) => candidate.name === name);
@@ -1222,7 +1258,8 @@ function readModel(
   for (const attribute of symbol.attributes) {
     switch (attribute.name) {
       case 'map':
-        collection = requireString(attribute, modelLabel, sourceId, diagnostics) ?? collection;
+        collection =
+          requireString(attribute, '@@', modelLabel, sourceId, diagnostics) ?? collection;
         break;
       case 'index':
       case 'unique':
@@ -1352,7 +1389,7 @@ function readModelField(
   for (const attribute of field.attributes) {
     switch (attribute.name) {
       case 'map':
-        storedName = requireString(attribute, label, sourceId, diagnostics) ?? storedName;
+        storedName = requireString(attribute, '@', label, sourceId, diagnostics) ?? storedName;
         break;
       case 'id':
       case 'ignore':
@@ -1385,7 +1422,10 @@ function readModelField(
     }
   }
   build.storedNames.set(field.name, storedName);
-  if (field.malformedType) return;
+  if (field.malformedType) {
+    build.rejectedFields.add(field.name);
+    return;
+  }
 
   const owner: FieldOwner = { kind: 'model', name: symbol.name };
   const resolved = resolveFieldType(field, owner, nativeType, idSpan !== undefined, sourceId, ctx);
@@ -1409,8 +1449,8 @@ function readModelField(
   build.fields.set(field.name, resolved);
   const generatedDefault = isAutoId ? undefined : defaultAttribute;
 
-  const isDateTime = codecId === binding.scalarCodecIds.DateTime && !field.list;
-  if (updatedAt !== undefined && !isDateTime) {
+  const isDateTime = codecId === binding.scalarCodecIds.DateTime;
+  if (updatedAt !== undefined && (!isDateTime || field.list)) {
     diagnostics.push(
       prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_UPDATED_AT_TYPE_UNSUPPORTED',
@@ -1422,8 +1462,8 @@ function readModelField(
     return;
   }
   const defaultIsNow = generatedDefault !== undefined && defaultKind(generatedDefault) === 'now';
-  if (generatedDefault !== undefined && (!defaultIsNow || !isDateTime)) {
-    diagnostics.push(
+  if (generatedDefault !== undefined) {
+    const unsupported = () =>
       defaultUnsupported(
         label,
         generatedDefault,
@@ -1432,9 +1472,12 @@ function readModelField(
         idSpan !== undefined,
         sourceId,
         ctx,
-      ),
-    );
-    return;
+      );
+    if (!defaultIsNow || !isDateTime) {
+      diagnostics.push(unsupported());
+      return;
+    }
+    ctx.words.set(refusalWordsKey('generatedList', symbol.name, field.name), unsupported);
   }
   const generator =
     updatedAt !== undefined || defaultIsNow
@@ -1559,16 +1602,24 @@ function readRelationArguments(
           expression === undefined
             ? undefined
             : StringLiteralExprAst.cast(expression.syntax)?.value();
-        if (name === undefined) invalid('name must be a string', arg.span);
+        if (name === undefined) invalid('name must be a string. Write it in quotes', arg.span);
         break;
       }
       case 'fields':
         fields = identifierList(arg);
-        if (fields === undefined) invalid('fields must be a list of field names', arg.span);
+        if (fields === undefined)
+          invalid(
+            'fields must be a list of field names. Write it in brackets, as in fields: [authorId]',
+            arg.span,
+          );
         break;
       case 'references':
         references = identifierList(arg);
-        if (references === undefined) invalid('references must be a list of field names', arg.span);
+        if (references === undefined)
+          invalid(
+            'references must be a list of field names. Write it in brackets, as in references: [id]',
+            arg.span,
+          );
         break;
       case 'onDelete':
       case 'onUpdate': {
@@ -1657,6 +1708,20 @@ function ignoredFieldReferenced(
   );
 }
 
+function uniqueFieldSets(model: ModelSymbol): readonly (readonly string[])[] {
+  const ofFields = Object.values(model.fields)
+    .filter((field) => field.attributes.some((attribute) => attribute.name === 'unique'))
+    .map((field) => [field.name]);
+  const ofModel = model.attributes
+    .filter((attribute) => attribute.name === 'unique')
+    .flatMap((attribute) => {
+      const list = attribute.args.find((arg) => arg.kind === 'positional' || arg.name === 'fields');
+      const names = list === undefined ? undefined : identifierList(list);
+      return names === undefined || names.length === 0 ? [] : [names];
+    });
+  return [...ofFields, ...ofModel];
+}
+
 /** Why an optional relation over a required key is refused, and what each edit does to the Prisma 6 app. */
 function optionalOverRequiredKey(
   label: string,
@@ -1668,11 +1733,15 @@ function optionalOverRequiredKey(
 ): string {
   const keys = keyNames.map((name) => `"${name}"`).join(', ');
   const required = keyNames.length === 1 ? `its key ${keys} is` : `its key fields ${keys} are`;
+  /** MongoDB's unique index takes null for a value, so only one document could be without it. */
+  const isKeyUnique = uniqueFieldSets(model).some((fields) =>
+    fields.every((name) => keyNames.includes(name)),
+  );
   const canBeOptional = keyNames.filter((name) => {
     const key = model.fields[name];
     const isId =
       name === blockIdField || key?.attributes.some((attribute) => attribute.name === 'id');
-    return key !== undefined && !key.list && !isId;
+    return key !== undefined && !key.list && !isId && !isKeyUnique;
   });
   const [only, ...others] = canBeOptional;
   const optionalKey =
@@ -1691,6 +1760,7 @@ function readRelationFields(
     readonly foreignKeys: MongoForeignKeyRelation[];
     readonly invalidFkPairings: InvalidFkPairing[];
     readonly backRelations: MongoBackRelationCandidate[];
+    readonly words: RefusalWords;
   },
   diagnostics: Diagnostics,
   namespaceId: string,
@@ -1808,37 +1878,28 @@ function readRelationFields(
     ) {
       diagnostics.push({
         code: 'PSL_INVALID_ATTRIBUTE_ARGUMENT',
-        message: `${label}: @relation fields and references must name the same number of scalar fields of "${symbol.name}" and "${field.typeName}".`,
+        message: `${label}: @relation fields and references must name the same number of scalar fields of "${symbol.name}" and "${field.typeName}". Prisma 6 refuses this too. For each field in fields, name the field it refers to in references.`,
         sourceId,
         span: relation?.span ?? field.span,
       });
       reject();
       continue;
     }
-    const nullability = resolveToOneRelationNullable({
-      declaredNullable: field.optional,
-      localFieldNullability: localNames.map((name) => symbol.fields[name]?.optional === true),
-      ownsReference: true,
-    });
-    if (nullability.contradiction !== undefined) {
-      diagnostics.push({
-        code: 'PSL_RELATION_NULLABILITY_MISMATCH',
-        message: field.optional
-          ? optionalOverRequiredKey(
-              label,
-              field,
-              localNames,
-              symbol,
-              build.blockId?.fieldName,
-              args?.onDelete,
-            )
-          : `${label} is required but a field in @relation(fields: [...]) is optional. Prisma 6 refuses this too. Add "?" to "${field.name}" or make those fields required.`,
-        sourceId,
-        span: field.span,
-      });
-      reject();
-      continue;
-    }
+    out.words.set(refusalWordsKey('relationNullability', symbol.name, field.name), () => ({
+      code: 'PSL_RELATION_NULLABILITY_MISMATCH',
+      message: field.optional
+        ? optionalOverRequiredKey(
+            label,
+            field,
+            localNames,
+            symbol,
+            build.blockId?.fieldName,
+            args?.onDelete,
+          )
+        : `${label} is required but a field in @relation(fields: [...]) is optional. Prisma 6 refuses this too. Add "?" to "${field.name}" or make those fields required.`,
+      sourceId,
+      span: field.span,
+    }));
     build.relations.set(field.name, {
       to: crossRef(field.typeName, namespaceId),
       cardinality: 'N:1',
@@ -1911,12 +1972,6 @@ function clashingIndexes(
   return clashes;
 }
 
-/** Whether the only field of an index is the one stored as `_id`. Prisma 6 accepts such an index, but its `db push` fails to create it, so no database holds one. */
-function isDocumentIdAlone(build: ModelBuild, { fields }: IndexAttribute): boolean {
-  const [first, ...rest] = fields;
-  return first !== undefined && rest.length === 0 && build.storedNames.get(first.name) === '_id';
-}
-
 /** A model's indexes as the builder takes them, with where each is written. */
 function buildIndexes(
   build: ModelBuild,
@@ -1924,7 +1979,6 @@ function buildIndexes(
 ): (IndexSite & { readonly index: IndexNode })[] {
   const { symbol, sourceId } = build.located;
   const indexes: (IndexSite & { readonly index: IndexNode })[] = [];
-  let textIndexes = 0;
   const attributes = [...build.uniqueFields, ...build.modelIndexes];
   const clashing = clashingIndexes(attributes);
   const nameOf = (attribute: IndexAttribute) =>
@@ -1956,7 +2010,7 @@ function buildIndexes(
     if (unknown !== undefined) {
       diagnostics.push({
         code: 'PSL_INDEX_FIELD_NOT_FOUND',
-        message: `Index on model "${symbol.name}" references unknown field "${unknown}"`,
+        message: `Index on model "${symbol.name}" references unknown field "${unknown}". Prisma 6 refuses this too. Correct the name. For a relation field, list its key fields instead.`,
         sourceId,
         span: attribute.span,
       });
@@ -2002,14 +2056,6 @@ function buildIndexes(
       continue;
     }
     const text = attribute.kind === 'fulltext';
-    if (text) {
-      textIndexes++;
-      if (textIndexes > 1) {
-        diagnostics.push(textIndexLimitDiagnostic(symbol.name, sourceId, attribute.span));
-        continue;
-      }
-    }
-    if (!text && isDocumentIdAlone(build, attribute)) continue;
     const keys = attribute.fields.map((field) => [
       field.name,
       field.direction ?? (text ? 'text' : 1),
@@ -2038,19 +2084,6 @@ function indexLabel(build: ModelBuild, attribute: IndexAttribute): string {
   }
   const fields = attribute.fields.map(({ name, direction }) => `${name}${sortOf(direction)}`);
   return `@@${attribute.kind}([${fields.join(', ')}]) on model "${model}"`;
-}
-
-function textIndexLimitDiagnostic(
-  modelName: string,
-  sourceId: string,
-  span: PslSpan,
-): ContractSourceDiagnostic {
-  return prisma6Diagnostic(
-    'PSL.PRISMA6_MONGO_TEXT_INDEX_LIMIT',
-    `Model "${modelName}" has more than one @@fulltext; MongoDB allows one text index per collection, and Prisma 6 refuses this too. Merge the fields into one @@fulltext.`,
-    sourceId,
-    span,
-  );
 }
 
 function mergedSources(documents: readonly Prisma6Document[]): PslSources {

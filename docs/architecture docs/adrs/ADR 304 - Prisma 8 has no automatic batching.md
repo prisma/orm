@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Prisma 8 has no automatic batching"
+description: "Separate lookups made at the same time are never combined into one query, as Prisma 7 did with `findUnique`, because Prisma 8 does nothing implicit that the user didn't ask for. Each call runs the statements it describes. Load related rows with `.include(...)`."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 304 — Prisma 8 has no automatic batching
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-22

@@ -36,3 +36,13 @@ model Book {
   authorId String @db.ObjectId
   author   Author @relation(fields: [authorId], references: [id])
 }
+
+model Student {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  courses Course[]
+}
+
+model Course {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  students Student[]
+}

@@ -43,6 +43,77 @@ describe('a refused Mongo operation names where it is', () => {
     );
   });
 
+  it('says to upgrade when a newer release wrote the migration', () => {
+    expect(() => deserializeMongoOps([{ ...fill, laterField: true }], location)).toThrow(
+      expect.objectContaining({
+        why: expect.stringContaining('laterField must be removed'),
+        fix: expect.stringContaining(
+          'If a newer release of Prisma wrote this migration, upgrade Prisma',
+        ),
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: expect.stringContaining('restore it from version control'),
+          },
+          { kind: 'user-choice', label: expect.stringContaining('upgrade Prisma') },
+          {
+            kind: 'edit-file',
+            label: expect.stringMatching(
+              /^If no database has applied this migration.*the fields the format defines/,
+            ),
+          },
+          {
+            kind: 'run-command',
+            label: 'Run the file again',
+            command: 'node <migration folder>/migration.ts',
+          },
+          {
+            kind: 'user-choice',
+            label: expect.stringMatching(
+              /^If a database has applied it, leave its files as they are/,
+            ),
+          },
+          {
+            kind: 'open-url',
+            label: 'The steps for going around a migration',
+            url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
+          },
+          { kind: 'user-choice', label: expect.stringContaining('report it') },
+        ],
+      }),
+    );
+  });
+
+  it('names no migration.ts for a migration that an extension ships', () => {
+    let caught: unknown;
+    try {
+      deserializeMongoOps([{ ...fill, laterField: true }], { ...location, space: 'audit' });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toMatchObject({
+      fix: expect.stringMatching(
+        /leave its files as they are\. Ask the author of the extension for a release with a migration that goes around this one/,
+      ),
+      nextActions: [
+        { label: expect.stringContaining('restore it from version control') },
+        { label: expect.stringContaining('upgrade Prisma') },
+        { label: expect.stringMatching(/^Ask the author of the extension for a release/) },
+        { label: 'Install that release' },
+        { command: '{bin} contract emit' },
+      ],
+    });
+    expect(JSON.stringify(caught)).not.toContain('migration.ts');
+  });
+
+  it("does not take Prisma's own collections for an extension", () => {
+    expect(() =>
+      deserializeMongoOps([{ ...fill, laterField: true }], { ...location, space: '_prisma' }),
+    ).toThrow(
+      expect.objectContaining({ fix: expect.not.stringContaining('author of the extension') }),
+    );
+  });
+
   it('counts operations from the start of the list when it is given no migrations', () => {
     expect(() => deserializeMongoOps([fill, withUnknownIndexKey(index)])).toThrow(
       expect.objectContaining({

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Squash-first policy & squash advisor"
+description: "Prisma is meant to suggest regularly combining old migrations into one baseline, from the empty database to the newest contract, so that the graph stays small. It only suggests this, by age and number of migrations, and teams can switch it off. A baseline is for new databases only."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 102 — Squash-first policy & squash advisor
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 

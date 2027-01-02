@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Each database's packages live in one folder"
+description: "The target, adapter, driver, test kit and facade of a database are packages in `packages/3-targets/<db>/`. Their folders are numbered, and a package imports only from lower numbers, which CI checks. Code shared by several databases stands in `0-shared/`. MariaDB stands inside `mysql/`. Extension packs stay in `packages/3-extensions/`, also if they work with only one database."
+x-belongs-to: "/design/subjects/packages-and-layering.md"
+x-concerns:
+  - "/design/subjects/databases.md"
+---
+
 # ADR 278 — Each database's packages live in one folder
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Packages and layering](../../design/subjects/packages-and-layering.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-22

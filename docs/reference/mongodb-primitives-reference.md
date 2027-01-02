@@ -1,4 +1,13 @@
+---
+type: Research
+title: "MongoDB Primitives Reference"
+description: "How MongoDB itself works, for readers who know SQL: documents, BSON types, embedding and references, indexes, reads and writes, aggregation, transactions, change streams and views, with a table of SQL terms and their equivalents. It ends with what this meant for the first design of Prisma 8 on MongoDB."
+x-belongs-to: "/design/subjects/databases/mongodb.md"
+---
+
 # MongoDB Primitives Reference
+
+> **This page isn't binding.** It belongs to [MongoDB](../design/subjects/databases/mongodb.md), where you find what has been decided. <!-- recall -->
 
 Reference document for the MongoDB / document family PoC. Describes how MongoDB structures data, its type system, query model, and key abstractions — with an emphasis on how these map (or don't) to SQL concepts that the Prisma 8 architecture currently assumes.
 

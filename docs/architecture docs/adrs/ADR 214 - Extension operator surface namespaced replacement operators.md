@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Extension operator surface: namespaced replacement operators and the predicate/helper split"
+description: "If a built-in operator such as `eq` would give wrong results on an extension's data type, the type doesn't declare the trait that offers it, and the extension ships its own operator under a prefixed name, such as `cipherstashEq`. An extension can't replace a built-in name. Conditions are methods on a field, and this record makes sort orders and other expressions separate functions."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+---
+
 # ADR 214 — Extension operator surface: namespaced replacement operators and the predicate/helper split
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 > **Note (2026-12-01).** The body below is updated for this. [ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) keys query operations by their name and the codec they apply to, so two packages may each bind one name on different codecs, while call sites keep bare names: a field calls the operation for its own codec, and `fns.<name>` the one for the codec of its first argument. A clash between two packages on one codec, and an operation named like a built-in function or field method, are refused when the client starts and when a command loads the configuration. Both are built.
 

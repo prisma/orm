@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Raw SQL is a value of the data type `sql/expression`"
+description: "Every place in a schema that holds raw SQL, such as a default, an index condition, a check, a policy or `Raw(...)`, takes a `sql` literal and refuses a plain string. So does the TypeScript builder, except in `.default({ kind: 'function', … })`. `${…}` takes only `sql` values. The only tag is `sql`, without a prefix for the database. Prisma never parses the SQL; only `@default` checks its text."
+x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
+---
+
 # ADR 268 — Raw SQL is a value of the data type `sql/expression`
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 **Status:** Accepted. Built: the data type, the `sql` tag, the six PSL places, the TypeScript builder's `sql` values and `sql` values in generated migration files.
 **Date:** 2026-09-30

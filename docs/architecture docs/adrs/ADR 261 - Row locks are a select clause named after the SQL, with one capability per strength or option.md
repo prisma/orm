@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Row locks are a select clause named after the SQL, with one capability per strength or option"
+description: "A read can lock its rows with `forUpdate()`, `forNoKeyUpdate()`, `forShare()` or `forKeyShare()`, with `nowait` or `skipLocked`. Each exists only if the contract requires its capability. The ORM client locks only the model's own rows. A lock with `include()`, `distinct()` or grouping is refused before anything is sent. An adapter writes a lock or refuses it."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/databases.md"
+---
+
 # ADR 261 — Row locks are a select clause named after the SQL, with one capability per strength or option
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 Status: **Accepted**
 

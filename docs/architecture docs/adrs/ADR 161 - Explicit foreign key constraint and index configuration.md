@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Explicit foreign key constraint and index configuration"
+description: "A foreign key and the index that backs it are two entities in the contract. If one is absent, it simply isn't there, and no flag says so. The foreign key names the index, primary key or unique constraint that serves it. A relation gets an index of its own unless it says `index: false`, and an index that duplicates another is left out. `constraint: false` stores no foreign key."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/data-contract/prisma-schema-language.md"
+  - "/design/subjects/migrations.md"
+---
+
 # ADR 161 — Explicit foreign key constraint and index configuration
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 

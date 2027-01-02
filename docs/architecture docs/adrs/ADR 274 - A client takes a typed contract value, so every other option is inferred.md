@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "A client takes a typed contract value, so every other option is inferred"
+description: "Every client takes `{ contract }`, a typed value from `contractFromJson<Contract>(json)` or `defineContract`. No client call names a type, so TypeScript infers the rest, such as custom collection classes. These are an option of the client and not part of the contract. Each contract is validated once. Creating a client has no side effects: it needs no URL and opens no connection."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 274 — A client takes a typed contract value, so every other option is inferred
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-16

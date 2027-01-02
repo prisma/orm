@@ -1,4 +1,13 @@
+---
+type: Guide
+title: "Test Import Patterns"
+description: "From where a test imports what it tests: from the source files within its own package, and from the package's exports across packages and in fixtures. It also says what to do with tests when code moves to another package, and why nothing is exported only for tests. The packages and paths in its examples no longer exist."
+x-belongs-to: "/design/overview.md"
+---
+
 # Test Import Patterns
+
+> **This page isn't binding.** It belongs to [Overview](../design/overview.md), where you find what has been decided. <!-- recall -->
 
 ## Core Principle
 

@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Polymorphism via discriminator and variants"
+description: "A base model names the field that tells its variants apart, and lists them by its values. Each variant names its base and only the fields that it adds. No label says how variants are stored: this follows from whether they share the base's table. On SQL, a unique constraint or index on a variant that shares the table is refused unless it states a condition, and MongoDB adds the condition itself."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+---
+
 # ADR 173 — Polymorphism via discriminator and variants
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 

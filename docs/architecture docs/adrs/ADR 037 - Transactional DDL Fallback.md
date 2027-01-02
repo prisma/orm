@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Transactional DDL fallback & compensation"
+description: "Not every database can change its schema in a transaction, so a failed migration can leave part of its work behind. After such a failure, Prisma goes forward from the state the database is in, and doesn't promise a rollback. Only this still holds."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 037 — Transactional DDL fallback & compensation
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 

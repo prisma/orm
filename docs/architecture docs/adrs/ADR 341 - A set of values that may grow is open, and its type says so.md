@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "A set of values that may grow is open, and its type says so"
+description: "If users receive one of several values from us, such as an error code, the type says from its first release whether we may add more. If we may, it has a catch-all member (`NonExhaustive`), so users need a default branch, and a new value breaks no build. Other sets grow only in a major version. Values that users only pass in stay a plain union. CI refuses a set that isn't declared."
+x-belongs-to: "/oss/versioning.md"
+x-concerns:
+  - "/design/subjects/errors.md"
+---
+
 # ADR 341 — A set of values that may grow is open, and its type says so
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Versions and support](../../oss/versioning.md). <!-- recall -->
 
 ## At a glance
 

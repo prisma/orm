@@ -13,7 +13,7 @@ import {
 } from '../collection-dispatch';
 import { mapResultRows, rowsOnFirstRead, stripHiddenMappedFields } from '../collection-runtime';
 import { loadsIncludesPerRelation } from '../include-strategy';
-import { projectTableColumns, returningProjection } from '../mutation-statements';
+import { projectTableColumns } from '../mutation-statements';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
 import { queryPlanRows } from '../query-plan-rows';
 import { storageTableForContract } from '../storage-resolution';
@@ -69,23 +69,23 @@ export async function executeGraph(graph: Graph, ctx: Context): Promise<SqlState
 }
 
 function returnCallerColumns(graph: Graph, callerRows: DescribeCollectionRowsOptions): void {
+  const { result } = graph;
+  const node = result === undefined ? undefined : graph.nodeAt(result);
+  if (result === undefined || !(node instanceof StatementNode)) {
+    return;
+  }
   const { context, modelName, state } = callerRows;
   const { contract } = context;
   const { root } = state.tables;
   const { namespaceId, tableName } = root.storage;
   const rootColumns = storageTableForContract(contract, namespaceId, tableName).columns;
   const columns =
-    state.selectedFields === undefined
-      ? returningProjection(contract, modelName, root, undefined)
-      : projectTableColumns(
-          contract,
-          root,
-          state.selectedFields.filter((column) => Object.hasOwn(rootColumns, column)),
-        );
-  for (const [id, node] of graph.nodes()) {
-    if (id === graph.result && node instanceof StatementNode) {
-      graph.replace(id, node.withReturning(columns));
-    }
+    state.selectedFields?.filter((column) => Object.hasOwn(rootColumns, column)) ??
+    getColumnsReadOnTable(contract, namespaceId, modelName, tableName);
+  const returned = new Set(node.returns.map(({ alias }) => alias));
+  const missing = columns.filter((column) => !returned.has(column));
+  if (missing.length > 0) {
+    graph.replace(result, node.withReturning(projectTableColumns(contract, root, missing)));
   }
 }
 
@@ -244,5 +244,15 @@ function rowsOf(
 }
 
 function rowStream(executed: Executed): AsyncIterableResult<StorageRow> {
-  return executed instanceof AsyncIterableResult ? executed : rowsResult([]);
+  return executed instanceof AsyncIterableResult
+    ? executed
+    : new AsyncIterableResult(rowsWithoutColumns(executed));
+}
+
+/** A row without columns for each row a write without `RETURNING` wrote, once the write has finished. */
+async function* rowsWithoutColumns(
+  written: Promise<SqlStatementStats>,
+): AsyncGenerator<StorageRow, void, unknown> {
+  const { affectedRows } = await written;
+  for (let row = 0; row < affectedRows; row++) yield {};
 }

@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "Extension Packs — Naming and Layout Conventions"
+description: "Decides how the private packages of extensions are named, where they stand in the repository, and what they may import. Explains the source folders, the entry points and the entries in `architecture.config.json` that a new extension needs. What it says of entry points is partly out of date."
+x-belongs-to: "/design/subjects/packages-and-layering.md"
+---
+
 # Extension Packs — Naming and Layout Conventions
+
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Packages and layering](../design/subjects/packages-and-layering.md). <!-- recall -->
 
 Purpose: define a consistent convention for naming, placing, and describing extension packs across domains.
 
