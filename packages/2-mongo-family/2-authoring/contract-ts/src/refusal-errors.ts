@@ -240,8 +240,8 @@ function leaveOutWording({ leaveOutWith, textFilter, storedPaths }: UniquePathRe
 
 /** Why a unique index fails when its path may have no value, and what to write instead. */
 function uniquePathAdvice(refusal: UniquePathRefusal): readonly [problem: string, edit: string] {
-  const { partPath, cause, makeRequired, leaveOutWith } = refusal;
-  if (leaveOutWith !== undefined && !makeRequired) {
+  const { makeRequired, leaveOutWith } = refusal;
+  if (leaveOutWith !== undefined && makeRequired.length === 0) {
     return [
       'and MongoDB indexes a missing value as null, so two documents without one conflict',
       `Leave them out with ${leaveOutWording(refusal)}`,
@@ -250,10 +250,12 @@ function uniquePathAdvice(refusal: UniquePathRefusal): readonly [problem: string
   const problem =
     'so one element of a list can have a value and another none. MongoDB then indexes null too, and two such documents conflict, even with a filter';
   if (leaveOutWith === undefined) return [problem, 'Remove the index'];
-  const part = cause === 'nullableElements' ? `the elements of "${partPath}"` : `"${partPath}"`;
+  const parts = makeRequired.map(({ path, elements }) =>
+    elements ? `the elements of "${path}"` : `"${path}"`,
+  );
   return [
     problem,
-    `Make ${part} required, and leave out documents with an empty list with ${leaveOutWording(refusal)}`,
+    `Make ${parts.join(' and ')} required, and leave out documents with an empty list with ${leaveOutWording(refusal)}`,
   ];
 }
 

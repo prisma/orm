@@ -197,10 +197,10 @@ The kit has no combinator for a path into a document, because only MongoDB has s
 
 ### Argument types of a family
 
-A family defines an argument type of its own, by the `ArgType` interface, for something that only this family has. It stays in the family's package, and the kit doesn't change for it. It reads the parser's AST and reports diagnostics as a combinator of the kit does, so the engine, `oneOf` and `funcCall` take it like any other.
+A family defines an argument type of its own, by the `ArgType` interface, for something that only this family has. It stays in the family's package, and the kit doesn't change for it. It reads the parser's AST and reports diagnostics as a combinator of the kit does, so the engine, `oneOf` and `funcCall` take it like any other. Its `kind` is one that the framework has, and the binder and the editor treat it as that kind: `indexFieldRef` has the kind `fieldRef`, so they complete and check a field name there. A family can't add a kind.
 
 - **MongoDB:** `indexFieldRef` and `wildcardScope` read a path into an embedded document, such as `address.city` in `@@index([address.city])`. They extend `fieldRef` and `identifier`.
-- **SQL:** `nullLiteral` reads a written `null` as a default or a list element, and `defaultFunctionCall` a call to a registered default function.
+- **SQL:** `nullLiteral` reads a written `null` as a default or a list element, and keeps its place in the schema. Its kind is `null`.
 
 Something that more than one family needs belongs in the kit.
 
@@ -399,7 +399,9 @@ The current implementation is sufficient for interpreter consumption but not yet
 
 **Keep an unpinned raw function-call parser.** Rejected because it accepts names and argument shapes before the owning registry has described them, forcing validation back into lowering. Pinned typed calls reject unknown names and malformed arguments at the grammar boundary.
 
-**Add bespoke sorted-field and wildcard combinators.** Rejected because `funcCall` arms compose `sort(...)` and `wildcard(...)` from the existing kit.
+**Add a bespoke sorted-field combinator.** Rejected because a `funcCall` arm composes `sort(...)` from the existing kit.
+
+**Read the scope of a wildcard with `identifier()` alone.** This ADR first rejected a wildcard-path combinator, because `funcCall` and `identifier()` seemed to cover `wildcard(...)`. `funcCall` still reads the call. But `identifier()` reads one name, so it refuses `wildcard(address.meta)`, and a wildcard over a field inside an embedded document has to name a path. The Mongo family's `wildcardScope` reads both, and the kit stays as it was.
 
 **Put every argument type in the kit.** This ADR first said so: the kit was fixed, and a path into a document would have been an addition to it. Rejected because the framework would then hold the syntax of one family, which no other can use.
 

@@ -79,6 +79,12 @@ export type MissingValueCause = NonExhaustive<
   'optional' | 'list' | 'nullableElements' | 'embeddedModel'
 >;
 
+/** A part of an index path, by its schema path: the field itself, or the `elements` of the list it holds. */
+export interface PartToMakeRequired {
+  readonly path: string;
+  readonly elements: boolean;
+}
+
 /** Why the builder refuses part of a definition, keyed by the part. Each source words the refusal itself. */
 export type BuildRefusal = NonExhaustive<
   | { readonly kind: 'duplicateModel'; readonly key: ModelKey }
@@ -240,8 +246,8 @@ export type BuildRefusal = NonExhaustive<
       /** The path up to and including the part that `cause` describes. */
       readonly partPath: string;
       readonly cause: MissingValueCause;
-      /** Whether the part has to be made required before `leaveOutWith` helps, because one element of a list could have a value and another none. */
-      readonly makeRequired: boolean;
+      /** The parts that all have to be made required before `leaveOutWith` helps, because one element of a list could have a value and another none. */
+      readonly makeRequired: readonly PartToMakeRequired[];
       /** The option that leaves out the documents without a value. Undefined if none can. */
       readonly leaveOutWith: NonExhaustive<'sparse' | 'filter'> | undefined;
       /** The whole filter, by stored paths, if every path it needs holds text. */

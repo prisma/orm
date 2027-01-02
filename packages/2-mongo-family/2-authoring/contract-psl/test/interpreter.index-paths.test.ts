@@ -28,6 +28,7 @@ type Address {
 
 type Part {
   code String
+  note String?
 }
 
 type Item {
@@ -207,6 +208,24 @@ describe('a PSL index on a path into a composite type', () => {
       'PSL_INVALID_INDEX',
       'Unique index field "items.detail.code" on model "Shop": "items" is a list, which may be empty, and MongoDB indexes a missing value as null, so two documents without one conflict. Leave them out with `sparse: true`.',
       'items.detail.code',
+    ],
+    [
+      '@@unique([items.detail.note])',
+      'PSL_INVALID_INDEX',
+      'Unique index field "items.detail.note" on model "Shop": "items.detail.note" is optional, so one element of a list can have a value and another none. MongoDB then indexes null too, and two such documents conflict, even with a filter. Make "items.detail.note" required, and leave out documents with an empty list with `sparse: true`.',
+      'items.detail.note',
+    ],
+    [
+      '@@unique([name, items.detail.note])',
+      'PSL_INVALID_INDEX',
+      'Unique index field "items.detail.note" on model "Shop": "items.detail" is optional, so one element of a list can have a value and another none. MongoDB then indexes null too, and two such documents conflict, even with a filter. Make "items.detail" and "items.detail.note" required, and leave out documents with an empty list with `filter: "{\\"items.detail.note\\":{\\"$gte\\":\\"\\"}}"`.',
+      'items.detail.note',
+    ],
+    [
+      '@@unique([items.note, items.detail.code])',
+      'PSL_INVALID_INDEX',
+      'Unique index field "items.note" on model "Shop": "items.note" is optional, so one element of a list can have a value and another none. MongoDB then indexes null too, and two such documents conflict, even with a filter. Make "items.note" and "items.detail" required, and leave out documents with an empty list with `filter: "{\\"items.note\\":{\\"$gte\\":\\"\\"},\\"items.detail.code\\":{\\"$gte\\":\\"\\"}}"`.',
+      'items.note',
     ],
     [
       '@@unique([name, loose.sku])',

@@ -7,6 +7,7 @@ export type {
   IndexPathObstacle,
   IndexShapeRule,
   MissingValueCause,
+  PartToMakeRequired,
   RefusalKey,
   RestatedFieldDifference,
 } from '../build-refusals';

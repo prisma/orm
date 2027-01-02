@@ -1,6 +1,11 @@
 import type { TypeLookups } from '@internal/framework-components/codec';
 import { bsonTypesOfCodec } from '@internal/mongo-contract/data-type';
-import type { BuildRefusal, IndexKey, MissingValueCause } from './build-refusals';
+import type {
+  BuildRefusal,
+  IndexKey,
+  MissingValueCause,
+  PartToMakeRequired,
+} from './build-refusals';
 import type { IndexNode, ModelNode } from './contract-definition';
 import {
   type IndexPathPart,
@@ -64,6 +69,25 @@ function storedPathOf({ parts }: NestedKey): string {
   return parts.map(({ storedName }) => storedName).join('.');
 }
 
+function schemaPathOf({ parts, position }: MissingPart): string {
+  return parts
+    .slice(0, position + 1)
+    .map(({ name }) => name)
+    .join('.');
+}
+
+function partsToMakeRequired(parts: readonly MissingPart[]): readonly PartToMakeRequired[] {
+  const required = parts.map((part) => ({
+    path: schemaPathOf(part),
+    elements: part.cause === 'nullableElements',
+  }));
+  return required.filter(
+    ({ path, elements }, position) =>
+      required.findIndex((other) => other.path === path && other.elements === elements) ===
+      position,
+  );
+}
+
 function isText({ parts }: NestedKey, lookups: TypeLookups): boolean {
   const type = parts.at(-1)?.type;
   if (type?.kind !== 'scalar') return false;
@@ -98,10 +122,7 @@ export function uniquePathRefusal(
     key,
     path: part.path,
     storedPaths,
-    partPath: part.parts
-      .slice(0, part.position + 1)
-      .map(({ name }) => name)
-      .join('.'),
+    partPath: schemaPathOf(part),
     cause: part.cause,
     ...fix,
     textFilter:
@@ -117,18 +138,21 @@ export function uniquePathRefusal(
   const sparseCanFit =
     model.base === undefined && Object.keys(index.fields).length === 1 && last?.many === false;
   if (sparseCanFit && last.nullable === false) {
-    return refusal(first, { makeRequired: false, leaveOutWith: 'sparse' });
+    return refusal(first, { makeRequired: [], leaveOutWith: 'sparse' });
   }
   const lastInList = inLists.at(-1);
   if (sparseCanFit && last.type !== undefined && lastInList !== undefined) {
-    return refusal(lastInList, { makeRequired: true, leaveOutWith: 'sparse' });
+    return refusal(lastInList, {
+      makeRequired: partsToMakeRequired([lastInList]),
+      leaveOutWith: 'sparse',
+    });
   }
   const permanent = inLists.find((part) => !canBeMadeRequired(part));
   if (permanent !== undefined) {
-    return refusal(permanent, { makeRequired: false, leaveOutWith: undefined });
+    return refusal(permanent, { makeRequired: [], leaveOutWith: undefined });
   }
   const [inList] = inLists;
   return inList === undefined
-    ? refusal(first, { makeRequired: false, leaveOutWith: 'filter' })
-    : refusal(inList, { makeRequired: true, leaveOutWith: 'filter' });
+    ? refusal(first, { makeRequired: [], leaveOutWith: 'filter' })
+    : refusal(inList, { makeRequired: partsToMakeRequired(inLists), leaveOutWith: 'filter' });
 }
