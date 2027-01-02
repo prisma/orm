@@ -15,9 +15,9 @@ import {
 const live = useUsersDatabase('runner_document_check_reasons_test');
 const PLAN = { name: { bsonType: 'string' }, plan: { bsonType: 'string' } };
 const BY_HAND =
-  'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "users", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }). To remove a field, use { $unset: { <field>: "" } } in place of { $set: … }.';
+  'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "users", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }). To remove a field, use { $unset: { "<field>": "" } } in place of { $set: … }; to keep its values, declare it in the contract instead, or move them first if you renamed it.';
 const BY_HAND_IN_MIGRATION =
-  'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them with a dataTransform in the migration\'s migration.ts, or in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "users", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }). To remove a field, use { $unset: { <field>: "" } } in place of { $set: … }.';
+  'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them with a dataTransform in the migration\'s migration.ts, or in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "users", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }). To remove a field, use { $unset: { "<field>": "" } } in place of { $set: … }; to keep its values, declare it in the contract instead, or move them first if you renamed it.';
 
 function run(operations: readonly AnyMongoMigrationOperation[], destination = usersContract(PLAN)) {
   return live.run(operations, destination);
@@ -83,7 +83,7 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
         await advice({ dirName: '20261201T0000_plan', spaceId: 'audit' }),
       ]).toEqual([
         `${found} To give "plan" values you choose, plan the change with --backfill User.plan, as the steps to take describe. ${BY_HAND_IN_MIGRATION} You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run that migration.ts with node; then run the command again. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
-        `${found} ${BY_HAND} This migration belongs to an extension, so only a new version of the extension can change its operations. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
+        `${found} ${BY_HAND.replace('; to keep its values, declare it in the contract instead, or move them first if you renamed it', '')} This migration belongs to an extension, so only a new version of the extension can change its operations. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
       ]);
     },
     timeouts.spinUpMongoMemoryServer,
@@ -397,7 +397,52 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
 
       if (result.ok) throw new Error('Expected the validator change to stop at its document check');
       expect(result.failure.why).toContain(
-        'That document has "home.city", a field the new validator does not name, has "places.$[].city", a field the new validator does not name, and has "firm.offices.$[].city", a field the new validator does not name.',
+        'That document has "home.city", a field the new validator does not name, has "city" in an element of the list "places", a field the new validator does not name ($unset takes it at "places.$[].city"), and has "city" in an element of the list "firm.offices", a field the new validator does not name ($unset takes it at "firm.offices.$[].city").',
+      );
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'names no field inside a value that may also be any object, or any list',
+    async () => {
+      const validator = (name: string) => {
+        const place = {
+          bsonType: 'object',
+          properties: { street: { bsonType: 'string' } },
+          additionalProperties: false,
+        };
+        return {
+          bsonType: 'object',
+          properties: {
+            _id: { bsonType: 'objectId' },
+            name: { bsonType: name },
+            home: { anyOf: [{ bsonType: 'object' }, place] },
+            places: { anyOf: [{ bsonType: 'array' }, { bsonType: 'array', items: place }] },
+          },
+          additionalProperties: false,
+        };
+      };
+      await live
+        .db()
+        .createCollection('users', { validator: { $jsonSchema: validator('string') } });
+      const place = { street: 's', city: 'c' };
+      await live
+        .db()
+        .collection('users')
+        .insertOne({ name: 'a', home: place, places: [place] });
+
+      const result = await run([
+        collMod(
+          'users',
+          { validator: { $jsonSchema: validator('int') } },
+          { id: 'validator.users.update', checkDocuments: true },
+        ),
+      ]);
+
+      if (result.ok) throw new Error('Expected the validator change to stop at its document check');
+      expect(result.failure.why).toContain(
+        'That document holds a value of type string in "name", which the new validator does not allow there.',
       );
     },
     timeouts.spinUpMongoMemoryServer,
