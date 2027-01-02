@@ -107,7 +107,7 @@ describe('a Bytes id of a Prisma 6 schema that holds a UUID', {
       expect(await db.Device.where({ id: bytes }).first()).toBeNull();
       await db.Device.where({ id: bytes }).upsert({
         create: { id: bytes, label: 'inserted' },
-        update: {},
+        update: { label: 'updated' },
       });
       expect(await devices.find().sort({ label: 1 }).toArray()).toEqual([
         { _id: new Binary(device.buffer, 0), label: 'inserted' },

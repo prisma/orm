@@ -12,7 +12,7 @@ export function quoteIdentifier(identifier: string): string {
       meta: { value: identifier.replace(/\0/g, '\\0'), context: 'identifier' },
     });
   }
-  return `\`${identifier.replace(/`/g, '``')}\``;
+  return identifier.includes('`') ? `\`${identifier.replaceAll('`', '``')}\`` : `\`${identifier}\``;
 }
 
 /** The body of a MySQL string literal: quotes doubled and backslashes escaped, as MySQL reads them under its default SQL mode. */

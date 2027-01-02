@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { refusalDiagnostic } from '../src/refusal-diagnostics';
 
-const sites = { fields: new Map(), indexes: new Map(), enums: new Map() };
+const sites = {
+  fields: new Map(),
+  indexes: new Map(),
+  enums: new Map(),
+  declarations: new Map(),
+  collections: new Map(),
+  words: new Map(),
+};
 
 function words(subject: string): string {
   return refusalDiagnostic(

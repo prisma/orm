@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "Prepared Statements: Author Surface and Driver SPI"
-description: "`db.prepare(declaration, callback)` compiles a query once, for SQL and ORM reads. Each run names its runtime, connection or transaction. There is no shared cache and no `dispose`. If the server lost it, the driver prepares it again once. `preparedStatements: false` turns off reuse on the server, such as behind a pooler. On PostgreSQL, a parameter can hold a list. ORM writes can't be prepared."
+description: "`db.prepare(declaration, callback)` compiles a query once, for SQL and ORM reads. Each run names its runtime, connection or transaction. There is no shared cache and no `dispose`. If the server lost it, the driver prepares it again once, unless its transaction is already ending or the statement may have committed something. `preparedStatements: false` turns off reuse on the server, such as behind a pooler. On PostgreSQL, a parameter can hold a list. ORM writes can't be prepared."
 x-belongs-to: "/design/subjects/runtime-and-middleware.md"
 x-concerns:
   - "/design/subjects/queries.md"
@@ -74,7 +74,7 @@ Without `prepare`, an ad-hoc `db.user.select(...).where(...).all()` (or `.build(
 
 3. **The runtime treats the handle as opaque.** The runtime has no concept of the handle's shape. It hands the driver a getter/setter slot and the driver fills it. This keeps the runtime agnostic to per-target preparation primitives, which differ widely across SQL dialects.
 
-4. **The framework pins the retry contract; the driver picks the trigger.** When a cached plan goes stale on the server, the framework guarantees the user-visible behaviour: clear the slot, allocate a fresh handle, retry the query exactly once, surface a stable error if the retry fails. *When* to do that — what signal counts as staleness — is per-target. The contract is symmetric across drivers; the trigger is asymmetric.
+4. **The framework pins the retry contract; the driver picks the trigger.** When a cached plan goes stale on the server, the framework guarantees the user-visible behaviour: clear the slot, allocate a fresh handle, retry the query exactly once, surface a stable error if the retry fails. [Stale-handle retry](#stale-handle-retry) names what is not retried. *When* to do that — what signal counts as staleness — is per-target. The contract is symmetric across drivers; the trigger is asymmetric.
 
 The rest of the document elaborates each principle.
 
@@ -197,7 +197,7 @@ The async return reflects an existing constraint, not a new one. `beforeCompile`
 
 > **Superseded in part** — "prepared statements are row queries" holds only for the rows face; a plan declaring an affected-row count prepares into a `PreparedExecution` that goes to `SqlQueryable.execute()`. See the update note above.
 
-`SqlQueryable.query()` streams rows; `SqlQueryable.execute()` returns statement statistics. Prepared statements are row queries, so prepared execution uses `query()`. A prepared request carries the lowered SQL, encoded parameters, and an opaque handle slot:
+`SqlQueryable.query()` streams rows; `SqlQueryable.execute()` returns statement statistics. Prepared statements are row queries, so prepared execution uses `query()`, or the optional `queryAll()` of a driver that can answer with every row at once ([ADR 155](<./ADR 155 - Driver Codec Boundary and Lowering Responsibilities.md>)); both take the same request. A prepared request carries the lowered SQL, encoded parameters, and an opaque handle slot:
 
 ```ts
 interface PreparedStatementHandle {
@@ -211,8 +211,16 @@ interface SqlExecuteRequest {
   readonly preparedStatementHandle?: PreparedStatementHandle;
 }
 
+interface SqlQueryResult {
+  readonly columns: readonly string[];
+  readonly rows:
+    | ReadonlyArray<readonly unknown[]>
+    | ReadonlyArray<Readonly<Record<string, unknown>>>;
+}
+
 interface SqlQueryable {
   query<Row>(request: SqlExecuteRequest): AsyncIterable<Row>;
+  queryAll?(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined;
   execute(request: SqlExecuteRequest): Promise<{ affectedRows: number }>;
 }
 ```
@@ -243,15 +251,17 @@ Memory upper bound is roughly *(distinct PreparedStatements) × (live connection
 
 Server-side prepared plans outlive any single `.query()` call. A schema migration can change a column type, an administrator can reset the session, or a connection-internal eviction can drop the plan — any of which leaves the cached plan out of sync with the server's view.
 
-The framework guarantees one retry path:
+The framework guarantees one retry path, except for the statements that the points below exclude:
 
 - The driver detects the staleness signal — its mechanism, its detection sensitivity.
 - On detection, the driver clears the slot and allocates a fresh handle (calls `req.preparedStatementHandle.set(newHandle)` with a new value).
-- The driver retries the query exactly once.
+- The driver retries the query exactly once, unless a point below excludes it.
 - On retry success, the user observes one `.query()` call that succeeded.
 - On retry failure, the driver surfaces `DRIVER.PREPARE_FAILED`, preserving the originating error as `cause`. The error envelope is defined by [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). `DRIVER.PREPARE_FAILED` is used for nothing else.
+- The driver does not retry a statement whose transaction or savepoint has begun to end, because `commit()` or `rollback()` was called after the statement was sent: the retry would run outside the transaction. The driver still allocates a fresh handle, for the next use, and the statement rejects with the originating error.
+- The driver does not retry a statement that may have committed part of its work before it failed. A procedure or a `DO` block can commit part of its work and then fail with the error that signals staleness. The driver retries only when it can tell that the server refused the statement itself, or that the statement can't have committed anything before it failed. Otherwise the statement rejects with the originating error.
 
-Detection sensitivity is a per-driver tradeoff. Some targets surface a clean signal that says "this prepared plan is gone"; the driver retries narrowly. Others have no such signal; the driver may treat any error originating from a cached query as a candidate for re-prepare. In the second case the false-positive cost is one extra preparation, paid only on otherwise-failing queries — the bound is small and self-correcting. The framework neither prefers nor mandates either policy; it pins the contract (clear, allocate, retry once, surface) and leaves the trigger to the driver (see [design principle #4](#design-principles)).
+Detection sensitivity is a per-driver tradeoff. Some targets surface a clean signal that says "this prepared plan is gone"; the driver retries narrowly. Others have no such signal; the driver may treat any error originating from a cached query as a candidate for re-prepare, within the limits above. In the second case the false-positive cost is one extra preparation, paid only on otherwise-failing queries — the bound is small and self-correcting. The framework neither prefers nor mandates either policy; it pins the contract (clear, allocate, retry once, surface) and leaves the trigger to the driver (see [design principle #4](#design-principles)).
 
 The runtime never re-lowers on retry. The lowered SQL on the `PreparedStatement` is invariant for the lifetime of the statement; only the handle changes.
 

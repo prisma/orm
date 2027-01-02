@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "A SQL driver does not resend a statement after its connection fails"
-description: "If a connection fails, no SQL driver sends the statement again, because the server may have run it already. The caller gets a `SqlConnectionError`, and an application that wants a retry repeats its own unit of work. Instead, a driver with a pool checks a connection that sat idle before it uses it, and this can't be switched off. MongoDB's driver does resend, by its own protocol."
+description: "If a connection fails or an answer takes too long, no SQL driver sends the statement again, because the server may have run it already. The caller gets the error, and an application that wants a retry repeats its own unit of work. Instead, a driver with a pool checks a connection that sat idle before it uses it, and this can't be switched off. MongoDB's driver does resend, by its own protocol."
 x-belongs-to: "/design/subjects/runtime-and-middleware.md"
 x-concerns:
   - "/design/subjects/databases.md"
@@ -54,6 +54,22 @@ Here the work is a read, which the application knows is safe to run twice. For a
 ## Decision
 
 **A SQL driver does not resend a statement after its connection fails.** This covers every statement a caller sent, read or write, inside or outside a transaction.
+
+**The same holds when the connection lives and only the wait for the answer ended,** as when `pg`'s `query_timeout` passes, and when a cursor fails. The driver does not try the statement again without a cursor. The caller gets the error, and a write may have been stored. The one statement that a driver does send again is a prepared statement that failed because the server no longer has it, or because a plan is out of date, and only if it can't have committed anything ([ADR 210](ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md)).
+
+**The PostgreSQL driver runs no more statements of a caller on a connection when the start or the end of an outermost transaction got no answer, or when the server refused its `ROLLBACK`.** It cannot tell whether the transaction is open. A later write could be reported as done and never be committed.
+
+```ts
+const db = postgres({ contract, pg: new pg.Client({ connectionString, query_timeout: 1_000 }) });
+
+await db.transaction(async (tx) => {
+  await tx.orm.public.User.create(alice);
+}); // rejects: the COMMIT was not answered within a second. Alice may be stored.
+
+await db.orm.public.User.create(bob); // rejects with DRIVER.NOT_CONNECTED, and is not sent
+```
+
+This client has only one connection, so the application has to create a new client. With a pool, the driver takes another connection for Bob.
 
 What to use instead:
 

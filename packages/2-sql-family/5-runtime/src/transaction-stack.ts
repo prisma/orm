@@ -1,6 +1,7 @@
 import type { TransactionActivityRun } from '@internal/framework-components/runtime';
 import { invariant } from '@internal/utils/assertions';
 import type { SqlMiddlewareContext } from './middleware/sql-middleware';
+import { TransactionEnd } from './transaction-end';
 
 export type TransactionState = 'open' | 'commit-failed' | 'committed' | 'rolled-back';
 
@@ -12,6 +13,7 @@ export interface StackEntry {
 }
 
 export class TransactionStack {
+  readonly end = new TransactionEnd();
   readonly #entries: StackEntry[] = [];
   #savepoints = 0;
   #invalidated = false;
@@ -41,6 +43,7 @@ export class TransactionStack {
 
   invalidate(): void {
     this.#invalidated = true;
+    this.end.reach();
   }
 
   get invalidated(): boolean {

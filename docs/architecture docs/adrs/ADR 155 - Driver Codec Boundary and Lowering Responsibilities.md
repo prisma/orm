@@ -173,6 +173,10 @@ Drivers (Prisma Next wrappers around DB libraries) are responsible for:
 - streaming row results
 - normalizing the underlying library’s parameter/row representations to a canonical boundary
 
+A driver can also hand over a whole result at once, through the optional method `queryAll()`: the column names, and the rows, either all as lists of their values in that order or all as objects, as `query()` gives them. When they are objects, the keys of each row count, and the list of column names may be empty. The values are the canonical ones that `query()` gives; only the container differs. The method exists because the decoder takes each row apart again, so an object built for it is wasted work. A driver that lacks it works unchanged. One that has it returns `undefined`, having sent nothing, when it can't answer that way, as the PostgreSQL driver does when it reads through a cursor; the runtime then calls `query()`. An object that wraps a connection has to pass the method on, or its queries lose the gain without any error, so our wrappers have a type that requires it.
+
+A result can have two columns of one name. A row that is an object keeps only the last value under that name. A row that is a list has both values, and whoever reads it takes the last one, as the SQL runtime does.
+
 Drivers do **not** lower AST and do **not** inject casts.
 
 ### Execution pipeline (order of operations)

@@ -322,6 +322,20 @@ describe('postgres prepared statements', () => {
       expect(envelope.category).toBe('DRIVER');
       expect(envelope.severity).toBe('error');
       expect(envelope.details).toEqual({ handle: 'pn_2' });
+      expect(envelope).toMatchObject({
+        why: 'The server refused the prepared statement with a code that usually means that it is out of date (SQLSTATE 26000 or 0A000). The driver prepared it again, and the second attempt failed, too.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Read the cause, which is the error of the second attempt.',
+          },
+          {
+            kind: 'user-choice',
+            label:
+              'If the statement writes or commits, wait until the server has finished it, and check what was stored, before you run the work again.',
+          },
+        ],
+      });
 
       const cause = envelope.cause as SqlQueryError;
       expect(cause).toBeInstanceOf(SqlQueryError);

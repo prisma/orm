@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "MongoDB migration operation model: data-driven commands and checks"
-description: "A MongoDB migration operation is data with a precheck, a step to run and a postcheck, built from serializable commands and filters, not a class with behavior. A validator that the planner adds or changes first checks the documents. Rewrites of documents are classed by their effect. MongoDB has no transaction for a migration, so the planner refuses swaps and chains, and asks for two changes."
+description: "A MongoDB migration operation is data with a precheck, a step to run and a postcheck, built from serializable commands and filters, not a class with behavior. A BSON value that JSON cannot hold is stored as Extended JSON, and the operation says so. A validator that the planner adds or changes first checks the documents. Rewrites of documents are classed by their effect. MongoDB has no transaction for a migration, so the planner refuses swaps and chains, and asks for two changes."
 x-belongs-to: "/design/subjects/migrations.md"
 ---
 
@@ -286,7 +286,7 @@ Both DDL and DML operations are specializations of the generic three-phase migra
 
 ## Serialization
 
-Because all AST nodes are frozen plain-property objects, `JSON.stringify` produces the persisted format directly. For example, the precheck from the grounding example serializes as:
+Because all AST nodes are frozen plain-property objects, `JSON.stringify` produces the persisted format directly, except for the [BSON values](#bson-values) in their documents. For example, the precheck from the grounding example serializes as:
 
 ```json
 {
@@ -299,13 +299,32 @@ Because all AST nodes are frozen plain-property objects, `JSON.stringify` produc
 
 The execute and postcheck phases follow the same pattern — each AST node serializes to a `kind`-discriminated JSON object.
 
-On the deserialization side, the runner walks the JSON, matches `kind` discriminants, validates structure with Arktype schemas, and reconstructs live class instances. The rehydrated objects are indistinguishable from the originals — a `CreateIndexCommand` deserialized from JSON has the same `accept(visitor)` method and frozen properties as one constructed in code. This means the command executor, CLI formatter, or any future consumer can work with rehydrated operations identically to planner-produced ones.
+On the deserialization side, the runner walks the JSON, matches `kind` discriminants, validates structure with Arktype schemas, and reconstructs live class instances. A `CreateIndexCommand` deserialized from JSON has the same `accept(visitor)` method and frozen properties as one constructed in code. This means the command executor, CLI formatter, or any future consumer can work with rehydrated operations as with planner-produced ones, apart from the BSON values in their documents, which only a rehydrated operation holds as they are.
+
+### BSON values
+
+The documents in an operation can hold BSON values, in a query of the typed query builder only in its field filters and literals. JSON has no date, no ObjectId and no 64-bit integer. So a value that JSON cannot hold exactly is stored as [MongoDB Extended JSON v2](https://www.mongodb.com/docs/manual/reference/mongodb-extended-json/), and the operation says so in `valueFormat`:
+
+```json
+{
+  "id": "data_transform.close-old-orders",
+  "valueFormat": "extendedJson",
+  "run": [{ "command": { "kind": "rawUpdateMany", "filter": { "at": { "$lt": { "$date": "2020-01-01T00:00:00Z" } } }, "...": "..." } }],
+  "...": "..."
+}
+```
+
+- **Without `valueFormat`, a document goes to MongoDB as it is,** also one with a `$date` key. MongoDB would store that as a subdocument, so a release that does not know Extended JSON has to be stopped, and the field does that: a reader refuses a field it does not know.
+- **One value has one stored form, and the reader accepts no other,** because the migration hash is taken from the text. A number that JSON holds, so not `-0`, `NaN` or an infinity, stays a JSON number. So a migration whose values JSON holds exactly keeps its hash. (One exception: when a check reads with the typed query builder, running the `migration.ts` again writes another hash once, because the `resultShape` of the query is no longer stored.) A date is written so that a reviewer can read it.
+- **A value that would lose its meaning is refused when `migration.ts` runs,** and never replaced by another: `undefined`, for example, or Extended JSON written by hand. (In an operation that has `valueFormat` already, Extended JSON is taken for a stored value, and refused only if it is not in the one form.) For the same reason Prisma writes no validator for a collection that has a field whose stored name is a key of Extended JSON, such as `$date`, because the validator would hold that key.
+
+This form becomes final when MongoDB is Generally Available ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md#what-only-a-family-or-target-below-ga-writes)).
 
 ## Composability
 
 Because operations are composed from a small set of serializable primitives, anything that can assemble those primitives can produce a valid operation. The planner does this automatically by diffing contracts. But the same primitives are available to other producers:
 
-- **Hand-authored migrations** — a user could assemble an operation from the same building blocks the planner uses. The framework serializes it to `ops.json` and the runner executes it, without any special handling.
+- **Hand-authored migrations** — a user could assemble an operation from the same building blocks the planner uses. The framework serializes it to `ops.json` and the runner executes it. If it holds a BSON value that JSON cannot hold, the user passes it to `encodeBsonValues` first.
 - **Extension packs** — a target-specific extension could contribute new command kinds (e.g. `CreateSearchIndexCommand`). As long as the command executor and deserializer handle the new `kind`, existing operations continue to work.
 
 ## Alternatives considered
@@ -332,3 +351,9 @@ The trade-off is a client-side filter evaluator, which is straightforward and al
 ### Embedding display strings in the plan
 
 We could add a `displayCommands: string[]` field to each operation, populated by the planner. This would couple plan data to CLI presentation and bloat the persisted format. Instead, the CLI uses a visitor-based formatter that produces display strings from the live DDL command objects after rehydration.
+
+### Another stored form for BSON values
+
+- **Canonical Extended JSON for every value, numbers too,** as a `Bson` value in `contract.json` has it. Every number would become `{ "$numberInt": "1" }`, which is hard to review, and every existing `migration.ts` with a number in a document would write another hash when it is run again.
+- **Relaxed Extended JSON as MongoDB defines it.** It writes a `Long` as a plain number, so the type is lost.
+- **No field that marks it, and a guess from the keys.** A migration stored without the field can hold a document with a `$date` key that MongoDB is to store as it is.

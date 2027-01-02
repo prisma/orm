@@ -43,7 +43,7 @@ SQL runs `beforeCompile` once for the plan before choosing the operation. This h
 
 After compilation, the runtime chooses one of these explicit paths:
 
-- `query(plan, options?)` returns `AsyncIterableResult<Row>`. It runs `beforeQuery`, encodes parameters, runs `interceptQuery`, and either consumes the intercepted rows or calls `SqlQueryable.query()`. Driver rows pass through `onRow` and are then decoded for the consumer. `afterQuery` receives row count, completion, latency, and source.
+- `query(plan, options?)` returns `AsyncIterableResult<Row>`. It runs `beforeQuery`, encodes parameters, runs `interceptQuery`, and either consumes the intercepted rows or calls the driver's `queryAll()`, which gives every row at once ([ADR 155](ADR%20155%20-%20Driver%20Codec%20Boundary%20and%20Lowering%20Responsibilities.md)), or `query()` when that is missing or declines. Driver rows pass through `onRow` and are then decoded for the consumer. `afterQuery` receives row count, completion, latency, and source.
 - `execute(plan, options?)` returns `Promise<RuntimeStatementStats>`. It runs `beforeExecute`, encodes parameters, runs `interceptExecute`, and either returns intercepted statistics or calls `SqlQueryable.execute()`. `afterExecute` receives the statistics on success, or a completion failure without statistics.
 
 The SQL runtime uses one preparation structure for both paths: lower to a pre-encode draft, run the selected before chain, encode the draft, and invoke the selected terminal. Prepared row queries use the same query lifecycle with a request handle; the handle does not create a separate middleware operation.
@@ -56,7 +56,7 @@ The query lifecycle is, in order:
 2. `beforeQuery` runs in middleware registration order on the lowered draft. It may use the SQL parameter mutator; errors abort before interception and do not invoke `afterQuery`.
 3. The runtime encodes the possibly mutated parameter values.
 4. `interceptQuery` runs in registration order on the encoded execution plan. The first non-`undefined` `{ rows }` result wins. A hit skips the driver and `onRow`; the intercepted rows still flow to the consumer and `afterQuery` reports `source: 'middleware'`.
-5. On a miss, `SqlQueryable.query(request)` supplies the row stream. `onRow` runs for each driver row before the row is yielded to the consumer.
+5. On a miss, the driver supplies the rows, through `queryAll(request)` or `query(request)`. `onRow` runs for each driver row before the row is yielded to the consumer.
 6. `afterQuery` runs once with `{ rowCount, latencyMs, completed, source }`. Completion errors are swallowed on the error path so they do not mask the original query, interception, or driver error.
 
 `QueryInterceptResult` is deliberately row-shaped:

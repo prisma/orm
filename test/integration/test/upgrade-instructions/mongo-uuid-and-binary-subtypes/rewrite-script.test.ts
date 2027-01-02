@@ -79,6 +79,35 @@ describe('the script mongo-uuids.mjs', {
     expect(lines.at(-1)).toContain('9007199254740993');
   });
 
+  it('a unique index over two fields does not make a field named after both unique', async () => {
+    const { run, mongoDb } = project();
+    const users = mongoDb.collection('users');
+    await users.createIndex({ a: 1, b: 1 }, { unique: true });
+    await users.insertMany([
+      { a: 1, b: 1, 'a,b': new UUID(ada) },
+      { a: 1, b: 2, 'a,b': plain(ada) },
+    ]);
+
+    expect(run('rewrite users a,b')).toContain('Rewrote 1 documents.');
+    expect(await users.countDocuments({ 'a,b': new UUID(ada) })).toBe(2);
+  });
+
+  it('a list too long for one query is searched for duplicates in parts', async () => {
+    const { run, mongoDb } = project();
+    const users = mongoDb.collection<{ _id: number; deviceIds: Binary[] }>('users');
+    await users.createIndex({ deviceIds: 1 }, { unique: true });
+    const deviceIds = Array.from({ length: 140_000 }, () => plain(randomUUID()));
+    await users.insertMany([
+      { _id: 1, deviceIds: [...deviceIds, plain(ada)] },
+      { _id: 2, deviceIds: [new UUID(ada)] },
+    ]);
+
+    const lines = run('count users deviceIds', 1);
+
+    expect(lines.at(-2)).toContain('stored in two documents');
+    expect(lines.at(-1)).toContain(ada);
+  });
+
   it('a partial unique index allows both forms, unless both documents are in it', async () => {
     const { run, mongoDb } = project();
     const partial = mongoDb.collection('partial');

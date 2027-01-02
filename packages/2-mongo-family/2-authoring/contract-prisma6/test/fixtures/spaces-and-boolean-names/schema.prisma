@@ -1,3 +1,14 @@
+generator	NaN {
+  provider = "prisma-client-js"
+  NaN      = "x"
+}
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "}"]
+  Infinity      = a.b
+}
+
 datasource db {
   provider = "mongodb"
   url      = env("DATABASE_URL")
