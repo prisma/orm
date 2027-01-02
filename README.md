@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2027-01-02 08:52 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
+Updated 2027-01-02 08:53 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 3 other things.
 
@@ -104,11 +104,11 @@ Nothing to approve.
 | [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | Cut from 26 files to about 6, judged, and being built on the branch of [#31655](https://github.com/prisma/orm/pull/31655). Then Steward, then you |
 | [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | MongoDB gets `tx.transaction(fn)`, which answers your objection. It is being built here |
 | [#31657](https://github.com/prisma/orm/pull/31657) | Data changes in migrations can use the typed query builder | Being cut from 137 files to about 45. What leaves it becomes tickets |
-| [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | Takes in the final [#31647](https://github.com/prisma/orm/pull/31647) now, and follows it |
+| [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | A draft again: cut to the values in a filter. Follows [#31647](https://github.com/prisma/orm/pull/31647) |
 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | After [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | In work again, with [#31695](https://github.com/prisma/orm/pull/31695) |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A MongoDB read fails when a stored value doesn't match its type. Until now it returned the wrong value | Steward's public evaluation is being asked for. Then your approval |
-| [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | In work again: takes in `main`. One line of a test in the framework folder may need your permission |
+| [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Cut to the index of a relation, and takes in `main` |
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | After [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
 | [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | Is being finished now, and waits for nothing: [#31640](https://github.com/prisma/orm/pull/31640) merges after it |
 | [#31644](https://github.com/prisma/orm/pull/31644) | Many-to-many relations over a list of ids | Being reduced, because it has about 100 files. Follows [#31631](https://github.com/prisma/orm/pull/31631) |
