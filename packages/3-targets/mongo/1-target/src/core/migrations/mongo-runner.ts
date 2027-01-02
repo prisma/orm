@@ -1690,7 +1690,11 @@ function copyTargetOf(plan: MongoQueryPlan): CopyTarget | undefined {
 
 /** What a later operation of the migration does to the validator of the collection a copy writes into, and the name the collection has by then. */
 type LaterValidator =
-  | { readonly kind: 'replaced' | 'unchecked' | 'removed'; readonly collection: string }
+  | {
+      readonly kind: 'replaced' | 'unchecked' | 'removed';
+      readonly collection: string;
+      readonly operationId: string;
+    }
   | { readonly kind: 'none' }
   | { readonly kind: 'unknown' };
 
@@ -1716,12 +1720,15 @@ function laterValidator(
         command.collection === collection &&
         command.validator !== undefined
       ) {
-        if (Object.keys(command.validator).length === 0) return { kind: 'removed', collection };
+        if (Object.keys(command.validator).length === 0) {
+          return { kind: 'removed', collection, operationId: operation.id };
+        }
         return {
           kind: checksDocumentsOf(operation, collection, command.validator)
             ? 'replaced'
             : 'unchecked',
           collection,
+          operationId: operation.id,
         };
       }
     }
@@ -2037,21 +2044,22 @@ function failedWriteText(op: MongoDmlOperation, plan: MongoQueryPlan, error: obj
   }
 }
 
-/** What to do when the validator of its collection rejected what a data transform's query wrote: the change that fits what the migration does to this validator later. */
+/** Advice for when the validator of a collection rejects what a data transform writes. It depends on whether a later operation of the migration changes this validator: if none does, the query has to change, and otherwise the transform can skip the validator or run after that operation. */
 function writeRejectedAdvice(command: AnyMongoCommand, later: LaterValidator): string {
   const end =
     "change the query in the migration's migration.ts so that what it writes fits the validator.";
   if (later.kind === 'none' || later.kind === 'unknown') {
     return `No later operation of this migration changes the validator of collection ${command.collection}, so ${end}`;
   }
-  const changed = `A later operation of this migration ${later.kind === 'removed' ? 'removes' : 'changes'} the validator of collection ${command.collection}${later.collection === command.collection ? '' : `, as collection ${later.collection}`}.`;
+  const renamed = later.collection !== command.collection;
+  const changed = `Operation ${later.operationId}, later in this migration, ${later.kind === 'removed' ? 'removes' : 'changes'} the validator of collection ${command.collection}${renamed ? `, which is called ${later.collection} by then` : ''}.`;
   const updates =
     command.kind === 'rawUpdateMany' ||
     command.kind === 'rawUpdateOne' ||
     command.kind === 'rawFindOneAndUpdate';
   return later.kind === 'replaced' && updates && command.upsert !== true
-    ? `${changed} If the new validator takes the documents, write the update in the migration's migration.ts with rawUpdateMany(collection, filter, update, { bypassDocumentValidation: true }), which skips the present validator. The later operation then checks the documents.`
-    : `${changed} If what the query writes fits the contract the migration ends at, put this data transform after that operation in the migration's migration.ts.`;
+    ? `${changed} If the new validator takes the documents, write the update in the migration's migration.ts with rawUpdateMany(collection, filter, update, { bypassDocumentValidation: true }), which skips the present validator. Operation ${later.operationId} then checks the documents.${command.kind === 'rawUpdateMany' ? '' : ' rawUpdateMany changes every document that the filter matches, so the filter has to match only the one you mean.'}`
+    : `${changed} ${later.kind === 'removed' ? 'Put' : 'If what the query writes fits the new validator, put'} this data transform after that operation in the migration's migration.ts${renamed ? `, and write to collection ${later.collection} in it` : ''}.`;
 }
 
 /**
@@ -3125,8 +3133,9 @@ export class MongoMigrationRunner {
   }
 
   /**
-   * The failure when a rewrite's check still finds documents after it ran: how many, one `_id`,
-   * and the query that finds them all. Only a data transform's update is the user's to change.
+   * The failure when an operation has run and its check still finds documents: how many, one
+   * `_id`, and the query that finds them all. Only for a data transform does it advise changing
+   * what the operation runs, because the user wrote that.
    */
   private async documentsStillMatchingFailure(
     op: MongoDmlOperation,

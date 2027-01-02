@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
-        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-mongo/(?:target/)?migration["''])[\s\S]*?\b(?:dataTransform|encodeBsonValues)\s*\('
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-mongo/(?:(?:target/)?migration|target|family)["''])[\s\S]*?\b(?:dataTransform|encodeBsonValues)\s*\('
 ---
 
 ## `mongo-typed-transforms`
@@ -27,5 +27,5 @@ This applies to a project with MongoDB migrations. SQL migrations do not change.
 
 Both stop with `MIGRATION.INVALID_OPERATION_ENTRY`, and only when the file runs. What `ops.json` already holds is applied as before.
 
-- **An insert whose check expects to find a document,** typed or raw. With the default, `expect: 'exists'`, the transform was skipped exactly when the document was missing. Add `expect: 'notExists'` to the check, and let it find the document that `run` inserts. For an insert of several documents, write one transform for each: with one check for all, a run that stopped after the first document would be skipped the next time, and the others would be missing. If an `upsertOne` was only meant to change documents that exist, write `updateOne`. If a database has applied the migration, leave its files as they are. It can lack the documents there although the migration counts as applied, so look, and insert them with a new migration.
+- **An insert whose check expects to find a document,** typed or raw. With the default, `expect: 'exists'`, the transform was skipped exactly when the document was missing. Add `expect: 'notExists'` to the check, and let it find the document that `run` inserts. For an insert of several documents, write one transform for each: with one check for all, a run that stopped after the first document would be skipped the next time, and the others would be missing. If an `upsertOne` was only meant to change documents that exist, write `updateOne`. Running the file refuses only a check with nothing but `match` and `limit`, and for an upsert only one with the upsert's filter. So look at the other checks of transforms that insert yourself. If a database has applied the migration, leave its files as they are. It can lack the documents there although the migration counts as applied, so look, and insert them with a new migration.
 - **A copy of a query of the query builder,** such as `{ ...plan, command: { ...plan.command } }`. 8.0.1 took one in a `check`, if it was a pipeline that it could read. Pass the query as the builder made it.

@@ -25,6 +25,7 @@ import {
   MongoMatchStage,
   type MongoQueryPlan,
   RawAggregateCommand,
+  RawUpdateOneCommand,
   UpdateManyCommand,
   UpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
@@ -1251,9 +1252,25 @@ describe('MongoMigrationRunner, a write of a data transform that MongoDB refuses
       async (_name, command, checkDocuments) => {
         expect(
           await adviceOn(command, setValidation('depots', validator, { checkDocuments })),
-        ).toContain('put this data transform after that operation');
+        ).toContain(
+          'If what the query writes fits the new validator, put this data transform after that operation',
+        );
       },
     );
+
+    it('names the operation that changes the validator, and the collection after a rename', async () => {
+      const change = setValidation('stations', validator);
+      expect(await adviceOn(fill, renameCollection('depots', 'stations'), change)).toContain(
+        `Operation ${change.id}, later in this migration, changes the validator of collection depots, which is called stations by then. If what the query writes fits the new validator, put this data transform after that operation in the migration's migration.ts, and write to collection stations in it.`,
+      );
+    });
+
+    it('warns for an update of one document that rawUpdateMany changes every match', async () => {
+      const one = new RawUpdateOneCommand('depots', {}, { $set: { city: 'Berlin' } });
+      expect(
+        await adviceOn(one, setValidation('depots', validator, { checkDocuments: true })),
+      ).toContain('so the filter has to match only the one you mean');
+    });
 
     it('says to change the query when no later operation changes the validator', async () => {
       expect(await adviceOn(fill)).toContain(
