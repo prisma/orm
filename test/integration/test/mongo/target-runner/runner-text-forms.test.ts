@@ -140,6 +140,37 @@ describe('MongoMigrationRunner, a text that is not in the form its field stores'
   );
 });
 
+describe('MongoMigrationRunner, a document that is too long to explain', () => {
+  const numbers = () => Array.from({ length: 1_000_000 }, () => 1);
+
+  it.each<[string, Record<string, unknown>, () => unknown]>([
+    ['a list', list(TIME), numbers],
+    ['a list in a value object', object({ at: list(TIME) }), () => ({ at: numbers() })],
+  ])(
+    'is still named, with the query that finds it, for %s',
+    async (_case, schema, stored) => {
+      const users = await live.db().createCollection('users');
+      const { insertedId } = await users.insertOne({ value: stored() });
+
+      const result = await live.run(
+        [usersValidatorChange({ value: schema })],
+        usersContract({ value: schema }),
+      );
+
+      if (result.ok) throw new Error('Expected the document check to stop the migration');
+      const query = `db.getCollection("users").find(${JSON.stringify({ $nor: [{ $jsonSchema: usersSchema({ value: schema }) }] })})`;
+      expect(result.failure).toMatchObject({
+        code: 'MIGRATION.PRECHECK_FAILED',
+        meta: { documentsFailingValidator: { documents: 1, query } },
+      });
+      expect(result.failure.why).toContain(
+        `It has _id ObjectId("${insertedId.toHexString()}"). Find them all with ${query} in mongosh.`,
+      );
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+});
+
 describe('MongoMigrationRunner, a list with an element that its validator refuses', () => {
   const inList = 'an element of the list "value"';
 

@@ -1076,11 +1076,11 @@ function problemsAgainst(
   });
   const misspelled = [...fields].flatMap(([field, held]) => {
     if (unreadable(field) !== undefined) return [];
-    const schema = shape.properties[field];
-    return [
-      ...[patternProblem(held, schema, named(field), exampleOf) ?? []].flat(),
-      ...scalarElementProblems(held, schema, named(field), exampleOf),
-    ];
+    return patternProblem(held, shape.properties[field], named(field), exampleOf) ?? [];
+  });
+  const wrongElements = [...fields].flatMap(([field, held]) => {
+    if (unreadable(field) !== undefined) return [];
+    return scalarElementProblems(held, shape.properties[field], named(field), exampleOf);
   });
   const outsideEnum = [...fields].flatMap(
     ([field, held]) => enumProblem(held, shape.properties[field], named(field)) ?? [],
@@ -1099,10 +1099,9 @@ function problemsAgainst(
     : [];
   return [
     ...unchecked.map((text) => ({ text, uncheckable: true })),
-    ...[...missing, ...retyped, ...misspelled, ...outsideEnum, ...undeclared].map((text) => ({
-      text,
-      uncheckable: false,
-    })),
+    ...[...missing, ...retyped, ...misspelled, ...wrongElements, ...outsideEnum, ...undeclared].map(
+      (text) => ({ text, uncheckable: false }),
+    ),
   ];
 }
 
@@ -3094,22 +3093,11 @@ export class MongoMigrationRunner {
     );
     const one = documents === 1;
     const documentObjectId = counted?.['documentId'];
-    const document = { source: failed.source, collection, id: documentObjectId };
-    const [fields = new Map<string, DocumentField>()] = await this.fieldsOfObjects(document, [
-      '$$ROOT',
-    ]);
-    const shape =
-      fields.size === 0
-        ? undefined
-        : shapeOfDocument(
-            fields,
-            validatorDocumentShapesOf(Reflect.get(validator, '$jsonSchema')),
-            exampleOf,
-          );
-    const problems =
-      shape === undefined
-        ? []
-        : await this.documentProblems(document, ['$$ROOT'], [fields], shape, '', exampleOf);
+    const { fields, problems } = await this.explanationOf(
+      { source: failed.source, collection, id: documentObjectId },
+      validator,
+      exampleOf,
+    );
     const nested = nestedFindings(touched, fields);
     const shownProblems = [
       ...problems,
@@ -3245,6 +3233,38 @@ export class MongoMigrationRunner {
         },
       },
     );
+  }
+
+  /**
+   * The fields of a document and why it does not fit `validator`. Both are only explanation, so a read that fails leaves them out: with the BSON type of each element of a very long list, the result exceeds the 16 MB that MongoDB allows.
+   */
+  private async explanationOf(
+    document: {
+      readonly source: MongoQueryPlan;
+      readonly collection: string;
+      readonly id: unknown;
+    },
+    validator: Readonly<Record<string, unknown>>,
+    exampleOf: ExampleLookup,
+  ): Promise<{
+    readonly fields: ReadonlyMap<string, DocumentField>;
+    readonly problems: readonly DocumentProblem[];
+  }> {
+    const unexplained = { fields: new Map<string, DocumentField>(), problems: [] };
+    try {
+      const [fields] = await this.fieldsOfObjects(document, ['$$ROOT']);
+      if (fields === undefined) return unexplained;
+      const shapes = validatorDocumentShapesOf(Reflect.get(validator, '$jsonSchema'));
+      const shape = shapeOfDocument(fields, shapes, exampleOf);
+      const problems =
+        shape === undefined
+          ? []
+          : await this.documentProblems(document, ['$$ROOT'], [fields], shape, '', exampleOf);
+      return { fields, problems };
+    } catch (error) {
+      if (isInvariantError(error)) throw error;
+      return unexplained;
+    }
   }
 
   /**
