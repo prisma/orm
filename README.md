@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2027-01-02 09:25 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
+Updated 2027-01-02 09:28 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 5 other things.
 
@@ -102,17 +102,17 @@ Nothing to approve.
 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` on MongoDB leaves alone collections, indexes and validators that no contract declares, as on the other databases. Until now it refused to run | Follows a small pull request of its own, in which `db init` warns when the database is signed with another contract |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says correctly what it takes away, also the tables of an extension that the project has removed | Follows [#31700](https://github.com/prisma/orm/pull/31700) |
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Finished and read. An owner has to ask Steward for its evaluation, because it has more than 100 files. Then your approval |
-| [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0.3 is the oldest server that Prisma supports, and the commands refuse an older one | Steward found one fault: two lists in the docs are incomplete. They are being corrected. Then an owner has to ask Steward again, because its author has used up the three results |
+| [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0.3 is the oldest server that Prisma supports, and the commands refuse an older one | The two lists in the docs are corrected and pushed. A local run of Steward judges it. Then an owner has to ask Steward again, because its author has used up the three results |
 | [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | Cut from 26 files to about 6, judged, and being built on the branch of [#31655](https://github.com/prisma/orm/pull/31655). Then Steward, then you |
 | [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | MongoDB gets `tx.transaction(fn)`, which answers your objection. It is being built here |
 | [#31657](https://github.com/prisma/orm/pull/31657) | Data changes in migrations can use the typed query builder | Being cut from 137 files to about 45. What leaves it becomes tickets |
 | [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | A draft again: cut to the values in a filter. Follows [#31647](https://github.com/prisma/orm/pull/31647) |
 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | Cut from 76 files to 38, on the branch of [#31646](https://github.com/prisma/orm/pull/31646), which it follows |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | In work again, with [#31695](https://github.com/prisma/orm/pull/31695) |
-| [#31620](https://github.com/prisma/orm/pull/31620) | A MongoDB read fails when a stored value doesn't match its type. Until now it returned the wrong value | Steward has five objections, all in the docs: three are about one gap, the fields of a variant that is read through its base model. Its author works on them |
+| [#31620](https://github.com/prisma/orm/pull/31620) | A MongoDB read fails when a stored value doesn't match its type. Until now it returned the wrong value | Steward's five objections to the docs are answered and pushed. A local run of Steward judges it before the second public one |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Cut, with `main` taken in, and in review. Follows a small pull request for TML-4468, and needs your permission for one line of a test |
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | After [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
-| [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | Cut to 50 files. All its reviewers read it now, and their findings go into one push |
+| [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | Corrected and pushed. Its reader and a local run of Steward judge it again. Only the next actions of its warning are missing, and they wait for your answer on the framework field |
 | [#31644](https://github.com/prisma/orm/pull/31644) | Many-to-many relations over a list of ids | Being reduced, because it has about 100 files. Follows [#31631](https://github.com/prisma/orm/pull/31631) |
 | [#31651](https://github.com/prisma/orm/pull/31651) | Indexes on fields inside embedded documents | Cut to about 85 files. Its reviewers and a local run of Steward have read it, and its author settles their findings in one push |
 | [#31658](https://github.com/prisma/orm/pull/31658) | Generated ids, such as `uuid()` and `cuid()` | 65 files. Its reviewers and a local run of Steward have read it, and its author settles their findings in one push |
