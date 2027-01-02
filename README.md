@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2027-01-02 09:11 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
+Updated 2027-01-02 09:12 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 5 other things.
 
@@ -107,7 +107,7 @@ Nothing to approve.
 | [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | MongoDB gets `tx.transaction(fn)`, which answers your objection. It is being built here |
 | [#31657](https://github.com/prisma/orm/pull/31657) | Data changes in migrations can use the typed query builder | Being cut from 137 files to about 45. What leaves it becomes tickets |
 | [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | A draft again: cut to the values in a filter. Follows [#31647](https://github.com/prisma/orm/pull/31647) |
-| [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | After [#31646](https://github.com/prisma/orm/pull/31646) |
+| [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | Cut from 76 files to 38, on the branch of [#31646](https://github.com/prisma/orm/pull/31646), which it follows |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | In work again, with [#31695](https://github.com/prisma/orm/pull/31695) |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A MongoDB read fails when a stored value doesn't match its type. Until now it returned the wrong value | Steward's public evaluation is being asked for. Then your approval |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Cut, with `main` taken in, and in review. Follows a small pull request for TML-4468, and needs your permission for one line of a test |
