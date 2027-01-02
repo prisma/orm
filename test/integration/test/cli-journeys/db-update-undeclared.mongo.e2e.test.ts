@@ -11,6 +11,7 @@ import {
   engineDiagnosticCodes,
   latestMigrationDirName,
   runDbInit,
+  runDbSign,
   runDbUpdate,
   runDbVerify,
   runMigrationPlan,
@@ -177,6 +178,23 @@ describe('MongoDB: db update beside a collection no contract declares', {
 
     expectPassed(update, 'db update');
     expect(await auditLog(journey)).toEqual(before);
+    expectPassed(await runDbVerify(journey.ctx, []), 'db verify');
+  });
+
+  it('keeps an external collection on a database that db init and db sign refuse, as a declared one lacks its validator', async () => {
+    const journey = setup('update_undeclared_external_unsigned');
+    await addAuditLog(journey);
+    await journey.db.collection('users').insertOne({});
+    const before = await auditLog(journey);
+    await useFixture(journey, 'contract-external-audit-log.ts', 'contract');
+    expect((await runDbInit(journey.ctx, [])).exitCode).toBe(2);
+    expect((await runDbSign(journey.ctx)).exitCode).toBe(2);
+
+    const update = await runDbUpdate(journey.ctx, ['--no-interactive']);
+
+    expectPassed(update, 'db update');
+    expect(await auditLog(journey)).toEqual(before);
+    expect(await documents(journey.db, 'users')).toEqual([{}]);
     expectPassed(await runDbVerify(journey.ctx, []), 'db verify');
   });
 
