@@ -359,6 +359,51 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
   );
 
   it(
+    'names a field no value object declares any more, in an optional one, in a list and in a list inside one, by the path that $unset takes',
+    async () => {
+      const object = (properties: Record<string, unknown>) => ({
+        bsonType: 'object',
+        properties,
+        additionalProperties: false,
+      });
+      const validator = (kept: Record<string, unknown>) => {
+        const place = object({ street: { bsonType: 'string' }, ...kept });
+        return object({
+          _id: { bsonType: 'objectId' },
+          home: { oneOf: [{ bsonType: 'null' }, place] },
+          places: { bsonType: ['null', 'array'], items: { oneOf: [{ bsonType: 'null' }, place] } },
+          firm: object({ offices: { bsonType: 'array', items: place } }),
+        });
+      };
+      await live.db().createCollection('users', {
+        validator: { $jsonSchema: validator({ city: { bsonType: 'string' } }) },
+      });
+      const place = { street: 's', city: 'c' };
+      await live
+        .db()
+        .collection('users')
+        .insertOne({
+          home: place,
+          places: [null, { street: 's' }, place, place],
+          firm: { offices: [place] },
+        });
+      const change = collMod(
+        'users',
+        { validator: { $jsonSchema: validator({}) } },
+        { id: 'validator.users.update', checkDocuments: true },
+      );
+
+      const result = await run([change]);
+
+      if (result.ok) throw new Error('Expected the validator change to stop at its document check');
+      expect(result.failure.why).toContain(
+        'That document has "home.city", a field the new validator does not name, has "places.$[].city", a field the new validator does not name, and has "firm.offices.$[].city", a field the new validator does not name.',
+      );
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
     'names why the document fails inside a value object',
     async () => {
       const withAddress = (zip: string) => ({

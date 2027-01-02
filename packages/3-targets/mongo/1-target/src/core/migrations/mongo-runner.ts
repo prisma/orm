@@ -133,8 +133,10 @@ import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
 import {
   documentsWithObject,
+  type Expression,
   type JsonPathStep,
   jsonPathText,
+  keyOf,
   keysOf,
   lacksKey,
   storedKeyPath,
@@ -906,20 +908,14 @@ interface DocumentField {
 /** The fields an object schema requires and declares, and whether it allows any other. */
 type FieldsShape = Pick<ValidatorDocumentShape, 'required' | 'properties' | 'closed'>;
 
-/** The shape of a property schema that describes an embedded document, such as a value object. */
+/** The shape of a property schema that describes an embedded document, such as a value object, which may be `null` instead; `undefined` when it describes several. */
 function nestedShapeOf(schema: unknown): FieldsShape | undefined {
-  if (typeof schema !== 'object' || schema === null) return undefined;
-  const properties: unknown = Reflect.get(schema, 'properties');
-  const required: unknown = Reflect.get(schema, 'required');
-  if (typeof properties !== 'object' || properties === null || Array.isArray(properties)) {
-    return undefined;
-  }
+  const [object, ...others] = objectSchemasOf(schema);
+  if (object === undefined || others.length > 0) return undefined;
   return {
-    properties: { ...properties },
-    required: Array.isArray(required)
-      ? required.filter((name): name is string => typeof name === 'string')
-      : [],
-    closed: Reflect.get(schema, 'additionalProperties') === false,
+    properties: { ...Object(object['properties']) },
+    required: [...requiredOf(object)],
+    closed: object['additionalProperties'] === false,
   };
 }
 
@@ -929,12 +925,21 @@ interface DocumentProblem {
   readonly uncheckable: boolean;
 }
 
+/** The expression for those values of a list that have the BSON type. */
+function ofType(values: Expression, type: 'object' | 'array'): Expression {
+  return { $filter: { input: values, cond: { $eq: [{ $type: '$$this' }, type] } } };
+}
+
+/** What an update's path has after a list to reach all its elements. */
+const EACH_ELEMENT = '$[].';
+
+/** The problems of an object at `path`. Only a field the validator does not name is given by the path of an update, `places.$[].city` in a list: `$unset` may take it from every element, but `$set` would overwrite the elements that fit. */
 function problemsAgainst(
   fields: ReadonlyMap<string, DocumentField>,
   shape: FieldsShape,
   path: string,
 ): readonly DocumentProblem[] {
-  const named = (field: string) => JSON.stringify(`${path}${field}`);
+  const named = (field: string) => JSON.stringify(`${path.replaceAll(EACH_ELEMENT, '')}${field}`);
   const unreadable = (field: string) =>
     field === '_id' ? undefined : unrewritableFieldNameReason(field);
   const unchecked = [...fields.keys()].flatMap((field) => {
@@ -969,7 +974,10 @@ function problemsAgainst(
         .filter(
           (field) => !Object.hasOwn(shape.properties, field) && unreadable(field) === undefined,
         )
-        .map((field) => `has ${named(field)}, a field the new validator does not name`)
+        .map(
+          (field) =>
+            `has ${JSON.stringify(`${path}${field}`)}, a field the new validator does not name`,
+        )
     : [];
   return [
     ...unchecked.map((text) => ({ text, uncheckable: true })),
@@ -2953,12 +2961,10 @@ export class MongoMigrationRunner {
     );
     const one = documents === 1;
     const documentObjectId = counted?.['documentId'];
-    const fields = await this.fieldsOfDocument(
-      failed.source,
-      collection,
-      documentObjectId,
+    const document = { source: failed.source, collection, id: documentObjectId };
+    const [fields = new Map<string, DocumentField>()] = await this.fieldsOfObjects(document, [
       '$$ROOT',
-    );
+    ]);
     const shape =
       fields.size === 0
         ? undefined
@@ -2966,12 +2972,7 @@ export class MongoMigrationRunner {
     const problems =
       shape === undefined
         ? []
-        : await this.documentProblems(
-            { source: failed.source, collection, id: documentObjectId },
-            fields,
-            shape,
-            '',
-          );
+        : await this.documentProblems(document, ['$$ROOT'], [fields], shape, '');
     const nested = nestedFindings(touched, fields);
     const shownProblems = [
       ...problems,
@@ -3112,7 +3113,8 @@ export class MongoMigrationRunner {
   /**
    * Why a document does not fit a validator, against `shape`: the required fields it lacks, the
    * fields whose type the validator does not allow, the fields a closed validator does not name, and
-   * the same inside each embedded document the validator describes, such as a value object.
+   * the same inside each embedded document the validator describes, such as a value object, or a
+   * list of them. `objects` is the expression for the list of objects at `path`, and `found` their fields.
    */
   private async documentProblems(
     document: {
@@ -3120,25 +3122,47 @@ export class MongoMigrationRunner {
       readonly collection: string;
       readonly id: unknown;
     },
-    fields: ReadonlyMap<string, DocumentField>,
+    objects: Expression | readonly Expression[],
+    found: readonly ReadonlyMap<string, DocumentField>[],
     shape: FieldsShape,
     path: string,
   ): Promise<readonly DocumentProblem[]> {
     const nested = await Promise.all(
-      [...fields].map(async ([field, { type }]) => {
-        const nestedShape = type === 'object' ? nestedShapeOf(shape.properties[field]) : undefined;
-        if (nestedShape === undefined) return [];
-        const nestedPath = `${path}${field}`;
-        const nestedFields = await this.fieldsOfDocument(
-          document.source,
-          document.collection,
-          document.id,
-          `$${nestedPath}`,
-        );
-        return this.documentProblems(document, nestedFields, nestedShape, `${nestedPath}.`);
+      Object.entries(shape.properties).flatMap(([field, schema]) => {
+        const holds = (type: string) => found.some((fields) => fields.get(field)?.type === type);
+        const values = { $map: { input: objects, as: 'object', in: keyOf('$$object', field) } };
+        const elements = {
+          $reduce: {
+            input: ofType(values, 'array'),
+            initialValue: [],
+            in: { $concatArrays: ['$$value', '$$this'] },
+          },
+        };
+        const inside = async (inner: Expression, innerShape: FieldsShape, innerPath: string) =>
+          this.documentProblems(
+            document,
+            inner,
+            await this.fieldsOfObjects(document, inner),
+            innerShape,
+            innerPath,
+          );
+        const object = nestedShapeOf(schema);
+        const element = nestedShapeOf(itemsOf(schema));
+        return [
+          ...(object !== undefined && holds('object')
+            ? [inside(ofType(values, 'object'), object, `${path}${field}.`)]
+            : []),
+          ...(element !== undefined && holds('array')
+            ? [inside(ofType(elements, 'object'), element, `${path}${field}.${EACH_ELEMENT}`)]
+            : []),
+        ];
       }),
     );
-    return [...problemsAgainst(fields, shape, path), ...nested.flat()];
+    const problems = [
+      ...found.flatMap((fields) => problemsAgainst(fields, shape, path)),
+      ...nested.flat(),
+    ];
+    return [...new Map(problems.map((problem) => [problem.text, problem])).values()];
   }
 
   /**
@@ -3199,40 +3223,51 @@ export class MongoMigrationRunner {
   }
 
   /**
-   * Each field of the document with `_id`, at `input`, `$$ROOT` or the path of an embedded document:
+   * Each field of each object in the list `objects`, an expression read in the document:
    * its BSON type, read with `$type`, and its value.
    */
-  private async fieldsOfDocument(
-    source: MongoQueryPlan,
-    collection: string,
-    id: unknown,
-    input: string,
-  ): Promise<ReadonlyMap<string, DocumentField>> {
+  private async fieldsOfObjects(
+    document: {
+      readonly source: MongoQueryPlan;
+      readonly collection: string;
+      readonly id: unknown;
+    },
+    objects: Expression | readonly Expression[],
+  ): Promise<readonly ReadonlyMap<string, DocumentField>[]> {
     const row = await this.firstRow({
-      ...source,
-      command: new RawAggregateCommand(collection, [
-        { $match: { _id: id } },
+      ...document.source,
+      command: new RawAggregateCommand(document.collection, [
+        { $match: { _id: document.id } },
         { $limit: 1 },
         {
           $project: {
             _id: 0,
-            fields: {
+            objects: {
               $map: {
-                input: { $objectToArray: input },
-                in: ['$$this.k', { $type: '$$this.v' }, '$$this.v'],
+                input: objects,
+                as: 'object',
+                in: {
+                  $map: {
+                    input: { $objectToArray: '$$object' },
+                    in: ['$$this.k', { $type: '$$this.v' }, '$$this.v'],
+                  },
+                },
               },
             },
           },
         },
       ]),
     });
-    const fields: unknown = row?.['fields'];
-    return new Map(
-      (Array.isArray(fields) ? fields : []).flatMap((entry): [string, DocumentField][] =>
-        Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string'
-          ? [[entry[0], { type: entry[1], value: entry[2] }]]
-          : [],
-      ),
+    const found: unknown = row?.['objects'];
+    return (Array.isArray(found) ? found : []).map(
+      (fields: unknown) =>
+        new Map(
+          (Array.isArray(fields) ? fields : []).flatMap((entry): [string, DocumentField][] =>
+            Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string'
+              ? [[entry[0], { type: entry[1], value: entry[2] }]]
+              : [],
+          ),
+        ),
     );
   }
 
