@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "MongoDB indexes carry their names"
+description: "Each index in a MongoDB contract has a name: the written one, MongoDB's default such as `email_1`, or Prisma 6's for a Prisma 6 schema. Two indexes of a collection with one name are refused. Migrations create, drop and check an index by name. The planner pairs indexes by content, without a hash in the name, and drops and creates one whose name changed. `db verify` reports a different name."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 317 — MongoDB indexes carry their names
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted
 **Builds on:** [ADR 188 — MongoDB migration operation model](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md), [ADR 306 — One plain-data definition and one builder per family](ADR%20306%20-%20One%20plain-data%20definition%20and%20one%20builder%20per%20family.md)

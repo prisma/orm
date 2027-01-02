@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "PSL red-root source ownership"
+description: "Each parsed document in the Prisma schema language belongs to a named source file. An error found after parsing takes its file name from the syntax node that it is about, never from a separate parameter, and a node of an unknown document is a bug. `parse` always needs a file name and reads one file. Several documents share one scope. The reader for Prisma 7 schemas is an exception."
+x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
+---
+
 # ADR 253 — PSL red-root source ownership
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-09-17

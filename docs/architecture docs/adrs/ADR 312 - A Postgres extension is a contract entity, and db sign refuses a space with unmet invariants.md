@@ -1,4 +1,17 @@
+---
+type: ADR
+title: "A Postgres extension is a contract entity, and db sign refuses a space with unmet invariants"
+description: "The application declares each PostgreSQL extension that it needs in its contract, such as `extension vector {}`, in the schema that it chooses. Prisma creates and verifies it, and records no version. A Prisma extension that declares one is refused. `db sign` refuses an extension's contract space if a migration that the space requires hasn't run. `contract emit` writes the files of these spaces."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/migrations.md"
+  - "/design/subjects/extensions.md"
+  - "/design/subjects/data-contract/prisma-schema-language.md"
+---
+
 # ADR 312 — A Postgres extension is a contract entity, and db sign refuses a space with unmet invariants
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Amended by:** [ADR 321 — An extension in the unbound namespace is found through the search_path, never in Prisma's schema](ADR%20321%20-%20An%20extension%20in%20the%20unbound%20namespace%20is%20found%20through%20the%20search_path%2C%20never%20in%20Prisma's%20schema.md)

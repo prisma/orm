@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Execution metadata lives on AST"
+description: "The syntax tree of a query is the only source for encoding its parameters and decoding its rows. The plan holds no second list of tables, parameters or codecs beside it, so a middleware can rewrite the tree without correcting anything else. What the record says of raw SQL no longer holds: it has a tree now, and its results are decoded (ADR 247)."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 205 — Execution metadata lives on AST
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 > **Update — the raw construction path this ADR contrasts with is superseded by [ADR 247](ADR%20247%20-%20Whole-query%20raw%20SQL%20is%20the%20fragment%20mechanism%20at%20statement%20position.md):** a whole-query raw statement carries an AST, so the SQL family has one construction path rather than two. The `RawFunctionOptions` / `RawTemplateOptions` surface named in "Implementation notes" no longer exists; a raw statement declares its result through a row spec on the `raw-query` node. This ADR's invariant — the AST is the execution-metadata source when one exists — is what ADR 247 extends to raw.
 

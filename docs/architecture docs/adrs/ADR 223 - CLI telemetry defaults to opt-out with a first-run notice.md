@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "CLI telemetry defaults to opt-out with a first-run notice"
+description: "Telemetry is on until the user switches it off, by `prisma telemetry disable`, in the config file or by an environment variable. It never runs in CI. Before the first event, a notice on stderr says so and names the ways to switch it off. No command asks for consent, not even `init`. Whoever had switched it off earlier stays opted out. The `telemetry` command itself sends nothing."
+x-belongs-to: "/design/subjects/command-line/telemetry.md"
+---
+
 # ADR 223 — CLI telemetry defaults to opt-out with a first-run notice
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Telemetry](../../design/subjects/command-line/telemetry.md). <!-- recall -->
 
 ## Status
 
@@ -65,7 +74,7 @@ The gate (`resolveGating` in `cli-telemetry/src/gating.ts`) resolves to **enable
 2. the stored `enableTelemetry` is explicitly `false`; or
 3. the process is in CI (resolved one layer up, in the CLI's `resolveTelemetryGate`, via `ci-info`).
 
-> Note 2026-12-01: CI is now resolved in the CLI's `resolveTelemetryHooks`, with the CLI engine's `detectCI` applied to the environment the CLI was given, the rules its commands use ([ADR 343](ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md)); the CLI no longer imports `ci-info`. The decision is unchanged.
+> Note 2026-12-01: CI is now resolved in the CLI's `resolveTelemetryHooks`, with the CLI engine's `detectCI` applied to the environment the CLI was given, the rules its commands use ([Refs](../../design/subjects/migrations/refs.md#db-init-db-update-and-db-migrate)); the CLI no longer imports `ci-info`. The decision is unchanged.
 
 Absence of a stored choice (`undefined`) is the load-bearing branch: it means *on*.
 

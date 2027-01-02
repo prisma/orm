@@ -129,6 +129,22 @@ describe('introspectSchema', () => {
     expect(partialIdx.partialFilterExpression).toEqual({ status: 'active' });
   });
 
+  it('gives a reference in a partial filter or a validator as the document it is, not as a DBRef', async () => {
+    const owner = { $ref: 'users', $id: 'a' };
+    const properties = { owner: { enum: [owner] } };
+    await db.createCollection('orders', { validator: { $jsonSchema: { properties } } });
+    await db
+      .collection('orders')
+      .createIndex({ status: 1 }, { partialFilterExpression: { owner: { $eq: owner } } });
+
+    const orders = (await introspectSchema(db)).collection('orders');
+
+    expect(orders?.indexes.map((index) => index.partialFilterExpression)).toStrictEqual([
+      { owner: { $eq: owner } },
+    ]);
+    expect(orders?.validator?.jsonSchema).toStrictEqual({ properties });
+  });
+
   it('introspects validators', async () => {
     await db.createCollection('products', {
       validator: {

@@ -177,6 +177,11 @@ type MongoCodecTypes = {
     readonly output: Uint8Array;
     readonly traits: 'equality';
   };
+  readonly 'mongo/uuid@1': {
+    readonly input: string;
+    readonly output: string;
+    readonly traits: 'equality' | 'order';
+  };
   readonly 'mongo/json@1': {
     readonly input: JsonValue;
     readonly output: JsonValue;

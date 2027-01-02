@@ -1,10 +1,19 @@
+---
+type: Undivided Page
+title: "Releasing"
+description: "It decides who can publish, that only one workflow does so and only from `main`, that the version in the root `package.json` names the release, that `latest` moves in a separate, approved step, and that each release is a new minor version. It explains how to cut a release, move or roll back `latest`, change a package's maturity level, and test the release tooling."
+x-belongs-to: "/design/policies/releases.md"
+---
+
 # Releasing
+
+> The rules on this page are binding. Its steps and its descriptions of the code are not. It belongs to [Releases](../design/policies/releases.md). <!-- recall -->
 
 This page is for maintainers. It says who can publish Prisma ORM, how a release is published and then promoted to `latest`, and how to cut one. What users are promised is in the [published versioning and support policy](https://www.prisma.io/docs/versioning-and-support), which [Versions and support](./versioning.md) summarises; the reasons behind the version numbers are in [ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md).
 
 ## Who can publish
 
-- **Only maintainers.** Pushing to `main` and merging a release pull request are restricted to the [maintainer team](./governance.md).
+- **Only maintainers.** Pushing to `main` and merging a release pull request are restricted to the [maintainer team](../design/policies/governance.md).
 - **Only the [`Publish to npm`](../../.github/workflows/publish.yml) workflow publishes, and only from `main`.** It uses [npm trusted publishing](https://docs.npmjs.com/generating-provenance-statements), so publishing needs no npm token. Every published package carries a provenance attestation that ties it to this repository and to the workflow run that built it.
 - **Only a run of the same workflow with `promote-version` set moves the `latest` tag, and only from `main`.** It also signs in to npm through trusted publishing, so it needs no npm token either. Trusted publishing allows a workflow to move a package's dist-tags only when the package's trusted publisher has "Allow npm dist-tag" ticked, so every package this repository publishes has it ticked on its `publish.yml` trusted publisher. No npm token is stored anywhere for the Prisma 8 workflows. (The repository secret `PRISMABOT_NPM_TOKEN` exists for the `v7` branch, which publishes Prisma 7's `prisma` package; nothing on `main` uses it.) The one other way `latest` moves is a package's first publish, which the npm registry always puts under `latest`; see [Promoting a release to `latest`](#promoting-a-release-to-latest).
 
@@ -168,7 +177,7 @@ To tick "Allow npm dist-tag" for a package, a package maintainer:
 
 The `npm trust` command cannot set this permission, so it is set on the website. A new package needs it once: when you add a package to this repository, tick the box as soon as its `publish.yml` trusted publisher exists. Until then, every promotion that includes the package stops before moving anything.
 
-The box applies to every job in `publish.yml`, not only to the promotion jobs; [Supply chain](./supply-chain.md#promotion-to-latest-through-trusted-publishing) says why that adds little.
+The box applies to every job in `publish.yml`, not only to the promotion jobs; [Supply chain](../design/policies/releases/supply-chain.md#promotion-to-latest-through-trusted-publishing) says why that adds little.
 
 **To roll `latest` back** to an earlier release, for example after a release turns out to be broken, promote the earlier release's version to `latest` with `allow-downgrade` on. Its tag must still be on `main`, as every release's is. First cancel every promotion in the three repositories that still waits for its approval or for the versions it pins, but let one that is already moving `latest` finish. Then roll back Prisma ORM, Composer and the `prisma` CLI, in that order, each after the one before has finished; `promote-together` does no rollbacks. The CLI repository's [page on versions](https://github.com/prisma/prisma-cli/blob/main/docs/oss/versioning.md) gives the reasons. If the ORM's rollback fails part-way, rerun it before you start anything else: `@prisma/orm-toolchain` moves last, so its `latest` still names the withdrawn release, and a promotion in another repository that waits for that release could go ahead.
 

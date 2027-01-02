@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Dual authoring conflict resolution"
+description: "If a project has its contract both in the Prisma schema language and in TypeScript, the config says which one counts, and nothing reconciles them silently. This holds because the config names one source (ADR 006). The rest of the record no longer holds."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 035 — Dual authoring conflict resolution
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## Context
 
@@ -125,5 +134,5 @@ Default is `authoring: 'psl'` for existing repos and `'ts'` for new TS-first tem
 - ADR 010 — Canonicalization rules for contract.json
 - ADR 096 — TS-authored contract parity & purity rules
 - ADR 097 — Tooling runs on canonical JSON only
-- ADR 098 — Runtime accepts contract object or JSON
+- ADR 274 — A client takes a typed contract value, so every other option is inferred
 - ADR 100 — CI contract emission trust model

@@ -1,0 +1,69 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model KeySideOfMany {
+  id     String        @id @default(auto()) @map("_id") @db.ObjectId
+  things KeyManyThing[]
+}
+
+model KeyManyThing {
+  id      String         @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId String?        @db.ObjectId
+  owner   KeySideOfMany? @relation(fields: [ownerId], references: [id]) @ignore
+}
+
+model ListSide {
+  id     String           @id @default(auto()) @map("_id") @db.ObjectId
+  things ListSideThing[] @ignore
+}
+
+model ListSideThing {
+  id      String    @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId String?   @db.ObjectId
+  owner   ListSide? @relation(fields: [ownerId], references: [id])
+}
+
+model KeySideOfOne {
+  id    String       @id @default(auto()) @map("_id") @db.ObjectId
+  thing KeyOneThing?
+}
+
+model KeyOneThing {
+  id      String        @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId String?       @unique @db.ObjectId
+  owner   KeySideOfOne? @relation(fields: [ownerId], references: [id]) @ignore
+}
+
+model OtherSideOfOne {
+  id    String          @id @default(auto()) @map("_id") @db.ObjectId
+  thing OtherSideThing? @ignore
+}
+
+model OtherSideThing {
+  id      String          @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId String?         @unique @db.ObjectId
+  owner   OtherSideOfOne? @relation(fields: [ownerId], references: [id])
+}
+
+model Person {
+  id       String   @id @default(auto()) @map("_id") @db.ObjectId
+  written  Letter[] @relation("author")
+  received Letter[] @relation("reader")
+}
+
+model Letter {
+  id       String  @id @default(auto()) @map("_id") @db.ObjectId
+  authorId String? @db.ObjectId
+  readerId String? @db.ObjectId
+  author   Person? @relation(name: "author", fields: [authorId], references: [id]) @ignore
+  reader   Person? @relation("reader", fields: [readerId], references: [id])
+}
+
+model Employee {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  managerId String?    @db.ObjectId
+  manager   Employee?  @relation("manager", fields: [managerId], references: [id], onDelete: NoAction, onUpdate: NoAction) @ignore
+  reports   Employee[] @relation("manager")
+}

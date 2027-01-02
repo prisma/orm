@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Block specs bind top-level block values"
+description: "A contributed top-level block of the Prisma schema language declares its values with the same combinators as attributes: `structBlock` for fixed keys, `mapBlock` for any keys, such as the members of an enum. Blocks are interpreted after all declarations are collected, and only valid ones go on. Parsed source is never turned back into text. A policy is stored in the namespace of its table."
+x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
+---
+
 # ADR 262 — Block specs bind top-level block values
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 **Status:** Accepted. Amended 2026-09-30: block specs may read the stack's data types, so a policy's predicates take `sql` literals ([ADR 268](ADR%20268%20-%20Raw%20SQL%20is%20a%20value%20of%20the%20data%20type%20sql-expression.md)).
 **Date:** 2026-09-22

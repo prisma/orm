@@ -1,8 +1,17 @@
+---
+type: ADR
+title: "Advisory lock domain & key strategy"
+description: "Runners that change the same database derive the same lock key, so that they don't change its schema at the same time. PostgreSQL uses an advisory lock. The record says how long each target waits for its lock. MongoDB has no lock (ADR 190)."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 043 — Advisory lock domain & key strategy
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 
-Multiple actors can operate on the same database: local migrate runners, CI preflight, background jobs, and PPg orchestration. We need a deterministic, cross-runner way to prevent concurrent schema changes and other exclusive operations without relying on vendor-specific implicit locks. PostgreSQL exposes advisory locks, some targets do not. We also support multi-tenant apps where certain operations must serialize per tenant rather than globally
+Multiple actors can operate on the same database: local migrate runners, CI deploys, background jobs, and PPg orchestration. We need a deterministic, cross-runner way to prevent concurrent schema changes and other exclusive operations without relying on vendor-specific implicit locks. PostgreSQL exposes advisory locks, some targets do not. We also support multi-tenant apps where certain operations must serialize per tenant rather than globally
 
 ## Decision
 
@@ -64,7 +73,6 @@ This ensures all runners derive identical keys without sharing configuration
 ## Cross-runner behavior
 
 - Local, CI, and PPg runners derive identical keys for the same DB because dbUuid binds the lock to the specific database instance and survives rehosts and restores
-- PPg preflight uses isolated shadow databases and does not contend with production locks
 - PPg promotion operations target production and therefore acquire the same keys as client-side runners, preventing races
 
 ## Failure handling and backoff
@@ -117,7 +125,7 @@ prisma_lock(
 
 ## Diagnostics
 
-On lock acquisition failure, emit a structured error per ADR 027
+On lock acquisition failure, emit a structured error per ADR 239
 
 - **code**: a stable dotted `MIGRATION.` code
 - **domain**, **key**, **dbUuid**, **tenantId?**, **subject?**

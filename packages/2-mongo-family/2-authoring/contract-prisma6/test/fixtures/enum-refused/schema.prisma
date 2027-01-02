@@ -1,0 +1,32 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN @map("a")
+  OWNER @map("a")
+}
+
+enum Empty {
+}
+
+model User {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  role  Role    @unique
+  none  Empty?
+  posts Post[]
+  info  Details
+
+  @@index([none, role])
+}
+
+model Post {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  authorRole Role
+  author     User @relation(fields: [authorRole], references: [role])
+}
+
+type Details {
+  role Role
+}

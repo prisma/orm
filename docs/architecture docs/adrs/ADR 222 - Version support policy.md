@@ -1,4 +1,17 @@
+---
+type: ADR
+title: "Version support policy"
+description: "The oldest supported version of a runtime, database or TypeScript is one that our tests run against. From release 8.0, it rises only in a new major version, or once its maker no longer supports it. The record lists all minimums, and where tests miss them. Deno isn't supported, and packages contain ES modules only. TypeScript is the only optional peer dependency that a package may declare."
+x-belongs-to: "/oss/versioning.md"
+x-concerns:
+  - "/design/subjects/supported-platforms.md"
+  - "/design/subjects/packages-and-layering.md"
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 222 — Version support policy for Prisma Next
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Versions and support](../../oss/versioning.md). <!-- recall -->
 
 **Status:** Accepted. Amended since:
 
@@ -26,7 +39,7 @@ Some floors depart from this principle:
 - **Node.js:** the range is `^22.18.0 || ^24.11.0 || >=26.0.0`, and CI runs only the version in `.tool-versions`, a Node.js 24. Node.js 22.18 and 26 are not run, and nothing in CI notices when a change uses something Node.js 22 lacks.
 - **MongoDB:** the floor is 8.0, and the tests run 8.2. A second CI job runs those that `scripts/test-mongodb.mjs` selects on 9.0. Nothing runs 8.0 itself.
 - **Bun:** CI does not run it.
-- **SQLite:** the floor is 3.38, the version whose `->` operator [Prisma's own tables](../../glossary.md#prisma-contract-space) (the contract signatures and the ledger) use. The tests run a newer SQLite: the repository pins Node 24.22.0 in `.tool-versions`, which bundles SQLite 3.53.4. Earlier releases in the supported Node.js range bundle an older SQLite, which a floor at the tested version would refuse.
+- **SQLite:** the floor is 3.38, the version whose `->` operator [Prisma's own tables](../../design/glossary.md#prisma-contract-space) (the contract signatures and the ledger) use. The tests run a newer SQLite: the repository pins Node 24.22.0 in `.tool-versions`, which bundles SQLite 3.53.4. Earlier releases in the supported Node.js range bundle an older SQLite, which a floor at the tested version would refuse.
 - **MySQL and MariaDB:** the floors, 8.4 and 10.11, are not the latest GA releases. They are the long-term support lines CI runs, and they hold every feature in the capability tables, the same reasoning [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md) gives for PostgreSQL 15. No feature audit like ADR 248's has been done for them.
 
 The MongoDB, MySQL, MariaDB and SQLite packages are Early Access, a level at which the policy lets any release change what is supported, so no promise to users rests on those four departures yet. Each must be settled before its package becomes Generally Available. Node.js and Bun are separate gaps. For Node.js the promise holds from release 8.0 on, and it rests on runs by hand: the package tests passed on Node.js 22.18.0 in October 2026 ([prisma/orm#30669](https://github.com/prisma/orm/pull/30669)), and on 2026-12-22, 119 entry points of the published `8.0.0-rc.30` loaded on Node.js 22.18.0, 24.11.1 and 24.24.0. Closing either gap means adding the runtime to CI.
@@ -77,7 +90,7 @@ The guiding insight: **lowering a floor is backwards-compatible; raising one is 
 
 **PostgreSQL 15**: The floor was ratified at 17 (the latest GA release at the time, superseding our previous floor of 14) and lowered to 15 by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md), which records the feature audit and market context behind the change. The floor is exercised by the `postgres:15` service containers in `.github/workflows/ci.yml`, and by the `postgis/postgis:15-3.5` container of the Package Tests job, so it is directly tied to what CI runs.
 
-**MongoDB 8.0**: Released August 2024. Our test infra uses `mongodb-memory-server`, which starts the MongoDB version set in the root `package.json` under `config.mongodbMemoryServer`, a release of 8.2. That is the floor's major version, though not the same release: 8.0 itself is not run. Version 7 of the `mongodb` driver supports server 8.0. A second CI job runs the MongoDB tests on 9.0, because Atlas, MongoDB's hosted service, moves its Free and Flex clusters to a new major version by itself. MongoDB fully supports server 9.0 from driver 7.6 on, as [Supported versions](../../Supported%20Versions.md#database-servers) says.
+**MongoDB 8.0**: Released August 2024. Our test infra uses `mongodb-memory-server`, which starts the MongoDB version set in the root `package.json` under `config.mongodbMemoryServer`, a release of 8.2. That is the floor's major version, though not the same release: 8.0 itself is not run. Version 7 of the `mongodb` driver supports server 8.0. A second CI job runs the MongoDB tests on 9.0, because Atlas, MongoDB's hosted service, moves its Free and Flex clusters to a new major version by itself. MongoDB fully supports server 9.0 from driver 7.6 on, as [Supported versions](../../design/subjects/supported-platforms.md#database-servers) says.
 
 **MySQL 8.4 and MariaDB 10.11**: The long-term support lines that CI's service containers run, not the latest GA releases (see the departures above). Every feature in the capability tables is in them. A server that reports a MySQL 8.0 version is below the MySQL floor and is refused; [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) lists which MySQL-compatible servers that covers.
 

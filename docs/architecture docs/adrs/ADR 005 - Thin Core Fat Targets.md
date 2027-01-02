@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Thin Core, Fat Targets"
+description: "The core holds contracts, plans, the lifecycle and verification, and no behaviour of one database. What is specific to a database stands in its target and adapter, behind interfaces. Query code asks which capabilities the contract requires, and never which database it runs on. Targets and drivers declare capabilities, adapters don't. Its package names and list of hooks are out of date."
+x-belongs-to: "/design/principles.md"
+---
+
 # ADR 005 — Thin Core, Fat Targets
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Principles](../../design/principles.md). <!-- recall -->
 
 > **Update — the hooks are removed.** The middleware hooks `beforeExecute` and `afterExecute` this ADR describes no longer exist, and `onError` is not part of the middleware interface: a failed statement ends with the `activityEnded` outcome `failed`. [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) replaced them with lifecycle events and interceptors on a tree of activities. `beforeCompile` remains.
 
@@ -24,10 +33,10 @@ Adopt a thin core, fat targets architecture:
 - Data contract schema and hashing (coreHash, profileHash)
 - Deterministic emission and canonicalization
 - Plan model and immutability guarantees
-- Runtime pipeline and plugin hooks (beforeCompile, beforeExecute, afterExecute, onError)
+- Runtime pipeline and plugin hooks (lifecycle events and interceptors, [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md))
 - Error taxonomy, diagnostics envelope, redaction and policy levels
 - Conformance test harness and adapter interface definitions
-- Tooling surfaces for dev-time emit and CI preflight
+- Tooling surfaces for dev-time emit and CI checks
 
 ### Target responsibilities
 
@@ -36,7 +45,7 @@ Adopt a thin core, fat targets architecture:
 - The capabilities each database version provides (e.g., `db.lateral`, `db.jsonAgg`, `db.distinctOn`)
 - Lowerers from lane ASTs to executable statements or opsets
 - Migration operation executors and phased strategies per engine
-- Preflight analyzers and advisors tailored to the target
+- Advisors tailored to the target
 - Optional policy packs that depend on target semantics
 
 ### Packaging model
@@ -48,7 +57,6 @@ Adopt a thin core, fat targets architecture:
 - `@prisma/adapter-pg`, `@prisma/adapter-mysql`, `@prisma/adapter-sqlite` SQL family adapters
 - `@prisma/adapter-mongo` document family adapter
 - `@prisma/migrate-sql` planner for relational targets, with `@prisma/migrate-pg` executors
-- `@prisma/preflight` engine-agnostic envelope with target-specific analyzers registered by adapters
 
 ### Contract extension shape
 
@@ -96,7 +104,7 @@ Adopt a thin core, fat targets architecture:
 ### In scope for MVP
 
 - Postgres adapter with lowerers
-- Adapter interfaces for codecs, lowering, migration executors, and preflight analyzers
+- Adapter interfaces for codecs, lowering and migration executors
 - Conformance tests, and core reading the capabilities the contract requires
 
 ### Out of scope for MVP

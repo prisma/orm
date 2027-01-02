@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "CLI telemetry installation ID is a stored random UUID, not a system fingerprint"
+description: "Telemetry counts installations by a random UUID in a file in the user's config folder, and never by anything derived from the machine. It is created when the first event is sent, and never changes by itself. Users reset it by deleting the file. An opt-out by environment variable never changes the file. The question in `init` that the record describes no longer exists."
+x-belongs-to: "/design/subjects/command-line/telemetry.md"
+---
+
 # ADR 216 — CLI telemetry installation ID is a stored random UUID, not a system fingerprint
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Telemetry](../../design/subjects/command-line/telemetry.md). <!-- recall -->
 
 ## Status
 

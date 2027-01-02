@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Whole-query raw SQL is the fragment mechanism at statement position"
+description: "There is no `$queryRaw`: a whole statement is written with `db.raw.sql`, and ends in `.returnsRow(...)`, which declares its columns, or in `.affectedCount()`. Its plan is like any other. It can contain raw or builder queries that return rows. A missing declared column is an error, an extra one is dropped. A backslash that JavaScript would drop is sent, except in `\\$`. `\\b` and `\\x41` fail."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 247 — Whole-query raw SQL is the fragment mechanism at statement position
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 Status: **Accepted**
 

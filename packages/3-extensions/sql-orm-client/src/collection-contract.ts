@@ -73,10 +73,6 @@ function modelsOf(contract: Contract<SqlStorage>, namespaceId: string): ModelsMa
   );
 }
 
-function metadataCacheKey(namespaceId: string, modelName: string): string {
-  return JSON.stringify([namespaceId, modelName]);
-}
-
 export function modelOf(
   contract: Contract<SqlStorage>,
   namespaceId: string,
@@ -88,31 +84,29 @@ export function modelOf(
     : blindCast<ModelEntry, 'domain namespace model is a model entry for this SQL contract'>(model);
 }
 
-const polymorphismCache = new WeakMap<object, Map<string, PolymorphismInfo | undefined>>();
-
 export function resolvePolymorphismInfo(
   contract: Contract<SqlStorage>,
   namespaceId: string,
   modelName: string,
 ): PolymorphismInfo | undefined {
-  let perContract = polymorphismCache.get(contract);
-  if (!perContract) {
-    perContract = new Map();
-    polymorphismCache.set(contract, perContract);
-  }
-  const cacheKey = metadataCacheKey(namespaceId, modelName);
-  if (perContract.has(cacheKey)) return perContract.get(cacheKey);
+  return cachedFor(contract, ['polymorphism', namespaceId, modelName], () =>
+    buildPolymorphismInfo(contract, namespaceId, modelName),
+  );
+}
 
+function buildPolymorphismInfo(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  modelName: string,
+): PolymorphismInfo | undefined {
   const models = modelsOf(contract, namespaceId);
   const model = models[modelName];
   if (!model?.discriminator || !model.variants) {
-    perContract.set(cacheKey, undefined);
     return undefined;
   }
 
   const baseTable = model.storage?.table;
   if (!baseTable) {
-    perContract.set(cacheKey, undefined);
     return undefined;
   }
 
@@ -161,7 +155,6 @@ export function resolvePolymorphismInfo(
     mtiVariants,
   };
 
-  perContract.set(cacheKey, result);
   return result;
 }
 
@@ -905,22 +898,21 @@ export function assertRelationInThisSpace(
   );
 }
 
-const modelRelationsCache = new WeakMap<object, Map<string, Record<string, ResolvedRelation>>>();
-
 export function resolveModelRelations(
   contract: Contract<SqlStorage>,
   namespaceId: string,
   modelName: string,
 ): Record<string, ResolvedRelation> {
-  let perContract = modelRelationsCache.get(contract);
-  if (!perContract) {
-    perContract = new Map();
-    modelRelationsCache.set(contract, perContract);
-  }
-  const cacheKey = metadataCacheKey(namespaceId, modelName);
-  const cached = perContract.get(cacheKey);
-  if (cached) return cached;
+  return cachedFor(contract, ['modelRelations', namespaceId, modelName], () =>
+    buildModelRelations(contract, namespaceId, modelName),
+  );
+}
 
+function buildModelRelations(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  modelName: string,
+): Record<string, ResolvedRelation> {
   const models = modelsOf(contract, namespaceId);
   const relationMap = models[modelName]?.relations ?? {};
   const resolved: Record<string, ResolvedRelation> = {};
@@ -975,7 +967,6 @@ export function resolveModelRelations(
     };
   }
 
-  perContract.set(cacheKey, resolved);
   return resolved;
 }
 

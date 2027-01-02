@@ -1,4 +1,13 @@
+---
+type: Research
+title: "MongoDB Idioms"
+description: "Which patterns experienced MongoDB developers use for modelling data, queries, updates and operation, each with an example, such as embedding what is read together, and what each would mean for Prisma 8. Written before most of the MongoDB support was built, so it doesn't say what Prisma 8 supports."
+x-belongs-to: "/design/subjects/databases/mongodb.md"
+---
+
 # MongoDB Idioms
+
+> **This page isn't binding.** It belongs to [MongoDB](../design/subjects/databases/mongodb.md), where you find what has been decided. <!-- recall -->
 
 What patterns do experienced MongoDB developers use, expect their tools to support, and consider "the right way to do things"? This doc catalogs the idioms — not the primitives (see [MongoDB primitives reference](mongodb-primitives-reference.md)) but the practices and patterns built on top of them.
 
@@ -325,7 +334,7 @@ db.users.updateOne(
 
 `$setOnInsert` only applies if the document is being inserted (not updated). This is idiomatic for "ensure this document exists with these defaults."
 
-**PN implication**: The SQL ORM already has `upsert()`. The Mongo version needs to support `$setOnInsert` for insert-only defaults.
+**PN implication**: `$setOnInsert` alone is not enough for `upsert()`, because `$set` also writes to a new document. See [ADR 359](../architecture%20docs/adrs/ADR%20359%20-%20The%20MongoDB%20ORM%20does%20not%20retry%20an%20upsert%20after%20a%20duplicate%20key.md).
 
 ### Bulk writes
 

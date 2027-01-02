@@ -12,7 +12,7 @@ In addition to the canonical project DoR:
 - [ ] If started from a ticket: promotion pattern applied (ticket moved into Linear Project, marked Done, renamed `Plan: <project name>` — see promotion ceremony in [`drive/triage/README.md`](../triage/README.md)).
 - [ ] Project working branch exists, named with Linear Project ID (e.g. `tml-2549-<descriptive-slug>`).
 - [ ] `projects/<project>/` folder scaffolded with `spec.md` + `plan.md` placeholders; `README.md` present.
-- [ ] The spec, the design records and the tickets use the words of [`docs/glossary.md`](../../docs/glossary.md) from the first draft. Example: four design documents and four tickets said "database package" where the glossary says "target", and each had to be reworded after the operator read them.
+- [ ] The spec, the design records and the tickets use the words of [`docs/design/glossary.md`](../../docs/design/glossary.md) from the first draft. Example: four design documents and four tickets said "database package" where the glossary says "target", and each had to be reworded after the operator read them.
 
 ## Slice-DoR overlay
 

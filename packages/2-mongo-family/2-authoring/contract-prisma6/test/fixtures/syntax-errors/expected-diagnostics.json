@@ -1,0 +1,74 @@
+[
+  {
+    "code": "PSL_INVALID_QUALIFIED_TYPE",
+    "file": "schema.prisma",
+    "line": 8,
+    "message": "Field \"User.code\" has an invalid qualified type \"a.b.String\". Write the name of a Prisma 6 type, which has no dot."
+  },
+  {
+    "code": "PSL_INVALID_QUALIFIED_NAME",
+    "file": "schema.prisma",
+    "line": 8,
+    "message": "Qualified name has too many segments. Write the whole name, with no dot but the one in a native type such as @db.ObjectId."
+  },
+  {
+    "code": "PSL_INVALID_MODEL_MEMBER",
+    "file": "schema.prisma",
+    "line": 10,
+    "message": "Unexpected \"?\". Write a field as a name and a type, as in `email String`, `email String?` or `emails String[]`, or remove the line."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_UNSUPPORTED_TYPE",
+    "file": "schema.prisma",
+    "line": 11,
+    "message": "Field \"User.noType\" has unknown type \"text\": it is not a scalar type, an enum, a composite type, or a model. Correct the type name."
+  },
+  {
+    "code": "PSL_INVALID_MODEL_MEMBER",
+    "file": "schema.prisma",
+    "line": 12,
+    "message": "Expected a type after field \"String\". Write a field as a name and a type, as in `email String`, `email String?` or `emails String[]`, or remove the line."
+  },
+  {
+    "code": "PSL_BACKTICK_STRING_REQUIRES_TAG",
+    "file": "schema.prisma",
+    "line": 12,
+    "message": "Prisma 6 has no backtick strings. Write the text in double quotes."
+  },
+  {
+    "code": "PSL_INVALID_ATTRIBUTE_SYNTAX",
+    "file": "schema.prisma",
+    "line": 13,
+    "message": "Unexpected \"\"other\"\" in attribute arguments. Write an attribute as a name and its arguments, with a comma between two arguments, as in @relation(\"name\", fields: [authorId])."
+  },
+  {
+    "code": "PSL_DUPLICATE_DECLARATION",
+    "file": "schema.prisma",
+    "line": 14,
+    "message": "Duplicate declaration of \"size\". Prisma 6 refuses this too. Rename or remove one of them."
+  },
+  {
+    "code": "PSL_INVALID_MODEL_MEMBER",
+    "file": "schema.prisma",
+    "line": 16,
+    "message": "Invalid model member declaration \"%\". Write a field as a name and a type, as in `email String`, `email String?` or `emails String[]`, or remove the line."
+  },
+  {
+    "code": "PSL_INVALID_QUALIFIED_TYPE",
+    "file": "schema.prisma",
+    "line": 21,
+    "message": "Field \"Post.userCode\" has an invalid qualified type \"a.b.String\". Write the name of a Prisma 6 type, which has no dot."
+  },
+  {
+    "code": "PSL_INVALID_QUALIFIED_NAME",
+    "file": "schema.prisma",
+    "line": 21,
+    "message": "Qualified name has too many segments. Write the whole name, with no dot but the one in a native type such as @db.ObjectId."
+  },
+  {
+    "code": "PSL_INVALID_EXTENSION_BLOCK_MEMBER",
+    "file": "schema.prisma",
+    "line": 33,
+    "message": "Invalid block entry. Write one name on a line in an enum, and `name = value` in another block. If the line belongs to a later block, close the block above it with `}`."
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "code": "PSL_DUPLICATE_DECLARATION",
+    "file": "schema.prisma",
+    "line": 10,
+    "message": "The generator \"client\" has the same name as the model \"client\". Prisma 6 accepts that, and Prisma 8 does not. Rename the generator; nothing else changes."
+  },
+  {
+    "code": "PSL_DUPLICATE_DECLARATION",
+    "file": "schema.prisma",
+    "line": 23,
+    "message": "Enum \"db\" has the same name as the datasource. Prisma 6 accepts that, and Prisma 8 does not. Rename the enum. The Prisma 6 client then uses the new name too, so change the Prisma 6 code that uses it. Stored documents stay as they are."
+  }
+]

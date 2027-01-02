@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Content-addressed wire names for Postgres-normalized objects"
+description: "PostgreSQL rewrites the SQL text of policies and similar objects, so it can't be compared. Their name in the database is therefore the user's prefix and a hash of the content, and two objects are equal if their names are. The same hash with another prefix is a rename. An object with an exact name (`map:`, `@@map`) is compared by content. A change to how text is normalized changes names."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 234 — Content-addressed wire names for Postgres-normalized objects
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 Status: **Accepted**.
 

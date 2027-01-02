@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "Error Handling: Failures, Operational Errors, and Bugs"
+description: "Decides how code tells expected failures, faults of external systems and bugs apart, and what it does with each: a structured error, a `Result` at the edge of the system, or an `InvariantError`. A plain `throw new Error` is banned. Also explains the `Result` type, and where commands, planning and execution build their errors."
+x-belongs-to: "/design/subjects/errors.md"
+---
+
 # Error Handling: Failures, Operational Errors, and Bugs
+
+> The rules on this page are binding. Its steps and its descriptions of the code are not. It belongs to [Errors](design/subjects/errors.md). <!-- recall -->
 
 This document defines shared error concepts for Prisma 8 so we can be consistent across packages and planes (CLI, migration planning, query planning, runtime execution).
 

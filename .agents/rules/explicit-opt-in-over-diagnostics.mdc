@@ -30,6 +30,8 @@ The principle:
 - The user has no realistic path to "yes, I meant that" — the diagnostic is the only signalling mechanism.
 - The cost of a false positive is low (one-time fix or suppression).
 
+A warning gives only [advice the user can follow](../../docs/design/principles.md).
+
 **Both opt-in and diagnostic** — rare, and usually wrong:
 
 - Only justified when the opt-in itself can be expressed correctly in many places but only intended in some (and even then, prefer narrowing the opt-in's scope so it can't be over-applied).
@@ -44,6 +46,6 @@ The principle:
 
 ## Why this matters
 
-Tools that emit warnings on intentional user paths erode the signal-to-noise ratio of the diagnostics surface. Users start ignoring warnings wholesale because most of them are about deliberate choices. When a real bug appears, the diagnostic that fires gets lost in the noise.
+Tools that emit warnings on intentional user paths erode the signal-to-noise ratio of the diagnostics surface. Users start ignoring warnings wholesale because most are about deliberate choices, so the one about a real bug gets lost.
 
 Forcing the user to opt in moves the "this is deliberate" check **into the source code itself**, where it lives forever as documentation, instead of into a transient diagnostic that fires once per build and gets dismissed.

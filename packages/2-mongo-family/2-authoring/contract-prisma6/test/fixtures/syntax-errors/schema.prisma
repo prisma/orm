@@ -1,0 +1,34 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id       String @id @default(auto()) @map("_id") @db.ObjectId
+  code     a.b.String @unique
+  tags     Int?[]?
+  names    String[]? ?
+  noType
+  text     String @map(`x`)
+  size     Int @map("size" "other")
+  size     Int
+  @@index([code])
+  %
+}
+
+model Post {
+  id       String @id @default(auto()) @map("_id") @db.ObjectId
+  userCode a.b.String
+  user     User @relation(fields: [userCode], references: [id])
+}
+
+enum Role {
+  A = 
+  1x
+}
+
+enum
+
+capabilities {
+  db.returning
+}

@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Tagged literals write values of data types"
+description: "Text that Prisma doesn't parse is written as a tag and a string, such as `sql` before a text in backticks. The tag names the data type. Raw SQL, also in indexes, checks and policies, is only written so. TypeScript has the same `sql` tag and gives the same contract. Tags of the family or a target have no prefix, those of extensions do. A database's own default functions get no name in Prisma."
+x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
+x-concerns:
+  - "/design/subjects/types-and-values.md"
+---
+
 # ADR 129 — Tagged literals write values of data types
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 ## At a glance
 

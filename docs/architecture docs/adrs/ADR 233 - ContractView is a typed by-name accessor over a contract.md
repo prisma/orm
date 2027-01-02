@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "ContractView is a typed, by-name accessor over a contract"
+description: "`ContractView` lets code read a contract by name, such as `view.collection.carts`, in place of the full path in the file. It is a separate object for each target that also contains the whole contract. The contract itself gets no methods, and nothing is added to `contract.json`. On PostgreSQL, schemas stand under `view.namespace`, so that their names can't hide a field of the contract."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 233 — ContractView is a typed, by-name accessor over a contract
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 
@@ -70,4 +79,4 @@ Schema names are user-chosen. A schema placed at the root and named like a contr
 - ADR 224 — Namespace concretions address entities by coordinate (the raw coordinate the view projects from).
 - ADR 225 — Three-layer extensibility for pack-contributed entity kinds (the `entries` dictionary the view reads).
 - ADR 223 — Target-owned default namespace (the default-namespace sentinel the view unwraps).
-- [`docs/architecture docs/patterns/interface-plus-factory.md`](../patterns/interface-plus-factory.md) — the `from` / `fromJson` factory shape.
+- [TypeScript and Architecture Patterns](../../reference/typescript-patterns.md#interface-based-design-with-factory-functions) — the `from` / `fromJson` factory shape.

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Invariant-aware migration routing"
+description: "A data change in a migration can carry an `invariantId`, and a ref lists the ids that it requires. `db migrate --to <ref>` takes the shortest route that provides those the database hasn't had. The contract signature records them, never the ledger, because users may shorten that log. The set only grows, and says that a change was applied once, not that it holds now. A missing id is an error."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 208 — Invariant-aware migration routing
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## At a glance
 
@@ -43,7 +52,7 @@ MigrationCLI.run(import.meta.url, AddPhoneNotNull);
 Production declares which data invariants it requires by listing them on the ref:
 
 ```json
-// migrations/refs/prod.json
+// migrations/app/refs/prod.json
 { "formatVersion": 1, "hash": "…", "invariants": ["backfill-user-phone"] }
 ```
 

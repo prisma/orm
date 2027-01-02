@@ -3,6 +3,18 @@
     "code": "PSL.PRISMA6_MONGO_COMPOSITE_ID_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 10,
-    "message": "Model \"Post\": @@id is not supported; a MongoDB document is identified by its \"_id\" field. Declare the id as `id String @id @default(auto()) @map(\"_id\") @db.ObjectId`."
+    "message": "Model \"Post\": this @@id is not supported, and Prisma 6 refuses it on MongoDB too: a document is identified by its \"_id\" field alone. Mark the field stored as \"_id\" with @id, and remove @@id. If it lists several fields that are unique together, give them an @@unique."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_COMPOSITE_ID_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 16,
+    "message": "Model \"Region\": this @@id is not supported, and Prisma 6 refuses it on MongoDB too: a document is identified by its \"_id\" field alone. Mark the field stored as \"_id\" with @id, and remove @@id. If it lists several fields that are unique together, give them an @@unique."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_COMPOSITE_ID_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 22,
+    "message": "Model \"Office\": this @@id is not supported, and Prisma 6 refuses it on MongoDB too: a document is identified by its \"_id\" field alone. Mark the field stored as \"_id\" with @id, and remove @@id. If it lists several fields that are unique together, give them an @@unique."
   }
 ]

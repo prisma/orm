@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * CI ratchets for the three Biome plugins in biome-plugins/.
+ * CI ratchets for three of the Biome plugins in biome-plugins/: no-bare-cast,
+ * no-bare-throw and no-family-vocabulary.
  *
- * The plugins report at severity "info", because each has hundreds of
+ * They report at severity "info", because each has hundreds of
  * existing sites. This script stops the counts from growing. It runs Biome
  * once at HEAD and, when HEAD differs from `git merge-base origin/main HEAD`,
  * once more at the merge base, then applies every ratchet to those results:

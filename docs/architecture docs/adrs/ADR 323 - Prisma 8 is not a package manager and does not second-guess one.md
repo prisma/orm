@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Prisma 8 is not a package manager and does not second-guess one"
+description: "If the package manager says that an install failed, it failed. No command ignores the error, switches a check off, approves a build script or tries another package manager. Use the package manager's own command, such as `pnpm approve-builds`. Only `prisma orm init` may write package manager settings, before it installs. Our packages carry no dependency with a build script, except `prisma`."
+x-belongs-to: "/design/subjects/command-line.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 323 — Prisma 8 is not a package manager and does not second-guess one
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Command line](../../design/subjects/command-line.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-18
@@ -56,7 +67,7 @@ The same reasoning holds for any failure a package manager reports. Prisma 8 wou
 
 Will Madden, 2026-11-18: "We delegate to package managers at various times in a project's lifecycle. We have the guiding principle that we are not a package manager. We do not want to be." And: "If pnpm says its installation failed, we don't second-guess it, and we don't work around it."
 
-Two statements the project already makes point the same way. The [vision](../../design/00-purpose/vision.md#values) says "Code must be explicit and unambiguous, never magical." The [project intent](../../design/00-purpose/project-intent.md) asks for "No hidden extra round-trips, fallbacks or guesses."
+Two statements the project already makes point the same way. The [vision](../../design/00-purpose/vision.md#values) says "Code must be explicit and unambiguous, never magical." The [project intent](../../design/purpose.md) asks for "No hidden extra round-trips, fallbacks or guesses."
 
 ## Consequences
 
