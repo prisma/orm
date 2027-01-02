@@ -521,6 +521,27 @@ The JSON forms of `int64`, `decimal128` and `binary` match the Postgres `int8`, 
 
 `$jsonSchema` validators take each field's `bsonType` from the `bsonTypes` of the data type the field's codec represents, declared with `mongoDataType(id, { bsonTypes })` from `@internal/mongo-contract/data-type` and kept on the type as `mongo.bsonTypes`: one entry gives `bsonType: '<entry>'`, several give `bsonType: [...entries]` (`mongo/json@1` lists `object`, `array`, `string`, `double`, `int`, `long`, `bool`, `null`). A list field applies the same to `items`, and a nullable field prepends `'null'` unless the list already has it. A data type that lists no BSON type gets an empty schema (`{}`), which admits any value, or `{ bsonType: 'array', items: {} }` for a list field, which admits an array of any values; the field stays listed under `properties` because the validator is closed with `additionalProperties: false`.
 
+**`bsonTypes` names what Prisma writes, and `accepts` names what else a field may hold.** List in `bsonTypes` every BSON type that `toWire` of a codec of this type returns, and no other: migrations go by it when they compare the types of a field and cast its values. If another program may store an equal value as another BSON type, declare that in `accepts`. This type writes a `long` and also takes the other two forms in which a program stores a whole number:
+
+```ts
+export const mileage = mongoDataType('acme/mileage', {
+  read: readMileage,
+  bsonTypes: ['long'],
+  accepts: [
+    { bsonType: 'int' },
+    { bsonType: 'double', whole: true, minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
+  ],
+});
+```
+
+- **The type must hold each of these values exactly, and `fromWire` of its codecs must read them.**[^POS-95472] Nothing checks that for you. Give `minimum`, `maximum` (both inclusive) and `whole: true` where not every value of the BSON type fits. They apply only to `int`, `long`, `double` and `decimal`.
+- **What a type accepts is in the storage hash** of every managed collection that has such a field, the order of the entries included. A change to it gives the users of your extension a new hash and a validator update.
+- **A wrong declaration is refused** with `CONTRACT.DATA_TYPE_ACCEPTS_INVALID` when `mongoDataType` is called, and the message says what to write instead.
+
+[^POS-95472]: **POS-95472.** A MongoDB data type must hold exactly each value that it declares as accepted beside the BSON types that Prisma writes, and its codecs must read it. *Applies to:* Data types of Prisma and of extensions. One exception: `BigInt(as: number)` refuses to read a `long` above 2^53 - 1, which its data type accepts. *Why:* [ADR 367](../architecture%20docs/adrs/ADR%20367%20-%20The%20validator%20of%20a%20MongoDB%20collection%20accepts%20what%20the%20contract%27s%20types%20hold.md)
+
+[ADR 367](../architecture%20docs/adrs/ADR%20367%20-%20The%20validator%20of%20a%20MongoDB%20collection%20accepts%20what%20the%20contract%27s%20types%20hold.md) says how the validator writes this, and why.
+
 ## The data type a codec represents
 
 Every codec descriptor names the data type it is one representation of. A data type is a stored type made first-class — `pg/int8`, `sqlite/text`, `pgvector/vector` — owned by the pack that registers it. It reads and constructs every value of the type, in the one JSON form `contract.json` stores, and it declares the casts that say which other types' values it takes. `dataType` is abstract on `CodecDescriptorImpl` and on the target-owned bases, so a descriptor that names no data type does not compile, and one that names a type no pack in the assembled stack registers is an assembly error.

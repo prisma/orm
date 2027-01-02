@@ -19,15 +19,18 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | A3 | Two validators are compared by shape, not by position | TML-4155 | | Dropped, #31652 closed |
 | A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
-| A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | Not started |
+| A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | After GA |
 | B1 | `storage` lists each collection's documents | TML-2961 | A1 | In review, #31647 |
-| B2 | Prisma's own collections move to the new format | TML-2961 | B1, B3, B5 | Not started |
-| B3 | The validator in its final form, before GA | TML-3821, TML-4003 | B1 | Not started |
+| B3.1 | A number field accepts every number that Prisma reads from it | TML-4753 | B1, #31620 | In progress |
+| B3.2 | Patterns for `Time` and `Duration` | TML-3821 | B3.1 | Not started |
+| B3.3 | The order of variants, and `null` for an embedded model | TML-4003 | B3.1 | Not started |
+| B3.4 | No validator on a time series | TML-4131 | B3.1 | Not started |
+| B3.5 | A changed number of root models, and the advice for a rename | TML-4155 | B3.1 | Not started |
 | B4 | A field change on a collection Prisma does not manage is planned and announced | TML-3641 | B1, A4, A5 | Not started |
 | B5 | A plan asks about an `@ignore` field before it is lost | TML-4393 | B4 | Not started |
 | B6 | The upgrade, proved together with the migration-values project | TML-4394 | all | Not started |
 
-One implementer works at a time, because the machine is shared. Order: A1, B1 (with A2), A4, B3, A5, B4, B5, A6, B2, B6. A6 needs nothing and fills any wait. The format comes early because it carries the most risk and other projects wait for it. B2 comes after everything that can change how a contract is written, because its migration runs on every user's database and should be written once.
+One implementer works at a time, because the machine is shared. Order: A1, B1 (with A2), B3.1, A4, the other parts of B3, A5, B4, B5, B6. A6 comes after MongoDB is Generally Available. The format comes early because it carries the most risk and other projects wait for it.
 
 ### A1. An embedded model belongs to the model that embeds it
 
@@ -38,7 +41,7 @@ One implementer works at a time, because the machine is shared. Order: A1, B1 (w
 
 ### A2. A collection's documents are derived in one place
 
-This is part of B1, its only user, and no slice of its own. Deriving the validator from the list moved to B3.
+This is part of B1, its only user, and no slice of its own. The validator isn't derived from the list, because no user would see it and a test compares the two.
 
 ### A3. Two validators are compared by shape, not by position (dropped)
 
@@ -68,7 +71,8 @@ The work stays on two branches:
 
 - **Outcome:** `contract emit` names the collection and the cause instead of leaving it to the server.
 - **Criteria:** 12.
-- **Notes:** first measure on a server which command fails, at what size, and with which error. Test again on B3, where a validator grows slightly.
+- **When:** after GA. It only replaces an error of the server with a better one, and moves no hash.
+- **Notes:** first measure on a server which command fails, at what size, and with which error. B3.1 makes the validators longer.
 
 ### B1. `storage` lists each collection's documents
 
@@ -79,20 +83,20 @@ The work stays on two branches:
   - the data type of every scalar in `storage`: fields of documents and of embedded models, and members of value objects. MongoDB gets a schema of its own for value objects, as SQL has, so no file in `packages/1-framework` changes;
   - the checks that the spec lists under "What a reader checks";
   - fields marked `@ignore` in the list, and a planner that leaves their values alone.
-- **Not in it:** checks of the list against the models, a key that names a model's unmapped fields, and new refusals of schemas. The `_id` cases that no document can fit are on TML-4709. The `kind` checks (TML-4003) and the derivation of the validator from the list are in B3.
+- **Not in it:** checks of the list against the models, a key that names a model's unmapped fields, and new refusals of schemas. The `_id` cases that no document can fit are on TML-4709. `kind` stays optional for a reader, and the validator isn't derived from the list.
 - **Criteria:** 3 (renames, with the limit it names), 4, 5, 6 (the part about B1), 8 (stored files).
 - **Proof:** `hash-rules.fixed-answers.test.ts` gets cases and changes none. New tests fix the pairs of codec and data type of all built-in codecs, what moves the hash of a Prisma 6 schema and what doesn't, what moves the hash of a collection of several root models, and that each entry of the list has the same field names as its branch of the validator, for every contract in the repository that has both.
 - **Where:** `mongo-contract`, `contract-ts`, `contract-prisma6`, the emitter, the family's checks in commands, the planner's removals, every MongoDB fixture and example, a new decision record (ADR 360), ADRs 010, 172, 267 and 309, "10. MongoDB Family". Regenerated files go in a commit of their own.
 
-### B2. Prisma's own collections move to the new format
-
-- **Outcome:** their contract space gets a second migration, with no operations, and every command that changes a database applies it.
-- **Where:** `packages/3-targets/mongo/1-target/migrations`, `prisma-collections-hashes.test.ts`, ADR 339.
-- **Notes:** it runs on every user's database. The first test takes a database made by 8.0.1-ea.0 through each command. If CI needs the emitted contract to match in B1, this is B1's last commit and gets its own review.
-
 ### B3. The validator in its final form
 
-- **Outcome:** the validator is derived from `documentShapes`, with branch *n* from entry *n*. Variants follow the order of their discriminator values, so the order in which they are written doesn't reach the hash. `null` is accepted for an embedded model, `int` where the type holds it exactly, a pattern for `Time` and `Duration`, none on a time series. With `documentShapes`, a reader requires the keys Prisma writes as `kind` (TML-4003).
+- **Outcome:** each part has a pull request of its own, as in the table.
+  - **B3.1:** `Int`, `BigInt` and `Float` accept an `int`, a `long` or a `double` if the type holds the value exactly. It also starts the decision record of the validator's defaults (ADR 367), to which the later parts add theirs, and repairs the validator of a list of `Json` with nullable elements.
+  - **B3.2:** a pattern for `Time` and `Duration`.
+  - **B3.3:** variants follow the order of their discriminator values, so the order in which they are written doesn't reach the hash, and `null` is accepted for an embedded model.
+  - **B3.4:** a time series gets no validator.
+  - **B3.5:** what a plan does when a root model is added or removed, and the advice for a rename that looks like an exchange.
+- **Not in it:** the validator isn't derived from `documentShapes`, because no user would see it and a test compares the two, and `kind` stays optional for a reader.
 - **When:** before MongoDB is Generally Available. The validator is in the storage hash of every managed collection, so no default and no order in it can change after that.
 - **Condition:** if two models of one collection exchange the types of a field, `migration plan` and `db update` refuse or ask, with and without the saved contract. Without it, the order of the validator's branches is the only sign of the exchange that the database holds. So in a managed collection with several root models:
   - the validator has one branch for each entry of the list, in the same order, also when two are equal;
@@ -107,11 +111,10 @@ The work stays on two branches:
 - **What the condition doesn't reach:**
   - Two types that the validator can't tell apart, such as `DateTime` and `Date`: the list and the hash change, so the planner is asked, but only A5 makes it refuse, and only with the saved contract.
   - An exchange together with a rename that turns the order of the names round: the list and the branches stay the same. `db update` finds it with the saved contract. `migration plan` reports no change, because it stops at equal hashes before it asks the planner. Changing that is work in `packages/1-framework` and not part of this project (TML-4726). It moves no hash, so it can come after GA.
-- **Open question:** without the saved contract, `main` doesn't notice an exchange if a root model is added or removed in the same update, because it compares nothing when the numbers of branches differ. B3 decides whether to refuse there if a field that the models share differs in type.
+- **Open question:** without the saved contract, `main` doesn't notice an exchange if a root model is added or removed in the same update, because it compares nothing when the numbers of branches differ. B3.5 decides whether to refuse there if a field that the models share differs in type.
 - **Criteria:** 3 (order of variants, and the exception for root models), 10 (managed collections), 11, 15, 17.
 - **Where:** also the decision record, which gets the validator defaults, and "10. MongoDB Family".
 - **Notes:** carries over from #31278 only that a time series has no validator and that an old contract's one is ignored. The rest belongs to project 1.9.
-- **Also:** once a `Float` accepts `double` and `int`, a plan without contracts finds no cast from `String` to `Float` and refuses; it has to go by the type Prisma writes.
 
 ### B4. A field change on a collection Prisma does not manage is planned and announced
 
@@ -167,3 +170,6 @@ Move what lasts to `docs/`, close the tickets, delete `projects/mongo-contract-f
 - 2026-12-31: B1 was cut down to its purpose, after a reader held it against that purpose. It lost the checks against the models, `unmappedFields`, the new refusals, the `kind` checks and the derivation of the validator, and it took in A2. An architect judged the stored form alone, and every scalar in `storage` now records its data type, because that can't be added after GA.
 - 2026-12-31: A3 was dropped. Without the saved contract, two models of one collection that exchange their types can't be told from a rename, so the refusal on `main` is right.
 - 2026-12-31: `documentShapes` has one entry for each root model, in the order of the models' names, equal ones included. It was a sorted set. Two reviewers found that a set hides the change of one model if another model already stores the same. The branches of the validator have the same order, so B3 can derive them from the list.
+- 2027-01-02: `Int`, `BigInt` and `Float` accept every number that the type holds exactly, stored as an `int`, a `long` or a `double`. Before, only an `int` was to be accepted beside the written type. But the JavaScript driver stores 3000000000 as a `double`, and programs in Java and Go store every 64-bit integer as a `long`. This can't be added after GA.
+- 2027-01-02: B3 was split into five parts with a pull request each. The validator isn't derived from `documentShapes`, because no user would see it and a test compares the two, and `kind` stays optional. A6 moved behind GA, because it moves no hash.
+- 2027-01-02: B2 was dropped. Prisma's own collections keep the contract and the validators that 8.0.1 released. ADR 339 asks that released hashes stay, a second migration would give users nothing, and `db verify` would fail on every database until it has run. Nothing emits that contract in a build or on a user's machine. When these collections next change for a reason of their own, that migration takes the new form along.
