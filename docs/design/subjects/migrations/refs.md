@@ -142,7 +142,7 @@ A developer plans a migration, runs it, and plans the next one, which should con
 | `--advance-ref` and `--no-advance-ref` together | The command is refused before anything runs[^POS-39445] |
 | `--no-advance-ref` | None, and nothing is said[^POS-93687] |
 
-[^POS-90780]: **POS-90780.** `db init`, `db update` and `db migrate` must move the application's `db` ref to the contract with which they have signed the database if the connection comes from `prisma.config.ts`. *Applies to:* Successful runs outside CI, without `--db`, `--advance-ref` and `--no-advance-ref`. A run that ends at the empty contract leaves `db` as it is, and if the ref can't be written, the run only warns (POS-34483).
+[^POS-90780]: **POS-90780.** `db init`, `db update` and `db migrate` must move the application's `db` ref to the contract with which they have signed the database if the connection comes from `prisma.config.ts`. *Applies to:* Runs outside CI, without `--db`, `--advance-ref` and `--no-advance-ref`: those that succeed, and a `db migrate` that fails after it has signed the database with another contract, if the signature can still be read. A run that ends at the empty contract leaves `db` as it is, and if the ref can't be written, the run only warns (POS-34483).
 [^POS-50413]: **POS-50413.** `db init`, `db update` and `db migrate` must not move a ref in CI, and must say so. *Applies to:* Runs whose connection comes from `prisma.config.ts`, without `--advance-ref` and `--no-advance-ref`, also a dry run of `db init` or `db update`. If `db migrate` ends at the empty contract, the warning about this takes the place of the notice about CI, and without a `db` ref nothing is said.
 [^POS-74593]: **POS-74593.** `db init`, `db update` and `db migrate` must not move a ref if the database is named with `--db`, even if the URL is the one from the config. *Applies to:* Runs without `--advance-ref`. `db sign` moves its ref also with `--db`.
 [^POS-51277]: **POS-51277.** With `--advance-ref <name>`, `db init`, `db update`, `db migrate` and `db sign` must move the ref of this name and no other, also in CI and with `--db`. *Applies to:* Every target. `db sign` moves it in each contract space that it signed, and the others only in that of the application. `db migrate` refuses it if the run would end at the empty contract.
@@ -151,6 +151,8 @@ A developer plans a migration, runs it, and plans the next one, which should con
 
 
 **A deploy that takes its connection from `prisma.config.ts` and isn't recognized as CI does write `db.json`,** for example at the start of a container. It has to pass `--no-advance-ref`, or name its database with `--db`.
+
+**A `db migrate` that fails moves `db`, too, if it has signed the database with another contract.**[^POS-90780] On MySQL, MariaDB and MongoDB, a run signs the database after each migration, so if the second one fails, the database is at the contract of the first. If `db` stayed at the contract from before the run, the next `migration plan` would repeat the first migration, and its plan couldn't be applied. So the command reads the signature once more after the failure, and moves `db` to the contract that it names, under the same conditions as after a successful run. If the signature can't be read, for example because the connection is lost, `db` stays. It also stays if the run has `--advance-ref <name>`, whose ref moves only after success, because it says to which contract a deploy should bring the database. On PostgreSQL and SQLite, a run is one transaction, so a run that fails leaves the signature and `db` as they were.
 
 In the control API, by which programs such as Prisma Composer, our deployment tool, do the same, `dbInit`, `dbUpdate` and `migrate` write no ref.[^POS-42459]
 
@@ -171,9 +173,9 @@ In the control API, by which programs such as Prisma Composer, our deployment to
 
 #### If the ref can't be written
 
-**A ref that can't be written after the database has changed is a warning, and the command exits 0.**[^POS-34483] An error would tell a pipeline to retry or to roll back, and neither fits a schema that has changed: a repeated `db update --delete`, for example, fails, because the question that the flag answers no longer arises. The warning `MIGRATION.REF_NOT_WRITTEN` names a command that writes the ref later.[^POS-80913]
+**A ref that can't be written after the database has changed is a warning, and the command exits 0.**[^POS-34483] An error would tell a pipeline to retry or to roll back, and neither fits a schema that has changed: a repeated `db update --delete`, for example, fails, because the question that the flag answers no longer arises. The warning `MIGRATION.REF_NOT_WRITTEN` names a command that writes the ref later.[^POS-80913] If the run itself failed, its error and its exit code stay as they are, and the warning is added.
 
-[^POS-34483]: **POS-34483.** If `db init`, `db update` or `db migrate` can't write the ref after the database has changed, this must be a warning, and the command exits 0. *Applies to:* Every target. `db sign` fails instead.
+[^POS-34483]: **POS-34483.** If `db init`, `db update` or `db migrate` can't write the ref after the database has changed, this must be a warning, and the command exits 0. *Applies to:* Every target. A `db migrate` that failed keeps its own error and exit code, and the warning is added. `db sign` fails instead.
 [^POS-80913]: **POS-80913.** The warning that a ref couldn't be written must name a command that writes it later. *Applies to:* `db init`, `db update` and `db migrate`.
 
 

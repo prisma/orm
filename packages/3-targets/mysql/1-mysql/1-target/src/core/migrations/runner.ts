@@ -3,8 +3,8 @@ import {
   checkDatabasePoliciesHeld,
   ensureNoSpaceDeclaresReservedName,
   type MigrationToRecord,
-  type PlanMigration,
-  planMigrationsOf,
+  type PlannedMigration,
+  plannedMigrationsOf,
   prismaTablesMissingFailure,
   recordMigration,
   runnerFailure,
@@ -94,7 +94,7 @@ interface AppliedOperations {
 /** A migration whose operations have run or were found done. */
 type FinishedMigration = Pick<
   MigrationToRecord<MysqlPlanTargetDetails>,
-  'migration' | 'executedOperations'
+  'migration' | 'ledgerOperations'
 >;
 
 /** An apply of one contract space. */
@@ -135,25 +135,6 @@ function withRecordedText(
     migrationRunnerFailure(failure.code, failure.message, {
       why: withSentence(failure.why, text),
       meta: failure.meta,
-      ...ifDefined('cause', failure.cause),
-    }),
-  );
-}
-
-/** `failure` with the `operationId` in place of its `failedCheck` when the run began without a signature and has written one since. From a failed check of a plan without an origin, the command line says that the database has no signature, and offers `db sign`. */
-function withoutUnsignedStart(
-  failure: MigrationRunnerFailure,
-  { plan }: Options,
-  { recorded }: Readonly<SpaceProgress>,
-): MigrationRunnerFailure {
-  if (recorded === 0 || plan.origin != null) return failure;
-  if (failure.meta.failedCheck?.phase !== 'precheck') return failure;
-  const { failedCheck, ...meta } = failure.meta;
-  return withStackOf(
-    failure,
-    migrationRunnerFailure(failure.code, failure.message, {
-      ...ifDefined('why', failure.why),
-      meta: { ...meta, operationId: failedCheck.operationId },
       ...ifDefined('cause', failure.cause),
     }),
   );
@@ -294,7 +275,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           withFailingSpace(
             withDatabaseUnchanged(
               withRecordedText(
-                withoutUnsignedStart(result.failure, spaceOptions, progress),
+                result.failure,
                 recorded(result.failure.code === 'MIGRATION.CONCURRENT_CHANGE'),
               ),
               !changedBefore && !progress.changedDatabase,
@@ -337,7 +318,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       const tablesCheck = await this.#ensurePrismaTablesExist(driver);
       if (!tablesCheck.ok) return tablesCheck;
     }
-    const migrations = planMigrationsOf(operations.length, options.migrationEdges);
+    const migrations = plannedMigrationsOf(operations.length, options.migrationEdges);
     progress.migrations = migrations;
     const originCheck =
       options.plan.origin == null
@@ -374,7 +355,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
         if (!verified.ok) return verified;
       }
 
-      run.unrecorded = [...run.unrecorded, { migration, executedOperations: applied.executed }];
+      run.unrecorded = [...run.unrecorded, { migration, ledgerOperations: applied.executed }];
       const nothingToRecord = signatureHoldsPlan && operationsExecuted === 0;
       // The database may be ahead of its migrations, and `db sign` can adopt it only without a signature.
       const mayBeAhead =
@@ -393,7 +374,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
         await this.#recordPoliciesOnly(driver, databasePolicies, progress);
       } else {
         run.unrecorded = [
-          { migration: { edge: undefined, start: 0, end: 0, last: true }, executedOperations: [] },
+          { migration: { edge: undefined, start: 0, end: 0, last: true }, ledgerOperations: [] },
         ];
         const recorded = await this.#recordFinished(run);
         if (!recorded.ok) return recorded;
@@ -436,7 +417,10 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   /** Runs the operations of one migration of the plan. */
-  async #applyMigration(run: SpaceRun, { start, end }: PlanMigration): Promise<AppliedOperations> {
+  async #applyMigration(
+    run: SpaceRun,
+    { start, end }: PlannedMigration,
+  ): Promise<AppliedOperations> {
     const { options } = run;
     const { driver } = options;
     const checks = options.executionChecks;
@@ -693,7 +677,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
         const recorded = await recordMigration({
           family: this.family,
           options,
-          operations,
+          planOperations: operations,
           signature,
           ...finished,
         });
@@ -774,7 +758,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   #checkUnsignedStart(
     signature: ContractSignatureRecord | null,
     { plan }: Options,
-    first: PlanMigration | undefined,
+    first: PlannedMigration | undefined,
   ): Checked {
     // The application's own plan under `db update` and `db init` has no migration on disk: it starts from the live schema.
     if (first?.edge === undefined || first.edge.dirName === '') return okVoid();

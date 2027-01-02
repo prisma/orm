@@ -65,7 +65,7 @@ function contractWith(storageHash: string, optional: readonly string[]) {
   );
 }
 
-/** A transform without a check, so every run of it counts. */
+/** Adds 1 to a counter each time it runs. It has no check, so a repeated migration runs it again. */
 function countRun(name: string, invariantId?: string) {
   return dataTransform(`count-${name}`, {
     ...(invariantId === undefined ? {} : { invariantId }),

@@ -89,15 +89,15 @@ export {
   runnerFailure,
   runnerSuccess,
 } from '../core/migrations/plan-helpers';
-export type { MigrationToRecord, PlanMigration } from '../core/migrations/plan-migrations';
-export {
-  planMigrationsOf,
-  recordMigration,
-} from '../core/migrations/plan-migrations';
 export {
   changeInContractSource,
   thenEmit,
 } from '../core/migrations/plan-text';
+export type { MigrationToRecord, PlannedMigration } from '../core/migrations/planned-migrations';
+export {
+  plannedMigrationsOf,
+  recordMigration,
+} from '../core/migrations/planned-migrations';
 export {
   errorPrismaTablesAtEarlierContract,
   errorPrismaTablesMissing,

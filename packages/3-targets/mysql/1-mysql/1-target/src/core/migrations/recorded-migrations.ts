@@ -1,10 +1,10 @@
-import type { PlanMigration } from '@internal/family-sql/control';
+import type { PlannedMigration } from '@internal/family-sql/control';
 
 /** How far a space's apply got; it stays set however the apply ends, a thrown error included. */
 export interface SpaceProgress {
   /** Whether the apply has changed the database, its signature and ledger included. */
   changedDatabase: boolean;
-  migrations: readonly PlanMigration[];
+  migrations: readonly PlannedMigration[];
   /** How many of `migrations`, from the first, are recorded. No later run repeats them. */
   recorded: number;
   /** The write of a record that has begun and not ended: how many of `migrations` are recorded once it has, and whether its commit has been sent. Before that, an error leaves none of it. */
@@ -17,7 +17,7 @@ export function newSpaceProgress(): SpaceProgress {
 
 /** Which of `migrations`, as the subject of a sentence, and whether it is only one. A migration without a directory, as under `db update`, has no name. */
 function namedMigrations(
-  migrations: readonly PlanMigration[],
+  migrations: readonly PlannedMigration[],
 ): { readonly names: string; readonly one: boolean } | undefined {
   const names = migrations.flatMap(({ edge }) => (edge === undefined ? [] : [edge.dirName]));
   const last = names.at(-1);

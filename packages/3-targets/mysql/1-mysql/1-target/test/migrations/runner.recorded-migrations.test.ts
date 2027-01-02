@@ -377,8 +377,8 @@ describe('the MySQL runner, on a database without a signature', () => {
     ).toMatchObject({ failure: undefined, signature: 'end', ledger: ['one', 'two'], ran: [] });
   });
 
-  it('names the operation and not the failed check once it has signed the database, so that nobody is told that it has no signature', async () => {
-    const { failure } = await run({
+  it('signs the database after the first migration and reports the check that failed in the second', async () => {
+    const { failure, signature } = await run({
       signedAt: null,
       migrations: [
         ['one', make('a')],
@@ -388,9 +388,9 @@ describe('the MySQL runner, on a database without a signature', () => {
 
     expect(failure).toMatchObject({
       code: 'MIGRATION.PRECHECK_FAILED',
-      meta: { operationId: 'unmet' },
+      meta: { failedCheck: { operationId: 'unmet' }, databaseUnchanged: false },
     });
-    expect(failure?.meta).not.toHaveProperty('failedCheck');
+    expect(signature).toBe('c1');
     expect(failure?.stack).toContain('runChecks');
   });
 

@@ -96,7 +96,6 @@ model LegacyOrder {
 }
 `;
 
-/** Legacy orders, and orders whose unique code is stored under `c`. */
 const legacyAndOrdersPsl = `${legacyPsl}
 model Order {
   id   ObjectId @id @map("_id")

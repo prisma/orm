@@ -12,7 +12,11 @@ import { timeouts } from '@repo/test-utils';
 import { MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fixtureAppDir, writeProjectManifest } from '../utils/cli-test-helpers';
+import {
+  fixtureAppDir,
+  runOnEngine as runCliOnEngine,
+  writeProjectManifest,
+} from '../utils/cli-test-helpers';
 import {
   engineError,
   type JourneyContext,
@@ -79,9 +83,13 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     await replSet?.stop().catch(() => {});
   }, timeouts.spinUpMongoMemoryServer);
 
-  function startProject(dbName: string): void {
+  function urlOf(dbName: string): string {
     const url = new URL(replSet.getUri());
     url.pathname = `/${dbName}`;
+    return url.toString();
+  }
+
+  function startProject(dbName: string): void {
     const testDir = join(
       fixtureAppDir,
       `test-mongo-stopped-${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -91,7 +99,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     writeProjectManifest(testDir);
     ctx = {
       testDir,
-      configPath: writeMongoPslConfig(testDir, url.toString()),
+      configPath: writeMongoPslConfig(testDir, urlOf(dbName)),
       outputDir: join(testDir, 'output'),
     };
   }
@@ -211,5 +219,104 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
       `Migration "${first}" finished and is recorded, so the next run starts at migration "${second}".`,
     );
     expect(shown).not.toMatch(/prisma\S* db sign|no contract signature/);
+    expect(shown).toMatch(/prisma\S* db verify/);
+  });
+
+  it('offers db sign when a check fails on a database that has no signature', async () => {
+    startProject('stopped_unsigned');
+    await planMigration('initial', '', '', []);
+    expect((await runMigrate(ctx)).exitCode, 'migrate initial').toBe(0);
+    await planMigration('index', '\n  @@index([name])', '', ['--from', latestMigrationToHash(ctx)]);
+    const db = client.db('stopped_unsigned');
+    await db.collection<{ _id: string }>('prisma_signatures').deleteMany({ _id: 'app' });
+    await db.collection('prisma_ledger').deleteMany({ space: 'app' });
+    await db.collection('users').createIndex({ name: 1 }, { name: 'name_1', unique: true });
+
+    const terminal = await runMigrate(ctx);
+
+    expect(stripVTControlCharacters(`${terminal.stdout}\n${terminal.stderr}`)).toMatch(
+      /no contract signature[\s\S]*db sign/,
+    );
+    expect((await records()).log).toEqual([]);
+  });
+
+  describe('a collection is dropped, another takes its name, and the third migration fails', () => {
+    const model = (name: string, field: string, map: string) => `
+model ${name} {
+  id ObjectId @id @map("_id")
+  ${field}
+
+  @@map("${map}")
+}
+`;
+    const schema = (...models: readonly string[]) => `// use prisma-8\n${models.join('')}`;
+
+    async function plan(name: string, source: string, args: readonly string[]): Promise<string> {
+      writeFileSync(join(ctx.testDir, 'contract.prisma'), source, 'utf-8');
+      const emitted = await runContractEmit(ctx);
+      expect(emitted.exitCode, `contract emit: ${emitted.stderr}`).toBe(0);
+      const planned = await runMigrationPlan(ctx, ['--name', name, ...args]);
+      expect(planned.exitCode, `plan ${name}: ${planned.stdout}\n${planned.stderr}`).toBe(0);
+      return latestMigrationDirName(ctx);
+    }
+
+    const dbRef = (): string =>
+      JSON.parse(readFileSync(join(ctx.testDir, 'migrations/app/refs/db.json'), 'utf-8')).hash;
+
+    /** Runs the three migrations with `args` and `env`, and returns the contracts before and after the two that finish. */
+    async function interrupt(
+      dbName: string,
+      args: readonly string[] = [],
+      env: Readonly<Record<string, string>> = {},
+    ) {
+      startProject(dbName);
+      const before = schema(model('A', 'note String', 'a'), model('B', 'total Int', 'b'));
+      await plan('initial', before, []);
+      const initial = latestMigrationToHash(ctx);
+      expect((await runMigrate(ctx)).exitCode, 'migrate initial').toBe(0);
+      expect(dbRef()).toBe(initial);
+      const db = client.db(dbName);
+      await db.collection('b').insertMany([{ total: 1 }, { total: 1 }]);
+
+      const from = () => ['--from', latestMigrationToHash(ctx)];
+      await plan('drop-a', schema(model('B', 'total Int', 'b')), [...from(), '--delete', 'A']);
+      await plan('b-to-a', schema(model('B', 'total Int', 'a')), from());
+      const reached = latestMigrationToHash(ctx);
+      const failing = await plan('unique', schema(model('B', 'total Int @unique', 'a')), from());
+
+      const stopped = await runCliOnEngine(ctx, ['db', 'migrate', ...args], { env });
+      expect(stopped.exitCode).not.toBe(0);
+      expect(stripVTControlCharacters(stopped.stderr)).toContain(
+        `so the next run starts at migration "${failing}"`,
+      );
+      return { db, initial, reached, failing };
+    }
+
+    it('plans the next change from the contract that the database has reached', async () => {
+      const { db, reached, failing } = await interrupt('stopped_then_planned');
+      expect(dbRef()).toBe(reached);
+
+      await rm(join(ctx.testDir, 'migrations/app', failing), { recursive: true });
+      await plan('again', schema(model('B', 'total Int\n  note String?', 'a')), []);
+      const finished = await runMigrate(ctx);
+
+      expect(finished.exitCode, `db migrate: ${finished.stdout}\n${finished.stderr}`).toBe(0);
+      expect(await db.collection('a').countDocuments()).toBe(2);
+      expect(dbRef()).toBe(latestMigrationToHash(ctx));
+    });
+
+    it.each([
+      { when: 'in CI', dbName: 'stopped_in_ci', args: () => [], env: { CI: 'true' } },
+      {
+        when: 'with --db',
+        dbName: 'stopped_db_flag',
+        args: () => ['--db', urlOf('stopped_db_flag')],
+        env: {},
+      },
+    ])('leaves the db ref where it was $when', async ({ dbName, args, env }) => {
+      const { initial } = await interrupt(dbName, args(), env);
+
+      expect(dbRef()).toBe(initial);
+    });
   });
 });

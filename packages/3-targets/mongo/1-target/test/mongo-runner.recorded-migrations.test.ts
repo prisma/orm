@@ -1,6 +1,7 @@
 import type { PrismaCollectionOperations } from '@internal/family-mongo/control-adapter';
 import { ifDefined } from '@internal/utils/defined';
-import { MongoNetworkError } from 'mongodb';
+import { structuredError } from '@internal/utils/structured-error';
+import { MongoNetworkError, MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
   createCollection,
@@ -29,7 +30,6 @@ function run(
   second: Parameters<typeof makePlan>[0],
   options: {
     readonly signed?: boolean;
-    /** An error of the driver for the update of a data transform. */
     readonly updateError?: Error;
     readonly introspectError?: Error;
     /** Replaces the first migration, which drops a collection. */
@@ -129,25 +129,29 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     expect(why).toContain(RECORDED);
   });
 
-  const gone = renameCollection('gone', 'kept');
+  it('keeps the failed check, also when the run began without a signature', async () => {
+    const gone = renameCollection('gone', 'kept');
 
-  it.each([
-    ['keeps the failed check', true, { failedCheck: { operationId: gone.id, phase: 'precheck' } }],
-    [
-      'names only the operation in a run that began without a signature',
-      false,
-      { operationId: gone.id, failedCheck: undefined },
-    ],
-  ])(
-    '%s, since the command line concludes from the failed check where the database is',
-    async (_name, signed, meta) => {
-      const failure = (await run([gone], { signed })).assertNotOk();
+    const failure = (await run([gone])).assertNotOk();
 
-      expect(failure.code).toBe('MIGRATION.PRECHECK_FAILED');
-      expect(failure.why).toContain(RECORDED);
-      expect({ failedCheck: undefined, ...failure.meta }).toMatchObject(meta);
-    },
-  );
+    expect(failure).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      meta: { failedCheck: { operationId: gone.id, phase: 'precheck' } },
+    });
+    expect(failure.why).toContain(RECORDED);
+  });
+
+  it('names the recorded migration beside an error that has a code of its own', async () => {
+    const refused = structuredError('CONTRACT.INDEX_STATE_READ_FAILED', 'Could not read', {
+      why: 'The user lacks the permission.',
+    });
+
+    await expect(run([fill], { introspectError: refused })).rejects.toMatchObject({
+      code: 'CONTRACT.INDEX_STATE_READ_FAILED',
+      why: expect.stringContaining(RECORDED),
+      meta: { databaseUnchanged: false },
+    });
+  });
 
   it('names the recorded migration beside an error of the driver', async () => {
     const lost = new MongoNetworkError('connection closed');
@@ -161,7 +165,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
   describe('when the connection is lost outside an operation', () => {
     const lost = new MongoNetworkError('connection closed');
     const inDoubt = (name: string) =>
-      `The write that records migration "${name}" failed, so it may be recorded or not. migration status shows whether it is still pending.`;
+      `All operations of migration "${name}" finished, but an error occurred while it was being recorded, so it may be recorded or not.`;
 
     /** Loses the connection at the call of a write with this number, counted from 1. */
     const losesCall = (number: number) => {
@@ -252,8 +256,48 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       frameworkComponents: [],
     });
 
-    await expect(stopped).rejects.toBe(lost);
+    const failure = (await stopped).assertNotOk();
+    expect({ message: failure.message, why: failure.why }).toEqual({
+      message:
+        'The run stopped before it ran an operation of contract space "app": connection closed',
+      why: 'No operation of this run changed the database, but the records that Prisma keeps for itself there may have changed.',
+    });
+    expect(failure.meta.databaseUnchanged).toBe(false);
     expect(harness.driver.executeCalls).toEqual([]);
+  });
+
+  it('stores an invariant once that two migrations found done provide', async () => {
+    const provides = (name: string) => ({
+      ...dataTransform(name, { invariantId: 'filled', run: () => rawUpdateMany('items', {}, {}) }),
+      postcheck: [],
+    });
+    const stored: unknown[] = [];
+    const harness = makeHarness({
+      prismaCollectionOps: {
+        ...NOOP_SIGNATURE_OPS,
+        initSignature: async (_space, { invariants }) => {
+          stored.push(invariants);
+          return true;
+        },
+      },
+    });
+    const edge = (number: number, to: string, operationCount: number) => ({
+      dirName: `00${number}`,
+      migrationHash: `h${number}`,
+      from: number === 1 ? '' : `c${number - 1}`,
+      to,
+      operationCount,
+    });
+
+    await harness.runner.execute({
+      plan: makePlan([provides('one'), provides('two'), fill]),
+      migrationEdges: [edge(1, 'c1', 1), edge(2, 'c2', 1), edge(3, 'dest', 1)],
+      destinationContract: makeContract('dest'),
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+    });
+
+    expect(stored).toEqual([['filled']]);
   });
 
   it('passes on an error of a callback as it is', async () => {
@@ -268,5 +312,118 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
         },
       }),
     ).rejects.toBe(broke);
+  });
+});
+
+describe('MongoMigrationRunner, an error of the driver before any migration is recorded', () => {
+  const lost = new MongoNetworkError('connection closed');
+  const MAY_HAVE_RUN =
+    'MongoDB may have carried out this operation all the same, in whole or in part.';
+
+  /** Runs one migration. `db init` and `db update` plan one without a directory. */
+  function runOne(
+    operations: Parameters<typeof makePlan>[0],
+    options: {
+      readonly dirName?: string;
+      readonly spaceId?: string;
+      readonly copyError?: Error;
+      readonly updateError?: Error;
+      readonly ddlError?: Error;
+      readonly readSignature?: PrismaCollectionOperations['readSignature'];
+    },
+  ) {
+    const harness = makeHarness({
+      ...ifDefined('ddlError', options.ddlError),
+      prismaCollectionOps: {
+        ...NOOP_SIGNATURE_OPS,
+        ...ifDefined('readSignature', options.readSignature),
+      },
+    });
+    if (options.updateError !== undefined) harness.driver.failUpdateManyWith(options.updateError);
+    if (options.copyError !== undefined) harness.driver.failAggregateWith(options.copyError);
+    return harness.runner.execute({
+      plan: { ...makePlan(operations), ...ifDefined('spaceId', options.spaceId) },
+      migrationEdges: [
+        {
+          dirName: options.dirName ?? '001',
+          migrationHash: 'h1',
+          from: '',
+          to: 'dest',
+          operationCount: operations.length,
+        },
+      ],
+      destinationContract: makeContract('dest'),
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+    });
+  }
+
+  it.each([
+    { of: 'the first migration', dirName: '001' },
+    { of: 'the plan of db init or db update', dirName: '' },
+  ])('says that the first operation of $of may have changed the database', async ({ dirName }) => {
+    const failure = (await runOne([fill], { dirName, updateError: lost })).assertNotOk();
+
+    expect(failure).toMatchObject({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      message: `Operation ${fill.id} failed: connection closed`,
+      why: expect.stringContaining(MAY_HAVE_RUN),
+      meta: { databaseUnchanged: false },
+      cause: lost,
+    });
+    expect(failure.why).not.toContain('changed nothing');
+  });
+
+  it('says the same of a command whose answer was lost', async () => {
+    const failure = (await runOne([createCollection('orders')], { ddlError: lost })).assertNotOk();
+
+    expect(failure.why).toContain(MAY_HAVE_RUN);
+    expect(failure.meta.databaseUnchanged).toBe(false);
+  });
+
+  it('says that nothing changed when MongoDB refused the first command', async () => {
+    const refused = new MongoServerError({ ok: 0, code: 13, errmsg: 'not authorized' });
+
+    const failure = (
+      await runOne([createCollection('orders')], { ddlError: refused })
+    ).assertNotOk();
+
+    expect(failure.code).toBe('MIGRATION.EXECUTION_FAILED');
+    expect(failure.why).not.toContain(MAY_HAVE_RUN);
+    expect(failure.meta.databaseUnchanged).toBe(true);
+  });
+
+  it('says that nothing changed when the signature was being read', async () => {
+    const failure = (
+      await runOne([fill], { readSignature: () => Promise.reject(lost) })
+    ).assertNotOk();
+
+    expect(failure).toMatchObject({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      message:
+        'The run stopped before it ran an operation of contract space "app": connection closed',
+      why: 'The failed apply changed nothing.',
+      meta: { databaseUnchanged: true },
+    });
+  });
+
+  it("passes on an error that MongoDB did not raise in Prisma's own space, too", async () => {
+    const bug = new TypeError('undefined is not a function');
+
+    await expect(
+      runOne([createCollection('orders')], { spaceId: '_prisma', ddlError: bug }),
+    ).rejects.toBe(bug);
+  });
+
+  it("passes on such an error while a copy of Prisma's own space runs", async () => {
+    const bug = new TypeError('undefined is not a function');
+    const copy = dataTransform('move', {
+      run: () =>
+        rawAggregate('_prisma_migrations', [
+          { $merge: { into: 'prisma_ledger', whenMatched: 'keepExisting' } },
+        ]),
+    });
+
+    await expect(runOne([copy], { spaceId: '_prisma', copyError: bug })).rejects.toBe(bug);
   });
 });
