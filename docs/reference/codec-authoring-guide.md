@@ -561,7 +561,7 @@ export const airportCode = mongoDataType('acme/airport-code', {
 ```
 
 - **Every text that `toWire` of a codec writes must match the pattern, and `fromWire` must read every text that matches.** Nothing checks that for you, so compare the two in a test.
-- **The `example` is shown to people** in place of the pattern, such as when a stored document stops a migration.
+- **The `example` tells people what the form is,** such as when a stored document stops a migration.
 - **End the pattern in `$(?!\n)`.** In MongoDB, `$` also matches before a final line break, so `^[A-Z]{3}$` accepts `"FRA\n"`.
 - **Try the pattern on a MongoDB server.** JavaScript compiles it with the flag `u` when `mongoDataType` is called, but MongoDB has another engine for regular expressions, and can refuse it or read it in another way.
 - **The text of the pattern is in the storage hash,** as what a type accepts is. So write it out as a fixed text. A change to one character gives the users of your extension a new hash and a validator update.

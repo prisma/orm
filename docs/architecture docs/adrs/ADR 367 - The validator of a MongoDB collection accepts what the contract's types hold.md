@@ -86,16 +86,16 @@ This goes by the data type, so it holds for every codec of the three, and wherev
 
 **A `Time` and a `Duration` accept only text that Prisma reads.** MongoDB has no type for a time of day or a length of time, so both are stored as strings:[^POS-10383]
 
-[^POS-10383]: **POS-10383.** The validator must refuse text in a `Time` or `Duration` field that a read of the field refuses. *Applies to:* Every managed MongoDB collection, in a field, a list, a value object and an embedded model. A `Time` holds only the form that Prisma writes, `09:30:00.000`, and a `Duration` every ISO 8601 duration that Prisma reads. If several root models share a collection, text that fits the same field of another model is accepted.
+[^POS-10383]: **POS-10383.** The validator must refuse text in a `Time` or `Duration` field that a read of the field refuses. *Applies to:* Every managed MongoDB collection, in a field, a list, a value object and an embedded model. A `Time` holds only the form that Prisma writes, `09:30:00.000`, and a `Duration` every ISO 8601 duration that Prisma reads. If several root models share a collection, text that fits the same field of another model is accepted. Not below the point where a value object contains itself, because nothing is described there.
 
 | Field | Accepted | Refused, for example |
 | --- | --- | --- |
 | `Time` | only the one form that Prisma writes, `09:30:00.000` | `09:30`, `09:30:00`, `25:00:00.000`, a final line break |
-| `Duration` | every ISO 8601 duration that Prisma reads, such as `PT1H30M`, `-P1W2D` and `P1DT-2H` | `90 minutes`, `P`, `PT`, a final line break |
+| `Duration` | every ISO 8601 duration that Prisma reads, such as `PT1H30M`, `-P1W2D` and `P1DT-2H` | `90 minutes`, `PT1.5H`, `P`, `PT`, a final line break |
 
 [^POS-10383]
 
-**A data type that is stored as a string can declare the form of its text** in `textForm`: a pattern, and an example of a text that fits, which messages show in place of the pattern. Every text that its codecs write must match the pattern, and its codecs must read every text that matches. An extension's type can declare one, too. The validator has the pattern as `pattern` directly beside `bsonType`, for a field and for the elements of a list:[^POS-85895]
+**A data type that is stored as a string can declare the form of its text** in `textForm`: a pattern, and an example of a text that fits, which messages show to say what the form is. Every text that its codecs write must match the pattern, and its codecs must read every text that matches. An extension's type can declare one, too. The validator has the pattern as `pattern` directly beside `bsonType`, for a field and for the elements of a list:[^POS-85895]
 
 [^POS-85895]: **POS-85895.** The form that a MongoDB data type declares for its text must fit every text that its codecs write, and no text that they refuse to read. *Applies to:* Data types of Prisma and of extensions that are stored as a string and declare `textForm`.
 
@@ -103,9 +103,9 @@ This goes by the data type, so it holds for every codec of the three, and wherev
 "opensAt": { "bsonType": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}$(?!\\n)" }
 ```
 
-It never stands in an `anyOf`, so a data type can't have both `textForm` and `accepts`. Where the validator lists the members of an enum, it has no pattern, because the list says more.[^POS-37677]
+It never stands in an `anyOf` of the field, so a data type can't have both `textForm` and `accepts`. Where the validator lists the members of an enum, it has no pattern, because the list says more.[^POS-37677]
 
-[^POS-37677]: **POS-37677.** The validator must have the pattern of a MongoDB data type directly beside `bsonType`, and never in an `anyOf`. *Applies to:* Every field and list element of a managed collection whose data type declares the form of its text. Not where the validator lists the members of an enum: there it has no pattern.
+[^POS-37677]: **POS-37677.** The validator must have the pattern of a MongoDB data type directly beside `bsonType`, and never in an `anyOf` of the field. *Applies to:* Every field and list element of a managed collection whose data type declares the form of its text. Not where the validator lists the members of an enum: there it has no pattern.
 
 **The first branch of a field's `anyOf` names the BSON types that Prisma writes.** The other branches describe what else the field accepts, and the `bsonType` beside `anyOf` lists the types of all branches, in their order. Whoever reads a validator takes the type of the field from the first branch, but not from an `anyOf` in another form, such as one that somebody wrote by hand.[^POS-99002]
 
