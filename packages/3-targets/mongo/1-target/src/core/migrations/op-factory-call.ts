@@ -62,6 +62,7 @@ import {
   type FillFieldOptions,
   fillField,
   fillStoredKey,
+  type IndexReplacement,
   type RemoveStoredValueOptions,
   type RenameStoredKeyOptions,
   type ReplaceStoredValueOptions,
@@ -142,21 +143,31 @@ export class DropIndexCall extends OpFactoryCallNode {
   readonly options: IndexCallOptions;
   readonly label: string;
 
-  constructor(collection: string, keys: ReadonlyArray<MongoIndexKey>, options: IndexCallOptions) {
+  readonly replacement: IndexReplacement | undefined;
+
+  constructor(
+    collection: string,
+    keys: ReadonlyArray<MongoIndexKey>,
+    options: IndexCallOptions,
+    replacement?: IndexReplacement,
+  ) {
     super();
     this.collection = collection;
     this.keys = keys;
     this.options = options;
+    this.replacement = replacement;
     this.label = `Drop index ${options.name} on ${collection} (${formatKeys(keys)})`;
     this.freeze();
   }
 
   toOp(): MongoMigrationPlanOperation {
-    return dropIndex(this.collection, this.keys, this.options);
+    return dropIndex(this.collection, this.keys, this.options, this.replacement);
   }
 
   renderTypeScript(): string {
-    return `dropIndex(${jsonToTsSource(this.collection)}, ${jsonToTsSource(this.keys)}, ${jsonToTsSource(this.options)})`;
+    const replacement =
+      this.replacement === undefined ? '' : `, ${jsonToTsSource(this.replacement)}`;
+    return `dropIndex(${jsonToTsSource(this.collection)}, ${jsonToTsSource(this.keys)}, ${jsonToTsSource(this.options)}${replacement})`;
   }
 }
 

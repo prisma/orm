@@ -1410,6 +1410,14 @@ export function createIndex(
   });
 }
 
+/** The index that a later operation of the same migration creates under the name of the dropped one. */
+export interface IndexReplacement {
+  readonly replacedBy: {
+    readonly keys: ReadonlyArray<MongoIndexKey>;
+    readonly options?: CreateIndexOptions;
+  };
+}
+
 /**
  * Drops the index named `options.name`, or the name MongoDB would give the keys when the call gives none. `options` lists every option the index has, as `migration plan` writes them: the precheck requires an index with that name, those keys and exactly those options, so an option left out must be absent from the index. A call without options checks the keys only. The postcheck requires that no index with that name is left.
  */
@@ -1417,11 +1425,15 @@ export function dropIndex(
   collectionName: string,
   keys: ReadonlyArray<MongoIndexKey>,
   options?: CreateIndexOptions,
+  replacement?: IndexReplacement,
 ): MongoMigrationPlanOperation {
   const documents = documentsOf('dropIndex', collectionName);
   const stored = options && storedAt(documents, options, 'partialFilterExpression');
   const name = stored?.name ?? defaultMongoIndexName(keys);
   const content = stored === undefined ? keyFilter(keys) : indexDefinitionFilter(keys, stored);
+  const oldIndex = MongoAndExpr.of([nameFilter(name), content]);
+  const next = replacement?.replacedBy;
+  const nextStored = next?.options && storedAt(documents, next.options, 'partialFilterExpression');
 
   return documents.finish({
     id: buildIndexOpId('drop', collectionName, name),
@@ -1442,15 +1454,36 @@ export function dropIndex(
         command: new DropIndexCommand(collectionName, name),
       },
     ],
-    postcheck: [
-      {
-        description: `index ${name} no longer exists on ${collectionName}`,
-        source: new ListIndexesCommand(collectionName),
-        filter: nameFilter(name),
-        expect: 'notExists',
-        object: namedIndexObject(collectionName, name),
-      },
-    ],
+    postcheck:
+      next === undefined
+        ? [
+            {
+              description: `index ${name} no longer exists on ${collectionName}`,
+              source: new ListIndexesCommand(collectionName),
+              filter: nameFilter(name),
+              expect: 'notExists',
+              object: namedIndexObject(collectionName, name),
+            },
+          ]
+        : [
+            {
+              description: `index ${name} with the old keys and options no longer exists on ${collectionName}`,
+              source: new ListIndexesCommand(collectionName),
+              filter: oldIndex,
+              expect: 'notExists',
+              object: namedIndexObject(collectionName, name),
+            },
+            {
+              description: `no index named ${name} exists on ${collectionName}, except the one that replaces it`,
+              source: new ListIndexesCommand(collectionName),
+              filter: MongoAndExpr.of([
+                nameFilter(name),
+                new MongoNotExpr(indexDefinitionFilter(next.keys, nextStored)),
+              ]),
+              expect: 'notExists',
+              object: namedIndexObject(collectionName, name),
+            },
+          ],
   });
 }
 

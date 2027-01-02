@@ -75,7 +75,12 @@ import { mongoTypeLookupsOf } from './mongo-type-lookups';
 import type { UnansweredChange } from './mongo-unanswered-changes';
 import { planVariantDocumentRewrites, VARIANT_TWO_STEPS } from './mongo-variant-planning';
 import type { OpFactoryCall } from './op-factory-call';
-import { DropCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
+import {
+  CreateIndexCall,
+  DropCollectionCall,
+  DropIndexCall,
+  ReplaceStoredValueCall,
+} from './op-factory-call';
 import { PlannerProducedMongoMigration } from './planner-produced-migration';
 import {
   reservedCollectionMappedBy,
@@ -200,6 +205,21 @@ function renamesOf(
   );
 }
 
+/** `call`, told of the index that one of `creates` gives its name to. */
+function withReplacement(call: OpFactoryCall, creates: readonly OpFactoryCall[]): OpFactoryCall {
+  if (!(call instanceof DropIndexCall)) return call;
+  const next = creates.find(
+    (create): create is CreateIndexCall =>
+      create instanceof CreateIndexCall &&
+      create.collection === call.collection &&
+      create.options.name === call.options.name,
+  );
+  if (next === undefined) return call;
+  return new DropIndexCall(call.collection, call.keys, call.options, {
+    replacedBy: { keys: next.keys, options: next.options },
+  });
+}
+
 /** The calls the planner plans, as this target's own calls. */
 function planMongoCalls(
   options: Parameters<MongoMigrationPlanner['planCalls']>[0] & {
@@ -256,7 +276,7 @@ function planMongoCalls(
   const allCalls = [
     ...(options.statementCalls?.collectionRenames ?? []),
     ...collCreates,
-    ...drops,
+    ...drops.map((call) => withReplacement(call, creates)),
     ...(options.statementCalls?.rewrites ?? []),
     ...creates,
     ...validatorOps,
