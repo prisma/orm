@@ -321,8 +321,9 @@ describe('the MySQL runner, when a migration can not be recorded', () => {
     const stopped = await run({ migrations, failAt: { COMMIT: lost() } });
 
     expect(stopped.failure?.why).toContain(
-      'The write that records migration "one" failed, so it may be recorded or not. migration status shows whether it is still pending.',
+      'The write that records migration "one" failed, so it may be recorded or not.',
     );
+    expect(stopped.failure?.why).not.toContain('migration status');
     expect(stopped.failure?.why).not.toContain('the next run starts');
     expect(stopped.failure?.meta.databaseUnchanged).toBe(false);
   });

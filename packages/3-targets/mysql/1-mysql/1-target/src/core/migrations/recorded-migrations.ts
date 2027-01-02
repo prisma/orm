@@ -54,7 +54,7 @@ export function recordedText(
     const { names, one } = failed;
     sentences.push(
       recording?.committing === true
-        ? `The write that records ${names} failed, so ${one ? 'it' : 'they'} may be recorded or not. migration status shows whether ${one ? 'it is' : 'they are'} still pending.`
+        ? `The write that records ${names} failed, so ${one ? 'it' : 'they'} may be recorded or not.`
         : `${capitalized(names)} could not be recorded, ${nextStart} again.`,
     );
   }
