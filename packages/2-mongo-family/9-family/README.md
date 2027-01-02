@@ -17,7 +17,7 @@ This package is the Mongo family integration point for both control-plane assemb
 - **Control-plane assembly**: Exposes `mongoFamilyDescriptor` and `createMongoFamilyInstance()` for validation and emission flows.
 - **Family hook integration**: Wires `mongoEmission` from `@internal/mongo-emitter` into the family descriptor.
 - **Adapter SPI**: Defines `MongoControlAdapter` — the contract `@internal/adapter-mongo` implements for the reads and writes of Prisma's own collections (`prisma_signatures` with its compare-and-swap, `prisma_config` with its compare-and-swap of the policies, and the `prisma_ledger` appends), schema introspection, and building the migration runner's dependencies (`createRunnerDependencies`). `MongoControlFamilyInstance` resolves the adapter from the control stack and dispatches wire-level work through it.
-- **Family-shared verification**: Owns `verifyMongoSchema` (the structural diff against introspected `MongoSchemaIR`) and the `MongoSchemaVerifierBase` walk used by per-target verifiers.
+- **Family-shared verification**: Owns `verifyMongoSchema` (the structural diff against introspected `MongoSchemaIR`, and the target's check of the server's version) and the `MongoSchemaVerifierBase` walk used by per-target verifiers.
 - **Authoring-time family pack**: Exposes `@internal/family-mongo/pack` so `defineContract(...)` can bind a Mongo contract to the Mongo family without importing control-plane code.
 - **Validation and emission**: Delegates Mongo contract validation to `@internal/mongo-contract` and contract emission to the shared emitter pipeline.
 

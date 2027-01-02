@@ -116,7 +116,7 @@ describe('probeServerVersion (FR8.3)', () => {
       kind: 'below-minimum',
       serverVersion: '5.0.10',
       minVersion: '6.0',
-      message: expect.stringContaining('below the declared minimum'),
+      message: expect.stringContaining('below the oldest version that Prisma supports'),
     });
   });
 

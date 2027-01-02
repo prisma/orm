@@ -774,7 +774,7 @@ describe('init takes the project from the facade', () => {
           {
             code: 'CLI.INIT_DATABASE_BELOW_MINIMUM',
             summary: expect.stringContaining(
-              'server reports version 9.6, below the declared minimum',
+              'server reports version 9.6, below the oldest version that Prisma supports',
             ),
           },
         ]),

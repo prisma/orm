@@ -61,8 +61,14 @@ export function canonicalizeSchemasForVerification(
   );
 
   return {
-    live: new MongoSchemaIRCtor(canonicalLive, { fromDatabase: live.fromDatabase }),
-    expected: new MongoSchemaIRCtor(canonicalExpected, { fromDatabase: expected.fromDatabase }),
+    live: new MongoSchemaIRCtor(canonicalLive, {
+      fromDatabase: live.fromDatabase,
+      databaseVersionText: live.databaseVersionText,
+    }),
+    expected: new MongoSchemaIRCtor(canonicalExpected, {
+      fromDatabase: expected.fromDatabase,
+      databaseVersionText: expected.databaseVersionText,
+    }),
   };
 }
 

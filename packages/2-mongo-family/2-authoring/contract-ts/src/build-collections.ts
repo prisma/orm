@@ -190,7 +190,7 @@ function hasUnsupportedCollation(
   return directions.includes('text') || directions.includes('2d');
 }
 
-/** The first shape rule an index breaks, of those MongoDB enforces when it creates the index. */
+/** The first shape rule an index breaks. Every rule here is one that at least one supported version of MongoDB enforces when it creates an index. */
 function indexShapeProblem(
   index: IndexNode,
   model: ModelNode,
@@ -210,6 +210,12 @@ function indexShapeProblem(
   }
   if (directions.includes('hashed') && keys.length > 1) return 'hashed-several-fields';
   if (hasWildcard && options.expireAfterSeconds !== undefined) return 'ttl-with-wildcard';
+  if (
+    options.expireAfterSeconds !== undefined &&
+    collectionOptionsOf(model, modelsByName)?.capped
+  ) {
+    return 'ttl-on-capped-collection';
+  }
   if (!hasWildcard && options.wildcardProjection !== undefined) {
     return 'projection-without-wildcard';
   }

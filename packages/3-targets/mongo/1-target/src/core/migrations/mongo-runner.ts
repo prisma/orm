@@ -60,6 +60,7 @@ import {
 } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
+  AnyMongoDdlCommand,
   AnyMongoInspectionCommand,
   AnyMongoMigrationOperation,
   MongoDmlCheck,
@@ -81,6 +82,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import {
   AggregateCommand,
+  type AnyMongoCommand,
   type MongoQueryPlan,
   RawAggregateCommand,
   RawDeleteManyCommand,
@@ -108,6 +110,7 @@ import {
   PRISMA_COLLECTIONS_LOCATIONS,
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
+import { featureCompatibilityVersionRefusalWhy } from './feature-compatibility-version-refusal';
 import { COMPARE_LISTED, FilterEvaluator } from './filter-evaluator';
 import { IndexFilterEvaluator } from './index-filter-evaluator';
 import {
@@ -450,7 +453,11 @@ function runSkips(checks: MigrationRunnerExecutionChecks | undefined): boolean {
 function runnerFailure(
   code: MongoMigrationRunnerErrorCode,
   summary: string,
-  options?: { readonly why?: string; readonly meta?: MigrationRunnerFailureMeta },
+  options?: {
+    readonly why?: string;
+    readonly meta?: MigrationRunnerFailureMeta;
+    readonly cause?: unknown;
+  },
 ): MongoMigrationRunnerResult {
   return notOk(migrationRunnerFailure(code, summary, options));
 }
@@ -885,6 +892,22 @@ function rerunText(runAgain: string, before: Ran): string {
   return before.operations.some((operation) => operation.postcheck.length === 0)
     ? `${runAgain}. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.`
     : `${runAgain}; operations that already ran are skipped.`;
+}
+
+/**
+ * Names the operations before the failed one that a new run repeats, or `undefined` when none is certain to run again. It does not promise that the others are skipped: a later operation can undo what the check of an earlier one looks for.
+ */
+function repeatedOnRerunText(before: Ran): string | undefined {
+  const repeated = before.skips
+    ? before.operations.filter((operation) => !hasCheck(operation))
+    : before.operations;
+  if (repeated.length === 0) return undefined;
+  const one = repeated.length === 1;
+  const named = `operation${one ? '' : 's'} ${quotedList(repeated.map(({ id }) => id))}`;
+  if (!before.skips) {
+    return `A new run repeats ${named}, because postchecks or idempotency checks are turned off.`;
+  }
+  return `A new run repeats ${named}, because ${one ? 'it has no check that shows that it' : 'they have no check that shows that they'} already ran.`;
 }
 
 function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undefined {
@@ -1518,6 +1541,35 @@ const MONGO_CONVERSION_FAILURE = 241;
 function mongoErrorText(error: object): string {
   const message = String(Reflect.get(error, 'message'));
   return (message.split(' :: caused by :: ').at(-1) ?? message).replace(/\.+$/, '');
+}
+
+/** The failure when MongoDB refused `command` because of the server's feature compatibility version, or `undefined` for any other error. A refused command changes nothing, so the caller must not record it as a write. */
+function featureCompatibilityVersionRefusal(
+  op: AnyMongoMigrationOperation,
+  command: AnyMongoDdlCommand | AnyMongoCommand,
+  error: unknown,
+  before: Ran,
+): MongoMigrationRunnerResult | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  const mongoCode: unknown = Reflect.get(error, 'code');
+  const codeName: unknown = Reflect.get(error, 'codeName');
+  const reason = mongoErrorText(error);
+  const why = featureCompatibilityVersionRefusalWhy(command.kind, mongoCode, reason);
+  if (typeof mongoCode !== 'number' || why === undefined) return undefined;
+  const repeated = repeatedOnRerunText(before);
+  return runnerFailure(
+    'MIGRATION.EXECUTION_FAILED',
+    `Operation ${op.id} failed: MongoDB error ${typeof codeName === 'string' ? `${mongoCode} (${codeName})` : mongoCode}: ${reason}`,
+    {
+      why: repeated === undefined ? why : `${why} ${repeated}`,
+      meta: {
+        operationId: op.id,
+        mongoCode,
+        ...(typeof codeName === 'string' ? { codeName } : {}),
+      },
+      cause: error,
+    },
+  );
 }
 
 /** The field of the destination contract a collection stores under `storedName`, or the storage name when no model declares it. */
@@ -2433,6 +2485,13 @@ export class MongoMigrationRunner {
           } catch (error) {
             if (!refusedByServer(error)) progress.inFlightMayHaveWritten = true;
             const { command } = step;
+            const refused = featureCompatibilityVersionRefusal(
+              operation,
+              command,
+              error,
+              ran(operationIndex),
+            );
+            if (refused !== undefined) return refused;
             if (!(command instanceof CreateIndexCommand) || !isDuplicateKeyError(error)) {
               throw error;
             }
@@ -2798,6 +2857,13 @@ export class MongoMigrationRunner {
         if (position.prismaContractSpace) throw error;
         const refusal = bypassValidationRefusal(op, plan, error, before);
         if (refusal !== undefined) return { executed: false, failure: refusal };
+        const refused = featureCompatibilityVersionRefusal(
+          op,
+          plan.command,
+          error,
+          ranBefore(position),
+        );
+        if (refused !== undefined) return { executed: false, failure: refused };
         const failure = rewriteFailure(op, plan, error, position);
         if (failure === undefined) throw error;
         wrote();

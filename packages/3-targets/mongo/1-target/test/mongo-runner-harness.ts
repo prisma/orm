@@ -312,6 +312,7 @@ export function makeHarness(
     },
     prismaCollectionOps: options.prismaCollectionOps ?? NOOP_SIGNATURE_OPS,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
+    readDatabaseVersionText: async () => '8.0.4',
   };
   return {
     runner: new MongoMigrationRunner(deps),

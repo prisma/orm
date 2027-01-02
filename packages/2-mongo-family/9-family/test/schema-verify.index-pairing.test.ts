@@ -92,4 +92,14 @@ describe('verify pairs each live index with its contract index', () => {
       canonical.live.collection('users')?.indexes,
     );
   });
+
+  it("keeps the version of the database's server", () => {
+    const live = new MongoSchemaIR([], { fromDatabase: true, databaseVersionText: '8.0.4' });
+    const expected = new MongoSchemaIR([], { fromDatabase: false });
+
+    const canonical = canonicalizeSchemasForVerification(live, expected);
+
+    expect(canonical.live.databaseVersionText).toBe('8.0.4');
+    expect(canonical.expected.databaseVersionText).toBeUndefined();
+  });
 });
