@@ -6,14 +6,15 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
-        - '^(?=[\s\S]*@prisma/orm-)[\s\S]*\b(?:fn\s*(?:\?\.|\.)\s*literal\b|MongoAggLiteral\b)'
+        - '\bfn\s*(?:\?\.|\.)\s*literal\b'
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-)[\s\S]*\b(?:literal\s*(?:\?\.\s*)?(?:<[^()]*>\s*)?\(|MongoAggLiteral\b)'
 ---
 
 ## `mongo-literal-constants`
 
 This applies to an extension that builds MongoDB queries with the query builder or with the classes of `@prisma/orm-family-mongo/query-ast/execution`, or that reads the commands Prisma sends. **The code still compiles and returns something else, so the type checker finds nothing.**
 
-Look at every `fn.literal(...)` and `MongoAggLiteral.of(...)`. A constant is now its value in these three places, where MongoDB took a bare one for something else:
+Look at every `fn.literal(...)`, also where `fn` has another name, and `MongoAggLiteral.of(...)`. A `literal(...)` of another library, such as Zod, is found too and has nothing to do with this. A constant is now its value in these three places, where MongoDB took a bare one for something else:
 
 - **A field in `project` or `MongoProjectStage`.** A number that isn't 0, or `true`, returned the stored field. 0 and `false` removed the field and kept all others. A document was taken for a projection of its members, so its values were flags, too. **`_id: fn.literal(0)` left `_id` out, and now every document has the `_id` 0:** `merge` then writes them all into one document, without an error, and `out` fails with a duplicate key.
 - **A document in `addFields`, `f.stage.set` or `MongoAddFieldsStage`.** It was merged into the document that the field holds. Now it replaces it, and `f.stage.set` does so in stored documents.
