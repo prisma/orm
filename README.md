@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2027-01-02 09:05 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
+Updated 2027-01-02 09:07 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 2 other things.
 
@@ -89,7 +89,7 @@ Nothing to approve.
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations. PostgreSQL and SQLite record each migration when it has finished, too | Takes in the branch of [#31648](https://github.com/prisma/orm/pull/31648) now, without waiting for its merge. Then everybody judges it, and then you |
+| [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations. PostgreSQL and SQLite record each migration when it has finished, too | On the branch of [#31648](https://github.com/prisma/orm/pull/31648). All its reviewers read it now, and their findings go into one push |
 | [#31769](https://github.com/prisma/orm/pull/31769) | On MySQL and MariaDB, `db migrate` signs the database after each migration, so an interrupted run doesn't repeat finished ones | Reduced and approved by its engineer. Goes on when [#31646](https://github.com/prisma/orm/pull/31646) has merged |
 | [#31648](https://github.com/prisma/orm/pull/31648) | On MongoDB, Prisma waits until an index is finished before it signs the database. Until now it could sign one whose unique index MongoDB then removed | A small pull request corrects the check for API compatibility first. Then an owner has to ask Steward once more, because the author's three results are used up |
 | [#31696](https://github.com/prisma/orm/pull/31696) | An interrupted migration that replaces an index under its name can go on, where today every further run stops at its first operation | Reduced to this one fault, which ordinary users can meet. Follows [#31646](https://github.com/prisma/orm/pull/31646) |
@@ -109,9 +109,9 @@ Nothing to approve.
 | [#31620](https://github.com/prisma/orm/pull/31620) | A MongoDB read fails when a stored value doesn't match its type. Until now it returned the wrong value | Steward's public evaluation is being asked for. Then your approval |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Cut to the index of a relation, and takes in `main` |
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | After [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
-| [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | Is being finished now, and waits for nothing: [#31640](https://github.com/prisma/orm/pull/31640) merges after it |
+| [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | Cut to 50 files. All its reviewers read it now, and their findings go into one push |
 | [#31644](https://github.com/prisma/orm/pull/31644) | Many-to-many relations over a list of ids | Being reduced, because it has about 100 files. Follows [#31631](https://github.com/prisma/orm/pull/31631) |
-| [#31651](https://github.com/prisma/orm/pull/31651) | Indexes on fields inside embedded documents | In work again: is being reduced to about 75 files, waits for nothing |
+| [#31651](https://github.com/prisma/orm/pull/31651) | Indexes on fields inside embedded documents | Cut to about 85 files. All its reviewers read it now, and their findings go into one push |
 | [#31658](https://github.com/prisma/orm/pull/31658) | Generated ids, such as `uuid()` and `cuid()` | In work again, first of its author's four: about 50 files, waits for nothing |
 
 ## Pull requests: merged
