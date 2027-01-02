@@ -146,7 +146,7 @@ The job has not checked an undecided export. If your change touches one, check i
 
 **`recorded break`** and **`recorded allowed change`** are breaks that a record covers.
 
-**`Further values of input sets`** comes once, at the end of the report. It names each [input set](#a-further-value-of-an-input-set) that has gained a value, and how many comparisons would be breaks without this rule. Check that users really only pass the set's values to us.
+**`Further values of input sets`** comes once, at the end of the report in the terminal and at the top of the job summary. It names each [input set](#a-further-value-of-an-input-set) that has gained a value, and how many comparisons would be breaks without this rule. Check that users really only pass the set's values to us.
 
 **`removable record`** is a record made against an earlier release. It no longer applies and does not fail; delete it.
 
@@ -230,17 +230,19 @@ The check also fails on:
 
 ### A further value of an input set
 
-You may add a value to an input set in any release, and need no record for it. `pnpm api:compat` recognises it and names it once at the end of its report:
+You may add a value to an input set in any release, and need no record for it. `pnpm api:compat` recognises it and names it once in its report:
 
 ```text
-Further values of input sets, which break nobody and need no record (ADR 341):
-  @prisma/orm-framework: NodeMismatchExplanation.cause gains "in-progress", which explains 361 comparisons in 14 packages
+Further values of input sets (listed as `input` in value-sets.json), which need no record (ADR 341):
+  @prisma/orm-framework: NodeMismatchExplanation.cause gains "in-progress", the only difference in 361 comparisons of 14 packages
 ```
 
-If it reports breaks for such a value all the same, look for one of these causes:
+If it reports breaks for such a value all the same, read the note below the break, and look for one of these causes:
 
 - **Something else changed too.** The message then names that change.
 - **The value breaks users in that place:** they have to supply every value, as in a parameter of type `Record<OrderByDirection, string>`, or the set decides a conditional type, or another type is now written with the set, as in `type Direction = OrderByDirection`.
+- **The value also changes another listed set that isn't an input,** because the last release already wrote that set with this one. The note names that set, and nothing is excused until the next release. Give the other set its own values, so that it doesn't grow, and [record](#recording-a-break-you-mean) the breaks that remain.
+- **The check can't find the values of another listed set** in the last release. It then excuses nothing, and a `problem` line names that set. Report it as a fault of the check.
 - **The set wasn't an input at the last release.** Changing its entry in `value-sets.json` helps only from the next release on.
 - **The set lost a value** in the same change. A renamed value is a break.
 - **The check can't read the set.** It reads a union of string or number literals. It doesn't read a union of objects, or a set made from a constant. If the value is safe for users, [record it](#recording-a-break-you-mean) as `allowed`.

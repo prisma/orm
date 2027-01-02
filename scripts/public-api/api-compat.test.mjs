@@ -231,8 +231,8 @@ describe('the report', () => {
   });
 
   it('names a further value of an input set once, with its comparisons in every package', () => {
-    const further = (comparisons) => [
-      { package: '@prisma/orm-a', type: 'Row.cause', added: ['"late"'], comparisons },
+    const further = (comparisonCount) => [
+      { package: '@prisma/orm-a', type: 'Row.cause', added: ['"late"'], comparisonCount },
     ];
     const both = {
       ...report,
@@ -242,10 +242,10 @@ describe('the report', () => {
       ],
     };
     const line =
-      '@prisma/orm-a: Row.cause gains "late", which explains 5 comparisons in 2 packages';
+      '@prisma/orm-a: Row.cause gains "late", the only difference in 5 comparisons of 2 packages';
     for (const text of [reportText(both), reportMarkdown(both)]) {
       strictEqual(text.split(line).length, 2);
-      match(text, /Further values of input sets, which break nobody and need no record/);
+      match(text, /Further values of input sets .*, which need no record/);
     }
     strictEqual(both.results.some(failsRun), false);
   });

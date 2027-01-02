@@ -299,6 +299,10 @@ const packageRootOf = (fileName, name) => {
   return at < 0 ? undefined : fileName.slice(0, at + marker.length);
 };
 
+// V8 reports a stack overflow only as a RangeError with this message.
+export const isStackOverflow = (error) =>
+  error instanceof RangeError && error.message === 'Maximum call stack size exceeded';
+
 // `packageOf` gives the name and folder of the package a file belongs to, and `isOwn` whether a
 // package name is one of ours. Source files are kept for the host's life, so the programs one
 // package is compiled in share them; the test files themselves change between programs and are
@@ -309,8 +313,8 @@ export function createCompareHost(options, { packageOf, isOwn }) {
   const files = new Map();
   let edits = 0;
   const symbolsByRoot = new Map();
-  // Each copy of one of our packages that was read: its name, by its folder, and the declaration
-  // files its entry points reach.
+  // For the folder of each copy of our packages that was read: the package's name, and the
+  // declaration files its entry points reach.
   host.ownPackages = new Map();
   // Two unique symbols with one name in one package cannot be told apart by anything an edit to
   // the package does not change, so both get the one name; they are listed in `mergedSymbols`.
@@ -361,7 +365,7 @@ export function createCompareHost(options, { packageOf, isOwn }) {
     DECLARATION_FILE.test(fileName)
       ? sourceFile(fileName, languageVersion)
       : readSourceFile(fileName, languageVersion, onError, shouldCreate);
-  // The same host, with `edit` applied to the text of the files named. It shares every other file.
+  // A host that reads the files in `edited` through `apply`, and shares all others with this one.
   host.withEdited = (edited, apply) => {
     const edit = { id: ++edits, apply };
     return {

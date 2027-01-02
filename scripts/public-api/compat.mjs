@@ -7,7 +7,12 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { createCompareHost, exportsReaching, nameText } from './compat-declarations.mjs';
+import {
+  createCompareHost,
+  exportsReaching,
+  isStackOverflow,
+  nameText,
+} from './compat-declarations.mjs';
 import { STAMP, TWIN_STAMP } from './compat-install.mjs';
 import { COMPILER_OPTIONS } from './compiler-options.mjs';
 import { apiFingerprint } from './fingerprint.mjs';
@@ -22,7 +27,7 @@ import {
 } from './read-exports.mjs';
 import { BREAKS_FILE, byLastRelease, exportLabel, normaliseMessage } from './records.mjs';
 import { isExemptExport } from './release.mjs';
-import { createValueComparison } from './same-apart-from-values.mjs';
+import { createTypeComparison } from './same-apart-from-values.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const HELPERS = join(here, 'compat-structural.ts');
@@ -592,8 +597,8 @@ function render(entries, { stage = 'native', side = 'current', mustFail = true }
   return { lines, cases };
 }
 
-// A file with the types of each comparison as the release has them and as its twin does, for
-// valuesOnly(): one pair of aliases for each side of each segment.
+// A file with the types of each comparison as the release has them and as its twin does, one pair
+// of aliases for each. explainedByValues() compares the two of a pair.
 function renderSides(imports, compared) {
   const lines = imports
     .filter((entry) => entry.twin !== undefined)
@@ -660,10 +665,6 @@ function programProblems(program, testFile, ownNames, names) {
 
 const lastMessageLine = (message) =>
   withoutRoot(ts.flattenDiagnosticMessageText(message, '\n').split('\n').at(-1).trim());
-
-// V8 reports a stack overflow only as a RangeError with this message.
-const isStackOverflow = (error) =>
-  error instanceof RangeError && error.message === 'Maximum call stack size exceeded';
 
 const isDeep = (code) => code === EXCESSIVELY_DEEP || code === EXCESSIVE_STACK_DEPTH;
 const deepOnly = (outcome) => [...outcome.codes].every(isDeep);
@@ -866,17 +867,18 @@ function currentProgram(dir) {
   };
 }
 
-const partsOf = (type) => (type.isUnion() ? type.types : [type]);
+const unionMembersOf = (type) => (type.isUnion() ? type.types : [type]);
 
-// The values that the types of a name have under the rest of a set's name, as api:sets names it: a
-// property that each has, or a property of those with a value of that name. Without a rest they
-// are the types' own values and their `kind`. Undefined where nothing like that can be read.
-function valuesNamed(checker, type, path) {
+// The values of a set as one sorted text, or undefined where there are none to read. `path` is what
+// follows the type's name in the name of the set: nothing for the type's own values and its `kind`,
+// `property` for that property of every member of the union, and `kind.property` for that property
+// of the members that have the value `kind` in one of their properties.
+function valuesKeyOf(checker, type, path) {
   const propertyOf = (part, name) => {
     const property = checker.getPropertyOfType(part, name);
-    return property && partsOf(checker.getTypeOfSymbol(property));
+    return property && unionMembersOf(checker.getTypeOfSymbol(property));
   };
-  const parts = partsOf(type);
+  const parts = unionMembersOf(type);
   const isValue = (part) => (part.flags & (ts.TypeFlags.Unit | ts.TypeFlags.StringLike)) !== 0;
   const textOf = (part) =>
     part.isStringLiteral() || part.isNumberLiteral() ? String(part.value) : part.intrinsicName;
@@ -907,20 +909,48 @@ function valuesNamed(checker, type, path) {
         .join('\0');
 }
 
-// What the further values do to the sets that may not grow with them, such as a closed set that the
-// last release wrote with an input set's name: whether one of them changes, and which the check
-// can't read. `copies` gives a package's declaration files in the release and in its twin.
+// The generic types a comparison names, each as it is declared, with its type parameters. They are
+// compared with `never` as their arguments, so a condition on a type parameter is gone there, and
+// only the declaration still holds both of its branches.
+function declaredTypesIn(checker, node) {
+  const found = [];
+  const visit = (each) => {
+    const named = ts.isTypeReferenceNode(each)
+      ? each.typeName
+      : ts.isTypeQueryNode(each)
+        ? each.exprName
+        : undefined;
+    const local = named && checker.getSymbolAtLocation(named);
+    const symbol =
+      local && local.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(local) : local;
+    const parameters = (symbol?.declarations ?? []).flatMap(
+      ({ typeParameters }) => typeParameters ?? [],
+    );
+    if (parameters.length > 0) {
+      if (symbol.flags & TYPE_FLAGS) found.push(checker.getDeclaredTypeOfSymbol(symbol));
+      if (ts.isTypeQueryNode(each)) found.push(checker.getTypeOfSymbol(symbol));
+      found.push(...parameters.map((parameter) => checker.getTypeAtLocation(parameter)));
+    }
+    ts.forEachChild(each, visit);
+  };
+  visit(node);
+  return found;
+}
+
+// Whether writing the further values into the input sets also changes a set that is no input, as where
+// the last release has `type Closed = InputSet`, and which of these sets the check can't read.
+// `copies` gives a package's declaration files in the release and in its twin.
 function effectOnOtherSets(program, others, copies) {
   const checker = program.getTypeChecker();
   const unreadable = [];
-  let changed = false;
+  const changed = [];
   for (const { package: owner, type: name, released } of others) {
     const [typeName, ...path] = name.split('.');
     const valuesIn = (files) =>
       declarationsNamed(
         files.map((file) => program.getSourceFile(file)).filter((file) => file !== undefined),
         typeName,
-      ).map(({ symbol }) => valuesNamed(checker, checker.getDeclaredTypeOfSymbol(symbol), path));
+      ).map(({ symbol }) => valuesKeyOf(checker, checker.getDeclaredTypeOfSymbol(symbol), path));
     for (const { release, twin } of copies(owner)) {
       const values = valuesIn(release);
       // A set in a file that this package's types do not reach cannot matter to them.
@@ -929,17 +959,18 @@ function effectOnOtherSets(program, others, copies) {
       if (released && found && !values.some((each) => each !== undefined)) {
         unreadable.push(`${owner}: ${name}`);
       }
-      if (values.join('\n') !== valuesIn(twin).join('\n')) changed = true;
+      if (values.join('\n') !== valuesIn(twin).join('\n')) changed.push(`${owner}: ${name}`);
     }
   }
   return { changed, unreadable };
 }
 
 // The breaks that only further values of input sets make (ADR 336, "A further value of an input
-// set"). The values are written into the release's own declarations of each set. A break is
-// explained when the same comparison passes against that release, so nothing else differs and the
-// set stands where it stood, and when that release differs from its twin only in that the unions
-// hold the values, so they decide nothing else. Anything undecided or unfinished stays a break.
+// set"). The values are written into the release's own declarations of each set. A break is explained
+// if both hold: the build passes the same comparison with this edited release, so nothing else has
+// changed; and the edited release differs from the unedited twin only in the unions that gained the
+// values, so a value has no other effect, such as a further required key. Whatever is undecided or
+// unfinished stays a break.
 function explainedByValues({
   compared,
   valueSets,
@@ -973,13 +1004,14 @@ function explainedByValues({
       ? furtherValuesOf({
           owner,
           inputs: valueSets.inputs,
-          releases: filesOf(owner, 'release'),
+          releaseCopies: filesOf(owner, 'release'),
           current: current[0],
         })
       : [];
   });
   if (grown.length === 0 || late()) return none;
 
+  const gains = `a further value of an input set is allowed (${grown.map(({ package: owner, type, added }) => `${owner}: ${type} gains ${added.join(', ')}`).join('; ')})`;
   const sides = renderSides(imports, compared);
   const files = new Set(grown.flatMap(({ places }) => places.map(({ file }) => file)));
   const widened = host.withEdited(files, (fileName, text) =>
@@ -987,27 +1019,46 @@ function explainedByValues({
   );
   writeFileSync(testFile, sides.text);
   const program = ts.createProgram({ rootNames: [testFile], options, host: widened });
-  const others = effectOnOtherSets(program, valueSets.others, (owner) => {
+  const checker = program.getTypeChecker();
+  const noneBecause = (why) => {
+    for (const { broken } of compared) broken.note = `${gains}, but no break is excused: ${why}`;
+    return none;
+  };
+  const copies = (owner) => {
     const twins = filesOf(owner, 'twin');
     return filesOf(owner, 'release').map((release, index) => ({
       release,
       twin: twins[index] ?? twins[0] ?? [],
     }));
-  });
-  if (others.unreadable.length > 0) {
-    const problem = `an input set has a further value, and the check cannot read these other sets of values in the last release, which it might change, so it excuses nothing: ${others.unreadable.join(', ')}`;
+  };
+  let effect;
+  try {
+    effect = effectOnOtherSets(program, valueSets.others, copies);
+  } catch (error) {
+    if (!isStackOverflow(error)) throw error;
+    return noneBecause('TypeScript ran out of stack reading the other sets of values');
+  }
+  if (effect.unreadable.length > 0) {
+    const problem = `${gains}, but no break is excused: the check cannot find the values of these other sets from value-sets.json in the last release, so it cannot tell whether they grow too: ${effect.unreadable.join(', ')}`;
     return { ...none, problems: [problem] };
   }
-  if (others.changed) return none;
+  if (effect.changed.length > 0) {
+    return noneBecause(
+      `the value also changes ${effect.changed.join(', ')}, which value-sets.json doesn't list as an input set both in the last release and now`,
+    );
+  }
 
   const again = compareAgain(compared, widened);
   const counts = new Map();
-  const same = createValueComparison(program.getTypeChecker(), grown, { deadline });
+  const same = createTypeComparison(checker, grown, { deadline });
   const source = program.getSourceFile(testFile);
   const aliases = new Map(
     source.statements.filter(ts.isTypeAliasDeclaration).map((alias) => [alias.name.text, alias]),
   );
-  const typeNamed = (name) => program.getTypeChecker().getTypeFromTypeNode(aliases.get(name).type);
+  const typesOf = (name) => {
+    const { type } = aliases.get(name);
+    return [checker.getTypeFromTypeNode(type), ...declaredTypesIn(checker, type)];
+  };
   compared.forEach(({ broken, segment, first }, index) => {
     const outcome = again.outcomes.get(segment.id);
     if (outcome !== undefined) {
@@ -1015,27 +1066,27 @@ function explainedByValues({
       if (first && !deepOnly(outcome)) broken.message = normaliseMessage(outcome.message);
       return;
     }
-    const met = new Set();
+    const held = new Set();
     for (const [release, twin] of sides.names[index]) {
-      const result = same(typeNamed(release), typeNamed(twin));
-      if (result.met === undefined) {
-        broken.note = `only a further value of an input set differs, but it is not shown to be harmless here: ${result.why}`;
+      const result = same(() => [typesOf(release), typesOf(twin)]);
+      if (result.grownSets === undefined) {
+        broken.note = `${gains} and is the only difference here, but it may have a further effect on users${result.where ? `, in ${result.where}` : ''}: ${result.why}`;
         return;
       }
-      for (const set of result.met) met.add(set);
+      for (const set of result.grownSets) held.add(set);
     }
-    if (met.size === 0) return;
+    if (held.size === 0) return;
     explained.add(broken);
-    for (const set of met) counts.set(set, (counts.get(set) ?? 0) + 1);
+    for (const set of held) counts.set(set, (counts.get(set) ?? 0) + 1);
   });
   return {
     explained,
     problems: [],
-    sets: [...counts].map(([{ package: owner, type, added }, comparisons]) => ({
+    sets: [...counts].map(([{ package: owner, type, added }, comparisonCount]) => ({
       package: owner,
       type,
       added,
-      comparisons,
+      comparisonCount,
     })),
   };
 }
@@ -1089,9 +1140,9 @@ export function checkPackage({
   let passes = 0;
   const stageFile = (stage) =>
     testFile.replace(/\.ts$/, stage === 'native' ? '.ts' : `.${stage}.ts`);
-  const run = (stage, entries, side = 'current', { host: readBy = host, file } = {}) => {
+  const run = (stage, entries, side = 'current', { host: readBy = host, fileSuffix } = {}) => {
     const result = compileTests({
-      testFile: stageFile(file ?? (side === 'twin' ? 'twin' : stage)),
+      testFile: stageFile(fileSuffix ?? (side === 'twin' ? 'twin' : stage)),
       imports,
       entries,
       stage,
@@ -1118,7 +1169,8 @@ export function checkPackage({
   const verdicts = [breaks, notCompared, undecided, decidedByMembers];
   const sameTest = (one, other) =>
     one.path === other.path && one.name === other.name && one.test === other.test;
-  // What a break keeps out of the other lists, which counts again when the break is none.
+  // Results that were dropped because the same test had a result of a higher rank. They are settled
+  // again if its break is excused.
   const hidden = [];
   const settle = (list, result) => {
     const rank = verdicts.indexOf(list);
@@ -1352,9 +1404,12 @@ export function checkPackage({
     else settle(decidedByMembers, testOf(each.entry, each.segment));
   }
 
+  // A use that isn't reported because its comparison is. It is reported if that break is excused.
+  const droppedUses = [];
   for (const { entry, segment, outcome } of heldUses) {
-    if (breaks.some((each) => sameTest(each, testOf(entry, segment)))) continue;
-    broke(entry, segment, outcome);
+    const test = testOf(entry, segment);
+    if (breaks.some((each) => sameTest(each, test))) droppedUses.push({ entry, segment, outcome });
+    else broke(entry, segment, outcome);
   }
 
   // Two classes or unique symbols with one name share one marker, so a comparison that reaches one
@@ -1416,7 +1471,7 @@ export function checkPackage({
     );
   }
   const recordedBreaks = new Set();
-  const outdated = new Set();
+  const outdated = [];
   const recorded = [];
   for (const record of applied) {
     const found = breaks.filter(recordedTest(record));
@@ -1428,7 +1483,7 @@ export function checkPackage({
         );
       }
     } else if (record.fingerprint !== fingerprintOf(record.path, record.export)) {
-      for (const each of found) outdated.add(each);
+      outdated.push(record);
     } else {
       for (const each of found) recordedBreaks.add(each);
       recorded.push({
@@ -1440,7 +1495,7 @@ export function checkPackage({
       });
     }
   }
-  // A break no record covers, and that only further values of input sets make, is none.
+  // Excuses the breaks that no record covers and that only further values of input sets cause.
   const values = explainedByValues({
     compared: breaks
       .filter((each) => !recordedBreaks.has(each) && comparedBy.has(each))
@@ -1452,19 +1507,26 @@ export function checkPackage({
     testFile: stageFile('sides'),
     deadline,
     compareAgain: (list, widened) =>
-      run('native', asEntries(list), 'current', { host: widened, file: 'further' }),
+      run('native', asEntries(list), 'current', { host: widened, fileSuffix: 'further' }),
   });
   for (const problem of values.problems) problems.add(problem);
   const remaining = breaks.filter((each) => !values.explained.has(each));
   if (values.explained.size > 0) {
     breaks.splice(0, breaks.length, ...remaining);
+    for (const { entry, segment, outcome } of droppedUses) {
+      if (!breaks.some((each) => sameTest(each, testOf(entry, segment)))) {
+        broke(entry, segment, outcome);
+      }
+    }
     for (const { list, result } of hidden.splice(0)) settle(list, result);
   }
   const unrecorded = breaks
     .filter((each) => !recordedBreaks.has(each))
     .map((each) => ({
       ...each,
-      ...(outdated.has(each) ? { note: OUTDATED } : {}),
+      ...(outdated.some((record) => recordedTest(record)(each))
+        ? { note: [OUTDATED, each.note].filter(Boolean).join('; ') }
+        : {}),
       ...(hasApi
         ? {
             record: {

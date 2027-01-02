@@ -1,7 +1,7 @@
 import { deepStrictEqual, match, strictEqual } from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { fixtureCheck, names as namesOf, workFolder } from './compat-fixture.mjs';
-import { inputSets } from './further-values.mjs';
+import { splitValueSets } from './further-values.mjs';
 
 const fixture = fixtureCheck(workFolder('api-further-values-tests'));
 
@@ -21,7 +21,7 @@ const check = ({ release, current, twin, atTag = causeIsInput, now = atTag, ...o
   fixture('hidden-release', {
     release: 'hidden-release',
     declarations: { release, current, twin },
-    valueSets: inputSets(atTag, now),
+    valueSets: splitValueSets(atTag, now),
     ...options,
   });
 
@@ -54,7 +54,7 @@ describe('a further value of an input set', () => {
         package: 'fixture-compat',
         type: 'Explanation.cause',
         added: ['"in-progress"'],
-        comparisons: 2,
+        comparisonCount: 2,
       },
     ]);
   });
@@ -74,7 +74,7 @@ describe('a further value of an input set', () => {
     });
     deepStrictEqual(names(result.breaks), []);
     deepStrictEqual(
-      result.furtherValues.map(({ type, comparisons }) => [type, comparisons]),
+      result.furtherValues.map(({ type, comparisonCount }) => [type, comparisonCount]),
       [['OrderByDirection', 4]],
     );
   });
@@ -103,7 +103,7 @@ describe('a further value of an input set', () => {
     deepStrictEqual(names(result.breaks), []);
     deepStrictEqual(names(result.undecided), ['. Explanation type', '. explain value']);
     deepStrictEqual(
-      result.furtherValues.map(({ comparisons }) => comparisons),
+      result.furtherValues.map(({ comparisonCount }) => comparisonCount),
       [1],
     );
   });
@@ -169,7 +169,10 @@ describe('a further value of an input set that breaks somebody', () => {
       current: direction(threeDirections, more),
       atTag: orderIsInput,
     }).breaks;
-    match(broken.note, /^only a further value .* harmless here: a type has other properties$/);
+    match(
+      broken.note,
+      /OrderByDirection gains "random"\) and is the only difference here, but .* in Record: the properties of a type change$/,
+    );
   });
 
   /* biome-ignore-start lint/suspicious/noTemplateCurlyInString: these are template literal types */
@@ -271,6 +274,42 @@ describe('a further value of an input set that breaks somebody', () => {
       "export declare function label(): Exclude<OrderByDirection, 'asc'>;",
     ],
     [
+      'the set is the default of a type parameter that makes keys',
+      'export declare function label<K extends string = OrderByDirection>(): { readonly by: OrderByDirection; take(labels: Record<K, string>): void };',
+    ],
+    [
+      'the set bounds a type parameter that makes keys',
+      'export declare function label<K extends OrderByDirection>(): { readonly by: OrderByDirection; take(labels: Record<K, string>): void };',
+    ],
+    [
+      'a type parameter is bound by a type with a key for each value',
+      'interface Shape<K extends string> { label<T extends { readonly [P in K]: string }>(value: T): void }\nexport declare function label(): Shape<OrderByDirection>;',
+    ],
+    [
+      'a base class holds such a type',
+      'declare class Base<K extends string> { label<T extends object>(shape: T, held: { [P in keyof T]: Record<K, string> }): void }\ndeclare class Sub extends Base<OrderByDirection> { readonly more: 1 }\nexport declare function label(): Sub;',
+    ],
+    [
+      'NoInfer wraps such a type',
+      'export declare function label<T>(shape: T, held: NoInfer<{ [P in keyof T]: Record<OrderByDirection, string> }>): void;',
+    ],
+    [
+      'Omit leaves out the keys of the set',
+      'export declare function label<const T extends object>(shape: T): Omit<T, OrderByDirection>;',
+    ],
+    [
+      'a tuple holds each value once',
+      'type Each<U, V = U> = [U] extends [never] ? [] : U extends V ? [U, ...Each<Exclude<V, U>>] : never;\nexport declare function label(all: Each<OrderByDirection>): void;',
+    ],
+    [
+      'an intersection is made from the set',
+      'type All<U> = (U extends string ? (value: { [P in U]: 1 }) => void : never) extends (value: infer X) => void ? X : never;\nexport declare function label(all: All<OrderByDirection>): void;',
+    ],
+    [
+      'the type of this decides a condition',
+      "declare class Query { readonly by: OrderByDirection; known(value: this extends { by: 'asc' | 'desc' } ? 1 : 2): void }\nexport declare function label(): Query;",
+    ],
+    [
       'another set holds the set',
       "export declare function label(): { readonly by: OrderByDirection | 'none' };",
     ],
@@ -290,15 +329,95 @@ describe('a further value of an input set that breaks somebody', () => {
 });
 
 describe('a further value in a type that the comparison cannot tell apart', () => {
-  it('names only the set where the set bounds an inferred type', () => {
-    const more =
-      'export declare function label<const T>(value: T): T extends readonly (infer U extends OrderByDirection)[] ? { a: U } : { b: 1 };';
-    const result = check({
-      release: direction(twoDirections, more),
-      current: direction(threeDirections, more),
-      atTag: [],
+  const bound =
+    'export declare function label<const T>(value: T): T extends readonly (infer U extends OrderByDirection)[] ? { a: U } : { b: 1 };';
+
+  it('reports only the set where the set bounds an inferred type, and nothing for an input set', () => {
+    const labelled = (atTag) =>
+      names(
+        check({
+          release: direction(twoDirections, bound),
+          current: direction(threeDirections, bound),
+          atTag,
+        }).breaks,
+      );
+    deepStrictEqual(labelled([]), ['. Order type', '. OrderByDirection type']);
+    deepStrictEqual(labelled(orderIsInput), []);
+  });
+});
+
+describe('a further value in a generic export', () => {
+  const held = 'T extends object ? Record<OrderByDirection, string> : string';
+  for (const [what, more, broken] of [
+    [
+      'type alias',
+      `export type Shape<T> = { readonly by: OrderByDirection; readonly held: (labels: ${held}) => void };`,
+      ['. Shape type'],
+    ],
+    [
+      'type alias, in what users receive',
+      `export type Shape<T> = { readonly by: OrderByDirection; readonly held: ${held} };`,
+      ['. Shape type'],
+    ],
+    [
+      'type alias that uses another one',
+      `type Held<T> = { readonly held: (labels: ${held}) => void };\nexport type Shape<T> = Held<T> & { readonly by: OrderByDirection };`,
+      ['. Shape type'],
+    ],
+    [
+      'type alias whose parameter has the set as its default',
+      'export type Shape<T, K extends string = OrderByDirection> = { readonly by: OrderByDirection; readonly held: (labels: T extends object ? Record<K, string> : string) => void };',
+      ['. Shape type'],
+    ],
+    [
+      'interface',
+      `export interface Shape<T> { readonly by: OrderByDirection; readonly held: (labels: ${held}) => void }`,
+      ['. Shape type'],
+    ],
+    [
+      'class',
+      `export declare class Shape<T> { readonly by: OrderByDirection; readonly held: (labels: ${held}) => void }`,
+      ['. Shape type', '. Shape value'],
+    ],
+    [
+      'class, in its constructor and an abstract member',
+      `export declare abstract class Shape<T> { constructor(by: (by: OrderByDirection) => void, labels: ${held}); abstract readonly held: (by: OrderByDirection, labels: ${held}) => void }`,
+      ['. Shape abstract', '. Shape constructor', '. Shape value'],
+    ],
+    [
+      'function, through an alias of its own',
+      `type Held<T> = { readonly by: OrderByDirection; readonly held: (labels: ${held}) => void };\nexport declare function shape<T>(value: T): Held<T>;`,
+      ['. shape value'],
+    ],
+  ]) {
+    it(`fails where users supply every value for some type arguments of a ${what}`, () => {
+      deepStrictEqual(
+        names(
+          check({
+            release: direction(twoDirections, more),
+            current: direction(threeDirections, more),
+            atTag: orderIsInput,
+          }).breaks,
+        ),
+        broken,
+      );
     });
-    deepStrictEqual(names(result.breaks), ['. Order type', '. OrderByDirection type']);
+  }
+
+  it('is no break where every type argument keeps the set as it is', () => {
+    const more = `export type Shape<T> = { readonly by: OrderByDirection; readonly held: T extends object ? { readonly of: T } : string };
+export interface Box<T> { readonly value: T; map<U>(change: (value: T) => U): Box<U> }
+export declare function label<T>(given: { by?: OrderByDirection; on(by: OrderByDirection): void }, value: T): Promise<Box<OrderByDirection | undefined>>;`;
+    deepStrictEqual(
+      names(
+        check({
+          release: direction(twoDirections, more),
+          current: direction(threeDirections, more),
+          atTag: orderIsInput,
+        }).breaks,
+      ),
+      [],
+    );
   });
 });
 
@@ -335,12 +454,22 @@ describe('a further value that changes a set that is no input', () => {
     });
   }
 
+  it('names the other set in each break', () => {
+    const { breaks } = check(
+      sort('export interface Sort { readonly by: OrderByDirection }', 'Sort.by'),
+    );
+    for (const each of breaks) match(each.note, /also changes fixture-compat: Sort\.by, /);
+  });
+
   it('names a set of the last release that it cannot read, and excuses nothing', () => {
     const result = check(
       sort('export interface Sort { readonly by: OrderByDirection }', 'Sort.to'),
     );
     deepStrictEqual(names(result.breaks), all);
-    match(result.problems[0], /cannot read these other sets .*: fixture-compat: Sort\.to$/);
+    match(
+      result.problems[0],
+      /cannot find the values of these other sets .*: fixture-compat: Sort\.to$/,
+    );
   });
 });
 
@@ -426,6 +555,27 @@ describe('a further value of an input set beside another change', () => {
     );
   });
 
+  it('fails for a value that can only be imported as a type now', () => {
+    const current = explanation(after).replace('export declare function', 'declare function');
+    const [broken, ...others] = brokenBy(
+      explanation(before),
+      `${current}export type { explain };\n`,
+    );
+    deepStrictEqual(names([broken, ...others]), ['. explain value']);
+    match(broken.message, /^Property 'explain' does not exist/);
+  });
+
+  it('fails for a further abstract member', () => {
+    const more = (members) =>
+      `export declare abstract class Reader { abstract readonly read: (given: Explanation) => void; ${members} }\n`;
+    const [broken, ...others] = brokenBy(
+      `${explanation(before)}${more('')}`,
+      `${explanation(after)}${more('abstract close(): void;')}`,
+    );
+    deepStrictEqual(names([broken, ...others]), ['. Reader abstract']);
+    match(broken.message, /does not implement inherited abstract member/);
+  });
+
   it('fails for a change in another export, and only there', () => {
     const more = (type) => `export declare function run(text: ${type}): void;\n`;
     const result = check({
@@ -434,7 +584,7 @@ describe('a further value of an input set beside another change', () => {
     });
     deepStrictEqual(names(result.breaks), ['. run value']);
     deepStrictEqual(
-      result.furtherValues.map(({ comparisons }) => comparisons),
+      result.furtherValues.map(({ comparisonCount }) => comparisonCount),
       [2],
     );
   });

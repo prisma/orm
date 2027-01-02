@@ -3,9 +3,9 @@
 // release can be made again as if the release had the value (compat.mjs says when that counts).
 //
 // Only a set written as a union of string or number literals is read: on a type alias, on a
-// property of a class, an interface or an object type, or on a property of the one member of a
-// union that has the kind the entry names. Anything else gains nothing here, so its further values
-// are reported as breaks.
+// property of a class, an interface or an object type, or on a property of one member of a union,
+// which value-sets.json names as `Type.kind.property`. Anything else gains nothing here, so its
+// further values are reported as breaks.
 
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -16,7 +16,7 @@ const setKey = ({ package: owner, type }) => `${owner}\0${type}`;
 // The entries of value-sets.json that say `input` both at the last release's tag and now, and
 // every other set the two lists name, with whether the last release has it. A set that one of the
 // lists names twice, or with two statuses, is no input.
-export function inputSets(atTag, now) {
+export function splitValueSets(atTag, now) {
   const statuses = (entries) => {
     const found = new Map();
     for (const entry of entries) {
@@ -63,7 +63,7 @@ const isNothing = (node) =>
   node.kind === ts.SyntaxKind.UndefinedKeyword ||
   (ts.isLiteralTypeNode(node) && node.literal.kind === ts.SyntaxKind.NullKeyword);
 
-const literalMembers = (type) => {
+const objectTypeMembers = (type) => {
   const object = unwrap(type);
   const parts = ts.isIntersectionTypeNode(object) ? object.types.map(unwrap) : [object];
   return parts.filter(ts.isTypeLiteralNode).flatMap((part) => [...part.members]);
@@ -78,7 +78,6 @@ const propertyTypes = (members, name) =>
 // A bundler writes a second type of one name as `Name$1`, and api.txt and the lists say `Name`.
 const isNamed = (node, name) => node.name?.text.replace(/\$\d+$/, '') === name;
 
-// The types, interfaces and classes of a name in a package's declaration files.
 export function declarationsNamed(sources, name) {
   const declarations = [];
   for (const source of sources) {
@@ -102,7 +101,7 @@ export function declarationsNamed(sources, name) {
 
 // The type nodes a set's name can mean in a package's declaration files: `Type`, `Type.property`,
 // or `Type.kind.property`.
-function setNodes(sources, type) {
+function typeNodesOfSet(sources, type) {
   const [name, ...path] = type.split('.');
   const declarations = declarationsNamed(sources, name);
   if (declarations.length !== 1) return [];
@@ -110,12 +109,12 @@ function setNodes(sources, type) {
   const alias = ts.isTypeAliasDeclaration(declaration) ? declaration.type : undefined;
   if (path.length === 0) return alias ? [alias] : [];
   if (path.length === 1) {
-    return propertyTypes(alias ? literalMembers(alias) : [...declaration.members], path[0]);
+    return propertyTypes(alias ? objectTypeMembers(alias) : [...declaration.members], path[0]);
   }
   if (path.length > 2 || alias === undefined) return [];
   const [kind, property] = path;
   return membersOfUnion(alias)
-    .map(literalMembers)
+    .map(objectTypeMembers)
     .filter((members) =>
       members.some(
         (member) =>
@@ -129,7 +128,7 @@ function setNodes(sources, type) {
 
 // The values of a set, where its one node is a union of literals, with null and undefined aside.
 function valuesOf(sources, type) {
-  const nodes = setNodes(sources, type);
+  const nodes = typeNodesOfSet(sources, type);
   if (nodes.length !== 1) return undefined;
   const members = membersOfUnion(nodes[0]).filter((member) => !isNothing(member));
   const values = members.map(literalOf);
@@ -143,15 +142,16 @@ const readSources = (files) =>
     ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true),
   );
 
-// What each input set of one package has gained: `{ package, type, before, added }`, with the
+// What each input set of one package has gained: `{ package, type, before, added }`, where `type` is
+// the set's name in value-sets.json, such as `Settlement.commit.outcome`, with the
 // place in each copy of the release where the values are written in. A set that lost a value has
-// gained nothing, because a renamed value is a break. `releases` and `current` are the declaration
+// gained nothing, because a renamed value is a break. `releaseCopies` and `current` are the declaration
 // files of each copy of the release and of the build.
-export function furtherValuesOf({ owner, inputs, releases, current }) {
+export function furtherValuesOf({ owner, inputs, releaseCopies, current }) {
   const own = inputs.filter((each) => each.package === owner);
   if (own.length === 0) return [];
   const currentSources = readSources(current);
-  const releaseSources = releases.map(readSources);
+  const releaseSources = releaseCopies.map(readSources);
   const grown = [];
   for (const { type } of own) {
     const now = valuesOf(currentSources, type);
@@ -175,11 +175,11 @@ export function furtherValuesOf({ owner, inputs, releases, current }) {
   return grown;
 }
 
-// The text of a release's declaration file with the further values of each set written in.
 export function withFurtherValues(fileName, text, grown) {
   const places = grown.flatMap(({ added, places: all }) =>
     all.filter(({ file }) => file === fileName).map(({ at }) => ({ at, added })),
   );
+  // From last to first, so that writing one doesn't move the next.
   return places
     .sort((a, b) => b.at - a.at)
     .reduce(

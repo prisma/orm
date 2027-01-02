@@ -26,6 +26,7 @@ For each removed or changed line:
 - Does the name of the export or member carry a level? Then the change is allowed, unless `kept-level-names.json` lists it. Say so.
 - Is it an old name left by a promotion, such as a deprecated `ea_search` beside `search`? That name must be kept until the next major version, and removing it is a break.
 - Otherwise, is the break recorded with a reason in the package's `api-breaks.json`, and will the release notes name it?
+- Did a set of values listed as `input` in [`value-sets.json`](value-sets.json) only gain a value? That needs no record, and CI names it under "Further values of input sets". CI trusts the list, so check that users really only pass the set's values to us. If we also hand one to them, in a result, an error or a callback, a further value can break their code ([A further value of an input set](../../docs/Public%20API%20Compatibility.md#a-further-value-of-an-input-set)).
 - Did the line change only because a `(not exported)` type was renumbered (`Options_2`), or a third-party type gained its package prefix? That is not an API change. Say so, so nobody spends time on it.
 
 The description's `## API changes` section must name each changed export and say why. If a reason does not match the change, say so.

@@ -26,8 +26,9 @@
 // recorded in the package's api-breaks.json, and a deleted package in
 // packages/9-public/removed-packages.json (records.mjs).
 //
-// A break that only a further value of an input set makes is none (further-values.mjs,
-// same-apart-from-values.mjs). The report names the set once.
+// An input set is a set of values that value-sets.json lists as `input`, and ADR 341 lets it grow. A
+// break that comes only from such a further value is not reported (further-values.mjs,
+// same-apart-from-values.mjs). The report names each set that has grown once.
 //
 // Needs `pnpm build` and network access to origin and to the registry.
 
@@ -47,7 +48,7 @@ import {
   supplyChainSettings,
   thirdPartyVersions,
 } from './compat-install.mjs';
-import { inputSets } from './further-values.mjs';
+import { splitValueSets } from './further-values.mjs';
 import { keptExportsOf, readKeptLevelNames } from './kept-level-names.mjs';
 import {
   BREAKS_FILE,
@@ -66,7 +67,10 @@ import {
   packagesAtTag,
 } from './release.mjs';
 import { withinBytes } from './summary.mjs';
-import { DECLARATIONS_FILE, readDeclarations } from './value-sets.mjs';
+import {
+  readDeclarations as readValueSetList,
+  DECLARATIONS_FILE as VALUE_SETS_FILE,
+} from './value-sets.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const INSTALL_FOLDER = '.api-compat';
@@ -251,16 +255,16 @@ const RECORDED = [
 const recordedOfKind = (result, kind) =>
   (result.recorded ?? []).filter((each) => each.kind === kind);
 
-// The further values of input sets, each set named once for the whole run, with the comparisons
-// that would be breaks without this.
+// One text for each input set that has grown, over all packages, with the number of comparisons that
+// would otherwise be reported as breaks.
 function furtherValueTexts(results) {
   const sets = new Map();
   for (const { furtherValues = [] } of results) {
-    for (const { package: owner, type, added, comparisons } of furtherValues) {
+    for (const { package: owner, type, added, comparisonCount } of furtherValues) {
       const key = `${owner}: ${type} gains ${added.join(', ')}`;
       const held = sets.get(key) ?? { comparisons: 0, packages: 0 };
       sets.set(key, {
-        comparisons: held.comparisons + comparisons,
+        comparisons: held.comparisons + comparisonCount,
         packages: held.packages + 1,
       });
     }
@@ -270,12 +274,12 @@ function furtherValueTexts(results) {
     .sort(([a], [b]) => compareCodeUnits(a, b))
     .map(
       ([key, { comparisons, packages }]) =>
-        `${key}, which explains ${counted(comparisons, 'comparison')} in ${counted(packages, 'package')}`,
+        `${key}, the only difference in ${counted(comparisons, 'comparison')} of ${counted(packages, 'package')}`,
     );
 }
 
-const FURTHER_VALUES =
-  'Further values of input sets, which break nobody and need no record (ADR 341)';
+const FURTHER_VALUES_HEADING =
+  'Further values of input sets (listed as `input` in value-sets.json), which need no record (ADR 341)';
 
 const FROM_DISK =
   'the fingerprint is taken from the package’s api.txt as it is on disk: run pnpm build and pnpm api:update first, or it will not match';
@@ -334,7 +338,8 @@ export function reportText({ version, results, releasedAt, notReleased }) {
     for (const problem of result.problems ?? []) lines.push(`  problem  ${problem}`);
   }
   const further = furtherValueTexts(results);
-  if (further.length > 0) lines.push(`\n${FURTHER_VALUES}:`, ...further.map((each) => `  ${each}`));
+  if (further.length > 0)
+    lines.push(`\n${FURTHER_VALUES_HEADING}:`, ...further.map((each) => `  ${each}`));
   if (notReleased.length > 0) {
     lines.push(`\nNot checked, no release ${version}: ${notReleased.join(', ')}`);
   }
@@ -361,7 +366,7 @@ export function reportMarkdown({ version, results, releasedAt, notReleased }, { 
     'A break fails the job unless it is recorded in the package’s `api-breaks.json`.',
     '',
     ...(further.length > 0
-      ? [`${FURTHER_VALUES}:`, '', ...further.map((each) => `- ${cell(each)}`), '']
+      ? [`${FURTHER_VALUES_HEADING}:`, '', ...further.map((each) => `- ${cell(each)}`), '']
       : []),
     '| Package | Comparisons | Forwarded names | Breaks | Undecided | Not compared | Recorded breaks | Recorded allowed | Problems |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
@@ -437,9 +442,9 @@ const steps = {
   removedRecords: (root) => readRemovedRecords(root),
   keptNames: readKeptLevelNames,
   valueSets: (tag, root) =>
-    inputSets(
-      jsonAtTag(tag, DECLARATIONS_FILE, root)?.sets ?? [],
-      readDeclarations(join(root, DECLARATIONS_FILE)),
+    splitValueSets(
+      jsonAtTag(tag, VALUE_SETS_FILE, root)?.sets ?? [],
+      readValueSetList(join(root, VALUE_SETS_FILE)),
     ),
 };
 

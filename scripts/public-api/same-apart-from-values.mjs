@@ -11,6 +11,7 @@
 
 import { relative } from 'node:path';
 import ts from 'typescript';
+import { isStackOverflow } from './compat-declarations.mjs';
 import { packageOf } from './read-exports.mjs';
 
 const MOST_PAIRS = 400_000;
@@ -33,7 +34,6 @@ const INTRINSIC =
   ts.TypeFlags.Null |
   ts.TypeFlags.Never |
   ts.TypeFlags.NonPrimitive;
-// The kinds of object type the rules for object types cover.
 const OBJECTS =
   ts.ObjectFlags.Class |
   ts.ObjectFlags.Interface |
@@ -108,20 +108,32 @@ function placeOf(declaration, known) {
   return place;
 }
 
-// Compares pairs of types of one program. `grown` is what furtherValuesOf() gives. The result names
-// the sets whose values were met, or says why the types differ.
-export function createValueComparison(
-  checker,
-  grown,
-  { deadline = Number.POSITIVE_INFINITY } = {},
-) {
+// Compares pairs of types of one program. `grown` is what furtherValuesOf() gives. The result is
+// `{ grownSets }`, the sets whose further values the types hold, or `{ why, where }` they differ.
+export function createTypeComparison(checker, grown, { deadline = Number.POSITIVE_INFINITY } = {}) {
   const places = new Map();
   const proven = new Map();
   const sets = grown.map((each) => ({
     set: each,
     before: [...each.before].sort().join('\0'),
-    added: new Set(each.added),
+    gained: new Set(each.added),
   }));
+
+  // The pair the walk is at, so that a difference can say where it is.
+  let current;
+  const nameOf = ({ aliasSymbol, symbol }) =>
+    [aliasSymbol, symbol].map((each) => each?.name).find((name) => name && !name.startsWith('__'));
+  const nearestName = () => {
+    const seen = new Set();
+    let node = current;
+    while (node && !seen.has(node)) {
+      const name = nameOf(node.right);
+      if (name) return name;
+      seen.add(node);
+      node = node.parents[0]?.node;
+    }
+    return undefined;
+  };
 
   const placesOf = (symbol) =>
     (symbol?.declarations ?? []).map((declaration) => placeOf(declaration, places)).join(' ');
@@ -144,16 +156,17 @@ export function createValueComparison(
     checker.typeToTypeNode(type, undefined, ts.NodeBuilderFlags.InTypeAlias);
     return type;
   };
-  // A type that waits for a type argument is compared as it is declared, and where an argument it
-  // has reaches a further value, also with its arguments.
-  const waiting = (one, other, pair, resolved) => {
+  // Compares a conditional or mapped type that TypeScript cannot resolve yet, because it depends on a
+  // type parameter. Its declaration is compared already. `resolved` compares it with the arguments
+  // that are known filled in, which matters only if one of them holds a further value.
+  const compareDeferred = (one, other, pair, resolved) => {
     const ones = argumentsIn(one.mapper);
     const others = argumentsIn(other.mapper);
     if (ones === undefined || ones.length !== others?.length) resolved();
     else pairEach(pair.argument, ones, others);
     return { expand: resolved };
   };
-  const both = (pair, one, other, use) => {
+  const pairResolved = (pair, one, other, use) => {
     if (!one || !other) different('TypeScript could not work out a part of a type');
     pair(one, other, use);
   };
@@ -168,21 +181,23 @@ export function createValueComparison(
       placesOf(type.aliasSymbol),
     ].join('\0');
 
-  function compareUnions(one, other, pair, met) {
+  function compareUnions(one, other, pair, grownSets) {
     const literals = (union) => union.types.filter(isLiteral).map(literalKey);
     const before = new Set(literals(other));
-    const extra = literals(one).filter((value) => !before.has(value));
-    if (extra.length > 0) {
+    const added = literals(one).filter((value) => !before.has(value));
+    if (added.length > 0) {
       const held = [...before].sort().join('\0');
       const from = sets.filter(
-        ({ before: values, added }) =>
-          values === held && added.size === extra.length && extra.every((each) => added.has(each)),
+        ({ before: values, gained }) =>
+          values === held &&
+          gained.size === added.length &&
+          added.every((each) => gained.has(each)),
       );
-      if (from.length === 0) different('a union that is not the set itself gains a value');
+      if (from.length === 0) different('a union that is not exactly the set gains the value too');
       if (other.types.some((each) => isUnit(each) && !isLiteral(each) && !isNothing(each))) {
-        different('a union that holds more values than the set gains a value');
+        different('a larger union, with values that are not in the set, gains the value too');
       }
-      for (const { set } of from) met.add(set);
+      for (const { set } of from) grownSets.add(set);
     }
     const rest = (union, without) => {
       const groups = new Map();
@@ -193,29 +208,29 @@ export function createValueComparison(
       }
       return groups;
     };
-    const ones = rest(one, extra);
+    const ones = rest(one, added);
     const others = rest(other, []);
-    if (ones.size !== others.size) different('a union has other members');
+    if (ones.size !== others.size) different('the members of a union change');
     for (const [key, types] of ones) {
       const matching = others.get(key);
-      if (matching?.length !== types.length) different('a union has other members');
+      if (matching?.length !== types.length) different('the members of a union change');
       pairEach(pair, types, matching);
     }
-    return extra.length > 0;
+    return added.length > 0;
   }
 
-  function compareParameters(one, other, pair) {
+  function compareTypeParameters(one, other, pair) {
     const ones = one ?? [];
     const others = other ?? [];
-    if (ones.length !== others.length) different('a signature has other type parameters');
+    if (ones.length !== others.length) different('the type parameters of a signature change');
     pairEach(pair, ones, others);
   }
 
   function compareSignatures(one, other, pair) {
-    if (one.length !== other.length) different('a type has other signatures');
+    if (one.length !== other.length) different('the signatures of a type change');
     one.forEach((signature, index) => {
       const match = other[index];
-      compareParameters(signature.typeParameters, match.typeParameters, pair);
+      compareTypeParameters(signature.typeParameters, match.typeParameters, pair);
       const parameters = signature.getParameters();
       const matching = match.getParameters();
       if (
@@ -223,12 +238,12 @@ export function createValueComparison(
         signature.minArgumentCount !== match.minArgumentCount ||
         signature.flags !== match.flags
       ) {
-        different('a signature has other parameters');
+        different('the parameters of a signature change');
       }
       pairEach(pair, parameters.map(typeOf), matching.map(typeOf));
       if (signature.thisParameter || match.thisParameter) {
         if (!signature.thisParameter || !match.thisParameter)
-          different('a signature has another this');
+          different('the type of `this` in a signature changes');
         pair(typeOf(signature.thisParameter), typeOf(match.thisParameter));
       }
       pair(signature.getReturnType(), match.getReturnType());
@@ -238,7 +253,7 @@ export function createValueComparison(
         predicate?.kind !== matched?.kind ||
         predicate?.parameterIndex !== matched?.parameterIndex
       ) {
-        different('a signature has another type predicate');
+        different('the type predicate of a signature changes');
       }
       if (predicate?.type) pair(predicate.type, matched.type);
     });
@@ -249,30 +264,38 @@ export function createValueComparison(
     const matching = new Map(
       checker.getPropertiesOfType(other).map((property) => [property.escapedName, property]),
     );
-    if (properties.length !== matching.size) different('a type has other properties');
+    if (properties.length !== matching.size) different('the properties of a type change');
     for (const property of properties) {
       const match = matching.get(property.escapedName);
       if (
         match === undefined ||
         (property.flags & ts.SymbolFlags.Optional) !== (match.flags & ts.SymbolFlags.Optional)
       ) {
-        different(`a type has another property ${property.name}`);
+        different(
+          `the property ${property.name} appears, disappears or changes between optional and required`,
+        );
       }
       if (
         placesOf(property) !== placesOf(match) ||
         ts.getDeclarationModifierFlagsFromSymbol(property) !==
           ts.getDeclarationModifierFlagsFromSymbol(match)
       ) {
-        different(`a property ${property.name} is another one`);
+        different(
+          `the property ${property.name} comes from a different declaration or changes its modifiers`,
+        );
       }
-      if (writesAnotherType(property)) different(`a setter of ${property.name} takes another type`);
+      if (writesAnotherType(property))
+        different(
+          `the getter and the setter of ${property.name} have different types, which the check can't compare`,
+        );
       pair(typeOf(property), typeOf(match));
     }
     const indexes = checker.getIndexInfosOfType(one);
     const others = checker.getIndexInfosOfType(other);
-    if (indexes.length !== others.length) different('a type has other index signatures');
+    if (indexes.length !== others.length) different('the index signatures of a type change');
     indexes.forEach((info, index) => {
-      if (info.isReadonly !== others[index].isReadonly) different('an index signature is readonly');
+      if (info.isReadonly !== others[index].isReadonly)
+        different('an index signature changes between readonly and writable');
       pair(info.keyType, others[index].keyType);
       pair(info.type, others[index].type);
     });
@@ -280,31 +303,31 @@ export function createValueComparison(
     compareSignatures(one.getConstructSignatures(), other.getConstructSignatures(), pair);
   }
 
-  // Adds to `pair` what the two types are made of, or says that they differ. True when the pair
-  // itself is a union that gains a value. Each rule ends in a return, and a type without a rule
-  // differs.
-  function compare(one, other, pair, met) {
+  // Calls `pair` for each two parts that have to match, and throws Different where the types
+  // themselves differ. Returns true for a union that gains a value, and `{ expand }` with what to
+  // compare only if an argument holds a further value. A type that no rule here returns for differs.
+  function compare(one, other, pair, grownSets) {
     if (one.intrinsicName === 'error' || other.intrinsicName === 'error') {
       different('TypeScript could not read a type');
     }
-    if (one.isUnion() && other.isUnion()) return compareUnions(one, other, pair, met);
-    if (one.flags !== other.flags) different('a type is of another kind');
+    if (one.isUnion() && other.isUnion()) return compareUnions(one, other, pair, grownSets);
+    if (one.flags !== other.flags) different('a different kind of type results');
     const { flags } = one;
     if (flags & INTRINSIC) {
-      if (one.intrinsicName !== other.intrinsicName) different('a type is another one');
+      if (one.intrinsicName !== other.intrinsicName) different('a different type results');
       return false;
     }
     if (isLiteral(one)) {
-      if (literalKey(one) !== literalKey(other)) different('a value is another one');
+      if (literalKey(one) !== literalKey(other)) different('a different value results');
       return false;
     }
     if (flags & ts.TypeFlags.BigIntLiteral) {
-      if (bigintKey(one) !== bigintKey(other)) different('a value is another one');
+      if (bigintKey(one) !== bigintKey(other)) different('a different value results');
       return false;
     }
     if (flags & (ts.TypeFlags.Enum | ts.TypeFlags.EnumLiteral)) {
       if (placesOf(one.symbol) !== placesOf(other.symbol) || one.value !== other.value) {
-        different('a value of an enum is another one');
+        different('a different value of an enum results');
       }
       return false;
     }
@@ -313,20 +336,21 @@ export function createValueComparison(
         placesOf(one.symbol) !== placesOf(other.symbol) ||
         Boolean(one.isThisType) !== Boolean(other.isThisType)
       ) {
-        different('a type parameter is another one');
+        different('a different type parameter results');
       }
       const constraint = checker.getBaseConstraintOfType(one);
       const matching = checker.getBaseConstraintOfType(other);
-      if (!constraint !== !matching) different('a type parameter has another constraint');
+      if (!constraint !== !matching) different('the constraint of a type parameter changes');
       if (constraint) pair(constraint, matching);
       const standard = checker.getDefaultFromTypeParameter(one);
       const matched = checker.getDefaultFromTypeParameter(other);
-      if (!standard !== !matched) different('a type parameter has another default');
+      if (!standard !== !matched) different('the default of a type parameter changes');
       if (standard) pair(standard, matched);
       return false;
     }
     if (one.isIntersection()) {
-      if (one.types.length !== other.types.length) different('an intersection has other members');
+      if (one.types.length !== other.types.length)
+        different('the members of an intersection change');
       pairEach(pair, one.types, other.types);
       compareMembers(one, other, pair);
       return false;
@@ -337,45 +361,47 @@ export function createValueComparison(
     }
     if (flags & ts.TypeFlags.IndexedAccess) {
       pair(one.objectType, other.objectType);
-      pair(one.indexType, other.indexType, 'an index');
+      pair(one.indexType, other.indexType, 'an index into a type');
       return false;
     }
     if (flags & ts.TypeFlags.Conditional) {
       const { node } = one.root;
       const match = other.root.node;
       if (placeOf(node, places) !== placeOf(match, places)) {
-        different('a conditional type is another one');
+        different('a different conditional type results');
       }
-      pair(one.checkType, other.checkType, 'a condition');
-      pair(one.extendsType, other.extendsType, 'a condition');
+      pair(one.checkType, other.checkType, 'the condition of a conditional type');
+      pair(one.extendsType, other.extendsType, 'the condition of a conditional type');
       pair(written(node.trueType), written(match.trueType));
       pair(written(node.falseType), written(match.falseType));
-      return waiting(one, other, pair, () => {
+      return compareDeferred(one, other, pair, () => {
         resolveParts(one);
         resolveParts(other);
-        both(pair, one.resolvedTrueType, other.resolvedTrueType);
-        both(pair, one.resolvedFalseType, other.resolvedFalseType);
+        pairResolved(pair, one.resolvedTrueType, other.resolvedTrueType);
+        pairResolved(pair, one.resolvedFalseType, other.resolvedFalseType);
       });
     }
     if (flags & ts.TypeFlags.TemplateLiteral) {
-      if (one.texts.join('\0') !== other.texts.join('\0')) different('a template is another one');
-      pairEach(pair, one.types, other.types, 'a template');
+      if (one.texts.join('\0') !== other.texts.join('\0'))
+        different('a different template literal type results');
+      pairEach(pair, one.types, other.types, 'a part of a template literal type');
       return false;
     }
     if (flags & ts.TypeFlags.StringMapping) {
-      if (one.symbol !== other.symbol) different('a string mapping is another one');
-      pair(one.type, other.type, 'a string mapping');
+      if (one.symbol !== other.symbol)
+        different('a different string mapping, such as Uppercase, results');
+      pair(one.type, other.type, 'the operand of a string mapping');
       return false;
     }
     if (flags & ts.TypeFlags.Substitution) {
       pair(one.baseType, other.baseType);
-      pair(one.constraint, other.constraint, 'a condition');
+      pair(one.constraint, other.constraint, 'the condition of a conditional type');
       return false;
     }
     if (flags & ts.TypeFlags.Object) {
-      if (placesOf(one.symbol) !== placesOf(other.symbol)) different('a type is another one');
+      if (placesOf(one.symbol) !== placesOf(other.symbol)) different('a different type results');
       if (kindOf(one) !== kindOf(other) || (kindOf(one) & ~OBJECTS) !== 0) {
-        different('a type is another one');
+        different('a different type results');
       }
       if (checker.isTupleType(one)) {
         const { elementFlags, readonly } = one.target;
@@ -383,7 +409,7 @@ export function createValueComparison(
           elementFlags.join() !== other.target.elementFlags.join() ||
           readonly !== other.target.readonly
         ) {
-          different('a tuple has other elements');
+          different('the elements of a tuple change');
         }
         pairEach(pair, checker.getTypeArguments(one), checker.getTypeArguments(other));
         return false;
@@ -392,11 +418,12 @@ export function createValueComparison(
       if (isReference(one)) {
         const ones = checker.getTypeArguments(one);
         const others = checker.getTypeArguments(other);
-        if (ones.length !== others.length) different('a type has other type arguments');
+        if (ones.length !== others.length) different('the type arguments of a type change');
         if (one === one.target) pairEach(pair, ones, others);
         else {
-          // An interface of TypeScript's own library, such as Promise or Map, holds its arguments as
-          // they are. Followed further, an array of pairs of an array never ends.
+          // For an interface of TypeScript's own library, such as Promise or Map, only the arguments
+          // are compared. Its members would never end: `entries()` of an array gives an array type
+          // that is nested one level deeper each time.
           if (one.target === other.target && isInLibrary(one.symbol)) {
             pairEach(pair, ones, others);
             return false;
@@ -411,37 +438,44 @@ export function createValueComparison(
     }
     if (flags & ts.TypeFlags.UniqueESSymbol) {
       if (!one.symbol || placesOf(one.symbol) !== placesOf(other.symbol)) {
-        different('a symbol is another one');
+        different('a different symbol results');
       }
       return false;
     }
-    return different('a type is of a kind that is not compared');
+    return different('the check has no rule for this kind of type');
   }
 
-  // A mapped type that has its keys is an object with these members. One that waits for them is
-  // compared by its keys, their names and what it makes of each.
+  // If the keys of a mapped type are known, its members are all there is to compare. If they depend
+  // on a type parameter, or are renamed with `as`, its keys, their names and its value type are
+  // compared too.
   function compareMapped(one, other, pair) {
     const { declaration } = one;
     const match = other.declaration;
     if (placeOf(declaration, places) !== placeOf(match, places)) {
-      different('a mapped type is another one');
+      different('a different mapped type results');
     }
     compareMembers(one, other, pair);
     const keys = [one, other].map((type) => type.constraintType);
     if (keys.includes(undefined)) different('TypeScript could not work out the keys of a type');
     if (!keys.some(isGeneric) && !declaration.nameType) return false;
     const constraint = (node) => written(node.typeParameter.constraint);
-    both(pair, constraint(declaration), constraint(match), 'the keys of a type');
-    both(pair, written(declaration.type), written(match.type));
+    pairResolved(pair, constraint(declaration), constraint(match), 'the keys of a type');
+    pairResolved(pair, written(declaration.type), written(match.type));
     if (declaration.nameType) {
-      both(pair, written(declaration.nameType), written(match.nameType), 'the keys of a type');
+      pairResolved(
+        pair,
+        written(declaration.nameType),
+        written(match.nameType),
+        'the keys of a type',
+      );
     }
-    return waiting(one, other, pair, () => {
+    return compareDeferred(one, other, pair, () => {
       resolveParts(one);
       resolveParts(other);
-      both(pair, one.constraintType, other.constraintType, 'the keys of a type');
-      both(pair, one.templateType, other.templateType);
-      if (declaration.nameType) both(pair, one.nameType, other.nameType, 'the keys of a type');
+      pairResolved(pair, one.constraintType, other.constraintType, 'the keys of a type');
+      pairResolved(pair, one.templateType, other.templateType);
+      if (declaration.nameType)
+        pairResolved(pair, one.nameType, other.nameType, 'the keys of a type');
     });
   }
 
@@ -449,9 +483,10 @@ export function createValueComparison(
   // them reaches a further value: with equal arguments, its members are equal too. A type that
   // decides another one, such as a condition, may not reach a further value at all.
   function walk(one, other) {
+    current = undefined;
     const nodes = new Map();
     const queue = [];
-    const met = new Set();
+    const grownSets = new Set();
     const reach = (from, left, right, use, argument = false) => {
       if (left === right) {
         if (left.intrinsicName === 'error') different('TypeScript could not read a type');
@@ -460,12 +495,12 @@ export function createValueComparison(
       const key = `${left.id}:${right.id}`;
       let node = nodes.get(key);
       if (!node) {
-        if (nodes.size >= MOST_PAIRS) different('the types are too large to compare');
+        if (nodes.size >= MOST_PAIRS) different('the types are too large for the check to compare');
         const known = proven.get(key);
         node = { left, right, known, parents: [], reaches: known?.reaches };
         nodes.set(key, node);
         if (known === undefined) queue.push(node);
-        else for (const set of known.met) met.add(set);
+        else for (const set of known.grownSets) grownSets.add(set);
       }
       if (from) node.parents.push({ node: from, argument });
       if (use) node.uses = [...(node.uses ?? []), use];
@@ -493,13 +528,15 @@ export function createValueComparison(
       if (node === undefined) {
         const reference = toExpand.pop();
         const { expand } = reference;
+        current = reference;
         reference.expand = undefined;
         expand();
         continue;
       }
       const pair = (left, right, use) => reach(node, left, right, use);
       pair.argument = (left, right) => reach(node, left, right, undefined, true);
-      const result = compare(node.left, node.right, pair, met);
+      current = node;
+      const result = compare(node.left, node.right, pair, grownSets);
       if (result === true) spread([{ node, argument: false }]);
       else if (result?.expand) {
         node.expand = result.expand;
@@ -507,21 +544,38 @@ export function createValueComparison(
       }
     }
     for (const node of nodes.values()) {
-      if (node.reaches && node.uses) different(`the set decides ${node.uses[0]}`);
+      current = node;
+      if (node.reaches && node.uses)
+        different(`the set is used as ${node.uses[0]}, which can change the result`);
     }
     for (const [key, node] of nodes) {
       if (node.known === undefined) {
-        proven.set(key, { reaches: node.reaches, met: node.reaches ? met : new Set() });
+        proven.set(key, { reaches: node.reaches, grownSets: node.reaches ? grownSets : new Set() });
       }
     }
-    return met;
+    return grownSets;
   }
 
-  return (one, other) => {
+  // `read` gives the types of both sides, which are compared in pairs. After a stack overflow the
+  // checker may be left with half a result, so nothing it says later is trusted.
+  let overflowed = false;
+  return (read) => {
+    current = undefined;
+    const grownSets = new Set();
     try {
-      return { met: walk(one, other) };
+      if (overflowed) different('TypeScript ran out of stack in an earlier comparison');
+      const [ones, others] = read();
+      if (ones.length !== others.length) different('a different number of types results');
+      for (const [index, one] of ones.entries()) {
+        for (const set of walk(one, others[index])) grownSets.add(set);
+      }
+      return { grownSets };
     } catch (error) {
-      if (error instanceof Different) return { why: error.message };
+      if (isStackOverflow(error)) {
+        overflowed = true;
+        return { why: 'TypeScript ran out of stack' };
+      }
+      if (error instanceof Different) return { why: error.message, where: nearestName() };
       throw error;
     }
   };
