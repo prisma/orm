@@ -25,7 +25,7 @@ A rule is printed under the collection's `validator`, for example as `condition 
 
 If there is one, save the part in braces, which is what `mongosh` takes, and ask the user what the rule is for. Then:
 
-- **It may go.** The next `prisma db migrate` that changes this validator stops, and prints a line for `mongosh` that removes the rule from this database. Run the line and start the command again. `prisma db update` removes the rule itself and prints how to put it back.
+- **It may go.** The next `prisma db migrate` that changes this validator stops, and prints a line for `mongosh` that removes the rule from this database. Run the line and start the command again. In a collection that Prisma manages, `prisma db update` removes the rule itself and prints how to put it back.
 - **It has to stay.** Write it into the validator of each pending migration that changes this validator, in its `migration.ts`, beside the `$jsonSchema` that is there. `setValidation` takes only a `$jsonSchema`, so replace it with `collMod`. Run each file with `node`. Each later migration that changes the validator has to set the rule again.
 
 If a pipeline runs `prisma db verify --strict`, it now fails on a database that keeps such a rule, also if a `migration.ts` sets it, because a contract can't hold it. Without `--strict` it warns.
