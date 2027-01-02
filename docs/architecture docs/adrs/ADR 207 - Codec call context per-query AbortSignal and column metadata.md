@@ -186,7 +186,7 @@ RuntimeCore.execute({ signal? })
 | ----------------------------------------------------- | ------------- | --------------------------------------- |
 | Entry pre-check (before any work)                     | `stream`      | `stream` (inherited from `RuntimeCore`) |
 | Mid-encode (per-level `Promise.all` of codec encodes) | `encode`      | `encode`                                |
-| Mid-decode (per-cell `Promise.all` of codec decodes)  | `decode`      | — (Mongo read path doesn't decode)      |
+| Mid-decode (per-cell `Promise.all` of codec decodes)  | `decode`      | — (only the codecs observe the signal)   |
 | Between rows in the stream loop                       | `stream`      | —                                       |
 
 

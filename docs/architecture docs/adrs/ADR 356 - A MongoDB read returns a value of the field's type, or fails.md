@@ -1,8 +1,8 @@
 ---
 type: ADR
 title: "A MongoDB read returns a value of the field's type, or fails"
-description: "MongoDB doesn't enforce the contract, so a read checks each value, list, embedded document and enum. A value that the field's type doesn't hold fails with `RUNTIME.DECODE_FAILED`, which names the field, and the document if the read fetched its `_id`. A number is read from another number type if the value is the same, and a list that Prisma 6 left out reads as `[]`. Some reads don't do this yet, such as one of a variant's fields through its base. The record lists them as faults to be mended."
-x-presents: [POS-89501, POS-30749]
+description: "MongoDB doesn't enforce the contract, so a read checks each value, list, embedded document and enum. A value that the field's type doesn't hold fails with `RUNTIME.DECODE_FAILED`, which names the field, and the document if the read fetched its `_id`. A number is read from another number type if the value is the same, and a list that Prisma 6 left out reads as `[]`. Some reads don't do this yet, such as one of a variant's fields through its base, and are meant to."
+x-presents: [POS-89501, POS-74954, POS-30749]
 x-belongs-to: "/design/subjects/types-and-values.md"
 x-concerns:
   - "/design/subjects/databases/mongodb.md"
@@ -45,13 +45,15 @@ await db.orm.users.select('id', 'name').all();
 
 ## Decision
 
-**A MongoDB read returns a value of the field's type, or it fails with `RUNTIME.DECODE_FAILED` and names the collection, the field, and the document if the read fetched its `_id`.**[^POS-89501]
+**A MongoDB read returns a value of the field's type, or it fails with `RUNTIME.DECODE_FAILED` and names the collection, the field, and the document if the read fetched its `_id`.** This holds for the fields of the model that is queried, of a variant chosen with `variant(...)`, of an included document and of a document that a write returns, and in the pipeline builder as long as it knows the shape of the documents. It doesn't hold yet for the reads under [Not reached yet](#not-reached-yet).[^POS-89501]
 
-[^POS-89501]: **POS-89501.** A MongoDB read must return a value of the field's type, or fail with `RUNTIME.DECODE_FAILED`. *Applies to:* Every read whose fields Prisma knows: of the ORM client, prepared, of the documents that a write returns, and of the pipeline builder for each field that the row type gives a type. Not `db.raw`, and not a field of a pipeline whose type is `unknown`. The reads that ADR 356 lists as gaps, such as one of a variant's fields through its base, break this rule: they are faults to be mended, and not exceptions.
+[^POS-89501]: **POS-89501.** A MongoDB read must return a value of the field's type, or fail with `RUNTIME.DECODE_FAILED`. *Applies to:* The fields of the model that is queried, of a variant chosen with `variant(...)`, of an included document and of a document that a write returns, also in a prepared read, and in the pipeline builder as long as it knows the shape of the documents. Not `db.raw`, not a field of a pipeline whose type is `unknown`, and not the reads that ADR 356 lists as not reached yet.
+
+**All other reads whose row type gives a field a type are meant to follow the same rule.** `db.raw`, and a field of a pipeline whose type is `unknown`, return what is stored.[^POS-74954]
+
+[^POS-74954]: **POS-74954.** A MongoDB read that is not checked yet is meant to return a value of the field's type, or fail with `RUNTIME.DECODE_FAILED`. *Applies to:* The reads that ADR 356 lists as not reached yet, such as one of a variant's fields through its base, and every other read whose row type gives a field a type. Not `db.raw`, and not a field of a pipeline whose type is `unknown`.
 
 Without this, the application gets `undefined` for a required list, or the number 5 for a `String`. It then fails later, far from the cause, or stores the wrong value again. The types of values come from the contract, "so what an editor shows is what a query returns" ([Types and values](../../design/subjects/types-and-values.md)). MongoDB doesn't make that true itself: a contract read from a Prisma 6 schema has no validators, and neither has a collection that Prisma doesn't manage. So the read checks it. SQL codecs follow the same rule, most visibly on SQLite, which also stores any value in any column.
-
-It holds for every read whose fields Prisma knows: the ORM's reads and includes, prepared reads, the documents that a write returns, and the pipeline builder, for each field that the row type gives a type. `db.raw`, and a field of a pipeline whose type is `unknown`, return what is stored. Some reads don't follow the rule yet: [these are faults](#gaps-that-remain).
 
 ### What a read accepts
 
@@ -69,7 +71,7 @@ It holds for every read whose fields Prisma knows: the ORM's reads and includes,
 - **The codec decides about a value,** in its `fromWire`. The codecs of Prisma refuse what their type doesn't hold. An extension's codec that doesn't refuse returns the wrong value.
 - **Numbers.** MongoDB compares numbers by value, so a filter for the value that was read finds the document. An `Int` refuses a fraction and a number outside its range, because nothing is rounded. MongoDB compares a `decimal` by value, too, but accepting it can be added later, and refusing it later can't.
 - **`null` in a required `Json` or `Bson` field** fails although the type holds `null`, because a write refuses it there. In a list, a write accepts it.
-- **Enums.** On SQL the database checks the members, so queries don't. On MongoDB nothing does where there is no validator. The discriminator of a model with variants [isn't checked yet](#gaps-that-remain).
+- **Enums.** On SQL the database checks the members, so queries don't. On MongoDB nothing does where there is no validator. The discriminator of a model with variants [isn't checked yet](#not-reached-yet).
 - **A dotted key in `addFields`** such as `'homes.label'`. The list `homes` is decoded and checked, as without the stage. Where it is missing, MongoDB creates one document in its place, and the read fails, because the row type says that `homes` is a list.
 - **A codec that the client lacks.** A query whose result has such a field fails with `RUNTIME.CODEC_DESCRIPTOR_MISSING` before the command is sent. If the check came when the document is read, an update would be stored and the call would fail, and a retry would count twice.
 
@@ -95,19 +97,26 @@ The list is filled in the row only. Nothing is written, and `where({ tags: [] })
 
 [^POS-22025]: **POS-22025.** If a document that a stored write returns can't be decoded, the error must have `details.write: 'applied'`. *Applies to:* MongoDB, for `RUNTIME.DECODE_FAILED` after a command that was sent to the driver. Not if a middleware answered in its place.
 
-## Gaps that remain
+## Not reached yet
 
-These reads don't follow the rule yet: they can return a value that contradicts its type. Each contradicts the decision above, and "what an editor shows is what a query returns" in [Types and values](../../design/subjects/types-and-values.md). They are faults to be mended, and not exceptions: nobody may rely on one, or repeat it elsewhere.
+These reads are meant to follow the rule, and don't yet.[^POS-74954]
 
-- **The fields of a variant, read through its base.** The shape has the base's fields only.
-- **An include whose target is a variant.** Its own fields are checked. The base's fields, which the row's type doesn't have either, come back as they are stored.
-- **A discriminator** with a value that no variant declares, which its type doesn't have.
-- **An included required relation whose document is gone.** It reads as `null`, although its type is the related model.
-- **The parameters of a type.** A `Vector(4)` that holds three numbers is returned, because the client has one codec for each type, without its parameters ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version,%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)).
-- **A composite type inside itself,** below the first level.
+**Correct documents are read undecoded, too.** The value arrives as the driver gives it, for example as an `ObjectId` object where the editor shows `string`, and nothing checks it:
+
+- **The fields of a variant, read through its base.** With `variant(...)` they are decoded.
 - **Embedded models.**
-- **A pipeline after a stage such as `group` or `lookup`,** and a field that it computes. The row type still has their types, but the plan doesn't describe them, so nothing is decoded or checked. After a dotted key in `project`, such as `'address.label'`, that field isn't checked.
+- **A composite type inside itself,** below the first level.
+- **A pipeline after a stage such as `group` or `lookup`,** and a field that a pipeline computes.
+- **A dotted key in `project`,** such as `'address.label'`. The row type has the dotted key, but MongoDB returns the value inside a document.
+
+**Only a document that doesn't fit passes unnoticed:**
+
+- **A discriminator** with a value that no variant declares.
+- **The parameters of a type.** A `Vector(4)` that holds three numbers is returned, because the client has one codec for each type, without its parameters ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version,%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)).
+- **An included required relation whose document is gone.** It reads as `null`, although its type is the related model.
 - **A required value in an optional embedded document, after a dotted key in `addFields`** such as `'address.label'`. If it is missing, it reads as `null`, because the stage can have created the document.
+
+An include whose target is a variant also returns the fields of the base as they are stored. The row's type doesn't have them, so this contradicts no type.
 
 ## Consequences
 

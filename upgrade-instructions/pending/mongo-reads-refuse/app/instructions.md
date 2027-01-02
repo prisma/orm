@@ -2,7 +2,7 @@
 changes:
   - id: mongo-reads-refuse
     summary: |
-      A MongoDB read returns a value of the field's type, or it fails with `RUNTIME.DECODE_FAILED` and names the collection, the field, and the document if the read fetched its `_id`. Before, a document that didn't fit the contract read as `undefined`, `null` or a value of another type. One such document fails the whole query, so find them before you deploy.
+      A MongoDB read returns a value of the field's type, or it fails with `RUNTIME.DECODE_FAILED` and names the collection, the field, and the document if the read fetched its `_id`. Before, a document that didn't fit the contract read as `undefined`, `null` or a value of another type. One such document fails the whole query, so find them before you deploy. A few reads aren't checked yet, such as those of embedded models.
     detection:
       glob: "**/contract.json"
       matches:
@@ -11,7 +11,7 @@ changes:
 
 ## `mongo-reads-refuse`
 
-MongoDB doesn't enforce the contract, so a stored document can lack a required value, or hold a value of another type. A read now fails on such a document. An optional field without a value still reads as `null`, and an `int`, a `long` and a `double` are still read for each other if the value is the same. A few reads aren't checked yet, such as one of a variant's fields through its base ([the full list](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20of%20the%20field's%20type,%20or%20fails.md#gaps-that-remain)).
+MongoDB doesn't enforce the contract, so a stored document can lack a required value, or hold a value of another type. A read now fails on such a document. An optional field without a value still reads as `null`, and an `int`, a `long` and a `double` are still read for each other if the value is the same. A few reads aren't checked yet, such as one of a variant's fields through its base ([the full list](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20of%20the%20field's%20type,%20or%20fails.md#not-reached-yet)).
 
 ### 1. Find the documents
 
@@ -67,6 +67,8 @@ await db.close();
 - **It prints the first problem of each document.** So run it again after a repair.
 
 It doesn't show what a read accepts: a missing list that reads as `[]`, see [With a Prisma 6 schema](#with-a-prisma-6-schema), and a discriminator value that no variant declares.
+
+**"Refuses 0" doesn't mean that all data fits,** because some of it isn't checked yet: embedded models, a composite type inside itself below the first level, the length of a `Vector`, and, if the application includes it, a required relation whose document is gone. Look at these with `db.raw` if the application relies on them.
 
 ### 2. Repair them
 
