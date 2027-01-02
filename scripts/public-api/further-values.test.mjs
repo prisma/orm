@@ -92,6 +92,36 @@ describe('a further value of an input set', () => {
     strictEqual(result.furtherValues.length, 1);
   });
 
+  it('counts for each of two sets that grow at once only the comparisons that hold it', () => {
+    const sides = (directions, places) => `type Direction = ${directions};
+type Nulls = ${places};
+export interface Both { readonly direction: Direction; readonly nulls: Nulls }
+export interface OnlyDirection { readonly direction: Direction }
+export interface OnlyNulls { readonly nulls: Nulls }
+export declare function label(labels: Record<Nulls, string>): void;
+export {};
+`;
+    const release = sides(twoDirections, "'first' | 'last'");
+    const current = sides(threeDirections, "'first' | 'last' | 'none'");
+    const excused = ['. Both type', '. OnlyDirection type', '. OnlyNulls type'];
+    deepStrictEqual(names(check({ release, current, atTag: [] }).breaks), [
+      ...excused,
+      '. label value',
+    ]);
+
+    const result = check({ release, current, atTag: [entry('Direction'), entry('Nulls')] });
+    deepStrictEqual(names(result.breaks), ['. label value']);
+    deepStrictEqual(
+      result.furtherValues
+        .map(({ type, comparisonCount }) => [type, comparisonCount])
+        .sort(([one], [other]) => (one < other ? -1 : 1)),
+      [
+        ['Direction', 2],
+        ['Nulls', 2],
+      ],
+    );
+  });
+
   it('leaves the type undecided where another member of it is', () => {
     // A twin that differs in `text` stands in for a member that TypeScript cannot compare.
     const withText = (type, causes) => explanation(causes).replace('text: string', `text: ${type}`);
@@ -458,6 +488,7 @@ describe('a further value that changes a set that is no input', () => {
     const { breaks } = check(
       sort('export interface Sort { readonly by: OrderByDirection }', 'Sort.by'),
     );
+    deepStrictEqual(names(breaks), all);
     for (const each of breaks) match(each.note, /also changes fixture-compat: Sort\.by, /);
   });
 

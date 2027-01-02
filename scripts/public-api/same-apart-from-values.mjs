@@ -486,28 +486,29 @@ export function createTypeComparison(checker, grown, { deadline = Number.POSITIV
     current = undefined;
     const nodes = new Map();
     const queue = [];
-    const grownSets = new Set();
     const reach = (from, left, right, use, argument = false) => {
       if (left === right) {
         if (left.intrinsicName === 'error') different('TypeScript could not read a type');
-        return;
+        return undefined;
       }
       const key = `${left.id}:${right.id}`;
       let node = nodes.get(key);
       if (!node) {
         if (nodes.size >= MOST_PAIRS) different('the types are too large for the check to compare');
         const known = proven.get(key);
-        node = { left, right, known, parents: [], reaches: known?.reaches };
+        node = { left, right, known, parents: [], grownSets: new Set(known) };
         nodes.set(key, node);
         if (known === undefined) queue.push(node);
-        else for (const set of known.grownSets) grownSets.add(set);
       }
       if (from) node.parents.push({ node: from, argument });
       if (use) node.uses = [...(node.uses ?? []), use];
-      if (node.reaches && from) spread([{ node: from, argument }]);
+      if (node.grownSets.size > 0 && from) spread([{ node: from, argument }], node.grownSets);
+      return node;
     };
     const toExpand = [];
-    function spread(start) {
+    // Adds the grown sets that a pair holds to every pair it is a part of.
+    function spread(start, grownSets) {
+      const held = [...grownSets];
       const stack = [...start];
       while (stack.length > 0) {
         const { node, argument } = stack.pop();
@@ -515,12 +516,12 @@ export function createTypeComparison(checker, grown, { deadline = Number.POSITIV
           node.reachesByArgument = true;
           if (node.expand) toExpand.push(node);
         }
-        if (node.reaches) continue;
-        node.reaches = true;
+        if (held.every((set) => node.grownSets.has(set))) continue;
+        for (const set of held) node.grownSets.add(set);
         stack.push(...node.parents);
       }
     }
-    reach(undefined, one, other);
+    const root = reach(undefined, one, other);
     let steps = 0;
     while (queue.length > 0 || toExpand.length > 0) {
       if (++steps % 256 === 0 && performance.now() > deadline) different('the time ran out');
@@ -536,8 +537,9 @@ export function createTypeComparison(checker, grown, { deadline = Number.POSITIV
       const pair = (left, right, use) => reach(node, left, right, use);
       pair.argument = (left, right) => reach(node, left, right, undefined, true);
       current = node;
-      const result = compare(node.left, node.right, pair, grownSets);
-      if (result === true) spread([{ node, argument: false }]);
+      const gained = new Set();
+      const result = compare(node.left, node.right, pair, gained);
+      if (result === true) spread([{ node, argument: false }], gained);
       else if (result?.expand) {
         node.expand = result.expand;
         if (node.reachesByArgument) toExpand.push(node);
@@ -545,15 +547,13 @@ export function createTypeComparison(checker, grown, { deadline = Number.POSITIV
     }
     for (const node of nodes.values()) {
       current = node;
-      if (node.reaches && node.uses)
+      if (node.grownSets.size > 0 && node.uses)
         different(`the set is used as ${node.uses[0]}, which can change the result`);
     }
     for (const [key, node] of nodes) {
-      if (node.known === undefined) {
-        proven.set(key, { reaches: node.reaches, grownSets: node.reaches ? grownSets : new Set() });
-      }
+      if (node.known === undefined) proven.set(key, node.grownSets);
     }
-    return grownSets;
+    return root?.grownSets ?? new Set();
   }
 
   // `read` gives the types of both sides, which are compared in pairs. After a stack overflow the
