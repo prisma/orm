@@ -4,7 +4,7 @@
 
 A MongoDB index can have a filter, and holds only the documents that match it. When the filter can match no document, the index is built and holds nothing. A unique one then refuses no repeated value, and nobody is told. `contract emit` knows enough to refuse most of these filters. It has to begin before MongoDB is Generally Available, because after that a release may not refuse a schema that an earlier one accepted ([compatibility policy](../../docs/oss/versioning.md#what-stays-compatible)). Loosening a check later is always possible. So every check on this page merges before GA.
 
-Three of them were built in #31650 and left it, because they have nothing to do with the values that it is about: the name of a field (in A), a whole embedded document (E) and a rounded number (F). Without this slice, such a filter goes on giving the same wrong index as in 8.0.1. Their code and tests are in that pull request at commit `09e28e59c3`.
+Three of them were built in #31650 and left it, because they have nothing to do with the values that it is about: the name of a field (in A), a whole embedded document (E) and a rounded number (F). Without this slice, such a filter goes on giving the same wrong index as in 8.0.1, with two harmless exceptions that [the page of #31650](slices/filter-values.md#what-does-not) names. Their code and tests are in that pull request at commit `09e28e59c3`.
 
 Example: `placed_at` is a `DateTime`.
 
@@ -29,7 +29,7 @@ Accepted:
 - a field that the contract lists without a model field (`unmappedFields`, such as Prisma 6's `@ignore`);
 - a position in a list, and anything below a field whose content the contract doesn't describe, such as `Json` or a map.
 
-**The schema's name of a field** is refused on every collection, with a message of its own. For `createdBy @map("created_by")`, a filter on `createdBy` names a field that no document has, and the message says to write `created_by`. A name under which any model of the collection stores a field is right.
+**The schema's name of a field** is refused on every collection, with a message of its own. For `createdBy @map("created_by")`, a filter on `createdBy` names a field that no document has, and the message says to write `created_by`. A name under which any model of the collection stores a field is right. The check also covers `{ $lte: MaxKey }` and `{ $gte: MinKey }`: with the schema's name, such an index has held every document since #31650, and none before.
 
 ## B. A value that the field can't have
 

@@ -30,7 +30,10 @@ The design is "Values JSON can't hold" in section 2 of the [spec](../spec.md#2-u
 | A check for repeated values before an index is dropped and built again | Slice 2b, TML-4460 |
 | Repeating a migration that stopped | #31646, TML-4578 |
 
-The first three have nothing to do with BSON values: 8.0.1 accepts such filters too, and gives the same wrong index. They may leave only as long as that stays true. If this change makes one of them worse, it belongs here.
+The first three have nothing to do with BSON values: 8.0.1 accepts such filters too, and gives the same wrong index. If this change makes one of them worse, it belongs here. The comparison on MongoDB 8.0 found two filters whose index changes, and neither change does harm:
+
+- **The schema's name of a field with `{ $lte: MaxKey }` or `{ $gte: MinKey }`:** with 8.0.1 the index held no document, and now it holds every one. Under the stored name such a filter means "every document" too, so the index now holds what its author wrote. It goes to TML-4560 with the check of names.
+- **A number beyond the range of a double, such as `1e400`:** 8.0.1 sent `null`, and now `Infinity` is sent, which is what the number rounds to. The upgrade replaces that index.
 
 ## Accepted
 
@@ -44,7 +47,7 @@ It meets these [acceptance criteria](../spec.md#acceptance-criteria) of the spec
 
 - On a real server, an index with each kind of value holds exactly the documents that its filter names. `db verify --strict` and a second plan then report nothing.
 - An index that 8.0.1 created with such a filter is reported, and the next plan replaces it.
-- Each of the first three rows of the table above was compared with 8.0.1 and gives the same index.
+- Each of the first three rows of the table above was compared with 8.0.1 and gives the same index, except for the two filters named there.
 - `contract emit`, its messages and the documentation claim no refusal that left this slice.
 
 ## The design behind it
