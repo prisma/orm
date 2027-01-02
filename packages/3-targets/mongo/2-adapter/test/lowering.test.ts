@@ -5,6 +5,7 @@ import {
   readJsonString,
 } from '@internal/framework-components/codec';
 import { mongoCodec, newMongoCodecRegistry } from '@internal/mongo-codec';
+import { structuralLowerStage } from '@internal/mongo-lowering';
 import { isMongoDmlOperation } from '@internal/mongo-query-ast/control';
 import {
   MongoAddFieldsStage,
@@ -60,13 +61,7 @@ import { deserializeMongoOp } from '@internal/target-mongo/control';
 import { blindCast } from '@internal/utils/casts';
 import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
-import {
-  lowerAggExpr,
-  lowerFilter,
-  lowerPipeline,
-  lowerStage,
-  structuralLowerStage,
-} from '../src/lowering';
+import { lowerAggExpr, lowerFilter, lowerPipeline, lowerStage } from '../src/lowering';
 
 const textType = dataType('test/text', { read: (json) => readJsonString('test/text', json) });
 

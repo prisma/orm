@@ -8,7 +8,6 @@ import {
 } from '@internal/mongo-query-ast/control';
 import {
   AggregateCommand,
-  MongoAddFieldsStage,
   MongoAggFieldRef,
   MongoAggLiteral,
   MongoBucketStage,
@@ -441,7 +440,9 @@ describe('encodeBsonValues', () => {
         valueFormat: 'extendedJson',
         precheck: [
           {
-            source: { command: { pipeline: [{ filter: { value: date } }] } },
+            source: {
+              command: { kind: 'rawAggregate', pipeline: [{ $match: { at: { $eq: date } } }] },
+            },
             filter: { value: date },
           },
         ],
@@ -490,95 +491,76 @@ describe('encodeBsonValues', () => {
     );
   });
 
-  it.each<readonly [stage: string, stages: readonly MongoPipelineStage[], path: string]>([
-    [
-      'the boundaries of a bucket',
-      [
-        new MongoBucketStage({
-          groupBy: MongoAggFieldRef.of('at'),
-          boundaries: [new Date(0), new Date(1)],
-        }),
-      ],
-      'pipeline[0].boundaries[0]',
-    ],
-    [
-      'the boundaries of a bucket, written as Extended JSON by hand,',
-      [
-        new MongoBucketStage({
-          groupBy: MongoAggFieldRef.of('at'),
-          boundaries: [{ $date: '2020-01-01T00:00:00Z' }, 1],
-        }),
-      ],
-      'pipeline[0].boundaries[0]',
-    ],
-    [
-      'the point of a geoNear',
-      [
-        new MongoGeoNearStage({
-          near: { type: 'Point', coordinates: [new Double(1), 2] },
-          distanceField: 'distance',
-        }),
-      ],
-      'pipeline[0].near.coordinates[0]',
-    ],
-    [
-      'a field added without an expression',
-      [new MongoAddFieldsStage({ a: new Date(0) } as never)],
-      'pipeline[0].fields.a',
-    ],
-  ])(
-    'refuses a BSON value in %s of a typed query, where it is not stored',
-    (_name, stages, path) => {
-      const source = () => ({
-        collection,
-        command: new AggregateCommand(collection, stages),
-        meta: rawMeta,
-      });
-      expect(() =>
-        dataTransform('t', { check: { source }, run: () => rawUpdateMany(collection, {}, {}) }),
-      ).toThrow(
-        expect.objectContaining({
-          code: 'MIGRATION.INVALID_OPERATION_ENTRY',
-          message: expect.stringContaining(`At precheck[0].source.command.${path}, `),
-          fix: expect.stringContaining('rawAggregate'),
-        }),
-      );
-    },
-  );
-
-  it('keeps a key named __proto__ of a stage it converts a literal in', () => {
-    const projection = Object.fromEntries([
-      ['__proto__', MongoAggLiteral.of(new Long(5) as never)],
-    ]);
-    const source = () => ({
-      collection,
-      command: new AggregateCommand(collection, [new MongoProjectStage(projection)]),
-      meta: rawMeta,
-    });
+  it('stores a BSON value anywhere in a typed query', () => {
+    const stages: readonly MongoPipelineStage[] = [
+      new MongoGeoNearStage({
+        near: { type: 'Point', coordinates: [new Double(1), 2] },
+        distanceField: 'distance',
+      }),
+      new MongoProjectStage({ size: MongoAggLiteral.of(new Long(5) as never) }),
+      new MongoBucketStage({ groupBy: MongoAggFieldRef.of('at'), boundaries: [new Date(0), at] }),
+    ];
     const operation = dataTransform('t', {
-      check: { source },
-      run: () => rawUpdateMany(collection, {}, {}),
+      check: {
+        source: () => ({
+          collection,
+          command: new AggregateCommand(collection, stages),
+          meta: rawMeta,
+        }),
+      },
+      run: () => ({
+        collection,
+        command: new UpdateManyCommand(collection, MongoFieldFilter.of('at', '$lt', at as never), {
+          $set: { ref: ref as never },
+        }),
+        meta: rawMeta,
+      }),
     });
-    expect(JSON.stringify(operation.precheck)).toContain(
-      '"projection":{"__proto__":{"kind":"literal","value":{"$numberLong":"5"}}}',
-    );
+    const [stored] = JSON.parse(serializeMongoOps([operation]));
+    expect(stored.valueFormat).toBe('extendedJson');
+    expect(stored.precheck[0].source.command).toEqual({
+      kind: 'rawAggregate',
+      collection,
+      pipeline: [
+        {
+          $geoNear: {
+            near: { type: 'Point', coordinates: [{ $numberDouble: '1.0' }, 2] },
+            distanceField: 'distance',
+          },
+        },
+        { $project: { size: { $literal: { $numberLong: '5' } } } },
+        {
+          $bucket: {
+            groupBy: '$at',
+            boundaries: [{ $date: '1970-01-01T00:00:00Z' }, { $date: '2020-01-01T00:00:00Z' }],
+          },
+        },
+      ],
+    });
+    expect(stored.run[0].command).toEqual({
+      kind: 'rawUpdateMany',
+      collection,
+      filter: { at: { $lt: { $date: '2020-01-01T00:00:00Z' } } },
+      update: { $set: { ref: { $oid: '64b000000000000000000001' } } },
+    });
   });
 
-  it('refuses a BSON value in a typed update, and names the raw command to use', () => {
-    const command = new UpdateManyCommand(
-      collection,
-      MongoFieldFilter.of('at', '$lt', at as never),
-      {
-        $set: { done: true },
-      } as never,
-    );
-    const run = () => ({ collection, command, meta: rawMeta });
+  it.each<readonly [name: string, command: unknown]>([
+    [
+      'a spread copy of an update',
+      { ...new UpdateManyCommand(collection, MongoFieldFilter.eq('a', 1), { $set: { a: 2 } }) },
+    ],
+    ['a pipeline read from JSON', JSON.parse(JSON.stringify(new AggregateCommand(collection, [])))],
+    ['no command', undefined],
+  ])('refuses %s, which db migrate could not read', (_name, command) => {
+    const run = () => ({ collection, command, meta: rawMeta }) as never;
     expect(() => dataTransform('t', { run })).toThrow(
       expect.objectContaining({
-        message: expect.stringMatching(/^At run\[0\]\.command\.filter\.value, /),
-        fix: expect.stringMatching(
-          /rawUpdateMany\(…\) or rawAggregate\(…\), or delete with deleteDocuments\(/,
+        code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+        message: expect.stringMatching(
+          /^At run\[0\]\.command, operation "data_transform\.t" holds something other than a command/,
         ),
+        fix: expect.stringContaining('pass the query as the query builder made it'),
       }),
     );
   });

@@ -1,4 +1,6 @@
+import { rawCommandOf } from '@internal/mongo-lowering/raw-command';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import type { AnyMongoCommand, RawMongoCommand } from '@internal/mongo-query-ast/execution';
 import { type BsonLibrary, bsonClassTag } from '@internal/mongo-value';
 import {
   type ExtendedJsonRefusal,
@@ -58,8 +60,8 @@ function eachOf(map: Mapped): Mapped {
   };
 }
 
-/** Maps the values of a typed aggregate's syntax tree: what its field filters compare with, and its literals. */
-function typedPipeline(document: Mapped): Mapped {
+/** Maps the values in the `filter` of a check, which `ops.json` holds as a syntax tree: what each field filter compares with, and each literal. */
+function eachValueOfFilter(document: Mapped): Mapped {
   const node: Mapped = (value, path) => {
     if (Array.isArray(value)) return eachOf(node)(value, path);
     if (!isRecord(value)) return value;
@@ -77,23 +79,19 @@ function typedPipeline(document: Mapped): Mapped {
 
 /** Maps every document of an operation, given as the factories build it or as `ops.json` holds it: the one list of the places an operation keeps documents in. */
 function mapDocuments<T>(operation: T, document: Mapped): T {
-  const typed = typedPipeline(document);
-  const dmlCommand: Mapped = (command, path) => {
-    const kind = isRecord(command) ? command['kind'] : undefined;
-    return typeof kind === 'string' && kind.startsWith('raw')
-      ? mapMembers(command, path, {
-          filter: document,
-          update: document,
-          document,
-          documents: document,
-          pipeline: document,
-        })
-      : mapMembers(command, path, { pipeline: typed });
-  };
+  const filter = eachValueOfFilter(document);
+  const dmlCommand: Mapped = (command, path) =>
+    mapMembers(command, path, {
+      filter: document,
+      update: document,
+      document,
+      documents: document,
+      pipeline: document,
+    });
   const ddlCommand: Mapped = (command, path) =>
     mapMembers(command, path, { partialFilterExpression: document, validator: document });
   const plan: Mapped = (value, path) => mapMembers(value, path, { command: dmlCommand });
-  const checks = eachOf((check, path) => mapMembers(check, path, { source: plan, filter: typed }));
+  const checks = eachOf((check, path) => mapMembers(check, path, { source: plan, filter }));
   return blindCast<T, 'mapMembers returns the class it is given, with the same members'>(
     mapMembers(operation, '', {
       precheck: checks,
@@ -108,15 +106,39 @@ function mapDocuments<T>(operation: T, document: Mapped): T {
   );
 }
 
-/** An operation without the `resultShape` of its query plans, which says how a client decodes rows; no migration reads it, so `ops.json` does not hold it. */
-function withoutResultShapes<T>(operation: T): T {
-  const plan: Mapped = (value) => {
-    if (!isRecord(value) || !Object.hasOwn(value, 'resultShape')) return value;
+function isRawKind(kind: unknown): kind is RawMongoCommand['kind'] {
+  return typeof kind === 'string' && kind.startsWith('raw');
+}
+
+/** Whether the query builder made this command, which is not a raw one. A spread or JSON copy has the same members but not the class, so it can't be turned into a raw command. */
+function isBuilderCommand(command: unknown): command is AnyMongoCommand {
+  if (!isRecord(command) || isPlainRecord(command)) return false;
+  return typeof command['kind'] === 'string' && !isRawKind(command['kind']);
+}
+
+/**
+ * An operation whose queries are as `ops.json` stores them. A query of the query builder becomes the raw command it stands for, so that applying it compiles nothing. Its `resultShape` is left out: it says how a client decodes rows, and no migration reads it.
+ */
+function withStoredQueries<T>(operation: T, owner: string): T {
+  const command: Mapped = (value, path) => {
+    if (isRecord(value) && isRawKind(value['kind'])) return value;
+    if (isBuilderCommand(value)) return rawCommandOf(value);
+    throw refusalError(owner, path, {
+      path: '',
+      found: 'something other than a command, such as a copy of one the query builder made',
+      fix: 'pass the query as the query builder made it, or write it with rawUpdateMany(…) or rawAggregate(…)',
+      kind: 'other',
+    });
+  };
+  const plan: Mapped = (value, path) => {
+    if (!isRecord(value) || !Object.hasOwn(value, 'resultShape')) {
+      return mapMembers(value, path, { command });
+    }
     const { resultShape: _resultShape, ...stored } = value;
-    return stored;
+    return mapMembers(stored, path, { command });
   };
   const checks = eachOf((check, path) => mapMembers(check, path, { source: plan }));
-  return blindCast<T, 'only an optional member of its query plans is left out'>(
+  return blindCast<T, 'its queries keep their meaning, and lose only an optional member'>(
     mapMembers(operation, '', { precheck: checks, run: eachOf(plan), postcheck: checks }),
   );
 }
@@ -181,16 +203,8 @@ function refuseValuesElsewhere(operation: unknown, owner: string): void {
   throw refusalError(owner, lost, {
     path: '',
     kind: 'other',
-    ...(/^(?:precheck|run|postcheck)\b.*\.command\./.test(lost)
-      ? {
-          found: 'a BSON value where a query of the typed query builder does not store one',
-          fix: 'write the query with rawUpdateMany(…) or rawAggregate(…), or delete with deleteDocuments({ collection, filter }), which take a BSON value anywhere',
-        }
-      : {
-          found:
-            'a value JSON cannot hold, or Extended JSON, outside the documents of the operation',
-          fix: 'leave it out, or write it as text',
-        }),
+    found: 'a value JSON cannot hold, or Extended JSON, outside the documents of the operation',
+    fix: 'leave it out, or write it as text',
   });
 }
 
@@ -427,7 +441,7 @@ function lostMarkerFix(refusal: ExtendedJsonRefusal): ExtendedJsonRefusal {
     : refusal;
 }
 
-/** Maps the documents of `operation` with what `toExtendedJson` makes of each, or refuses it. */
+/** Lowers the queries of `operation`, then replaces each document with what `use` returns for its Extended JSON. Throws if a document can't be stored. */
 function encodeDocuments<T>(
   operation: T,
   owner: string,
@@ -435,17 +449,15 @@ function encodeDocuments<T>(
 ): T {
   const mayBeStored = isStored(operation);
   const refused = mayBeStored ? (refusal: ExtendedJsonRefusal) => refusal : lostMarkerFix;
-  const encoded = withoutResultShapes(
-    mapDocuments(operation, (document, place) =>
-      use(encodedAt(owner, place, document, refused, mayBeStored), document, place),
-    ),
+  const encoded = mapDocuments(withStoredQueries(operation, owner), (document, place) =>
+    use(encodedAt(owner, place, document, refused, mayBeStored), document, place),
   );
   refuseValuesElsewhere(encoded, owner);
   return encoded;
 }
 
 /**
- * Returns a MongoDB operation with its BSON values in the form `ops.json` stores them, which every operation factory does by itself. Use it for an operation you assemble, or change after a factory made it. What is already in stored form stays as it is. It writes nothing to a database.
+ * Returns a MongoDB operation as `ops.json` stores it, which every operation factory does by itself: its BSON values in stored form, and a query of the query builder as the raw command it stands for. Use it for an operation you assemble, or change after a factory made it. What is already in stored form stays as it is. It writes nothing to a database.
  */
 export function encodeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): T {
   let holdsExtendedJson = false;

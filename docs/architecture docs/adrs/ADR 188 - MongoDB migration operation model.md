@@ -205,15 +205,20 @@ The `dataTransform` factory takes a single `check` configuration and produces bo
 ```ts
 dataTransform('backfill-status', {
   check: {
-    source: () => agg.from('users').match((f) => f.status.exists(false)).limit(1),
+    source: () => query.from('users').match((f) => f.status.exists(false)).limit(1),
     expect: 'exists',
   },
-  run: () => raw.collection('users')
-    .updateMany({ status: { $exists: false } }, { $set: { status: 'active' } }),
+  run: () => query.from('users')
+    .match((f) => f.status.exists(false))
+    .updateMany((f) => [f.status.set('active')]),
 })
 ```
 
+Each query can come from the typed query builder, or be a raw command from `rawAggregate` or `rawUpdateMany`. Either way `ops.json` holds a raw command ([Queries of the query builder](#queries-of-the-query-builder)).
+
 The factory resolves this into a precheck with `expect: 'exists'` (violations found — run the transform) and a postcheck with `expect: 'notExists'` (no violations remain — transform succeeded). This gives idempotency and verification from a single check specification. Omitting `check` entirely produces empty arrays — always run, no idempotency guard.
+
+A `run` that inserts needs `expect: 'notExists'`, because its work is a document that is missing. With the default it would be skipped exactly then, and the migration would report success. So `dataTransform` refuses such a check when it is certain that `run` never inserts: the check has no `filter` of its own, reads the collection that `run` writes to with no stage but `$match` and `$limit`, and `run` only inserts, or is an upsert with the filter of the check. Any other check can't be judged. An insert of several documents needs one transform for each: with one check for all, a run that stopped after the first document would be skipped the next time. Only `dataTransform` refuses this, so a stored operation is read and applied as it is.
 
 #### The planner writes the check of a transform it scaffolds
 
@@ -301,9 +306,29 @@ The execute and postcheck phases follow the same pattern — each AST node seria
 
 On the deserialization side, the runner walks the JSON, matches `kind` discriminants, validates structure with Arktype schemas, and reconstructs live class instances. A `CreateIndexCommand` deserialized from JSON has the same `accept(visitor)` method and frozen properties as one constructed in code. This means the command executor, CLI formatter, or any future consumer can work with rehydrated operations as with planner-produced ones, apart from the BSON values in their documents, which only a rehydrated operation holds as they are.
 
+### Queries of the query builder
+
+A command of the typed query builder is a syntax tree: an `updateMany` holds a filter expression, and an `aggregate` a list of stages. `ops.json` doesn't store that tree, but the raw command that it stands for. The `updateMany` in the example [above](#one-factory-derives-both-precheck-and-postcheck) is stored as:
+
+```json
+{
+  "kind": "rawUpdateMany",
+  "collection": "users",
+  "filter": { "status": { "$exists": false } },
+  "update": { "$set": { "status": "active" } }
+}
+```
+
+- **Applying it compiles nothing** ([ADR 192](ADR%20192%20-%20ops.json%20is%20the%20migration%20contract.md)), and the format stays small. A reader for each command, stage and expression would put some 45 classes of the syntax tree into a stored format, and each new stage would change it.
+- **The client uses the same code.** `rawCommandOf` in `@internal/mongo-lowering` makes the raw command when `migration.ts` runs, and the MongoDB adapter turns a query of the client into documents with the same functions. So a query does the same in a migration as in the application.
+- **A copy of a command's members, such as `{ ...plan.command }`, is refused.** It has lost the class that is needed to lower it.
+- **`rawUpdateOne` and `rawUpdateMany` have an optional field `upsert`,** written only when it is `true`, so every other update is stored as before. `8.0.1` refuses a file with the field, and doesn't leave out the insert.
+- **The `filter` of a check stays a filter expression,** because the runner evaluates it.
+- **The reader still takes the syntax tree of an `aggregate`,** in a check and in `run`, because `8.0.1` wrote one and could read some of its stages, among them `$merge`. This release writes none. A query of the builder that no release could read is refused, and the error says to run the migration's `migration.ts` again.
+
 ### BSON values
 
-The documents in an operation can hold BSON values, in a query of the typed query builder only in its field filters and literals. JSON has no date, no ObjectId and no 64-bit integer. So a value that JSON cannot hold exactly is stored as [MongoDB Extended JSON v2](https://www.mongodb.com/docs/manual/reference/mongodb-extended-json/), and the operation says so in `valueFormat`:
+The documents in an operation can hold BSON values. JSON has no date, no ObjectId and no 64-bit integer. So a value that JSON cannot hold exactly is stored as [MongoDB Extended JSON v2](https://www.mongodb.com/docs/manual/reference/mongodb-extended-json/), and the operation says so in `valueFormat`:
 
 ```json
 {
@@ -315,7 +340,7 @@ The documents in an operation can hold BSON values, in a query of the typed quer
 ```
 
 - **Without `valueFormat`, a document goes to MongoDB as it is,** also one with a `$date` key. MongoDB would store that as a subdocument, so a release that does not know Extended JSON has to be stopped, and the field does that: a reader refuses a field it does not know.
-- **One value has one stored form, and the reader accepts no other,** because the migration hash is taken from the text. A number that JSON holds, so not `-0`, `NaN` or an infinity, stays a JSON number. So a migration whose values JSON holds exactly keeps its hash. (One exception: when a check reads with the typed query builder, running the `migration.ts` again writes another hash once, because the `resultShape` of the query is no longer stored.) A date is written so that a reviewer can read it.
+- **One value has one stored form, and the reader accepts no other,** because the migration hash is taken from the text. A number that JSON holds, so not `-0`, `NaN` or an infinity, stays a JSON number. So a migration whose values JSON holds exactly keeps its hash. (One exception: when a check reads with the typed query builder, or `run` is a typed pipeline that ends in `$merge`, running the `migration.ts` again writes another migration hash once, because the query is now stored as a raw command, and without its `resultShape`.) A date is written so that a reviewer can read it.
 - **A value that would lose its meaning is refused when `migration.ts` runs,** and never replaced by another: `undefined`, for example, or Extended JSON written by hand. (In an operation that has `valueFormat` already, Extended JSON is taken for a stored value, and refused only if it is not in the one form.) For the same reason Prisma writes no validator for a collection that has a field whose stored name is a key of Extended JSON, such as `$date`, because the validator would hold that key.
 
 This form becomes final when MongoDB is Generally Available ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md#what-only-a-family-or-target-below-ga-writes)).

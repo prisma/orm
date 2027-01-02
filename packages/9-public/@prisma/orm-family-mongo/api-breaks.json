@@ -5,7 +5,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "89b95955b020844e",
+    "fingerprint": "caa3bac3893216e5",
     "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; and `variantFilter`, the condition that a related document is of the variant the relation targets, so that `include()` no longer returns documents of other variants; code that builds an include by hand must set both. See upgrade-instructions/pending/mongo-include-alias and upgrade-instructions/pending/mongo-one-operation-per-field."
   },
   {
@@ -59,7 +59,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "2101abe231c17210",
+    "fingerprint": "ddc0f2fd3935d89d",
     "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone."
   },
   {
@@ -86,7 +86,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "2101abe231c17210",
+    "fingerprint": "ddc0f2fd3935d89d",
     "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone."
   },
   {
@@ -113,7 +113,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "3206f4b0d62d3694",
+    "fingerprint": "39d2fb32b1e54fec",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
   },
   {
@@ -122,7 +122,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "c4afdbfeaa1d8207",
+    "fingerprint": "03bd34501ca33f7c",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
   }
 ]

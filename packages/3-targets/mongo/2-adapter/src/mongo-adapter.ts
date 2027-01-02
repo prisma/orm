@@ -1,13 +1,14 @@
 import type { CodecCallContext } from '@internal/framework-components/codec';
 import { assembleMongoCodecRegistry, type MongoCodecRegistry } from '@internal/mongo-codec';
-import type { MongoAdapter, MongoDdlPlan, MongoLoweredDraft } from '@internal/mongo-lowering';
+import {
+  type MongoAdapter,
+  type MongoDdlPlan,
+  type MongoLoweredDraft,
+  structuralLowerCommand,
+} from '@internal/mongo-lowering';
 import type { AnyMongoDdlCommand } from '@internal/mongo-query-ast/control';
 import { keysToKeySpec } from '@internal/mongo-query-ast/control';
-import type {
-  MongoQueryPlan,
-  MongoUpdatePipelineStage,
-  MongoUpdateSpec,
-} from '@internal/mongo-query-ast/execution';
+import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import type {
   AnyMongoDdlWireCommand,
   AnyMongoDmlWireCommand,
@@ -34,14 +35,7 @@ import mongoRuntimeTarget from '@internal/target-mongo/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { assertNever } from '@internal/utils/invariant-error';
-import { structuralLowerFilter, structuralLowerPipeline } from './lowering';
 import { resolveDraftDoc } from './resolve-value';
-
-function isUpdatePipeline(
-  update: MongoUpdateSpec,
-): update is ReadonlyArray<MongoUpdatePipelineStage> {
-  return Array.isArray(update);
-}
 
 function isDraftUpdatePipeline(
   update: Record<string, unknown> | ReadonlyArray<Record<string, unknown>>,
@@ -93,143 +87,7 @@ class MongoAdapterImpl implements MongoAdapter {
   }
 
   structuralLower(plan: MongoQueryPlan): MongoLoweredDraft {
-    const { command } = plan;
-    switch (command.kind) {
-      case 'insertOne':
-        return { kind: 'insertOne', collection: command.collection, document: command.document };
-      case 'insertMany':
-        return {
-          kind: 'insertMany',
-          collection: command.collection,
-          documents: command.documents,
-        };
-      case 'updateOne':
-        return {
-          kind: 'updateOne',
-          collection: command.collection,
-          filter: structuralLowerFilter(command.filter),
-          update: isUpdatePipeline(command.update)
-            ? structuralLowerPipeline(command.update)
-            : command.update,
-          upsert: command.upsert,
-        };
-      case 'updateMany':
-        return {
-          kind: 'updateMany',
-          collection: command.collection,
-          filter: structuralLowerFilter(command.filter),
-          update: isUpdatePipeline(command.update)
-            ? structuralLowerPipeline(command.update)
-            : command.update,
-          upsert: command.upsert,
-        };
-      case 'deleteOne':
-        return {
-          kind: 'deleteOne',
-          collection: command.collection,
-          filter: structuralLowerFilter(command.filter),
-        };
-      case 'deleteMany':
-        return {
-          kind: 'deleteMany',
-          collection: command.collection,
-          filter: structuralLowerFilter(command.filter),
-        };
-      case 'findOneAndUpdate':
-        return {
-          kind: 'findOneAndUpdate',
-          collection: command.collection,
-          filter: structuralLowerFilter(command.filter),
-          update: isUpdatePipeline(command.update)
-            ? structuralLowerPipeline(command.update)
-            : command.update,
-          upsert: command.upsert,
-          sort: command.sort,
-          returnDocument: command.returnDocument,
-        };
-      case 'findOneAndDelete':
-        return {
-          kind: 'findOneAndDelete',
-          collection: command.collection,
-          filter: structuralLowerFilter(command.filter),
-          sort: command.sort,
-        };
-      case 'aggregate':
-        return {
-          kind: 'aggregate',
-          collection: command.collection,
-          pipeline: structuralLowerPipeline(command.pipeline),
-        };
-      case 'rawAggregate':
-        return {
-          kind: 'rawAggregate',
-          collection: command.collection,
-          pipeline: command.pipeline,
-          ...(command.bypassDocumentValidation === true ? { bypassDocumentValidation: true } : {}),
-          ...ifDefined('collation', command.collation),
-        };
-      case 'rawInsertOne':
-        return {
-          kind: 'rawInsertOne',
-          collection: command.collection,
-          document: command.document,
-        };
-      case 'rawInsertMany':
-        return {
-          kind: 'rawInsertMany',
-          collection: command.collection,
-          documents: command.documents,
-        };
-      case 'rawUpdateOne':
-        return {
-          kind: 'rawUpdateOne',
-          collection: command.collection,
-          filter: command.filter,
-          update: command.update,
-        };
-      case 'rawUpdateMany':
-        return {
-          kind: 'rawUpdateMany',
-          collection: command.collection,
-          filter: command.filter,
-          update: command.update,
-          bypassDocumentValidation: command.bypassDocumentValidation ?? false,
-        };
-      case 'rawDeleteOne':
-        return { kind: 'rawDeleteOne', collection: command.collection, filter: command.filter };
-      case 'rawDeleteMany':
-        return {
-          kind: 'rawDeleteMany',
-          collection: command.collection,
-          filter: command.filter,
-          ...ifDefined('collation', command.collation),
-        };
-      case 'rawFindOneAndUpdate':
-        return {
-          kind: 'rawFindOneAndUpdate',
-          collection: command.collection,
-          filter: command.filter,
-          update: command.update,
-          upsert: command.upsert,
-          sort: command.sort,
-          returnDocument: command.returnDocument,
-        };
-      case 'rawFindOneAndDelete':
-        return {
-          kind: 'rawFindOneAndDelete',
-          collection: command.collection,
-          filter: command.filter,
-          sort: command.sort,
-        };
-      // v8 ignore next 4
-      default: {
-        const _exhaustive: never = command;
-        return assertNever(
-          _exhaustive,
-          `Unknown command kind: ${blindCast<{ kind: string }, 'exhaustive switch fallback for error message'>(_exhaustive).kind}`,
-        );
-      }
-    }
+    return structuralLowerCommand(plan.command);
   }
 
   async resolveParams(
@@ -308,13 +166,13 @@ class MongoAdapterImpl implements MongoAdapter {
       case 'rawInsertMany':
         return new InsertManyWireCommand(draft.collection, draft.documents);
       case 'rawUpdateOne':
-        return new UpdateOneWireCommand(draft.collection, draft.filter, draft.update);
+        return new UpdateOneWireCommand(draft.collection, draft.filter, draft.update, draft.upsert);
       case 'rawUpdateMany':
         return new UpdateManyWireCommand(
           draft.collection,
           draft.filter,
           draft.update,
-          false,
+          draft.upsert,
           draft.bypassDocumentValidation,
         );
       case 'rawDeleteOne':

@@ -283,6 +283,15 @@ const EVERY_BSON_VALUE = `dataTransform('every-bson-value', {
           ),
       }),`;
 
+/** A write of the query builder with an `upsert`, which finds the seeded user and changes nothing. */
+const TYPED_UPSERT = `dataTransform('typed-upsert', {
+        run: () =>
+          mongoStatic({ contract: contractFromJson<End>(endContract) })
+            .query.from('users')
+            .match((f) => f.email.eq('ada@example.com'))
+            .upsertOne((f) => [f.nicknames.set([])]),
+      }),`;
+
 async function recordedByMongo(db: Db): Promise<string> {
   const collections: Document[] = [];
   const listed = await db.listCollections({}, { nameOnly: true }).toArray();
@@ -327,11 +336,11 @@ async function saveMongo(destination: Destination): Promise<void> {
           [
             [
               "dataTransform('User.plan', {",
-              `${EVERY_BSON_VALUE}\n      dataTransform('User.plan', {\n        invariantId: '${INVARIANT}',`,
+              `${EVERY_BSON_VALUE}\n      ${TYPED_UPSERT}\n      dataTransform('User.plan', {\n        invariantId: '${INVARIANT}',`,
             ],
             [
               "from '@prisma/orm-mongo/migration';\n",
-              "from '@prisma/orm-mongo/migration';\nimport {\n  Binary,\n  BSONRegExp,\n  BSONSymbol,\n  Code,\n  Decimal128,\n  Double,\n  Long,\n  MaxKey,\n  MinKey,\n  ObjectId,\n  Timestamp,\n} from '@prisma/orm-mongo/bson';\n",
+              "from '@prisma/orm-mongo/migration';\nimport {\n  Binary,\n  BSONRegExp,\n  BSONSymbol,\n  Code,\n  Decimal128,\n  Double,\n  Long,\n  MaxKey,\n  MinKey,\n  ObjectId,\n  Timestamp,\n} from '@prisma/orm-mongo/bson';\nimport mongoStatic, { contractFromJson } from '@prisma/orm-mongo/static';\n",
             ],
             ["placeholder('User.plan:update')", "{ $set: { plan: 'free' } }"],
             ['  placeholder,\n', ''],

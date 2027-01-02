@@ -1,12 +1,5 @@
 #!/usr/bin/env -S node
-import {
-  AggregateCommand,
-  MongoExistsExpr,
-  MongoLimitStage,
-  MongoMatchStage,
-  type MongoQueryPlan,
-  RawUpdateManyCommand,
-} from '@prisma/orm-mongo/query-ast/execution';
+import mongoStatic, { contractFromJson } from '@prisma/orm-mongo/static';
 import {
   dataTransform,
   Migration,
@@ -22,33 +15,8 @@ import startContract from '../../snapshots/a852c1787216c1ae7aae6ad5f2b622a83c49f
   type: 'json',
 };
 
-function existingProductsWithoutStatus(storageHash: string): MongoQueryPlan {
-  return {
-    collection: 'products',
-    command: new AggregateCommand('products', [
-      new MongoMatchStage(new MongoExistsExpr('status', false)),
-      new MongoLimitStage(1),
-    ]),
-    meta: { target: 'mongo', storageHash, lane: 'mongo-pipeline' },
-  };
-}
-
-function backfillRun(storageHash: string): MongoQueryPlan {
-  return {
-    collection: 'products',
-    // Raw command form: the typed query-builder (`mongoQuery(...).updateMany(...)`)
-    // produces the same logical plan but its JSON form is not yet handled by
-    // the runner's ops deserializer (TML-2506), so hand-authored data
-    // transforms use the raw command shape — matching the framework's
-    // data-transform test fixtures.
-    command: new RawUpdateManyCommand(
-      'products',
-      { status: { $exists: false } },
-      { $set: { status: 'active' } },
-    ),
-    meta: { target: 'mongo', storageHash, lane: 'mongo-raw' },
-  };
-}
+const { query } = mongoStatic({ contract: contractFromJson<End>(endContract) });
+const productsWithoutStatus = query.from('products').match((f) => f.status.exists(false));
 
 class BackfillProductStatus extends Migration<Start, End> {
   override readonly startContractJson = startContract;
@@ -72,7 +40,6 @@ class BackfillProductStatus extends Migration<Start, End> {
   // The validator is sourced from the end-state contract view so the op stays
   // in sync with the contract if the chain is ever re-emitted.
   override get operations() {
-    const storageHash = this.endContract.storage.storageHash;
     const productsValidator = this.endContract.collection.products.validator;
     return [
       setValidation('products', productsValidator.jsonSchema, {
@@ -80,8 +47,8 @@ class BackfillProductStatus extends Migration<Start, End> {
         validationAction: productsValidator.validationAction,
       }),
       dataTransform('backfill-product-status', {
-        check: { source: () => existingProductsWithoutStatus(storageHash) },
-        run: () => backfillRun(storageHash),
+        check: { source: () => productsWithoutStatus.limit(1) },
+        run: () => productsWithoutStatus.updateMany((f) => [f.status.set('active')]),
       }),
     ];
   }

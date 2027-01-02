@@ -13,8 +13,25 @@ import {
   CollModCommand,
   MongoExistsExpr,
 } from '@internal/mongo-query-ast/control';
-import { RawAggregateCommand } from '@internal/mongo-query-ast/execution';
+import {
+  AggregateCommand,
+  type AnyMongoCommand,
+  DeleteManyCommand,
+  DeleteOneCommand,
+  FindOneAndDeleteCommand,
+  InsertManyCommand,
+  InsertOneCommand,
+  MongoFieldFilter,
+  MongoMatchStage,
+  type MongoQueryPlan,
+  RawAggregateCommand,
+  RawInsertOneCommand,
+  RawUpdateOneCommand,
+  UpdateManyCommand,
+  UpdateOneCommand,
+} from '@internal/mongo-query-ast/execution';
 import { MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
+import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { ObjectId, UUID } from 'bson';
 import { MongoServerError } from 'mongodb';
@@ -28,6 +45,7 @@ import {
   rawUpdateMany,
   renameCollection,
   renameField,
+  setValidation,
   unsetField,
 } from '../src/core/migrations/migration-factories';
 import { MongoMigrationRunner } from '../src/core/migrations/mongo-runner';
@@ -140,6 +158,8 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
     expect(harness.driver.executeCalls.map((c) => c.kind)).toEqual([
       'aggregate',
       'updateMany',
+      'aggregate',
+      // The failure counts the documents the check still finds; here the driver answers with none.
       'aggregate',
     ]);
   });
@@ -1129,5 +1149,265 @@ describe('MongoMigrationRunner, a DDL command that fails for a reason other than
         executionChecks: { prechecks: false, postchecks: false, idempotencyChecks: false },
       }),
     ).rejects.toBe(ddlError);
+  });
+});
+
+describe('MongoMigrationRunner, a write of a data transform that MongoDB refuses', () => {
+  const query = (command: AnyMongoCommand): MongoQueryPlan => ({
+    collection: 'depots',
+    command,
+    meta: { target: 'mongo', storageHash: 'test', lane: 'mongo-query' },
+  });
+  const berlin = MongoFieldFilter.eq('_id', 'berlin');
+  const insert = new InsertManyCommand('depots', [{ _id: 'berlin' }, { _id: 'bonn' }]);
+  const error = Object.assign(new Error('E11000 duplicate key'), {
+    code: 11000,
+    codeName: 'DuplicateKey',
+  });
+
+  async function whyOf(
+    command: AnyMongoCommand,
+    options: { readonly check?: boolean; readonly error?: unknown } = {},
+  ): Promise<unknown> {
+    const harness = makeHarness();
+    harness.driver.failUpdateManyWith(options.error ?? error);
+    const source = () => query(new AggregateCommand('depots', [new MongoMatchStage(berlin)]));
+    const operation = dataTransform('change-depots', {
+      ...(options.check === true ? { check: { source, expect: 'notExists' } } : {}),
+      run: () => query(command),
+    });
+    const result = await executeFromMigrationDirectory(harness, [operation], {
+      dirName: '20261201T0000_change',
+    });
+    return failureFields(result.assertNotOk()).why;
+  }
+
+  it('says that inserted documents stay, and what a re-run does with and without a check', async () => {
+    expect(await whyOf(insert)).toMatch(
+      /^Documents inserted into collection \w+ before the error stay\. Delete them before you run the command again\. Without a check, a re-run inserts every document again/,
+    );
+    expect(await whyOf(insert, { check: true })).toMatch(
+      /^Documents inserted into collection \w+ before the error stay\..* Otherwise a re-run skips the whole insert when its check finds one of them/,
+    );
+  });
+
+  it('says that deleted documents stay removed', async () => {
+    expect(await whyOf(new DeleteManyCommand('depots', berlin))).toMatch(
+      /^Documents the delete removed before the error stay removed\. Fix what MongoDB names/,
+    );
+  });
+
+  it.each<readonly [kind: string, command: AnyMongoCommand]>([
+    ['insertOne', new InsertOneCommand('depots', { _id: 'berlin' })],
+    ['updateOne', new UpdateOneCommand('depots', berlin, { $set: { a: 1 } }, true)],
+    ['deleteOne', new DeleteOneCommand('depots', berlin)],
+    ['findOneAndDelete', new FindOneAndDeleteCommand('depots', berlin)],
+  ])('says that a failed %s changed no document', async (_kind, command) => {
+    expect(await whyOf(command)).toMatch(
+      /^The query changed no document\. Fix what MongoDB names; when it comes from the transform's query, /,
+    );
+  });
+
+  it.each<readonly [name: string, error: object]>([
+    ['could not confirm the write', { code: 64, result: { writeConcernError: { code: 64 } } }],
+    ['was sent the write twice', { code: 10107, errorLabels: ['RetryableWriteError'] }],
+  ])('does not say so when MongoDB %s', async (_name, fields) => {
+    const failure = Object.assign(new Error('failed'), fields);
+    expect(await whyOf(new DeleteOneCommand('depots', berlin), { error: failure })).toMatch(
+      /^MongoDB may have made the change: .* Check collection \w+ before/,
+    );
+  });
+
+  describe('because the validator of its collection rejects the document', () => {
+    const fill = new UpdateManyCommand('depots', berlin, { $set: { status: 'open' } });
+    const upsert = new UpdateOneCommand('depots', berlin, { $set: { status: 'open' } }, true);
+    const validator = { bsonType: 'object' };
+
+    async function adviceOn(
+      command: AnyMongoCommand,
+      ...later: readonly AnyMongoMigrationOperation[]
+    ): Promise<unknown> {
+      const harness = makeHarness();
+      harness.driver.failUpdateManyWith(
+        Object.assign(new Error('Document failed validation'), { code: 121 }),
+      );
+      const operation = dataTransform('fill', { run: () => query(command) });
+      const result = await executeFromMigrationDirectory(harness, [operation, ...later], {
+        dirName: '20261201T0000_change',
+      });
+      return failureFields(result.assertNotOk()).why;
+    }
+
+    it('says for an update to skip the validator that a later operation changes', async () => {
+      expect(
+        await adviceOn(fill, setValidation('depots', validator, { checkDocuments: true })),
+      ).toContain(
+        'with rawUpdateMany(collection, filter, update, { bypassDocumentValidation: true })',
+      );
+    });
+
+    it.each<readonly [name: string, command: AnyMongoCommand, checkDocuments: boolean]>([
+      ['an insert', upsert, true],
+      ['an update, when that operation checks no document', fill, false],
+    ])(
+      'says for %s to run after the operation that changes it',
+      async (_name, command, checkDocuments) => {
+        expect(
+          await adviceOn(command, setValidation('depots', validator, { checkDocuments })),
+        ).toContain(
+          'If what the query writes fits the new validator, put this data transform after that operation',
+        );
+      },
+    );
+
+    it('names the operation that changes the validator, and the collection after a rename', async () => {
+      const change = setValidation('stations', validator);
+      expect(await adviceOn(fill, renameCollection('depots', 'stations'), change)).toContain(
+        `Operation ${change.id}, later in this migration, changes the validator of collection depots, which is called stations by then. If what the query writes fits the new validator, put this data transform after that operation in the migration's migration.ts, and write to collection stations in it.`,
+      );
+    });
+
+    it('warns for an update of one document that rawUpdateMany changes every match', async () => {
+      const one = new RawUpdateOneCommand('depots', {}, { $set: { city: 'Berlin' } });
+      expect(
+        await adviceOn(one, setValidation('depots', validator, { checkDocuments: true })),
+      ).toContain('so the filter has to match only the one you mean');
+    });
+
+    it('says to change the query when no later operation changes the validator', async () => {
+      expect(await adviceOn(fill)).toContain(
+        "change the query in the migration's migration.ts so that what it writes fits the validator",
+      );
+    });
+  });
+});
+
+describe('MongoMigrationRunner, a data transform whose check still finds documents', () => {
+  async function failureOf(
+    source: MongoQueryPlan,
+    command: MongoQueryPlan['command'] = new DeleteManyCommand(
+      'users',
+      MongoFieldFilter.eq('status', null),
+    ),
+  ) {
+    const harness = makeHarness();
+    const found = [{ _id: 'berlin', documents: 2, documentId: 'berlin' }];
+    harness.driver.queueResponse(found);
+    harness.driver.queueResponse(found);
+    harness.driver.queueResponse([]);
+    harness.driver.queueResponse(found);
+    harness.driver.queueResponse(found);
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [
+        dataTransform('remove', {
+          check: { source: () => source },
+          run: () => ({ ...source, collection: command.collection, command }),
+        }),
+      ],
+      { dirName: '20261201T0000_change' },
+    );
+    return failureFields(result.assertNotOk());
+  }
+
+  it('does not call a delete an update', async () => {
+    const failure = await failureOf(makeCheckPlan());
+    expect(failure).toMatchObject({
+      message:
+        'Operation data_transform.remove failed: after its run, 2 documents in collection users still match its check',
+      why: expect.stringContaining('change what it runs in the migration'),
+    });
+  });
+
+  it('names the update and the check as what can be wrong, and says that inc happens again', async () => {
+    const { why } = await failureOf(makeCheckPlan(), makeRunPlan().command);
+    expect(why).toContain('change the update in the migration');
+    expect(why).toContain('change the filter of the check, and of the update');
+    expect(why).toContain('Leave a changed document as it is if they no longer select it');
+    expect(why).toContain('as inc does, undo the whole update in it first');
+  });
+
+  it('says for a copy that the check has to look for the copies', async () => {
+    const copy = new RawAggregateCommand('users', [
+      { $match: { status: null } },
+      { $merge: { into: 'archive' } },
+    ]);
+    const { why } = await failureOf(makeCheckPlan(), copy);
+    expect(why).toContain("in collection archive, with expect: 'notExists'");
+    expect(why).not.toContain('update');
+  });
+
+  it('does not say so for a copy into another database, which a check cannot read', async () => {
+    const copy = new RawAggregateCommand('users', [
+      { $match: { status: null } },
+      { $merge: { into: { db: 'backup', coll: 'archive' } } },
+    ]);
+    const { why } = await failureOf(makeCheckPlan(), copy);
+    expect(why).not.toContain('archive');
+    expect(why).toContain('change what it runs in the migration');
+  });
+
+  it('counts nothing when a later stage decides what the check finds', async () => {
+    const source = makeCheckPlan();
+    const failure = await failureOf({
+      ...source,
+      command: new RawAggregateCommand('users', [
+        { $match: { status: null } },
+        { $group: { _id: '$city', n: { $sum: 1 } } },
+        { $match: { n: { $gt: 1 } } },
+      ]),
+    });
+    expect(failure.message).toBe('Operation data_transform.remove failed during postcheck');
+  });
+});
+
+describe('MongoMigrationRunner, a data transform whose check does not find what it inserted', () => {
+  async function failureOf(command: MongoQueryPlan['command'], space?: string) {
+    const harness = makeHarness();
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [
+        dataTransform('add-depot', {
+          check: { source: () => makeCheckPlan(), expect: 'notExists' },
+          run: () => ({ ...makeRunPlan(), command }),
+        }),
+      ],
+      { dirName: '20261201T0000_change', ...ifDefined('spaceId', space) },
+    );
+    return failureFields(result.assertNotOk());
+  }
+
+  it('says that the document stays, that each run adds another, and that both have to name the same one', async () => {
+    expect(await failureOf(new RawInsertOneCommand('users', { name: 'Depot' }))).toMatchObject({
+      code: 'MIGRATION.POSTCHECK_FAILED',
+      message:
+        'Operation data_transform.add-depot failed: after its insert, its check does not find the document it looks for',
+      why: expect.stringMatching(
+        /^What the insert wrote stays in collection users, and each further run inserts again, which adds another document.*have to name the same document, for example by the same _id/,
+      ),
+    });
+  });
+
+  it.each([
+    ['the application', undefined],
+    ['an extension', 'geo'],
+  ])(
+    'says for an upsert of %s not to remove a document that was there before',
+    async (_, space) => {
+      const { why } = await failureOf(
+        new RawUpdateOneCommand('users', { _id: 1 }, { $set: { name: 'Depot' } }, { upsert: true }),
+        space,
+      );
+      expect(why).toContain('What the upsert wrote stays in collection users');
+      expect(why).toContain(
+        'remove the document if the upsert inserted it, or undo the change if it was there before',
+      );
+    },
+  );
+
+  it('names no migration.ts for the migration of an extension', async () => {
+    const { why } = await failureOf(new RawInsertOneCommand('users', { name: 'Depot' }), 'geo');
+    expect(why).toContain('only a new version of the extension can change its operations');
+    expect(why).not.toContain('migration.ts');
   });
 });

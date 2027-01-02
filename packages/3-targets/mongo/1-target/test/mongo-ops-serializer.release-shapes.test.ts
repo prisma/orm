@@ -148,3 +148,98 @@ describe('a $merge stage', () => {
     expect(() => deserializePipelineStage(json)).toThrow(/into/);
   });
 });
+
+describe('a query of the query builder that 8.0.1 stored and no release can read', () => {
+  const operation = (part: object) => ({
+    id: 'data_transform.t',
+    label: 't',
+    operationClass: 'data',
+    name: 't',
+    precheck: [],
+    run: [],
+    postcheck: [],
+    ...part,
+  });
+  const builderPlan = (command: object) => ({ collection: 'users', command, meta });
+  const update = { kind: 'updateMany', collection: 'users', filter: {}, update: {}, upsert: false };
+  const unwind = { kind: 'aggregate', collection: 'users', pipeline: [{ kind: 'unwind' }] };
+
+  it.each([
+    ['a write', { run: [builderPlan(update)] }],
+    [
+      'a stage of a check',
+      {
+        precheck: [{ description: 'c', source: builderPlan(unwind), filter: {}, expect: 'exists' }],
+      },
+    ],
+  ])('says for %s to run its migration.ts again', (_name, part) => {
+    expect(() => deserializeMongoOps([operation(part)])).toThrow(
+      expect.objectContaining({
+        fix: expect.stringContaining("Run the migration's migration.ts with node"),
+        nextActions: [expect.objectContaining({ command: 'node <migration folder>/migration.ts' })],
+      }),
+    );
+  });
+
+  it('still reads a pipeline that 8.0.1 could apply, also as the run', () => {
+    const copy = {
+      kind: 'aggregate',
+      collection: 'users',
+      pipeline: [
+        {
+          kind: 'match',
+          filter: { kind: 'field', field: 'kind', op: '$eq', value: 'guest' },
+        },
+        { kind: 'merge', into: 'guests', whenMatched: 'replace' },
+      ],
+    };
+    const [read] = deserializeMongoOps([operation({ run: [builderPlan(copy)] })]);
+    expect(JSON.parse(JSON.stringify(read))).toMatchObject({ run: [{ command: copy }] });
+  });
+
+  it('still reads an addFields stage, because 8.0.1 applied such a migration when its check found nothing to do', () => {
+    const copy = {
+      kind: 'aggregate',
+      collection: 'users',
+      pipeline: [
+        { kind: 'addFields', fields: { a: { kind: 'literal', value: { b: 1 } } } },
+        { kind: 'merge', into: 'guests' },
+      ],
+    };
+    const [read] = deserializeMongoOps([operation({ run: [builderPlan(copy)] })]);
+    expect(JSON.parse(JSON.stringify(read))).toMatchObject({ run: [{ command: copy }] });
+  });
+
+  it('still reads a raw insert whose check expects to find a document, which dataTransform refuses', () => {
+    const source = {
+      collection: 'users',
+      command: { kind: 'rawAggregate', collection: 'users', pipeline: [{ $match: { n: 1 } }] },
+      meta,
+    };
+    const insert = { kind: 'rawInsertOne', collection: 'users', document: { n: 1 } };
+    const filter = { kind: 'exists', field: '_id', exists: true };
+    const stored = operation({
+      precheck: [{ description: 'c', source, filter, expect: 'exists' }],
+      run: [{ collection: 'users', command: insert, meta }],
+      postcheck: [{ description: 'c', source, filter, expect: 'notExists' }],
+    });
+    expect(JSON.parse(JSON.stringify(deserializeMongoOps([stored])))).toMatchObject([stored]);
+  });
+
+  it('says for an extension to ask its author, whose migration.ts the user does not have', () => {
+    expect(() =>
+      deserializeMongoOps([operation({ run: [builderPlan(update)] })], { space: 'cipherstash' }),
+    ).toThrow(
+      expect.objectContaining({
+        fix: expect.stringMatching(/^(?!.*migration\.ts with node).*extension/),
+      }),
+    );
+  });
+
+  it('does not say so for a raw command', () => {
+    const raw = { kind: 'rawUpdateMany', collection: 'users', filter: {}, update: {}, other: 1 };
+    expect(() => deserializeMongoOps([operation({ run: [builderPlan(raw)] })])).toThrow(
+      expect.objectContaining({ fix: expect.stringContaining('report it with the operation') }),
+    );
+  });
+});

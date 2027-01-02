@@ -194,7 +194,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
         check: { source: () => rawAggregate('users', [{ $match: { status: 'old' } }]) },
         run: () => makeRunPlan(),
       }),
-      says: "Change the update in the migration's migration.ts so it changes them too; then run that migration.ts with node; then run the command again.",
+      says: 'Then run that migration.ts with node; then run the command again.',
     },
     {
       stop: 'a user who may not skip document validation',

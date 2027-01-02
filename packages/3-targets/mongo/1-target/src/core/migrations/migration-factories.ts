@@ -11,6 +11,7 @@ import {
   reportsValidator,
 } from '@internal/family-mongo/schema-verify';
 import {
+  canonicalize,
   defaultMongoIndexName,
   MONGO_INDEX_OPTION_KEYS,
   type MongoIndexOptionKey,
@@ -45,6 +46,8 @@ import {
   type MongoQueryPlan,
   RawAggregateCommand,
   RawDeleteManyCommand,
+  RawInsertManyCommand,
+  RawInsertOneCommand,
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import { createFieldAccessor } from '@internal/mongo-query-builder';
@@ -165,6 +168,7 @@ export function dataTransform(
     check?: {
       source: () => MongoQueryPlan | Buildable;
       filter?: MongoFilterExpr;
+      /** What `source` finds while there is work to do. The default, `'exists'`, is for a `run` that changes documents. A `run` that inserts needs `'notExists'`. */
       expect?: 'exists' | 'notExists';
       description?: string;
     };
@@ -188,7 +192,7 @@ export function dataTransform(
 
   const run: MongoQueryPlan[] = [resolveQuery(options.run())];
 
-  return encodeBsonValues({
+  const operation = encodeBsonValues<MongoDmlOperation>({
     id: `data_transform.${name}`,
     label: `Data transform: ${name}`,
     operationClass: 'data',
@@ -198,6 +202,48 @@ export function dataTransform(
     run,
     postcheck,
   });
+  refuseCheckThatSkipsInsert(operation);
+  return operation;
+}
+
+/**
+ * Refuses a check that expects to find a document when `run` inserts into the collection the check reads: without such a document the transform is skipped, so it never inserts. Another check can be right, so this refuses only one that consists of `$match` and `$limit`, and for an upsert only one with the upsert's own filter.
+ */
+function refuseCheckThatSkipsInsert(operation: MongoDmlOperation): void {
+  const [check] = operation.precheck;
+  const command = operation.run[0]?.command;
+  if (check?.expect !== 'exists' || check.filter !== MATCH_ALL_FILTER) return;
+  const source = check.source.command;
+  if (!(source instanceof RawAggregateCommand) || source.collection !== command?.collection) return;
+  const onlyMatches = source.pipeline.every((stage) =>
+    Object.keys(stage).every((key) => key === '$match' || key === '$limit'),
+  );
+  if (!onlyMatches) return;
+  const inserts = command instanceof RawInsertManyCommand || command instanceof RawInsertOneCommand;
+  const upserts =
+    'upsert' in command &&
+    command.upsert === true &&
+    canonicalize(matchFiltersOf(source)) === canonicalize([command.filter]);
+  if (!inserts && !upserts) return;
+  throw mongoTargetError(
+    'MIGRATION.INVALID_OPERATION_ENTRY',
+    `Operation "${operation.id}" runs only if its check finds a document (expect: 'exists', the default), but its run ${inserts ? 'only inserts into the collection the check reads. So the transform is skipped while the document is missing, and fails otherwise' : 'is an upsert with the filter of the check. So the transform is skipped whenever there is something to insert'}.`,
+    {
+      ...correctOrGoAround(
+        'MIGRATION.INVALID_OPERATION_ENTRY',
+        command instanceof RawInsertManyCommand && command.documents.length > 1
+          ? "write one data transform for each document, for example with documents.map(...), each under its own name. Its check looks for this one document, with expect: 'notExists', so that it is inserted only if it is missing. One check for all of them is not enough: if the insert stopped part way, the next run would skip the rest"
+          : inserts
+            ? "let the check find the document that run inserts, and add expect: 'notExists' to the check"
+            : "add expect: 'notExists' to the check, to insert the document only if it is missing. To insert or update it, leave the check out, if the update gives the same result when it runs twice, so not with inc. To change only documents that exist, use updateOne instead",
+      ),
+      meta: { context: 'dataTransform', operationId: operation.id },
+    },
+  );
+}
+
+function matchFiltersOf(command: RawAggregateCommand): readonly unknown[] {
+  return command.pipeline.flatMap((stage) => ('$match' in stage ? [stage['$match']] : []));
 }
 
 /**

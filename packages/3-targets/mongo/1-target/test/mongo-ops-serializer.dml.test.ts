@@ -112,6 +112,19 @@ describe('deserializeDmlCommand', () => {
       });
     });
 
+    it.each([RawUpdateOneCommand, RawUpdateManyCommand])(
+      'round-trips upsert on %o, and writes none when it is not given',
+      (Command) => {
+        const update = { $set: { a: 1 } };
+        const upserting = JSON.stringify(new Command('users', {}, update, { upsert: true }));
+        expect(JSON.parse(upserting)).toHaveProperty('upsert', true);
+        expect(JSON.stringify(deserializeDmlCommand(JSON.parse(upserting)))).toBe(upserting);
+        for (const options of [undefined, {}, { upsert: false }]) {
+          expect(JSON.stringify(new Command('users', {}, update, options))).not.toContain('upsert');
+        }
+      },
+    );
+
     it('round-trips rawDeleteOne', () => {
       const cmd = new RawDeleteOneCommand('users', { _id: '1' });
       const json = JSON.parse(JSON.stringify(cmd));
