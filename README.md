@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2027-01-02 08:51 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
+Updated 2027-01-02 08:52 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 2 other things.
 
@@ -100,7 +100,7 @@ Nothing to approve.
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says correctly what it takes away, also the tables of an extension that the project has removed | Follows [#31700](https://github.com/prisma/orm/pull/31700) |
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Finished and read. An owner has to ask Steward for its evaluation, because it has more than 100 files. Then your approval |
 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0.3 is the oldest server that Prisma supports, and the commands refuse an older one | Steward's public evaluation is being asked for. Then your approval |
-| [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | Being cut down to the smallest change that helps ordinary users |
+| [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | Cut from 26 files to about 6, judged, and being built on the branch of [#31655](https://github.com/prisma/orm/pull/31655). Then Steward, then you |
 | [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | MongoDB gets `tx.transaction(fn)`, which answers your objection. It is being built here |
 | [#31657](https://github.com/prisma/orm/pull/31657) | Data changes in migrations can use the typed query builder | In work again: takes in `main`, then its reviews and Steward |
 | [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | Takes in the final [#31647](https://github.com/prisma/orm/pull/31647) now, and follows it |
