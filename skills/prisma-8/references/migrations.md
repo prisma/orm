@@ -437,7 +437,20 @@ MigrationCLI.run(import.meta.url, M);
   ```
 
   For several documents, write one such transform for each. An `insertMany` has one check for all of them, so after a run that stopped half way, the check can find the first one and skip the rest.
-- **Use `rawUpdateMany(collection, filter, update, options?)` or `rawAggregate(collection, pipeline, options?)`,** imported with the factories, when the write has to skip the collection's validator (`{ bypassDocumentValidation: true }`), or when an update sets a list or an embedded document that holds an `ObjectId`, which the types of `set` and `push` do not take yet. Both take stored names.
+- **Use `rawUpdateMany(collection, filter, update, options?)` or `rawAggregate(collection, pipeline, options?)`,** imported with the factories, when the write has to skip the collection's validator, as the next point says, or when an update sets a list or an embedded document that holds an `ObjectId`, which the types of `set` and `push` do not take yet. Both take stored names.
+- **To fill a new field, or to write a value that the old validator refuses, use `rawUpdateMany` with `{ bypassDocumentValidation: true }`, before the validator change.** Until that operation has run, the collection has its old validator, which refuses a field it does not know. A typed write cannot skip it, so `db migrate` stops with MongoDB error 121, `Document failed validation`. The validator change then checks the documents:
+
+  ```typescript
+  const missing = { status: { $exists: false } };
+
+  dataTransform('fill-status', {
+    check: { source: () => rawAggregate('products', [{ $match: missing }, { $limit: 1 }]) },
+    run: () =>
+      rawUpdateMany('products', missing, { $set: { status: 'active' } }, { bypassDocumentValidation: true }),
+  });
+  ```
+
+  A document that `run` inserts has the new shape already, so put that transform after the validator change.
 
 Self-emit the same way: `node <package dir>/migration.ts`. If the contract has not changed, the transform also needs an `invariantId` and a ref, or `db migrate` does not run it: see *Workflow — Author a migration by hand*.
 

@@ -229,7 +229,7 @@ function refuseCheckThatSkipsInsert(operation: MongoDmlOperation): void {
     'MIGRATION.INVALID_OPERATION_ENTRY',
     `Operation "${operation.id}" runs only if its check finds a document (expect: 'exists', the default), but its run ${inserts ? 'only inserts into the collection the check reads. So the transform is skipped while the document is missing, and fails otherwise' : 'is an upsert with the filter of the check. So the transform is skipped whenever there is something to insert'}.`,
     {
-      fix: `In migration.ts, ${inserts ? "let the check find the document that run inserts, and add expect: 'notExists' to the check" : "add expect: 'notExists' to the check, to insert the document only if it is missing. To insert or update it, leave the check out. To change only documents that exist, use updateOne instead"}. Then run the file again.`,
+      fix: `In migration.ts, ${command instanceof RawInsertManyCommand && command.documents.length > 1 ? "write one data transform for each document, with a check that finds this document, and expect: 'notExists'. With one check for all of them, a run that stopped after the first document would be skipped the next time, and the others would be missing" : inserts ? "let the check find the document that run inserts, and add expect: 'notExists' to the check" : "add expect: 'notExists' to the check, to insert the document only if it is missing. To insert or update it, leave the check out. To change only documents that exist, use updateOne instead"}. Then run the file again.`,
       meta: { context: 'dataTransform', operationId: operation.id },
     },
   );

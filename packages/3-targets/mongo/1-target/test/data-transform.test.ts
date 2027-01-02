@@ -19,6 +19,7 @@ import {
   RawUpdateManyCommand,
   UpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
+import { ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { dataTransform } from '../src/core/migrations/migration-factories';
 import {
@@ -237,6 +238,22 @@ describe('the check of a transform that inserts', () => {
     meta: makePlanMeta(),
   });
 
+  it('says for several documents to write one transform for each, since one check cannot tell which are missing', () => {
+    expect(() =>
+      dataTransform('add-depots', {
+        check: { source: () => makeCheckPlan() },
+        run: () => ({
+          ...insert('users'),
+          command: new InsertManyCommand('users', [{ _id: 'berlin' }, { _id: 'bonn' }]),
+        }),
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        fix: expect.stringContaining('write one data transform for each document'),
+      }),
+    );
+  });
+
   it('is refused when it expects to find a document in the collection it inserts into', () => {
     expect(() =>
       dataTransform('add-depot', {
@@ -298,6 +315,17 @@ describe('the check of a transform that upserts', () => {
       command: new AggregateCommand('users', [new MongoMatchStage(filter), ...stages]),
       meta: makePlanMeta(),
     });
+
+  it('is refused for an ObjectId, too', () => {
+    const byId = () =>
+      MongoFieldFilter.eq('_id', new ObjectId('64b000000000000000000001') as never);
+    expect(() =>
+      dataTransform('t', {
+        check: { source: find(byId(), new MongoLimitStage(1)) },
+        run: () => upsert(byId()),
+      }),
+    ).toThrow(expect.objectContaining({ code: 'MIGRATION.INVALID_OPERATION_ENTRY' }));
+  });
 
   it('is refused when it expects to find a document, with the filter of the upsert', () => {
     expect(() =>

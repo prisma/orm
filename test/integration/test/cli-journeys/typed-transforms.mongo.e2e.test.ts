@@ -59,14 +59,14 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
     writeFileSync(
       path,
       readFileSync(path, 'utf-8')
-        .replace(/import \{ ?/, 'import { dataTransform, ')
+        .replace(/import \{ ?/, 'import { dataTransform, rawUpdateMany, ')
         .replace(/\nclass /, () => `\n${HEADER}\nclass `)
         .replace('return [', () => `return [\n${operations},\n`),
     );
     const opsPath = join(dir, 'ops.json');
     rmSync(opsPath);
     const emitted = await selfEmitMigration(ctx, ['--dir', dir, '--config', ctx.configPath]);
-    return { emitted, output: `${emitted.stdout}\n${emitted.stderr}`, opsPath };
+    return { dir, emitted, output: `${emitted.stdout}\n${emitted.stderr}`, opsPath };
   }
 
   /** Runs the migration's `migration.ts` and applies it, then runs `db migrate` once more, which must change nothing. */
@@ -230,5 +230,71 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
     expect(await orders.findOne({ step: 'upsertOne by id' })).toMatchObject({
       _id: new ObjectId('64b000000000000000000002'),
     });
+  });
+
+  it('refuses a typed write of a field that the old validator does not know, and says to skip validation', async () => {
+    const journey = await initialized('typed_new_field');
+    const orders = journey.db.collection('orders');
+    await orders.insertMany([1, 2].map((n) => ({ step: 'open', n, tags: [] })));
+    const unfilled = 'orders.match((f) => f.note.exists(false))';
+
+    const { dir, emitted, output } = await author(
+      journey,
+      `dataTransform('fill-note', { check: { source: () => ${unfilled}.limit(1) }, run: () => ${unfilled}.updateMany((f) => [f.note.set('none')]) })`,
+    );
+    expect(emitted.exitCode, output).toBe(0);
+    const failed = await runMigrate(journey.ctx);
+    expect(failed.exitCode).not.toBe(0);
+    expect(`${failed.stdout}\n${failed.stderr}`.replace(/\s+/g, ' ')).toContain(
+      'rawUpdateMany(collection, filter, update, { bypassDocumentValidation: true })',
+    );
+
+    const path = join(dir, 'migration.ts');
+    const typed = `${unfilled}.updateMany((f) => [f.note.set('none')])`;
+    const source = readFileSync(path, 'utf-8');
+    expect(source).toContain(typed);
+    writeFileSync(
+      path,
+      source.replace(
+        typed,
+        () =>
+          `rawUpdateMany('orders', { note: { $exists: false } }, { $set: { note: 'none' } }, { bypassDocumentValidation: true })`,
+      ),
+    );
+    const again = await selfEmitMigration(journey.ctx, [
+      '--dir',
+      dir,
+      '--config',
+      journey.ctx.configPath,
+    ]);
+    expect(again.exitCode, again.stderr).toBe(0);
+    const applied = await runMigrate(journey.ctx);
+    expect(applied.exitCode, applied.stderr).toBe(0);
+    expect(await orders.distinct('note')).toEqual(['none']);
+  });
+
+  it('finishes an update that stopped half way, without changing a document twice', async () => {
+    const journey = await initialized('typed_resumed');
+    const orders = journey.db.collection('orders');
+    await orders.insertMany(
+      [1, 'two', 3].map((n) => ({ step: 'open', n, tags: [] })),
+      { bypassDocumentValidation: true },
+    );
+    const open = `orders.match((f) => f.step.eq('open'))`;
+    const { emitted, output } = await author(
+      journey,
+      `dataTransform('close', { check: { source: () => ${open}.limit(1) }, run: () => ${open}.updateMany((f) => [f.step.set('closed'), f.n.inc(10)]) })`,
+    );
+    expect(emitted.exitCode, output).toBe(0);
+
+    expect((await runMigrate(journey.ctx)).exitCode).not.toBe(0);
+    expect(await orders.countDocuments({ step: 'closed' })).toBe(1);
+    await orders.updateOne({ n: 'two' }, { $set: { n: 2 } });
+    const resumed = await runMigrate(journey.ctx);
+
+    expect(resumed.exitCode, resumed.stderr).toBe(0);
+    expect(await orders.find().sort({ n: 1 }).toArray()).toMatchObject(
+      [11, 12, 13].map((n) => ({ step: 'closed', n })),
+    );
   });
 });

@@ -25,6 +25,7 @@ import {
   MongoMatchStage,
   type MongoQueryPlan,
   RawAggregateCommand,
+  UpdateManyCommand,
   UpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
 import { MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
@@ -41,6 +42,7 @@ import {
   rawUpdateMany,
   renameCollection,
   renameField,
+  setValidation,
   unsetField,
 } from '../src/core/migrations/migration-factories';
 import { MongoMigrationRunner } from '../src/core/migrations/mongo-runner';
@@ -1211,5 +1213,100 @@ describe('MongoMigrationRunner, a write of a data transform that MongoDB refuses
     expect(await whyOf(new DeleteOneCommand('depots', berlin), { error: failure })).toMatch(
       /^MongoDB may have made the change: .* Check collection \w+ before/,
     );
+  });
+
+  describe('because the validator of its collection rejects the document', () => {
+    const fill = new UpdateManyCommand('depots', berlin, { $set: { status: 'open' } });
+    const upsert = new UpdateOneCommand('depots', berlin, { $set: { status: 'open' } }, true);
+    const validator = { bsonType: 'object' };
+
+    async function adviceOn(
+      command: AnyMongoCommand,
+      ...later: readonly AnyMongoMigrationOperation[]
+    ): Promise<unknown> {
+      const harness = makeHarness();
+      harness.driver.failUpdateManyWith(
+        Object.assign(new Error('Document failed validation'), { code: 121 }),
+      );
+      const operation = dataTransform('fill', { run: () => query(command) });
+      const result = await executeFromMigrationDirectory(harness, [operation, ...later], {
+        dirName: '20261201T0000_change',
+      });
+      return failureFields(result.assertNotOk()).why;
+    }
+
+    it('says for an update to skip the validator that a later operation changes', async () => {
+      expect(
+        await adviceOn(fill, setValidation('depots', validator, { checkDocuments: true })),
+      ).toContain(
+        'with rawUpdateMany(collection, filter, update, { bypassDocumentValidation: true })',
+      );
+    });
+
+    it.each<readonly [name: string, command: AnyMongoCommand, checkDocuments: boolean]>([
+      ['an insert', upsert, true],
+      ['an update, when that operation checks no document', fill, false],
+    ])(
+      'says for %s to run after the operation that changes it',
+      async (_name, command, checkDocuments) => {
+        expect(
+          await adviceOn(command, setValidation('depots', validator, { checkDocuments })),
+        ).toContain('put this data transform after that operation');
+      },
+    );
+
+    it('says to change the query when no later operation changes the validator', async () => {
+      expect(await adviceOn(fill)).toContain(
+        "change the query in the migration's migration.ts so that what it writes fits the validator",
+      );
+    });
+  });
+});
+
+describe('MongoMigrationRunner, a data transform whose check still finds documents', () => {
+  async function failureOf(source: MongoQueryPlan) {
+    const harness = makeHarness();
+    const found = [{ _id: 'berlin', documents: 2, documentId: 'berlin' }];
+    harness.driver.queueResponse(found);
+    harness.driver.queueResponse(found);
+    harness.driver.queueResponse([]);
+    harness.driver.queueResponse(found);
+    harness.driver.queueResponse(found);
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [
+        dataTransform('remove', {
+          check: { source: () => source },
+          run: () => ({
+            ...source,
+            command: new DeleteManyCommand('users', MongoFieldFilter.eq('status', null)),
+          }),
+        }),
+      ],
+      { dirName: '20261201T0000_change' },
+    );
+    return failureFields(result.assertNotOk());
+  }
+
+  it('does not call a delete an update', async () => {
+    const failure = await failureOf(makeCheckPlan());
+    expect(failure).toMatchObject({
+      message:
+        'Operation data_transform.remove failed: after its run, 2 documents in collection users still match its check',
+      why: expect.stringContaining('Change what the transform runs in the migration'),
+    });
+  });
+
+  it('counts nothing when a later stage decides what the check finds', async () => {
+    const source = makeCheckPlan();
+    const failure = await failureOf({
+      ...source,
+      command: new RawAggregateCommand('users', [
+        { $match: { status: null } },
+        { $group: { _id: '$city', n: { $sum: 1 } } },
+        { $match: { n: { $gt: 1 } } },
+      ]),
+    });
+    expect(failure.message).toBe('Operation data_transform.remove failed during postcheck');
   });
 });

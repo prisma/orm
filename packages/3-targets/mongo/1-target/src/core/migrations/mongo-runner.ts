@@ -81,6 +81,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import {
   AggregateCommand,
+  type AnyMongoCommand,
   type MongoQueryPlan,
   RawAggregateCommand,
   RawDeleteManyCommand,
@@ -1699,7 +1700,7 @@ type LaterValidator =
  * whose validator the migration's operations do not touch, so the runner cannot tell.
  */
 function laterValidator(
-  target: CopyTarget,
+  target: Pick<CopyTarget, 'collection' | 'database'>,
   later: readonly AnyMongoMigrationOperation[],
 ): LaterValidator {
   if (target.database !== undefined) return { kind: 'unknown' };
@@ -2036,6 +2037,23 @@ function failedWriteText(op: MongoDmlOperation, plan: MongoQueryPlan, error: obj
   }
 }
 
+/** What to do when the validator of its collection rejected what a data transform's query wrote: the change that fits what the migration does to this validator later. */
+function writeRejectedAdvice(command: AnyMongoCommand, later: LaterValidator): string {
+  const end =
+    "change the query in the migration's migration.ts so that what it writes fits the validator.";
+  if (later.kind === 'none' || later.kind === 'unknown') {
+    return `No later operation of this migration changes the validator of collection ${command.collection}, so ${end}`;
+  }
+  const changed = `A later operation of this migration ${later.kind === 'removed' ? 'removes' : 'changes'} the validator of collection ${command.collection}${later.collection === command.collection ? '' : `, as collection ${later.collection}`}.`;
+  const updates =
+    command.kind === 'rawUpdateMany' ||
+    command.kind === 'rawUpdateOne' ||
+    command.kind === 'rawFindOneAndUpdate';
+  return later.kind === 'replaced' && updates && command.upsert !== true
+    ? `${changed} If the new validator takes the documents, write the update in the migration's migration.ts with rawUpdateMany(collection, filter, update, { bypassDocumentValidation: true }), which skips the present validator. The later operation then checks the documents.`
+    : `${changed} If what the query writes fits the contract the migration ends at, put this data transform after that operation in the migration's migration.ts.`;
+}
+
 /**
  * The failure when a rewrite fails after MongoDB began it: documents it reached may already be
  * rewritten. A planner cast that meets a value `$convert` cannot cast names the field, which the
@@ -2127,7 +2145,19 @@ function rewriteFailure(
           'MIGRATION.EXECUTION_FAILED',
           `Operation ${op.id} failed: MongoDB error ${mongoError}: ${reason}`,
           {
-            why: `${failedWriteText(op, plan, error)} ${position.source === 'appMigration' ? `Fix what MongoDB names; when it comes from the ${plan.command.kind === 'rawUpdateMany' ? 'update' : "transform's query"}, change it in the migration's migration.ts; then run that migration.ts with node.` : `${noMigrationTs(position.source)}Fix what MongoDB names in the database.`} ${rerunText('Then run the command again', ranBefore(position, position.operationIndex + 1))}`,
+            why: `${failedWriteText(op, plan, error)} ${
+              position.source === 'appMigration'
+                ? mongoCode === MONGO_DOCUMENT_VALIDATION
+                  ? `${writeRejectedAdvice(
+                      plan.command,
+                      laterValidator(
+                        { collection: plan.command.collection, database: undefined },
+                        position.plan.slice(position.operationIndex + 1),
+                      ),
+                    )} Then run that migration.ts with node.`
+                  : `Fix what MongoDB names; when it comes from the ${plan.command.kind === 'rawUpdateMany' ? 'update' : "transform's query"}, change it in the migration's migration.ts; then run that migration.ts with node.`
+                : `${noMigrationTs(position.source)}Fix what MongoDB names in the database.`
+            } ${rerunText('Then run the command again', ranBefore(position, position.operationIndex + 1))}`,
             meta: {
               operationId: op.id,
               mongoCode,
@@ -3095,7 +3125,7 @@ export class MongoMigrationRunner {
   }
 
   /**
-   * The failure when a rewrite's check still finds documents after its update: how many, one `_id`,
+   * The failure when a rewrite's check still finds documents after it ran: how many, one `_id`,
    * and the query that finds them all. Only a data transform's update is the user's to change.
    */
   private async documentsStillMatchingFailure(
@@ -3105,9 +3135,8 @@ export class MongoMigrationRunner {
   ): Promise<MongoMigrationRunnerResult | undefined> {
     const [check] = op.postcheck;
     const command = check?.source.command;
-    if (check?.expect !== 'notExists' || !(command instanceof RawAggregateCommand))
-      return undefined;
-    const match: unknown = Reflect.get(command.pipeline[0] ?? {}, '$match');
+    if (check === undefined || command === undefined) return undefined;
+    const match = noDocumentMatchOf(check, command.collection);
     if (typeof match !== 'object' || match === null) return undefined;
     const counted = await this.firstRow({
       ...check.source,
@@ -3121,16 +3150,17 @@ export class MongoMigrationRunner {
     const one = documents === 1;
     const documentId = mongoshText(counted?.['documentId']);
     const query = `db.getCollection(${JSON.stringify(command.collection)}).find(${mongoshText(match)})`;
+    const updates = op.run.every(({ command: { kind } }) => /update/i.test(kind));
     return runnerFailure(
       'MIGRATION.POSTCHECK_FAILED',
-      `Operation ${op.id} failed: after its update, ${documents} ${one ? 'document' : 'documents'} in collection ${command.collection} still ${one ? 'matches' : 'match'} its check`,
+      `Operation ${op.id} failed: after its ${updates ? 'update' : 'run'}, ${documents} ${one ? 'document' : 'documents'} in collection ${command.collection} still ${one ? 'matches' : 'match'} its check`,
       {
         why: [
           `${one ? 'It has' : 'One of them has'} _id ${documentId}. Find them all with ${query} in mongosh.`,
           op.operationClass === 'data'
             ? source === 'appMigration'
               ? rerunText(
-                  "Change the update in the migration's migration.ts so it changes them too; then run that migration.ts with node; then run the command again",
+                  `Change ${updates ? 'the update' : 'what the transform runs'} in the migration's migration.ts so ${updates ? 'it changes them too' : 'that its check no longer finds them'}; then run that migration.ts with node; then run the command again`,
                   before,
                 )
               : `${noMigrationTs(source)}${rerunText('Change them in mongosh so the check no longer finds them; then run the command again', before)}`
