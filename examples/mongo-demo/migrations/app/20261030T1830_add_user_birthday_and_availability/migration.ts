@@ -4,8 +4,8 @@ import type { Contract as Start } from '../../snapshots/67f1d52f18da541ccd030486
 import startContract from '../../snapshots/67f1d52f18da541ccd030486b4ec0eb47de26edffdd25153ba30b5b9a00c474c/contract.json' with {
   type: 'json',
 };
-import type { Contract as End } from '../../snapshots/004c60bbf57e72911a77d7de3977421d4e866f6a16c1d3f66a022eb7bf51e0a4/contract';
-import endContract from '../../snapshots/004c60bbf57e72911a77d7de3977421d4e866f6a16c1d3f66a022eb7bf51e0a4/contract.json' with {
+import type { Contract as End } from '../../snapshots/87e911948b8827dea6e2ca14018aff3800ba77e285818559cc45424cbf72d8ad/contract';
+import endContract from '../../snapshots/87e911948b8827dea6e2ca14018aff3800ba77e285818559cc45424cbf72d8ad/contract.json' with {
   type: 'json',
 };
 
@@ -40,7 +40,10 @@ class M extends Migration<Start, End> {
                     },
                   ],
                 },
-                availableFrom: { bsonType: ['null', 'string'] },
+                availableFrom: {
+                  bsonType: ['null', 'string'],
+                  pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}$(?!\\n)',
+                },
                 bio: { bsonType: ['null', 'string'] },
                 birthday: { bsonType: ['null', 'date'] },
                 email: { bsonType: 'string' },

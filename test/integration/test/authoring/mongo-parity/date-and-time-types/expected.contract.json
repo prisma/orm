@@ -265,13 +265,16 @@
                       "bsonType": "date"
                     },
                     "lasts": {
-                      "bsonType": "string"
+                      "bsonType": "string",
+                      "pattern": "^([+-]P(?!$)([0-9]+Y)?([0-9]+M)?([0-9]+W)?([0-9]+D)?(T(?!$)([0-9]+H)?([0-9]+M)?([0-9]+(\\.[0-9]+)?S)?)?|P(?!$)(-?[0-9]+Y)?(-?[0-9]+M)?(-?[0-9]+W)?(-?[0-9]+D)?(T(?!$)(-?[0-9]+H)?(-?[0-9]+M)?(-?[0-9]+(\\.[0-9]+)?S)?)?)$(?!\\n)"
                     },
                     "opensAt": {
-                      "bsonType": "string"
+                      "bsonType": "string",
+                      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}$(?!\\n)"
                     },
                     "opensValue": {
-                      "bsonType": "string"
+                      "bsonType": "string",
+                      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}$(?!\\n)"
                     },
                     "updatedAt": {
                       "bsonType": "date"
@@ -302,7 +305,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "13044bffe9f15af905d7d95523db73afc0f25c88b5955c8794d64a61b50ed2b0"
+    "storageHash": "c917715111dcf22fff98de45612cd6b730b21d265bfce2235cfcc2add82170e9"
   },
   "execution": {
     "executionHash": "cd51955ace8b4807cbfdfcb585c98f2a4e87bd56d0c40f25cda90412ca3c4666",

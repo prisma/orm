@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'004c60bbf57e72911a77d7de3977421d4e866f6a16c1d3f66a022eb7bf51e0a4'>;
+  StorageHashBase<'87e911948b8827dea6e2ca14018aff3800ba77e285818559cc45424cbf72d8ad'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -253,7 +253,10 @@ type ContractBase = Omit<
                         },
                       ];
                     };
-                    readonly availableFrom: { readonly bsonType: readonly ['null', 'string'] };
+                    readonly availableFrom: {
+                      readonly bsonType: readonly ['null', 'string'];
+                      readonly pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}$(?!\\n)';
+                    };
                     readonly bio: { readonly bsonType: readonly ['null', 'string'] };
                     readonly birthday: { readonly bsonType: readonly ['null', 'date'] };
                     readonly email: { readonly bsonType: 'string' };

@@ -96,6 +96,9 @@
 (not exported) interface PipelineChainState, readonly required property collection: string
 (not exported) interface PipelineChainState, readonly required property stages: ReadonlyArray<MongoPipelineStage>
 (not exported) interface PipelineChainState, readonly required property storageHash: string
+(not exported) interface PropertyValues
+(not exported) interface PropertyValues, readonly required property accepted: readonly MongoAcceptedValues[]
+(not exported) interface PropertyValues, readonly required property written: readonly string[]
 (not exported) interface RawAggregateOptions
 (not exported) interface RawAggregateOptions, readonly optional property bypassDocumentValidation?: boolean
 (not exported) interface RawAggregateOptions, readonly optional property collation?: MongoCollation
@@ -692,21 +695,32 @@
 ./contract-ts: type RefusalKey = { readonly kind: 'base'; readonly variant: string; } | { readonly kind: 'collectionSettings'; readonly model: string; } | { readonly kind: 'discriminator'; readonly model: string; } | { readonly kind: 'enum'; readonly enumName: string; } | { readonly kind: 'enumMember'; readonly enumName: string; readonly member: string; } | { readonly kind: 'field'; readonly owner: FieldOwner; readonly field: string; } | { readonly kind: 'index'; readonly model: string; readonly position: number; } | { readonly kind: 'model'; readonly model: string; } | { readonly kind: 'relation'; readonly model: string; readonly relation: string; } | { readonly kind: 'valueObject'; readonly valueObject: string; }
 ./contract-ts: type RelationNode = EmbedRelationNode | ReferenceRelationNode
 ./contract-ts: type RestatedFieldDifference = NonExhaustive<'many' | 'nullable' | 'storedName' | 'type'>
+./contract/data-type: function acceptedValuesOfCodec(codecId: string, lookups: TypeLookups): readonly MongoAcceptedValues[]
 ./contract/data-type: function bsonTypesOfCodec(codecId: string, lookups: TypeLookups): readonly string[] | undefined
 ./contract/data-type: function codecStoresValue(codecId: string, json: JsonValue, lookups: TypeLookups): boolean
 ./contract/data-type: function codecTypeParamsProblem(codecId: string, typeParams: Readonly<Record<string, unknown>>, lookups: TypeLookups): DataTypeParamsProblem | undefined
 ./contract/data-type: function isMongoDataType(type: DataType): type is MongoDataType
 ./contract/data-type: function mongoDataType<Params extends DataTypeParams = DataTypeParams>(id: string, spec: MongoDataTypeSpec<Params>): MongoDataType
 ./contract/data-type: function temporaryValueOfCodec(codecId: string, lookups: TypeLookups): MongoTemporaryValue | undefined
+./contract/data-type: interface MongoAcceptedValues
+./contract/data-type: interface MongoAcceptedValues, readonly optional property maximum?: number
+./contract/data-type: interface MongoAcceptedValues, readonly optional property minimum?: number
+./contract/data-type: interface MongoAcceptedValues, readonly optional property whole?: true
+./contract/data-type: interface MongoAcceptedValues, readonly required property bsonType: string
 ./contract/data-type: interface MongoDataType extends DataType
 ./contract/data-type: interface MongoDataType, readonly required property mongo: MongoDataTypeFacts
 ./contract/data-type: interface MongoDataTypeFacts
+./contract/data-type: interface MongoDataTypeFacts, readonly optional property accepts?: readonly MongoAcceptedValues[]
 ./contract/data-type: interface MongoDataTypeFacts, readonly optional property temporaryValue?: MongoTemporaryValue
+./contract/data-type: interface MongoDataTypeFacts, readonly optional property textForm?: MongoTextForm
 ./contract/data-type: interface MongoDataTypeFacts, readonly required property bsonTypes: readonly string[]
 ./contract/data-type: interface MongoTemporaryValue
 ./contract/data-type: interface MongoTemporaryValue, readonly required property expression: JsonValue
 ./contract/data-type: interface MongoTemporaryValue, readonly required property text: string
-./contract/data-type: type MongoDataTypeSpec<Params extends DataTypeParams = DataTypeParams> = DataTypeSpec<Params> & { readonly bsonTypes: readonly string[]; readonly temporaryValue?: MongoTemporaryValue; }
+./contract/data-type: interface MongoTextForm
+./contract/data-type: interface MongoTextForm, readonly required property example: string
+./contract/data-type: interface MongoTextForm, readonly required property pattern: string
+./contract/data-type: type MongoDataTypeSpec<Params extends DataTypeParams = DataTypeParams> = DataTypeSpec<Params> & { readonly bsonTypes: readonly string[]; readonly accepts?: readonly MongoAcceptedValues[]; readonly textForm?: MongoTextForm; readonly temporaryValue?: MongoTemporaryValue; }
 ./contract/entity-kinds: const collectionEntityKind: EntityKindDescriptor<MongoCollectionInput, MongoCollection>
 ./contract/entity-kinds: const valueObjectEntityKind: EntityKindDescriptor<MongoValueObjectInput, MongoValueObject>
 ./contract/entity-kinds: const valueSetEntityKind: EntityKindDescriptor<MongoValueSetInput, MongoValueSet>
@@ -866,6 +880,7 @@
 ./contract: function ownStoredNameOf(model: StoredNamesModel, fieldName: string): string
 ./contract: function ownStoredNamesOf(model: StoredNamesModel): Readonly<Record<string, string>>
 ./contract: function propertyBsonTypesOf(schema: unknown): readonly string[]
+./contract: function propertyValuesOf(schema: unknown): PropertyValues | undefined
 ./contract: function recursiveGroupsOf(storage: Pick<StorageBase, 'namespaces'>, models: Record<string, Pick<ValidatorModel, 'fields' | 'relations'>>): ReadonlyMap<string, number>
 ./contract: function resolveMongoToOneRelationFields(model: ContractModel<MongoModelStorage>, relation: ContractToOneRelation): MongoToOneRelationFields
 ./contract: function sameKindOfDocumentIn(shapes: readonly ValidatorDocumentShape[], shape: ValidatorDocumentShape): SameKindOfDocument | undefined

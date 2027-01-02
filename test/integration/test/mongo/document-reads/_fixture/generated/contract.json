@@ -239,6 +239,166 @@
         "entries": {
           "collection": {
             "T": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid",
+                        "kind": "scalar"
+                      }
+                    },
+                    "b": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/bool@1",
+                        "dataType": "mongo/bool",
+                        "kind": "scalar"
+                      }
+                    },
+                    "big": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/int64@1",
+                        "dataType": "mongo/int64",
+                        "kind": "scalar"
+                      }
+                    },
+                    "bytes": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/binary@1",
+                        "dataType": "mongo/binary",
+                        "kind": "scalar"
+                      }
+                    },
+                    "dt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "dataType": "mongo/date",
+                        "kind": "scalar"
+                      }
+                    },
+                    "f": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/double@1",
+                        "dataType": "mongo/double",
+                        "kind": "scalar"
+                      }
+                    },
+                    "i": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/int64Number@1",
+                        "dataType": "mongo/int64",
+                        "kind": "scalar"
+                      }
+                    },
+                    "i32": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/int32@1",
+                        "dataType": "mongo/int32",
+                        "kind": "scalar"
+                      }
+                    },
+                    "json": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/json@1",
+                        "dataType": "mongo/json",
+                        "kind": "scalar"
+                      }
+                    },
+                    "oid": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "dataType": "mongo/objectid",
+                        "kind": "scalar"
+                      }
+                    },
+                    "point": {
+                      "nullable": false,
+                      "type": {
+                        "entityKind": "valueObject",
+                        "entityName": "Point",
+                        "kind": "valueObject",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "pointo": {
+                      "nullable": true,
+                      "type": {
+                        "entityKind": "valueObject",
+                        "entityName": "Point",
+                        "kind": "valueObject",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "points": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": false,
+                      "type": {
+                        "entityKind": "valueObject",
+                        "entityName": "Point",
+                        "kind": "valueObject",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "role": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string",
+                        "kind": "scalar"
+                      },
+                      "valueSet": {
+                        "entityKind": "valueSet",
+                        "entityName": "Role",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "s": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string",
+                        "kind": "scalar"
+                      }
+                    },
+                    "so": {
+                      "nullable": true,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string",
+                        "kind": "scalar"
+                      }
+                    },
+                    "tags": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "dataType": "mongo/string",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection"
             }
           },
@@ -252,6 +412,7 @@
                   "nullable": false,
                   "type": {
                     "codecId": "mongo/string@1",
+                    "dataType": "mongo/string",
                     "kind": "scalar"
                   }
                 },
@@ -259,6 +420,7 @@
                   "nullable": false,
                   "type": {
                     "codecId": "mongo/int64Number@1",
+                    "dataType": "mongo/int64",
                     "kind": "scalar"
                   }
                 }
@@ -279,7 +441,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "d5bc203eab2793b0176728d738551c4e4b1e4b14dde95781ffe519fb7a19e9f4"
+    "storageHash": "21a39239c4b7cecb24cb4a23c69e5a1d6f45867f79dbff5348df882fc304dcf5"
   },
   "requiredCapabilities": [],
   "extensions": {},
