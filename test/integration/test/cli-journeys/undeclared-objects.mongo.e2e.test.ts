@@ -264,7 +264,7 @@ describe('Journey: db init on a MongoDB database with undeclared objects', {
           {
             kind: 'MIGRATION.POLICY_VIOLATION',
             summary:
-              'widening operation disallowed: Add validator on users. To leave collection "users" without a validator, write the whole contract in TypeScript, with `controlPolicy: \'tolerated\'` on the model stored in it, and declare only the indexes that the collection has',
+              'widening operation disallowed: Add validator on users. To leave collection "users" as it is, write the whole contract in TypeScript, with `controlPolicy: \'tolerated\'` on the model stored in it, and declare only the indexes that the collection has',
           },
         ],
       },

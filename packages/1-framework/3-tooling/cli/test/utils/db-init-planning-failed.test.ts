@@ -117,7 +117,7 @@ describe('a db init whose first contract conflicts with the database', () => {
       },
       {
         ...refusedWidening,
-        why: '`db init` only adds what the database lacks, so the contract has to match what the database has.',
+        why: '`db init` creates what is missing and never changes what already exists, so the contract has to match what the database has.',
       },
       reservedName,
     ]);
@@ -221,12 +221,12 @@ describe('a db init that stops while it runs', () => {
       runFailed('MIGRATION.PRECHECK_FAILED', {
         rowsWithoutValue: [{ ...rows, field: 'Item.code' }],
       }),
-      'Make field "Item.code" optional in the contract source, because existing rows have no value for it',
+      'Make field "Item.code" optional in the contract source, because existing rows have no value for it. You can make it required afterwards, by a migration, once every row has a value',
     ],
     [
       'rows without a value for a field that is not named',
       runFailed('MIGRATION.PRECHECK_FAILED', { rowsWithoutValue: [{ ...rows, field: undefined }] }),
-      'Make the field optional in the contract source, because existing rows have no value for it',
+      'Make the field optional in the contract source, because existing rows have no value for it. You can make it required afterwards, by a migration, once every row has a value',
     ],
   ])('at %s, says what to change in the contract', (_name, error, label) => {
     expect(labelsOf(error)[0]).toBe(label);
@@ -238,7 +238,7 @@ describe('a db init that stops while it runs', () => {
       {
         kind: 'user-choice',
         label:
-          'Read what stopped the run in the message above. If it is something that the database already has, such as equal values where the contract allows each only once, take that out of the contract source and emit the contract. Otherwise, resolve it',
+          'Read what stopped the run in the message above. If it is something that the database already has, such as duplicates under a unique constraint, take what conflicts with it out of the contract source and emit the contract. Otherwise, resolve it',
       },
       { kind: 'run-command', label: 'Then run `db init` again', command: '{bin} db init' },
     ]);
@@ -300,7 +300,7 @@ describe('a db init on a database that is signed with this contract', () => {
       {
         kind: 'run-command',
         label:
-          'The database is signed with this contract, but it has changed since. See what differs, which changes nothing',
+          'The database is signed with this contract, but it has changed since. See what differs, which changes nothing. If the change was meant, change the contract source to match it; otherwise, undo it in the database',
         command: '{bin} db verify',
       },
     ]);
@@ -349,7 +349,10 @@ describe('the why of a conflict on a database that the application has signed', 
 
       expect(error.meta?.['conflicts']).toEqual([
         { ...typeMismatch, why: 'Prisma cannot make this change.' },
-        { ...refusedWidening, why: '`db init` only adds what the database lacks.' },
+        {
+          ...refusedWidening,
+          why: '`db init` creates what is missing and never changes what already exists.',
+        },
       ]);
     },
   );

@@ -22,7 +22,7 @@ import {
   type MongoContract,
   mongoModelsOf,
 } from '@internal/mongo-contract';
-import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
+import type { MongoSchemaIR, MongoSchemaValidator } from '@internal/mongo-schema-ir';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, type Result } from '@internal/utils/result';
@@ -235,7 +235,7 @@ function planMongoCalls(
   const drops: OpFactoryCall[] = [];
   const creates: OpFactoryCall[] = [];
   const validatorOps: OpFactoryCall[] = [];
-  const collectionsWithoutValidator = new Map<OpFactoryCall, string>();
+  const adviceOnValidator = new Map<OpFactoryCall, string>();
   const mutableOptionOps: OpFactoryCall[] = [];
   const collDrops: OpFactoryCall[] = [];
   const conflicts: MongoPlannerConflict[] = [];
@@ -264,8 +264,11 @@ function planMongoCalls(
     drops.push(...planned.drops);
     creates.push(...planned.creates);
     validatorOps.push(...planned.validatorOps);
-    if (schemas.origin.collection(collName)?.validator === undefined) {
-      for (const call of planned.validatorOps) collectionsWithoutValidator.set(call, collName);
+    for (const call of planned.validatorOps) {
+      adviceOnValidator.set(
+        call,
+        keepValidatorText(collName, schemas.origin.collection(collName)?.validator),
+      );
     }
     mutableOptionOps.push(...planned.mutableOptionOps);
     collDrops.push(...planned.collDrops);
@@ -291,7 +294,7 @@ function planMongoCalls(
     if (!options.policy.allowedOperationClasses.includes(call.operationClass)) {
       conflicts.push({
         kind: 'MIGRATION.POLICY_VIOLATION',
-        summary: `${call.operationClass} operation disallowed: ${call.label}${keepWithoutValidatorText(collectionsWithoutValidator.get(call))}`,
+        summary: `${call.operationClass} operation disallowed: ${call.label}${adviceOnValidator.get(call) ?? ''}`,
         why: `Policy does not allow '${call.operationClass}' operations`,
         refusedOperationClass: call.operationClass,
       });
@@ -305,11 +308,13 @@ function planMongoCalls(
   return { kind: 'success', calls: allCalls, warnings };
 }
 
-/** A contract in PSL always describes a validator. `db init` may not add one to a collection that exists, so only a contract in TypeScript fits such a collection. Under `tolerated`, Prisma creates no index either, so an index that only the contract has would be missing for good. */
-function keepWithoutValidatorText(collection: string | undefined): string {
-  if (collection === undefined) return '';
-  const name = JSON.stringify(collection);
-  return `. To leave collection ${name} without a validator, write the whole contract in TypeScript, with \`controlPolicy: 'tolerated'\` on the model stored in it, and declare only the indexes that the collection has`;
+/** Prisma writes the validator of a managed collection from its models alone, always with the level `strict` and the action `error`, and PSL has no control policy on MongoDB. `db init` may not change the validation of a collection that exists, so only a contract in TypeScript fits one that differs. Under `tolerated`, Prisma creates no index either, so an index that only the contract has would be missing for good. */
+function keepValidatorText(collection: string, live: MongoSchemaValidator | undefined): string {
+  const limit =
+    live === undefined
+      ? ''
+      : ". A contract can't state a validator's level or action, nor most rules written by hand";
+  return `${limit}. To leave collection ${JSON.stringify(collection)} as it is, write the whole contract in TypeScript, with \`controlPolicy: 'tolerated'\` on the model stored in it, and declare only the indexes that the collection has`;
 }
 
 export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'> {

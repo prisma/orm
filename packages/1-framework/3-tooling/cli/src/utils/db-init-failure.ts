@@ -105,7 +105,7 @@ function changeContractAdvice(
 function databaseChangedSinceSignedAdvice(invocation: CliInvocation): RunnerAdvice {
   return [
     runCommandAction(
-      'The database is signed with this contract, but it has changed since. See what differs, which changes nothing',
+      'The database is signed with this contract, but it has changed since. See what differs, which changes nothing. If the change was meant, change the contract source to match it; otherwise, undo it in the database',
       cliCommand(invocation, 'db verify'),
     ),
   ];
@@ -125,7 +125,7 @@ function unknownFailureAdvice(context: DbInitFailureContext): RunnerAdvice {
   return [
     chooseAction(
       context.signatureState === 'first-contract'
-        ? 'Read what stopped the run in the message above. If it is something that the database already has, such as equal values where the contract allows each only once, take that out of the contract source and emit the contract. Otherwise, resolve it'
+        ? 'Read what stopped the run in the message above. If it is something that the database already has, such as duplicates under a unique constraint, take what conflicts with it out of the contract source and emit the contract. Otherwise, resolve it'
         : 'Read what stopped the run in the message above, and resolve it',
     ),
     runCommandAction('Then run `db init` again', dbInitRerunWithRef(context)),
@@ -148,8 +148,8 @@ function dbInitWhy(
       : 'Prisma cannot make this change.';
   }
   return contractGivesWay
-    ? '`db init` only adds what the database lacks, so the contract has to match what the database has.'
-    : '`db init` only adds what the database lacks.';
+    ? '`db init` creates what is missing and never changes what already exists, so the contract has to match what the database has.'
+    : '`db init` creates what is missing and never changes what already exists.';
 }
 
 /** Replaces the `why` of a conflict that `db init` can't resolve by adding. The planner writes it for every command that plans, so it can advise a migration or a change to the database. The cause stays in the `summary`. */
@@ -244,7 +244,7 @@ function contractEditAfterFailedRun(
   if (facts.rowsWithoutValue !== undefined) {
     const field = facts.rowsWithoutValue[0]?.field;
     return editFileAction(
-      `Make ${field === undefined ? 'the field' : `field "${field}"`} optional in the contract source, because existing rows have no value for it`,
+      `Make ${field === undefined ? 'the field' : `field "${field}"`} optional in the contract source, because existing rows have no value for it. You can make it required afterwards, by a migration, once every row has a value`,
     );
   }
   if (schemaCheckIssues(failure) !== undefined) {

@@ -239,7 +239,7 @@ withTempDir(({ createTempDir }) => {
           {
             kind: 'edit-file',
             label:
-              'Make field "User.role" optional in the contract source, because existing rows have no value for it',
+              'Make field "User.role" optional in the contract source, because existing rows have no value for it. You can make it required afterwards, by a migration, once every row has a value',
           },
           { command: 'prisma-test contract infer --output database-contract.psl' },
           { command: 'prisma-test contract emit' },

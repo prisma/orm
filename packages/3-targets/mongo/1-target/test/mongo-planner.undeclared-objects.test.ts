@@ -9,6 +9,7 @@ import {
   MongoSchemaCollectionOptions,
   MongoSchemaIndex,
   type MongoSchemaIndexOptions,
+  MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
@@ -219,6 +220,22 @@ describe('MongoMigrationPlanner under a policy that only adds, as db init plans'
       expect(refusedSummaries(users([]), live)).toContainEqual(
         expect.stringMatching(/^widening operation disallowed: (Add|Update) validator on users/),
       );
+    });
+
+    it.each([
+      { set: 'level', differs: { validationLevel: 'moderate' } },
+      { set: 'action', differs: { validationAction: 'warn' } },
+    ] as const)('a validator with another $set, which no contract can state', ({ differs }) => {
+      const { validator } = liveUsers();
+      if (validator === undefined) throw new Error('Expected a validator');
+      const live = new MongoSchemaCollection({
+        name: 'users',
+        validator: new MongoSchemaValidator({ ...validator, ...differs }),
+      });
+
+      expect(refusedSummaries(users([]), live)).toEqual([
+        "widening operation disallowed: Update validator on users. A contract can't state a validator's level or action, nor most rules written by hand. To leave collection \"users\" as it is, write the whole contract in TypeScript, with `controlPolicy: 'tolerated'` on the model stored in it, and declare only the indexes that the collection has",
+      ]);
     });
 
     it('an option that the contract does not declare and MongoDB cannot remove', () => {

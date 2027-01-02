@@ -12,7 +12,7 @@ import {
   labelsOf,
   runStep,
 } from '../utils/db-init-advice';
-import { engineError, runDbInit, runDbSign } from '../utils/journey-test-helpers';
+import { engineError, runDbInit, runDbSign, runDbUpdate } from '../utils/journey-test-helpers';
 import { writeMongoExtensionConfig } from '../utils/journey-workspace-helpers';
 import { writeExtension } from '../utils/mongo-extension-project';
 import {
@@ -97,6 +97,58 @@ describe('MongoDB: db init when the contract and the database do not fit', {
       expect([await stateOf(journey, 'events'), await stateOf(journey, 'audit_log')]).toEqual(
         before,
       );
+    },
+  );
+
+  it.each([
+    { set: 'a level', options: { validationLevel: 'moderate' } },
+    { set: 'an action', options: { validationAction: 'warn' } },
+    { set: 'a rule in the schema', rule: { minLength: 3 } },
+    {
+      set: 'a rule beside the schema and a level',
+      options: { validationLevel: 'moderate' },
+      beside: { $expr: { $ne: ['$name', 'x'] } },
+    },
+    { set: 'a rule without a schema', withoutSchema: { name: { $ne: 'x' } } },
+  ])(
+    'keeps $set that somebody set in a validator by hand',
+    async ({ set, options = {}, rule = {}, beside = {}, withoutSchema }) => {
+      const journey = setup(`init_keeps_${set.replaceAll(' ', '_')}`);
+      const { db } = journey;
+      await useSchema(journey, EVENT, 'contract in PSL');
+      expectPassed(await runDbInit(journey.ctx, []), 'db init');
+      await db.collection('prisma_signatures').deleteMany({});
+      const { validator } = (await stateOf(journey, 'events')).options;
+      const written = validator?.['$jsonSchema'];
+      await db.command({
+        collMod: 'events',
+        validator: withoutSchema ?? {
+          $jsonSchema: {
+            ...written,
+            properties: { ...written.properties, name: { ...written.properties.name, ...rule } },
+          },
+          ...beside,
+        },
+        ...options,
+      });
+      await db.collection('events').insertOne({ name: 'launch' });
+      const before = await stateOf(journey, 'events');
+
+      const refused = await runDbInit(journey.ctx, ['--json']);
+
+      expect(engineError(refused), refused.stdout).toMatchObject({
+        code: 'MIGRATION.PLANNING_FAILED',
+        why: expect.stringContaining("with `controlPolicy: 'tolerated'` on the model stored in it"),
+      });
+      expect(commandsOf(refused)).toEqual(TO_MATCH);
+      expectNoAdviceToChangeTheDatabase(refused);
+
+      await useFixture(journey, 'contract-events-tolerated.ts', 'contract in TypeScript');
+      for (const step of commandsOf(refused).slice(-2)) {
+        expectPassed(await runStep(journey.ctx, step), step);
+      }
+      expectPassed(await runDbUpdate(journey.ctx, ['--no-interactive']), 'db update');
+      expect(await stateOf(journey, 'events')).toEqual(before);
     },
   );
 

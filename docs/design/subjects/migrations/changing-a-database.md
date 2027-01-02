@@ -64,18 +64,18 @@ Operations that are worked out from a difference can't provide a [data invariant
 
 ### If the contract and the database conflict, `db init` keeps the database
 
-Say a database has a table `user` whose column `age` is `text`, and the contract declares `age` as an integer. That is a *conflict*: the contract asks for something that the database can't have unless something in it changes. `db init` only adds, so it stops.
+Say a database has a table `user` whose column `age` is `text`, and the contract declares `age` as an integer. That is a *conflict*: the contract asks for something that the database can't have unless something in it changes. `db init` creates what is missing and never changes what already exists, so it stops.
 
 **It then says to change the contract, and never the database.**[^POS-81675] People run `db init` to set up a new database, or to bring an existing one under Prisma. So we take them to have decided that Prisma leaves alone what is there. `db update` would convert the column, and a warning before it doesn't make that the right advice. Somebody can still want the database to change, but that is a decision of its own, and `db init` doesn't suggest it.
 
 [^POS-81675]: **POS-81675.** If the contract conflicts with what the database has, `db init` must never advise a change to the database. *Applies to:* Every run of `db init` on a database without a signature of the application, or with that of the empty contract, on every target.
 
-Here, the contract source declares `age` as text, by hand or with the help of `contract infer`, and `contract emit` follows. If the contract then only describes what the database has, `db sign` finishes, and changes no table. If it also declares something new, `db init` creates that. The conflict can also be in the rows. They have no value for a new required field: then the field is made optional. Or a new unique constraint meets duplicates: then it is left out.
+Here, the contract source declares `age` as text, by hand or with the help of `contract infer`, and `contract emit` follows. If the contract then only describes what the database has, `db sign` finishes, and changes no table. If it also declares something new, `db init` creates that. The conflict can also be in the rows. They have no value for a new required field: then the field is made optional, and a later migration can make it required. Or a new unique constraint meets duplicates: then it is left out.
 
 **What the signature says decides which advice is right:**
 
 - **There is none, or it is that of the empty contract after a rollback.** This is the database's first contract, and it gives way, as above.
-- **It names this contract.** Then somebody has changed the database since. Only they know whether that was meant, so the advice is `db verify`, which shows what differs.
+- **It names this contract.** Then somebody has changed the database since. Only they know whether that was meant, so the advice is `db verify`, which shows what differs. If the change was meant, the contract follows it. Otherwise, it is undone in the database.
 - **It names another contract.** Then the contract was changed on purpose, and `db init` isn't the command for that. So the advice is `db update` or a migration, or, if the database's contract is the newer one, to deploy the newer application. It is the same as in the warning of a run that succeeds.
 
 **The contract of an extension isn't the user's to change.** If that is what conflicts, the advice is another version of the extension.
