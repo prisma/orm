@@ -276,9 +276,9 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     await emit('  handle String?');
     const dir = await planned(ctx, 'rename_nick', [
       '--rename',
-      'User.nick:handle',
+      'User.nick:User.handle',
       '--rename',
-      'Post.nick:handle',
+      'Post.nick:Post.handle',
     ]);
 
     const stopped = await runMigrate(ctx);

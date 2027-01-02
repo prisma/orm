@@ -179,7 +179,7 @@ export function removedConditionsFailure(
     `Operation ${operation.id} stopped: it would remove the ${one ? 'condition' : 'conditions'} ${names.join(', ')}, which it does not set, from the validator of collection ${collection}`,
     {
       why: [
-        `Somebody added ${them} by hand or in an earlier migration.ts, and the database may hold the only copy. So first save this line for mongosh, which adds ${them} to the validator that the collection has at that time:`,
+        `Somebody added ${them} by hand or in an earlier migration, and the database may hold the only copy. So first save this line for mongosh, which adds ${them} to the validator that the collection has at that time:`,
         addConditionsCommand(collection, conditions),
         `If ${one ? 'it' : 'they'} may go, run this line in mongosh, which removes ${them} from this database:`,
         `db.runCommand(${mongoshText({ collMod: collection, ...kept })})`,

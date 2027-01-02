@@ -23,7 +23,11 @@ async function validatorOf(collection = 'users'): Promise<unknown> {
 }
 
 function createUsers(validator: Record<string, unknown>) {
-  return db().createCollection('users', { validator });
+  return db().createCollection('users', {
+    validator,
+    validationLevel: 'strict',
+    validationAction: 'error',
+  });
 }
 
 /** The validator change as 8.0.1 wrote it, whose check looks only at the `$jsonSchema`. */

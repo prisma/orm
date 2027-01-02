@@ -172,6 +172,7 @@ export function useUsersDatabase(dbName: string) {
       destinationContract: contract,
       policy,
       frameworkComponents: [],
+      strictVerification: false,
     });
   }
 
