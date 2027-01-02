@@ -31,7 +31,7 @@
     {"n": 31620, "what": "A MongoDB read fails when a stored value doesn't match its type. Until now it returned the wrong value", "weigh": "One document that doesn't fit makes the whole query fail, and no setting turns this off. If models share a collection without a discriminator, a read of one fails on documents of the others and needs a filter. A new enum value has to be deployed everywhere before it is first written. If a delete returns its document and that can't be read, the document is gone", "asked": false, "next": "Steward's public evaluation is being asked for. Then your approval"},
     {"n": 31625, "what": "Each relation gets an index", "next": "In work again: takes in `main`. One line of a test in the framework folder may need your permission"},
     {"n": 31643, "what": "`db.transaction()` with the ORM", "next": "After #31627 and #31633"},
-    {"n": 31631, "what": "The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning", "next": "Is being finished now. Then it waits for #31640, which changes the same texts"},
+    {"n": 31631, "what": "The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning", "next": "Is being finished now, and waits for nothing: #31640 merges after it"},
     {"n": 31644, "what": "Many-to-many relations over a list of ids", "next": "Being reduced, because it has about 100 files. Follows #31631"},
     {"n": 31651, "what": "Indexes on fields inside embedded documents", "next": "In work again: is being reduced to about 75 files, waits for nothing"},
     {"n": 31658, "what": "Generated ids, such as `uuid()` and `cuid()`", "next": "In work again, first of its author's four: about 50 files, waits for nothing"},
