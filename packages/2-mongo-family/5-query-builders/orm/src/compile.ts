@@ -1,5 +1,9 @@
-import type { ContractField, ContractModel, PlanMeta, StorageBase } from '@internal/contract/types';
-import { type MongoModelStorage, ownFieldStoredAs } from '@internal/mongo-contract';
+import type { ContractField, ContractModel, PlanMeta } from '@internal/contract/types';
+import {
+  type MongoContract,
+  type MongoModelStorage,
+  ownFieldStoredAs,
+} from '@internal/mongo-contract';
 import type {
   MongoAggExpr,
   MongoFieldShape,
@@ -39,13 +43,18 @@ function isToOne(include: MongoIncludeExpr): boolean {
  */
 function includeShape(
   include: MongoIncludeExpr,
-  storage: Pick<StorageBase, 'namespaces'>,
+  contract: Pick<MongoContract, 'storage' | 'defaultControlPolicy'>,
 ): MongoFieldShape {
-  const target = contractModelToMongoResultShape(include.targetModel, { storage });
+  const collection = include.from;
+  const target = contractModelToMongoResultShape(include.targetModel, { contract, collection });
   const fields = target.kind === 'document' ? target.fields : {};
   return isToOne(include)
-    ? { kind: 'document', nullable: true, fields }
-    : { kind: 'array', nullable: false, element: { kind: 'document', nullable: false, fields } };
+    ? { kind: 'document', nullable: true, fields, collection }
+    : {
+        kind: 'array',
+        nullable: false,
+        element: { kind: 'document', nullable: false, fields, collection },
+      };
 }
 
 function fieldStoredAs(
@@ -130,7 +139,7 @@ export function compileMongoQuery(
   state: Omit<MongoCollectionState, 'variantFilter' | 'whereAll'>,
   storageHash: string,
   model: ContractModel<MongoModelStorage>,
-  storage: Pick<StorageBase, 'namespaces'>,
+  contract: Pick<MongoContract, 'storage' | 'defaultControlPolicy'>,
 ): MongoQueryPlan<Record<string, unknown>> {
   const stages: MongoPipelineStage[] = [];
 
@@ -170,9 +179,10 @@ export function compileMongoQuery(
   const resultShape = contractModelToMongoResultShape(model, {
     ...ifDefined('selection', kept === undefined ? undefined : [...kept]),
     includes: Object.fromEntries(
-      state.includes.map((inc) => [inc.alias, includeShape(inc, storage)]),
+      state.includes.map((inc) => [inc.alias, includeShape(inc, contract)]),
     ),
-    storage,
+    contract,
+    collection,
   });
 
   return { collection, command, meta, resultShape };

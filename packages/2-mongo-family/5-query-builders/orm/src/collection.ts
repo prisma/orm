@@ -30,6 +30,11 @@ import {
   mongoModelsOf,
   ownDocumentIdFieldOf,
 } from '@internal/mongo-contract';
+import {
+  addWriteAppliedToDecodeFailure,
+  assertShapeCodecsRegistered,
+  takeWriteResultFromDriver,
+} from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
   InsertManyResult,
@@ -59,11 +64,7 @@ import {
   MongoFieldFilter,
   UpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
-import {
-  contractFieldToMongoFieldShape,
-  contractModelToMongoResultShape,
-  type PagingCount,
-} from '@internal/mongo-query-builder';
+import { contractModelToMongoResultShape, type PagingCount } from '@internal/mongo-query-builder';
 import type { MongoValue } from '@internal/mongo-value';
 import {
   isMongoPreparedParamRef,
@@ -301,6 +302,9 @@ export interface MongoCollection<
 type UpdateMethod = 'updateFirst' | 'updateAll' | 'updateAndCount';
 
 type FilteredWriteMethod = UpdateMethod | 'deleteFirst' | 'deleteAll' | 'deleteAndCount' | 'upsert';
+
+/** The ids in the result of an insert, which the ORM takes from the documents instead. */
+const UNREAD: MongoFieldShape = { kind: 'unknown' };
 
 function repeatedFieldOpsFix(
   method: UpdateMethod | 'upsert',
@@ -841,18 +845,31 @@ export class MongoCollectionImpl<
         self.#resolveUpdateDoc('updateAll', dataOrCallback),
         new Map(),
       );
+      const { resultShape } = self.#compile();
+      if (resultShape !== undefined) {
+        assertShapeCodecsRegistered(resultShape, self.#ctx.context.codecs, self.#collectionName);
+      }
       const ids = await self.#readMatchingIds();
       if (ids.length === 0) return;
 
       const filter = self.#mergeFilters();
       const command = new UpdateManyCommand(self.#collectionName, filter, updateDoc);
-      await self.#drainPlan(command);
+      const [answer] = await self.#drainPlan(command);
+      const isStored = takeWriteResultFromDriver(answer);
 
       const idFilter = MongoFieldFilter.in(
         '_id',
         ids.map((id) => ormParam(id, '_id')),
       );
-      yield* self.#clone({ filters: [idFilter] }).#query();
+      async function* updated() {
+        try {
+          yield* self.#clone({ filters: [idFilter] }).#query();
+        } catch (error) {
+          throw isStored ? addWriteAppliedToDecodeFailure(error) : error;
+        }
+      }
+      // Not `yield*`, which would hand an error that the caller throws into this generator to the catch above.
+      for await (const row of updated()) yield row;
     }
     return new AsyncIterableResult(gen());
   }
@@ -1179,7 +1196,7 @@ export class MongoCollectionImpl<
       this.#state,
       this.#contract.storage.storageHash,
       model,
-      this.#contract.storage,
+      this.#contract,
     );
   }
 
@@ -1273,17 +1290,10 @@ export class MongoCollectionImpl<
     );
   }
 
-  #idFieldShape(): MongoFieldShape {
-    const idField = this.#documentIdField()?.field;
-    return idField
-      ? contractFieldToMongoFieldShape(idField)
-      : Object.freeze({ kind: 'unknown' as const });
-  }
-
   #insertOneResultShape(): MongoResultShape {
     return freezeMongoResultShape({
       kind: 'document',
-      fields: { insertedId: this.#idFieldShape(), document: this.#documentShape() },
+      fields: { insertedId: UNREAD, document: this.#documentShape() },
     });
   }
 
@@ -1291,7 +1301,7 @@ export class MongoCollectionImpl<
     return freezeMongoResultShape({
       kind: 'document',
       fields: {
-        insertedIds: { kind: 'array', nullable: false, element: this.#idFieldShape() },
+        insertedIds: UNREAD,
         documents: { kind: 'array', nullable: false, element: this.#documentShape() },
       },
     });
@@ -1313,7 +1323,8 @@ export class MongoCollectionImpl<
     const kept = keptStoredKeys(this.#state);
     return contractModelToMongoResultShape(model, {
       ...ifDefined('selection', kept === undefined ? undefined : [...kept]),
-      storage: this.#contract.storage,
+      contract: this.#contract,
+      collection: this.#collectionName,
     });
   }
 

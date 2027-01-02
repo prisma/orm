@@ -1,0 +1,166 @@
+[
+  {
+    "_id": {
+      "$oid": "6b363273f4ae5d48a4e1bd2d"
+    },
+    "s": "a",
+    "i": {
+      "$numberLong": "5"
+    },
+    "i32": {
+      "$numberInt": "6"
+    },
+    "f": {
+      "$numberDouble": "2.0"
+    },
+    "b": true,
+    "big": {
+      "$numberLong": "9007199254740993"
+    },
+    "dt": {
+      "$date": {
+        "$numberLong": "1577934245678"
+      }
+    },
+    "oid": {
+      "$oid": "64aa64aa64aa64aa64aa64aa"
+    },
+    "bytes": {
+      "$binary": {
+        "base64": "AQI=",
+        "subType": "00"
+      }
+    },
+    "role": "ADMIN",
+    "json": {
+      "a": [
+        {
+          "$numberInt": "1"
+        },
+        null
+      ]
+    },
+    "point": {
+      "x": {
+        "$numberLong": "1"
+      }
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b363273f4ae5d48a4e1bd2e"
+    },
+    "s": "a",
+    "so": null,
+    "i": {
+      "$numberLong": "5"
+    },
+    "i32": {
+      "$numberInt": "6"
+    },
+    "f": {
+      "$numberDouble": "2.0"
+    },
+    "b": true,
+    "big": {
+      "$numberLong": "9007199254740993"
+    },
+    "dt": {
+      "$date": {
+        "$numberLong": "1577934245678"
+      }
+    },
+    "oid": {
+      "$oid": "64aa64aa64aa64aa64aa64aa"
+    },
+    "bytes": {
+      "$binary": {
+        "base64": "AQI=",
+        "subType": "00"
+      }
+    },
+    "role": "ADMIN",
+    "json": {
+      "a": [
+        {
+          "$numberInt": "1"
+        },
+        null
+      ]
+    },
+    "point": {
+      "x": {
+        "$numberLong": "1"
+      }
+    },
+    "points": [
+      {
+        "x": {
+          "$numberLong": "2"
+        }
+      },
+      {
+        "x": {
+          "$numberLong": "3"
+        },
+        "s": ["b"]
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6b363273f4ae5d48a4e1bd2f"
+    },
+    "s": "a",
+    "so": "c",
+    "i": {
+      "$numberLong": "5"
+    },
+    "i32": {
+      "$numberInt": "6"
+    },
+    "f": {
+      "$numberDouble": "2.0"
+    },
+    "b": true,
+    "big": {
+      "$numberLong": "9007199254740993"
+    },
+    "dt": {
+      "$date": {
+        "$numberLong": "1577934245678"
+      }
+    },
+    "oid": {
+      "$oid": "64aa64aa64aa64aa64aa64aa"
+    },
+    "bytes": {
+      "$binary": {
+        "base64": "AQI=",
+        "subType": "00"
+      }
+    },
+    "role": "ADMIN",
+    "json": {
+      "a": [
+        {
+          "$numberInt": "1"
+        },
+        null
+      ]
+    },
+    "tags": ["a", "b"],
+    "point": {
+      "x": {
+        "$numberLong": "1"
+      },
+      "s": ["a"]
+    },
+    "pointo": {
+      "x": {
+        "$numberLong": "4"
+      }
+    },
+    "points": []
+  }
+]

@@ -5,8 +5,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "89b95955b020844e",
-    "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; and `variantFilter`, the condition that a related document is of the variant the relation targets, so that `include()` no longer returns documents of other variants; code that builds an include by hand must set both. See upgrade-instructions/pending/mongo-include-alias and upgrade-instructions/pending/mongo-one-operation-per-field."
+    "fingerprint": "115598cce3fbde6c",
+    "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; and `variantFilter`, the condition that a related document is of the variant the relation targets, so that `include()` no longer returns documents of other variants; code that builds an include by hand must set both. See upgrade-instructions/pending/mongo-include-alias and upgrade-instructions/pending/mongo-one-operation-per-field. Its last argument is the contract in place of the contract's storage, because the shape of the result also depends on the contract's control policy. See upgrade-instructions/pending/mongo-reads-refuse."
   },
   {
     "path": "./contract-prisma6/provider",
@@ -113,8 +113,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "3206f4b0d62d3694",
-    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+    "fingerprint": "bb89065f6b4e7d5e",
+    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`. The shape of a query plan also gains optional properties, which that comparison reports for the same reason."
   },
   {
     "path": "./runtime",
@@ -123,7 +123,7 @@
     "kind": "allowed",
     "lastRelease": "8.0.1",
     "fingerprint": "6c7cddd17414316c",
-    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`. The contract it takes can now also hold `documentShapes` and the data types of value objects, which changes nothing for a caller."
+    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`. The contract it takes can now also hold `documentShapes` and the data types of value objects, which changes nothing for a caller. The shape of a query plan also gains optional properties, which that comparison reports for the same reason."
   },
   {
     "path": "./contract",
@@ -133,5 +133,23 @@
     "lastRelease": "8.0.1",
     "fingerprint": "13f0ae8c0ab35a10",
     "reason": "Each collection it is given needs its `documentShapes`, the shapes of the documents it holds, because a contract without them reads as one that 8.0.1 wrote. See upgrade-instructions/pending/mongo-document-shapes."
+  },
+  {
+    "path": "./query-builder",
+    "export": "contractFieldToMongoFieldShape",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "ccc0643a13b51631",
+    "reason": "It takes the contract and the collection in place of the contract's storage, because a read checks each document against the shape, and the control policy, which is outside the storage, decides whether a missing list reads as an empty one. They are required, because a shape made without them would leave values unchecked. See upgrade-instructions/pending/mongo-reads-refuse."
+  },
+  {
+    "path": "./query-builder",
+    "export": "contractModelToMongoResultShape",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "1e0104c2f7e01d32",
+    "reason": "It takes the contract and the collection in place of the contract's storage, because a read checks each document against the shape, and the control policy, which is outside the storage, decides whether a missing list reads as an empty one. They are required, because a shape made without them would leave values unchecked. See upgrade-instructions/pending/mongo-reads-refuse."
   }
 ]

@@ -910,14 +910,14 @@ describe('MongoCollection write methods', () => {
       }
     });
 
-    it('attaches a result shape decoding insertedId and the document through the model, as a row', async () => {
+    it('attaches a result shape decoding the document through the model, as a row', async () => {
       const executor = createMockExecutor([{ insertedId: 'id', document: { _id: 'id' } }]);
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
       await col.create(defaultUserData);
       expect(executor.plans[0]!.resultShape).toMatchObject({
         kind: 'document',
         fields: {
-          insertedId: { kind: 'leaf', codecId: 'mongo/objectId@1', nullable: false },
+          insertedId: { kind: 'unknown' },
           document: {
             kind: 'document',
             nullable: false,
@@ -956,7 +956,7 @@ describe('MongoCollection write methods', () => {
       expect(executor.plans.map((plan) => plan.command.kind)).toEqual(['insertMany']);
     });
 
-    it('attaches a result shape decoding each insertedId and each document through the model, as rows', async () => {
+    it('attaches a result shape decoding each document through the model, as rows', async () => {
       const executor = createMockExecutor([
         { insertedIds: ['id-1'], insertedCount: 1, documents: [{ _id: 'id-1' }] },
       ]);
@@ -967,11 +967,7 @@ describe('MongoCollection write methods', () => {
       expect(executor.plans[0]!.resultShape).toMatchObject({
         kind: 'document',
         fields: {
-          insertedIds: {
-            kind: 'array',
-            nullable: false,
-            element: { kind: 'leaf', codecId: 'mongo/objectId@1', nullable: false },
-          },
+          insertedIds: { kind: 'unknown' },
           documents: {
             kind: 'array',
             nullable: false,
