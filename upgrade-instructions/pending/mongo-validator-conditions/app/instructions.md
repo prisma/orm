@@ -2,7 +2,7 @@
 changes:
   - id: mongo-validator-conditions
     summary: |
-      Prisma now sees a rule that somebody added by hand to the validator of a MongoDB collection, such as an `$expr`. `prisma db verify` warns about it and fails with `--strict`, and `prisma db migrate` stops before it would remove it. 8.0.1 removed it without a message when it changed the validator. `prisma db update` now removes it each time, also when nothing else differs. Look for such rules in each database before the next deploy.
+      Prisma now sees a rule that somebody added by hand to the validator of a MongoDB collection, such as an `$expr`. `prisma db verify` warns about it and fails with `--strict`, and `prisma db migrate` stops before it would remove it. 8.0.1 removed it without a message when it changed the validator. `prisma db update` now removes it each time from a collection that Prisma manages, also when nothing else differs. Look for such rules in each database before the next deploy.
     detection:
       glob: "**/*.{prisma,ts}"
       matches:
@@ -32,7 +32,7 @@ If a pipeline runs `prisma db verify --strict`, it now fails on a database that 
 
 ### Don't run `db update` on a database that has to keep a rule
 
-In 8.0.1, `prisma db update` left the rule alone as long as the `$jsonSchema` was right. Now it removes the rule on its next run, because it makes the database match the contract, and prints a warning with a line that puts it back. If a script runs it against a database with a rule that has to stay, take it out and use `prisma db migrate`. `prisma db init` leaves the rule alone.
+In 8.0.1, `prisma db update` left the rule alone as long as the `$jsonSchema` was right. Now it removes the rule on its next run from a collection that Prisma manages, because it makes the database match the contract, and prints a warning with a line that puts it back. If a script runs it against a database with a rule that has to stay, take it out and use `prisma db migrate`. `prisma db init` leaves the rule alone. In a collection whose control policy is `tolerated`, `observed` or `external`, `prisma db update` leaves it alone, too.
 
 ### Migrations that set a rule and later drop it
 
