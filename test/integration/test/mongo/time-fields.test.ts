@@ -129,7 +129,7 @@ const airportContract = defineContract(
   }),
 );
 
-interface Validated {
+interface CollectionWithValidator {
   readonly validator?: {
     readonly jsonSchema: Record<string, unknown>;
     readonly validationLevel: string;
@@ -137,7 +137,10 @@ interface Validated {
   };
 }
 
-async function createCollections(db: Db, collections: Record<string, Validated>): Promise<void> {
+async function createCollections(
+  db: Db,
+  collections: Record<string, CollectionWithValidator>,
+): Promise<void> {
   for (const [name, { validator }] of Object.entries(collections)) {
     await db.createCollection(name, {
       ...(validator === undefined
@@ -160,7 +163,7 @@ type FieldName = (typeof TIME_FIELDS)[number] | (typeof DURATION_FIELDS)[number]
 const EVERY: readonly FieldName[] = [...TIME_FIELDS, ...DURATION_FIELDS];
 
 /** Each stored text with the fields that take it. */
-const CELLS: readonly (readonly [string, readonly FieldName[]])[] = [
+const FIELDS_TAKING_TEXT: readonly (readonly [string, readonly FieldName[]])[] = [
   ['09:30:00.000', TIME_FIELDS],
   ['00:00:00.000', TIME_FIELDS],
   ['23:59:59.999', TIME_FIELDS],
@@ -185,11 +188,11 @@ const CELLS: readonly (readonly [string, readonly FieldName[]])[] = [
 ];
 
 /** Gives `false` for a write that the validator refused, also if the client has wrapped the driver's error. */
-function refusedByValidator(error: unknown): false {
+function falseIfValidatorRefused(error: unknown): false {
   const { code, cause } = error as { code?: unknown; cause?: unknown };
   if (code === 121) return false;
   if (cause === undefined) throw error;
-  return refusedByValidator(cause);
+  return falseIfValidatorRefused(cause);
 }
 
 describe('the validator of a Time and a Duration', () => {
@@ -204,7 +207,7 @@ describe('the validator of a Time and a Duration', () => {
           db
             .collection(collection)
             .insertOne({ ...document })
-            .then(() => true, refusedByValidator);
+            .then(() => true, falseIfValidatorRefused);
         const readable = async (
           collection: 'shared' | 'places',
           document: Record<string, unknown>,
@@ -232,7 +235,7 @@ describe('the validator of a Time and a Duration', () => {
         };
 
         const found: Record<string, unknown> = {};
-        for (const [text] of CELLS) {
+        for (const [text] of FIELDS_TAKING_TEXT) {
           const taken = async (takes: (each: FieldName) => Promise<boolean>) => {
             const fields: FieldName[] = [];
             for (const each of EVERY) if (await takes(each)) fields.push(each);
@@ -264,7 +267,9 @@ describe('the validator of a Time and a Duration', () => {
         }
 
         expect(found).toEqual(
-          Object.fromEntries(CELLS.map(([text, fields]) => [text, Array(10).fill(fields)])),
+          Object.fromEntries(
+            FIELDS_TAKING_TEXT.map(([text, fields]) => [text, Array(10).fill(fields)]),
+          ),
         );
         expect(await accepted({ time: null, temporal: null, duration: null })).toBe(true);
       }),
@@ -324,12 +329,12 @@ describe('the validator of a Time and a Duration', () => {
           runtime
             .query(database.query.from('places').insertOne({ time }))
             .toArray()
-            .then(() => true, refusedByValidator);
+            .then(() => true, falseIfValidatorRefused);
         const embedded = (time: string) =>
           database.orm.visits
             .variant('booked')
             .create({ part: { time, temporal: null, duration: null } })
-            .then(() => true, refusedByValidator);
+            .then(() => true, falseIfValidatorRefused);
 
         expect([
           await inserted('09:30'),
@@ -351,7 +356,7 @@ describe('the validator of a Time and a Duration', () => {
           db
             .collection('rotas')
             .insertOne({ shift, shifts: [shift] })
-            .then(() => true, refusedByValidator);
+            .then(() => true, falseIfValidatorRefused);
 
         expect(collectionsOf(contract)['rotas']?.validator?.jsonSchema['properties']).toMatchObject(
           {
@@ -380,7 +385,7 @@ describe('the validator of a Time and a Duration', () => {
           db
             .collection('flights')
             .insertOne({ from })
-            .then(() => true, refusedByValidator);
+            .then(() => true, falseIfValidatorRefused);
 
         expect([await accepted('PRG'), await accepted('prg'), await accepted('PRG\n')]).toEqual([
           true,

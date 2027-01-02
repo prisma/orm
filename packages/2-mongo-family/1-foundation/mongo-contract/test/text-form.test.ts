@@ -155,7 +155,7 @@ describe('mongoDataType, the form of a text', () => {
     [
       'an example in another form',
       { bsonTypes: ['string'], textForm: { pattern: PATTERN, example: 'prg' } },
-      'its "example" "prg" doesn\'t match its "pattern". Write a text that the codec stores.',
+      'its "example" "prg" doesn\'t match its "pattern". If the codec stores such a text, correct the "pattern". Otherwise, give as "example" a text that the codec stores.',
     ],
   ])('is refused for %s', (_case, facts, problem) => {
     expect(() => mongoDataType('demo/wrong', { read: (json) => json, ...facts })).toThrow(

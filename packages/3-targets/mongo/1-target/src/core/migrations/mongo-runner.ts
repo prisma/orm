@@ -901,7 +901,7 @@ function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undef
 interface DocumentField {
   readonly type: string;
   readonly value: unknown;
-  /** The elements of a list. */
+  /** If `value` is a list, its elements with the BSON type of each. */
   readonly elements?: readonly DocumentField[];
 }
 
@@ -920,10 +920,10 @@ function documentFieldOf(type: string, value: unknown, elementTypes: unknown): D
   };
 }
 
-/** An example of a text that matches the pattern of a validator, when a data type declares both. */
-type ExampleOfPattern = (pattern: string) => string | undefined;
+/** Finds the example that a data type declares together with a pattern, and `undefined` if none declares the pattern. */
+type ExampleLookup = (pattern: string) => string | undefined;
 
-function exampleOfPatternIn(types: readonly DataType[]): ExampleOfPattern {
+function exampleLookupOf(types: readonly DataType[]): ExampleLookup {
   const forms = types.flatMap((type) => (isMongoDataType(type) ? (type.mongo.textForm ?? []) : []));
   return (pattern) => forms.find((form) => form.pattern === pattern)?.example;
 }
@@ -962,11 +962,11 @@ function typeProblem(
 }
 
 /** Why a text isn't in the form that a property schema's `pattern` asks for. A pattern that somebody wrote for MongoDB's engine gets no reason if JavaScript can't read it. */
-function textFormProblem(
+function patternProblem(
   { type, value }: DocumentField,
   schema: unknown,
   named: string,
-  exampleOf: ExampleOfPattern,
+  exampleOf: ExampleLookup,
 ): string | undefined {
   const pattern = isRecord(schema) ? schema['pattern'] : undefined;
   if (type !== 'string' || typeof value !== 'string' || typeof pattern !== 'string') {
@@ -981,8 +981,8 @@ function textFormProblem(
   if (matches) return undefined;
   const example = exampleOf(pattern);
   return example === undefined
-    ? `holds a text in ${named} that is not in the form the new validator asks for there`
-    : `holds a text in ${named} that is not in the form that the field stores, as in ${JSON.stringify(example)}`;
+    ? `holds a text in ${named} that is not in the form that the new validator requires there`
+    : `holds a text in ${named} that is not in the form that the field requires (a correct one looks like ${JSON.stringify(example)})`;
 }
 
 function enumProblem({ value }: DocumentField, schema: unknown, named: string): string | undefined {
@@ -993,12 +993,12 @@ function enumProblem({ value }: DocumentField, schema: unknown, named: string): 
     : `holds ${mongoshText(value)} in ${named}, a value the new validator does not allow there`;
 }
 
-/** Why the elements of a list that holds no objects do not fit, with one element for each BSON type: the list may hold thousands. */
-function elementProblems(
+/** Why the elements of a list do not fit. It reports only the first wrong element of each BSON type, because a list may hold thousands. The objects of a list are checked in `documentProblems`. */
+function scalarElementProblems(
   { elements = [] }: DocumentField,
   schema: unknown,
   named: string,
-  exampleOf: ExampleOfPattern,
+  exampleOf: ExampleLookup,
 ): readonly string[] {
   const items = onlyFormOf(schema)?.['items'];
   if (items === undefined || nestedShapeOf(items) !== undefined) return [];
@@ -1008,7 +1008,7 @@ function elementProblems(
     if (byType.has(element.type)) continue;
     const problem =
       typeProblem(element, items, inElement) ??
-      textFormProblem(element, items, inElement, exampleOf) ??
+      patternProblem(element, items, inElement, exampleOf) ??
       enumProblem(element, items, inElement);
     if (problem !== undefined) byType.set(element.type, problem);
   }
@@ -1056,7 +1056,7 @@ function problemsAgainst(
   fields: ReadonlyMap<string, DocumentField>,
   shape: FieldsShape,
   updatePrefix: string,
-  exampleOf: ExampleOfPattern,
+  exampleOf: ExampleLookup,
 ): readonly DocumentProblem[] {
   const named = (field: string) => fieldInMessage(updatePrefix, field);
   const unreadable = (field: string) =>
@@ -1078,8 +1078,8 @@ function problemsAgainst(
     if (unreadable(field) !== undefined) return [];
     const schema = shape.properties[field];
     return [
-      ...[textFormProblem(held, schema, named(field), exampleOf) ?? []].flat(),
-      ...elementProblems(held, schema, named(field), exampleOf),
+      ...[patternProblem(held, schema, named(field), exampleOf) ?? []].flat(),
+      ...scalarElementProblems(held, schema, named(field), exampleOf),
     ];
   });
   const outsideEnum = [...fields].flatMap(
@@ -1113,7 +1113,7 @@ function problemsAgainst(
 function shapeOfDocument(
   fields: ReadonlyMap<string, DocumentField>,
   shapes: readonly ValidatorDocumentShape[],
-  exampleOf: ExampleOfPattern,
+  exampleOf: ExampleLookup,
 ): ValidatorDocumentShape | undefined {
   const problemCount = (shape: ValidatorDocumentShape) =>
     problemsAgainst(fields, shape, '', exampleOf).length;
@@ -2553,7 +2553,7 @@ export class MongoMigrationRunner {
                 failing,
                 options.destinationContract,
                 { operationIndex, plan: operations, skips, migration },
-                exampleOfPatternIn(
+                exampleLookupOf(
                   options.frameworkComponents.flatMap(({ dataTypes }) => dataTypes ?? []),
                 ),
               )) ??
@@ -3066,7 +3066,7 @@ export class MongoMigrationRunner {
       readonly skips: boolean;
       readonly migration: MigrationOfOperation;
     },
-    exampleOf: ExampleOfPattern,
+    exampleOf: ExampleLookup,
   ): Promise<MongoMigrationRunnerResult | undefined> {
     const { operationIndex, plan } = position;
     const source = sourceOf(position.migration);
@@ -3263,7 +3263,7 @@ export class MongoMigrationRunner {
     objectFields: readonly ReadonlyMap<string, DocumentField>[],
     shape: FieldsShape,
     updatePrefix: string,
-    exampleOf: ExampleOfPattern,
+    exampleOf: ExampleLookup,
   ): Promise<readonly DocumentProblem[]> {
     const nested = await Promise.all(
       Object.entries(shape.properties).flatMap(([field, schema]) => {
@@ -3370,7 +3370,7 @@ export class MongoMigrationRunner {
 
   /**
    * Evaluates `objects`, an aggregation expression for a list of objects, against the document:
-   * one map for each object, from a field's name to its BSON type, read with `$type`, its value and the types of a list's elements.
+   * one map for each object, from a field's name to its value and its BSON type, and for a list also the BSON type of each element. The types come from `$type`.
    */
   private async fieldsOfObjects(
     document: {

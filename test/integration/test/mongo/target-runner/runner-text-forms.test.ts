@@ -29,8 +29,8 @@ const object = (properties: Record<string, unknown>) => ({
   additionalProperties: false,
 });
 
-const isNoTime = (named: string) =>
-  `holds a text in ${named} that is not in the form that the field stores, as in "09:30:00.000"`;
+const notATimeMessage = (named: string) =>
+  `holds a text in ${named} that is not in the form that the field requires (a correct one looks like "09:30:00.000")`;
 
 /** Applies the validator of a field `value` over a document that holds `stored` there. */
 async function explain(schema: Record<string, unknown>, stored: unknown) {
@@ -47,45 +47,45 @@ async function explain(schema: Record<string, unknown>, stored: unknown) {
 
 describe('MongoMigrationRunner, a text that is not in the form its field stores', () => {
   it.each<[string, Record<string, unknown>, unknown, string]>([
-    ['a field', TIME, '09:30', isNoTime('"value"')],
-    ['a final line break', TIME, '09:30:00.000\n', isNoTime('"value"')],
-    ['a nullable field', TIME_OR_NULL, 'half past nine', isNoTime('"value"')],
+    ['a field', TIME, '09:30', notATimeMessage('"value"')],
+    ['a final line break', TIME, '09:30:00.000\n', notATimeMessage('"value"')],
+    ['a nullable field', TIME_OR_NULL, 'half past nine', notATimeMessage('"value"')],
     [
       'a duration',
       DURATION,
       '90 minutes',
-      'holds a text in "value" that is not in the form that the field stores, as in "PT1H30M"',
+      'holds a text in "value" that is not in the form that the field requires (a correct one looks like "PT1H30M")',
     ],
     [
       'a list, named once for all its elements',
       list(TIME),
       ['10:00:00.000', '09:30', '9:30'],
-      isNoTime('an element of the list "value"'),
+      notATimeMessage('an element of the list "value"'),
     ],
     [
       'a list with nullable elements',
       list(TIME_OR_NULL),
       [null, '09:30'],
-      isNoTime('an element of the list "value"'),
+      notATimeMessage('an element of the list "value"'),
     ],
-    ['a value object', object({ at: TIME }), { at: '09:30' }, isNoTime('"value.at"')],
+    ['a value object', object({ at: TIME }), { at: '09:30' }, notATimeMessage('"value.at"')],
     [
       'a list in a value object',
       object({ at: list(TIME) }),
       { at: ['09:30'] },
-      isNoTime('an element of the list "value.at"'),
+      notATimeMessage('an element of the list "value.at"'),
     ],
     [
       'a list of value objects',
       list(object({ at: TIME })),
       [{ at: '10:00:00.000' }, { at: '09:30' }],
-      isNoTime('"at" in an element of the list "value"'),
+      notATimeMessage('"at" in an element of the list "value"'),
     ],
     [
       'a pattern that no data type declares',
       { bsonType: 'string', pattern: '^[A-Z]{3}$' },
       'prg',
-      'holds a text in "value" that is not in the form the new validator asks for there',
+      'holds a text in "value" that is not in the form that the new validator requires there',
     ],
   ])(
     'is explained in %s',

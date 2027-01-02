@@ -37,7 +37,7 @@ export interface MongoAcceptedValues {
 }
 
 /**
- * The form of the text that a data type stores. Every text that its codecs write has to match `pattern`, and they have to read every text that matches it. The pattern stands in the validator of each field as it is written here, so it is part of the storage hash. MongoDB reads it with PCRE, where `$` also matches before a final line break: end it with `$(?!\\n)`.
+ * The form of the text that a data type stores. Every text that its codecs write has to match `pattern`, and they have to read every text that matches it. The pattern is copied unchanged into the validator of each field, so a change to it changes the storage hash of every contract with such a field. MongoDB reads it with PCRE, where `$` also matches before a final line break, so end it with `$(?!\\n)`, as written in a string literal.
  */
 export interface MongoTextForm {
   readonly pattern: string;
@@ -112,7 +112,7 @@ function compiled(pattern: string): RegExp | undefined {
   }
 }
 
-function textFormProblem({
+function textFormDeclarationProblem({
   bsonTypes,
   accepts = [],
   textForm,
@@ -130,7 +130,7 @@ function textFormProblem({
   }
   return expression.test(textForm.example)
     ? undefined
-    : `its "example" ${JSON.stringify(textForm.example)} doesn't match its "pattern". Write a text that the codec stores.`;
+    : `its "example" ${JSON.stringify(textForm.example)} doesn't match its "pattern". If the codec stores such a text, correct the "pattern". Otherwise, give as "example" a text that the codec stores.`;
 }
 
 export function mongoDataType<Params extends DataTypeParams = DataTypeParams>(
@@ -146,7 +146,7 @@ export function mongoDataType<Params extends DataTypeParams = DataTypeParams>(
       { meta: { dataType: id } },
     );
   }
-  const wrongForm = textFormProblem(spec);
+  const wrongForm = textFormDeclarationProblem(spec);
   if (wrongForm !== undefined) {
     throw structuredError(
       'CONTRACT.DATA_TYPE_TEXT_FORM_INVALID',

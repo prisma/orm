@@ -48,8 +48,8 @@ export function storedTextForWrite(
   }
 }
 
-/** The BSON string that MongoDB returned, if it is exactly what `stored` writes for it. Any other text is refused as `RUNTIME.DECODE_FAILED`, also one that `stored` reads, because a filter doesn't find it and it sorts in the wrong place. */
-export function storedTextFromWire(
+/** Returns the string from MongoDB if `stored`, which puts a text into the stored form, leaves it unchanged. Any other fails with `RUNTIME.DECODE_FAILED`, also a correct value in another form, such as `09:30` for `09:30:00.000`, because MongoDB compares the texts and doesn't find the two equal. */
+export function requireStoredText(
   codecId: string,
   wire: unknown,
   stored: (text: string) => string,
@@ -61,18 +61,21 @@ export function storedTextFromWire(
       detail: `MongoDB returned ${describeValue(wire)}, not a string.`,
     });
   }
-  if (writesUnchanged(wire, stored)) return wire;
+  if (isStoredUnchanged(wire, stored)) return wire;
   throw errorDateTimeUnreadable({
     codecId,
-    detail: `the text is not in the form that the field stores, as in ${JSON.stringify(example)}.`,
+    detail: `the text is not in the form that the field requires. A correct one looks like ${JSON.stringify(example)}.`,
     nextActions: [
-      { kind: 'edit-file', label: 'Declare the field String, if it holds any text' },
-      { kind: 'user-choice', label: 'Otherwise, rewrite the stored text in that form' },
+      { kind: 'edit-file', label: 'Declare the field String, if it is meant to hold any text' },
+      {
+        kind: 'user-choice',
+        label: `Otherwise, correct the program that wrote it, and rewrite the stored text to look like ${JSON.stringify(example)}`,
+      },
     ],
   });
 }
 
-function writesUnchanged(text: string, stored: (text: string) => string): boolean {
+function isStoredUnchanged(text: string, stored: (text: string) => string): boolean {
   try {
     return stored(text) === text;
   } catch {

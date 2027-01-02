@@ -14,16 +14,18 @@ import { fromContractJson, toContractJson } from './contract-json';
 
 const call = {};
 
-const NO_STORED_TIMES = ['noon', '09:30', '09:30:00', '09:30:00.0000', '09:30:00.000\n'];
+const UNREADABLE_TIMES = ['noon', '09:30', '09:30:00', '09:30:00.0000', '09:30:00.000\n'];
 
-function wrongForm(codecId: string, example: string) {
+function wrongFormError(codecId: string, example: string) {
   return {
     code: 'RUNTIME.DECODE_FAILED',
-    message: `Codec '${codecId}' cannot read the stored value: the text is not in the form that the field stores, as in "${example}".`,
+    message: `Codec '${codecId}' cannot read the stored value: the text is not in the form that the field requires. A correct one looks like "${example}".`,
     meta: { codecId },
     nextActions: [
-      { label: 'Declare the field String, if it holds any text' },
-      { label: 'Otherwise, rewrite the stored text in that form' },
+      { label: 'Declare the field String, if it is meant to hold any text' },
+      {
+        label: `Otherwise, correct the program that wrote it, and rewrite the stored text to look like "${example}"`,
+      },
     ],
   };
 }
@@ -231,9 +233,9 @@ describe('mongo/time-string@1', () => {
     });
   });
 
-  it.each(NO_STORED_TIMES)('refuses to read %j, without showing it', async (text) => {
+  it.each(UNREADABLE_TIMES)('refuses to read %j, without showing it', async (text) => {
     await expect(mongoTimeStringCodec.fromWire(text, call)).rejects.toMatchObject(
-      wrongForm('mongo/time-string@1', '09:30:00.000'),
+      wrongFormError('mongo/time-string@1', '09:30:00.000'),
     );
   });
 });
@@ -248,9 +250,9 @@ describe('mongo/time-temporal@1', () => {
     });
   });
 
-  it.each(NO_STORED_TIMES)('refuses to read %j', async (text) => {
+  it.each(UNREADABLE_TIMES)('refuses to read %j', async (text) => {
     await expect(mongoTimeTemporalCodec.fromWire(text, call)).rejects.toMatchObject(
-      wrongForm('mongo/time-temporal@1', '09:30:00.000'),
+      wrongFormError('mongo/time-temporal@1', '09:30:00.000'),
     );
   });
 
@@ -272,7 +274,7 @@ describe('mongo/duration-string@1', () => {
 
   it.each(['90 minutes', 'P', 'PT', 'PT1H30M\n'])('refuses to read %j', async (text) => {
     await expect(mongoDurationStringCodec.fromWire(text, call)).rejects.toMatchObject(
-      wrongForm('mongo/duration-string@1', 'PT1H30M'),
+      wrongFormError('mongo/duration-string@1', 'PT1H30M'),
     );
   });
 

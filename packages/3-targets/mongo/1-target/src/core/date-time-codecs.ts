@@ -28,8 +28,8 @@ import {
   calendarDateFromWire,
   dateFromWire,
   midnightUtcOf,
+  requireStoredText,
   storedTextForWrite,
-  storedTextFromWire,
   storedTextOfTemporal,
   type TemporalCodecIdentity,
   temporalFromStoredText,
@@ -131,7 +131,7 @@ export const mongoTimeStringCodec = mongoCodec({
   typeId: MONGO_TIME_STRING_CODEC_ID,
   dataType: mongoTime,
   fromWire: (wire: string) =>
-    storedTextFromWire(
+    requireStoredText(
       MONGO_TIME_STRING_CODEC_ID,
       wire,
       mongoTimeText,
@@ -150,7 +150,7 @@ export const mongoTimeTemporalCodec = mongoCodec({
   fromWire: (wire: string) =>
     temporalFromStoredText(
       PLAIN_TIME,
-      storedTextFromWire(
+      requireStoredText(
         MONGO_TIME_TEMPORAL_CODEC_ID,
         wire,
         mongoTimeText,
@@ -171,7 +171,7 @@ export const mongoDurationStringCodec = mongoCodec({
   typeId: MONGO_DURATION_STRING_CODEC_ID,
   dataType: mongoDuration,
   fromWire: (wire: string) =>
-    storedTextFromWire(
+    requireStoredText(
       MONGO_DURATION_STRING_CODEC_ID,
       wire,
       mongoDurationText,

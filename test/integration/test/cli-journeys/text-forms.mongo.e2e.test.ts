@@ -24,7 +24,7 @@ import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
 
 const STORED_BY_801 = join(import.meta.dirname, '../mongo/stored-times/8.0.1');
 
-const HISTORY = [
+const SAVED_CONTRACT_CASES = [
   { title: 'with the saved contract', saved: true },
   { title: 'without the saved contract', saved: false },
 ];
@@ -113,7 +113,7 @@ describe('Journeys (MongoDB): fields that hold text in one form', {
     return info && 'options' in info ? info.options?.['validator'] : undefined;
   };
 
-  describe.each(HISTORY)('the upgrade from 8.0.1, $title', ({ saved }) => {
+  describe.each(SAVED_CONTRACT_CASES)('the upgrade from 8.0.1, $title', ({ saved }) => {
     async function upgrade(ctx: JourneyContext) {
       if (!saved) rmSync(join(ctx.testDir, 'migrations'), { recursive: true });
       await succeeds(runContractEmit(ctx));
@@ -173,7 +173,7 @@ describe('Journeys (MongoDB): fields that hold text in one form', {
         const text = JSON.stringify(error);
         expect(text).toContain(
           JSON.stringify(
-            `That document holds a text in ${named} that is not in the form that the field stores, as in "09:30:00.000".`,
+            `That document holds a text in ${named} that is not in the form that the field requires (a correct one looks like "09:30:00.000").`,
           ).slice(1, -1),
         );
         expect(await validatorOf(dbName, 'shops')).toEqual(before);
@@ -190,7 +190,7 @@ describe('Journeys (MongoDB): fields that hold text in one form', {
     );
   });
 
-  describe.each(HISTORY)('a field whose type changes, $title', ({ saved }) => {
+  describe.each(SAVED_CONTRACT_CASES)('a field whose type changes, $title', ({ saved }) => {
     const psl = (type: string) => `// use prisma-8
 
 model Shop {
