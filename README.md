@@ -1,8 +1,8 @@
 # MongoDB GA: status
 
-Updated 2027-01-02 09:07 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
+Updated 2027-01-02 09:09 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
 
-**[Needs you](#what-needs-you):** 0 pull requests to approve, and 2 other things.
+**[Needs you](#what-needs-you):** 0 pull requests to approve, and 3 other things.
 
 ## How far from GA
 
@@ -82,6 +82,7 @@ Nothing to approve.
 
 | What | When |
 | --- | --- |
+| **May `ContractSourceDiagnostic` in `packages/1-framework` get the optional field `nextActions`?** A warning or an error about a schema then also carries its advice in `contract emit --json`, as ADR 239 asks. The type `NextAction` exists already, and nothing in it is particular to a database. Steward objects to [#31631](https://github.com/prisma/orm/pull/31631) without it. I would say yes | Now: [#31631](https://github.com/prisma/orm/pull/31631) waits for it, and [#31644](https://github.com/prisma/orm/pull/31644) follows |
 | **Ask Steward to evaluate [#31647](https://github.com/prisma/orm/pull/31647),** the new contract format, by the comment `@prisma-steward` on it. Only an owner can, because it has more than 100 files. Everything else on it is finished | Now: nothing else is left on it, and [#31650](https://github.com/prisma/orm/pull/31650) waits for it |
 | **A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it | Soon: it holds up each review |
 
