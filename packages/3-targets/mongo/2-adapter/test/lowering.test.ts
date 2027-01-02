@@ -613,7 +613,7 @@ describe('lowerAggExpr', () => {
     expect(lowerAggExpr(MongoAggLiteral.of([1, 2, 3]))).toEqual([1, 2, 3]);
   });
 
-  it('wraps a list that is the only operand, which MongoDB would take for the list of operands', () => {
+  it('wraps an array that is the only operand, which MongoDB would take for the list of operands', () => {
     const list = MongoAggLiteral.of([1]);
     expect(lowerAggExpr(MongoAggOperator.of('$isArray', list))).toEqual({
       $isArray: { $literal: [1] },
@@ -621,7 +621,15 @@ describe('lowerAggExpr', () => {
     expect(lowerAggExpr(MongoAggAccumulator.push(list))).toEqual({ $push: { $literal: [1] } });
   });
 
-  it('does not wrap a list that is one of several operands', () => {
+  it('does not wrap the value that an explicit $literal holds', () => {
+    for (const value of [[1], '$name']) {
+      expect(lowerAggExpr(MongoAggOperator.of('$literal', MongoAggLiteral.of(value)))).toEqual({
+        $literal: value,
+      });
+    }
+  });
+
+  it('does not wrap an array that is one of several operands', () => {
     expect(
       lowerAggExpr(MongoAggOperator.of('$in', [MongoAggFieldRef.of('n'), MongoAggLiteral.of([1])])),
     ).toEqual({ $in: ['$n', [1]] });

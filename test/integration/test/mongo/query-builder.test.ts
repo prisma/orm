@@ -374,8 +374,8 @@ describeWithMongoDB('Pipeline builder integration (mongoQuery DSL)', (ctx) => {
       ...numbers.map(([name, value]) => [name, fn.literal(value), value] as const),
       ['true', fn.literal(true), true] as const,
       ['false', fn.literal(false), false] as const,
-      ['a text', fn.literal('hi'), 'hi'] as const,
-      ['a list', fn.literal<DocField>([1, 0]), [1, 0]] as const,
+      ['a string', fn.literal('hi'), 'hi'] as const,
+      ['an array', fn.literal<DocField>([1, 0]), [1, 0]] as const,
       ['a document', fn.literal<DocField>({ b: 1 }), { b: 1 }] as const,
       ['a document with a 0', fn.literal<DocField>({ b: 0 }), { b: 0 }] as const,
       ['an empty document', fn.literal<DocField>({}), {}] as const,
@@ -408,14 +408,14 @@ describeWithMongoDB('Pipeline builder integration (mongoQuery DSL)', (ctx) => {
     });
 
     it.each([
-      ['isArray of a list of one', fn.isArray(fn.literal<DocField>([1])), true] as const,
-      ['size of a list of two', fn.size(fn.literal<DocField>([1, 2])), 2] as const,
+      ['isArray of an array with one item', fn.isArray(fn.literal<DocField>([1])), true] as const,
+      ['size of an array with two items', fn.size(fn.literal<DocField>([1, 2])), 2] as const,
       [
-        'reverseArray of nested lists',
+        'reverseArray of a nested array',
         fn.reverseArray(fn.literal<DocField>([[1, 2]])),
         [[1, 2]],
       ] as const,
-    ])('is one operand when it is a list: %s', async (_name, value, expected) => {
+    ])('is one operand when it is an array: %s', async (_name, value, expected) => {
       await seed();
 
       const results = await exec(
@@ -428,7 +428,7 @@ describeWithMongoDB('Pipeline builder integration (mongoQuery DSL)', (ctx) => {
       expect(results).toEqual([{ _id: expect.anything(), value: expected }]);
     });
 
-    it('is one operand of an accumulator when it is a list', async () => {
+    it('is one operand of an accumulator when it is an array', async () => {
       await seed();
 
       const results = await exec(

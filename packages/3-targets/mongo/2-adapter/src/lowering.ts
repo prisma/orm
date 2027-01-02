@@ -49,6 +49,8 @@ const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
       loweredArgs = args.map((a) => lowerAggExpr(a));
     } else if (isRecordArgs(args)) {
       loweredArgs = lowerExprRecord(args);
+    } else if (expr.op === '$literal' && args.kind === 'literal') {
+      loweredArgs = args.value;
     } else {
       loweredArgs = lowerOnlyOperand(args);
     }
@@ -143,7 +145,7 @@ export function lowerAggExpr(expr: MongoAggExpr): unknown {
   return expr.accept(aggExprLoweringVisitor);
 }
 
-/** MongoDB takes a bare list in this place for the list of operands. */
+/** MongoDB takes a bare array in this place for the list of operands. A bare document stays, because it gives an operator its named arguments. */
 function lowerOnlyOperand(expr: MongoAggExpr): unknown {
   return expr.kind === 'literal' && Array.isArray(expr.value)
     ? { $literal: expr.value }
