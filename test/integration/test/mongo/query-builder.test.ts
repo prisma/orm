@@ -19,7 +19,7 @@ import {
   MongoRedactStage,
   MongoSortStage,
 } from '@internal/mongo-query-ast/execution';
-import { acc, fn } from '@internal/mongo-query-builder';
+import { acc, type DocField, fn } from '@internal/mongo-query-builder';
 import { describe, expect, it } from 'vitest';
 import { describeWithMongoDB } from './setup';
 
@@ -357,6 +357,88 @@ describeWithMongoDB('Pipeline builder integration (mongoQuery DSL)', (ctx) => {
       expect(results).toHaveLength(1);
       expect(results[0]).toMatchObject({ name: 'Laptop' });
       expect((results[0] as Row)['discountedPrice']).toBeCloseTo(899.1);
+    });
+  });
+
+  // ---------- Constants ----------
+
+  describe('a constant', () => {
+    const numbers = [
+      ['0', 0],
+      ['1', 1],
+      ['5', 5],
+      ['-1.5', -1.5],
+    ] as const;
+
+    it.each([
+      ...numbers.map(([name, value]) => [name, fn.literal(value), value] as const),
+      ['true', fn.literal(true), true] as const,
+      ['false', fn.literal(false), false] as const,
+      ['a text', fn.literal('hi'), 'hi'] as const,
+      ['a list', fn.literal<DocField>([1, 0]), [1, 0]] as const,
+      ['a document', fn.literal<DocField>({ b: 1 }), { b: 1 }] as const,
+      ['a document with a 0', fn.literal<DocField>({ b: 0 }), { b: 0 }] as const,
+      ['an empty document', fn.literal<DocField>({}), {}] as const,
+    ])('is the value of a projected field: %s', async (_name, constant, value) => {
+      await seed();
+
+      const results = await exec(
+        products()
+          .match((f) => f.name.eq('Laptop'))
+          .project(() => ({ price: constant }))
+          .build(),
+      );
+
+      expect(results).toEqual([{ _id: expect.anything(), price: value }]);
+    });
+
+    it('replaces the document that a field holds', async () => {
+      await seed();
+
+      const results = await exec(
+        products()
+          .match((f) => f.name.eq('Laptop'))
+          .addFields(() => ({ details: fn.literal<DocField>({ old: 1 }) }))
+          .addFields(() => ({ details: fn.literal<DocField>({ b: 1 }) }))
+          .project('details')
+          .build(),
+      );
+
+      expect(results).toEqual([{ _id: expect.anything(), details: { b: 1 } }]);
+    });
+
+    it.each([
+      ['isArray of a list of one', fn.isArray(fn.literal<DocField>([1])), true] as const,
+      ['size of a list of two', fn.size(fn.literal<DocField>([1, 2])), 2] as const,
+      [
+        'reverseArray of nested lists',
+        fn.reverseArray(fn.literal<DocField>([[1, 2]])),
+        [[1, 2]],
+      ] as const,
+    ])('is one operand when it is a list: %s', async (_name, value, expected) => {
+      await seed();
+
+      const results = await exec(
+        products()
+          .match((f) => f.name.eq('Laptop'))
+          .project(() => ({ value }))
+          .build(),
+      );
+
+      expect(results).toEqual([{ _id: expect.anything(), value: expected }]);
+    });
+
+    it('is one operand of an accumulator when it is a list', async () => {
+      await seed();
+
+      const results = await exec(
+        products()
+          .match((f) => f.name.eq('Laptop'))
+          .group(() => ({ _id: null, lists: acc.push(fn.literal<DocField>([1, 2])) }))
+          .build(),
+      );
+
+      expect(results).toEqual([{ _id: null, lists: [[1, 2]] }]);
     });
   });
 

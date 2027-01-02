@@ -50,7 +50,7 @@ const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
     } else if (isRecordArgs(args)) {
       loweredArgs = lowerExprRecord(args);
     } else {
-      loweredArgs = lowerAggExpr(args);
+      loweredArgs = lowerOnlyOperand(args);
     }
     return { [expr.op]: loweredArgs };
   },
@@ -62,7 +62,7 @@ const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
     if (isRecordArgs(expr.arg)) {
       return { [expr.op]: lowerExprRecord(expr.arg) };
     }
-    return { [expr.op]: lowerAggExpr(expr.arg) };
+    return { [expr.op]: lowerOnlyOperand(expr.arg) };
   },
 
   cond(expr) {
@@ -141,6 +141,13 @@ function needsLiteralWrap(value: unknown): boolean {
 
 export function lowerAggExpr(expr: MongoAggExpr): unknown {
   return expr.accept(aggExprLoweringVisitor);
+}
+
+/** MongoDB takes a bare list in this place for the list of operands. */
+function lowerOnlyOperand(expr: MongoAggExpr): unknown {
+  return expr.kind === 'literal' && Array.isArray(expr.value)
+    ? { $literal: expr.value }
+    : lowerAggExpr(expr);
 }
 
 /**
@@ -232,9 +239,23 @@ function lowerExprRecord(
   return result;
 }
 
+/** MongoDB reads a bare number or boolean in `$project` as a flag to include or exclude the field, and a bare document as a projection of its members. */
 function lowerProjectionValue(value: MongoProjectionValue): unknown {
   if (typeof value === 'number') return value;
-  return lowerAggExpr(value);
+  return value.kind === 'literal' ? { $literal: value.value } : lowerAggExpr(value);
+}
+
+/** MongoDB merges a bare document into the one that the field holds. */
+function lowerAddedField(expr: MongoAggExpr): unknown {
+  return expr.kind === 'literal' && typeof expr.value === 'object' && expr.value !== null
+    ? { $literal: expr.value }
+    : lowerAggExpr(expr);
+}
+
+function lowerAddedFields(fields: Readonly<Record<string, MongoAggExpr>>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(fields).map(([name, expr]) => [name, lowerAddedField(expr)]),
+  );
 }
 
 function lowerWindowField(wf: MongoWindowField): Record<string, unknown> {
@@ -305,7 +326,7 @@ export async function lowerStage(
       return { $group: group };
     }
     case 'addFields':
-      return { $addFields: lowerExprRecord(stage.fields) };
+      return { $addFields: lowerAddedFields(stage.fields) };
     case 'replaceRoot':
       return { $replaceRoot: { newRoot: lowerAggExpr(stage.newRoot) } };
     case 'count':
@@ -536,7 +557,7 @@ export function structuralLowerStage(stage: MongoPipelineStage): Record<string, 
       return { $group: group };
     }
     case 'addFields':
-      return { $addFields: lowerExprRecord(stage.fields) };
+      return { $addFields: lowerAddedFields(stage.fields) };
     case 'replaceRoot':
       return { $replaceRoot: { newRoot: lowerAggExpr(stage.newRoot) } };
     case 'count':
