@@ -43,12 +43,12 @@ export function signedWithAnotherContractWarning(
       ? {
           summary:
             "This database is signed with another contract, and `db init` is only for a database's first contract",
-          why: `\`db init\` only adds what is missing. If the stored name of a model or field has changed, it creates the new one empty and leaves the data in the old one. For a changed contract, use \`${update}\`, and look at its \`--dry-run\` first, or use a migration. The database is signed with contract ${signatureHash}. ${refusal}`,
+          why: `\`db init\` only adds what is missing. If the stored name of a model or field has changed, it creates the new one without the data, which stays in the old one. If the database's contract is the newer one, deploy the newer application instead. Otherwise, use \`${update}\`, and look at its \`--dry-run\` first, or use a migration. The database is signed with contract ${signatureHash}. ${refusal}`,
         }
       : {
           summary:
             'This database was signed with another contract, and `db init` only adds what is missing',
-          why: `If the stored name of a model or field has changed, \`db init\` created the new one empty, and the data is still in the old one. For the next change of the contract, use \`${update}\` or a migration, not \`db init\`. The database was signed with contract ${signatureHash}. ${refusal}`,
+          why: `If the stored name of a model or field has changed, \`db init\` created the new one without the data, which is still in the old one. For the next change of the contract, use \`${update}\` or a migration, not \`db init\`. The database was signed with contract ${signatureHash}. ${refusal}`,
         };
   return {
     code: 'CONTRACT.SIGNATURE_MISMATCH',
