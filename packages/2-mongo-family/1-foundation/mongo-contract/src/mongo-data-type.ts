@@ -105,7 +105,10 @@ export function mongoDataType<Params extends DataTypeParams = DataTypeParams>(
     ...dataType(id, spec),
     mongo: {
       bsonTypes: [...bsonTypes],
-      ...ifDefined('accepts', accepts),
+      ...ifDefined(
+        'accepts',
+        accepts?.map((values) => ({ ...values })),
+      ),
       ...ifDefined('temporaryValue', temporaryValue),
     },
   };

@@ -21,6 +21,15 @@ const ticks = mongoDataType('demo/ticks', {
     { bsonType: 'decimal', whole: true, minimum: -100, maximum: 100 },
   ],
 });
+const mixed = mongoDataType('demo/mixed', {
+  read: (json) => json,
+  bsonTypes: ['string'],
+  accepts: [
+    { bsonType: 'int', minimum: 0 },
+    { bsonType: 'bool' },
+    { bsonType: 'long', minimum: 0 },
+  ],
+});
 const loose = mongoDataType('demo/loose', {
   read: (json) => json,
   bsonTypes: ['string'],
@@ -41,13 +50,15 @@ function descriptor(codecId: string, dataType: string): AnyCodecDescriptor {
 }
 
 const descriptors = new Map(
-  [descriptor('demo/ticks@1', 'demo/ticks'), descriptor('demo/loose@1', 'demo/loose')].map(
-    (each) => [each.codecId, each],
-  ),
+  [
+    descriptor('demo/ticks@1', 'demo/ticks'),
+    descriptor('demo/mixed@1', 'demo/mixed'),
+    descriptor('demo/loose@1', 'demo/loose'),
+  ].map((each) => [each.codecId, each]),
 );
 const lookups: TypeLookups = {
   codecLookup: { descriptorFor: (id: string) => descriptors.get(id) },
-  dataTypeLookup: createDataTypeLookup([ticks, loose]),
+  dataTypeLookup: createDataTypeLookup([ticks, mixed, loose]),
 };
 
 const CONDITION = { multipleOf: 1, minimum: -100, maximum: 100 };
@@ -68,6 +79,11 @@ const TICKS_OR_NULL = {
   ],
 };
 
+const MIXED = {
+  bsonType: ['string', 'int', 'long', 'bool'],
+  anyOf: [{ bsonType: 'string' }, { bsonType: ['int', 'long'], minimum: 0 }, { bsonType: 'bool' }],
+};
+
 describe('the validator of a data type that accepts other BSON types', () => {
   it('names the written type in the first branch, and each accepted type with its condition', () => {
     const validators = deriveCollectionValidators({
@@ -78,6 +94,7 @@ describe('the validator of a data type that accepts other BSON types', () => {
             maybe: scalarField('demo/ticks@1', true),
             list: arrayField('demo/ticks@1'),
             gaps: arrayField('demo/ticks@1', true, true),
+            mixed: scalarField('demo/mixed@1'),
           },
           { storage: { collection: 'items' } },
         ),
@@ -93,6 +110,7 @@ describe('the validator of a data type that accepts other BSON types', () => {
       maybe: TICKS_OR_NULL,
       list: { bsonType: 'array', items: TICKS },
       gaps: { bsonType: ['null', 'array'], items: TICKS_OR_NULL },
+      mixed: MIXED,
     });
   });
 
@@ -116,26 +134,84 @@ describe('propertyValuesOf', () => {
     expect([
       propertyValuesOf(TICKS),
       propertyValuesOf({ ...TICKS_OR_NULL, enum: [5, null] }),
+      propertyValuesOf(MIXED),
       propertyValuesOf({ bsonType: ['null', 'int'] }),
       propertyValuesOf({}),
     ]).toEqual([
       { written: ['long'], accepted },
       { written: ['null', 'long'], accepted },
+      {
+        written: ['string'],
+        accepted: [
+          { bsonType: 'int', minimum: 0 },
+          { bsonType: 'long', minimum: 0 },
+          { bsonType: 'bool' },
+        ],
+      },
       { written: ['null', 'int'], accepted: [] },
       { written: [], accepted: [] },
     ]);
   });
 
-  it('reads no values from an anyOf that no data type gives', () => {
-    expect(
-      [
-        { anyOf: [{ bsonType: 'int', minimum: 0 }, { bsonType: 'string' }] },
-        { anyOf: [{ bsonType: 'object', properties: {} }] },
-        { anyOf: [{ bsonType: 'int' }, { bsonType: 'string', pattern: 'x' }] },
-        { title: 'hand-written', anyOf: [{ bsonType: 'int' }, { bsonType: 'long' }] },
-        { anyOf: [] },
-      ].map(propertyValuesOf),
-    ).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  it.each<[string, Record<string, unknown>]>([
+    ['has no bsonType beside it', { anyOf: TICKS.anyOf }],
+    [
+      'has the types beside it in another order',
+      { ...TICKS, bsonType: ['int', 'long', 'double', 'decimal'] },
+    ],
+    ['has one more type beside it', { ...TICKS, bsonType: [...TICKS.bsonType, 'string'] }],
+    ['has one type less beside it', { ...TICKS, bsonType: ['long', 'int', 'double'] }],
+    [
+      'has an alias beside it',
+      { bsonType: 'number', anyOf: [{ bsonType: 'int' }, { bsonType: 'long' }] },
+    ],
+    [
+      'names null after the first branch',
+      { bsonType: ['string', 'null'], anyOf: [{ bsonType: 'string' }, { bsonType: 'null' }] },
+    ],
+    [
+      'has a condition in the first branch',
+      {
+        bsonType: ['int', 'string'],
+        anyOf: [{ bsonType: 'int', minimum: 0 }, { bsonType: 'string' }],
+      },
+    ],
+    [
+      'describes an object',
+      { bsonType: ['object'], anyOf: [{ bsonType: 'object', properties: {} }] },
+    ],
+    [
+      'has a keyword that no data type gives',
+      {
+        bsonType: ['int', 'string'],
+        anyOf: [{ bsonType: 'int' }, { bsonType: 'string', pattern: 'x' }],
+      },
+    ],
+    [
+      'asks for another multiple than 1',
+      {
+        bsonType: ['int', 'long'],
+        anyOf: [{ bsonType: 'int' }, { bsonType: 'long', multipleOf: 5 }],
+      },
+    ],
+    ['has a title beside it', { ...TICKS, title: 'hand-written' }],
+    ['has a branch that is no schema', { ...TICKS, anyOf: [...TICKS.anyOf, 'int'] }],
+    ['is empty', { bsonType: [], anyOf: [] }],
+  ])('reads no values from an anyOf that %s', (_title, schema) => {
+    expect(propertyValuesOf(schema)).toBeUndefined();
+  });
+});
+
+describe('mongoDataType', () => {
+  it('copies the accepted values, as it does the written types', () => {
+    const accepts = [{ bsonType: 'int' }];
+    const type = mongoDataType('demo/copied', {
+      read: (json) => json,
+      bsonTypes: ['long'],
+      accepts,
+    });
+    accepts.push({ bsonType: 'string' });
+    expect(type.mongo.accepts).toEqual([{ bsonType: 'int' }]);
   });
 });
 

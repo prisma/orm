@@ -149,7 +149,7 @@ function valueSchema(
     branches.set(key, branch);
   }
   return {
-    bsonType: [...written, ...accepted.map(({ bsonType }) => bsonType)],
+    bsonType: [...written, ...[...branches.values()].flatMap(({ types }) => types)],
     anyOf: [
       { bsonType: bsonTypeKeyword(written) },
       ...[...branches.values()].map(({ types, values }) => ({

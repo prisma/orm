@@ -187,3 +187,56 @@ describe('a rename that changes the order of two root models with different numb
     });
   });
 });
+
+describe('a validator that somebody wrote by hand, without the saved contract', () => {
+  function planFrom(handWritten: Record<string, unknown>, type: TypeName, nullable: boolean) {
+    const models = {
+      Item: {
+        collection: 'items',
+        fields: ['_id', 'value'],
+        types: { _id: OBJECT_ID, value: { codecId: CODECS[type], nullable } },
+      },
+    };
+    const derive = contract('derive', models, { items: {} });
+    const validator = deriveCollectionValidators({
+      models: mongoModelsOf(derive.domain, NS),
+      lookups,
+      storage: derive.storage,
+      valueSets: {},
+      controlPolicies: { defaultControlPolicy: undefined, collections: {} },
+    })['items'];
+    if (validator === undefined) throw new Error('no validator derived');
+    const jsonSchema = { ...validator.jsonSchema };
+    const live = {
+      jsonSchema: {
+        ...jsonSchema,
+        properties: { ...Object(jsonSchema['properties']), value: handWritten },
+      },
+    };
+    return plan({
+      from: null,
+      to: contract('to', models, { items: { jsonSchema } }),
+      schema: [schemaCollection('items', live)],
+    });
+  }
+
+  it.each<[string, Record<string, unknown>, TypeName, boolean]>([
+    ['a string or null', { anyOf: [{ bsonType: 'string' }, { bsonType: 'null' }] }, 'String', true],
+    ['null or a string', { anyOf: [{ bsonType: 'null' }, { bsonType: 'string' }] }, 'String', true],
+    [
+      'a string or null, with the types beside the branches',
+      { bsonType: ['string', 'null'], anyOf: [{ bsonType: 'string' }, { bsonType: 'null' }] },
+      'String',
+      true,
+    ],
+    ['a double or an int', { anyOf: [{ bsonType: 'double' }, { bsonType: 'int' }] }, 'Int', false],
+  ])(
+    'only gets the validator of the contract where it allows %s',
+    (_title, schema, type, nullable) => {
+      expect(planned(planFrom(schema, type, nullable))).toMatchObject({
+        labels: [expect.stringMatching(/^Update validator on items\b/)],
+        dataLoss: [],
+      });
+    },
+  );
+});
