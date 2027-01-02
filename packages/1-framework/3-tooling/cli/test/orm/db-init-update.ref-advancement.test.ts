@@ -19,6 +19,7 @@ import { createTestProjectDir, writeProjectManifest } from '../utils/test-projec
 
 const mocks = {
   connect: vi.fn(),
+  readSignature: vi.fn(async () => null),
   dbInit: vi.fn(),
   dbUpdate: vi.fn(),
   renderContractDts: vi.fn(),
@@ -29,6 +30,7 @@ const commands = createBinCommands(
   () =>
     ({
       connect: mocks.connect,
+      readSignature: mocks.readSignature,
       dbInit: mocks.dbInit,
       dbUpdate: mocks.dbUpdate,
       renderContractDts: mocks.renderContractDts,
