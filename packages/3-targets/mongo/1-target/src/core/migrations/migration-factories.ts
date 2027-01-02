@@ -433,12 +433,12 @@ export function unsetField(
 export interface CastFieldOptions {
   readonly collection: string;
   readonly field: string;
-  /** The BSON types the field held before, which say whether the cast keeps every value. */
+  /** The BSON types the field held before. Without `via`, they say whether the cast keeps every value. */
   readonly from: readonly string[];
   /** The BSON type `$convert` casts the field to. */
   readonly to: string;
   /**
-   * The number type that Prisma wrote in the field, when another program may have stored its numbers as the other types in `from`. Each number is converted to it first, so that it gets the result the same number has when Prisma wrote it, and it alone says whether the cast keeps every value. A number that this type can't hold is left as it is.
+   * The number type that Prisma wrote in the field. Give it if other programs may have stored numbers of the other types in `from`. Each number is converted to `via` first and then to `to`, so that equal numbers give the same result: MongoDB turns the `long` 9007199254740991 into the same `decimal`, but the `double` into 9.00719925474099E+15. A number that `via` can't hold stays as it is. Only `via` then says whether the cast keeps every value.
    */
   readonly via?: string;
   /** Whether the field is a list, whose elements are cast one by one. */
@@ -483,7 +483,6 @@ function documentsOfType(
   return { $expr: { $in: [{ $type: `$${field}` }, [...shape.types]] } };
 }
 
-/** The types in `from` whose values a cast to `to` changes. */
 function typesToCast(from: readonly string[], to: string): readonly string[] {
   return [...new Set(from.flatMap((type) => (type === 'number' ? NUMBER_TYPES : [type])))].filter(
     (type) => type !== to,
@@ -524,7 +523,7 @@ function documentsHeldBy(
 
 /**
  * The documents the cast changes: those holding a value of a type it is planned from, other than
- * `to`, and with `via` a number that this type holds. Any other value is left as it is, for the
+ * `to`. If `via` is given, the value also has to be a number that `via` can hold. Any other value is left as it is, for the
  * validator change's document check to name. A cast planned from no type casts every value that is
  * not of type `to`.
  */

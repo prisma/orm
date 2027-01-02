@@ -19,6 +19,7 @@ const user = {
   age: 45,
   plan: 'pro',
   visits: 9007199254740993n,
+  logins: 7n,
   nicknames: ['Amazing Grace'],
   scores: [1, null, 3],
 };
@@ -38,6 +39,7 @@ export const rows = {
       age: null,
       plan: 'free',
       visits: null,
+      logins: 3n,
       nicknames: [],
       scores: [],
     },

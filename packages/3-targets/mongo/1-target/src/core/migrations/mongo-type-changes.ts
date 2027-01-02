@@ -103,7 +103,6 @@ function propertyShapeOf(schema: unknown): FieldShape | undefined {
     : shape;
 }
 
-/** Whether a field of shape `to` takes every one of `values`. */
 function takesValues(to: FieldShape, values: MongoAcceptedValues): boolean {
   return (
     to.types.includes(values.bsonType) ||
@@ -118,7 +117,7 @@ function takesValues(to: FieldShape, values: MongoAcceptedValues): boolean {
 }
 
 /** Whether a field of shape `to` takes every value a field of shape `from` holds, and Prisma goes on writing the type it wrote: `Int` to `BigInt` is a change although a `BigInt` accepts every `int`. */
-function takesEveryValue(from: FieldShape, to: FieldShape): boolean {
+function needsNoTypeChange(from: FieldShape, to: FieldShape): boolean {
   if (to.types.length === 0 && !to.list) return true;
   if (from.list !== to.list) return false;
   if (to.types.length === 0) return true;
@@ -196,7 +195,7 @@ export function planFieldTypeChanges(
         const from = fieldShapeOf(model.fields[field], lookups);
         const to = fieldShapeOf(destinationModel.fields[destinationField], lookups);
         const storedName = ownStoredNameOf(destinationModel, destinationField);
-        if (from === undefined || to === undefined || takesEveryValue(from, to)) return [];
+        if (from === undefined || to === undefined || needsNoTypeChange(from, to)) return [];
         if (storedName === '_id') return [];
         return [
           typeChange({
@@ -236,7 +235,7 @@ export function planValidatorTypeChanges(input: {
         .flatMap((field) => {
           const from = propertyShapeOf(matched.properties[field]);
           const to = propertyShapeOf(after.properties[field]);
-          if (from === undefined || to === undefined || takesEveryValue(from, to)) return [];
+          if (from === undefined || to === undefined || needsNoTypeChange(from, to)) return [];
           return [{ shape: after, field, from, to }];
         });
     });

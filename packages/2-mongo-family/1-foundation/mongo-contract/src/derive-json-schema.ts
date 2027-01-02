@@ -132,7 +132,7 @@ function conditionsOf({ minimum, maximum, whole }: MongoAcceptedValues): Record<
   };
 }
 
-/** The schema of one value: the BSON types that Prisma writes, and for a data type that accepts others an `anyOf` whose first branch names the written ones, which {@link propertyValuesOf} reads. */
+/** The schema of one value: only a `bsonType` if the data type accepts nothing but the BSON types that Prisma writes. Otherwise it also has an `anyOf`, whose first branch has to name the types that Prisma writes, because {@link propertyValuesOf} finds them by this position. */
 function valueSchema(
   written: readonly string[],
   accepted: readonly MongoAcceptedValues[],

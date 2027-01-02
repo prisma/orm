@@ -1,7 +1,7 @@
 /**
  * A number field whose type changes (MongoDB), when other programs have written its numbers in several BSON types.
  *
- * `db update` casts every value that the old validator accepted, in a plain field, in an optional one, in a list and in a list with nullable elements. Each number gives the result that the same number gives in the type that Prisma writes. Once with a saved copy of the contract the database is at, and once without.
+ * `db update` casts every value that the old validator accepted, in a plain field, in an optional one, in a list and in a list with nullable elements. A number ends up as the same value, whichever BSON type it was stored in. Each case runs with a saved copy of the contract that the database is at, and without one.
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';

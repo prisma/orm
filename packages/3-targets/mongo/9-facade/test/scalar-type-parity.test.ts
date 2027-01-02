@@ -57,9 +57,6 @@ function emit(schema: string = REPRESENTATIVE_SCHEMA) {
   );
 }
 
-// The legacy scalar-type map channel (name-to-codecId, retired in TML-2985) is gone; the pinned literals
-// below carry the parity claim forward — they are the exact
-// {codecId} pairs the retired map + codecLookup derivation produced.
 const INT64_BRANCHES = [
   { bsonType: 'long' },
   { bsonType: 'int' },
@@ -70,6 +67,10 @@ const INT64_BRANCHES = [
     maximum: Number.MAX_SAFE_INTEGER,
   },
 ];
+
+// The legacy scalar-type map channel (name-to-codecId, retired in TML-2985) is gone; the pinned literals
+// below carry the parity claim forward — they are the exact
+// {codecId} pairs the retired map + codecLookup derivation produced.
 
 describe('mongo scalar types derived from the unified namespace', () => {
   it('pins every base scalar to its {codecId}', () => {

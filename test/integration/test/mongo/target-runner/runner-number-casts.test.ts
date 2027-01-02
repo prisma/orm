@@ -143,11 +143,11 @@ describe('MongoMigrationRunner, a number that the validator of its field refuses
     [new Double(2.5), 'holds 2.5 in "age", which is not a whole number'],
     [
       Long.fromNumber(3_000_000_000),
-      'in "age", which is too large: the largest number allowed there is 2147483647',
+      'in "age", which is a long and too large: the largest long allowed there is 2147483647',
     ],
     [
       new Double(-3_000_000_000),
-      'in "age", which is too small: the smallest number allowed there is -2147483648',
+      'in "age", which is a double and too small: the smallest double allowed there is -2147483648',
     ],
     [
       Decimal128.fromString('5'),

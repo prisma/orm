@@ -160,7 +160,7 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
   });
 }
 
-/** The BSON types a property allows, or only those that Prisma writes where a data type accepts others beside them. */
+/** The BSON types to show for a property. Those that a field only accepts from other programs are left out, so that it shows the type it was declared with. */
 function bsonTypesOf(propDef: unknown): readonly string[] {
   if (typeof propDef !== 'object' || propDef === null || !('bsonType' in propDef)) return ['any'];
   const values = propertyValuesOf(propDef);

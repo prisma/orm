@@ -27,7 +27,7 @@ export interface MongoTemporaryValue {
 }
 
 /**
- * Values that a field of a data type accepts from another program beside the BSON types that Prisma writes: those of `bsonType` in the range and, with `whole`, without a fraction. The data type holds each of them exactly, and its codecs read it.
+ * Values of one more BSON type that a field accepts, because another program may have stored them. `minimum` and `maximum` are inclusive, and `whole` excludes fractions. Declare only values that the data type holds exactly and its codecs read.
  */
 export interface MongoAcceptedValues {
   readonly bsonType: string;
@@ -56,7 +56,6 @@ export interface MongoDataType extends DataType {
 
 const NUMBER_BSON_TYPES: ReadonlySet<string> = new Set(['int', 'long', 'double', 'decimal']);
 
-/** What is wrong with the values a data type declares in `accepts`, and what to write instead. */
 function acceptsProblem({
   bsonTypes,
   accepts = [],
@@ -67,7 +66,13 @@ function acceptsProblem({
   }
   const seen = new Set<string>();
   for (const { bsonType, minimum, maximum, whole } of accepts) {
-    if (bsonType === 'number' || bsonTypes.includes('number')) {
+    if (bsonType === 'null') {
+      return '"null" is not for a data type to accept, because each field says whether its value may be null. Leave it out of "accepts", and make the field optional.';
+    }
+    if (bsonTypes.includes('number')) {
+      return 'its "bsonTypes" has "number", which stands for several BSON types. Write there those of "int", "long", "double" and "decimal" that the codec writes.';
+    }
+    if (bsonType === 'number') {
       return '"number" stands for several BSON types. Write one entry for each of "int", "long", "double" and "decimal" that applies.';
     }
     if (bsonTypes.includes(bsonType)) {
@@ -119,8 +124,8 @@ export function isMongoDataType(type: DataType): type is MongoDataType {
 }
 
 /**
- * The BSON types a value of the codec `codecId` is stored as, read from the data type the codec
- * represents; undefined when the stack registers no such codec or Mongo data type.
+ * The BSON types in which Prisma stores a value of the codec `codecId`, read from the data type the
+ * codec represents; undefined when the stack registers no such codec or Mongo data type.
  */
 export function bsonTypesOfCodec(
   codecId: string,

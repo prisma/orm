@@ -197,8 +197,8 @@ export interface PropertyValues {
   readonly accepted: readonly MongoAcceptedValues[];
 }
 
-const ACCEPTING_SCHEMA_KEYWORDS: ReadonlySet<string> = new Set(['bsonType', 'anyOf', 'enum']);
-const ACCEPTED_VALUES_KEYWORDS: ReadonlySet<string> = new Set([
+const KEYWORDS_BESIDE_ANY_OF: ReadonlySet<string> = new Set(['bsonType', 'anyOf', 'enum']);
+const KEYWORDS_IN_BRANCH: ReadonlySet<string> = new Set([
   'bsonType',
   'minimum',
   'maximum',
@@ -210,7 +210,7 @@ function hasOnly(schema: Record<string, unknown>, keywords: ReadonlySet<string>)
 }
 
 /**
- * The values a scalar's property schema allows; `undefined` when it has an `anyOf` that isn't in the form that the derived validator writes, such as one that somebody wrote by hand: the order of its branches says nothing. In the derived form, `bsonType` beside the `anyOf` lists the types of all branches in their order, and the first branch names the BSON types that Prisma writes, which tells two data types apart that accept the same BSON types.
+ * The values that a scalar's property schema allows. In an `anyOf` that Prisma derived, the first branch names the BSON types that Prisma writes, and the `bsonType` beside it lists the types of all branches in their order. Any other `anyOf` gives `undefined`, because in one that somebody wrote by hand the first branch has no special meaning.
  */
 export function propertyValuesOf(schema: unknown): PropertyValues | undefined {
   if (!isRecord(schema) || !Object.hasOwn(schema, 'anyOf')) {
@@ -225,11 +225,11 @@ export function propertyValuesOf(schema: unknown): PropertyValues | undefined {
     anyOf.length !== branches.length ||
     JSON.stringify(allTypes) !== JSON.stringify(branches.flatMap(({ bsonType }) => bsonType)) ||
     others.some((branch) => propertyBsonTypesOf(branch).includes('null')) ||
-    !hasOnly(schema, ACCEPTING_SCHEMA_KEYWORDS) ||
+    !hasOnly(schema, KEYWORDS_BESIDE_ANY_OF) ||
     !hasOnly(written, new Set(['bsonType'])) ||
     !others.every(
       (branch) =>
-        hasOnly(branch, ACCEPTED_VALUES_KEYWORDS) &&
+        hasOnly(branch, KEYWORDS_IN_BRANCH) &&
         (branch['multipleOf'] === undefined || branch['multipleOf'] === 1),
     )
   ) {

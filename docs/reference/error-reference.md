@@ -590,7 +590,7 @@ The database's policies could not be read. The summary is "Could not read the da
 
 ### CONTRACT.DATA_TYPE_ACCEPTS_INVALID
 
-A MongoDB data type declares in `accepts` values that no field can accept as written: `Data type "<id>" declares "accepts" wrongly: <what is wrong and what to write>`. It names a BSON type that `bsonTypes` has already, one twice, or the alias `number`; it gives a range or `whole` for a type that isn't a number, or a `minimum` above the `maximum`; or `bsonTypes` is empty, so a field accepts any value anyway. Raised by `mongoDataType()` while the data type is declared. Change the declaration as the message says. Payload: `dataType`.
+A MongoDB data type declares in `accepts` values that no field can accept as written: `Data type "<id>" declares "accepts" wrongly: <what is wrong and what to write>`. It names a BSON type that `bsonTypes` has already, one twice, `null`, which is for the field to allow, or the alias `number`; it gives a range or `whole` for a type that isn't a number, or a `minimum` above the `maximum`; or `bsonTypes` is empty, so a field accepts any value anyway. Raised by `mongoDataType()` while the data type is declared. Change the declaration as the message says. Payload: `dataType`.
 
 ### CONTRACT.DATA_TYPE_CASTS_FROM_SQL_EXPRESSION
 

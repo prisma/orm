@@ -21,6 +21,7 @@ model User {
   email     String   @unique
   age       Int?
   visits    BigInt?
+  logins    Int?
   nicknames String[]
   scores    Int?[]
   orders    Order[]

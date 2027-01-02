@@ -223,6 +223,11 @@ describe('mongoDataType, a declaration of accepted values that cannot work', () 
       'its "bsonTypes" is empty, so a field accepts any value already. Leave out "accepts", or name in "bsonTypes" the BSON types that the codec writes.',
     ],
     [
+      'null',
+      { bsonTypes: ['long'], accepts: [{ bsonType: 'int' }, { bsonType: 'null' }] },
+      '"null" is not for a data type to accept, because each field says whether its value may be null. Leave it out of "accepts", and make the field optional.',
+    ],
+    [
       'a written type again',
       { bsonTypes: ['long'], accepts: [{ bsonType: 'long', maximum: 5 }] },
       '"long" is in "bsonTypes" too, so a field accepts every value of it already. Leave it out of "accepts".',
@@ -236,6 +241,11 @@ describe('mongoDataType, a declaration of accepted values that cannot work', () 
       'the alias number',
       { bsonTypes: ['string'], accepts: [{ bsonType: 'number' }] },
       '"number" stands for several BSON types. Write one entry for each of "int", "long", "double" and "decimal" that applies.',
+    ],
+    [
+      'the alias number among the written types',
+      { bsonTypes: ['number'], accepts: [{ bsonType: 'string' }] },
+      'its "bsonTypes" has "number", which stands for several BSON types. Write there those of "int", "long", "double" and "decimal" that the codec writes.',
     ],
     [
       'a range on a string',

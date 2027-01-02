@@ -22,6 +22,7 @@ model User {
   age       Int?
   plan      String
   visits    BigInt?
+  logins    BigInt?
   nicknames String[]
   scores    Int?[]
   orders    Order[]

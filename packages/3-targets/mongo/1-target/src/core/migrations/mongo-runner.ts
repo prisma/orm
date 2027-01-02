@@ -905,14 +905,14 @@ interface DocumentField {
 /** Why a number isn't one of the accepted `values`, as the end of `holds 2.5 in "age", ...`. */
 function numberProblem(
   value: number,
-  { minimum, maximum, whole }: MongoAcceptedValues,
+  { bsonType, minimum, maximum, whole }: MongoAcceptedValues,
 ): string | undefined {
   if (whole === true && !Number.isInteger(value)) return 'which is not a whole number';
   if (maximum !== undefined && value > maximum) {
-    return `which is too large: the largest number allowed there is ${maximum}`;
+    return `which is a ${bsonType} and too large: the largest ${bsonType} allowed there is ${maximum}`;
   }
   return minimum !== undefined && value < minimum
-    ? `which is too small: the smallest number allowed there is ${minimum}`
+    ? `which is a ${bsonType} and too small: the smallest ${bsonType} allowed there is ${minimum}`
     : undefined;
 }
 

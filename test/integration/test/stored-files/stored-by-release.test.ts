@@ -413,7 +413,7 @@ function withoutDataTypes(value: unknown): unknown {
 
 const SAFE_RANGE = { minimum: Number.MIN_SAFE_INTEGER, maximum: Number.MAX_SAFE_INTEGER };
 
-/** What a validator says since 8.0.1 for a number type that Prisma writes: the other BSON types that the field accepts, and the conditions on them (ADR 367). */
+/** What a release after 8.0.1 adds to the validator of a number field, by the BSON type that Prisma writes: the other BSON types that the field accepts, and the conditions on them (ADR 367). */
 const NUMBER_VALIDATORS: Readonly<
   Record<string, { others: readonly string[]; branches: readonly object[] }>
 > = {
@@ -470,7 +470,7 @@ function collectionsWithOtherValidators(
   );
 }
 
-/** What this release should emit for a MongoDB contract that 8.0.1 saved: `saved`, with the `documentShapes` and value object data types of `emitted`, the validators that accept numbers of other BSON types, and any other storage hash. 8.0.1 stored none of these, and MongoDB was Early Access then (ADR 360, ADR 367). Every other difference fails the test. No other release or difference is allowed for. */
+/** What this release should emit for a MongoDB contract that 8.0.1 saved: `saved`, with the `documentShapes` and value object data types of `emitted`, the validators that accept numbers of other BSON types, and a storage hash that differs from the saved one. 8.0.1 had narrower validators and no `documentShapes`, and MongoDB was Early Access then (ADR 360, ADR 367). Every other difference fails the test. No other release or difference is allowed for. */
 function withDocumentShapesOf(saved: EmittedContent, emitted: EmittedContent | undefined) {
   const expected = structuredClone(saved);
   expected.storage.storageHash = expect.not.stringMatching(saved.storage.storageHash);

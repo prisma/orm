@@ -73,7 +73,13 @@ If it refuses because a validator differs, the database still has the validator 
 `prisma db update` stops with `MIGRATION.PRECHECK_FAILED` if a document holds a number that the earlier validator refuses, because another program has stored it since the upgrade. The error names the field and a query that finds all such documents. Convert the numbers to the type that Prisma writes, then run the command again. For an `Int` field `age` of `users`, this does it in `mongosh`. Use `$toLong` for a `BigInt`, and `$toDouble` for a `Float`:
 
 ```js
-db.users.updateMany({ age: { $type: ['long', 'double'] } }, [{ $set: { age: { $toInt: '$age' } } }])
+db.users.updateMany({ age: { $type: 'number' } }, [{ $set: { age: { $toInt: '$age' } } }])
+```
+
+That fails on a list, so convert each element of one, such as of a list `scores`:
+
+```js
+db.users.updateMany({ scores: { $type: 'number' } }, [{ $set: { scores: { $map: { input: '$scores', in: { $toInt: '$$this' } } } } }])
 ```
 
 **If `prisma db sign` stops with `MIGRATION.CHANGE_POLICY_FORBIDS`,** the database allows only migrations, and `prisma db update` is refused, too. Then the person responsible for the database does this:

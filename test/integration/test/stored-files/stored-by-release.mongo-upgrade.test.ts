@@ -70,7 +70,7 @@ describe('a MongoDB database that 8.0.1 made', {
     const { url } = database;
     const onDatabase = (...command: readonly string[]) => succeeds(...command, '--db', url);
     if (!saved) {
-      // The sample allows only migrations, and a database without a policy takes `db update`.
+      // The policy saved in `prisma_config` forbids `db update`, and a database without one allows it.
       await db.collection('prisma_config').deleteMany({});
       rmSync(join(dir, 'migrations'), { recursive: true });
     }

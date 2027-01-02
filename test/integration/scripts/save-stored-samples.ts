@@ -327,6 +327,7 @@ async function saveMongo(destination: Destination): Promise<void> {
           await migrated.db.collection('users').insertOne({
             _id: new BSON.ObjectId('65f000000000000000000001'),
             email: 'ada@example.com',
+            logins: new BSON.Double(3),
             nicknames: [],
             scores: [],
           });
