@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2027-01-02 08:50 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
+Updated 2027-01-02 08:51 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 2 other things.
 
@@ -109,7 +109,7 @@ Nothing to approve.
 | [#31620](https://github.com/prisma/orm/pull/31620) | A MongoDB read fails when a stored value doesn't match its type. Until now it returned the wrong value | Steward's public evaluation is being asked for. Then your approval |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | In work again: takes in `main`. One line of a test in the framework folder may need your permission |
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | After [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
-| [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | Is being finished now. Then it waits for [#31640](https://github.com/prisma/orm/pull/31640), which changes the same texts |
+| [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | Is being finished now, and waits for nothing: [#31640](https://github.com/prisma/orm/pull/31640) merges after it |
 | [#31644](https://github.com/prisma/orm/pull/31644) | Many-to-many relations over a list of ids | Being reduced, because it has about 100 files. Follows [#31631](https://github.com/prisma/orm/pull/31631) |
 | [#31651](https://github.com/prisma/orm/pull/31651) | Indexes on fields inside embedded documents | In work again: is being reduced to about 75 files, waits for nothing |
 | [#31658](https://github.com/prisma/orm/pull/31658) | Generated ids, such as `uuid()` and `cuid()` | In work again, first of its author's four: about 50 files, waits for nothing |
