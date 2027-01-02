@@ -15,7 +15,8 @@ function takeMessages(buffered: Buffer): { readonly messages: Buffer[]; readonly
 
 /**
  * A TCP proxy to a MongoDB server that drops the connection carrying the first request that holds
- * an `$out` stage: `beforeCommit` drops it without sending the request, so the copy never runs;
+ * an `$out` or a `$merge` stage: `beforeCommit` drops it without sending the request, so the
+ * copy never runs;
  * `afterCommit` sends it and drops the connection when the server answers, so the copy has run
  * but the client sees a closed connection; `whileRunning` sends it and drops the connection
  * 100 ms later, so a copy slower than that is still running on the server when the client stops.
@@ -44,7 +45,7 @@ export async function outInterruptingClient(
     };
     const send = async (message: Buffer) => {
       if (ended) return;
-      if (!fired && message.includes('$out')) {
+      if (!fired && (message.includes('$out') || message.includes('$merge'))) {
         fired = true;
         if (mode === 'beforeCommit') return end();
         await beforeSending();
