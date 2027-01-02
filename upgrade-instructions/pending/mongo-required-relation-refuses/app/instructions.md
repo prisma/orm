@@ -33,11 +33,11 @@ If several models share `posts` without a discriminator, read each with a filter
 If a read fails and `error.details` has a `relation`, list all documents for which that relation finds nothing. In this command for `mongosh`, `localField` and `foreignField` are the two fields of the relation as they are stored, and `from` is the collection of the related model. Fill in the two empty filters first, if one of these applies:
 
 - **Several models share the collection that you read, without a discriminator.** In `thisModel`, write a filter that only the documents of this model match, such as `{ title: { $exists: true } }`. Otherwise the command also lists documents of the other models, and these aren't damaged. Don't change them.
-- **The relation refers to a variant.** In `relatedVariant`, write its discriminator as it is stored, such as `{ kind: 'person' }`. Otherwise the command leaves out a reference to a document of another variant, for which the read fails, too.
+- **The related model shares its collection with other models or variants.** In `relatedModel`, write a filter that only the documents of the related model match. For a variant, this is its discriminator as it is stored, such as `{ kind: 'person' }`. For a model without a discriminator, it is a field that only this model has, such as `{ email: { $exists: true } }`. Otherwise the command counts a document of another model or variant as found, and doesn't list the reference to it.
 
 ```js
 const thisModel = {};
-const relatedVariant = {};
+const relatedModel = {};
 db.posts.aggregate([
   { $match: thisModel },
   {
@@ -45,13 +45,13 @@ db.posts.aggregate([
       from: 'users',
       localField: 'authorId',
       foreignField: '_id',
-      pipeline: [{ $match: relatedVariant }],
+      pipeline: [{ $match: relatedModel }],
       as: 'found',
     },
   },
   { $match: { found: { $size: 0 } } },
   { $project: { authorId: 1 } },
-])
+]).toArray()
 ```
 
 **If it lists every document,** compare the types of the two fields. An `authorId String` never equals an `id ObjectId`. Such a relation read as `null` for every document before, and its include fails for every document now. Give the two fields the same type, in the schema and in the stored documents, or leave out the include.
@@ -61,7 +61,7 @@ db.posts.aggregate([
 Show the user what you have found, and let them choose:
 
 - **The related document may be gone,** because the application deletes users and keeps their posts. Declare the relation optional: `author User?` in a Prisma schema, or `optional: true` on `belongsTo`. The key `authorId` stays required, and so does its value in a `create`. Emit the contract again. The database needs no migration. The include is then typed `User | null` and reads as `null`, so the type checker shows each place that has to handle it. In a Prisma 6 schema, `author User?` changes the type in the Prisma 6 client in the same way.
-- **It should not be gone.** Make sure that the document is one of this model, and not of another one that shares the collection. Then repair the reference, or delete the document that holds it, after the user has agreed.
+- **It should not be gone.** Make sure that the document is one of this model, and not of another one that shares the collection. Then repair the reference, or delete the document that holds it, after the user has agreed. Other documents can refer to the one that you delete, such as the comments of a post, and an include of it then fails for them. So look for them first, and read their collections again, too.
 
 After either choice, read the collection again, because another document or another relation can still be behind the first failure.
 
