@@ -1001,25 +1001,28 @@ function problemsAgainst(
 
 /**
  * The root model or variant of a validator a document is read against: the variant whose
- * discriminator value the document holds, or else the one it fits best.
+ * discriminator value the document holds, or else the one it fits best. `certain` is whether there
+ * was no other candidate.
  */
 function shapeOfDocument(
   fields: ReadonlyMap<string, DocumentField>,
   shapes: readonly ValidatorDocumentShape[],
-): ValidatorDocumentShape | undefined {
+): { readonly shape: ValidatorDocumentShape | undefined; readonly certain: boolean } {
   const selected = shapes.filter(
     ({ discriminator }) =>
       discriminator !== undefined &&
       canonicalize(fields.get(discriminator.field)?.value) === canonicalize(discriminator.value),
   );
-  return (selected.length > 0 ? selected : shapes).reduce<ValidatorDocumentShape | undefined>(
-    (best, shape) =>
+  const candidates = selected.length > 0 ? selected : shapes;
+  const shape = candidates.reduce<ValidatorDocumentShape | undefined>(
+    (best, candidate) =>
       best === undefined ||
-      problemsAgainst(fields, shape, '').length < problemsAgainst(fields, best, '').length
-        ? shape
+      problemsAgainst(fields, candidate, '').length < problemsAgainst(fields, best, '').length
+        ? candidate
         : best,
     undefined,
   );
+  return { shape, certain: candidates.length <= 1 };
 }
 
 function joinedList(items: readonly string[]): string {
@@ -1225,6 +1228,9 @@ function backfillStatements(
       : [];
   });
 }
+
+const UNCERTAIN_KIND_TEXT =
+  'It does not show which root model or variant it belongs to: these reasons are for the one it seems to fit best, and another may name a field that this one does not. Find out which it is before you remove a field.';
 
 /** How to change documents by hand while the old validator, which may reject their new shape, is in place. */
 function byHandAdvice(collection: string, source: OperationSource): string {
@@ -2987,9 +2993,9 @@ export class MongoMigrationRunner {
     const [fields = new Map<string, DocumentField>()] = await this.fieldsOfObjects(document, [
       '$$ROOT',
     ]);
-    const shape =
+    const { shape, certain } =
       fields.size === 0
-        ? undefined
+        ? { shape: undefined, certain: true }
         : shapeOfDocument(fields, validatorDocumentShapesOf(Reflect.get(validator, '$jsonSchema')));
     const problems =
       shape === undefined
@@ -3008,14 +3014,15 @@ export class MongoMigrationRunner {
         .map((text) => ({ text, uncheckable: false })),
     ];
     const hadValidator = typeof validatorBefore === 'object' && validatorBefore !== null;
+    const uncheckable = problems.length > 0 && problems.every((problem) => problem.uncheckable);
     const found = [
       `${touchedSentence(touched, fields)}${one ? 'It has' : 'One of them has'} _id ${documentId}.`,
       ...(shownProblems.length === 0
         ? []
         : [`That document ${joinedList(shownProblems.map(({ text }) => text))}.`]),
+      ...(certain || uncheckable || shownProblems.length === 0 ? [] : [UNCERTAIN_KIND_TEXT]),
       `Find them all with ${query} in mongosh.`,
     ];
-    const uncheckable = problems.length > 0 && problems.every((problem) => problem.uncheckable);
     const backfills =
       uncheckable || !hadValidator || source === 'extensionMigration'
         ? { sentences: [], rowsWithoutValue: [] }

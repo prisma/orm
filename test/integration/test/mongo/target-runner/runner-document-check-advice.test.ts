@@ -196,7 +196,7 @@ describe("MongoMigrationRunner, --backfill advice for a model's first discrimina
         rowsWithoutValue: result.failure.meta.rowsWithoutValue,
       }).toEqual({
         why: [
-          'This validator change makes "severity" and "type" required. It has _id ObjectId("65f000000000000000000001"). That document has no "type".',
+          'This validator change makes "severity" and "type" required. It has _id ObjectId("65f000000000000000000001"). That document has no "type". It does not show which root model or variant it belongs to: these reasons are for the one it seems to fit best, and another may name a field that this one does not. Find out which it is before you remove a field.',
           `Find them all with db.getCollection("tasks").find(${JSON.stringify({ $nor: [{ $jsonSchema: tasks }] })}) in mongosh.`,
           'To give "type" values you choose, plan the change with --backfill Task.type, as the steps to take describe.',
           'The update you write for --backfill Task.type can also set "severity" in the documents it gives value "bug", such as { $set: { type: "bug", severity: <value> } }.',

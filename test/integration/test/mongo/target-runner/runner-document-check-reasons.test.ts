@@ -448,6 +448,93 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
     timeouts.spinUpMongoMemoryServer,
   );
 
+  describe('the caution that the document does not show its root model or variant', () => {
+    const CAUTION =
+      'It does not show which root model or variant it belongs to: these reasons are for the one it seems to fit best, and another may name a field that this one does not. Find out which it is before you remove a field.';
+    const string = { bsonType: 'string' };
+    const int = { bsonType: 'int' };
+    const object = (properties: Record<string, unknown>) => ({
+      bsonType: 'object',
+      properties,
+      additionalProperties: false,
+    });
+    const root = (properties: Record<string, unknown>) =>
+      object({ _id: { bsonType: 'objectId' }, ...properties });
+    const roots = (...properties: Record<string, unknown>[]) => ({
+      bsonType: 'object',
+      anyOf: properties.map(root),
+    });
+    const variants = (title: unknown) => ({
+      bsonType: 'object',
+      properties: { _id: { bsonType: 'objectId' }, kind: string },
+      oneOf: ['bug', 'story'].map((kind) => root({ kind: { enum: [kind] }, title })),
+    });
+    const streets = { bsonType: 'array', items: object({ street: string }) };
+    const places = { bsonType: 'array', items: object({ street: string, city: string }) };
+
+    it.each([
+      {
+        name: 'two root models, and a key in a list that only the other one names',
+        before: roots({ name: string, home: streets }, { name: string, home: places }),
+        after: roots({ name: int, home: streets }, { name: int, home: places }),
+        document: { name: 'a', home: [{ street: 's', city: 'keep' }] },
+        uncertain: true,
+      },
+      {
+        name: 'two root models, and a field that only the other one names',
+        before: roots({ name: string }, { name: string, total: string }),
+        after: roots({ name: string }, { name: string, total: int }),
+        document: { name: 'a', total: '1' },
+        uncertain: true,
+      },
+      {
+        name: 'a discriminator value that no variant has',
+        before: variants(string),
+        after: variants(int),
+        document: { kind: 'epic', title: 'a' },
+        uncertain: true,
+      },
+      {
+        name: 'one root model',
+        before: root({ name: string }),
+        after: root({ name: int }),
+        document: { name: 'a' },
+        uncertain: false,
+      },
+      {
+        name: 'a discriminator value that picks a variant',
+        before: variants(string),
+        after: variants(int),
+        document: { kind: 'story', title: 'a' },
+        uncertain: false,
+      },
+    ])(
+      '$name: $uncertain',
+      async ({ before, after, document, uncertain }) => {
+        await live.db().createCollection('users', { validator: { $jsonSchema: before } });
+        await live.db().collection('users').insertOne(document, { bypassDocumentValidation: true });
+
+        const result = await run([
+          collMod(
+            'users',
+            { validator: { $jsonSchema: after } },
+            { id: 'validator.users.update', checkDocuments: true },
+          ),
+        ]);
+
+        if (result.ok)
+          throw new Error('Expected the validator change to stop at its document check');
+        const [reasons = '', advice] = (result.failure.why ?? '').split(' Find them all with ');
+        expect({
+          reasons: reasons.includes('That document '),
+          caution: reasons.endsWith(CAUTION),
+          unset: advice?.includes('$unset'),
+        }).toEqual({ reasons: true, caution: uncertain, unset: true });
+      },
+      timeouts.spinUpMongoMemoryServer,
+    );
+  });
+
   it(
     'names why the document fails inside a value object',
     async () => {
