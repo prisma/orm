@@ -141,8 +141,8 @@ describe('Journeys (MongoDB): a number field whose type changes', {
     return { testDir, configPath: writeMongoPslConfig(testDir, url.toString()), outputDir };
   }
 
-  async function emit(ctx: JourneyContext, type: string): Promise<void> {
-    writeFileSync(join(ctx.testDir, 'contract.prisma'), itemsPsl(type), 'utf-8');
+  async function emit(ctx: JourneyContext, psl: string): Promise<void> {
+    writeFileSync(join(ctx.testDir, 'contract.prisma'), psl, 'utf-8');
     const emitted = await runContractEmit(ctx);
     expect(emitted.exitCode, emitted.stderr).toBe(0);
   }
@@ -157,7 +157,7 @@ describe('Journeys (MongoDB): a number field whose type changes', {
     async ({ from, to, asks, values, saved }) => {
       const dbName = `number_types_${from}_${to}_${saved ? 'saved' : 'unsaved'}`;
       const ctx = setupProject(dbName);
-      await emit(ctx, from);
+      await emit(ctx, itemsPsl(from));
       const first = await runDbUpdate(ctx, ['--no-interactive']);
       expect(first.exitCode, first.stderr).toBe(0);
 
@@ -175,7 +175,7 @@ describe('Journeys (MongoDB): a number field whose type changes', {
       await items.insertMany(stored.map(({ number }, index) => documentOf(number, index)));
 
       if (!saved) await rm(join(ctx.testDir, 'migrations'), { recursive: true });
-      await emit(ctx, to);
+      await emit(ctx, itemsPsl(to));
       const statements = FIELDS.map((field) => `${saved ? 'Item' : 'items'}.${field}`);
       if (asks) {
         const asked = await runDbUpdate(ctx, ['--no-interactive', '--json']);
@@ -195,4 +195,31 @@ describe('Journeys (MongoDB): a number field whose type changes', {
       expect((await runDbVerify(ctx)).exitCode).toBe(0);
     },
   );
+
+  it.each(['BigInt', 'Float'])('migrates a collection whose _id is a %s', async (type) => {
+    const dbName = `number_ids_${type}`;
+    const ctx = setupProject(dbName);
+    const psl = (field: string) => `// use prisma-8
+
+model Item {
+  id ${type} @id @map("_id")
+${field}
+  @@map("items")
+}
+`;
+    await emit(ctx, psl(''));
+    const first = await runDbUpdate(ctx, ['--no-interactive']);
+    expect(first.exitCode, first.stderr).toBe(0);
+    const items = client.db(dbName).collection<{ _id: unknown }>('items');
+    const ids = [new Int32(1), Long.fromNumber(2), new Double(3)];
+    await items.insertMany(ids.map((_id) => ({ _id })));
+
+    await emit(ctx, psl('  note String?\n'));
+    const second = await runDbUpdate(ctx, ['--no-interactive']);
+    expect(second.exitCode, second.stderr).toBe(0);
+    expect(await items.find({}, { sort: { _id: 1 }, promoteValues: false }).toArray()).toEqual(
+      ids.map((_id) => ({ _id })),
+    );
+    expect((await runDbVerify(ctx)).exitCode).toBe(0);
+  });
 });

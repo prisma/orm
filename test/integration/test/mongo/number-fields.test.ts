@@ -8,6 +8,7 @@ import {
   field,
   member,
   model,
+  rel,
   type,
   valueObject,
 } from '@internal/mongo/contract-builder';
@@ -32,10 +33,22 @@ const Rate = enumType(
 );
 const Inner = valueObject('Inner', { fields: numbers });
 
+const Task = model('Task', {
+  collection: 'tasks',
+  fields: { _id: field.scalar(type.ObjectId()), kind: field.scalar(type.String()) },
+  relations: { part: rel.hasOne('Part') },
+  discriminator: { field: 'kind', variants: { Bug: { value: 'bug' } } },
+});
+const Bug = model('Bug', { base: Task, fields: numbers });
+const Part = model('Part', { owner: Task, fields: numbers });
+
 const contract = defineContract({
   enums: { Level, Rate },
   valueObjects: { Inner },
   models: {
+    Task,
+    Bug,
+    Part,
     Reading: model('Reading', {
       collection: 'readings',
       fields: { _id: field.scalar(type.ObjectId()), name: field.scalar(type.String()), ...numbers },
@@ -123,22 +136,28 @@ describe('the validator of a number field', () => {
       withMongod(async ({ client, dbName }) => {
         const db = client.db(dbName);
         await createCollections(db);
-        const places = db.collection('places');
-        const accepted = async (document: Record<string, unknown>) =>
-          places.insertOne({ ...document }).then(
-            () => true,
-            (error: { code?: number }) => {
-              if (error.code !== 121) throw error;
-              return false;
-            },
-          );
+        const accepted = async (document: Record<string, unknown>, collection = 'places') =>
+          db
+            .collection(collection)
+            .insertOne({ ...document })
+            .then(
+              () => true,
+              (error: { code?: number }) => {
+                if (error.code !== 121) throw error;
+                return false;
+              },
+            );
         const good = { int: new Int32(1), big: Long.fromNumber(1), float: new Double(1) };
 
         const found: Record<string, unknown> = {};
         for (const [name, value] of CELLS) {
-          const fits = async (documentOf: (field: FieldName) => Record<string, unknown>) => {
+          const fits = async (
+            documentOf: (field: FieldName) => Record<string, unknown>,
+            collection?: string,
+          ) => {
             const taken: FieldName[] = [];
-            for (const each of EVERY) if (await accepted(documentOf(each))) taken.push(each);
+            for (const each of EVERY)
+              if (await accepted(documentOf(each), collection)) taken.push(each);
             return taken;
           };
           found[name] = [
@@ -146,11 +165,16 @@ describe('the validator of a number field', () => {
             await fits((each) => ({ [`${each}s`]: [good[each], value] })),
             await fits((each) => ({ [`${each}Gaps`]: [null, value] })),
             await fits((each) => ({ inner: { ...good, [each]: value } })),
+            await fits((each) => ({ kind: 'bug', ...good, [each]: value }), 'tasks'),
+            await fits(
+              (each) => ({ kind: 'bug', ...good, part: { ...good, [each]: value } }),
+              'tasks',
+            ),
           ];
         }
 
         expect(found).toEqual(
-          Object.fromEntries(CELLS.map(([name, , fields]) => [name, Array(4).fill(fields)])),
+          Object.fromEntries(CELLS.map(([name, , fields]) => [name, Array(6).fill(fields)])),
         );
         expect(await accepted({ int: null, big: null, float: null })).toBe(true);
         expect(await accepted({ jsonGaps: [null, { a: 1 }, 'x'] })).toBe(true);
