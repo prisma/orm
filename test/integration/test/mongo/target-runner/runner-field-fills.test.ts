@@ -428,7 +428,7 @@ describe('MongoMigrationRunner, a data transform whose update leaves documents i
         code: 'MIGRATION.POSTCHECK_FAILED',
         message:
           'Operation data_transform.User.age failed: after its update, 1 document in collection users still matches its check',
-        why: `It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). Find them all with ${query} in mongosh. If the update left them as they were, change the update in the migration's migration.ts so it changes them too. If it changed them, change the check there so it finds only documents that still need the update. Each run updates again whatever the update's own filter selects. So if the update gives another result each time, as inc does, first undo it in the documents it has changed. Then run that migration.ts with node; then run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.`,
+        why: `It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). Find them all with ${query} in mongosh. If the update left them as they were, change the update in the migration's migration.ts so it changes them too. If it changed them, change the filter of the check, and of the update, so both select only documents that still need the update. Leave a changed document as it is if they no longer select it. If they still do, and the update gives another result each time, as inc does, undo the whole update in it first. Then run that migration.ts with node; then run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.`,
         meta: {
           collection: 'users',
           documents: 1,

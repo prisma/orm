@@ -58,8 +58,8 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
   }
 
   /** Plans a migration that adds a field, puts `operations` before its own, and runs its `migration.ts`. */
-  async function author(journey: MongoJourney, operations: string) {
-    await useSchema(journey, schema('  note String?'), 'add a field');
+  async function author(journey: MongoJourney, operations: string, addedField = 'note String?') {
+    await useSchema(journey, schema(`  ${addedField}`), 'add a field');
     const { ctx, origin } = journey;
     const planned = await runMigrationPlan(ctx, ['--name', 'typed', '--from', origin ?? '']);
     expect(planned.exitCode, planned.stderr).toBe(0);
@@ -68,7 +68,7 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
     writeFileSync(
       path,
       readFileSync(path, 'utf-8')
-        .replace(/import \{ ?/, 'import { dataTransform, rawUpdateMany, ')
+        .replace(/import \{ ?/, 'import { dataTransform, rawAggregate, rawUpdateMany, ')
         .replace(/\nclass /, () => `\n${HEADER}\nclass `)
         .replace('return [', () => `return [\n${operations},\n`),
     );
@@ -79,8 +79,8 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
   }
 
   /** Runs the migration's `migration.ts` and applies it, then runs `db migrate` once more, which must change nothing. */
-  async function expectApplied(journey: MongoJourney, operations: string) {
-    const { emitted, output, opsPath } = await author(journey, operations);
+  async function expectApplied(journey: MongoJourney, operations: string, addedField?: string) {
+    const { emitted, output, opsPath } = await author(journey, operations, addedField);
     expect(emitted.exitCode, output).toBe(0);
     for (const _run of ['applies the migration', 'finds nothing to do']) {
       const applied = await runMigrate(journey.ctx);
@@ -239,6 +239,113 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
       placedAt,
       undefined,
     ]);
+  });
+
+  it('sets a field that the migration adds from another field of the document', async () => {
+    const journey = await initialized('typed_new_field_from_field');
+    const orders = journey.db.collection('orders');
+    const placedAt = new Date('2019-01-01T00:00:00Z');
+    await orders.insertMany([
+      { step: 'closed', n: 1, tags: [], placedAt },
+      { step: 'closed', n: 2, tags: [] },
+    ]);
+    const undated = '{ placedAt: { $exists: true }, shippedAt: { $exists: false } }';
+
+    await expectApplied(
+      journey,
+      `dataTransform('date', {
+        check: { source: () => rawAggregate('orders', [{ $match: ${undated} }, { $limit: 1 }]) },
+        run: () => rawUpdateMany('orders', ${undated}, [{ $set: { shippedAt: '$placedAt' } }], { bypassDocumentValidation: true }),
+      })`,
+      'shippedAt DateTime?',
+    );
+
+    expect(
+      (await orders.find().sort({ n: 1 }).toArray()).map(({ shippedAt }) => shippedAt),
+    ).toEqual([placedAt, undefined]);
+  });
+
+  describe('after a check that its run does not satisfy, leaves the right data if the error is followed', () => {
+    /** Applies `wrong`, which has to stop at its check, lets `repair` change the database, and applies `right` in its place. */
+    async function follow(
+      journey: MongoJourney,
+      [wrong, right]: readonly [string, string],
+      advice: string,
+      repair: () => Promise<unknown>,
+    ) {
+      const { dir, emitted, output } = await author(journey, wrong);
+      expect(emitted.exitCode, output).toBe(0);
+      const failed = await runMigrate(journey.ctx);
+      expect(failed.exitCode).not.toBe(0);
+      expect(`${failed.stdout}\n${failed.stderr}`.replace(/\s+/g, ' ')).toContain(advice);
+      await repair();
+      const path = join(dir, 'migration.ts');
+      const source = readFileSync(path, 'utf-8');
+      expect(source).toContain(wrong);
+      writeFileSync(
+        path,
+        source.replace(wrong, () => right),
+      );
+      const args = ['--dir', dir, '--config', journey.ctx.configPath];
+      const again = await selfEmitMigration(journey.ctx, args);
+      expect(again.exitCode, again.stderr).toBe(0);
+      const applied = await runMigrate(journey.ctx);
+      expect(applied.exitCode, applied.stderr).toBe(0);
+    }
+
+    const increment = (filter: string) =>
+      `dataTransform('count', { check: { source: () => ${filter}.limit(1) }, run: () => ${filter}.updateMany((f) => [f.step.set('counted'), f.n.inc(1)]) })`;
+    const one = `orders.match((f) => f.tags.eq(['p1']))`;
+
+    it('for an inc that the corrected filters leave out', async () => {
+      const journey = await initialized('follow_inc_left_out');
+      const orders = journey.db.collection('orders');
+      await orders.insertOne({ step: 'open', n: 5, tags: ['p1'] });
+      await follow(
+        journey,
+        [increment(one), increment(`${one}.match((f) => f.step.ne('counted'))`)],
+        'Leave a changed document as it is if they no longer select it.',
+        async () => {},
+      );
+      expect(await orders.findOne()).toMatchObject({ step: 'counted', n: 6 });
+    });
+
+    it('for an inc that the corrected filters still select, once the whole update is undone', async () => {
+      const journey = await initialized('follow_inc_undone');
+      const orders = journey.db.collection('orders');
+      await orders.insertOne({ step: 'open', n: 5, tags: ['p1'] });
+      await follow(
+        journey,
+        [increment(one), increment(`${one}.match((f) => f.step.eq('open'))`)],
+        'undo the whole update in it first.',
+        () => orders.updateOne({}, { $set: { step: 'open', n: 5 } }),
+      );
+      expect(await orders.findOne()).toMatchObject({ step: 'counted', n: 6 });
+    });
+
+    it('for an upsert that changed a document that was there before', async () => {
+      const journey = await initialized('follow_upsert');
+      const orders = journey.db.collection('orders');
+      await orders.insertOne({ step: 'hq', n: 1, tags: [] });
+      const byId = `orders.match((f) => f._id.eq(new ObjectId('64b000000000000000000077')))`;
+      const upsert = (target: string) =>
+        `dataTransform('depot', { check: { source: () => ${byId}.limit(1), expect: 'notExists' }, run: () => ${target}.upsertOne((f) => [f.n.set(2), f.tags.setOnInsert([])${target === byId ? ", f.step.setOnInsert('depot')" : ''}]) })`;
+      await follow(
+        journey,
+        [upsert(`orders.match((f) => f.step.eq('hq'))`), upsert(byId)],
+        'remove the document if the upsert inserted it, or undo the change if it was there before',
+        () => orders.updateOne({ step: 'hq' }, { $set: { n: 1 } }),
+      );
+      expect(
+        await orders
+          .find({}, { projection: { _id: 0 } })
+          .sort({ n: 1 })
+          .toArray(),
+      ).toEqual([
+        { step: 'hq', n: 1, tags: [] },
+        { step: 'depot', n: 2, tags: [] },
+      ]);
+    });
   });
 
   it('inserts only what is missing, with a check that expects to find none', async () => {

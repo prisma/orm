@@ -462,6 +462,18 @@ MigrationCLI.run(import.meta.url, M);
   });
   ```
 
+  If the same migration adds the field, the collection's old validator refuses this with MongoDB error 121, as the next points say. Then use `rawUpdateMany` with a pipeline, skip the validator, and put the transform before the validator change:
+
+  ```typescript
+  const undated = { placedAt: { $exists: true }, closedAt: { $exists: false } };
+
+  dataTransform('date-orders', {
+    check: { source: () => rawAggregate('orders', [{ $match: undated }, { $limit: 1 }]) },
+    run: () =>
+      rawUpdateMany('orders', undated, [{ $set: { closedAt: '$placedAt' } }], { bypassDocumentValidation: true }),
+  });
+  ```
+
 - **Use `rawUpdateMany(collection, filter, update, options?)` or `rawAggregate(collection, pipeline, options?)`,** imported with the factories, when the write has to skip the collection's validator, as the next point says, or when an update sets a list or an embedded document that holds an `ObjectId`, which the types of `set` and `push` do not take yet. Both take stored names.
 - **To fill a new field, or to write a value that the old validator refuses, use `rawUpdateMany` with `{ bypassDocumentValidation: true }`, before the validator change.** Until that operation has run, the collection has its old validator, which refuses a field it does not know. A typed write cannot skip it, so `db migrate` stops with MongoDB error 121, `Document failed validation`. The validator change then checks the documents:
 

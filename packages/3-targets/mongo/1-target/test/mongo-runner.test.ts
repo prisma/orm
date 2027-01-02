@@ -1322,8 +1322,9 @@ describe('MongoMigrationRunner, a data transform whose check still finds documen
   it('names the update and the check as what can be wrong, and says that inc happens again', async () => {
     const { why } = await failureOf(makeCheckPlan(), makeRunPlan().command);
     expect(why).toContain('change the update in the migration');
-    expect(why).toContain('If it changed them, change the check there');
-    expect(why).toContain('as inc does, first undo it');
+    expect(why).toContain('change the filter of the check, and of the update');
+    expect(why).toContain('Leave a changed document as it is if they no longer select it');
+    expect(why).toContain('as inc does, undo the whole update in it first');
   });
 
   it('says for a copy that the check has to look for the copies', async () => {
@@ -1334,6 +1335,16 @@ describe('MongoMigrationRunner, a data transform whose check still finds documen
     const { why } = await failureOf(makeCheckPlan(), copy);
     expect(why).toContain("in collection archive, with expect: 'notExists'");
     expect(why).not.toContain('update');
+  });
+
+  it('does not say so for a copy into another database, which a check cannot read', async () => {
+    const copy = new RawAggregateCommand('users', [
+      { $match: { status: null } },
+      { $merge: { into: { db: 'backup', coll: 'archive' } } },
+    ]);
+    const { why } = await failureOf(makeCheckPlan(), copy);
+    expect(why).not.toContain('archive');
+    expect(why).toContain('change what it runs in the migration');
   });
 
   it('counts nothing when a later stage decides what the check finds', async () => {
@@ -1377,12 +1388,22 @@ describe('MongoMigrationRunner, a data transform whose check does not find what 
     });
   });
 
-  it('calls an upsert an upsert', async () => {
-    const { why } = await failureOf(
-      new RawUpdateOneCommand('users', { _id: 1 }, { $set: { name: 'Depot' } }, { upsert: true }),
-    );
-    expect(why).toContain('What the upsert wrote stays in collection users');
-  });
+  it.each([
+    ['the application', undefined],
+    ['an extension', 'geo'],
+  ])(
+    'says for an upsert of %s not to remove a document that was there before',
+    async (_, space) => {
+      const { why } = await failureOf(
+        new RawUpdateOneCommand('users', { _id: 1 }, { $set: { name: 'Depot' } }, { upsert: true }),
+        space,
+      );
+      expect(why).toContain('What the upsert wrote stays in collection users');
+      expect(why).toContain(
+        'remove the document if the upsert inserted it, or undo the change if it was there before',
+      );
+    },
+  );
 
   it('names no migration.ts for the migration of an extension', async () => {
     const { why } = await failureOf(new RawInsertOneCommand('users', { name: 'Depot' }), 'geo');

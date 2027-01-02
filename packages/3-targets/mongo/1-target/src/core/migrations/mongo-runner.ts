@@ -2064,10 +2064,10 @@ const RERUN_MIGRATION_TS = 'Then run that migration.ts with node; then run the c
 /** What to correct in an application's data transform when its check still finds documents of `collection` after the run: what it runs, or the check. */
 function stillMatchingAdvice(op: MongoDmlOperation, collection: string, updates: boolean): string {
   if (updates) {
-    return "If the update left them as they were, change the update in the migration's migration.ts so it changes them too. If it changed them, change the check there so it finds only documents that still need the update. Each run updates again whatever the update's own filter selects. So if the update gives another result each time, as inc does, first undo it in the documents it has changed.";
+    return "If the update left them as they were, change the update in the migration's migration.ts so it changes them too. If it changed them, change the filter of the check, and of the update, so both select only documents that still need the update. Leave a changed document as it is if they no longer select it. If they still do, and the update gives another result each time, as inc does, undo the whole update in it first.";
   }
   const [copy] = op.run.flatMap((plan) => copyTargetOf(plan) ?? []);
-  return copy !== undefined && copy.collection !== collection
+  return copy !== undefined && copy.database === undefined && copy.collection !== collection
     ? `A copy leaves the documents it reads as they are, so a check that looks for those still finds them. Change the check in the migration's migration.ts so it looks for the copies: for one document, in collection ${copy.collection}, with expect: 'notExists'; for several, with a lookup into ${copy.collection} that finds the documents without a copy.`
     : "If the transform did not do its work on them, change what it runs in the migration's migration.ts. If it did, change the check there so it finds only documents that still need the work. Each run of the transform does all of its work again.";
 }
@@ -2088,6 +2088,9 @@ function insertNotFoundFailure(
   const inserts = command instanceof RawInsertOneCommand || command instanceof RawInsertManyCommand;
   if (!inserts && !('upsert' in command && command.upsert === true)) return undefined;
   const write = inserts ? 'insert' : 'upsert';
+  const undo = inserts
+    ? 'remove the document'
+    : 'remove the document if the upsert inserted it, or undo the change if it was there before';
   const stays = `What the ${write} wrote stays in collection ${command.collection}, and each further run ${inserts ? 'inserts again, which adds another document if the insert gives it no _id' : 'upserts again'}.`;
   return runnerFailure(
     'MIGRATION.POSTCHECK_FAILED',
@@ -2095,8 +2098,8 @@ function insertNotFoundFailure(
     {
       why: `${stays} ${
         source === 'appMigration'
-          ? `The check and the ${write} have to name the same document, for example by the same _id. If the document written is the one you want, correct the check in the migration's migration.ts. Otherwise remove the document in mongosh, and correct the ${write} there. ${rerunText(RERUN_MIGRATION_TS, before)}`
-          : `${noMigrationTs(source)}${rerunText('Insert the document the check looks for in mongosh, and remove what you do not want to keep; then run the command again', before)}`
+          ? `The check and the ${write} have to name the same document, for example by the same _id. If the document written is the one you want, correct the check in the migration's migration.ts. Otherwise ${undo}, in mongosh, and correct the ${write} in migration.ts. ${rerunText(RERUN_MIGRATION_TS, before)}`
+          : `${noMigrationTs(source)}${rerunText(`In mongosh, insert the document the check looks for. If you do not want to keep what the ${write} wrote, ${undo}; then run the command again`, before)}`
       }`,
       meta: { operationId: op.id, name: op.name },
     },
