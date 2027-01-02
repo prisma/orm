@@ -88,8 +88,6 @@ You can keep an `@@index([authorId])` you wrote for a relation of the same model
 
    Then run the migration as you run any other.
 
-   **If `prisma db migrate` is interrupted while an index is being built,** MongoDB goes on building it. Wait until the build has ended before you run `prisma db migrate` again. A second run takes the unfinished index for a finished one and signs the database, although the build can still fail. Then run it, and `prisma db verify` to check that the index is there.
-
 ### Collections Prisma does not manage
 
 A control policy says how much of a collection Prisma manages. A TypeScript contract sets it with `controlPolicy` on a model or `defaultControlPolicy` in `defineContract`. In a collection that exists, Prisma creates, changes and drops nothing under any of these three:
