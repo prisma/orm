@@ -6,7 +6,6 @@ const en = { locale: 'en' };
 describe('writtenCollationsMatch', () => {
   it.each([
     ['none on either side', undefined, undefined],
-    ['simple and none', { locale: 'simple' }, undefined],
     [
       'defaults that hold for every locale, written and left out',
       { ...en, strength: 3, caseLevel: false, numericOrdering: false, maxVariable: 'punct' },
@@ -31,7 +30,6 @@ describe('writtenCollationsMatch', () => {
 
   it.each([
     ['a collation and none', en, undefined],
-    ['a collation and simple', en, { locale: 'simple' }],
     ['two locales', en, { locale: 'fr' }],
     ['two strengths', { ...en, strength: 2 }, en],
     ['an option with a value most locales do not use', { ...en, caseFirst: 'upper' }, en],

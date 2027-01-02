@@ -35,12 +35,14 @@ pnpm test
 
 ## Migrations
 
-The indexes on `posts` come from `src/contract.prisma`. The relation `author` gets the index `authorId_1` without an `@@index`; `Post` and `Article` declare the others. `migrations/app/20260626T1916_add_posts_indexes` creates `authorId_1` and `createdAt_-1_authorId_1`. No migration creates `summary_1`, the unique index of `Article`, yet, and the first migration creates a unique index on `users.email` that the schema does not declare.
+The demo includes a unique ascending index on `users.email`, demonstrating the MongoDB migration workflow. The relation `author` of `Post` gets the index `authorId_1` without an `@@index`.
+
+> **Note:** Index definitions in `src/contract.json` are hand-added because PSL `@@index` support for MongoDB is not yet implemented (planned for M2). Do not run `pnpm emit` without re-adding the index definitions afterward.
 
 ### Preview migration plan
 
 ```bash
-pnpm migration:plan --name my-change
+pnpm migration:plan --name add-email-index
 ```
 
 ### Apply migrations
@@ -52,7 +54,7 @@ export MONGODB_URL=mongodb://localhost:27017/mongo-demo
 pnpm migration:apply
 ```
 
-This runs every migration under `migrations/app` and records each migration in the `prisma_ledger` collection, and the contract it reached in `prisma_signatures`. The first command creates those collections, with `prisma_config`, where the database records its policies.
+This creates the unique index on `users.email` and records the migration in the `prisma_ledger` collection, and the contract it reached in `prisma_signatures`. The first command creates those collections, with `prisma_config`, where the database records its policies.
 
 ## Scripts
 
@@ -113,7 +115,7 @@ The Mongo query builder doesn't yet expose a chainable `.annotate(...)` surface 
 | ------------------------------- | -------------------------------------------------- |
 | `src/contract.prisma`          | PSL schema (authoring surface)                     |
 | `prisma.config.ts`             | CLI config (`defineConfig()` with the schema path and connection string) |
-| `src/contract.json`            | Emitted contract, including the indexes                  |
+| `src/contract.json`            | Emitted contract with hand-added indexes (see note above) |
 | `src/contract.d.ts`            | Emitted type definitions (generated, do not edit)   |
 | `src/db.ts`                    | Client creation with `mongo()` and the cache middleware |
 | `.env.example`                 | Environment variable template (`MONGODB_URL`)       |

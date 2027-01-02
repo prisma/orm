@@ -266,6 +266,7 @@ Legend: ✅ strong / native — 🟡 partial / manual — ❌ missing / none —
 
 **Pages of other subjects that concern this one**
 
+- [ADR 358: A MongoDB relation gets an index unless another index serves it](../../../architecture%20docs/adrs/ADR%20358%20-%20A%20MongoDB%20relation%20gets%20an%20index%20unless%20another%20index%20serves%20it.md) (Data contract): In a Prisma 8 schema for MongoDB, each relation written with `fields:` gets an index on those fields, such as `authorId_1`, so that an `include` from the other side does not read the whole collection. The index is in the contract and in the migration. It is left out when another index serves the relation, when the relation says `index: false`, and on a collection whose control policy is `external` or `observed`.
 - [ADR 359: The MongoDB ORM does not retry an upsert after a duplicate key](../../../architecture%20docs/adrs/ADR%20359%20-%20The%20MongoDB%20ORM%20does%20not%20retry%20an%20upsert%20after%20a%20duplicate%20key.md) (Queries): If several calls insert the same new document at once, MongoDB can refuse one with a duplicate-key error (code 11000). The MongoDB ORM does not send the `upsert` again: the error reaches the caller, and the application decides. With a `where` that is nothing but the unique key, MongoDB settles most such races itself.
 
 **Pages that aren't binding**

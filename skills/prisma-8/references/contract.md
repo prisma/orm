@@ -185,7 +185,7 @@ Then run `pnpm prisma contract emit` (or rely on the Vite plugin — see `refere
 - **Spatial indexes (PostGIS):** `@@index([location], type: "gist", name: "cafe_location")` on a `postgis.Geometry` field serves `<field>_nearest`, ordering by `stDistance`, `stDwithin` and the predicates other than `stDisjoint`. For `stDwithinMeters`, index the column cast to `geography`: ``@@index(expression: sql`("location"::geography)`, type: "gist", name: "cafe_location_geography")``. See `node_modules/@prisma/orm-extension-postgis/README.md`.
 - **TypeScript:** the builder mirrors this via `constraints.index([cols.x], {...})` / `constraints.index({ expression, ... })`, where `expression` and `where` are `sql` values such as ``sql`lower(email)` `` (a string does not compile) — see `packages/2-sql-family/2-authoring/contract-ts/README.md`.
 
-**Ordered index columns.** A field in an `@@index` list may be written with `sort`. On MongoDB it gives the direction only, as in `sort(createdAt, Desc)`. On the SQL targets it gives the direction (`Asc` or `Desc`), its nulls placement (`nulls: First` or `nulls: Last`), or both: `sort(field, Desc)`, `sort(field, Desc, nulls: Last)`, `sort(field, nulls: First)`. A field written plainly is ascending, so write `sort(...)` only for what differs. On PostgreSQL:
+**Ordered index columns.** On the SQL targets, a field in an `@@index` list may be written with `sort` to give its direction (`Asc` or `Desc`), its nulls placement (`nulls: First` or `nulls: Last`), or both: `sort(field, Desc)`, `sort(field, Desc, nulls: Last)`, `sort(field, nulls: First)`. A field written plainly is ascending, so write `sort(...)` only for what differs. On PostgreSQL:
 
 ```prisma
 model Post {
@@ -550,7 +550,7 @@ On MongoDB, a relation written with `fields:` (`rel.belongsTo` in TypeScript) ge
 - **A collection with another control policy** (`controlPolicy` on a model or `defaultControlPolicy` in `defineContract`, in a TypeScript contract; *`@@control` and DDL scope* in `references/migrations.md` says what each means; MongoDB PSL has no `@@control`):
   - `external`, `observed`: a relation gets no index unless it says `index: true`.
   - `tolerated`: it gets one, and `contract emit` warns, because Prisma creates it only together with the collection, and `db verify` fails in a database where the collection exists without it. If that is so in any database the contract is used with, write `index: false`; otherwise `index: true`.
-- **A Prisma 6 schema** read with `prisma6Schema` gets no index. `contract emit` lists the `@@index` lines its relations need in a warning (`PSL.PRISMA6_MONGO_RELATION_WITHOUT_INDEX`). Tell the user, and offer to add them to the Prisma 6 schema, run Prisma 6's `db push`, then `prisma contract emit` and `prisma db sign`.
+- **A Prisma 6 schema** read with `prisma6Schema` gets no index.
 
 ## Workflow — Value objects (composite types)
 

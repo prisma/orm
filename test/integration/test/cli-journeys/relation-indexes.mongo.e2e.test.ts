@@ -2,17 +2,24 @@
  * Journey (MongoDB): a contract without relation indexes, as releases before them wrote it, moves to one with them on a database that holds documents.
  */
 
+import { cpSync } from 'node:fs';
 import { timeouts } from '@repo/test-utils';
+import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
-import { runMigrate, runMigrationPlan } from '../utils/journey-test-helpers';
+import { runContractEmit, runMigrate, runMigrationPlan } from '../utils/journey-test-helpers';
 import {
   documents,
   expectSettled,
+  operationLabels,
   planAndMigrate,
-  useFixture,
   useMongoJourneys,
   useSchema,
 } from '../utils/mongo-stored-name-journeys';
+
+const writtenBy801 = join(
+  import.meta.dirname,
+  '../upgrade-instructions/mongo-relation-indexes/fixtures/written-by-8.0.1',
+);
 
 function postsPsl(relationArguments: string, index = ''): string {
   return `// use prisma-8
@@ -41,16 +48,14 @@ describe('Journey (MongoDB): relations get their indexes', {
 }, () => {
   const project = useMongoJourneys('mongo-relation-indexes');
 
-  it('R1: the plan creates the index beside the documents, and writing or removing the same @@index afterwards changes nothing', async () => {
+  it('R1: a project that release 8.0.1 wrote gets the index beside its documents, and writing or removing the same @@index afterwards changes nothing', async () => {
     const journey = project('r1_upgrade');
     const { ctx, db } = journey;
     const indexNames = async () =>
       (await db.collection('posts').listIndexes().toArray()).map(({ name }) => name).sort();
-    await useSchema(journey, postsPsl(', index: false'), 'R1.01');
-    const before = await runMigrationPlan(ctx, ['--name', 'init', '--json']);
-    expect(before.exitCode, `R1.02: ${before.stderr}`).toBe(0);
+    cpSync(writtenBy801, ctx.testDir, { recursive: true });
     const created = await runMigrate(ctx, ['--json']);
-    expect(created.exitCode, `R1.03: ${created.stderr}`).toBe(0);
+    expect(created.exitCode, `R1.01: ${created.stdout}${created.stderr}`).toBe(0);
     const { insertedId } = await db.collection('users').insertOne({ name: 'Ada' });
     await db.collection('posts').insertMany([
       { title: 'first', authorId: insertedId },
@@ -58,25 +63,28 @@ describe('Journey (MongoDB): relations get their indexes', {
     ]);
     const without = await indexNames();
 
-    await useSchema(journey, postsPsl(''), 'R1.04');
+    const emitted = await runContractEmit(ctx);
+    expect(emitted.exitCode, `R1.02: ${emitted.stderr}`).toBe(0);
     const planned = await runMigrationPlan(ctx, ['--name', 'relation_indexes', '--json']);
-    expect(planned.exitCode, `R1.05: ${planned.stderr}`).toBe(0);
+    expect(planned.exitCode, `R1.03: ${planned.stderr}`).toBe(0);
     const migrated = await runMigrate(ctx, ['--json']);
-    expect(migrated.exitCode, `R1.06: ${migrated.stdout}${migrated.stderr}`).toBe(0);
+    expect(migrated.exitCode, `R1.04: ${migrated.stdout}${migrated.stderr}`).toBe(0);
 
     expect({
+      planned: operationLabels(planned),
       without,
       with: await indexNames(),
       titles: (await documents(db, 'posts')).map(({ title }) => title).sort(),
     }).toEqual({
+      planned: ['Create index authorId_1 on posts (authorId:1)'],
       without: ['_id_'],
       with: ['_id_', 'authorId_1'],
       titles: ['first', 'second'],
     });
-    await expectSettled(journey, 'R1.07');
+    await expectSettled(journey, 'R1.05');
 
-    await useSchema(journey, postsPsl('', '@@index([authorId])'), 'R1.08');
-    await expectSettled(journey, 'R1.09');
+    await useSchema(journey, postsPsl('', '@@index([authorId])'), 'R1.06');
+    await expectSettled(journey, 'R1.07');
   });
 
   it('R2: an index the database already has under the default name is kept, and one under another name is kept once the schema writes it', async () => {
@@ -121,16 +129,5 @@ describe('Journey (MongoDB): relations get their indexes', {
       labels: ['Create index posts_author on posts (authorId:1)'],
       names: ['_id_', 'posts_author'],
     });
-  });
-
-  it('R4: an index that writes out the whole default collation of its collection serves the relation, so the migration creates no equal index', async () => {
-    const journey = project('r4_whole_collation');
-    const { db } = journey;
-    await useFixture(journey, 'contract-relation-index-collation.ts', 'R4.01');
-    await planAndMigrate(journey, [], 'R4.02 init');
-
-    const names = (await db.collection('posts').listIndexes().toArray()).map(({ name }) => name);
-    expect(names.sort()).toEqual(['_id_', 'posts_author', 'reviewerEmail_1']);
-    await expectSettled(journey, 'R4.03');
   });
 });

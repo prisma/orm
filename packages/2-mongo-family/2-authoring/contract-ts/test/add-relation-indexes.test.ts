@@ -4,7 +4,6 @@ import { extractCodecLookup } from '@internal/framework-components/control';
 import type { MongoCollationOptionsInput } from '@internal/mongo-contract';
 import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
-import { missingRelationIndexesOf, suggestedIndexNameOf } from '../src/add-relation-indexes';
 import { buildMongoContractFromDefinition } from '../src/build-contract';
 import { field } from '../src/contract-builder';
 import type {
@@ -13,9 +12,7 @@ import type {
   AuthoredRelationNode,
   FieldNode,
   IndexNode,
-  RelationNode,
 } from '../src/contract-definition';
-import { nameIndexes } from '../src/name-indexes';
 import { prepareIndexes } from '../src/prepare-indexes';
 import { mongoFamilyPack, mongoTargetPack, type } from './mongo-test-packs';
 
@@ -33,23 +30,19 @@ function text(fieldName: string): FieldNode {
 
 const id: FieldNode = { ...text('id'), storedName: '_id', type: objectIdType };
 
-function joinedOn(relationName: string, localFields: readonly string[]) {
+function belongsTo(
+  relationName: string,
+  localFields: readonly string[],
+  index?: boolean,
+): AuthoredRelationNode {
   return {
     relationName,
     toModel: 'User',
     cardinality: 'N:1',
     nullable: undefined,
     on: { localFields, targetFields: ['id'] },
-  } as const satisfies RelationNode;
-}
-
-function belongsTo(
-  relationName: string,
-  localFields: readonly string[],
-  index?: boolean,
-): AuthoredRelationNode {
-  const relation = joinedOn(relationName, localFields);
-  return index === undefined ? relation : { ...relation, index };
+    ...ifDefined('index', index),
+  };
 }
 
 const author = belongsTo('author', ['authorId']);
@@ -243,8 +236,8 @@ describe('the relation indexes of prepareIndexes', () => {
         name: 'authorId_1',
         takenBy: { kind: 'index', model: 'Post', position: 0 },
         takenByUnique: false,
-        onVariant: false,
         fields: ['authorId'],
+        suggestedIndexName: 'authorId_lookup',
       },
     ]);
   });
@@ -264,8 +257,9 @@ describe('the relation indexes of prepareIndexes', () => {
     const unique: IndexNode = { fields: { authorId: 1 }, options: { unique: true, sparse: true } };
 
     const { refusals } = outcomeOf([post({ indexes: [unique] })]);
-    expect(refusals).toMatchObject([{ name: 'authorId_1', takenByUnique: true }]);
-    expect(refusals.map(suggestedIndexNameOf)).toEqual(['authorId_lookup']);
+    expect(refusals).toMatchObject([
+      { name: 'authorId_1', takenByUnique: true, suggestedIndexName: 'authorId_lookup' },
+    ]);
     expect(
       indexNamesOf([
         post({
@@ -444,7 +438,7 @@ describe('the relation indexes of prepareIndexes', () => {
         {
           key: { model: 'Article', relation: 'author' },
           takenBy: { kind: 'index', model: 'Video', position: 0 },
-          onVariant: true,
+          suggestedIndexName: 'Article_authorId_lookup',
         },
       ]);
     });
@@ -507,51 +501,5 @@ describe('the relation indexes of prepareIndexes', () => {
     ])('does not warn on a tolerated collection with %s', (_, overrides) => {
       expect(outcomeOf([post({ controlPolicy: 'tolerated', ...overrides })]).warnings).toEqual([]);
     });
-  });
-});
-
-describe('missingRelationIndexesOf', () => {
-  it('gives one index for the relations it serves, whatever the control policy', () => {
-    const definition = nameIndexes({
-      target: mongoTargetPack,
-      writesCollectionValidators: false,
-      warnings: undefined,
-      models: [
-        { modelName: 'User', collection: 'users', fields: [id] },
-        {
-          modelName: 'Post',
-          collection: 'posts',
-          controlPolicy: 'external',
-          fields: [
-            id,
-            text('orgId'),
-            text('title'),
-            { ...text('authorId'), storedName: 'author_id' },
-          ],
-          relations: [
-            joinedOn('author', ['authorId']),
-            joinedOn('editor', ['authorId']),
-            joinedOn('org', ['orgId']),
-            joinedOn('member', ['orgId', 'authorId']),
-            joinedOn('indexed', ['title']),
-          ],
-          indexes: [{ fields: { title: 1 } }],
-        },
-      ],
-    });
-    const relation = (name: string) => ({ kind: 'relation', model: 'Post', relation: name });
-
-    expect(missingRelationIndexesOf(definition, codecLookup, dataTypes)).toEqual([
-      {
-        model: 'Post',
-        fields: ['authorId'],
-        relations: [relation('author'), relation('editor')],
-      },
-      {
-        model: 'Post',
-        fields: ['orgId', 'authorId'],
-        relations: [relation('org'), relation('member')],
-      },
-    ]);
   });
 });

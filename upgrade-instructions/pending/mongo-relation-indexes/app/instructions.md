@@ -8,27 +8,13 @@ changes:
       matches:
         - '(?<![\s\S])(?![\s\S]*\bprisma6Schema\()[\s\S]*orm-mongo/config'
         - '(?<![\s\S])[\s\S]*orm-family-mongo/contract-ts(?:/config-types)?[\x27"]'
-  - id: mongo-config-default-control-policy
-    summary: |
-      `typescriptContract` and `typescriptContractFromPath` from `@prisma/orm-family-mongo/contract-ts` or `@prisma/orm-family-mongo/contract-ts/config-types` refuse a `defaultControlPolicy` other than `managed` when the contract sets no default itself, with `CONTRACT.ARGUMENT_INVALID`. Write `defaultControlPolicy` in `defineContract` instead.
-    detection:
-      glob: "**/*.{ts,mts,cts}"
-      matches:
-        - '(?<![\s\S])(?=[\s\S]*orm-family-mongo/contract-ts(?:/config-types)?[\x27"])[\s\S]*\bdefaultControlPolicy\b'
-  - id: prisma6-mongo-relation-warning
-    summary: |
-      For a Prisma 6 MongoDB schema read with `prisma6Schema()`, `prisma contract emit` now warns with `PSL.PRISMA6_MONGO_RELATION_WITHOUT_INDEX` and lists the `@@index` lines to add, each with the relations it serves. The contract does not change.
-    detection:
-      glob: "**/prisma.config.{ts,mts,cts}"
-      matches:
-        - '\bprisma6Schema\('
 ---
 
 ## `mongo-relation-indexes`
 
 This applies to a Prisma 8 schema for MongoDB, in PSL (a file with `// use prisma-8`) or TypeScript, that has relations. On SQL databases a relation already gets its index.
 
-Before you change anything, copy the current `contract.json`: step 3 compares it with the new one. Then, if the config gives `defaultControlPolicy` to `typescriptContract` or `typescriptContractFromPath`, do `mongo-config-default-control-policy` below, because the contract does not emit until then. It only moves the option. The emit and the migration for both changes are in the steps here.
+Before you change anything, copy the current `contract.json`: step 3 compares it with the new one.
 
 Take a `Post` with `author User @relation(fields: [authorId], references: [id])`. Reading it from the side without `fields:`, as `include('posts')` on users does, looks up posts by `authorId`, and without an index MongoDB reads the whole collection. So a relation that no index serves now gets one, except when its only field is stored as `_id`, or when a document can hold two of its fields as lists. An index **serves** a relation when all of these hold:
 
@@ -64,9 +50,9 @@ You can keep an `@@index([authorId])` you wrote for a relation of the same model
    author: rel.belongsTo(User, { from: 'authorId', to: User.ref('id'), index: false }),
    ```
 
-   If step 1 changed nothing, every relation that got an index now says `index: false`, and you did not move `defaultControlPolicy` into the contract, then the contract is as it was. There is nothing to migrate, so skip the other steps.
+   If step 1 changed nothing and every relation that got an index now says `index: false`, the contract is as it was. There is nothing to migrate, so skip the other steps.
 
-   **If a TypeScript contract sets `controlPolicy` or `defaultControlPolicy`** to anything but `managed`, do "Collections Prisma does not manage" below now, before you plan. A MongoDB PSL schema cannot set them, so all its collections are managed.
+   **If a TypeScript contract sets `controlPolicy` or `defaultControlPolicy`** to anything but `managed`, or the config gives such a `defaultControlPolicy` to `typescriptContract` or `typescriptContractFromPath`, do "Collections Prisma does not manage" below now, before you plan. A MongoDB PSL schema cannot set them, so all its collections are managed.
 
 3. **Look for an index that somebody built by hand.** Compare the old and the new `contract.json` to see which collections gained which index. Then list the indexes those collections have in each database the migration will run on, for example with `db.posts.getIndexes()` in `mongosh`. If you cannot reach one of them, such as production, ask the user to run that command there and give you the result.
 
@@ -96,22 +82,13 @@ You can keep an `@@index([authorId])` you wrote for a relation of the same model
 
 4. **Plan the migration:** `prisma migration plan --name add-relation-indexes`. (A project that uses `prisma db update` instead of migrations skips this step; `db update` creates the indexes.) The plan lists one `createIndex` for each index the contract gained, and a drop for each one that step 1 renamed or removed. For collections Prisma does not manage, see the section below. Relations on the same fields share one index.
 
-5. **Tell the user which collections get an index before you apply it to a database with a lot of data,** because building an index reads the whole collection. As an example, not a promise: with 2 million posts of about 700 bytes, on one local MongoDB 8.3 server under a light load, the build took 3 to 4 seconds, and reads and writes went on meanwhile.
+5. **Tell the user which collections get an index before you run the migration on a database with a lot of data,** because building an index reads the whole collection. As an example, not a promise: with 2 million posts of about 700 bytes, on one local MongoDB 8.3 server under a light load, the build took 3 to 4 seconds, and reads and writes went on meanwhile.
 
    For a large collection in production, the user can have the index built beforehand, with the name and keys the plan shows, such as `db.posts.createIndex({ authorId: 1 }, { name: 'authorId_1' })`. When the build has ended, `prisma db migrate` skips that index.
 
-   Then apply the migration as you apply any other.
+   Then run the migration as you run any other.
 
-   **If `prisma db migrate` is interrupted while an index is being built,** MongoDB goes on building it. Wait until the build has ended before you run `prisma db migrate` again. A second run takes the unfinished index for a finished one and signs the database, although the build can still fail. In `mongosh`, this lists the builds that are running, and an empty list means that there are none. It needs a database user with the `inprog` privilege, which the role `clusterMonitor` has and `readWrite` and `dbAdmin` do not. If it fails with "not authorized", ask the user to run it with such a user:
-
-   ```js
-   db.getSiblingDB('admin').aggregate([
-     { $currentOp: { allUsers: true, idleConnections: true } },
-     { $match: { $or: [{ 'command.createIndexes': { $exists: true } }, { msg: /^Index Build/ }] } },
-   ])
-   ```
-
-   Then run `prisma db migrate` again, and `prisma db verify` to check that the index is there.
+   **If `prisma db migrate` is interrupted while an index is being built,** MongoDB goes on building it. Wait until the build has ended before you run `prisma db migrate` again. A second run takes the unfinished index for a finished one and signs the database, although the build can still fail. Then run it, and `prisma db verify` to check that the index is there.
 
 ### Collections Prisma does not manage
 
@@ -119,6 +96,8 @@ A control policy says how much of a collection Prisma manages. A TypeScript cont
 
 - **`external`, `observed`:** a relation gets no index. For its indexes, there is nothing to do.
 - **`tolerated`:** Prisma creates the collection, with its indexes, only where it is missing. A relation gets an index in the contract, and `prisma contract emit` warns, because `prisma db verify` fails in each database where the collection exists without that index.
+
+**A policy that only the config gives comes too late for this.** When the contract has no `defaultControlPolicy` of its own, `typescriptContract` and `typescriptContractFromPath` add theirs to the finished contract. Its relations have their indexes by then, without a warning, as if the collections were managed, and `prisma db verify` fails where such an index is missing. Under each of the three policies, go by the table below.
 
 **Indexes of a `tolerated` collection.** List the indexes in each database, as step 3 says. Write an index in the schema only if every database that has the collection has it, with the same name, keys and options. Then:
 
@@ -134,42 +113,4 @@ If a database has another index with the name `authorId_1`, such as a sparse one
 
 Emit again, then go on.
 
-**Validators.** Do this only if you moved `defaultControlPolicy` into the contract. A validator is the schema by which MongoDB checks each document a collection takes. Prisma derives one only for a managed collection. The old contract had validators for the others too, because the policy came too late, and the new one does not. Compare the two `contract.json` files, tell the user which collections lost theirs, and say what that means:
-
-- The database keeps its validators, and MongoDB goes on applying them.
-- `prisma db verify` no longer asks for them. It reports one that is still in the database as something the contract does not list: nothing under `external`, a warning under `observed` and `tolerated`. With `--strict` it fails under `tolerated`, so tell a user whose project runs `--strict`, such as in CI.
-
-Ask whether Prisma should manage one of these collections after all. If so, set `controlPolicy: 'managed'` on its model, emit again and repeat steps 1 to 3, because its relations then get their indexes. Under a default of `external` that has no effect, because `external` governs every collection.
-
-**The plan.** If a collection lost its validator or gained an index in the contract, the storage hash changes, and a migration is needed even if it has nothing to do. A migration without operations, with warnings about what it left out, is then the expected result. Apply it. Where the project signs its databases instead, run `prisma db sign`.
-
-## `mongo-config-default-control-policy`
-
-This applies to a config that calls `typescriptContract` or `typescriptContractFromPath` with `defaultControlPolicy`. If the contract sets its own `defaultControlPolicy`, or the option says `managed`, the option changes nothing: remove it, and go on with step 1 of `mongo-relation-indexes`. Otherwise the emit is refused with `CONTRACT.ARGUMENT_INVALID`. Move the option into the contract:
-
-```ts
-// Before, in the config
-typescriptContractFromPath('./contract.ts', undefined, { defaultControlPolicy: 'external' });
-
-// After, in the config
-typescriptContractFromPath('./contract.ts');
-
-// After, in contract.ts
-export const contract = defineContract({ defaultControlPolicy: 'external', models: { User, Post } });
-```
-
-Then go on with step 1 of `mongo-relation-indexes`: one emit and one migration cover both changes.
-
-The new contract can lose validators that the old one had. "Collections Prisma does not manage" above, to which step 2 sends you, says what to tell the user.
-
-## `prisma6-mongo-relation-warning`
-
-This applies to a project whose config reads a Prisma 6 MongoDB schema with `prisma6Schema()`. If `prisma contract emit` prints no such warning, there is nothing to do.
-
-The warning lists the indexes that relations need and the schema does not have, each with the relations it serves. Without them, a Prisma 8 `include` from the side without `fields:` can read the whole collection for each parent document. Everything else works as before, and the warning appears at each emit until the lines are in the schema.
-
-Tell the user about the warning and offer these steps. Don't take them unasked: they change the Prisma 6 schema and build indexes in the database.
-
-1. Add each line the warning gives, such as `@@index([authorId])`, to its model in the Prisma 6 schema.
-2. Run Prisma 6's `db push`, which creates the indexes.
-3. Run `prisma contract emit` and `prisma db sign`, as after any change to the Prisma 6 schema.
+**The plan.** If such a collection gained an index in the contract, the storage hash changes, and a migration is needed even if it has nothing to do. A migration without operations, with warnings about what it left out, is then the expected result. Run it. Where the project signs its databases instead, run `prisma db sign`.

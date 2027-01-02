@@ -18,7 +18,6 @@ It also holds the builder every MongoDB contract source calls ([ADR 306](../../.
   1. `nameIndexes` (`src/name-indexes.ts`) names each index written without a name after its stored keys and directions, such as `email_1`, as MongoDB names an index created without one. In `defineContract`, the index option `name` names an index: `index({ email: 1 }, { sparse: true, name: 'email_sparse' })`.
   2. `addRelationIndexes` (`src/add-relation-indexes.ts`) gives each relation that holds the join fields, on a model stored in a collection, an index named like `authorId_1`. It adds none when the relation says `index: false`, its only field is stored as `_id`, a document of one model of the collection can hold more than one of its fields as a list, or another index serves it. It adds a warning for each index on a `tolerated` collection for a relation that does not say `index: true`, and refuses each relation whose index name another index has. `external` and `observed` collections get no such index without `index: true`. See [ADR 358](../../../../docs/architecture%20docs/adrs/ADR%20358%20-%20A%20MongoDB%20relation%20gets%20an%20index%20unless%20another%20index%20serves%20it.md).
   3. `mergeRedundantIndexes` (`src/merge-redundant-indexes.ts`) removes the indexes another index with the same name in the same collection makes unnecessary: the later of two identical indexes, or a non-unique index beside a unique one that is otherwise identical. It compares storage indexes with `effectiveIndexLookupKey`, which reads an index's collation together with its collection's default one, after variant scoping, and leaves an index that the builder refuses by itself, such as one on an unknown field, for the builder.
-- The entry `relation-indexes` holds what only our own sources use and is not published: `missingRelationIndexesOf`, with which the Prisma 6 reader warns about the indexes its relations lack, and `suggestedIndexNameOf`, the name a refusal's message suggests.
 
 ## Current Slice
 
@@ -99,7 +98,7 @@ Each field is stored under its own name unless `.mongo({ field })` names another
 
 ## Config helper
 
-`typescriptContract` and `typescriptContractFromPath` accept an optional third options bag with `defaultControlPolicy`. A contract that sets its own default keeps it. For a contract without one, the helpers accept only `managed`, which is what applies anyway, and refuse the others with `CONTRACT.ARGUMENT_INVALID` when the contract is loaded: `defineContract` has already derived validators and relation indexes as if the default were `managed`. Write `defaultControlPolicy` in `defineContract` instead.
+`typescriptContract` and `typescriptContractFromPath` accept an optional third options bag with `defaultControlPolicy`. The specifier applies it only when the loaded contract omits `defaultControlPolicy`.
 
 `typescriptContractFromPath` loads the contract module as an ES module, as Prisma 8 is ESM-only (ADR 222), even in a package whose `package.json` says `"type": "commonjs"`.
 

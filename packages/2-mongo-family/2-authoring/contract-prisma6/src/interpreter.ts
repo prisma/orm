@@ -31,17 +31,12 @@ import {
 } from '@internal/mongo-contract-psl';
 import {
   buildMongoContractFromDefinition,
-  type ContractDefinition,
   type FieldNode,
   type IndexNode,
   type ModelNode,
   type RelationNode,
   type ValueObjectNode,
 } from '@internal/mongo-contract-ts/contract-builder';
-import {
-  type MissingRelationIndex,
-  missingRelationIndexesOf,
-} from '@internal/mongo-contract-ts/relation-indexes';
 import {
   type BlockSymbol,
   buildSymbolTable,
@@ -127,8 +122,6 @@ export interface InterpretPrisma6DocumentsInput {
   readonly codecLookup: CodecLookupWithDescriptors;
   readonly dataTypes: DataTypeSupport;
   readonly defaultNamespaceId: string;
-  /** Receives the warning that lists the indexes relations need and the schema does not have. */
-  readonly reportWarning?: (diagnostic: ContractSourceDiagnostic) => void;
 }
 
 export const INTERPRETATION_FAILED = 'Prisma 6 MongoDB schema interpretation failed';
@@ -520,15 +513,18 @@ export function interpretPrisma6Documents(
     }
   }
 
-  const definition: ContractDefinition = {
-    target: binding.target,
-    models: modelNodes,
-    valueObjects,
-    enums: Object.fromEntries(enums),
-    writesCollectionValidators: false,
-    warnings: undefined,
-  };
-  const built = buildMongoContractFromDefinition(definition, input.codecLookup, input.dataTypes);
+  const built = buildMongoContractFromDefinition(
+    {
+      target: binding.target,
+      models: modelNodes,
+      valueObjects,
+      enums: Object.fromEntries(enums),
+      writesCollectionValidators: false,
+      warnings: undefined,
+    },
+    input.codecLookup,
+    input.dataTypes,
+  );
   if (!built.ok) {
     const fallbackSourceId = input.documents[0]?.sourceId ?? 'schema.prisma';
     for (const refusal of built.failure.refusals) {
@@ -542,32 +538,7 @@ export function interpretPrisma6Documents(
       diagnostics: inSourceOrder(diagnostics, input.documents),
     });
   }
-  const missing = missingRelationIndexesOf(definition, input.codecLookup, input.dataTypes);
-  if (missing.length > 0) {
-    input.reportWarning?.(
-      missingRelationIndexesWarning(missing, input.documents[0]?.sourceId ?? 'schema.prisma'),
-    );
-  }
   return ok(built.value.contract);
-}
-
-function missingRelationIndexesWarning(
-  missing: readonly MissingRelationIndex[],
-  sourceId: string,
-): ContractSourceDiagnostic {
-  const lines = missing.map(({ model, fields, relations }) => {
-    const served = relations.map((relation) => `${relation.model}.${relation.relation}`);
-    return `- @@index([${fields.join(', ')}]) in model "${model}", for ${served.join(', ')}`;
-  });
-  return {
-    ...prisma6Diagnostic(
-      'PSL.PRISMA6_MONGO_RELATION_WITHOUT_INDEX',
-      `No index serves some relations. A Prisma 8 include from the other side can then read the whole collection for each parent document. Add these lines to the Prisma 6 schema; its db push creates the indexes:\n${lines.join('\n')}`,
-      sourceId,
-      undefined,
-    ),
-    severity: 'warning',
-  };
 }
 
 function fieldNodeOf(fieldName: string, field: ContractField): FieldNode {

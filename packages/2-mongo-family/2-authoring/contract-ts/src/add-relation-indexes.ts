@@ -6,7 +6,6 @@ import {
   DOCUMENT_ID,
   type MongoIndex,
   type PolymorphicIndexScope,
-  writtenCollationsMatch,
 } from '@internal/mongo-contract';
 import {
   collationsByCollection,
@@ -17,6 +16,7 @@ import {
 import { storedFieldNameIn } from './build-models';
 import type { IndexKey, RelationKey } from './build-refusals';
 import { type CheckedModel, checkedModelsOf } from './checked-models';
+import { writtenCollationsMatch } from './collation';
 import type { CollectionWideIndexNode } from './collection-wide-index';
 import type { ContractDefinition, IndexNode, ModelNode } from './contract-definition';
 
@@ -30,16 +30,10 @@ export interface RelationIndexRefusal {
   readonly takenBy: IndexKey | RelationKey;
   /** Whether that index is unique. Renaming it would drop it and leave its uniqueness unenforced until it is built again. */
   readonly takenByUnique: boolean;
-  /** Whether a variant declares the relation. An index written on a variant holds only that variant's documents. */
-  readonly onVariant: boolean;
   /** The relation's join fields, by their names in the source. */
   readonly fields: readonly string[];
-}
-
-/** The name both languages suggest for a plain index the user writes for a refused relation. It holds the model's name on a variant, because two variants need two indexes with two names. */
-export function suggestedIndexNameOf(refusal: RelationIndexRefusal): string {
-  const { key, fields, onVariant } = refusal;
-  return [...(onVariant ? [key.model] : []), ...fields, 'lookup'].join('_');
+  /** The name to suggest for a plain index the user writes for the relation. On a variant it holds the model's name, because two variants need two indexes with two names. */
+  readonly suggestedIndexName: string;
 }
 
 /** The `index` choices of a definition's relations, by `relationChoiceKey`. */
@@ -254,8 +248,12 @@ function decideCollection(
         name,
         takenBy,
         takenByUnique: holder?.index.unique === true,
-        onVariant: refused.onVariant,
         fields: refused.localFields,
+        suggestedIndexName: [
+          ...(refused.onVariant ? [refused.key.model] : []),
+          ...refused.localFields,
+          'lookup',
+        ].join('_'),
       });
     }
   });
@@ -344,36 +342,4 @@ export function addRelationIndexes(
     },
     refusals,
   };
-}
-
-/** An index that relations no index serves need, with its fields by their names in the schema. */
-export interface MissingRelationIndex {
-  /** The model that declares the fields. */
-  readonly model: string;
-  readonly fields: readonly string[];
-  readonly relations: readonly RelationKey[];
-}
-
-/** The indexes that would serve each relation no index serves, by the rule `addRelationIndexes` adds them. The Prisma 6 reader calls this for its warning, because its contract describes a database as it is and adds no index. */
-export function missingRelationIndexesOf(
-  definition: ContractDefinition,
-  codecLookup: CodecLookupWithDescriptors,
-  dataTypes: DataTypeSupport,
-): readonly MissingRelationIndex[] {
-  const checkedModels = checkedModelsOf(definition, codecLookup, dataTypes);
-  return [...byCollection(checkedModels).values()].flatMap((models) => {
-    const listsByModel = storedListsByModel(models);
-    const relations = models.flatMap((checked) =>
-      indexableRelations(checked, listsByModel, new Map()),
-    );
-    const inWrittenOrder = (a: IndexableRelation, b: IndexableRelation) =>
-      relations.indexOf(a) - relations.indexOf(b);
-    return [...impliedIndexes(relations, heldIndexes(models))]
-      .sort((a, b) => inWrittenOrder(a.relation, b.relation))
-      .map(({ relation, serves }) => ({
-        model: relation.key.model,
-        fields: relation.localFields,
-        relations: [...serves].sort(inWrittenOrder).map(({ key }) => key),
-      }));
-  });
 }

@@ -13,7 +13,6 @@ import type {
   RelationIndexRefusal,
   RestatedFieldDifference,
 } from '@internal/mongo-contract-ts/contract-builder';
-import { suggestedIndexNameOf } from '@internal/mongo-contract-ts/relation-indexes';
 import type { DiagnosticSource, FieldSymbol, PslDiagnostic, PslSpan } from '@internal/psl-parser';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
@@ -312,7 +311,7 @@ export function relationIndexDiagnostic(
       ? indexSiteOf(sites, takenBy.model, takenBy.position).label
       : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
   const wayOut = refusal.takenByUnique
-    ? `Write @@index([${fields.join(', ')}], map: "${suggestedIndexNameOf(refusal)}") on model "${key.model}" for the relation, which leaves the unique index as it is`
+    ? `Write @@index([${fields.join(', ')}], map: "${refusal.suggestedIndexName}") on model "${key.model}" for the relation, which leaves the unique index as it is`
     : takenBy.kind === 'index'
       ? 'Give that index another name with `map`'
       : 'Write an @@index with `map` for one of the two relations';

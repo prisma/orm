@@ -3,7 +3,6 @@ import {
   applyPolymorphicScopeToMongoIndex,
   defaultMongoIndexName,
   indexLookupKey,
-  isSimpleCollation,
   type MongoCollectionInput,
   MongoCollectionOptions,
   type MongoCollectionOptionsAuthoringInput,
@@ -175,7 +174,7 @@ export function effectiveCollation(
   collectionCollation: MongoCollation | undefined,
 ): MongoCollation | undefined {
   const effective = collation ?? collectionCollation;
-  return isSimpleCollation(effective) ? undefined : effective;
+  return effective?.locale === 'simple' ? undefined : effective;
 }
 
 /** The `indexLookupKey` of the index as MongoDB ends up with it, not as written: with its `effectiveCollation`. */

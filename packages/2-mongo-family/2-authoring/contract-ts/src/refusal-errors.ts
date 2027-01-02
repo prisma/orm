@@ -5,7 +5,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 import type { FutureCase } from '@internal/utils/types';
-import { type RelationIndexRefusal, suggestedIndexNameOf } from './add-relation-indexes';
+import type { RelationIndexRefusal } from './add-relation-indexes';
 import type {
   BuildRefusal,
   BuildWarning,
@@ -732,7 +732,7 @@ export function relationIndexError(refusal: RelationIndexRefusal): StructuredErr
       ? `index ${takenBy.position} of model "${takenBy.model}"`
       : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
   const wayOut = refusal.takenByUnique
-    ? `Write index({ ${fields.map((field) => `${field}: 1`).join(', ')} }, { name: '${suggestedIndexNameOf(refusal)}' }) on model "${key.model}" for the relation, which leaves the unique index as it is`
+    ? `Write index({ ${fields.map((field) => `${field}: 1`).join(', ')} }, { name: '${refusal.suggestedIndexName}' }) on model "${key.model}" for the relation, which leaves the unique index as it is`
     : takenBy.kind === 'index'
       ? 'Give that index another name with the index option name'
       : 'Write an index for one of the two relations with the index option name';

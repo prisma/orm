@@ -50,7 +50,6 @@ const CASES: readonly string[] = [
   'relation-argument-invalid',
   'relation-optional-over-required-key',
   'relations',
-  'relations-indexed',
   'relations-unresolved',
   'scalars',
   'schema-read-failed',

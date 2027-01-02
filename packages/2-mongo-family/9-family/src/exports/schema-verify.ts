@@ -1,5 +1,6 @@
 export {
   isDisabledChangeStream,
+  isSimpleCollation,
   reportedCappedMax,
   reportedCappedSize,
   reportsValidator,

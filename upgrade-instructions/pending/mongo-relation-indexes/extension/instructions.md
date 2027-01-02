@@ -9,13 +9,6 @@ changes:
         - '\bbuildMongoContractFromDefinition\b'
         - '\bmergeRedundantIndexes\b'
         - '\bnameIndexes\b'
-  - id: mongo-is-simple-collation-moved
-    summary: |
-      `isSimpleCollation` moved from `@prisma/orm-family-mongo/family` and `@prisma/orm-family-mongo/family/schema-verify` to `@prisma/orm-family-mongo/contract`.
-    detection:
-      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
-      matches:
-        - '\bisSimpleCollation\b'
 ---
 
 ## `mongo-prepare-indexes`
@@ -52,12 +45,3 @@ for (const { key, name, takenBy } of prepared.relationRefusals) {
 **A source that describes a database as it is,** as the Prisma 6 reader does, does not call it, because the contract would then have indexes the database lacks. Pass the definition to the builder, and set `options.name` on each index to the name the database has. The builder throws for an index without a name, and refuses two indexes of one collection with the same name or with the same keys and options.
 
 If such a source called `nameIndexes`, use `defaultMongoIndexName` from `@prisma/orm-family-mongo/contract` for an index MongoDB named itself. It takes the keys with the names the fields are stored under: `defaultMongoIndexName([{ field: 'author_id', direction: 1 }])` is `author_id_1`. If it called `mergeRedundantIndexes`, leave out the second of two identical indexes yourself, and a plain index beside a unique one that is otherwise identical.
-
-## `mongo-is-simple-collation-moved`
-
-```ts
-// Before
-import { isSimpleCollation } from '@prisma/orm-family-mongo/family/schema-verify';
-// After
-import { isSimpleCollation } from '@prisma/orm-family-mongo/contract';
-```

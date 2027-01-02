@@ -5,13 +5,13 @@ import {
 } from '@internal/family-mongo/migration';
 import {
   isDisabledChangeStream,
+  isSimpleCollation,
   reportedCappedMax,
   reportedCappedSize,
   reportsValidator,
 } from '@internal/family-mongo/schema-verify';
 import {
   defaultMongoIndexName,
-  isSimpleCollation,
   MONGO_INDEX_OPTION_KEYS,
   type MongoIndexOptionKey,
 } from '@internal/mongo-contract';
