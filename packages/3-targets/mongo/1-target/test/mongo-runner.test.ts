@@ -25,11 +25,13 @@ import {
   MongoMatchStage,
   type MongoQueryPlan,
   RawAggregateCommand,
+  RawInsertOneCommand,
   RawUpdateOneCommand,
   UpdateManyCommand,
   UpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
 import { MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
+import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { ObjectId, UUID } from 'bson';
 import { MongoServerError } from 'mongodb';
@@ -1281,7 +1283,13 @@ describe('MongoMigrationRunner, a write of a data transform that MongoDB refuses
 });
 
 describe('MongoMigrationRunner, a data transform whose check still finds documents', () => {
-  async function failureOf(source: MongoQueryPlan) {
+  async function failureOf(
+    source: MongoQueryPlan,
+    command: MongoQueryPlan['command'] = new DeleteManyCommand(
+      'users',
+      MongoFieldFilter.eq('status', null),
+    ),
+  ) {
     const harness = makeHarness();
     const found = [{ _id: 'berlin', documents: 2, documentId: 'berlin' }];
     harness.driver.queueResponse(found);
@@ -1294,10 +1302,7 @@ describe('MongoMigrationRunner, a data transform whose check still finds documen
       [
         dataTransform('remove', {
           check: { source: () => source },
-          run: () => ({
-            ...source,
-            command: new DeleteManyCommand('users', MongoFieldFilter.eq('status', null)),
-          }),
+          run: () => ({ ...source, collection: command.collection, command }),
         }),
       ],
       { dirName: '20261201T0000_change' },
@@ -1310,8 +1315,25 @@ describe('MongoMigrationRunner, a data transform whose check still finds documen
     expect(failure).toMatchObject({
       message:
         'Operation data_transform.remove failed: after its run, 2 documents in collection users still match its check',
-      why: expect.stringContaining('Change what the transform runs in the migration'),
+      why: expect.stringContaining('change what it runs in the migration'),
     });
+  });
+
+  it('names the update and the check as what can be wrong, and says that inc happens again', async () => {
+    const { why } = await failureOf(makeCheckPlan(), makeRunPlan().command);
+    expect(why).toContain('change the update in the migration');
+    expect(why).toContain('If it changed them, change the check there');
+    expect(why).toContain('as inc does, first undo it');
+  });
+
+  it('says for a copy that the check has to look for the copies', async () => {
+    const copy = new RawAggregateCommand('users', [
+      { $match: { status: null } },
+      { $merge: { into: 'archive' } },
+    ]);
+    const { why } = await failureOf(makeCheckPlan(), copy);
+    expect(why).toContain("in collection archive, with expect: 'notExists'");
+    expect(why).not.toContain('update');
   });
 
   it('counts nothing when a later stage decides what the check finds', async () => {
@@ -1325,5 +1347,46 @@ describe('MongoMigrationRunner, a data transform whose check still finds documen
       ]),
     });
     expect(failure.message).toBe('Operation data_transform.remove failed during postcheck');
+  });
+});
+
+describe('MongoMigrationRunner, a data transform whose check does not find what it inserted', () => {
+  async function failureOf(command: MongoQueryPlan['command'], space?: string) {
+    const harness = makeHarness();
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [
+        dataTransform('add-depot', {
+          check: { source: () => makeCheckPlan(), expect: 'notExists' },
+          run: () => ({ ...makeRunPlan(), command }),
+        }),
+      ],
+      { dirName: '20261201T0000_change', ...ifDefined('spaceId', space) },
+    );
+    return failureFields(result.assertNotOk());
+  }
+
+  it('says that the document stays, that each run adds another, and that both have to name the same one', async () => {
+    expect(await failureOf(new RawInsertOneCommand('users', { name: 'Depot' }))).toMatchObject({
+      code: 'MIGRATION.POSTCHECK_FAILED',
+      message:
+        'Operation data_transform.add-depot failed: after its insert, its check does not find the document it looks for',
+      why: expect.stringMatching(
+        /^What the insert wrote stays in collection users, and each further run inserts again, which adds another document.*have to name the same document, for example by the same _id/,
+      ),
+    });
+  });
+
+  it('calls an upsert an upsert', async () => {
+    const { why } = await failureOf(
+      new RawUpdateOneCommand('users', { _id: 1 }, { $set: { name: 'Depot' } }, true),
+    );
+    expect(why).toContain('What the upsert wrote stays in collection users');
+  });
+
+  it('names no migration.ts for the migration of an extension', async () => {
+    const { why } = await failureOf(new RawInsertOneCommand('users', { name: 'Depot' }), 'geo');
+    expect(why).toContain('only a new version of the extension can change its operations');
+    expect(why).not.toContain('migration.ts');
   });
 });

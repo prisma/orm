@@ -85,6 +85,8 @@ import {
   type MongoQueryPlan,
   RawAggregateCommand,
   RawDeleteManyCommand,
+  RawInsertManyCommand,
+  RawInsertOneCommand,
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import type { MongoCollation } from '@internal/mongo-value';
@@ -1695,20 +1697,14 @@ type LaterValidator =
       readonly collection: string;
       readonly operationId: string;
     }
-  | { readonly kind: 'none' }
-  | { readonly kind: 'unknown' };
+  | { readonly kind: 'none' };
 
-/**
- * What a later operation of the migration does to the validator of the collection a copy writes
- * into, following the renames of that collection: unknown for a collection in another database,
- * whose validator the migration's operations do not touch, so the runner cannot tell.
- */
+/** What a later operation of the migration does to the validator of the collection that a data transform writes into, following the renames of that collection. */
 function laterValidator(
-  target: Pick<CopyTarget, 'collection' | 'database'>,
+  written: string,
   later: readonly AnyMongoMigrationOperation[],
 ): LaterValidator {
-  if (target.database !== undefined) return { kind: 'unknown' };
-  let collection = target.collection;
+  let collection = written;
   for (const operation of later) {
     if (isMongoDmlOperation(operation)) continue;
     for (const { command } of operation.execute) {
@@ -1952,7 +1948,8 @@ function copyRejectedWhy(
     /** See {@link unidentifiedDocumentText}. */
     readonly unidentified: string;
   },
-  later: LaterValidator,
+  /** Unknown for a collection in another database, whose validator the migration's operations do not touch. */
+  later: LaterValidator | { readonly kind: 'unknown' },
   source: OperationSource,
 ): string {
   const name =
@@ -2048,7 +2045,7 @@ function failedWriteText(op: MongoDmlOperation, plan: MongoQueryPlan, error: obj
 function writeRejectedAdvice(command: AnyMongoCommand, later: LaterValidator): string {
   const end =
     "change the query in the migration's migration.ts so that what it writes fits the validator.";
-  if (later.kind === 'none' || later.kind === 'unknown') {
+  if (later.kind === 'none') {
     return `No later operation of this migration changes the validator of collection ${command.collection}, so ${end}`;
   }
   const renamed = later.collection !== command.collection;
@@ -2060,6 +2057,50 @@ function writeRejectedAdvice(command: AnyMongoCommand, later: LaterValidator): s
   return later.kind === 'replaced' && updates && command.upsert !== true
     ? `${changed} If the new validator takes the documents, write the update in the migration's migration.ts with rawUpdateMany(collection, filter, update, { bypassDocumentValidation: true }), which skips the present validator. Operation ${later.operationId} then checks the documents.${command.kind === 'rawUpdateMany' ? '' : ' rawUpdateMany changes every document that the filter matches, so the filter has to match only the one you mean.'}`
     : `${changed} ${later.kind === 'removed' ? 'Put' : 'If what the query writes fits the new validator, put'} this data transform after that operation in the migration's migration.ts${renamed ? `, and write to collection ${later.collection} in it` : ''}.`;
+}
+
+const RERUN_MIGRATION_TS = 'Then run that migration.ts with node; then run the command again';
+
+/** What to correct in an application's data transform when its check still finds documents of `collection` after the run: what it runs, or the check. */
+function stillMatchingAdvice(op: MongoDmlOperation, collection: string, updates: boolean): string {
+  if (updates) {
+    return "If the update left them as they were, change the update in the migration's migration.ts so it changes them too. If it changed them, change the check there so it finds only documents that still need the update. Each run updates again whatever the update's own filter selects. So if the update gives another result each time, as inc does, first undo it in the documents it has changed.";
+  }
+  const [copy] = op.run.flatMap((plan) => copyTargetOf(plan) ?? []);
+  return copy !== undefined && copy.collection !== collection
+    ? `A copy leaves the documents it reads as they are, so a check that looks for those still finds them. Change the check in the migration's migration.ts so it looks for the copies: for one document, in collection ${copy.collection}, with expect: 'notExists'; for several, with a lookup into ${copy.collection} that finds the documents without a copy.`
+    : "If the transform did not do its work on them, change what it runs in the migration's migration.ts. If it did, change the check there so it finds only documents that still need the work. Each run of the transform does all of its work again.";
+}
+
+/** The failure when a data transform has inserted, and its check, which expects to find the document, finds none. */
+function insertNotFoundFailure(
+  op: MongoDmlOperation,
+  before: Ran,
+  source: OperationSource,
+): MongoMigrationRunnerResult | undefined {
+  const [check, ...otherChecks] = op.postcheck;
+  const [plan, ...otherPlans] = op.run;
+  if (op.operationClass !== 'data' || check?.expect !== 'exists' || plan === undefined) {
+    return undefined;
+  }
+  if (otherChecks.length > 0 || otherPlans.length > 0) return undefined;
+  const { command } = plan;
+  const inserts = command instanceof RawInsertOneCommand || command instanceof RawInsertManyCommand;
+  if (!inserts && !('upsert' in command && command.upsert === true)) return undefined;
+  const write = inserts ? 'insert' : 'upsert';
+  const stays = `What the ${write} wrote stays in collection ${command.collection}, and each further run ${inserts ? 'inserts again, which adds another document if the insert gives it no _id' : 'upserts again'}.`;
+  return runnerFailure(
+    'MIGRATION.POSTCHECK_FAILED',
+    `Operation ${op.id} failed: after its ${write}, its check does not find the document it looks for`,
+    {
+      why: `${stays} ${
+        source === 'appMigration'
+          ? `The check and the ${write} have to name the same document, for example by the same _id. If the document written is the one you want, correct the check in the migration's migration.ts. Otherwise remove the document in mongosh, and correct the ${write} there. ${rerunText(RERUN_MIGRATION_TS, before)}`
+          : `${noMigrationTs(source)}${rerunText('Insert the document the check looks for in mongosh, and remove what you do not want to keep; then run the command again', before)}`
+      }`,
+      meta: { operationId: op.id, name: op.name },
+    },
+  );
 }
 
 /**
@@ -2105,7 +2146,9 @@ function rewriteFailure(
                   ? unidentifiedDocumentText(error, plan.command, target, position.source)
                   : '',
             },
-            laterValidator(target, position.plan.slice(position.operationIndex + 1)),
+            target.database === undefined
+              ? laterValidator(target.collection, position.plan.slice(position.operationIndex + 1))
+              : { kind: 'unknown' },
             position.source,
           ),
           meta: {
@@ -2159,7 +2202,7 @@ function rewriteFailure(
                   ? `${writeRejectedAdvice(
                       plan.command,
                       laterValidator(
-                        { collection: plan.command.collection, database: undefined },
+                        plan.command.collection,
                         position.plan.slice(position.operationIndex + 1),
                       ),
                     )} Then run that migration.ts with node.`
@@ -2886,6 +2929,7 @@ export class MongoMigrationRunner {
           executed: false,
           failure:
             (await this.documentsStillMatchingFailure(op, before, position.source)) ??
+            insertNotFoundFailure(op, before, position.source) ??
             runnerFailure(
               'MIGRATION.POSTCHECK_FAILED',
               `Operation ${op.id} failed during postcheck`,
@@ -3168,10 +3212,7 @@ export class MongoMigrationRunner {
           `${one ? 'It has' : 'One of them has'} _id ${documentId}. Find them all with ${query} in mongosh.`,
           op.operationClass === 'data'
             ? source === 'appMigration'
-              ? rerunText(
-                  `Change ${updates ? 'the update' : 'what the transform runs'} in the migration's migration.ts so ${updates ? 'it changes them too' : 'that its check no longer finds them'}; then run that migration.ts with node; then run the command again`,
-                  before,
-                )
+              ? `${stillMatchingAdvice(op, command.collection, updates)} ${rerunText(RERUN_MIGRATION_TS, before)}`
               : `${noMigrationTs(source)}${rerunText('Change them in mongosh so the check no longer finds them; then run the command again', before)}`
             : `The update this operation runs did not change them: another client may have written them during the apply, or the value it writes does not pass its own check. ${rerunText('Run the command again', before)} If they are still found, change them by hand.`,
         ].join(' '),

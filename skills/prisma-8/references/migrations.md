@@ -437,6 +437,31 @@ MigrationCLI.run(import.meta.url, M);
   ```
 
   For several documents, write one such transform for each. An `insertMany` has one check for all of them, so after a run that stopped half way, the check can find the first one and skip the rest.
+- **To copy documents to another collection, let the check look for the copies.** A copy leaves the documents it reads as they are, so a check that looks for those still finds them afterwards, and `db migrate` stops with `MIGRATION.POSTCHECK_FAILED`. To copy one document, look for it in the other collection, with `expect: 'notExists'`. For several, join the other collection and look for a document without a copy. The other collection has to be in the contract:
+
+  ```typescript
+  const closed = query.from('orders').match((f) => f.step.eq('closed'));
+  const withoutCopy = closed
+    .lookup((from) => from('archive').on((order, copy) => ({ local: order._id, foreign: copy._id })).as('copies'))
+    .match((f) => f.rawPath('copies.0').exists(false));
+
+  dataTransform('archive-orders', {
+    check: { source: () => withoutCopy.limit(1) },
+    run: () => closed.merge({ into: 'archive', whenMatched: 'keepExisting' }),
+  });
+  ```
+
+- **To set a field from another field of the document, write `f.stage.set` with `.node`,** as in `f.placedAt.node`. Leave out the documents that don't have the other field: nothing is set in them, so the check would find them again.
+
+  ```typescript
+  const undated = query.from('orders').match((f) => f.placedAt.exists(true)).match((f) => f.closedAt.exists(false));
+
+  dataTransform('date-orders', {
+    check: { source: () => undated.limit(1) },
+    run: () => undated.updateMany((f) => [f.stage.set({ closedAt: f.placedAt.node })]),
+  });
+  ```
+
 - **Use `rawUpdateMany(collection, filter, update, options?)` or `rawAggregate(collection, pipeline, options?)`,** imported with the factories, when the write has to skip the collection's validator, as the next point says, or when an update sets a list or an embedded document that holds an `ObjectId`, which the types of `set` and `push` do not take yet. Both take stored names.
 - **To fill a new field, or to write a value that the old validator refuses, use `rawUpdateMany` with `{ bypassDocumentValidation: true }`, before the validator change.** Until that operation has run, the collection has its old validator, which refuses a field it does not know. A typed write cannot skip it, so `db migrate` stops with MongoDB error 121, `Document failed validation`. The validator change then checks the documents:
 

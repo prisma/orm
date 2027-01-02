@@ -274,7 +274,9 @@ describe('the check of a transform that inserts', () => {
         message: expect.stringContaining(
           '"data_transform.add-depot" runs only if its check finds a document',
         ),
-        fix: expect.stringContaining("expect: 'notExists'"),
+        fix: expect.stringMatching(
+          /If no database has applied this migration.*expect: 'notExists'.*If a database has applied it, leave its files as they are, and write a new migration/,
+        ),
       }),
     );
   });

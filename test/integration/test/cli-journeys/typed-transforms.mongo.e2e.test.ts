@@ -17,18 +17,27 @@ import {
   useSchema,
 } from '../utils/mongo-stored-name-journeys';
 
-const schema = (fields: string) => `// use prisma-8
-
-model Order {
-  id         ObjectId  @id @map("_id")
+const ORDER_FIELDS = `  id         ObjectId  @id @map("_id")
   step       String
   n          Int?
   customerId ObjectId?
   placedAt   DateTime?
-  tags       String[]
+  closedAt   DateTime?
+  tags       String[]`;
+
+const schema = (fields: string) => `// use prisma-8
+
+model Order {
+${ORDER_FIELDS}
 ${fields}
 
   @@map("orders")
+}
+
+model ArchivedOrder {
+${ORDER_FIELDS}
+
+  @@map("archive")
 }
 `;
 
@@ -182,6 +191,56 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
     expect(ops).toContain('"kind": "rawUpdateMany"');
     expect(ops).toContain('"$oid": "64b000000000000000000001"');
     expect(ops).not.toContain('"kind": "updateMany"');
+  });
+
+  it('copies documents, with a check that looks for those without a copy', async () => {
+    const journey = await initialized('typed_copy');
+    const orders = journey.db.collection('orders');
+    await orders.insertMany(
+      ['closed', 'closed', 'open'].map((step, n) => ({ step, n, tags: [] })),
+    );
+    const archive = journey.db.collection('archive');
+    const copied = await orders.findOne({ n: 0 });
+    await archive.insertOne({ ...copied, n: 10 });
+    const closed = `orders.match((f) => f.step.eq('closed'))`;
+
+    await expectApplied(
+      journey,
+      `dataTransform('archive', {
+        check: {
+          source: () => ${closed}
+            .lookup((from) => from('archive').on((order, copy) => ({ local: order._id, foreign: copy._id })).as('copies'))
+            .match((f) => f.rawPath('copies.0').exists(false))
+            .limit(1),
+        },
+        run: () => ${closed}.merge({ into: 'archive', whenMatched: 'keepExisting' }),
+      })`,
+    );
+
+    expect((await archive.find().sort({ n: 1 }).toArray()).map(({ n }) => n)).toEqual([1, 10]);
+    expect(await orders.countDocuments()).toBe(3);
+  });
+
+  it('sets a field from another field of the document', async () => {
+    const journey = await initialized('typed_field_from_field');
+    const orders = journey.db.collection('orders');
+    const placedAt = new Date('2019-01-01T00:00:00Z');
+    await orders.insertMany([
+      { step: 'closed', n: 1, tags: [], placedAt },
+      { step: 'closed', n: 2, tags: [] },
+    ]);
+    const undated =
+      'orders.match((f) => f.placedAt.exists(true)).match((f) => f.closedAt.exists(false))';
+
+    await expectApplied(
+      journey,
+      `dataTransform('date', { check: { source: () => ${undated}.limit(1) }, run: () => ${undated}.updateMany((f) => [f.stage.set({ closedAt: f.placedAt.node })]) })`,
+    );
+
+    expect((await orders.find().sort({ n: 1 }).toArray()).map(({ closedAt }) => closedAt)).toEqual([
+      placedAt,
+      undefined,
+    ]);
   });
 
   it('inserts only what is missing, with a check that expects to find none', async () => {
