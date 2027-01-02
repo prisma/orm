@@ -50,7 +50,7 @@ const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
       loweredArgs = args.map((a) => lowerAggExpr(a));
     } else if (isRecordArgs(args)) {
       loweredArgs = lowerExprRecord(args);
-    } else if (expr.op === '$literal' && args.kind === 'literal') {
+    } else if ((expr.op === '$literal' || expr.op === '$const') && args.kind === 'literal') {
       loweredArgs = args.value;
     } else {
       loweredArgs = lowerOnlyOperand(expr.op, args);
@@ -271,11 +271,12 @@ function lowerProjectionValue(value: MongoProjectionValue): unknown {
   return value.kind === 'literal' ? { $literal: value.value } : lowerAggExpr(value);
 }
 
-/** MongoDB merges a bare document into the one that the field holds. */
+/** MongoDB merges a bare document into the one that the field holds. Every expression is lowered first, also a constant: a stage that 8.0.1 stored has plain JSON here, in which dates and ids are text, and lowering it has to fail. */
 function lowerAddedField(expr: MongoAggExpr): unknown {
+  const lowered = lowerAggExpr(expr);
   return expr.kind === 'literal' && isDocumentOrArray(expr.value)
     ? { $literal: expr.value }
-    : lowerAggExpr(expr);
+    : lowered;
 }
 
 function lowerAddedFields(fields: Readonly<Record<string, MongoAggExpr>>): Record<string, unknown> {

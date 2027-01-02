@@ -5,6 +5,7 @@ import {
   readJsonString,
 } from '@internal/framework-components/codec';
 import { mongoCodec, newMongoCodecRegistry } from '@internal/mongo-codec';
+import { isMongoDmlOperation } from '@internal/mongo-query-ast/control';
 import {
   MongoAddFieldsStage,
   MongoAggAccumulator,
@@ -55,6 +56,7 @@ import {
 } from '@internal/mongo-query-ast/execution';
 import type { BsonScalar, MongoValue } from '@internal/mongo-value';
 import { MongoParamRef, MongoPreparedParamRef } from '@internal/mongo-value';
+import { deserializeMongoOp } from '@internal/target-mongo/control';
 import { blindCast } from '@internal/utils/casts';
 import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
@@ -534,6 +536,28 @@ describe.each([
       $addFields: { a: { $literal: { b: 1 } }, n: 0 },
     });
   });
+
+  it('refuses an $addFields stage that 8.0.1 stored, whose constants have lost their BSON types', async () => {
+    const stage = new MongoAddFieldsStage({ a: MongoAggLiteral.of({ at: new Date(0) }) });
+    const query = { collection: 'c', meta: { target: 'mongo', storageHash: 'x', lane: 'mongo' } };
+    const stored = deserializeMongoOp(
+      JSON.parse(
+        JSON.stringify({
+          id: 'data_transform.t',
+          label: 't',
+          operationClass: 'data',
+          name: 't',
+          precheck: [],
+          run: [{ ...query, command: { kind: 'aggregate', collection: 'c', pipeline: [stage] } }],
+          postcheck: [],
+        }),
+      ),
+    );
+    const command = isMongoDmlOperation(stored) ? stored.run[0]?.command : undefined;
+    const [read] = command?.kind === 'aggregate' ? command.pipeline : [];
+    expect(read).toMatchObject({ kind: 'addFields' });
+    await expect((async () => read && lower(read))()).rejects.toThrow('accept is not a function');
+  });
 });
 
 describe('lowerAggExpr', () => {
@@ -629,10 +653,10 @@ describe('lowerAggExpr', () => {
     expect(lowerAggExpr(MongoAggOperator.of('$trim', named))).toEqual({ $trim: { date: 1 } });
   });
 
-  it('does not wrap the value that an explicit $literal holds', () => {
+  it.each(['$literal', '$const'])('does not wrap the value that an explicit %s holds', (op) => {
     for (const value of [[1], '$name']) {
-      expect(lowerAggExpr(MongoAggOperator.of('$literal', MongoAggLiteral.of(value)))).toEqual({
-        $literal: value,
+      expect(lowerAggExpr(MongoAggOperator.of(op, MongoAggLiteral.of(value)))).toEqual({
+        [op]: value,
       });
     }
   });
