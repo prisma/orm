@@ -1,0 +1,82 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String     @id @default(auto()) @map("_id") @db.ObjectId
+  email     String     @unique
+  handle    String     @unique
+  posts     Post[]
+  comments  Comment[]
+  likes     Like[]
+  reactions Reaction[]
+  profile   Profile?
+  drafts    Draft[]
+  logins    Login[]
+  mentions  Mention[]
+}
+
+model Post {
+  id       String @id @default(auto()) @map("_id") @db.ObjectId
+  authorId String @db.ObjectId
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+}
+
+model Comment {
+  id       String  @id @default(auto()) @map("_id") @db.ObjectId
+  authorId String? @db.ObjectId
+  author   User?   @relation(fields: [authorId], references: [id], onUpdate: Cascade, onDelete: SetNull)
+}
+
+model Like {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  userId String @db.ObjectId
+  user   User   @relation(fields: [userId], references: [id])
+}
+
+model Reaction {
+  id     String  @id @default(auto()) @map("_id") @db.ObjectId
+  userId String? @db.ObjectId
+  user   User?   @relation(fields: [userId], references: [id])
+}
+
+model Profile {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  userId String @unique @db.ObjectId
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model Draft {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  userId String @db.ObjectId
+  user   User   @relation(fields: [userId], references: [id], onDelete: NoAction)
+}
+
+model Login {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  userEmail String
+  user      User   @relation(fields: [userEmail], references: [email], onUpdate: Restrict)
+}
+
+model Mention {
+  id         String  @id @default(auto()) @map("_id") @db.ObjectId
+  userHandle String?
+  user       User?   @relation(fields: [userHandle], references: [handle], onDelete: Cascade)
+}
+
+model Address {
+  id        String     @id @default(auto()) @map("_id") @db.ObjectId
+  street    String
+  city      String
+  shipments Shipment[]
+
+  @@unique([street, city])
+}
+
+model Shipment {
+  id       String   @id @default(auto()) @map("_id") @db.ObjectId
+  toStreet String
+  toCity   String?
+  address  Address? @relation(fields: [toStreet, toCity], references: [street, city])
+}

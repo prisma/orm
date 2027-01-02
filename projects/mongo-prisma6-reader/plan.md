@@ -38,7 +38,7 @@ Every slice updates the documents its own change makes untrue: the package READM
 
 - **Criteria:** spec 1, 2 and 6 for relations.
 - **Tests:** fixtures for each action on a required, an optional and a self-relation, for relations with nothing written, and for a schema with no relations, which gives no warning; an emit through the command line that shows the warning once and exits 0.
-- **Notes:** the project for `relationMode = "prisma"` on PostgreSQL sends the warning's wording. ADR 252 says nothing is dropped silently; add what this warning is.
+- **Notes:** the project for `relationMode = "prisma"` on PostgreSQL sends the warning's wording. ADR 252 gets the exception: a reader leaves out `onDelete` and `onUpdate` on MongoDB, with a warning.
 
 ### 4. `id-lists`
 

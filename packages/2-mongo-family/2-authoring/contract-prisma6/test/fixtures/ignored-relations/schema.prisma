@@ -1,0 +1,50 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Post {
+  id     String  @id @default(auto()) @map("_id") @db.ObjectId
+  audits Audit[] @ignore
+  notes  Note[]  @ignore
+  tagIDs String[] @db.ObjectId
+  tags   Tag[]   @relation(fields: [tagIDs], references: [id]) @ignore
+}
+
+model Tag {
+  id      String   @id @default(auto()) @map("_id") @db.ObjectId
+  postIDs String[] @db.ObjectId
+  posts   Post[]   @relation(fields: [postIDs], references: [id]) @ignore
+}
+
+model Note {
+  id     String  @id @default(auto()) @map("_id") @db.ObjectId
+  postId String? @db.ObjectId
+  post   Post?   @relation(fields: [postId], references: [id]) @ignore
+}
+
+model Audit {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  postId String @db.ObjectId
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  lines  AuditLine[]
+
+  @@ignore
+}
+
+model AuditLine {
+  id      String      @id @default(auto()) @map("_id") @db.ObjectId
+  auditId String      @db.ObjectId
+  audit   Audit       @relation(fields: [auditId], references: [id], onDelete: Restrict)
+  files   AuditFile[]
+
+  @@ignore
+}
+
+model AuditFile {
+  id     String    @id @default(auto()) @map("_id") @db.ObjectId
+  lineId String    @db.ObjectId
+  line   AuditLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
+
+  @@ignore
+}

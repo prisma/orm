@@ -1,0 +1,8 @@
+[
+  {
+    "code": "PSL.PRISMA6_MONGO_RELATION_MAP_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 14,
+    "message": "Relation field \"Like.user\": @relation argument \"map\" is not supported: it names a foreign key constraint, and MongoDB has none. Prisma 6 refuses it on MongoDB too. Remove \"map\"."
+  }
+]

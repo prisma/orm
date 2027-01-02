@@ -1,0 +1,29 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id       String    @id @default(auto()) @map("_id") @db.ObjectId
+  email    String    @unique
+  bossId   String?   @db.ObjectId
+  boss     User?     @relation("reports", fields: [bossId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reports  User[]    @relation("reports")
+  posts    Post[]
+  comments Comment[]
+}
+
+model Post {
+  id       String    @id @default(auto()) @map("_id") @db.ObjectId
+  authorId String    @db.ObjectId
+  author   User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments Comment[]
+}
+
+model Comment {
+  id       String  @id @default(auto()) @map("_id") @db.ObjectId
+  postId   String  @db.ObjectId
+  post     Post    @relation(fields: [postId], references: [id])
+  authorId String? @db.ObjectId
+  author   User?   @relation(fields: [authorId], references: [id])
+}

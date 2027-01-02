@@ -23,6 +23,7 @@ This plugin integrates with Vite's dev server to automatically emit contract art
 - **Config-only fallback warning**: Falls back to watching the config path and warns when loader-resolved inputs cannot be determined
 - **Error overlay**: Emission failures are surfaced via Vite's error overlay
 - **Console logging**: Compact success/error messages with optional debug output
+- **Source warnings**: After a successful emit, prints each warning the contract source reported, with its file, position and code
 
 ## Installation
 
@@ -67,7 +68,7 @@ interface PrismaVitePluginOptions {
 | Option | Default | Description |
 |--------|---------|-------------|
 | `debounceMs` | `150` | Delay before re-emitting after file changes |
-| `logLevel` | `'info'` | `'silent'`: no output, `'info'`: success/errors, `'debug'`: verbose |
+| `logLevel` | `'info'` | `'silent'`: no output, `'info'`: success, warnings and errors, `'debug'`: verbose |
 
 ## How It Works
 

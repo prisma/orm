@@ -39,6 +39,8 @@ vi.mock('pathe', async () => {
   return {
     dirname: path.dirname,
     extname: path.extname,
+    isAbsolute: path.isAbsolute,
+    relative: path.relative,
     resolve: path.resolve,
   };
 });
@@ -422,6 +424,47 @@ describe('prismaVitePlugin', () => {
 
       expect(mockServer.moduleGraph.onFileChange).toHaveBeenCalledWith('/out/contract.json');
       expect(mockServer.moduleGraph.onFileChange).toHaveBeenCalledWith('/out/contract.d.ts');
+    });
+
+    it('prints each warning of the contract source with its place and code', async () => {
+      const position = { offset: 120, line: 10, column: 3 };
+      const warning = {
+        code: 'PSL.SAMPLE',
+        message: 'First line\n  second line',
+        severity: 'warning',
+      } as const;
+      mockedExecuteContractEmit.mockResolvedValue({
+        ...successfulEmitResult,
+        sourceWarnings: [
+          {
+            ...warning,
+            sourceId: resolve('prisma/schema.prisma'),
+            span: { start: position, end: position },
+          },
+          { ...warning, sourceId: './schema.prisma' },
+        ],
+      });
+      const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      await configurePlugin({ options: { logLevel: 'info' } });
+
+      expect(consoleWarnSpy.mock.calls).toEqual([
+        [
+          '[prisma-vite-plugin-contract-emit] [PSL.SAMPLE] prisma/schema.prisma:10:3 First line\n  second line',
+        ],
+        [
+          '[prisma-vite-plugin-contract-emit] [PSL.SAMPLE] ./schema.prisma First line\n  second line',
+        ],
+      ]);
+    });
+
+    it('prints no warning when the contract source reports none', async () => {
+      const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await configurePlugin({ options: { logLevel: 'info' } });
+
+      expect(consoleWarnSpy).not.toHaveBeenCalled();
     });
 
     it('logs each file the emit wrote under migrations/', async () => {

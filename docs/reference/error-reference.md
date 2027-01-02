@@ -1135,9 +1135,52 @@ A `@db.*` attribute the source does not read. The source reads every native type
 
 The Prisma 6 schema has no `datasource` block, or its `provider` is not `mongodb`. Pass the schema of the MongoDB database, and for a schema split over several files, the directory that holds them all. The source stops at this finding and reports nothing about the models, so the only other findings are parse errors. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
-### PSL.PRISMA6_MONGO_REFERENTIAL_ACTION_UNSUPPORTED
+### PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED
 
-`onDelete`, `onUpdate`, or `map` on `@relation`. Prisma 8 enforces no referential actions on MongoDB, and MongoDB has no foreign key constraint for `map` to name. The Prisma 6 client emulates referential actions, so removing `onDelete` or `onUpdate` can change the Prisma 6 app: its client then applies its default, `Restrict` for `onDelete` on a required relation (deleting a parent that still has children fails with P2014), `SetNull` for `onDelete` on an optional one (the children's key is set to null), and `Cascade` for `onUpdate`. The message names the default and its effect, or says nothing changes when the argument already names the default. Handle related documents in application code, then remove the argument. Prisma 6 needs `NoAction` on a self-relation, and on one relation of any other cycle: there, keep it and mark the relation field `@ignore`, which removes the relation from the contract and, on both sides, from the Prisma 6 client. Removing `map` changes nothing in the Prisma 6 app. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
+A warning, not an error: `contract emit` still writes the contract. MongoDB has no foreign keys, so the Prisma 6 client itself carries out `onDelete` and `onUpdate`, and Prisma 8 does not. Deleting a user through Prisma 8 leaves the posts that refer to that user as they are, whatever the schema says.
+
+The message says what Prisma 6 does, grouped by what your code does:
+
+```text
+When a document of User is deleted:
+  Cascade: Post.author
+  Restrict by default: Login.user
+When User.email changes:
+  Cascade by default: Login.user
+```
+
+After each action stand the relation fields it applies to: `Post.author` says that posts refer to a user. "By default" marks an action the schema doesn't write, because Prisma 6 also acts there: `onDelete` is then `Restrict` when any field in `fields:` is required and `SetNull` when all are optional, and `onUpdate` is `Cascade`. The models for which the schema writes an action come first.
+
+Where code moves to Prisma 8, carry out the actions in that code:
+
+| Action | What Prisma 6 does | What to do in your code |
+| --- | --- | --- |
+| `onDelete: Cascade` | Deletes the documents that refer to the deleted one, and carries out the actions of the relations that refer to those | Delete them before the document |
+| `onDelete: SetNull` | Sets the key to `null` in the documents that refer to it | Set it to `null` before you delete the document |
+| `onDelete: Restrict` | Refuses the delete while a document refers to it, even one that would be deleted too | Look for such a document before you change anything, and don't delete if there is one |
+| `onUpdate: Cascade` | Writes the new value into the keys that hold the old one | Write it after you changed the document |
+| `onUpdate: SetNull` | Sets the keys that hold the old value to `null` | Do it after you changed the document |
+| `onUpdate: Restrict` | Refuses to change the value while a document refers to it | Look for such a document before you change anything, and don't change the value if there is one |
+| `onDelete: NoAction`, `onUpdate: NoAction` | On MongoDB, the same as `Restrict` | The same as for `Restrict` |
+
+The order matters, because nothing undoes a change made before a check failed:
+
+- **A delete:** check every `Restrict` and `NoAction`, also for the documents a `Cascade` will delete. Then change the documents furthest from the deleted one first, and delete that one last. After a failure in between, run it again.
+- **A change of value:** check every `Restrict` and `NoAction`, and read the old value, because the related documents hold it. Change the document first, and only while it still has the old value, then the related documents. A failure in between has to be repaired by hand, and two such changes of one document must not overlap.
+- **A value that is `null` or missing:** when a relation refers to an optional field and the document has no value there, nothing refers to the document, so skip the relation. Don't look for documents whose key is `null`: that matches every document without a key, and Prisma 6 leaves those alone. For a key of several fields, skip it when any of them is `null`.
+- **A `SetNull`, or a `Cascade` of a changed value, on a key that another relation refers to** changes a value, so the `onUpdate` of that relation applies, `Restrict` included.
+
+A MongoDB transaction keeps the steps together, but the Prisma 8 client for MongoDB cannot start one yet. With or without a transaction, a document that another client adds at the same moment can still be left pointing at a document that is gone, or at a value that was changed.
+
+If you wrote an `onUpdate` on a relation that refers to the field stored as `_id`, it is not listed, because it never does anything: MongoDB cannot change an `_id`, and the Prisma 6 client has no way to ask for it. A many-to-many relation is not listed, because Prisma 6 allows no action on one. A schema without relations gives no warning.
+
+Prisma 6 also acts for relation fields and models marked `@ignore`, so they are listed too. When only the relation field is ignored, the contract still has its model and key, so change its documents like any others. A model marked `@@ignore` is not in the contract: change its documents with `db.query.rawCommand(new RawDeleteManyCommand('Audit', { userId: new ObjectId(id) }))` or `RawUpdateManyCommand`, and look for one with `RawAggregateCommand`. They take the names and values as MongoDB stores them. The `prisma-8` skill shows a delete that uses them. A `Cascade` can delete documents of such a model, so the relations that refer to it are listed as well.
+
+Reported once, at the first relation field in the schema that refers to the first model it lists, by the Prisma 6 MongoDB contract source (`prisma6Schema`), and only when the schema is read without errors. In a successful result's `diagnostics` it has severity `warn`. `summary` is `<file>:<line>:<column> <message>`, `where` carries `path` and `line`, and `meta` carries the source's `span`.
+
+### PSL.PRISMA6_MONGO_RELATION_MAP_UNSUPPORTED
+
+`map` on `@relation`. It names a foreign key constraint, and MongoDB has none, so Prisma 6 refuses it on MongoDB too. Remove it. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
 ### PSL.PRISMA6_MONGO_SCHEMA_READ_FAILED
 
