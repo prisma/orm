@@ -73,9 +73,9 @@ The runner skips the `dropIndex` if all of this is true:
 - The next operation of the same migration that creates, drops or renames the collection, or creates or drops an index with this name on it, is a `createIndex` with this name.
 - The postcheck of that `createIndex` holds.
 
-A collection can't have two indexes with one name. So if the new one is there, the old one is gone, and the drop has its full effect. The runner decides this from the commands of the two operations, each of which must have only the one command. It works for the operations in every `ops.json`, also those that earlier releases wrote.
+A collection can't have two indexes with one name. So if the new one is there, the old one is gone, and the drop has its full effect. The runner decides this from the commands of the two operations, each of which must have only the one command. It works for every `ops.json` in which the postcheck of the `createIndex` names the index, as in those that 8.0.1 wrote. Migrations planned with 8.0.0-rc.22 or earlier have a postcheck that doesn't ask for the name, and there the run still stops at the drop.
 
-No operation relies on the checks of another one here: each still carries its own. But whoever changes the postcheck of `createIndex` also changes when a `dropIndex` before it is skipped.
+Each operation still carries its own complete checks. It is the runner that reads those of both. So whoever changes the postcheck of `createIndex` also changes when a `dropIndex` before it is skipped.
 
 ## Conflict matrix
 
