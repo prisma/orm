@@ -272,7 +272,7 @@ describe('a failed schema check after apply', () => {
       const error = dbInitError(withoutIssues);
       expect(error.why).toBe(RUNNER_WHY);
       expect(error.fix).toMatch(
-        /^Read what stopped the run in the message above\. If it is something that the database already has, .*Then run `db init` again\.$/,
+        /^Read what stopped the run in the message above\. If something that the database already has breaks a rule of the contract, .*Then run `db init` again\.$/,
       );
     });
   });

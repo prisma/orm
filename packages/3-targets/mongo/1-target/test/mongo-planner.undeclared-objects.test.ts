@@ -234,7 +234,7 @@ describe('MongoMigrationPlanner under a policy that only adds, as db init plans'
       });
 
       expect(refusedSummaries(users([]), live)).toEqual([
-        "widening operation disallowed: Update validator on users. A contract can't state a validator's level or action, nor most rules written by hand. To leave collection \"users\" as it is, write the whole contract in TypeScript, with `controlPolicy: 'tolerated'` on the model stored in it, and declare only the indexes that the collection has",
+        "widening operation disallowed: Update validator on users. This contract describes another validator than the database has. If only the fields differ, correct them in the contract source. A contract can't state a `validationLevel` other than `strict`, a `validationAction` other than `error`, or most rules written by hand. To leave collection \"users\" as it is, set `controlPolicy: 'tolerated'` on the model stored in it, and declare only the indexes that the collection has. Only a contract in TypeScript can set this, so one in PSL has to be rewritten as a whole",
       ]);
     });
 

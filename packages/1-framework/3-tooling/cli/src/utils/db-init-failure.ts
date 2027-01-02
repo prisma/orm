@@ -105,7 +105,7 @@ function changeContractAdvice(
 function databaseChangedSinceSignedAdvice(invocation: CliInvocation): RunnerAdvice {
   return [
     runCommandAction(
-      'The database is signed with this contract, but it has changed since. See what differs, which changes nothing. If the change was meant, change the contract source to match it; otherwise, undo it in the database',
+      'The database is signed with this contract, but it has changed since. Look at what differs: the command only reads. If the change was meant, change the contract source to match it, emit the contract and run `db sign`. Otherwise, undo the change in the database',
       cliCommand(invocation, 'db verify'),
     ),
   ];
@@ -125,7 +125,7 @@ function unknownFailureAdvice(context: DbInitFailureContext): RunnerAdvice {
   return [
     chooseAction(
       context.signatureState === 'first-contract'
-        ? 'Read what stopped the run in the message above. If it is something that the database already has, such as duplicates under a unique constraint, take what conflicts with it out of the contract source and emit the contract. Otherwise, resolve it'
+        ? 'Read what stopped the run in the message above. If something that the database already has breaks a rule of the contract, such as duplicates in a field that the contract makes unique, take that rule out of the contract source and emit the contract. Otherwise, resolve the cause'
         : 'Read what stopped the run in the message above, and resolve it',
     ),
     runCommandAction('Then run `db init` again', dbInitRerunWithRef(context)),

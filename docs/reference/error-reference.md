@@ -2687,16 +2687,16 @@ None of these enum messages offers a hand-written migration: on Postgres an enum
 2. `contract infer --output database-contract.psl`, which writes down what the database has, to copy from. Prisma doesn't read this file. Only PostgreSQL supports the command, and there it reads the schema `public`. On SQLite, MySQL and MariaDB it stops with [`CONTRACT.INFER_UNSUPPORTED`](#contractinfer_unsupported) and writes nothing. On MongoDB this step is left out.
 3. `contract emit`.
 4. `db sign`, if the contract then only describes what the database already has. It changes nothing in the schema or the data. If it finds a difference, change the contract source again: its own first action is usually `db update`, which would change the database.
-5. `db init`, if the contract also declares something new. In a project without migrations and without a `db` ref, it has `--advance-ref db` if the run moved no ref and was not given `--no-advance-ref`, because otherwise the next `migration plan` would start from an empty database.
+5. `db init`, if the contract also declares something new. In a project without migrations and without a `db` ref, it has `--advance-ref db` if such a run moves no ref, as with `--db` or in CI, and was not given `--no-advance-ref`, because otherwise the next `migration plan` would start from an empty database.
 
-After `db init --dry-run`, the fourth is left out, and the fifth has `--dry-run`. The same steps come when the run stops at a check, at the check of the schema after it, or at rows without a value.
+After `db init --dry-run`, the fourth is left out, and the fifth has `--dry-run`. The same steps come when the run stops at a check before an operation, at the check of the schema after it, or at rows without a value.
 
-If the run stops for another reason, such as duplicates under a new unique constraint or a missing privilege, there are two: read what stopped it, and if it is something that the database already has, take what conflicts with it out of the contract source, or else resolve it; then run `db init` again.
+If the run stops for another reason, such as duplicates under a new unique constraint or a missing privilege, there are two: read what stopped it, and if something that the database already has breaks a rule of the contract, take that rule out of the contract source, or else resolve the cause; then run `db init` again.
 
 On a signed database, the advice is another one:
 
-- **Signed with this contract:** the database has changed since. At a conflict, the only next action is `db verify`, which shows what differs. If the change was meant, change the contract source to match it; otherwise, undo it in the database. At another reason, it is to resolve that and to run `db init` again.
-- **Signed with another contract:** whatever stopped the run, the advice is that of the warning [`CONTRACT.SIGNATURE_MISMATCH`](#contractsignature_mismatch): `db init` is for a database's first contract, so use `db update` or a migration, or deploy the newer application if the database's contract is the newer one.
+- **Signed with this contract:** the database has changed since. At a conflict, the only next action is `db verify`, which shows what differs. If the change was meant, change the contract source to match it, run `contract emit` and then `db sign`. Otherwise, undo the change in the database. At another reason, it is to resolve that and to run `db init` again.
+- **Signed with another contract:** at a conflict, and whatever stopped the run, the advice is that of the warning [`CONTRACT.SIGNATURE_MISMATCH`](#contractsignature_mismatch): `db init` is for a database's first contract, so use `db update` or a migration, or deploy the newer application if the database's contract is the newer one.
 
 These cases differ:
 

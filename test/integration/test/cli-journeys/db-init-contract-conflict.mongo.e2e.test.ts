@@ -84,7 +84,7 @@ describe('MongoDB: db init when the contract and the database do not fit', {
 
       expect(engineError(refused)).toMatchObject({
         code: 'MIGRATION.PLANNING_FAILED',
-        why: expect.stringContaining("with `controlPolicy: 'tolerated'` on the model stored in it"),
+        why: expect.stringContaining("set `controlPolicy: 'tolerated'` on the model stored in it"),
       });
       expect(commandsOf(refused)).toEqual(TO_MATCH);
       expect(refused.stdout).not.toContain('audit_log');
@@ -138,7 +138,7 @@ describe('MongoDB: db init when the contract and the database do not fit', {
 
       expect(engineError(refused), refused.stdout).toMatchObject({
         code: 'MIGRATION.PLANNING_FAILED',
-        why: expect.stringContaining("with `controlPolicy: 'tolerated'` on the model stored in it"),
+        why: expect.stringContaining("set `controlPolicy: 'tolerated'` on the model stored in it"),
       });
       expect(commandsOf(refused)).toEqual(TO_MATCH);
       expectNoAdviceToChangeTheDatabase(refused);
@@ -212,6 +212,23 @@ describe('MongoDB: db init when the contract and the database do not fit', {
 
     await useSchema(journey, unique, 'the signed contract');
     expect(commandsOf(await runDbInit(journey.ctx, ['--json']))).toEqual(['db verify']);
+  });
+
+  it('on a database signed with this contract, signs the one that matches a validator changed by hand', async () => {
+    const journey = setup('init_signed_changed_validator');
+    await useSchema(journey, EVENT, 'contract in PSL');
+    expectPassed(await runDbInit(journey.ctx, []), 'db init');
+    await journey.db.command({ collMod: 'events', validationLevel: 'moderate' });
+    const before = await stateOf(journey, 'events');
+
+    const refused = await runDbInit(journey.ctx, ['--json']);
+
+    expect(commandsOf(refused), refused.stdout).toEqual(['db verify']);
+    expect(labelsOf(refused)[0]).toContain('emit the contract and run `db sign`');
+    await useFixture(journey, 'contract-events-tolerated.ts', 'contract in TypeScript');
+    expectPassed(await runDbSign(journey.ctx), 'db sign');
+    expectPassed(await runDbInit(journey.ctx, []), 'db init');
+    expect(await stateOf(journey, 'events')).toEqual(before);
   });
 
   it("at a failure in an extension's contract, asks for another version, or for db migrate if a migration does more than add", async () => {

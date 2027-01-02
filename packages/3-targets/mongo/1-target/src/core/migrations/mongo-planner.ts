@@ -267,7 +267,7 @@ function planMongoCalls(
     for (const call of planned.validatorOps) {
       adviceOnValidator.set(
         call,
-        keepValidatorText(collName, schemas.origin.collection(collName)?.validator),
+        leaveCollectionAsIsAdvice(collName, schemas.origin.collection(collName)?.validator),
       );
     }
     mutableOptionOps.push(...planned.mutableOptionOps);
@@ -308,13 +308,16 @@ function planMongoCalls(
   return { kind: 'success', calls: allCalls, warnings };
 }
 
-/** Prisma writes the validator of a managed collection from its models alone, always with the level `strict` and the action `error`, and PSL has no control policy on MongoDB. `db init` may not change the validation of a collection that exists, so only a contract in TypeScript fits one that differs. Under `tolerated`, Prisma creates no index either, so an index that only the contract has would be missing for good. */
-function keepValidatorText(collection: string, live: MongoSchemaValidator | undefined): string {
-  const limit =
+/** `db init` may not change the validator of a collection that exists, or add one. Prisma writes the validator of a managed collection from its models, always with the level `strict` and the action `error`, so a contract can't describe any other validator, or none. Under the control policy `tolerated`, Prisma leaves the collection alone, and then it creates no index either, so an index that only the contract has would be missing for good. */
+function leaveCollectionAsIsAdvice(
+  collection: string,
+  live: MongoSchemaValidator | undefined,
+): string {
+  const cause =
     live === undefined
-      ? ''
-      : ". A contract can't state a validator's level or action, nor most rules written by hand";
-  return `${limit}. To leave collection ${JSON.stringify(collection)} as it is, write the whole contract in TypeScript, with \`controlPolicy: 'tolerated'\` on the model stored in it, and declare only the indexes that the collection has`;
+      ? 'Prisma writes this validator from the contract, and it would change which documents the existing collection accepts'
+      : `This contract describes another validator than the database has. If only the fields differ, correct them in the contract source. A contract can't state a \`validationLevel\` other than \`strict\`, a \`validationAction\` other than \`error\`, or most rules written by hand`;
+  return `. ${cause}. To leave collection ${JSON.stringify(collection)} as it is, set \`controlPolicy: 'tolerated'\` on the model stored in it, and declare only the indexes that the collection has. Only a contract in TypeScript can set this, so one in PSL has to be rewritten as a whole`;
 }
 
 export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'> {

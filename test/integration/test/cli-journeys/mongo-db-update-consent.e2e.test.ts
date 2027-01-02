@@ -157,7 +157,7 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
     expect(init.exitCode).toBe(2);
     expect(engineError(init)).toMatchObject({
       code: 'MIGRATION.PLANNING_FAILED',
-      why: expect.stringContaining("with `controlPolicy: 'tolerated'` on the model stored in it"),
+      why: expect.stringContaining("set `controlPolicy: 'tolerated'` on the model stored in it"),
       nextActions: [
         { kind: 'edit-file' },
         { command: 'prisma-test contract emit' },

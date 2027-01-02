@@ -75,7 +75,7 @@ Here, the contract source declares `age` as text, by hand or with the help of `c
 **What the signature says decides which advice is right:**
 
 - **There is none, or it is that of the empty contract after a rollback.** This is the database's first contract, and it gives way, as above.
-- **It names this contract.** Then somebody has changed the database since. Only they know whether that was meant, so the advice is `db verify`, which shows what differs. If the change was meant, the contract follows it. Otherwise, it is undone in the database.
+- **It names this contract.** Then somebody has changed the database since. Only they know whether that was meant, so the advice is `db verify`, which shows what differs. If the change was meant, the contract is changed to match it, and `db sign` records that. Otherwise, the change is undone in the database.
 - **It names another contract.** Then the contract was changed on purpose, and `db init` isn't the command for that. So the advice is `db update` or a migration, or, if the database's contract is the newer one, to deploy the newer application. It is the same as in the warning of a run that succeeds.
 
 **The contract of an extension isn't the user's to change.** If that is what conflicts, the advice is another version of the extension.
