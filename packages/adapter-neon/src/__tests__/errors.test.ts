@@ -12,6 +12,25 @@ describe('convertDriverError', () => {
     })
   })
 
+  it('should report unquoted column names for UniqueConstraintViolation (23505)', () => {
+    // PostgreSQL quotes the identifiers that need it, such as mixed-case ones.
+    const error = {
+      code: '23505',
+      message: 'duplicate key value violates unique constraint "Member_userId_organizationId_role_key"',
+      severity: 'ERROR',
+      detail: 'Key ("userId", "organizationId", role)=(u, o, admin) already exists.',
+      table: 'Member',
+      constraint: 'Member_userId_organizationId_role_key',
+    }
+    expect(convertDriverError(error)).toEqual({
+      kind: 'UniqueConstraintViolation',
+      constraint: { fields: ['userId', 'organizationId', 'role'] },
+      table: 'Member',
+      originalCode: error.code,
+      originalMessage: error.message,
+    })
+  })
+
   it('should handle CheckConstraintViolation (23514)', () => {
     const error = {
       code: '23514',
