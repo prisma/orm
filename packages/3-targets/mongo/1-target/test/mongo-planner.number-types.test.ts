@@ -137,4 +137,53 @@ describe.each([true, false])('a number field, with the saved contract: %s', (sav
           ),
     );
   });
+
+  it('plans one validator update for three root models of which two are equal', () => {
+    const roots: Roots = { A: { value: 'Int' }, B: { value: 'Int' }, C: { value: 'Float' } };
+    expect(planned(planOf(roots, roots, saved, releasedSchema))).toMatchObject({
+      labels: ['Update validator on items (changed: value)'],
+      dataLoss: [],
+    });
+  });
+
+  it.each([
+    ['its equal keeps its type', { A: 'Int', B: 'Float', C: 'Float' }],
+    ['the third takes its type', { A: 'Int', B: 'Float', C: 'Int' }],
+  ] as const)('refuses a change of one of two equal root models when %s', (_case, types) => {
+    const before: Roots = { A: { value: 'Int' }, B: { value: 'Int' }, C: { value: 'Float' } };
+    const after: Roots = Object.fromEntries(
+      Object.entries(types).map(([model, value]) => [model, { value }]),
+    );
+    const wide = refusal(planOf(before, after, saved));
+    expect(wide).toEqual(refusal(planOf(before, after, saved, releasedSchema)));
+    expect(wide[0]?.summary).toMatch(/^Cannot cast field "value" /);
+  });
+
+  it('plans nothing for a rename that keeps the order of the models', () => {
+    const before: Roots = { A: { value: 'Int' }, C: { value: 'Float' } };
+    const after: Roots = { B: { value: 'Int' }, C: { value: 'Float' } };
+    expect(planned(planOf(before, after, saved))).toMatchObject({ labels: [], dataLoss: [] });
+  });
+});
+
+describe('a rename that changes the order of two root models with different number types', () => {
+  const before: Roots = { A: { value: 'Int' }, B: { value: 'Float' } };
+  const after: Roots = { B: { value: 'Float' }, C: { value: 'Int' } };
+
+  it('is refused without the saved contract, because it looks like an exchange', () => {
+    const wide = refusal(planOf(before, after, false));
+    expect(wide).toEqual(refusal(planOf(before, after, false, releasedSchema)));
+    expect(wide.map(({ summary }) => summary)).toEqual(
+      Array(2).fill(
+        'Cannot cast field "value" in collection "items": the collection stores several root models',
+      ),
+    );
+  });
+
+  it('only updates the validator with the saved contract', () => {
+    expect(planned(planOf(before, after, true))).toMatchObject({
+      labels: ['Update validator on items'],
+      dataLoss: [],
+    });
+  });
 });

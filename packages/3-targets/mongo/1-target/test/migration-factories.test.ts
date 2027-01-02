@@ -18,6 +18,7 @@ import { RawAggregateCommand } from '@internal/mongo-query-ast/execution';
 import { MongoSchemaCollection, MongoSchemaCollectionOptions } from '@internal/mongo-schema-ir';
 import { describe, expect, it } from 'vitest';
 import {
+  castField,
   collMod,
   createCollection,
   createIndex,
@@ -743,5 +744,39 @@ describe('schemaCollectionToCreateCollectionOptions', () => {
       key: { _id: 1 },
       unique: true,
     });
+  });
+});
+
+describe('castField via the type that Prisma wrote', () => {
+  const options = { collection: 'items', field: 'size', from: ['long', 'int', 'double'] };
+
+  it('takes its class and label from that type alone', () => {
+    const described = (to: string, via?: string) => {
+      const { label, operationClass } = castField({ ...options, to, ...(via && { via }) });
+      return { label, operationClass };
+    };
+    expect([described('decimal', 'long'), described('decimal'), described('int', 'long')]).toEqual([
+      {
+        label: 'Cast field size in collection items from long to decimal',
+        operationClass: 'widening',
+      },
+      {
+        label: 'Cast field size in collection items from long, int, double to decimal',
+        operationClass: 'destructive',
+      },
+      {
+        label: 'Cast field size in collection items from long to int',
+        operationClass: 'destructive',
+      },
+    ]);
+  });
+
+  it.each(['string', 'decimal', 'number'])('refuses via %s', (via) => {
+    expect(() => castField({ ...options, to: 'int', via })).toThrow(
+      expect.objectContaining({
+        code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+        message: `castField casts field "size" in collection items via "${via}", which must be int, long, double or decimal and one of the types in "from".`,
+      }),
+    );
   });
 });

@@ -15,6 +15,7 @@ import type {
 } from '@internal/framework-components/codec';
 import { dataType, dataTypeParamsProblem } from '@internal/framework-components/codec';
 import { ifDefined } from '@internal/utils/defined';
+import { structuredError } from '@internal/utils/structured-error';
 
 /**
  * The value a migration writes into the existing documents that lack a new required field: the
@@ -53,11 +54,53 @@ export interface MongoDataType extends DataType {
   readonly mongo: MongoDataTypeFacts;
 }
 
+const NUMBER_BSON_TYPES: ReadonlySet<string> = new Set(['int', 'long', 'double', 'decimal']);
+
+/** What is wrong with the values a data type declares in `accepts`, and what to write instead. */
+function acceptsProblem({
+  bsonTypes,
+  accepts = [],
+}: Pick<MongoDataTypeFacts, 'bsonTypes' | 'accepts'>): string | undefined {
+  if (accepts.length === 0) return undefined;
+  if (bsonTypes.length === 0) {
+    return 'its "bsonTypes" is empty, so a field accepts any value already. Leave out "accepts", or name in "bsonTypes" the BSON types that the codec writes.';
+  }
+  const seen = new Set<string>();
+  for (const { bsonType, minimum, maximum, whole } of accepts) {
+    if (bsonType === 'number' || bsonTypes.includes('number')) {
+      return '"number" stands for several BSON types. Write one entry for each of "int", "long", "double" and "decimal" that applies.';
+    }
+    if (bsonTypes.includes(bsonType)) {
+      return `"${bsonType}" is in "bsonTypes" too, so a field accepts every value of it already. Leave it out of "accepts".`;
+    }
+    if (seen.has(bsonType)) {
+      return `"${bsonType}" is there twice. Write one entry for each BSON type.`;
+    }
+    seen.add(bsonType);
+    const hasCondition = minimum !== undefined || maximum !== undefined || whole !== undefined;
+    if (hasCondition && !NUMBER_BSON_TYPES.has(bsonType)) {
+      return `"${bsonType}" is not a number type, and "minimum", "maximum" and "whole" apply only to numbers. Leave them out.`;
+    }
+    if (minimum !== undefined && maximum !== undefined && minimum > maximum) {
+      return `the "minimum" of "${bsonType}" is above its "maximum", so no value fits. Write the smaller number as "minimum".`;
+    }
+  }
+  return undefined;
+}
+
 export function mongoDataType<Params extends DataTypeParams = DataTypeParams>(
   id: string,
   spec: MongoDataTypeSpec<Params>,
 ): MongoDataType {
   const { bsonTypes, accepts, temporaryValue } = spec;
+  const problem = acceptsProblem(spec);
+  if (problem !== undefined) {
+    throw structuredError(
+      'CONTRACT.DATA_TYPE_ACCEPTS_INVALID',
+      `Data type "${id}" declares "accepts" wrongly: ${problem}`,
+      { meta: { dataType: id } },
+    );
+  }
   return {
     ...dataType(id, spec),
     mongo: {

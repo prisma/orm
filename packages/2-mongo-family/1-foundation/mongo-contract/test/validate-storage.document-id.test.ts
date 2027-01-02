@@ -16,6 +16,11 @@ import { validateMongoStorage } from '../src/validate-storage';
 
 const ref = (model: string) => ({ namespace: asNamespaceId(UNBOUND_NAMESPACE_ID), model });
 
+const LONG_THAT_ACCEPTS_INT = {
+  bsonType: ['long', 'int'],
+  anyOf: [{ bsonType: 'long' }, { bsonType: 'int' }],
+};
+
 const objectIdSchema = {
   bsonType: 'object',
   required: ['_id'],
@@ -172,6 +177,24 @@ describe('validateMongoStorage() and the rules every MongoDB contract source fol
       ).toThrow(`Model "Item" field "_id" ${documentIdRefusalReason(codecId, [forbidden])}`);
     },
   );
+
+  it('accepts an _id whose validator accepts more than the type Prisma writes', () => {
+    const withId: ContractModel<MongoModelStorage> = {
+      ...item,
+      fields: {
+        _id: { type: { kind: 'scalar', codecId: 'mongo/int64@1' }, nullable: false, many: false },
+      },
+      storage: { collection: 'items', fields: { _id: { field: '_id' } } },
+    };
+    expect(() =>
+      validateMongoStorage(
+        contractWith(
+          { Item: withId },
+          { ...objectIdSchema, properties: { _id: LONG_THAT_ACCEPTS_INT } },
+        ),
+      ),
+    ).not.toThrow();
+  });
 
   it('refuses an embed relation to a model with variants', () => {
     expect(() =>

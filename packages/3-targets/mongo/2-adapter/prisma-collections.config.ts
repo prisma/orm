@@ -1,6 +1,8 @@
 /**
  * Authoring config for the contract space of Prisma's own collections, which the MongoDB target package carries on its control descriptor. It lives here, not in the target package, because a config names an adapter and this adapter already depends on the target. It writes into the target package: `pnpm emit:prisma-collections` emits `../1-target/src/contract.{json,d.ts}`, and a migration's `migration.ts` re-emits its `ops.json` and `migration.json` with
  * `pnpm exec tsx ../1-target/migrations/<dir>/migration.ts --config prisma-collections.config.ts`.
+ *
+ * The committed contract is the one that 8.0.1 released, and an emit now gives another hash. Commit a new emit only together with a migration that has a reason of its own (ADR 339), and write that migration by hand: the validator of `prisma_config` has `enum: [1]` on `_id`, which the contract can't say.
  */
 
 import { defineConfig as ormConfig } from '@internal/cli/config-types';

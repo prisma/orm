@@ -1,6 +1,6 @@
 import type { CoreSchemaView } from '@internal/framework-components/control';
 import { SchemaTreeNode } from '@internal/framework-components/control';
-import { validatorRootShapesOf } from '@internal/mongo-contract';
+import { propertyValuesOf, validatorRootShapesOf } from '@internal/mongo-contract';
 import type { MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
 
@@ -160,8 +160,11 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
   });
 }
 
+/** The BSON types a property allows, or only those that Prisma writes where a data type accepts others beside them. */
 function bsonTypesOf(propDef: unknown): readonly string[] {
   if (typeof propDef !== 'object' || propDef === null || !('bsonType' in propDef)) return ['any'];
+  const values = propertyValuesOf(propDef);
+  if (values !== undefined && values.accepted.length > 0) return values.written;
   const { bsonType } = propDef;
   return Array.isArray(bsonType) ? bsonType.map(String) : [String(bsonType)];
 }
