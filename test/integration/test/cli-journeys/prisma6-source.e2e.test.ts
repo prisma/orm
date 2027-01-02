@@ -316,13 +316,15 @@ withTempDir(({ createTempDir }) => {
         join(JOURNEY_FIXTURES, 'prisma6-referential-actions.prisma'),
       );
       const code = 'PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED';
-      const start = './schema.prisma:19:3 MongoDB has no foreign keys';
+      const start = './schema.prisma:10:3 MongoDB has no foreign keys';
       const relations = [
-        'Relations:',
-        '  onDelete: Cascade: Post.author (User)',
-        '  onDelete: NoAction: User.boss (User)',
-        '  onDelete: SetNull (the Prisma 6 default): Comment.author (User)',
-        '  onDelete: Restrict (the Prisma 6 default): Comment.post (Post)',
+        'refuse the delete or the change while there are such documents.',
+        '  When a document of User is deleted:',
+        '    Cascade: Post.author',
+        '    NoAction: User.boss',
+        '    SetNull by default: Comment.author',
+        '  When a document of Post is deleted:',
+        '    Restrict by default: Comment.post',
       ].join('\n');
 
       const terminalRun = await runContractEmit(ctx);
@@ -341,7 +343,7 @@ withTempDir(({ createTempDir }) => {
             code,
             severity: 'warn',
             summary: expect.stringContaining(relations),
-            where: { path: './schema.prisma', line: 19 },
+            where: { path: './schema.prisma', line: 10 },
           },
         ],
       });

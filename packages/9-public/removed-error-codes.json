@@ -21,6 +21,6 @@
     "code": "PSL.PRISMA6_MONGO_REFERENTIAL_ACTION_UNSUPPORTED",
     "lastRelease": "8.0.1",
     "replacedBy": "PSL.PRISMA6_MONGO_RELATION_MAP_UNSUPPORTED",
-    "reason": "The Prisma 6 MongoDB source reads onDelete and onUpdate and warns with PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED, so only map on a relation is still refused; MongoDB is at Early Access."
+    "reason": "The Prisma 6 MongoDB source reads onDelete and onUpdate and warns with PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED, so nothing reports this code. map on a relation has the code in replacedBy; an action Prisma 6 does not accept, and an action on the side without fields, are refused as PSL_INVALID_ATTRIBUTE_ARGUMENT; MongoDB is at Early Access."
   }
 ]

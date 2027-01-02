@@ -62,9 +62,12 @@ describe('the relations of a Prisma 6 schema whose two fields never match', () =
 
   it('still have their referential actions listed, which Prisma 6 performs', async () => {
     const [, actions] = await warningsOf('relation-types-differ');
-    expect(actions?.message.split('\n').slice(1)).toEqual([
-      '  onDelete: Cascade: Session.user (User)',
-      '  onDelete: Restrict (the Prisma 6 default): Profile.user (User), Post.author (User), Part.blob (Blob)',
+    expect(actions?.message.split('\n').slice(2)).toEqual([
+      '  When a document of User is deleted:',
+      '    Cascade: Session.user',
+      '    Restrict by default: Profile.user, Post.author',
+      '  When a document of Blob is deleted:',
+      '    Restrict by default: Part.blob',
     ]);
   });
 

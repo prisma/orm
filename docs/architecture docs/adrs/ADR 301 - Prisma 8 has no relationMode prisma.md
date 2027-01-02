@@ -26,6 +26,6 @@ With `relationMode = "prisma"`, Prisma 7 imitates foreign keys in the client. Th
 
 ## Consequences
 
-The same holds on MongoDB, which has no foreign keys to use instead: there, the application's own code takes their place.
+Prisma 8 does not imitate foreign keys on MongoDB either. MongoDB has none to use instead, so there the application's own code takes their place.
 
 No revisit-if condition is recorded.

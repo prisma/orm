@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { fixturesDir, loadPrisma6Schema, loadPrisma6SchemaText } from './support';
 
 const intro =
-  'MongoDB has no foreign keys, so the Prisma 6 client carries out onDelete and onUpdate itself. Prisma 8 does not. A delete or key change that Prisma 6 would refuse (Restrict, and on MongoDB also NoAction) succeeds, and Cascade and SetNull change no related documents, so documents can be left pointing at a document that is gone. Before you delete a document or change its key through Prisma 8, check or change the related documents in your own code. That still misses a document another client adds at the same time. Relations:';
+  'MongoDB has no foreign keys, so the Prisma 6 client carries out onDelete and onUpdate itself, also where the schema writes neither. Prisma 8 does not: when you delete a document, or change a value that other documents refer to, nothing refuses it, and the other documents stay as they are. They can then refer to a document that is gone. Where your code does this through Prisma 8, it has to do what Prisma 6 did.';
 
-function relationsListed(warnings: readonly ContractSourceDiagnostic[]): string[] {
-  return warnings.flatMap(({ message }) => message.split('\n').slice(1));
+function actionLines(warnings: readonly ContractSourceDiagnostic[]): string[] {
+  return warnings.flatMap(({ message }) => message.split('\n').slice(2));
 }
 
 async function warningsOfFixture(caseName: string): Promise<ContractSourceDiagnostic[]> {
@@ -19,7 +19,7 @@ async function warningsOfFixture(caseName: string): Promise<ContractSourceDiagno
   return warnings;
 }
 
-async function readRelation(userField: string, relation: string, postsAttribute = '') {
+async function loadSchemaWithRelation(userType: string, relation: string, postsAttribute = '') {
   const warnings: ContractSourceDiagnostic[] = [];
   const result = await loadPrisma6SchemaText(
     `datasource db {
@@ -41,7 +41,7 @@ model Post {
   email   String
   region  String?
   altEmail String?
-  user    ${userField} @relation(${relation})
+  user    ${userType} @relation(${relation})
 }
 `,
     (warning) => warnings.push(warning),
@@ -50,21 +50,29 @@ model Post {
 }
 
 describe('referential actions of a Prisma 6 schema', () => {
-  it('are listed in one warning, those the schema writes before the Prisma 6 defaults', async () => {
+  it('are listed in one warning by what sets them off, those the schema writes before the Prisma 6 defaults', async () => {
     expect(await warningsOfFixture('referential-actions')).toEqual([
       {
         code: 'PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED',
         severity: 'warning',
         message: [
           intro,
-          '  onDelete: Cascade: Post.author (User), Mention.user (User)',
-          '  onDelete: SetNull: Comment.author (User)',
-          '  onDelete: Restrict: Profile.user (User)',
-          '  onDelete: NoAction: Draft.user (User)',
-          '  onUpdate: Restrict: Login.user (User.email)',
-          '  onDelete: SetNull (the Prisma 6 default): Reaction.user (User)',
-          '  onDelete: Restrict (the Prisma 6 default): Like.user (User), Login.user (User), Shipment.address (Address)',
-          '  onUpdate: Cascade (the Prisma 6 default): Mention.user (User.handle), Shipment.address (Address.street, Address.city)',
+          'What Prisma 6 does. Cascade deletes the documents that refer to the deleted one, or writes the changed value into them. SetNull sets their key to null. Restrict and NoAction refuse the delete or the change while there are such documents.',
+          '  When a document of User is deleted:',
+          '    Cascade: Post.author, Mention.user',
+          '    SetNull: Comment.author',
+          '    Restrict: Profile.user',
+          '    NoAction: Draft.user',
+          '    SetNull by default: Reaction.user',
+          '    Restrict by default: Like.user, Login.user',
+          '  When User.email changes:',
+          '    Restrict: Login.user',
+          '  When User.handle changes:',
+          '    Cascade by default: Mention.user',
+          '  When a document of Address is deleted:',
+          '    Restrict by default: Shipment.address',
+          '  When Address.street or Address.city changes:',
+          '    Cascade by default: Shipment.address',
         ].join('\n'),
         sourceId: 'referential-actions/schema.prisma',
         span: expect.objectContaining({ start: expect.objectContaining({ line: 23, column: 3 }) }),
@@ -73,17 +81,23 @@ describe('referential actions of a Prisma 6 schema', () => {
   });
 
   it('include NoAction, for which Prisma 6 refuses the delete on MongoDB', async () => {
-    expect(relationsListed(await warningsOfFixture('self-relations'))).toEqual([
-      '  onDelete: Restrict: Page.previous (Page)',
-      '  onDelete: NoAction: Employee.boss (Employee)',
+    expect(actionLines(await warningsOfFixture('self-relations'))).toEqual([
+      '  When a document of Employee is deleted:',
+      '    NoAction: Employee.boss',
+      '  When a document of Page is deleted:',
+      '    Restrict: Page.previous',
     ]);
   });
 
   it('include an ignored to-one relation field and an ignored model, and no many-to-many relation', async () => {
-    expect(relationsListed(await warningsOfFixture('ignored-relations'))).toEqual([
-      '  onDelete: Cascade: Audit.post (Post), AuditFile.line (AuditLine)',
-      '  onDelete: Restrict: AuditLine.audit (Audit)',
-      '  onDelete: SetNull (the Prisma 6 default): Note.post (Post)',
+    expect(actionLines(await warningsOfFixture('ignored-relations'))).toEqual([
+      '  When a document of Post is deleted:',
+      '    Cascade: Audit.post',
+      '    SetNull by default: Note.post',
+      '  When a document of Audit is deleted:',
+      '    Restrict: AuditLine.audit',
+      '  When a document of AuditLine is deleted:',
+      '    Cascade: AuditFile.line',
     ]);
   });
 
@@ -92,7 +106,7 @@ describe('referential actions of a Prisma 6 schema', () => {
   });
 
   it('give no warning for a schema that is refused', async () => {
-    const { result, warnings } = await readRelation(
+    const { result, warnings } = await loadSchemaWithRelation(
       'User',
       'fields: [userId], references: [id], onDelete: Cascade, map: "x"',
     );
@@ -101,22 +115,91 @@ describe('referential actions of a Prisma 6 schema', () => {
   });
 
   it.each([
-    { key: 'altEmail, region', onDelete: 'SetNull', when: 'every field of the key is optional' },
-    { key: 'email, region', onDelete: 'Restrict', when: 'one field of the key is required' },
-  ])('default to onDelete: $onDelete when $when', async ({ key, onDelete }) => {
-    const { result, warnings } = await readRelation(
+    {
+      key: 'altEmail, region',
+      onDelete: 'SetNull by default',
+      when: 'every field of the key is optional',
+    },
+    {
+      key: 'email, region',
+      onDelete: 'Restrict by default',
+      when: 'one field of the key is required',
+    },
+  ])('default to $onDelete when $when', async ({ key, onDelete }) => {
+    const { result, warnings } = await loadSchemaWithRelation(
       'User?',
       `fields: [${key}], references: [email, region]`,
     );
     expect(result.ok).toBe(true);
-    expect(relationsListed(warnings)).toEqual([
-      `  onDelete: ${onDelete} (the Prisma 6 default): Post.user (User)`,
-      '  onUpdate: Cascade (the Prisma 6 default): Post.user (User.email, User.region)',
+    expect(actionLines(warnings)).toEqual([
+      '  When a document of User is deleted:',
+      `    ${onDelete}: Post.user`,
+      '  When User.email or User.region changes:',
+      '    Cascade by default: Post.user',
+    ]);
+  });
+
+  it.each(['Cascade', 'SetNull', 'Restrict', 'NoAction'])(
+    'list a written onUpdate: %s on a field that can change',
+    async (action) => {
+      const { result, warnings } = await loadSchemaWithRelation(
+        'User?',
+        `fields: [altEmail, region], references: [email, region], onUpdate: ${action}`,
+      );
+      expect(result.ok).toBe(true);
+      expect(actionLines(warnings)).toEqual([
+        '  When a document of User is deleted:',
+        '    SetNull by default: Post.user',
+        '  When User.email or User.region changes:',
+        `    ${action}: Post.user`,
+      ]);
+    },
+  );
+
+  it('name only the fields that can change, and list a model with a written action first', async () => {
+    const warnings: ContractSourceDiagnostic[] = [];
+    const result = await loadPrisma6SchemaText(
+      `datasource db {
+  provider = "mongodb"
+}
+
+model Tag {
+  id    String @id @default(auto()) @map("_id") @db.ObjectId
+  name  String
+  marks Mark[]
+
+  @@unique([id, name])
+}
+
+model User {
+  id    String @id @default(auto()) @map("_id") @db.ObjectId
+  marks Mark[]
+}
+
+model Mark {
+  id      String @id @default(auto()) @map("_id") @db.ObjectId
+  tagId   String @db.ObjectId
+  tagName String
+  tag     Tag    @relation(fields: [tagId, tagName], references: [id, name])
+  userId  String @db.ObjectId
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+`,
+      (warning) => warnings.push(warning),
+    );
+    expect(result.ok).toBe(true);
+    expect(actionLines(warnings)).toEqual([
+      '  When a document of User is deleted:',
+      '    Cascade: Mark.user',
+      '  When a document of Tag is deleted:',
+      '    Restrict by default: Mark.tag',
+      '  When Tag.name changes:',
+      '    Cascade by default: Mark.tag',
     ]);
   });
 
   it.each(['onDelete', 'onUpdate'])('refuse %s on the side without the key', async (event) => {
-    const { result, warnings } = await readRelation(
+    const { result, warnings } = await loadSchemaWithRelation(
       'User',
       'fields: [userId], references: [id]',
       `@relation(${event}: Cascade)`,
@@ -134,7 +217,7 @@ describe('referential actions of a Prisma 6 schema', () => {
   it.each(['SetDefault', 'cascade', '"Cascade"'])(
     'refuse onDelete: %s, which Prisma 6 does not accept on MongoDB',
     async (action) => {
-      const { result } = await readRelation(
+      const { result } = await loadSchemaWithRelation(
         'User',
         `fields: [userId], references: [id], onDelete: ${action}`,
       );

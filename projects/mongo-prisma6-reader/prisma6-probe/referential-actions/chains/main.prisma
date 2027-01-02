@@ -93,15 +93,3 @@ model TaskR {
   parent TaskR? @relation("treeR", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   children TaskR[] @relation("treeR")
 }
-
-model Account {
-  id String @id @default(auto()) @map("_id") @db.ObjectId
-  email String @unique
-  logins Login[]
-}
-
-model Login {
-  id String @id @default(auto()) @map("_id") @db.ObjectId
-  accountEmail String
-  account Account @relation(fields: [accountEmail], references: [email], onDelete: Cascade, onUpdate: Cascade)
-}
