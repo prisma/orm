@@ -326,6 +326,7 @@ describe('MongoMigrationRunner, an error of the driver before any migration is r
     options: {
       readonly dirName?: string;
       readonly spaceId?: string;
+      readonly copyError?: Error;
       readonly updateError?: Error;
       readonly ddlError?: Error;
       readonly readSignature?: PrismaCollectionOperations['readSignature'];
@@ -339,6 +340,7 @@ describe('MongoMigrationRunner, an error of the driver before any migration is r
       },
     });
     if (options.updateError !== undefined) harness.driver.failUpdateManyWith(options.updateError);
+    if (options.copyError !== undefined) harness.driver.failAggregateWith(options.copyError);
     return harness.runner.execute({
       plan: { ...makePlan(operations), ...ifDefined('spaceId', options.spaceId) },
       migrationEdges: [
@@ -411,5 +413,17 @@ describe('MongoMigrationRunner, an error of the driver before any migration is r
     await expect(
       runOne([createCollection('orders')], { spaceId: '_prisma', ddlError: bug }),
     ).rejects.toBe(bug);
+  });
+
+  it("passes on such an error while a copy of Prisma's own space runs", async () => {
+    const bug = new TypeError('undefined is not a function');
+    const copy = dataTransform('move', {
+      run: () =>
+        rawAggregate('_prisma_migrations', [
+          { $merge: { into: 'prisma_ledger', whenMatched: 'keepExisting' } },
+        ]),
+    });
+
+    await expect(runOne([copy], { spaceId: '_prisma', copyError: bug })).rejects.toBe(bug);
   });
 });

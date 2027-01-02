@@ -2469,7 +2469,7 @@ export class MongoMigrationRunner {
       const ofExtension = !prismaContractSpace && spaceOfPlan(options.plan) !== APP_SPACE_ID;
       const error = namingOperation(caught, stopped, ofExtension);
       const copy =
-        copyText === undefined && inFlight && !isStructuredError(error)
+        !prismaContractSpace && copyText === undefined && inFlight && !isStructuredError(error)
           ? copyTargetOfTransform(stopped)
           : undefined;
       if (prismaContractSpace && isMongoError(error)) {
