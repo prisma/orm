@@ -115,7 +115,7 @@ Nothing to approve.
 | [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | Cut to 50 files. All its reviewers read it now, and their findings go into one push |
 | [#31644](https://github.com/prisma/orm/pull/31644) | Many-to-many relations over a list of ids | Being reduced, because it has about 100 files. Follows [#31631](https://github.com/prisma/orm/pull/31631) |
 | [#31651](https://github.com/prisma/orm/pull/31651) | Indexes on fields inside embedded documents | Cut to about 85 files. Its reviewers and a local run of Steward have read it, and its author settles their findings in one push |
-| [#31658](https://github.com/prisma/orm/pull/31658) | Generated ids, such as `uuid()` and `cuid()` | 65 files. A reader has judged it and a local run of Steward is going; their findings go into one push |
+| [#31658](https://github.com/prisma/orm/pull/31658) | Generated ids, such as `uuid()` and `cuid()` | 65 files. Its reviewers and a local run of Steward have read it, and its author settles their findings in one push |
 
 ## Pull requests: merged
 
