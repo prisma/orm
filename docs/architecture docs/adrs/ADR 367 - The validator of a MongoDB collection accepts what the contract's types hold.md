@@ -134,7 +134,7 @@ It never stands in an `anyOf` of the field, so a data type can't have both `text
 
 **A wrong text is refused when it is written,** as a wrong number is. If the validator said only "string", a script could store `half past nine` in a `Time`, and the mistake would show up later and elsewhere, when the application reads the document.
 
-**`Time` has one form, because MongoDB compares strings as text.** Prisma writes `09:30:00.000`, so a filter for that time doesn't find a stored `09:30`, and a sort puts it in the wrong place. If a read accepted it, the application would see a value that it can't find. So a read refuses it, too ([ADR 356](ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20of%20the%20field%27s%20type,%20or%20fails.md#what-a-read-accepts)).
+**`Time` has one form, because MongoDB compares strings as text.** Prisma writes `09:30:00.000`, so a stored `09:30` isn't equal to it. A filter for half past nine doesn't find the document, and a filter for everything before half past nine does. If a read accepted it, the application would see a value that it can't find. So a read refuses it, too ([ADR 356](ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20of%20the%20field%27s%20type,%20or%20fails.md#what-a-read-accepts)).
 
 **`Duration` has many forms, because Prisma stores a duration as it was written.** `PT90M` and `PT1H30M` are both correct, and a filter finds the spelling that it names. So there is no one form that the validator could ask for.
 

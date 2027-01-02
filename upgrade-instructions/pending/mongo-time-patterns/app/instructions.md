@@ -11,7 +11,7 @@ changes:
 
 ## `mongo-time-patterns`
 
-MongoDB has no type for a time of day, so Prisma stores a `Time` as the text `09:30:00.000`. Until now a read also accepted a stored `09:30`, which another program or the query builder had written. But a filter for the time didn't find it, and a sort put it in the wrong place. Now:
+MongoDB has no type for a time of day, so Prisma stores a `Time` as the text `09:30:00.000`. Until now a read also accepted a stored `09:30`, which another program or the query builder had written. But MongoDB compares the texts, so a filter for that time didn't find it. Now:
 
 | | In a managed collection, MongoDB | A read |
 | --- | --- | --- |
