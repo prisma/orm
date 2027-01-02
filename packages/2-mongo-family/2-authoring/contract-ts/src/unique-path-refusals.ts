@@ -16,25 +16,27 @@ import {
 
 type UniquePathRefusal = Extract<BuildRefusal, { readonly kind: 'uniquePathMayLackValue' }>;
 
-interface NestedKey {
+interface ResolvedKey {
   readonly path: string;
   readonly parts: readonly IndexPathPart[];
 }
 
 /** A part of a key that may have no value. */
-interface MissingPart extends NestedKey {
+interface MissingPart extends ResolvedKey {
   readonly position: number;
   readonly cause: MissingValueCause;
 }
 
-/** The keys that lead into an embedded document, or name an embedded model. */
-function nestedKeysOf(index: IndexNode, modelName: string, scope: IndexPathScope): NestedKey[] {
+function resolvedKeysOf(index: IndexNode, modelName: string, scope: IndexPathScope): ResolvedKey[] {
   return Object.keys(index.fields).flatMap((path) => {
     const resolved = isWildcardKey(path) ? undefined : resolveIndexPath(path, modelName, scope);
-    if (!resolved?.ok) return [];
-    const parts = resolved.value;
-    return parts.length === 1 && parts[0]?.type !== undefined ? [] : [{ path, parts }];
+    return resolved?.ok ? [{ path, parts: resolved.value }] : [];
   });
+}
+
+/** Whether the key leads into an embedded document, or names an embedded model. */
+function isNested({ parts }: ResolvedKey): boolean {
+  return parts.length > 1 || parts[0]?.type === undefined;
 }
 
 function causeOf(part: IndexPathPart): MissingValueCause | undefined {
@@ -43,7 +45,7 @@ function causeOf(part: IndexPathPart): MissingValueCause | undefined {
   return part.nullable ? 'optional' : undefined;
 }
 
-function missingPartsOf(key: NestedKey, from = 0): readonly MissingPart[] {
+function missingPartsOf(key: ResolvedKey, from = 0): readonly MissingPart[] {
   return key.parts.flatMap((part, position) => {
     const cause = position < from ? undefined : causeOf(part);
     return cause === undefined ? [] : [{ ...key, position, cause }];
@@ -51,7 +53,7 @@ function missingPartsOf(key: NestedKey, from = 0): readonly MissingPart[] {
 }
 
 /** The parts that let one element of a list have a value while another has none: the list itself if its elements may be null, and each part after it that may have no value. */
-function missingPartsInList(key: NestedKey): readonly MissingPart[] {
+function missingPartsInList(key: ResolvedKey): readonly MissingPart[] {
   const position = key.parts.findIndex(({ many }) => many !== false);
   const list = key.parts[position];
   if (list === undefined) return [];
@@ -65,7 +67,7 @@ function canBeMadeRequired({ cause }: MissingPart): boolean {
   return cause === 'optional' || cause === 'nullableElements';
 }
 
-function storedPathOf({ parts }: NestedKey): string {
+function storedPathOf({ parts }: ResolvedKey): string {
   return parts.map(({ storedName }) => storedName).join('.');
 }
 
@@ -88,7 +90,7 @@ function partsToMakeRequired(parts: readonly MissingPart[]): readonly PartToMake
   );
 }
 
-function isText({ parts }: NestedKey, lookups: TypeLookups): boolean {
+function isText({ parts }: ResolvedKey, lookups: TypeLookups): boolean {
   const type = parts.at(-1)?.type;
   if (type?.kind !== 'scalar') return false;
   const bsonTypes = bsonTypesOfCodec(type.codecId, lookups);
@@ -96,7 +98,7 @@ function isText({ parts }: NestedKey, lookups: TypeLookups): boolean {
 }
 
 /**
- * Refuses a unique index on a path that may have no value. MongoDB indexes a document without a value as null, so the index would reject the second such document. An index with a filter or `sparse: true` is accepted as written, and so is one whose source says `nullsDistinct: false`.
+ * Refuses a unique index on a path that may have no value. An ordinary field without a value doesn't get an index refused, but the advice covers every key, because the filter it gives is kept as written. MongoDB indexes a document without a value as null, so the index would reject the second such document. An index with a filter or `sparse: true` is accepted as written, and so is one whose source says `nullsDistinct: false`.
  */
 export function uniquePathRefusal(
   index: IndexNode,
@@ -108,9 +110,9 @@ export function uniquePathRefusal(
   const { unique, sparse, partialFilterExpression } = index.options ?? {};
   if (unique !== true || index.nullsDistinct === false) return undefined;
   if (sparse === true || partialFilterExpression !== undefined) return undefined;
-  const keys = nestedKeysOf(index, model.modelName, input.scope);
-  const lacking = keys.filter((nested) => missingPartsOf(nested).length > 0);
-  const [first] = lacking.flatMap((nested) => missingPartsOf(nested));
+  const keys = resolvedKeysOf(index, model.modelName, input.scope);
+  const lacking = keys.filter((resolved) => missingPartsOf(resolved).length > 0);
+  const [first] = lacking.filter(isNested).flatMap((nested) => missingPartsOf(nested));
   if (first === undefined) return undefined;
 
   const storedPaths = lacking.map(storedPathOf);
@@ -126,7 +128,7 @@ export function uniquePathRefusal(
     cause: part.cause,
     ...fix,
     textFilter:
-      fix.leaveOutWith === 'filter' && lacking.every((nested) => isText(nested, input.lookups))
+      fix.leaveOutWith === 'filter' && lacking.every((resolved) => isText(resolved, input.lookups))
         ? Object.fromEntries(storedPaths.map((path) => [path, { $gte: '' }]))
         : undefined,
     signature,

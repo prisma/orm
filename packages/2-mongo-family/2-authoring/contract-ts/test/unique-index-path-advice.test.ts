@@ -13,7 +13,10 @@ const SHOP: Readonly<Record<string, Shape>> = {
   label: {},
   note: { optional: true },
   tags: { list: 'required elements' },
-  address: { fields: { city: {}, street: { optional: true } } },
+  marks: { list: 'nullable elements' },
+  address: {
+    fields: { city: {}, street: { optional: true }, marks: { list: 'nullable elements' } },
+  },
   second: { optional: true, fields: { city: {}, street: { optional: true } } },
   items: {
     list: 'required elements',
@@ -213,6 +216,7 @@ function conflictingDocuments(paths: readonly string[], { required, options }: A
 
 const PATHS = [
   ['address.street'],
+  ['address.marks'],
   ['second.city'],
   ['second.street'],
   ['items.sku'],
@@ -225,6 +229,13 @@ const PATHS = [
   ['loose.sku'],
   ['loose.note'],
   ['label', 'second.city'],
+  ['note', 'second.city'],
+  ['tags', 'second.city'],
+  ['marks', 'second.city'],
+  ['note', 'address.street'],
+  ['note', 'items.sku'],
+  ['note', 'items.note'],
+  ['label', 'address.marks'],
   ['label', 'items.sku'],
   ['label', 'items.detail.note'],
   ['label', 'items.parts.code'],

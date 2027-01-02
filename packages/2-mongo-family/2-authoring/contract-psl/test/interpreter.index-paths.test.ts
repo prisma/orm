@@ -47,6 +47,7 @@ model User {
 model Shop {
   id       ObjectId @id @map("_id")
   name     String
+  nick     String?
   authorId ObjectId
   author   User     @relation(fields: [authorId], references: [id])
   address  Address  @map("addr")
@@ -226,6 +227,12 @@ describe('a PSL index on a path into a composite type', () => {
       'PSL_INVALID_INDEX',
       'Unique index field "items.note" on model "Shop": "items.note" is optional, so one element of a list can have a value and another none. MongoDB then indexes null too, and two such documents conflict, even with a filter. Make "items.note" and "items.detail" required, and leave out documents with an empty list with `filter: "{\\"items.note\\":{\\"$gte\\":\\"\\"},\\"items.detail.code\\":{\\"$gte\\":\\"\\"}}"`.',
       'items.note',
+    ],
+    [
+      '@@unique([nick, second.city])',
+      'PSL_INVALID_INDEX',
+      'Unique index field "second.city" on model "Shop": "second" is optional, and MongoDB indexes a missing value as null, so two documents without one conflict. Leave them out with `filter: "{\\"nick\\":{\\"$gte\\":\\"\\"},\\"second.city\\":{\\"$gte\\":\\"\\"}}"`.',
+      'second.city',
     ],
     [
       '@@unique([name, loose.sku])',

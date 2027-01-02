@@ -241,7 +241,7 @@ export type BuildRefusal = NonExhaustive<
       readonly kind: 'uniquePathMayLackValue';
       readonly key: IndexKey;
       readonly path: string;
-      /** The paths of the index that may have no value, as MongoDB stores them, which is how a filter names them. */
+      /** The keys of the index that may have no value, ordinary fields included, as MongoDB stores them, which is how a filter names them. */
       readonly storedPaths: readonly string[];
       /** The path up to and including the part that `cause` describes. */
       readonly partPath: string;
