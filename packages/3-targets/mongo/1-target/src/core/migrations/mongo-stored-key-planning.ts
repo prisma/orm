@@ -26,6 +26,7 @@ import {
   type SelectedVariant,
   type ValidatorDocumentShape,
   validatorDocumentShapesOf,
+  validatorRootShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
@@ -666,7 +667,7 @@ function isLostByAllHolders(
 }
 
 /**
- * Without an origin contract, a key inside a root field is known removed when the origin validator declares it on the objects at a path and the destination validator declares those objects without it. The removal reaches every document of the collection, so it is left out unless each kind of document that can hold the key has lost it. It is named by its storage name, the collection, field and keys joined by dots.
+ * Without an origin contract, a key inside a root field is known removed when the origin validator declares it on the objects at a path and the destination validator declares those objects without it. The removal reaches every document of the collection, so it is left out unless each kind of document that can hold the key has lost it, and when a root model is gone, because nothing says which documents are its own. It is named by its storage name, the collection, field and keys joined by dots.
  */
 function validatorKeyRemovals(
   input: StoredKeyInput,
@@ -676,7 +677,9 @@ function validatorKeyRemovals(
     if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
     const after = input.destination.collection(collection)?.validator?.jsonSchema;
     if (after === undefined || origin.validator === undefined) return [];
-    const shapesBefore = validatorDocumentShapesOf(origin.validator.jsonSchema);
+    const before = origin.validator.jsonSchema;
+    if (validatorRootShapesOf(after).length < validatorRootShapesOf(before).length) return [];
+    const shapesBefore = validatorDocumentShapesOf(before);
     const shapesAfter = validatorDocumentShapesOf(after);
     const kept = declaredKeysOf(shapesAfter);
     return [...declaredKeysOf(shapesBefore)].flatMap(([field, objects]) => {

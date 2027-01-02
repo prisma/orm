@@ -320,6 +320,16 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
         roots(object('street'), json),
       ],
       [
+        'another root model that had the key is removed',
+        roots(object('street', 'city'), object('street', 'city')),
+        root({ home: object('street') }),
+      ],
+      [
+        'one of several root models is removed',
+        roots(object('street', 'city'), object('street', 'city'), text),
+        roots(object('street'), text),
+      ],
+      [
         'another variant accepts any value in the list',
         variants({ bug: listOf(object('street', 'city')), story: listOf(json) }),
         variants({ bug: listOf(object('street')), story: listOf(json) }),
@@ -358,14 +368,14 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
         variants({ bug: object('street'), story: json }),
       ],
       [
+        'every root model loses it, and another one is new',
+        roots(object('street', 'city'), object('zip', 'city')),
+        roots(object('street'), object('zip'), text),
+      ],
+      [
         'the model has no variants, and another field accepts any value',
         root({ home: object('street', 'city'), notes: json }),
         root({ home: object('street'), notes: json }),
-      ],
-      [
-        'another root model is removed',
-        roots(object('street', 'city'), text),
-        root({ home: object('street') }),
       ],
     ])('offers the removal when %s', (_name, before, after) => {
       expect(removals(before, after)).toEqual([city]);
