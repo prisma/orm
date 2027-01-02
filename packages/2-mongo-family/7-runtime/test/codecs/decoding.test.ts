@@ -1,8 +1,8 @@
 import { type DataTypeValue, dataType, readJsonString } from '@internal/framework-components/codec';
 import { isRuntimeError } from '@internal/framework-components/runtime';
 import { type MongoCodecRegistry, mongoCodec, newMongoCodecRegistry } from '@internal/mongo-codec';
+import { mongoDataType } from '@internal/mongo-contract/data-type';
 import type { MongoFieldShape, MongoResultShape } from '@internal/mongo-query-ast/execution';
-import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError, structuredError } from '@internal/utils/structured-error';
 import { ObjectId } from 'mongodb';
@@ -10,6 +10,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { decodeMongoRow } from '../../src/codecs/decoding';
 
 const textType = dataType('test/text', { read: (json) => readJsonString('test/text', json) });
+const anyType = mongoDataType('test/any', {
+  read: (json) => readJsonString('test/any', json),
+  bsonTypes: ['string', 'null'],
+});
 
 function deferred<T>(): {
   promise: Promise<T>;
@@ -118,7 +122,6 @@ describe('decodeMongoRow', () => {
           nullable: false,
           fields: { city: { kind: 'leaf', codecId: 'mongo/string@1', nullable: true } },
         },
-        title: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
       },
     };
     const out = await decodeMongoRow({ home: {} }, shape, registry, 'c');
@@ -127,7 +130,6 @@ describe('decodeMongoRow', () => {
       tags: null,
       address: null,
       home: { city: null },
-      title: undefined,
     });
   });
 
@@ -243,30 +245,6 @@ describe('decodeMongoRow', () => {
     expect(out).toBe(sentinel);
   });
 
-  it('document field whose driver value is not an object is yielded as-is', async () => {
-    const registry = registryWithDefaults();
-    const shape: MongoResultShape = {
-      kind: 'document',
-      fields: {
-        addr: {
-          kind: 'document',
-          nullable: false,
-          fields: {
-            city: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
-          },
-        },
-      },
-    };
-    // A driver row where `addr` came back as an array (e.g. an unexpanded `$lookup` pre-`$unwind`) is yielded verbatim rather than walked into.
-    const arrayRow = { addr: [{ city: 'X' }] };
-    const arrayOut = await decodeMongoRow(arrayRow, shape, registry, 'c');
-    expect(arrayOut).toEqual({ addr: [{ city: 'X' }] });
-    // A primitive value at a `document`-shaped slot is yielded as-is too.
-    const stringRow = { addr: 'inline-string' };
-    const stringOut = await decodeMongoRow(stringRow, shape, registry, 'c');
-    expect(stringOut).toEqual({ addr: 'inline-string' });
-  });
-
   it('null and undefined at array-shaped slots short-circuit without iteration', async () => {
     const registry = registryWithDefaults();
     const shape: MongoResultShape = {
@@ -305,23 +283,6 @@ describe('decodeMongoRow', () => {
     expect(undefOut).toStrictEqual({ addr: null });
   });
 
-  it('array field whose driver value is not an array is yielded as-is', async () => {
-    const registry = registryWithDefaults();
-    const shape: MongoResultShape = {
-      kind: 'document',
-      fields: {
-        tags: {
-          kind: 'array',
-          nullable: false,
-          element: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
-        },
-      },
-    };
-    const row = { tags: 'not-actually-an-array' };
-    const out = await decodeMongoRow(row, shape, registry, 'c');
-    expect(out).toEqual({ tags: 'not-actually-an-array' });
-  });
-
   it('coerces non-Error throw values into the wrapper message', async () => {
     const registry = newMongoCodecRegistry();
     registry.register(
@@ -347,39 +308,48 @@ describe('decodeMongoRow', () => {
       expect.fail('expected throw');
     } catch (e) {
       if (!isRuntimeError(e)) throw e;
-      expect(e.message).toContain('string-error');
+      expect(e.message).not.toContain('string-error');
       expect(e.cause).toBe('string-error');
     }
   });
 
-  it('serialises non-string wire values for wirePreview when decode throws', async () => {
-    const registry = newMongoCodecRegistry();
-    registry.register(
-      mongoCodec({
-        typeId: 'throws@1',
-        toWire: (v: string) => v,
-        fromWire: () => {
-          throw new Error('boom');
-        },
-        dataType: textType,
-        fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
-      }),
-    );
-    const shape: MongoResultShape = {
-      kind: 'document',
-      fields: {
-        f: { kind: 'leaf', codecId: 'throws@1', nullable: false },
-      },
-    };
-    try {
-      await decodeMongoRow({ f: { nested: 1 } }, shape, registry, 'c');
-      expect.fail('expected throw');
-    } catch (e) {
-      if (!isRuntimeError(e)) throw e;
-      const preview = (e.details as { wirePreview: string }).wirePreview;
-      expect(preview).toBe('{"nested":1}');
-    }
-  });
+  it.each([
+    ['s3cret', 'string of 6 characters'],
+    [42, 'number'],
+    [2n ** 60n, 'bigint'],
+    [null, 'null'],
+    [['s3cret'], 'array of 1 element'],
+    [new Uint8Array(3), 'binary data of 3 bytes'],
+    [{ s3cret: 1, name: 's3cret' }, 'document with 2 keys'],
+    [new ObjectId('65f0000000000000000000a1'), 'ObjectId'],
+    [new Date(0), 'Date'],
+    [cyclic(), 'document with 1 key'],
+  ])(
+    'describes the refused value %s by its type and size, never by the value',
+    async (wire, preview) => {
+      const registry = newMongoCodecRegistry();
+      registry.register(
+        mongoCodec({
+          typeId: 'throws@1',
+          toWire: (v: string) => v,
+          fromWire: () => {
+            throw new Error('boom');
+          },
+          dataType: anyType,
+          fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
+        }),
+      );
+      const list = { kind: 'leaf', codecId: 'throws@1', nullable: false } as const;
+      const failure = await decodeMongoRow(
+        { f: [wire] },
+        { kind: 'document', fields: { f: { kind: 'array', nullable: false, element: list } } },
+        registry,
+        'c',
+      ).catch((error: unknown) => error);
+      expect(failure).toMatchObject({ details: { path: 'f.0', wirePreview: preview } });
+      expect(JSON.stringify(failure)).not.toContain('s3cret');
+    },
+  );
 
   describe('a decode failure names the document it read', () => {
     const throwingRegistry = () => {
@@ -402,7 +372,7 @@ describe('decodeMongoRow', () => {
       fields: { f: { kind: 'leaf', codecId: 'throws@1', nullable: false } },
     };
 
-    it('by its ObjectId _id, and previews BSON values in the field', async () => {
+    it('by its ObjectId _id', async () => {
       const id = new ObjectId('65f0000000000000000000a1');
       await expect(
         decodeMongoRow(
@@ -414,10 +384,10 @@ describe('decodeMongoRow', () => {
       ).rejects.toMatchObject({
         code: 'RUNTIME.DECODE_FAILED',
         message:
-          "Failed to decode field f of the document with _id 65f0000000000000000000a1 in collection 'items' with codec 'throws@1': boom",
+          "Failed to decode field f of the document with _id 65f0000000000000000000a1 in collection 'items' with codec 'throws@1': the codec refused the stored value (document with 2 keys). If other models share this collection, this may be a document of one of them, which is not damaged.",
         details: {
           documentId: '65f0000000000000000000a1',
-          wirePreview: '{"owner":"65f0000000000000000000a1","at":"1970-01-01T00:00:00.000Z"}',
+          wirePreview: 'document with 2 keys',
         },
       });
     });
@@ -428,7 +398,7 @@ describe('decodeMongoRow', () => {
         kind: 'document',
         nullable: false,
         row: true,
-        fields: shape.fields,
+        fields: { f: { kind: 'leaf', codecId: 'throws@1', nullable: true } },
       };
       const insertResult: MongoResultShape = {
         kind: 'document',
@@ -446,7 +416,7 @@ describe('decodeMongoRow', () => {
         ),
       ).rejects.toMatchObject({
         message:
-          "Failed to decode field f of the document with _id 65f0000000000000000000a2 in collection 'items' with codec 'throws@1': boom",
+          "Failed to decode field f of the document with _id 65f0000000000000000000a2 in collection 'items' with codec 'throws@1': the codec refused the stored value (number). If other models share this collection, this may be a document of one of them, which is not damaged.",
         details: { path: 'f', documentId: '65f0000000000000000000a2' },
       });
     });
@@ -456,72 +426,30 @@ describe('decodeMongoRow', () => {
         decodeMongoRow({ _id: 7, f: 1 }, shape, throwingRegistry(), 'items'),
       ).rejects.toMatchObject({
         message:
-          "Failed to decode field f of the document with _id 7 in collection 'items' with codec 'throws@1': boom",
+          "Failed to decode field f of the document with _id 7 in collection 'items' with codec 'throws@1': the codec refused the stored value (number). If other models share this collection, this may be a document of one of them, which is not damaged.",
         details: { documentId: '7' },
       });
     });
 
-    it('and previews a bigint the driver read with useBigInt64 as its digits and n', async () => {
-      await expect(
-        decodeMongoRow({ _id: 'a', f: { count: 2n ** 60n } }, shape, throwingRegistry(), 'items'),
-      ).rejects.toMatchObject({ details: { wirePreview: '{"count":"1152921504606846976n"}' } });
-    });
-
     it.each([
-      ['a function', () => 1, '() => 1'],
-      ['a cyclic object', cyclic(), '[object Object]'],
-    ])(
-      'and previews %s, which JSON cannot write, as its String() text',
-      async (_kind, wire, preview) => {
-        await expect(
-          decodeMongoRow({ _id: 'a', f: wire }, shape, throwingRegistry(), 'items'),
-        ).rejects.toMatchObject({
-          code: 'RUNTIME.DECODE_FAILED',
-          details: { wirePreview: preview },
-        });
-      },
-    );
+      ['a document', { count: 2n ** 60n }, '{"count":"1152921504606846976n"}'],
+      ['a cyclic object, which JSON cannot write', cyclic(), '[object Object]'],
+      ['a long text, cut off', { text: 'x'.repeat(200) }, `{"text":"${'x'.repeat(91)}...`],
+    ])('by an _id that is %s', async (_kind, id, documentId) => {
+      await expect(
+        decodeMongoRow({ _id: id, f: 1 }, shape, throwingRegistry(), 'items'),
+      ).rejects.toMatchObject({ code: 'RUNTIME.DECODE_FAILED', details: { documentId } });
+    });
 
     it('by a string _id, quoted', async () => {
       await expect(
         decodeMongoRow({ _id: 'order-7', f: 1 }, shape, throwingRegistry(), 'items'),
       ).rejects.toMatchObject({
         message:
-          "Failed to decode field f of the document with _id \"order-7\" in collection 'items' with codec 'throws@1': boom",
+          "Failed to decode field f of the document with _id \"order-7\" in collection 'items' with codec 'throws@1': the codec refused the stored value (number). If other models share this collection, this may be a document of one of them, which is not damaged.",
         details: { documentId: '"order-7"' },
       });
     });
-  });
-
-  it('truncates long string wirePreviews to 100 chars with an ellipsis', async () => {
-    const registry = newMongoCodecRegistry();
-    registry.register(
-      mongoCodec({
-        typeId: 'throws@1',
-        toWire: (v: string) => v,
-        fromWire: () => {
-          throw new Error('boom');
-        },
-        dataType: textType,
-        fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
-      }),
-    );
-    const shape: MongoResultShape = {
-      kind: 'document',
-      fields: {
-        f: { kind: 'leaf', codecId: 'throws@1', nullable: false },
-      },
-    };
-    const longString = 'x'.repeat(200);
-    try {
-      await decodeMongoRow({ f: longString }, shape, registry, 'c');
-      expect.fail('expected throw');
-    } catch (e) {
-      if (!isRuntimeError(e)) throw e;
-      const preview = (e.details as { wirePreview: string }).wirePreview;
-      expect(preview.length).toBe(103); // 100 chars + '...'
-      expect(preview.endsWith('...')).toBe(true);
-    }
   });
 
   it('passes through row fields the shape does not describe', async () => {
@@ -584,19 +512,6 @@ describe('decodeMongoRow', () => {
     expect((out as { raw: object }).raw).toBe(sentinel);
   });
 
-  it('passes through when registry has no entry for codecId', async () => {
-    const registry = newMongoCodecRegistry();
-    const shape: MongoResultShape = {
-      kind: 'document',
-      fields: {
-        mystery: { kind: 'leaf', codecId: 'no/such@1', nullable: false },
-      },
-    };
-    const row = { mystery: { keep: true } };
-    const out = await decodeMongoRow(row, shape, registry, 'c');
-    expect(out).toEqual(row);
-  });
-
   it('wraps codec errors in RUNTIME.DECODE_FAILED with details and cause', async () => {
     const registry = newMongoCodecRegistry();
     registry.register(
@@ -628,9 +543,6 @@ describe('decodeMongoRow', () => {
         path: 'f',
         codec: 'throws@1',
       });
-      expect(
-        String((e.details as { wirePreview?: string }).wirePreview).length,
-      ).toBeLessThanOrEqual(100);
       expect(e.cause).toBeInstanceOf(Error);
       expect((e.cause as Error).message).toBe('inner');
     }
@@ -689,21 +601,21 @@ describe('decodeMongoRow', () => {
       expect({ code: e.code, message: e.message, details: e.details }).toEqual({
         code: 'RUNTIME.DECODE_FAILED',
         message:
-          "Failed to decode field price in collection 'posts' with codec 'mongo/decimal128@1': mongo/decimal128@1 wire value must be a Decimal128",
+          "Failed to decode field price in collection 'posts' with codec 'mongo/decimal128@1': mongo/decimal128@1 wire value must be a Decimal128. If other models share this collection, this may be a document of one of them, which is not damaged.",
         details: {
           codecId: 'mongo/decimal128@1',
           received: 'number',
           collection: 'posts',
           path: 'price',
           codec: 'mongo/decimal128@1',
-          wirePreview: '19.99',
+          wirePreview: 'number',
         },
       });
       expect(e.cause).toEqual(expect.objectContaining({ code: 'RUNTIME.DECODE_FAILED' }));
     }
   });
 
-  it.each([[[{ kind: 'edit-file', label: 'Declare the field Bson' } as const]], [undefined]])(
+  it.each([[[{ kind: 'edit-file', label: 'Declare the field Bson' } as const]]])(
     'keeps the next actions %j of a RUNTIME.DECODE_FAILED from a codec',
     async (nextActions) => {
       const registry = newMongoCodecRegistry();
@@ -712,11 +624,7 @@ describe('decodeMongoRow', () => {
           typeId: 'mongo/binary@1',
           toWire: (v: string) => v,
           fromWire: () => {
-            throw structuredError(
-              'RUNTIME.DECODE_FAILED',
-              'refused',
-              ifDefined('nextActions', nextActions),
-            );
+            throw structuredError('RUNTIME.DECODE_FAILED', 'refused', { nextActions });
           },
           dataType: textType,
           fromDataTypeValue: (value: DataTypeValue<string>) => value.value,

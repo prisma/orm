@@ -801,6 +801,10 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-mongo-family/4-query/query-ast',
           name: '@internal/mongo-query-ast',
           entry: 'query-ast',
+          subpaths: ['.', 'control', 'execution'],
+          unpublished: {
+            'document-reads': 'only the MongoDB ORM and runtime check and explain a read with it',
+          },
         },
         {
           dir: 'packages/2-mongo-family/5-query-builders/orm',

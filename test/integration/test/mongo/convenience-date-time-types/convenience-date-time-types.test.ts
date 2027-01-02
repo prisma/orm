@@ -125,7 +125,7 @@ describe('the MongoDB convenience date and time types against mongod', () => {
         await expect(db.orders.where({ label: 'a' }).first()).rejects.toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
           message: expect.stringMatching(
-            /^Failed to decode field shipBy of the document with _id \w+ in collection 'orders' with codec 'mongo\/date-string@1': Codec 'mongo\/date-string@1' cannot read 2024-02-29T09:30:00.000Z: a calendar date is stored as a BSON date at midnight UTC\./,
+            /^Failed to decode field shipBy of the document with _id \w+ in collection 'orders' with codec 'mongo\/date-string@1': Codec 'mongo\/date-string@1' cannot read the stored value: a calendar date is stored as a BSON date at midnight UTC,/,
           ),
         });
       }),

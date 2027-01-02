@@ -345,7 +345,13 @@ describe.each<[string, MongoClientOptions]>([
         await expect(orm.posts.all()).rejects.toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
           details: { path: '_id', collection: 'posts', received: 'binData', subtype: 0 },
-          nextActions: [{ kind: 'user-choice' }, { kind: 'open-url' }],
+          nextActions: [
+            { label: expect.stringContaining('with $type') },
+            { label: expect.stringContaining('Write a new document with the right _id') },
+            { kind: 'edit-file' },
+            { kind: 'edit-file' },
+            { kind: 'open-url' },
+          ],
         });
         await expect(
           mongoDb
@@ -413,7 +419,7 @@ describe.each<[string, MongoClientOptions]>([
           const refused = orm.blobs.where({ id: _id.toHexString() });
           await expect(refused.first()).rejects.toMatchObject({
             code: 'RUNTIME.DECODE_FAILED',
-            message: expect.stringContaining('Declare the field Uuid'),
+            message: expect.stringContaining('wire value is a UUID, binary data of subtype 4'),
             details: {
               path,
               collection: 'blobs',

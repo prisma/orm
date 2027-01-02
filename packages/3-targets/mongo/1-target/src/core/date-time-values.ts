@@ -57,18 +57,15 @@ export function storedTextFromWire(
   if (typeof wire !== 'string') {
     throw errorDateTimeUnreadable({
       codecId,
-      value: String(wire),
       detail: `MongoDB returned ${describeValue(wire)}, not a string.`,
     });
   }
   try {
     return stored(wire);
-  } catch (cause) {
+  } catch {
     throw errorDateTimeUnreadable({
       codecId,
-      value: JSON.stringify(wire),
-      detail: messageOf(cause),
-      cause,
+      detail: 'the text is not in the form that the field stores.',
     });
   }
 }
@@ -78,7 +75,6 @@ export function dateFromWire(codecId: string, wire: unknown): Date {
   if (isValidDate(wire)) return wire;
   throw errorDateTimeUnreadable({
     codecId,
-    value: String(wire),
     detail: `MongoDB returned ${describeValue(wire)}, not a BSON date.`,
   });
 }
@@ -100,9 +96,12 @@ export function calendarDateFromWire(codecId: string, wire: unknown): string {
   if (isAtMidnightUtc(date)) return calendarDateTextOf(date);
   throw errorDateTimeUnreadable({
     codecId,
-    value: date.toISOString(),
     detail:
-      'a calendar date is stored as a BSON date at midnight UTC. A field that holds a time of day is a DateTime.',
+      'a calendar date is stored as a BSON date at midnight UTC, and this one is at another time.',
+    nextActions: [
+      { kind: 'edit-file', label: 'Declare the field DateTime, if it holds a time of day' },
+      { kind: 'user-choice', label: 'Otherwise, store the date at midnight UTC' },
+    ],
   });
 }
 
@@ -129,9 +128,13 @@ export function temporalFromStoredText<T>(
   if (read.kind === 'unreadable') {
     throw errorDateTimeUnreadable({
       codecId: identity.codecId,
-      value: JSON.stringify(text),
-      detail: `${identity.temporalTag} cannot hold it: ${read.detail}. Use ${identity.stringType} to read the field as text.`,
-      cause: read.cause,
+      detail: `${identity.temporalTag} cannot hold it.`,
+      nextActions: [
+        {
+          kind: 'edit-file',
+          label: `Declare the field ${identity.stringType}, which reads it as text`,
+        },
+      ],
     });
   }
   return read.value;

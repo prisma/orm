@@ -166,9 +166,10 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     const { docs, orm, read } = setup(dbName);
     const id = uniqueId();
     await docs.insertOne({ _id: id, key: id, ...document }, { bypassDocumentValidation: true });
+    // A document that lacks a required field can't be returned, and the write is stored all the same.
     const failed = await write(orm, id).then(
       () => false,
-      () => true,
+      (error: { details?: { write?: unknown } }) => error.details?.write !== 'applied',
     );
     return { failed, stored: await read(id) };
   }
@@ -411,6 +412,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       await docs.insertOne({ _id: id, key: id });
       await orm.docs
         .where({ key: id })
+        .select('id')
         .upsert({ create: { ...create, id, key: id }, update: { int32: 7 } });
       expect(await docs.findOne({ _id: id }, { promoteValues: true })).toEqual({
         _id: id,

@@ -127,9 +127,13 @@ describe('mongo/date-string@1', () => {
     ).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
       message: expect.stringContaining(
-        "Codec 'mongo/date-string@1' cannot read 2024-02-29T09:30:00.000Z: a calendar date is stored as a BSON date at midnight UTC.",
+        "Codec 'mongo/date-string@1' cannot read the stored value: a calendar date is stored as a BSON date at midnight UTC, and this one is at another time.",
       ),
-      meta: { codecId: 'mongo/date-string@1', value: '2024-02-29T09:30:00.000Z' },
+      meta: { codecId: 'mongo/date-string@1' },
+      nextActions: [
+        { label: 'Declare the field DateTime, if it holds a time of day' },
+        { label: 'Otherwise, store the date at midnight UTC' },
+      ],
     });
   });
 
@@ -185,7 +189,7 @@ describe('mongo/date-temporal@1', () => {
       mongoDateTemporalCodec.fromWire(new Date('2024-02-29T00:00:00.001Z'), call),
     ).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
-      meta: { codecId: 'mongo/date-temporal@1', value: '2024-02-29T00:00:00.001Z' },
+      meta: { codecId: 'mongo/date-temporal@1' },
     });
   });
 
