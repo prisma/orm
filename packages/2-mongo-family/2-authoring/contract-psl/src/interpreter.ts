@@ -1514,7 +1514,7 @@ export function interpretPslDocumentToMongoContract(
     ...node,
     relations: relationsByModel.get(node.modelName) ?? [],
   }));
-  const written: AuthoredContractDefinition = {
+  const authored: AuthoredContractDefinition = {
     target: input.target,
     ...ifDefined('extensions', input.extensionPacks),
     // Variants come last, so each collection lists a variant's indexes after its base's, as earlier releases did.
@@ -1527,8 +1527,8 @@ export function interpretPslDocumentToMongoContract(
     writesCollectionValidators: true,
     warnings: undefined,
   };
-  const { definition, relationRefusals, removedIndexes } = prepareIndexes(
-    written,
+  const { definition, relationIndexRefusals, removedIndexes } = prepareIndexes(
+    authored,
     codecLookup,
     input.dataTypes,
   );
@@ -1545,7 +1545,7 @@ export function interpretPslDocumentToMongoContract(
     if ('range' in diagnostic) diagnostics.push(diagnostic);
     else diagnostics.pushExternal(diagnostic);
   }
-  for (const refusal of relationRefusals) {
+  for (const refusal of relationIndexRefusals) {
     diagnostics.push(relationIndexDiagnostic(refusal, { ...sites, models: modelSites }));
   }
 

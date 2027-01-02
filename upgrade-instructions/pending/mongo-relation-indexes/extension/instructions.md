@@ -26,7 +26,7 @@ const built = buildMongoContractFromDefinition(merged, codecLookup, dataTypes);
 // After
 const prepared = prepareIndexes(definition, codecLookup, dataTypes);
 const built = buildMongoContractFromDefinition(prepared.definition, codecLookup, dataTypes);
-for (const { key, name, takenBy } of prepared.relationRefusals) {
+for (const { key, name, takenBy } of prepared.relationIndexRefusals) {
   const holder =
     takenBy.kind === 'index'
       ? `index ${takenBy.position} of model "${takenBy.model}"`
@@ -37,7 +37,7 @@ for (const { key, name, takenBy } of prepared.relationRefusals) {
 }
 ```
 
-- Refuse the schema when `prepared.relationRefusals` is not empty, also when `built.ok` is true. `reportError` stands for however your source reports a problem. Each entry is a relation that needs an index named, for example, `authorId_1`, when an index that does not serve it has that name. `key` names the relation. `takenBy` is the index that has the name, or the relation whose own index has it. Use a code of your own; Prisma's PSL reports `PSL_INVALID_INDEX`, and `defineContract` throws `CONTRACT.NAME_DUPLICATE`.
+- Refuse the schema when `prepared.relationIndexRefusals` is not empty, also when `built.ok` is true. `reportError` stands for however your source reports a problem. Each entry is a relation that needs an index named, for example, `authorId_1`, when an index that does not serve it has that name. `key` names the relation. `takenBy` is the index that has the name, or the relation whose own index has it. Use a code of your own; Prisma's PSL reports `PSL_INVALID_INDEX`, and `defineContract` throws `CONTRACT.NAME_DUPLICATE`.
 - Set `defaultControlPolicy` on the definition, and `controlPolicy` on its models, before the call. `prepareIndexes` adds no index to an `external` or `observed` collection, so a policy applied to the built contract comes too late.
 - `prepared.removedIndexes` is what `mergeRedundantIndexes` returned under that name.
 - To let the schema say `index: true` or `index: false` on a relation, set `index` on that relation in the definition. The definition's type is then `AuthoredContractDefinition`, from the same entry point. The builder does not take that type; `prepareIndexes` returns the `ContractDefinition` it takes.

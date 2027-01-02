@@ -4,7 +4,7 @@ import {
   addRelationIndexes,
   type RelationIndexChoices,
   type RelationIndexRefusal,
-  relationChoiceKey,
+  relationIndexChoiceKey,
 } from './add-relation-indexes';
 import type {
   AuthoredContractDefinition,
@@ -19,7 +19,7 @@ import { nameIndexes } from './name-indexes';
 export interface PreparedIndexes {
   readonly definition: ContractDefinition;
   /** The relations whose index cannot be added. The source refuses the schema when there is one. */
-  readonly relationRefusals: readonly RelationIndexRefusal[];
+  readonly relationIndexRefusals: readonly RelationIndexRefusal[];
   /** The written indexes the definition no longer has. The builder counts an index's position without them. */
   readonly removedIndexes: readonly RemovedIndex[];
 }
@@ -36,7 +36,7 @@ function indexChoicesOf(definition: AuthoredContractDefinition): RelationIndexCh
       relations.flatMap((relation): [string, boolean][] =>
         relation.on === undefined || relation.index === undefined
           ? []
-          : [[relationChoiceKey(modelName, relation.relationName), relation.index]],
+          : [[relationIndexChoiceKey(modelName, relation.relationName), relation.index]],
       ),
     ),
   );
@@ -50,14 +50,14 @@ export function prepareIndexes(
   codecLookup: CodecLookupWithDescriptors,
   dataTypes: DataTypeSupport,
 ): PreparedIndexes {
-  const written: ContractDefinition = {
+  const withoutChoices: ContractDefinition = {
     ...authored,
     models: authored.models.map(({ relations, ...model }) =>
       relations === undefined ? model : { ...model, relations: relations.map(withoutIndexChoice) },
     ),
   };
   const indexed = addRelationIndexes(
-    nameIndexes(written),
+    nameIndexes(withoutChoices),
     indexChoicesOf(authored),
     codecLookup,
     dataTypes,
@@ -65,7 +65,7 @@ export function prepareIndexes(
   const merged = mergeRedundantIndexes(indexed.definition, codecLookup, dataTypes);
   return {
     definition: merged.definition,
-    relationRefusals: indexed.refusals,
+    relationIndexRefusals: indexed.refusals,
     removedIndexes: merged.removedIndexes,
   };
 }

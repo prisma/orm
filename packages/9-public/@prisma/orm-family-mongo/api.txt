@@ -26,7 +26,7 @@
 (not exported) const mongoParamRefHandleBrand: unique symbol
 (not exported) function baseModelSpec(): AttributeSpec<{ base: ResolvedEntityReference<ModelSymbol>; value: ParsedWrittenScalar; }, ModelAttributeCtx>
 (not exported) function belongsTo<const Target extends ModelNameInput, const From extends StringListInput, const To extends RelationTargetFieldsInput<NormalizeModelName<Target>>, const Nullable extends boolean>(target: Target, options: BelongsToOptions<Target, From, To, Nullable>): RelationBuilder<NormalizeModelName<Target>, 'N:1', RelationOnFromOptions<From, To>, Nullable>
-(not exported) function belongsTo<const Target extends ModelNameInput, const From extends StringListInput, const To extends RelationTargetFieldsInput<NormalizeModelName<Target>>>(target: Target, options: IndexedReferenceOptions<Target, From, To>): RelationBuilder<NormalizeModelName<Target>, 'N:1', RelationOnFromOptions<From, To>, undefined>
+(not exported) function belongsTo<const Target extends ModelNameInput, const From extends StringListInput, const To extends RelationTargetFieldsInput<NormalizeModelName<Target>>>(target: Target, options: ReferenceOptionsWithIndex<Target, From, To>): RelationBuilder<NormalizeModelName<Target>, 'N:1', RelationOnFromOptions<From, To>, undefined>
 (not exported) function hasMany<const Target extends ModelNameInput, const From extends StringListInput, const To extends RelationTargetFieldsInput<NormalizeModelName<Target>>>(target: Target, options: ReferenceOptions<Target, From, To>): RelationBuilder<NormalizeModelName<Target>, '1:N', RelationOnFromOptions<From, To>, undefined>
 (not exported) function hasMany<const Target extends ModelNameInput>(target: Target): RelationBuilder<NormalizeModelName<Target>, '1:N', undefined, undefined>
 (not exported) function hasOne<const Target extends ModelNameInput, const From extends StringListInput, const To extends RelationTargetFieldsInput<NormalizeModelName<Target>>>(target: Target, options: ReferenceOptions<Target, From, To>): RelationBuilder<NormalizeModelName<Target>, '1:1', RelationOnFromOptions<From, To>, true>
@@ -128,7 +128,7 @@
 (not exported) type AnyRelationBuilder = AnyEmbedRelationBuilder | AnyReferenceRelationBuilder
 (not exported) type AnyValueObjectBuilder = NamedValueObjectBuilder
 (not exported) type BaseKey = Extract<RefusalKey, { readonly kind: 'base'; }>
-(not exported) type BelongsToOptions<Target extends ModelNameInput, From extends StringListInput, To extends RelationTargetFieldsInput<NormalizeModelName<Target>>, Nullable extends boolean> = IndexedReferenceOptions<Target, From, To> & { readonly optional: Nullable; }
+(not exported) type BelongsToOptions<Target extends ModelNameInput, From extends StringListInput, To extends RelationTargetFieldsInput<NormalizeModelName<Target>>, Nullable extends boolean> = ReferenceOptionsWithIndex<Target, From, To> & { readonly optional: Nullable; }
 (not exported) type BoundDefinitionInput<Models extends Record<string, AnyModelBuilder> = Record<never, never>, ValueObjects extends Record<string, AnyValueObjectBuilder> = Record<never, never>, Extensions extends Record<string, ExtensionPackRef<string, string>> | undefined = undefined, Roots extends Record<string, ModelNameInput> | undefined = undefined> = { readonly extensions?: Extensions; readonly roots?: Roots; readonly defaultControlPolicy?: ControlPolicy; readonly models?: Models; readonly valueObjects?: ValueObjects; readonly enums?: Record<string, EnumTypeHandle>; }
 (not exported) type BuilderEnumValueUnion<TBuilder> = TBuilder extends FieldBuilder<ContractFieldType, boolean, false | { readonly elementNullable: boolean; }, infer Handle extends EnumTypeHandle | undefined, ExecutionMutationDefaultPhases | undefined> ? [Handle] extends [EnumTypeHandle<string, infer Values>] ? readonly unknown[] extends Values ? never : Values[number] : never : never
 (not exported) type BuilderFieldTypeOverride<TBuilder> = [BuilderEnumValueUnion<TBuilder>] extends [never] ? never : { readonly output: BuilderEnumValueUnion<TBuilder>; readonly input: BuilderEnumValueUnion<TBuilder>; }
@@ -204,7 +204,6 @@
 (not exported) type HandleName<Handle> = Handle extends EnumTypeHandle<infer Name> ? Name : never
 (not exported) type IncludeRelationRowType<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>, RelKey extends keyof ModelRelations<TContract, ModelName>> = ModelRelations<TContract, ModelName>[RelKey] extends ContractReferenceRelation ? ModelRelations<TContract, ModelName>[RelKey] extends (infer R) ? R extends { readonly cardinality: infer C; } ? RelationTargetModel<TContract, R> extends (infer To extends string & keyof MongoModelsMap<TContract>) ? C extends '1:1' | 'N:1' ? R extends { readonly nullable: false; } ? InferFullRow<TContract, To> : InferFullRow<TContract, To> | null : InferFullRow<TContract, To>[] : never : never : never : never
 (not exported) type IndexKey = Extract<RefusalKey, { readonly kind: 'index'; }>
-(not exported) type IndexedReferenceOptions<Target extends ModelNameInput, From extends StringListInput, To extends RelationTargetFieldsInput<NormalizeModelName<Target>>> = ReferenceOptions<Target, From, To> & { readonly index?: boolean; }
 (not exported) type IsConcreteContract<TContract> = [ExtractMongoTypeMaps<TContract>] extends [never] ? false : true
 (not exported) type KeysThatMayBeUndefined<Given> = Given extends unknown ? { [K in keyof Given]-?: Record<never, never> extends Pick<Given, K> ? never : [Given[K]] extends [NonNullable<unknown> | null] ? never : K; }[keyof Given] : never
 (not exported) type LeadingMatch = 'leading' | 'past-leading'
@@ -265,6 +264,7 @@
 (not exported) type PickEach<Row, Keys extends PropertyKey> = Row extends unknown ? Pick<Row, Keys & keyof Row> : never
 (not exported) type Present<T> = Exclude<T, undefined>
 (not exported) type ReferenceOptions<Target extends ModelNameInput, From extends StringListInput, To extends RelationTargetFieldsInput<NormalizeModelName<Target>>> = { readonly from: From; readonly to: To; }
+(not exported) type ReferenceOptionsWithIndex<Target extends ModelNameInput, From extends StringListInput, To extends RelationTargetFieldsInput<NormalizeModelName<Target>>> = ReferenceOptions<Target, From, To> & { readonly index?: boolean; }
 (not exported) type ReferenceRelationKeys<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = { [K in keyof ModelRelations<TContract, ModelName>]: ModelRelations<TContract, ModelName>[K] extends ContractReferenceRelation ? K : never; }[keyof ModelRelations<TContract, ModelName>]
 (not exported) type RelationKey = Extract<RefusalKey, { readonly kind: 'relation'; }>
 (not exported) type RelationOnFromOptions<From extends StringListInput, To extends RelationTargetFieldsInput<string>> = { readonly localFields: NormalizeStringList<From>; readonly targetFields: NormalizeTargetFieldList<To>; }
@@ -516,7 +516,7 @@
 ./contract-ts/contract-builder: interface ModelNode, readonly required property modelName: string
 ./contract-ts/contract-builder: interface PreparedIndexes
 ./contract-ts/contract-builder: interface PreparedIndexes, readonly required property definition: ContractDefinition
-./contract-ts/contract-builder: interface PreparedIndexes, readonly required property relationRefusals: readonly RelationIndexRefusal[]
+./contract-ts/contract-builder: interface PreparedIndexes, readonly required property relationIndexRefusals: readonly RelationIndexRefusal[]
 ./contract-ts/contract-builder: interface PreparedIndexes, readonly required property removedIndexes: readonly RemovedIndex[]
 ./contract-ts/contract-builder: interface ReferenceRelationNode extends RelationNodeBase
 ./contract-ts/contract-builder: interface ReferenceRelationNode, readonly optional property index?: never
@@ -531,9 +531,9 @@
 ./contract-ts/contract-builder: interface RelationBuilder<To extends string = string, Cardinality extends '1:1' | '1:N' | 'N:1' = '1:1' | '1:N' | 'N:1', On extends RelationOn | undefined = RelationOn | undefined, Nullable extends boolean | undefined = boolean | undefined>
 ./contract-ts/contract-builder: interface RelationIndexRefusal
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property collection: string
-./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property fields: readonly string[]
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property key: RelationKey
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property kind: 'relationIndexNameTaken'
+./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property localFields: readonly string[]
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property name: string
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property suggestedIndexName: string
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property takenBy: IndexKey | RelationKey
@@ -668,7 +668,7 @@
 ./contract-ts: interface ModelNode, readonly required property modelName: string
 ./contract-ts: interface PreparedIndexes
 ./contract-ts: interface PreparedIndexes, readonly required property definition: ContractDefinition
-./contract-ts: interface PreparedIndexes, readonly required property relationRefusals: readonly RelationIndexRefusal[]
+./contract-ts: interface PreparedIndexes, readonly required property relationIndexRefusals: readonly RelationIndexRefusal[]
 ./contract-ts: interface PreparedIndexes, readonly required property removedIndexes: readonly RemovedIndex[]
 ./contract-ts: interface ReferenceRelationNode extends RelationNodeBase
 ./contract-ts: interface ReferenceRelationNode, readonly optional property index?: never
@@ -683,9 +683,9 @@
 ./contract-ts: interface RelationBuilder<To extends string = string, Cardinality extends '1:1' | '1:N' | 'N:1' = '1:1' | '1:N' | 'N:1', On extends RelationOn | undefined = RelationOn | undefined, Nullable extends boolean | undefined = boolean | undefined>
 ./contract-ts: interface RelationIndexRefusal
 ./contract-ts: interface RelationIndexRefusal, readonly required property collection: string
-./contract-ts: interface RelationIndexRefusal, readonly required property fields: readonly string[]
 ./contract-ts: interface RelationIndexRefusal, readonly required property key: RelationKey
 ./contract-ts: interface RelationIndexRefusal, readonly required property kind: 'relationIndexNameTaken'
+./contract-ts: interface RelationIndexRefusal, readonly required property localFields: readonly string[]
 ./contract-ts: interface RelationIndexRefusal, readonly required property name: string
 ./contract-ts: interface RelationIndexRefusal, readonly required property suggestedIndexName: string
 ./contract-ts: interface RelationIndexRefusal, readonly required property takenBy: IndexKey | RelationKey

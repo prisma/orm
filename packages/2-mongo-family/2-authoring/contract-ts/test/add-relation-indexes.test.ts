@@ -83,7 +83,7 @@ function definitionOf(
 }
 
 function outcomeOf(models: readonly AuthoredModelNode[], defaultControlPolicy?: ControlPolicy) {
-  const { definition, relationRefusals } = prepareIndexes(
+  const { definition, relationIndexRefusals } = prepareIndexes(
     definitionOf(models, defaultControlPolicy),
     codecLookup,
     dataTypes,
@@ -97,7 +97,7 @@ function outcomeOf(models: readonly AuthoredModelNode[], defaultControlPolicy?: 
     indexes: JSON.parse(JSON.stringify(collections['posts']?.indexes ?? [])) as readonly {
       readonly name: string;
     }[],
-    refusals: relationRefusals,
+    refusals: relationIndexRefusals,
     warnings: built.value.warnings.map(({ warning }) => warning),
   };
 }
@@ -236,7 +236,7 @@ describe('the relation indexes of prepareIndexes', () => {
         name: 'authorId_1',
         takenBy: { kind: 'index', model: 'Post', position: 0 },
         takenByUnique: false,
-        fields: ['authorId'],
+        localFields: ['authorId'],
         suggestedIndexName: 'authorId_lookup',
       },
     ]);
@@ -353,14 +353,14 @@ describe('the relation indexes of prepareIndexes', () => {
   });
 
   it('leaves a relation on a field the model does not declare to the builder', () => {
-    const { definition, relationRefusals } = prepareIndexes(
+    const { definition, relationIndexRefusals } = prepareIndexes(
       definitionOf([post({ relations: [belongsTo('author', ['missing'])] })]),
       codecLookup,
       dataTypes,
     );
     const built = buildMongoContractFromDefinition(definition, codecLookup, dataTypes);
 
-    expect(relationRefusals).toEqual([]);
+    expect(relationIndexRefusals).toEqual([]);
     expect(built.ok ? [] : built.failure.refusals.map(({ kind }) => kind)).toEqual([
       'relationLocalFieldUnknown',
     ]);

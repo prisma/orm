@@ -1320,7 +1320,7 @@ type ReferenceOptions<
   readonly to: To;
 };
 
-type IndexedReferenceOptions<
+type ReferenceOptionsWithIndex<
   Target extends ModelNameInput,
   From extends StringListInput,
   To extends RelationTargetFieldsInput<NormalizeModelName<Target>>,
@@ -1337,7 +1337,7 @@ type BelongsToOptions<
   From extends StringListInput,
   To extends RelationTargetFieldsInput<NormalizeModelName<Target>>,
   Nullable extends boolean,
-> = IndexedReferenceOptions<Target, From, To> & {
+> = ReferenceOptionsWithIndex<Target, From, To> & {
   /**
    * Whether the related document may be absent. Defaults to whether any `from`
    * field is optional; an explicit value that contradicts them is rejected.
@@ -1489,11 +1489,11 @@ function belongsTo<
   const To extends RelationTargetFieldsInput<NormalizeModelName<Target>>,
 >(
   target: Target,
-  options: IndexedReferenceOptions<Target, From, To>,
+  options: ReferenceOptionsWithIndex<Target, From, To>,
 ): RelationBuilder<NormalizeModelName<Target>, 'N:1', RelationOnFromOptions<From, To>, undefined>;
 function belongsTo(
   target: ModelNameInput,
-  options: IndexedReferenceOptions<
+  options: ReferenceOptionsWithIndex<
     ModelNameInput,
     StringListInput,
     RelationTargetFieldsInput<string>
@@ -1677,7 +1677,7 @@ function buildContractFromDsl<const Input extends DslContractInput>(
     assertDefined(first, 'a refused build has at least one refusal');
     throw refusalError(refusalAtWrittenPositions(first, prepared.removedIndexes));
   }
-  const [relationRefusal] = prepared.relationRefusals;
+  const [relationRefusal] = prepared.relationIndexRefusals;
   if (relationRefusal !== undefined) throw relationIndexError(relationRefusal);
   return blindCast<
     MongoContractResult<Input>,

@@ -13,7 +13,7 @@ const USUAL_DEFAULTS: ReadonlyMap<string, unknown> = new Map<string, unknown>([
   ['backwards', false],
 ]);
 
-function writtenContent(collation: MongoCollation): string {
+function nonDefaultOptions(collation: MongoCollation): string {
   return canonicalize(
     Object.fromEntries(
       Object.entries<unknown>({ ...collation }).filter(
@@ -24,10 +24,10 @@ function writtenContent(collation: MongoCollation): string {
 }
 
 /** Whether two collations, as `effectiveCollation` gives them, are the same to MongoDB: an option written with its usual default is the same as one left out. In the few locales with another default for an option, such as `backwards` in `fr_CA`, that takes two collations that differ in it for the same. */
-export function writtenCollationsMatch(
+export function collationsMatch(
   first: MongoCollation | undefined,
   second: MongoCollation | undefined,
 ): boolean {
   if (first === undefined || second === undefined) return first === second;
-  return writtenContent(first) === writtenContent(second);
+  return nonDefaultOptions(first) === nonDefaultOptions(second);
 }

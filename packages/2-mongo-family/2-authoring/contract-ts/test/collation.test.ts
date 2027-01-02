@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { writtenCollationsMatch } from '../src/collation';
+import { collationsMatch } from '../src/collation';
 
 const en = { locale: 'en' };
 
-describe('writtenCollationsMatch', () => {
+describe('collationsMatch', () => {
   it.each([
     ['none on either side', undefined, undefined],
     [
@@ -24,8 +24,8 @@ describe('writtenCollationsMatch', () => {
     ],
     ['one collation in another key order', { strength: 2, locale: 'en' }, { ...en, strength: 2 }],
   ])('matches %s', (_, first, second) => {
-    expect(writtenCollationsMatch(first, second)).toBe(true);
-    expect(writtenCollationsMatch(second, first)).toBe(true);
+    expect(collationsMatch(first, second)).toBe(true);
+    expect(collationsMatch(second, first)).toBe(true);
   });
 
   it.each([
@@ -39,7 +39,7 @@ describe('writtenCollationsMatch', () => {
       { locale: 'fr_CA', backwards: false },
     ],
   ])('does not match %s', (_, first, second) => {
-    expect(writtenCollationsMatch(first, second)).toBe(false);
-    expect(writtenCollationsMatch(second, first)).toBe(false);
+    expect(collationsMatch(first, second)).toBe(false);
+    expect(collationsMatch(second, first)).toBe(false);
   });
 });

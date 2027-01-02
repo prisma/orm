@@ -3,8 +3,8 @@ import type { CodecLookupWithDescriptors } from '@internal/framework-components/
 import { blindCast } from '@internal/utils/casts';
 import { collationsByCollection, effectiveIndexLookupKey } from './build-collections';
 import type { BuildRefusal } from './build-refusals';
-import { checkedModelsOf } from './checked-models';
 import type { ContractDefinition, ModelNode } from './contract-definition';
+import { modelsWithCheckedIndexes } from './models-with-checked-indexes';
 
 /** An index the merge removed: the model that wrote it and its position in that model's indexes as written. */
 export interface RemovedIndex {
@@ -36,7 +36,7 @@ export function mergeRedundantIndexes(
   codecLookup: CodecLookupWithDescriptors,
   dataTypes: DataTypeSupport,
 ): MergedIndexes {
-  const checkedModels = checkedModelsOf(definition, codecLookup, dataTypes);
+  const checkedModels = modelsWithCheckedIndexes(definition, codecLookup, dataTypes);
   const collationByCollection = collationsByCollection(checkedModels.map(({ model }) => model));
   const heldByCollection = new Map<string, HeldIndex[]>();
   const removedIndexes: RemovedIndex[] = [];

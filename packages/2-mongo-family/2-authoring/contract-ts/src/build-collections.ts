@@ -19,8 +19,8 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { storedFieldNameIn } from './build-models';
 import type { BuildRefusal, IndexKey, IndexShapeRule } from './build-refusals';
-import { isCollectionWide } from './collection-wide-index';
 import type { FieldNode, IndexNode, ModelNode } from './contract-definition';
+import { ignoresVariantScope } from './index-without-variant-scope';
 import { defineOwn, ownEntry } from './own-keys';
 
 /** The stored form of an index key: the field's stored name, with a wildcard scope kept. */
@@ -279,7 +279,7 @@ export function checkModelIndexes(
     const scoped = scopedStorageIndex(
       written,
       model.fields,
-      isCollectionWide(written) ? undefined : polymorphicScope,
+      ignoresVariantScope(written) ? undefined : polymorphicScope,
     );
     if (scoped.kind === 'conflict') {
       return {

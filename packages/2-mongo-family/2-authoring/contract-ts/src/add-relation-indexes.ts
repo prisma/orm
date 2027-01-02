@@ -15,10 +15,13 @@ import {
 } from './build-collections';
 import { storedFieldNameIn } from './build-models';
 import type { IndexKey, RelationKey } from './build-refusals';
-import { type CheckedModel, checkedModelsOf } from './checked-models';
-import { writtenCollationsMatch } from './collation';
-import type { CollectionWideIndexNode } from './collection-wide-index';
+import { collationsMatch } from './collation';
 import type { ContractDefinition, IndexNode, ModelNode } from './contract-definition';
+import type { IndexNodeWithoutVariantScope } from './index-without-variant-scope';
+import {
+  type ModelWithCheckedIndexes,
+  modelsWithCheckedIndexes,
+} from './models-with-checked-indexes';
 
 /** A relation whose index cannot be added, because an index that does not serve the relation has its name. */
 export interface RelationIndexRefusal {
@@ -31,20 +34,20 @@ export interface RelationIndexRefusal {
   /** Whether that index is unique. Renaming it would drop it and leave its uniqueness unenforced until it is built again. */
   readonly takenByUnique: boolean;
   /** The relation's join fields, by their names in the source. */
-  readonly fields: readonly string[];
+  readonly localFields: readonly string[];
   /** The name to suggest for a plain index the user writes for the relation. On a variant it holds the model's name, because two variants need two indexes with two names. */
   readonly suggestedIndexName: string;
 }
 
-/** The `index` choices of a definition's relations, by `relationChoiceKey`. */
+/** The `index` choices of a definition's relations, by `relationIndexChoiceKey`. */
 export type RelationIndexChoices = ReadonlyMap<string, boolean>;
 
-export function relationChoiceKey(model: string, relation: string): string {
+export function relationIndexChoiceKey(model: string, relation: string): string {
   return JSON.stringify([model, relation]);
 }
 
 /** The definition with an index for each relation that needs one, with the warnings about them, and the relations refused. */
-export interface RelationIndexes {
+export interface DefinitionWithRelationIndexes {
   readonly definition: ContractDefinition;
   readonly refusals: readonly RelationIndexRefusal[];
 }
@@ -60,10 +63,10 @@ interface IndexableRelation {
   readonly choice: boolean | undefined;
   readonly name: string;
   readonly onVariant: boolean;
-  readonly index: IndexNode;
+  readonly indexToAdd: IndexNode;
 }
 
-interface HeldIndex {
+interface AcceptedIndex {
   readonly key: IndexKey;
   readonly index: MongoIndex;
   /** Whether the index compares text by another collation than its collection. */
@@ -71,21 +74,21 @@ interface HeldIndex {
 }
 
 /** An index relations need, declared by the first of them. */
-interface ImpliedIndex {
+interface RelationIndex {
   readonly relation: IndexableRelation;
   /** The relations it serves, the declaring one included. */
-  readonly serves: readonly IndexableRelation[];
+  readonly servedRelations: readonly IndexableRelation[];
 }
 
-function storedListNames({ model }: CheckedModel): readonly string[] {
+function storedListNames({ model }: ModelWithCheckedIndexes): readonly string[] {
   return model.fields
     .filter((field) => field.many !== false)
     .map((field) => storedFieldNameIn(model.fields, field.fieldName));
 }
 
 /** For each model of the collection, the stored names of the lists one of its documents can hold. A variant's document holds its base's fields too. */
-function storedListsByModel(
-  checkedModels: readonly CheckedModel[],
+function listFieldsOfEachModel(
+  checkedModels: readonly ModelWithCheckedIndexes[],
 ): readonly ReadonlySet<string>[] {
   const own = new Map(
     checkedModels.map((checked) => [checked.model.modelName, storedListNames(checked)]),
@@ -97,8 +100,8 @@ function storedListsByModel(
 }
 
 function indexableRelations(
-  checked: CheckedModel,
-  listsByModel: readonly ReadonlySet<string>[],
+  checked: ModelWithCheckedIndexes,
+  listFields: readonly ReadonlySet<string>[],
   choices: RelationIndexChoices,
 ): readonly IndexableRelation[] {
   const { model, collection, variantScope } = checked;
@@ -113,12 +116,15 @@ function indexableRelations(
     // MongoDB cannot index two arrays of one document, so such an index would make writes fail.
     const storesTwo = (lists: ReadonlySet<string>) =>
       storedFields.filter((field) => lists.has(field)).length > 1;
-    if (listsByModel.some(storesTwo)) return [];
+    if (listFields.some(storesTwo)) return [];
     if (storedFields.length === 1 && storedFields[0] === DOCUMENT_ID) return [];
     const fields = Object.fromEntries(localFields.map((field) => [field, 1 as const]));
     const name = defaultIndexNameOf({ fields }, model.fields);
     const index: IndexNode = { fields, options: { name } };
-    const collectionWide: CollectionWideIndexNode = { ...index, coversCollection: true };
+    const withoutVariantScope: IndexNodeWithoutVariantScope = {
+      ...index,
+      ignoresVariantScope: true,
+    };
     const onVariant = model.base !== undefined;
     return [
       {
@@ -127,10 +133,10 @@ function indexableRelations(
         localFields,
         storedFields,
         variantScope,
-        choice: choices.get(relationChoiceKey(model.modelName, relation.relationName)),
+        choice: choices.get(relationIndexChoiceKey(model.modelName, relation.relationName)),
         name,
         onVariant,
-        index: onVariant ? collectionWide : index,
+        indexToAdd: onVariant ? withoutVariantScope : index,
       },
     ];
   });
@@ -151,7 +157,7 @@ function holdsRelationDocuments(
 }
 
 function servesRelation(
-  { index, hasOtherCollation }: HeldIndex,
+  { index, hasOtherCollation }: AcceptedIndex,
   relation: IndexableRelation,
 ): boolean {
   if (index.sparse || hasOtherCollation) return false;
@@ -170,17 +176,19 @@ function beginsWith(fields: readonly string[], start: readonly string[]): boolea
   return start.every((field, position) => fields[position] === field);
 }
 
-function heldIndexes(checkedModels: readonly CheckedModel[]): readonly HeldIndex[] {
+function acceptedIndexes(
+  checkedModels: readonly ModelWithCheckedIndexes[],
+): readonly AcceptedIndex[] {
   const collationByCollection = collationsByCollection(checkedModels.map(({ model }) => model));
   return checkedModels.flatMap(({ model, collection, indexes }) => {
     const collectionCollation = collationByCollection.get(collection);
-    return indexes.flatMap((checked, position): HeldIndex[] =>
+    return indexes.flatMap((checked, position): AcceptedIndex[] =>
       checked.kind === 'accepted'
         ? [
             {
               key: { kind: 'index', model: model.modelName, position },
               index: checked.index,
-              hasOtherCollation: !writtenCollationsMatch(
+              hasOtherCollation: !collationsMatch(
                 effectiveCollation(checked.index.collation, collectionCollation),
                 effectiveCollation(undefined, collectionCollation),
               ),
@@ -191,55 +199,55 @@ function heldIndexes(checkedModels: readonly CheckedModel[]): readonly HeldIndex
   });
 }
 
-/** The indexes the relations need beside the held ones, longest first, so that one index serves every relation whose fields it begins with. */
-function impliedIndexes(
+/** The indexes the relations need beside the accepted ones, longest first, so that one index serves every relation whose fields it begins with. */
+function relationIndexesToAdd(
   relations: readonly IndexableRelation[],
-  held: readonly HeldIndex[],
-): readonly ImpliedIndex[] {
+  accepted: readonly AcceptedIndex[],
+): readonly RelationIndex[] {
   const longestFirst = [...relations].sort(
     (a, b) =>
       b.storedFields.length - a.storedFields.length ||
       Number(b.choice !== undefined) - Number(a.choice !== undefined),
   );
-  const implied: { relation: IndexableRelation; serves: IndexableRelation[] }[] = [];
+  const toAdd: { relation: IndexableRelation; servedRelations: IndexableRelation[] }[] = [];
   for (const relation of longestFirst) {
-    if (held.some((index) => servesRelation(index, relation))) continue;
-    const serving = implied.find((other) =>
+    if (accepted.some((index) => servesRelation(index, relation))) continue;
+    const serving = toAdd.find((other) =>
       beginsWith(other.relation.storedFields, relation.storedFields),
     );
-    if (serving === undefined) implied.push({ relation, serves: [relation] });
-    else serving.serves.push(relation);
+    if (serving === undefined) toAdd.push({ relation, servedRelations: [relation] });
+    else serving.servedRelations.push(relation);
   }
-  return implied;
+  return toAdd;
 }
 
-function decideCollection(
-  checkedModels: readonly CheckedModel[],
+function decideRelationIndexes(
+  checkedModels: readonly ModelWithCheckedIndexes[],
   choices: RelationIndexChoices,
-  impliesIndexes: boolean,
+  indexByDefault: boolean,
 ): {
   readonly added: readonly IndexableRelation[];
   readonly refusals: readonly RelationIndexRefusal[];
 } {
-  const held = heldIndexes(checkedModels);
-  const listsByModel = storedListsByModel(checkedModels);
+  const accepted = acceptedIndexes(checkedModels);
+  const listFields = listFieldsOfEachModel(checkedModels);
   const candidates = checkedModels
-    .flatMap((checked) => indexableRelations(checked, listsByModel, choices))
-    .filter(({ choice }) => choice ?? impliesIndexes);
-  const implied = impliedIndexes(candidates, held);
+    .flatMap((checked) => indexableRelations(checked, listFields, choices))
+    .filter(({ choice }) => choice ?? indexByDefault);
+  const toAdd = relationIndexesToAdd(candidates, accepted);
   const added = new Set<IndexableRelation>();
   const refusals: RelationIndexRefusal[] = [];
-  implied.forEach(({ relation, serves }, position) => {
+  toAdd.forEach(({ relation, servedRelations }, position) => {
     const { name, collection, storedFields } = relation;
-    const holder = held.find(({ index }) => index.name === name);
+    const holder = accepted.find(({ index }) => index.name === name);
     const takenBy =
       holder?.key ??
-      implied.slice(0, position).find((earlier) => earlier.relation.name === name)?.relation.key;
+      toAdd.slice(0, position).find((earlier) => earlier.relation.name === name)?.relation.key;
     if (takenBy === undefined) {
       added.add(relation);
       return;
     }
-    for (const refused of serves) {
+    for (const refused of servedRelations) {
       if (refused.storedFields.length !== storedFields.length) continue;
       refusals.push({
         kind: 'relationIndexNameTaken',
@@ -248,7 +256,7 @@ function decideCollection(
         name,
         takenBy,
         takenByUnique: holder?.index.unique === true,
-        fields: refused.localFields,
+        localFields: refused.localFields,
         suggestedIndexName: [
           ...(refused.onVariant ? [refused.key.model] : []),
           ...refused.localFields,
@@ -261,9 +269,9 @@ function decideCollection(
 }
 
 function byCollection(
-  checkedModels: readonly CheckedModel[],
-): ReadonlyMap<string, readonly CheckedModel[]> {
-  const grouped = new Map<string, CheckedModel[]>();
+  checkedModels: readonly ModelWithCheckedIndexes[],
+): ReadonlyMap<string, readonly ModelWithCheckedIndexes[]> {
+  const grouped = new Map<string, ModelWithCheckedIndexes[]>();
   for (const checked of checkedModels) {
     const models = grouped.get(checked.collection);
     if (models === undefined) grouped.set(checked.collection, [checked]);
@@ -273,7 +281,7 @@ function byCollection(
 }
 
 function controlPoliciesOf(
-  checkedModels: readonly CheckedModel[],
+  checkedModels: readonly ModelWithCheckedIndexes[],
   definition: ContractDefinition,
 ): CollectionControlPolicies {
   return {
@@ -308,20 +316,20 @@ export function addRelationIndexes(
   choices: RelationIndexChoices,
   codecLookup: CodecLookupWithDescriptors,
   dataTypes: DataTypeSupport,
-): RelationIndexes {
-  const checkedModels = checkedModelsOf(definition, codecLookup, dataTypes);
+): DefinitionWithRelationIndexes {
+  const checkedModels = modelsWithCheckedIndexes(definition, codecLookup, dataTypes);
   const policies = controlPoliciesOf(checkedModels, definition);
   const refusals: RelationIndexRefusal[] = [];
   const warnings: AuthoringWarning[] = [];
   const addedByModel = new Map<string, IndexNode[]>();
   for (const [collection, models] of byCollection(checkedModels)) {
     const policy = collectionControlPolicyOf(collection, policies);
-    const impliesIndexes = policy === 'managed' || policy === 'tolerated';
-    const decided = decideCollection(models, choices, impliesIndexes);
+    const indexByDefault = policy === 'managed' || policy === 'tolerated';
+    const decided = decideRelationIndexes(models, choices, indexByDefault);
     refusals.push(...decided.refusals);
     for (const relation of decided.added) {
-      const { key, index, choice } = relation;
-      addedByModel.set(key.model, [...(addedByModel.get(key.model) ?? []), index]);
+      const { key, indexToAdd, choice } = relation;
+      addedByModel.set(key.model, [...(addedByModel.get(key.model) ?? []), indexToAdd]);
       if (policy === 'tolerated' && choice === undefined) {
         warnings.push(toleratedCollectionWarning(relation));
       }

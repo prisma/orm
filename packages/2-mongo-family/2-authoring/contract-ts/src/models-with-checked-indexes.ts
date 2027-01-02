@@ -8,7 +8,7 @@ import type { BuildRefusal } from './build-refusals';
 import type { ContractDefinition, ModelNode } from './contract-definition';
 
 /** A model stored in a collection, with what the builder will make of each of its indexes. */
-export interface CheckedModel {
+export interface ModelWithCheckedIndexes {
   readonly model: ModelNode;
   readonly collection: string;
   /** The condition a variant's own indexes get; undefined for a model that is not a variant, or whose variant the builder refuses. */
@@ -17,11 +17,11 @@ export interface CheckedModel {
 }
 
 /** Each model stored in a collection, in the order of the definition, for the steps that change a definition's indexes before the builder. What the builder refuses is left for it to refuse. */
-export function checkedModelsOf(
+export function modelsWithCheckedIndexes(
   definition: ContractDefinition,
   codecLookup: CodecLookupWithDescriptors,
   dataTypes: DataTypeSupport,
-): readonly CheckedModel[] {
+): readonly ModelWithCheckedIndexes[] {
   const refusalsLeftToTheBuilder: BuildRefusal[] = [];
   const models = inheritVariantCollections(definition.models, refusalsLeftToTheBuilder);
   const variantValues = decidePolymorphism({
