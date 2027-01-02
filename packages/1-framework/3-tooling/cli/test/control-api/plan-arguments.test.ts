@@ -17,7 +17,7 @@ import {
   migrationPlansFromHistoryEnds,
   migrationPlanTo,
   type PlanEnd,
-  unappliedMigrationNames,
+  unappliedMigrationNamesOnTheWay,
 } from '../../src/control-api/operations/plan-arguments';
 import {
   type FromResolution,
@@ -469,7 +469,7 @@ describe('a plan that carries a statement never starts at @empty', () => {
   });
 });
 
-describe('unappliedMigrationNames', () => {
+describe('unappliedMigrationNamesOnTheWay', () => {
   const BRANCH = 'f'.repeat(64);
   const graph = buildGraph([
     entry(E, A, 'm1'),
@@ -481,7 +481,7 @@ describe('unappliedMigrationNames', () => {
   const namesFor = (storageHash: string, emittedHash: string, end: PlanEnd) => {
     const space = { graph, refs, emittedHash };
     const signature = { storageHash, invariants: [] };
-    return unappliedMigrationNames(
+    return unappliedMigrationNamesOnTheWay(
       space,
       signature,
       end,

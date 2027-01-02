@@ -94,19 +94,22 @@ export function dbUpdateKeepDataEditAdvice(
  * What `db update` says of a drop of what no model of the origin contract stores: what it can be,
  * and how to change the database without the drop. A migration goes from contract to contract, so it
  * leaves what neither declares. The origin contract can declare storage no model maps, which a
- * migration drops, too, so the advice says to check: in the output of `migration plan`, and with
- * `migration show` for `unapplied`, the migrations on disk that run on the way. `db migrate --dry-run`
- * lists no operations. The engine does not put the CLI's name in a question's text, so the commands
- * name `prisma`.
+ * migration drops, too, so the advice says to check for such a drop. For the migration to plan, the
+ * output of `migration plan` shows it. For `unappliedNames`, which are on disk and run first,
+ * `migration show` does; `db migrate --dry-run` lists no operations. The engine does not put the
+ * CLI's name in a question's text, so the commands name `prisma`.
  */
 export function dbUpdateStorageDropAdvice(
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments,
-  unapplied: readonly string[],
+  unappliedNames: readonly string[],
 ): readonly string[] {
   return [
     'No model of the origin contract stores this data. It can belong to another program, or to a model or field whose stored name has changed. Look at what is in it, and copy what you need before you delete it.',
-    migrationInsteadOfUpdate(invocation, migrationPlan, unapplied).replaceAll('{bin}', 'prisma'),
+    migrationInsteadOfUpdate(invocation, migrationPlan, unappliedNames).replaceAll(
+      '{bin}',
+      'prisma',
+    ),
   ];
 }
 
@@ -116,12 +119,12 @@ const KEEP_UNDECLARED_URL = `${DOCS_BASE}#keep-what-no-contract-declares`;
 function migrationInsteadOfUpdate(
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments,
-  unapplied: readonly string[],
+  unappliedNames: readonly string[],
 ): string {
   const statements = statementsWithout(invocation, ['delete', 'allow']);
   const way = printedWayToTarget(invocation, migrationPlan, statements);
   const instead = 'To keep it where it is, use a migration instead of db update';
-  const lookFirst = lookAtUnapplied(invocation, unapplied);
+  const lookFirst = lookAtUnappliedText(invocation, unappliedNames);
   switch (way.kind) {
     case 'at-target':
       return "To keep it where it is, don't run db update: the database is already signed with the contract that this run goes to.";
@@ -144,16 +147,18 @@ function migrationInsteadOfUpdate(
   }
 }
 
-/** How to see what `unapplied` do before they run, as sentences that end with a space, or nothing when there are none. */
-function lookAtUnapplied(invocation: CliInvocation, unapplied: readonly string[]): string {
-  if (unapplied.length === 0) return '';
-  const commands = unapplied.map(
+const STOP = 'do not go on while anything uses it there, because db migrate drops it, too';
+
+/** How to see what `unappliedNames` do before they run, as sentences that end with a space, or nothing when there are none. */
+function lookAtUnappliedText(invocation: CliInvocation, unappliedNames: readonly string[]): string {
+  if (unappliedNames.length === 0) return '';
+  const commands = unappliedNames.map(
     (name) => `\`${cliCommand(invocation, 'migration show', [shellQuoted(name)])}\``,
   );
   const last = commands.pop();
   return commands.length === 0
-    ? `First look at the migration on disk that the database has not applied: run ${last}. If it lists an operation that drops what you want to keep, copy the data before you go on. `
-    : `First look at the migrations on disk that the database has not applied: run ${commands.join(', ')} and ${last}. If one of them lists an operation that drops what you want to keep, even if an earlier one creates it, copy the data before you go on. `;
+    ? `First look at the migration on disk that the database has not applied: run ${last}. If it drops what you want to keep, ${STOP}. `
+    : `First look at the migrations on disk that the database has not applied: run ${commands.join(', ')} and ${last}. If one of them drops what you want to keep, ${STOP}. That holds even if an earlier one creates something of that name. `;
 }
 
 /** Whether the target requires data changes that no migration on the way provides yet, without which `db migrate` refuses. */

@@ -124,7 +124,7 @@ import {
   type MigrationPlanArguments,
   migrationPlanForDatabase,
   type PlanEnd,
-  unappliedMigrationNames,
+  unappliedMigrationNamesOnTheWay,
 } from './plan-arguments';
 import { mapPlannerError } from './planner-error';
 import {
@@ -523,7 +523,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       storageDropAdvice: dbUpdateStorageDropAdvice(
         options.invocation,
         migrationPlan,
-        unappliedMigrationNames(appSpace, appSignature, planEnd, migrationPlan),
+        unappliedMigrationNamesOnTheWay(appSpace, appSignature, planEnd, migrationPlan),
       ),
       migrationPlan,
       invocation: options.invocation,

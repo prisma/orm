@@ -40,7 +40,7 @@ function liveUsers(...indexes: readonly MongoSchemaIndexOptions[]): MongoSchemaC
 /** MongoDB also takes a nested projection, and gives it back as it was written. A contract can't hold one, so the type has none. */
 const NESTED_PROJECTION = { a: { b: 1 } } as unknown as Record<string, 0 | 1>;
 
-interface DifferentlyWritten {
+interface DifferentlyWrittenIndex {
   readonly what: string;
   readonly declared: Omit<MongoIndexInput, 'name'>;
   readonly live: Omit<MongoSchemaIndexOptions, 'name'>;
@@ -160,7 +160,7 @@ describe('MongoMigrationPlanner under a policy that only adds, as db init plans'
     ]);
   });
 
-  it.each<DifferentlyWritten>([
+  it.each<DifferentlyWrittenIndex>([
     {
       what: 'partial filter',
       declared: { keys: [by('email')], partialFilterExpression: { active: true } },

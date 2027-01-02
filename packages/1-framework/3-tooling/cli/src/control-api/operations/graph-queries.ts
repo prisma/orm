@@ -26,7 +26,7 @@ function missingInvariants(
 }
 
 /** The migrations on disk that `db migrate` runs to take the database at `signature` to `target`, by directory name; none when no path provides what it requires. */
-export function migrationNamesTo(
+export function unappliedMigrationNamesTo(
   graph: MigrationGraph,
   signature: ContractSignatureRecordLike | null | undefined,
   target: { readonly hash: string; readonly invariants: readonly string[] },

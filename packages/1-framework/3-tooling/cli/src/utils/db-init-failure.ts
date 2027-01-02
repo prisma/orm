@@ -21,15 +21,15 @@ import {
   quotedPlan,
 } from './printed-command';
 import {
+  DB_UPDATE_DROPS_UNDECLARED,
   dbInitRowsWithoutValueAdvice,
-  dbUpdateDropsUndeclared,
   refusedForDatabaseCapabilities,
 } from './runner-failure-advice';
 import { runnerFailureError } from './runner-failure-error';
 import { schemaCheckIssues } from './schema-check-issues';
 
-function dbInitAdditiveOnlyFix(dbUpdate: string, dropsUndeclared: string): string {
-  return `\`db init\` applies only additive changes. ${dropsUndeclared}. If it drops nothing that has to stay, run \`${dbUpdate}\`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with \`--delete\` or \`--rename\`.`;
+function dbInitAdditiveOnlyFix(dbUpdate: string, dbUpdateDryRun: string): string {
+  return `\`db init\` applies only additive changes. Look first at what \`${dbUpdateDryRun}\` lists, because ${DB_UPDATE_DROPS_UNDECLARED}. If it drops nothing you need, run \`${dbUpdate}\`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with \`--delete\` or \`--rename\`.`;
 }
 
 const DB_INIT_NEEDS_MIGRATION =
@@ -72,17 +72,18 @@ function adviceForRefusedClasses(
     };
   }
   const dbUpdate = cliCommand(context.invocation, 'db update');
+  const dbUpdateDryRun = cliCommand(context.invocation, 'db update', ['--dry-run']);
   return {
-    fix: dbInitAdditiveOnlyFix(dbUpdate, dbUpdateDropsUndeclared(context.invocation)),
+    fix: dbInitAdditiveOnlyFix(dbUpdate, dbUpdateDryRun),
     nextActions: [
       runCommandAction(
-        'Look first at what db update would do. It also drops what no contract declares, which can belong to another program, and asks only before it loses data, unless the database permits that',
-        cliCommand(context.invocation, 'db update', ['--dry-run']),
+        `Look first at what db update would do: ${DB_UPDATE_DROPS_UNDECLARED}`,
+        dbUpdateDryRun,
       ),
       runCommandAction(
         refused.has('destructive')
-          ? 'If it drops nothing that has to stay, apply the change with db update, which asks what each operation that would lose data means'
-          : 'If it drops nothing that has to stay, apply the change with db update',
+          ? 'If it drops nothing you need, apply the change with db update, which asks what each operation that would lose data means'
+          : 'If it drops nothing you need, apply the change with db update',
         dbUpdate,
       ),
     ],
@@ -140,7 +141,7 @@ export function dbInitRunnerFailureError(
             ? dbInitFailedPrecheckAdvice(invocation)
             : [
                 chooseAction(
-                  `Fix the schema mismatch (db init is additive-only), or bring the database to the contract with \`${cliCommand(invocation, 'db update')}\`, which moves the database without a reset. ${dbUpdateDropsUndeclared(invocation)}`,
+                  `Fix the schema mismatch (db init is additive-only), or let db update bring the database to the contract without a reset. Look first at what \`${cliCommand(invocation, 'db update', ['--dry-run'])}\` lists, because ${DB_UPDATE_DROPS_UNDECLARED}. If it drops nothing you need, run \`${cliCommand(invocation, 'db update')}\``,
                 ),
               ];
   return runnerFailureError(failure, advice, facts);

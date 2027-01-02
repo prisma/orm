@@ -128,7 +128,7 @@ describe('the advice for rows a required field has no value for', () => {
         FROM_PROJECT,
       ).fix,
     ).toBe(
-      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init`; then make it required again in the contract source; then run `{bin} contract emit`; then run `{bin} db update`, which says how to give the rows a value. db update also drops what no contract declares, which can belong to another program, and asks only before it loses data, unless the database permits that. So look first at what it would do, with `{bin} db update --dry-run`.',
+      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init`; then make it required again in the contract source; then run `{bin} contract emit`; then run `{bin} db update --dry-run` and check that it drops nothing you need, because db update also drops what no contract declares, even if another program uses it, and does not always ask first; then run `{bin} db update`, which says how to give the rows a value.',
     );
   });
 
@@ -145,7 +145,7 @@ describe('the advice for rows a required field has no value for', () => {
         { ...FROM_PROJECT, rerunArgs: ['--advance-ref', 'staging'] },
       ).fix,
     ).toBe(
-      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init --advance-ref staging`; then make it required again in the contract source; then run `{bin} contract emit`; then run `{bin} db update --advance-ref staging`, which says how to give the rows a value. db update also drops what no contract declares, which can belong to another program, and asks only before it loses data, unless the database permits that. So look first at what it would do, with `{bin} db update --advance-ref staging --dry-run`.',
+      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init --advance-ref staging`; then make it required again in the contract source; then run `{bin} contract emit`; then run `{bin} db update --advance-ref staging --dry-run` and check that it drops nothing you need, because db update also drops what no contract declares, even if another program uses it, and does not always ask first; then run `{bin} db update --advance-ref staging`, which says how to give the rows a value.',
     );
   });
 
@@ -251,7 +251,7 @@ describe('the advice for rows a required field has no value for', () => {
       ).fix,
     ]).toEqual([
       'Plan it with `{bin} migration plan --from db --backfill Item.note --config app/prisma.config.ts`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts --config app/prisma.config.ts`; then run `{bin} db migrate --config app/prisma.config.ts`. Or: Make the field optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts`.',
-      'Make field "Item.note" optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts` and `{bin} db init --config app/prisma.config.ts`; then make it required again in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts`, which says how to give the rows a value. db update also drops what no contract declares, which can belong to another program, and asks only before it loses data, unless the database permits that. So look first at what it would do, with `{bin} db update --dry-run --config app/prisma.config.ts`.',
+      'Make field "Item.note" optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts` and `{bin} db init --config app/prisma.config.ts`; then make it required again in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --dry-run --config app/prisma.config.ts` and check that it drops nothing you need, because db update also drops what no contract declares, even if another program uses it, and does not always ask first; then run `{bin} db update --config app/prisma.config.ts`, which says how to give the rows a value.',
     ]);
   });
 

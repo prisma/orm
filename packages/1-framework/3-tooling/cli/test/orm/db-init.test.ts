@@ -635,7 +635,7 @@ describe('db init', () => {
           {
             kind: 'run-command',
             label:
-              'If it drops nothing that has to stay, apply the change with db update, which asks what each operation that would lose data means',
+              'If it drops nothing you need, apply the change with db update, which asks what each operation that would lose data means',
             command: 'prisma-test db update',
           },
         ],
@@ -666,7 +666,7 @@ describe('db init', () => {
         nextActions: [
           { command: 'prisma-test db update --dry-run' },
           {
-            label: 'If it drops nothing that has to stay, apply the change with db update',
+            label: 'If it drops nothing you need, apply the change with db update',
             command: 'prisma-test db update',
           },
         ],

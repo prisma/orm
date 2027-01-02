@@ -20,7 +20,11 @@ import type { Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
-import { type MigrationsToTarget, migrationNamesTo, migrationsToTarget } from './graph-queries';
+import {
+  type MigrationsToTarget,
+  migrationsToTarget,
+  unappliedMigrationNamesTo,
+} from './graph-queries';
 import type { FromResolution } from './plan-resolution';
 
 /**
@@ -430,9 +434,9 @@ export function migrationPlanForDatabase(
 }
 
 /**
- * The migrations on disk that the database has not applied and that run when it goes to `end` by `plan`, by directory name: those that lead to `end`, or to where the plan starts. Where the start is a choice, those that lead to any of them.
+ * The directory names of the migrations on disk that the database still has to apply on its way to `end`. If migrations on disk already reach `end`, they are the ones on that path. If a new migration has to be planned, they are the ones that lead to the contract it starts from, or to each contract it can start from when the user has to choose one.
  */
-export function unappliedMigrationNames(
+export function unappliedMigrationNamesOnTheWay(
   space: PlanSpace,
   signature: ContractSignatureRecordLike | null | undefined,
   end: PlanEnd,
@@ -440,7 +444,7 @@ export function unappliedMigrationNames(
 ): readonly string[] {
   if (plan.migrationsToTarget?.kind === 'on-disk') {
     const target = planEndContract(space, end);
-    return target === undefined ? [] : migrationNamesTo(space.graph, signature, target);
+    return target === undefined ? [] : unappliedMigrationNamesTo(space.graph, signature, target);
   }
   if (plan.startsAfterUnapplied !== true) return [];
   const starts =
@@ -451,7 +455,9 @@ export function unappliedMigrationNames(
         : [];
   return [
     ...new Set(
-      starts.flatMap((hash) => migrationNamesTo(space.graph, signature, { hash, invariants: [] })),
+      starts.flatMap((hash) =>
+        unappliedMigrationNamesTo(space.graph, signature, { hash, invariants: [] }),
+      ),
     ),
   ];
 }

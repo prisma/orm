@@ -163,13 +163,13 @@ describe('what db update says of a drop of what no model of the origin contract 
   });
 
   const SHOW_BOTH =
-    'First look at the migrations on disk that the database has not applied: run `prisma migration show one` and `prisma migration show two`. If one of them lists an operation that drops what you want to keep, even if an earlier one creates it, copy the data before you go on.';
+    'First look at the migrations on disk that the database has not applied: run `prisma migration show one` and `prisma migration show two`. If one of them drops what you want to keep, do not go on while anything uses it there, because db migrate drops it, too. That holds even if an earlier one creates something of that name.';
 
   it('applies the migrations on disk that already lead to the contract, after a look at each', () => {
     const onDisk = { ...toEmitted(from), migrationsToTarget: { kind: 'on-disk' } } as const;
 
     expect(keep({ ...PROJECT, configPath: 'other.config.ts' }, onDisk, ['one'])).toEqual([
-      'To keep it where it is, use a migration instead of db update: the migrations on disk already lead to the contract. First look at the migration on disk that the database has not applied: run `prisma migration show one --config other.config.ts`. If it lists an operation that drops what you want to keep, copy the data before you go on. Then run `prisma db migrate --config other.config.ts`.',
+      'To keep it where it is, use a migration instead of db update: the migrations on disk already lead to the contract. First look at the migration on disk that the database has not applied: run `prisma migration show one --config other.config.ts`. If it drops what you want to keep, do not go on while anything uses it there, because db migrate drops it, too. Then run `prisma db migrate --config other.config.ts`.',
     ]);
     expect(keep(PROJECT, onDisk, ['one', 'two'])).toEqual([
       `To keep it where it is, use a migration instead of db update: the migrations on disk already lead to the contract. ${SHOW_BOTH} Then run \`prisma db migrate\`.`,
@@ -186,7 +186,7 @@ describe('what db update says of a drop of what no model of the origin contract 
       keep({ ...PROJECT, statementArgs: ['--convert Bug'] }, afterUnapplied, ['one', 'two']),
     ).toEqual([
       expect.stringMatching(
-        /^To keep it where it is, .* copy the data before you go on\. Migrations on disk .* Apply them first with `prisma db migrate --to sha256:0123`/,
+        /^To keep it where it is, .* something of that name\. Migrations on disk .* Apply them first with `prisma db migrate --to sha256:0123`/,
       ),
     ]);
   });
