@@ -51,7 +51,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
-import { unloweredAttributeHint } from './mongo-attribute-specs';
+import { defaultHint } from './mongo-attribute-specs';
 
 type ScalarFieldType = Extract<ContractField['type'], { readonly kind: 'scalar' }>;
 
@@ -157,11 +157,7 @@ function describeUnsupportedMongoAliasAttribute(
   declaration: NamedTypeSymbol,
 ): string | undefined {
   if (attribute.name !== 'default') return undefined;
-  const base = `Type alias "${declaration.name}" uses unsupported attribute "@default"`;
-  const hint = unloweredAttributeHint(attribute, {
-    typeName: declaration.typeConstructor?.path.join('.') ?? declaration.baseType,
-  });
-  return hint === undefined ? base : `${base}. ${hint}`;
+  return `Type alias "${declaration.name}" uses unsupported attribute "@default". ${defaultHint(attribute, undefined)}`;
 }
 
 /**

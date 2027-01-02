@@ -197,7 +197,7 @@ model Post {
       {
         code: 'PSL_UNSUPPORTED_NAMED_TYPE_ATTRIBUTE',
         message:
-          'Type alias "Stamp" uses unsupported attribute "@default". Use @onCreate(now()) instead; MongoDB has no database defaults.',
+          'Type alias "Stamp" uses unsupported attribute "@default". MongoDB has no database defaults. @onCreate(...) lets Prisma generate a value, where the field\'s type allows it.',
       },
     ]);
   });

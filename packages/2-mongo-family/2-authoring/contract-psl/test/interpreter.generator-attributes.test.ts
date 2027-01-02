@@ -177,11 +177,9 @@ model Click {
 describe('Mongo PSL @default with a function that generates a value', () => {
   it.each([
     ['uuid()', '@onCreate(uuid())'],
-    ['uuid(7)', '@onCreate(uuid(7))'],
-    ['cuid(2)', '@onCreate(cuid(2))'],
     ['cuid()', '@onCreate(cuid(2))'],
     ['ulid()', '@onCreate(ulid())'],
-    ['nanoid(8)', '@onCreate(nanoid(8))'],
+    ['nanoid()', '@onCreate(nanoid())'],
     ['ksuid()', '@onCreate(ksuid())'],
   ])('%s names %s', (written, replacement) => {
     expect(
@@ -196,20 +194,18 @@ describe('Mongo PSL @default with a function that generates a value', () => {
     ]);
   });
 
+  const noReplacement =
+    "MongoDB has no database defaults. @onCreate(...) lets Prisma generate a value, where the field's type allows it.";
+
   it.each([
     ['ObjectId', 'uuid()'],
-    ['ObjectId', 'cuid()'],
-    ['Uuid', 'ulid()'],
-    ['Int', 'nanoid()'],
-    ['String[]', 'uuid()'],
     ['Int', 'now()'],
     ['String', 'now()'],
+    ['String', 'uuid(7)'],
     ['String', 'cuid(1)'],
-    ['String', 'uuid(5)'],
-    ['String', 'nanoid(1)'],
-    ['String', 'nanoid(2.5)'],
-    ['String', 'ulid(1)'],
-    ['String', 'uuid(4, 7)'],
+    ['String', '"text"'],
+    ['Int', 'autoincrement()'],
+    ['String[]', 'uuid()'],
     ['String @onCreate(ulid())', 'uuid()'],
   ])('on a %s field, %s names no replacement', (type, written) => {
     expect(
@@ -219,8 +215,7 @@ describe('Mongo PSL @default with a function that generates a value', () => {
 }`),
     ).toContainEqual({
       code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
-      message:
-        'Field "Post.token" uses unsupported attribute "@default". MongoDB has no database defaults.',
+      message: `Field "Post.token" uses unsupported attribute "@default". ${noReplacement}`,
     });
   });
 
@@ -238,41 +233,8 @@ model Click {
 }`),
     ).toContainEqual({
       code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
-      message:
-        'Field "Click.token" uses unsupported attribute "@default". MongoDB has no database defaults.',
+      message: `Field "Click.token" uses unsupported attribute "@default". ${noReplacement}`,
     });
-  });
-
-  it.each([
-    ['String', 'Use @onCreate(cuid(2)) instead; MongoDB has no database defaults.'],
-    ['ObjectId', 'MongoDB has no database defaults.'],
-  ])('on a type alias of %s, cuid() says "%s"', (base, hint) => {
-    expect(
-      diagnostics(`types {
-  Token = ${base} @default(cuid())
-}
-
-model Post {
-  id    ObjectId @id @map("_id")
-  token Token
-}`),
-    ).toContainEqual({
-      code: 'PSL_UNSUPPORTED_NAMED_TYPE_ATTRIBUTE',
-      message: `Type alias "Token" uses unsupported attribute "@default". ${hint}`,
-    });
-  });
-
-  it.each(['autoincrement()', '"text"'])('%s names no replacement', (written) => {
-    expect(
-      diagnostics(`model Post {
-  id String @id @map("_id") @default(${written})
-}`),
-    ).toEqual([
-      {
-        code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
-        message: 'Field "Post.id" uses unsupported attribute "@default"',
-      },
-    ]);
   });
 });
 

@@ -1,4 +1,3 @@
-import { CUID_VERSION, NANOID_SIZE, UUID_VERSIONS } from '@internal/ids';
 import type {
   AttributeSpec,
   AttributeSpecContext,
@@ -38,13 +37,7 @@ import {
   str,
   writtenScalar,
 } from '@internal/psl-parser';
-import {
-  type FieldAttributeAst,
-  FunctionCallAst,
-  type ModelAttributeAst,
-  NumberLiteralExprAst,
-  type PslSources,
-} from '@internal/psl-parser/syntax';
+import type { FieldAttributeAst, ModelAttributeAst, PslSources } from '@internal/psl-parser/syntax';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 
@@ -82,93 +75,40 @@ const UNLOWERED_FIELD_ATTRIBUTE_HINTS: ReadonlyMap<string, string> = new Map([
   ['updatedAt', 'Use @onCreate(now()) @onUpdate(now()), or type the field temporal.UpdatedAt.'],
 ]);
 
-const TEXT_TYPE_NAMES = ['String', 'BsonString'];
-
-/** The built-in types each generator function of MongoDB fills. */
-const TYPE_NAMES_BY_GENERATOR_FUNCTION: ReadonlyMap<string, readonly string[]> = new Map([
-  [
-    'now',
-    [
-      'DateTime',
-      'DateJsDate',
-      'DateInstant',
-      'DateInstantString',
-      'Date',
-      'DateString',
-      'DateTemporal',
-      'Time',
-      'TimeString',
-      'TimeTemporal',
-    ],
-  ],
-  ['uuid', [...TEXT_TYPE_NAMES, 'Uuid']],
-  ['cuid', TEXT_TYPE_NAMES],
-  ['ulid', TEXT_TYPE_NAMES],
-  ['nanoid', TEXT_TYPE_NAMES],
-  ['ksuid', TEXT_TYPE_NAMES],
+const ON_CREATE_CALLS: ReadonlyMap<string, string> = new Map([
+  ['DateTime now()', 'now()'],
+  ['String uuid()', 'uuid()'],
+  ['String cuid()', 'cuid(2)'],
+  ['String ulid()', 'ulid()'],
+  ['String nanoid()', 'nanoid()'],
+  ['String ksuid()', 'ksuid()'],
 ]);
 
-/** The call as `@onCreate` takes it, or `undefined` when the function does not take the arguments written. `cuid()` generates version 2 as `cuid(2)`. */
-function acceptedGeneratorCall(name: string, call: FunctionCallAst): string | undefined {
-  const [argument, ...others] = [...call.args()];
-  if (argument === undefined) return name === 'cuid' ? `cuid(${CUID_VERSION})` : `${name}()`;
-  const value = argument.value();
-  const written =
-    value === undefined ? undefined : NumberLiteralExprAst.cast(value.syntax)?.value();
-  if (others.length > 0 || argument.name() !== undefined || written === undefined) return undefined;
-  const isAccepted =
-    (name === 'uuid' && (written === UUID_VERSIONS.v4 || written === UUID_VERSIONS.v7)) ||
-    (name === 'cuid' && written === CUID_VERSION) ||
-    (name === 'nanoid' &&
-      Number.isInteger(written) &&
-      written >= NANOID_SIZE.min &&
-      written <= NANOID_SIZE.max);
-  return isAccepted ? `${name}(${written})` : undefined;
-}
-
-/** What has the attribute: a field, or a type alias. `typeName` is `undefined` where no `@onCreate` is accepted. */
-interface AttributedType {
-  readonly typeName: string | undefined;
-}
-
-function attributedField(field: FieldSymbol, owner: UnsupportedAttribute['owner']): AttributedType {
+function takesOnCreate(field: FieldSymbol, owner: UnsupportedAttribute['owner']): boolean {
   const isVariant = owner.kind === 'model' && owner.attributes.some(({ name }) => name === 'base');
-  const takesOnCreate =
+  return (
     owner.kind !== 'compositeType' &&
     !isVariant &&
     !field.list &&
-    !field.attributes.some(({ name }) => name === 'onCreate');
-  return {
-    typeName: takesOnCreate ? (field.typeConstructor?.path.join('.') ?? field.typeName) : undefined,
-  };
+    field.typeConstructor === undefined &&
+    !field.attributes.some(({ name }) => name === 'onCreate')
+  );
 }
 
-function generatedDefaultHint(
+/** The hint for a `@default`. It names the `@onCreate` to write for a call without arguments on a plain `String` or `DateTime` field. */
+export function defaultHint(
   attribute: ResolvedAttribute,
-  { typeName }: AttributedType,
-): string | undefined {
-  const expression = attribute.args[0]?.expression;
-  const call = expression === undefined ? undefined : FunctionCallAst.cast(expression.syntax);
-  const name = call?.path().join('.');
-  if (call === undefined || name === undefined) return undefined;
-  const typeNames = TYPE_NAMES_BY_GENERATOR_FUNCTION.get(name);
-  if (typeNames === undefined) return undefined;
-  const replacement =
-    typeName !== undefined && typeNames.includes(typeName)
-      ? acceptedGeneratorCall(name, call)
+  target: Pick<UnsupportedAttribute, 'field' | 'owner'> | undefined,
+): string {
+  const field = target?.field;
+  const written = attribute.args[0]?.value.replace(/\s/g, '');
+  const call =
+    target !== undefined && field !== undefined && takesOnCreate(field, target.owner)
+      ? ON_CREATE_CALLS.get(`${field.typeName} ${written}`)
       : undefined;
-  return replacement === undefined
-    ? 'MongoDB has no database defaults.'
-    : `Use @onCreate(${replacement}) instead; MongoDB has no database defaults.`;
-}
-
-/** The hint for an attribute MongoDB PSL does not lower. It names what to write instead, where that is accepted. */
-export function unloweredAttributeHint(
-  attribute: ResolvedAttribute,
-  type: AttributedType,
-): string | undefined {
-  if (attribute.name === 'default') return generatedDefaultHint(attribute, type);
-  return UNLOWERED_FIELD_ATTRIBUTE_HINTS.get(attribute.name);
+  return call === undefined
+    ? "MongoDB has no database defaults. @onCreate(...) lets Prisma generate a value, where the field's type allows it."
+    : `Use @onCreate(${call}) instead; MongoDB has no database defaults.`;
 }
 
 function ownerDeclaration(owner: UnsupportedAttribute['owner']) {
@@ -202,7 +142,10 @@ export function describeUnsupportedMongoAttribute(
     }
     if (field === undefined) return undefined;
     const base = `Field "${owner.name}.${field.name}" uses unsupported attribute "@${attribute.name}"`;
-    const hint = unloweredAttributeHint(attribute, attributedField(field, owner));
+    const hint =
+      attribute.name === 'default'
+        ? defaultHint(attribute, { field, owner })
+        : UNLOWERED_FIELD_ATTRIBUTE_HINTS.get(attribute.name);
     return {
       code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
       message: hint === undefined ? base : `${base}. ${hint}`,
