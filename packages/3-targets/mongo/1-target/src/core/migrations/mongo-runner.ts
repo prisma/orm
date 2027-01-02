@@ -1660,7 +1660,16 @@ function namespaceTarget(stage: CopyTarget['stage'], into: unknown): CopyTarget 
     : undefined;
 }
 
+/** Where a typed pipeline copies to, as 8.0.1 stored it in `ops.json`: of the two stages that copy, it could store only `$merge`. */
+function typedCopyTargetOf(command: AggregateCommand): CopyTarget | undefined {
+  for (const stage of command.pipeline) {
+    if (stage.kind === 'merge') return namespaceTarget('$merge', stage.into);
+  }
+  return undefined;
+}
+
 function copyTargetOf(plan: MongoQueryPlan): CopyTarget | undefined {
+  if (plan.command instanceof AggregateCommand) return typedCopyTargetOf(plan.command);
   if (!(plan.command instanceof RawAggregateCommand)) return undefined;
   for (const stage of plan.command.pipeline) {
     const merge: unknown = Reflect.get(stage, '$merge');

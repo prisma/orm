@@ -207,6 +207,8 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
         id,
       );
 
+    const byId = `orders.match((f) => f._id.eq(new ObjectId('64b000000000000000000002')))`;
+
     await expectApplied(
       journey,
       [
@@ -215,6 +217,7 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
         upsert('upsertOne here', 2),
         upsert('upsertOne missing', 2),
         upsert('upsertOne missing', 3, 'upsertOne again'),
+        `dataTransform('upsertOne by id', { check: { source: () => ${byId}.limit(1), expect: 'notExists' }, run: () => ${byId}.upsertOne((f) => [f.step.setOnInsert('upsertOne by id'), f.n.setOnInsert(1), f.tags.setOnInsert([])]) })`,
       ].join(',\n'),
     );
 
@@ -226,8 +229,12 @@ describe('Journeys (MongoDB): a data transform of the typed query builder', {
     ).toEqual([
       { step: 'insertMany here', n: 1, tags: [] },
       { step: 'insertMany missing', n: 2, tags: [] },
+      { step: 'upsertOne by id', n: 1, tags: [] },
       { step: 'upsertOne here', n: 1, tags: [] },
       { step: 'upsertOne missing', n: 2, tags: [] },
     ]);
+    expect(await orders.findOne({ step: 'upsertOne by id' })).toMatchObject({
+      _id: new ObjectId('64b000000000000000000002'),
+    });
   });
 });

@@ -197,6 +197,22 @@ describe('a query of the query builder that 8.0.1 stored and no release can read
     expect(JSON.parse(JSON.stringify(read))).toMatchObject({ run: [{ command: copy }] });
   });
 
+  it('still reads a raw insert whose check expects to find a document, which dataTransform refuses', () => {
+    const source = {
+      collection: 'users',
+      command: { kind: 'rawAggregate', collection: 'users', pipeline: [{ $match: { n: 1 } }] },
+      meta,
+    };
+    const insert = { kind: 'rawInsertOne', collection: 'users', document: { n: 1 } };
+    const filter = { kind: 'exists', field: '_id', exists: true };
+    const stored = operation({
+      precheck: [{ description: 'c', source, filter, expect: 'exists' }],
+      run: [{ collection: 'users', command: insert, meta }],
+      postcheck: [{ description: 'c', source, filter, expect: 'notExists' }],
+    });
+    expect(JSON.parse(JSON.stringify(deserializeMongoOps([stored])))).toMatchObject([stored]);
+  });
+
   it('says for an extension to ask its author, whose migration.ts the user does not have', () => {
     expect(() =>
       deserializeMongoOps([operation({ run: [builderPlan(update)] })], { space: 'cipherstash' }),

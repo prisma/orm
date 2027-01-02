@@ -10,6 +10,7 @@ import {
   renameCollection,
   setValidation,
 } from '../src/core/migrations/migration-factories';
+import { deserializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import { executeFromMigrationDirectory, failureFields, makeHarness } from './mongo-runner-harness';
 
 /** Runs `ops` as an application migration on disk, whose migration.ts the advice can name. */
@@ -631,6 +632,48 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       ),
     });
   });
+
+  it.each([
+    [121, 'DocumentValidationFailure'],
+    [11000, 'DuplicateKey'],
+  ])(
+    'says for a copy that 8.0.1 stored as a typed pipeline that documents can stay in the target, on error %d',
+    async (code, codeName) => {
+      const harness = makeHarness();
+      harness.driver.failAggregateWith(
+        new MongoServerError({ ok: 0, code, codeName, errmsg: 'The copy stopped' }),
+      );
+      const ops = deserializeMongoOps([
+        {
+          id: 'data_transform.copy guests',
+          label: 'Data transform: copy guests',
+          operationClass: 'data',
+          name: 'copy guests',
+          precheck: [],
+          run: [
+            {
+              collection: 'users',
+              command: {
+                kind: 'aggregate',
+                collection: 'users',
+                pipeline: [{ kind: 'merge', into: 'guests' }],
+              },
+              meta: { target: 'mongo', storageHash: 'test', lane: 'mongo-query' },
+            },
+          ],
+          postcheck: [],
+        },
+      ]);
+
+      const result = await execute(harness, ops);
+
+      const failure = failureFields(result.assertNotOk());
+      expect(failure).toMatchObject({ meta: { mongoCode: code, collection: 'guests' } });
+      expect(failure.why).toContain(
+        'Documents the copy wrote before the error stay in collection guests',
+      );
+    },
+  );
 
   it('gives a copy that fails for another reason the advice for any data transform', async () => {
     const harness = makeHarness();
