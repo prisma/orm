@@ -29,6 +29,7 @@ import {
   declaredCollection,
 } from './mongo-control-policy';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
+import { otherConditionsText } from './mongo-removed-conditions';
 import type { OpFactoryCall } from './op-factory-call';
 import {
   CollModCall,
@@ -47,6 +48,7 @@ function validatorsEqual(
   if (!a && !b) return true;
   if (!a || !b) return false;
   return (
+    canonicalize(a.otherConditions) === canonicalize(b.otherConditions) &&
     a.validationLevel === b.validationLevel &&
     a.validationAction === b.validationAction &&
     canonicalize(a.jsonSchema) === canonicalize(b.jsonSchema)
@@ -118,7 +120,7 @@ function shapeChanges(
 }
 
 /**
- * A label naming the properties whose schema changed, so a dry run shows what a validator update does: `Update validator on items (changed: meta; added: note)`. A change of a variant's properties that the collection's properties as a whole do not show names the variant's documents.
+ * A label naming the properties whose schema changed, so a dry run shows what a validator update does: `Update validator on items (changed: meta; added: note)`. It also names the conditions beside the `$jsonSchema` that the update removes. A change of a variant's properties that the collection's properties as a whole do not show names the variant's documents.
  */
 function validatorUpdateLabel(
   collName: string,
@@ -130,10 +132,12 @@ function validatorUpdateLabel(
   const changed = [...whole.changed, ...ofVariants.changed];
   const added = [...whole.added, ...ofVariants.added];
   const removed = [...whole.removed, ...ofVariants.removed];
+  const conditions = otherConditionsText(origin.otherConditions);
   const parts = [
     ...(changed.length > 0 ? [`changed: ${changed.join(', ')}`] : []),
     ...(added.length > 0 ? [`added: ${added.join(', ')}`] : []),
     ...(removed.length > 0 ? [`removed: ${removed.join(', ')}`] : []),
+    ...(conditions === undefined ? [] : [`removes ${conditions}`]),
   ];
   return parts.length === 0
     ? `Update validator on ${collName}`
@@ -410,6 +414,7 @@ function planValidatorDiffCall(
     );
   }
 
+  const conditions = otherConditionsText(originValidator?.otherConditions);
   return new CollModCall(
     collName,
     {
@@ -419,7 +424,10 @@ function planValidatorDiffCall(
     },
     {
       id: `validator.${collName}.remove`,
-      label: `Remove validator on ${collName}`,
+      label:
+        conditions === undefined
+          ? `Remove validator on ${collName}`
+          : `Remove validator on ${collName} (removes ${conditions})`,
       operationClass: 'widening',
     },
   );

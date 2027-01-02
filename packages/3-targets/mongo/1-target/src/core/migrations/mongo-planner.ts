@@ -39,6 +39,7 @@ import { planEnumValueRewrites } from './mongo-enum-value-planning';
 import { planFieldFills } from './mongo-field-fills';
 import { modelsADropLoses } from './mongo-model-coordinates';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
+import { removedConditionsWarning } from './mongo-removed-conditions';
 import {
   type DiscriminatorFilter,
   type OrderedRewrite,
@@ -88,7 +89,7 @@ export type PlanCallsResult =
   | {
       readonly kind: 'success';
       readonly calls: FrameworkOpFactoryCall[];
-      /** One for each change a collection's control policy left out of the plan. */
+      /** One for each change a collection's control policy left out of the plan, and for each validator change that removes conditions somebody added by hand. */
       readonly warnings: readonly MongoPlannerConflict[];
     }
   | { readonly kind: 'failure'; readonly conflicts: MongoPlannerConflict[] };
@@ -97,7 +98,7 @@ type MongoPlanCallsResult =
   | {
       readonly kind: 'success';
       readonly calls: OpFactoryCall[];
-      /** One for each change a collection's control policy left out of the plan. */
+      /** One for each change a collection's control policy left out of the plan, and for each validator change that removes conditions somebody added by hand. */
       readonly warnings: readonly MongoPlannerConflict[];
     }
   | { readonly kind: 'failure'; readonly conflicts: MongoPlannerConflict[] };
@@ -244,6 +245,10 @@ function planMongoCalls(
     drops.push(...planned.drops);
     creates.push(...planned.creates);
     validatorOps.push(...planned.validatorOps);
+    const conditions = schemas.origin.collection(collName)?.validator?.otherConditions;
+    if (conditions !== undefined && planned.validatorOps.length > 0) {
+      warnings.push(removedConditionsWarning(collName, conditions));
+    }
     mutableOptionOps.push(...planned.mutableOptionOps);
     collDrops.push(...planned.collDrops);
     conflicts.push(...planned.conflicts);

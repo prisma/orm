@@ -137,6 +137,7 @@ import {
 } from './mongo-out-copy-reruns';
 import { byHandRenamePlacement, thenEmit } from './mongo-plan-text';
 import { type PlannedMigration, plannedMigrationsOf } from './mongo-planned-migrations';
+import { HandWrittenConditions, removedConditionsFailure } from './mongo-removed-conditions';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -2547,6 +2548,8 @@ export class MongoMigrationRunner {
 
     let operationsExecuted = 0;
 
+    const handWritten = new HandWrittenConditions();
+
     const run: SignedRun = { options, space, progress, wrote, signature: existingSignature };
     /** Records the migrations that end before operation `next`. Those whose every operation was found done on a database without a signature wait for {@link recordBeforeChange}: until then its schema may already be ahead of them, and `db sign` can adopt it. */
     const recordFinished = async (next: number) => {
@@ -2689,6 +2692,26 @@ export class MongoMigrationRunner {
               )
             );
           }
+        }
+
+        const dirName = migrationDirNameAt(options.migrationEdges, operationIndex);
+        if (runPrechecks && dirName !== undefined) {
+          const collections =
+            validatorSetBy(operation) === undefined
+              ? []
+              : await inspectionExecutor.listCollections(new ListCollectionsCommand());
+          const removed = handWritten.removedBy(operation, collections);
+          if (removed !== undefined) {
+            return notOk(
+              removedConditionsFailure(removed, {
+                operation,
+                space,
+                dirName,
+                rerun: rerunText('Then run the command again', ran(operationIndex)),
+              }),
+            );
+          }
+          handWritten.follow(operation, collections);
         }
 
         const notRecordedBefore = await recordBeforeChange();

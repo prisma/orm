@@ -22,7 +22,8 @@ import { verifierDisposition } from './schema-verify/verifier-disposition';
  *
  * Each issue's `path` carries the coordinate — `[collectionName]` for a
  * whole-collection finding, `[collectionName, 'index:…' | 'validator' |
- * 'options']` for an auxiliary — and `expected`/`actual` carry the real
+ * 'validator:…' | 'options']` for an auxiliary, where `validator:…` names one
+ * condition a validator has beside its `$jsonSchema` — and `expected`/`actual` carry the real
  * Mongo schema-IR node the finding concerns.
  */
 export interface MongoSchemaDiff {
@@ -143,6 +144,17 @@ const UNFINISHED_INDEX_EXPLANATION: NodeMismatchExplanation = {
   cause: 'in-progress',
 };
 
+/** What `db verify` says of a condition or a validator that only the database has. The command line advises `db update` for every difference, and on a managed collection that deletes it. */
+function addedByHand(what: string, controlPolicy: ControlPolicy): NodeMismatchExplanation {
+  return {
+    cause: 'differs',
+    text:
+      controlPolicy === 'managed'
+        ? `Somebody added ${what} by hand or in a migration.ts. db update removes it, and the database may hold the only copy, so ask first what it is for`
+        : `Prisma leaves ${what} alone, because the control policy of the collection is ${controlPolicy}`,
+  };
+}
+
 function diffIndexes(
   collName: string,
   live: MongoSchemaCollection,
@@ -225,6 +237,7 @@ function diffValidator(
       {
         path: [collName, 'validator'],
         actual: live.validator,
+        explanation: addedByHand('this validator', collectionControlPolicy),
       },
       strict ? 'fail' : 'warn',
       failures,
@@ -251,6 +264,20 @@ function diffValidator(
         actual: liveVal,
       },
       'fail',
+      failures,
+      warnings,
+    );
+  }
+
+  for (const condition of Object.keys(liveVal.otherConditions ?? {})) {
+    emitMongoIssueUnderControlPolicy(
+      collectionControlPolicy,
+      {
+        path: [collName, `validator:${condition}`],
+        actual: liveVal,
+        explanation: addedByHand(`the condition ${condition}`, collectionControlPolicy),
+      },
+      strict ? 'fail' : 'warn',
       failures,
       warnings,
     );

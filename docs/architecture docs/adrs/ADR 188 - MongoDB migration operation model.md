@@ -167,6 +167,16 @@ It passes when nothing matches. When a document matches, the runner counts them 
 
 Each operation of a migration is self-contained: its precheck, execute and postcheck are about that operation only. The document check belongs to the operation that adds or changes the validator, and no other operation carries it. It runs after the plan's rewrites, so it checks the documents those rewrites produced. A migration that stops at it leaves its earlier operations applied, as any MongoDB migration that stops part way does: an index drop stays dropped, and documents a rewrite changed stay changed, so they may fail their updates under the validator still in place until the migration finishes. Their postchecks let a re-run skip them, and the re-run finishes the migration once the documents fit. To apply a validator over documents that do not fit, under `db migrate`, set `checkDocuments: false` on its validator change in `migration.ts`.
 
+### A validator change is about the whole validator
+
+A validator is a query. Beside the `$jsonSchema` from the contract, it can hold conditions that somebody added by hand, such as an `$expr`, and the database may have the only copy. MongoDB replaces the whole validator with each `collMod`.
+
+**The postcheck of a `collMod` compares the whole validator,** as the one of `createCollection` does. A validator with our `$jsonSchema` and an `$expr` beside it is not what the operation sets, so [the operation may not be skipped](../../design/subjects/migrations/running.md#every-operation-is-checked-before-and-after). A `collMod` that `8.0.1` wrote compares only the `$jsonSchema`. It keeps that check, and its hash.
+
+**`db migrate` stops right before an operation that would remove such a condition,** with `MIGRATION.PRECHECK_FAILED`. An operation that sets the condition to the same value goes on. The runner makes this check itself and doesn't read it from `ops.json`, so it also holds for migrations that `8.0.1` wrote. Operations that `db update` plans from the contract go on, and the planner warns, because the purpose of `db update` is to make the database match the contract.
+
+**The runner goes on over a condition that the same run added,** if the validator didn't hold it before. Otherwise a new database could not pass a history that sets a condition in one migration and drops it in a later one. A condition that the database held before the run stays protected, also when an earlier operation of the run sets it to the same value.
+
 ### An index is in the list before it is finished
 
 To create an index, MongoDB reads every document of the collection. It calls this the build of the index. `listIndexes` lists the index from the beginning. If a document doesn't fit, for example because two hold the same value of a unique index, MongoDB removes the index again. It also goes on when the client that asked for the index is gone.

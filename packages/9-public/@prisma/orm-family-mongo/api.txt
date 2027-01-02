@@ -3373,6 +3373,7 @@
 ./schema-ir: class MongoSchemaIndex, required method accept<R>(visitor: MongoSchemaVisitor<R>): R
 ./schema-ir: class MongoSchemaValidator extends MongoSchemaIRNode
 ./schema-ir: class MongoSchemaValidator, constructor(options: MongoSchemaValidatorOptions)
+./schema-ir: class MongoSchemaValidator, readonly optional property otherConditions?: Readonly<Record<string, unknown>>
 ./schema-ir: class MongoSchemaValidator, readonly required property id = "validator"
 ./schema-ir: class MongoSchemaValidator, readonly required property jsonSchema: Record<string, unknown>
 ./schema-ir: class MongoSchemaValidator, readonly required property nodeKind: "validator"
@@ -3405,6 +3406,7 @@
 ./schema-ir: interface MongoSchemaIndexOptions, readonly required property keys: ReadonlyArray<MongoIndexKey>
 ./schema-ir: interface MongoSchemaIndexOptions, readonly required property name: string
 ./schema-ir: interface MongoSchemaValidatorOptions
+./schema-ir: interface MongoSchemaValidatorOptions, readonly optional property otherConditions?: Readonly<Record<string, unknown>> | undefined
 ./schema-ir: interface MongoSchemaValidatorOptions, readonly required property jsonSchema: Record<string, unknown>
 ./schema-ir: interface MongoSchemaValidatorOptions, readonly required property validationAction: 'error' | 'warn'
 ./schema-ir: interface MongoSchemaValidatorOptions, readonly required property validationLevel: 'moderate' | 'strict'

@@ -883,6 +883,8 @@ Schema verification found that the live database schema does not satisfy the con
 
 **Extension in another named schema (PostgreSQL).** An extension the contract declares in one named schema and that is installed in another fails this check with `extension "vector" is installed in schema "prisma", and the contract declares it in schema "public".`, followed by the same remedy: `prisma db update` plans the move, or add `setExtensionSchema` to the migration.
 
+**On MongoDB, a finding such as `users/validator:$expr`, or an extra `users/validator`,** is a condition that somebody added to the collection's validator by hand or in a `migration.ts`. `db update` removes it, also when nothing else differs, and `db init` refuses, because it only adds to a schema. The database may hold the only copy. `prisma db schema` prints it in full. Without `--strict`, `db verify` only warns about it. If it has to stay, leave `--strict` away, or the command fails each time.
+
 ### CONTRACT.SIGNATURE_MISMATCH
 
 The database is signed with a different contract than the one the command or client has. `db verify` reports it as an `error` diagnostic on a completed run that exits `4`; the SQL runtime reports it as a warning during startup signature verification. When the storage hashes differ, `db verify`, which does not read the database's change policy, gives three choices, each with the condition it needs: `db migrate` where migrations on disk lead to the contract and the policy permits `migrate` (`migration status` shows whether they do), `db update` where the contract is the one the database should be at, no migration leads to it and the policy permits `reconcile`, or deploying the newer contract where the database's is newer than the application's; when only the profile hashes differ, it advises `db sign`, which checks the database provides the contract's capabilities and records them. Payload: `expected`, `actual`. Renamed from `CONTRACT.MARKER_MISMATCH`.
@@ -2826,7 +2828,15 @@ MongoDB commits each command as it runs, so a command that stops after some of t
 
 **A key inside a MongoDB field that a validator change makes required.** When the documents that do not fit a new validator lack a key inside a value object or an embedded model that the change makes required, the `why` names the key by its dotted stored path, such as `home.seen`, and the `--backfill` statement of its field, such as `--backfill Address.seen`, when the planner would accept it.
 
-Payload: `failedCheck` (`operationId`, `phase`, `description`, and `expectation` when the check states one; on MongoDB, `operationId` in its place when a check before an operation fails in a run that began without a signature and has recorded a migration; a failed postcheck keeps its `failedCheck`), `databaseUnchanged`, `rowsWithoutValue` or, on SQLite, `failedTypeChange` when the check found them, and `blockingObjects` (each `{ kind, name }`) for a schema that still holds objects. On MongoDB: `operationId`, `name` for a field or key rename and for a removed enum value, `rowsHoldingValue` for a removed enum value that a required field holds, and `documentsFailingValidator` (`collection`, `documents`, `documentId` as `mongosh` writes it, `query`, and the field names in `requires` and `retypes`) for a validator change whose documents do not fit.
+**A condition somebody added to a MongoDB validator.** `db migrate` stops right before an operation that would remove a condition which the collection's validator holds beside its `$jsonSchema`, such as an `$expr`. Somebody added it by hand or in an earlier migration, and the database may hold the only copy. An operation that sets a condition of the same name to another value stops, too. `db update` stops in the same way at a migration of an extension. The message prints a line for `mongosh` that adds the condition and one that removes it. Save the first one, ask what the condition is for, and then do one of these:
+
+- **It may go.** Run the line that removes it from this database, and start the command again.
+- **It has to stay.** In the migration's `migration.ts`, write it into the validator of the operation that stopped, beside its `$jsonSchema`. The message prints the text. `setValidation` takes only a `$jsonSchema`, so replace it with a `collMod`. If the operation sets a condition of the same name to another value, put both into `$and: [{ $expr: <its own> }, { $expr: <the other> }]`, and also run the line that removes it from this database. Then run the `migration.ts` with `node`, and start the command again. Another database that has already applied the migration doesn't get the condition from it, so add it there with the line that adds it. Each later migration that changes this validator has to set the condition again. A later migration that drops it on purpose stops on each database that has it, and there somebody has to run the line that removes it.
+- **It has to stay, and the migration comes from an extension.** Run the line that removes it, then the command, then the line that adds it.
+
+Operations of the migration that ran before stay applied, and the next run skips those whose check shows it.
+
+Payload: `failedCheck` (`operationId`, `phase`, `description`, and `expectation` when the check states one; on MongoDB, `operationId` in its place when a check before an operation fails in a run that began without a signature and has recorded a migration; a failed postcheck keeps its `failedCheck`), `databaseUnchanged`, `rowsWithoutValue` or, on SQLite, `failedTypeChange` when the check found them, and `blockingObjects` (each `{ kind, name }`) for a schema that still holds objects. On MongoDB: `operationId`, `name` for a field or key rename and for a removed enum value, `rowsHoldingValue` for a removed enum value that a required field holds, `removedConditions` (`space`, `migration`, `collection` and the names in `conditions`), and `documentsFailingValidator` (`collection`, `documents`, `documentId` as `mongosh` writes it, `query`, and the field names in `requires` and `retypes`) for a validator change whose documents do not fit.
 
 #### Moving a MongoDB collection aside
 
@@ -3150,6 +3160,10 @@ An invariant id that no migration on disk provides. `db migrate --to <ref>` and 
 ### MIGRATION.UNKNOWN_REF
 
 A ref name was used (read, resolved, or deleted via `migration ref` commands) but no ref file with that name exists. Create it with `prisma migration ref set <name> <hash>`, or run `migration ref list` to see what exists. Payload: `ref` (`{ name }`), and `filePath` or `availableRefs` depending on the site.
+
+### MIGRATION.VALIDATOR_CONDITION_REMOVED
+
+A `warn` diagnostic of `db update` on MongoDB: it changes or removes the validator of a collection, and that removes a condition beside the `$jsonSchema`, such as an `$expr`, which somebody added by hand. The `why` holds a line for `mongosh` that adds the condition to the validator the collection has after the change. The command prints its warnings when it ends, so run it with `--dry-run` first if a database may hold such a condition.
 
 ### MIGRATION.VARIANT_ROWS_NOT_MOVED
 

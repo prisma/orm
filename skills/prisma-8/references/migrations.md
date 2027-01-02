@@ -760,6 +760,38 @@ Every `prisma` command here addresses the database `prisma.config.ts` names, so 
 
 If the failure was an out-of-band side-effect that left external systems half-changed, repair those by hand before re-applying.
 
+## Workflow — A rule somebody added to a MongoDB validator
+
+Prisma gives a MongoDB collection a validator with a `$jsonSchema` made from the contract. Somebody can add a rule of their own beside it by hand, such as `$expr: { $ne: ['$name', 'root'] }`. A contract can't hold it, and the database may have the only copy.
+
+You are here when `db migrate` stopped with `meta.removedConditions`, when `db verify` reports `users/validator:$expr` or an extra `users/validator`, or before you run `db update` on such a database.
+
+1. **Save the rule.** The error of `db migrate` prints a line for `mongosh` that adds it back. Otherwise `prisma db schema --db <url>` prints it as `condition {…}` under the collection's `validator`, in the form that `mongosh` takes. Don't copy it from `--json`, which writes an ObjectId as a plain string.
+2. **Ask the user what the rule is for and whether it may go.** Don't run `db update` only because `db verify` advises it: that removes the rule, also when nothing else differs.
+3. **It may go:** run the line from the error that removes it from this database, then `db migrate` again. Or run `db update`, where the database's policies permit it.
+4. **It has to stay:** in the `migration.ts` of the operation that stopped, write the rule beside the operation's own `$jsonSchema`. The error prints the text. Then run the file with `node`, commit, and run `db migrate` again.
+
+   ```ts
+   collMod(
+     'users',
+     {
+       validator: {
+         $jsonSchema: { /* as it is in this file */ },
+         $expr: { $ne: ['$owner', new ObjectId('64b000000000000000000001')] },
+       },
+       validationLevel: 'strict',
+       validationAction: 'error',
+     },
+     { id: 'validator.users.update', operationClass: 'widening', checkDocuments: true },
+   );
+   ```
+
+   Import `ObjectId` and other BSON classes from `@prisma/orm-mongo/bson`. `setValidation` takes only a `$jsonSchema`, so replace it with `collMod`.
+
+Tell the user what keeping it costs: `db verify` goes on warning, `--strict` fails, and each later migration that changes this validator has to set the rule again. If one forgets it, a new database loses the rule without a message. A migration can't drop the rule later by itself: `db migrate` stops on each database that has it, and there somebody has to run the line that removes it.
+
+A database that has already applied the migration doesn't get the rule from the changed file. Add it there with the line that adds it. At an extension's migration, where `db update` stops as well, run the line that removes the rule, then the command, then the line that adds it.
+
 ## Workflow — Recover from `MIGRATION.HASH_MISMATCH`
 
 The concept: `migrationHash` is content-addressed. A mismatch means `migration.json`'s stored hash disagrees with the hash recomputed from `ops.json` (and metadata). The cause is that `ops.json` or `migration.json` was edited by hand or only partly written; an edit to `migration.ts` alone does not cause it. On MongoDB, Prisma 8.0.1 or earlier also wrote such a package when `migration.ts` held a date, an ObjectId or another BSON value; self-emitting with a later release repairs it. If a database has already applied the migration, restore the package from version control: self-emitting keeps an edited `createdAt`, or writes a new one when the file cannot be read, and so can give the migration a new hash that the database's ledger does not know. If no database has applied it, self-emit it:

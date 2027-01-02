@@ -551,7 +551,8 @@ export function callInSentence(call: RemoveStoredValueCall | ReplaceStoredValueC
   return `${call.factoryName}(${sourceOnOneLine(call.options)})`;
 }
 
-function sourceOnOneLine(value: unknown): string {
+/** A value as TypeScript that builds it, on one line. */
+export function sourceOnOneLine(value: unknown): string {
   const scalar = typescriptScalarText(value);
   if (scalar !== undefined) return scalar;
   if (Array.isArray(value)) {

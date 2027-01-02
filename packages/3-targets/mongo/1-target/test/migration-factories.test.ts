@@ -624,12 +624,12 @@ describe('collMod', () => {
     expect(op.postcheck).toHaveLength(1);
     const postcheckFilter = op.postcheck[0]!.filter as MongoAndExpr;
     expect(postcheckFilter).toBeInstanceOf(MongoAndExpr);
-    // Must contain: name + validationLevel + validationAction + $jsonSchema body
+    // Must contain: name + validationLevel + validationAction + the whole validator
     expect(postcheckFilter.exprs).toHaveLength(4);
     const schemaFilter = postcheckFilter.exprs[3] as MongoFieldFilter;
     expect(schemaFilter).toBeInstanceOf(MongoFieldFilter);
-    expect(schemaFilter.field).toBe('options.validator.$jsonSchema');
-    expect(schemaFilter.value).toEqual(schema);
+    expect(schemaFilter.field).toBe('options.validator');
+    expect(schemaFilter.value).toEqual({ $jsonSchema: schema });
   });
 
   it('has no postcheck when validator is empty (removal)', () => {

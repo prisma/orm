@@ -1662,18 +1662,13 @@ export function setValidation(
 }
 
 /**
- * Matches the collection's validator body. MongoDB returns the validator through `listCollections`
- * with its keys in the order given, so the order-sensitive comparison holds once the collMod ran; a
- * validator written by hand with another key order only makes the collMod run again.
+ * Matches the collection's whole validator, so one with a condition the operation does not set is not
+ * taken as applied. MongoDB returns the validator through `listCollections` with its keys in the order
+ * given, so the order-sensitive comparison holds once the collMod ran; a validator written by hand
+ * with another key order only makes the collMod run again.
  */
-function validatorBodyFilter(validator: Readonly<Record<string, unknown>>): MongoFilterExpr {
-  const { $jsonSchema, ...rest } = validator;
-  return $jsonSchema !== undefined && Object.keys(rest).length === 0
-    ? MongoFieldFilter.eq(
-        'options.validator.$jsonSchema',
-        blindCast<MongoValue, 'a $jsonSchema validator is a plain BSON document'>($jsonSchema),
-      )
-    : MongoFieldFilter.eq('options.validator', documentValue(validator));
+function validatorFilter(validator: Readonly<Record<string, unknown>>): MongoFilterExpr {
+  return MongoFieldFilter.eq('options.validator', documentValue(validator));
 }
 
 /**
@@ -1753,7 +1748,7 @@ export function collMod(
               ...(stored.validationAction
                 ? [MongoFieldFilter.eq('options.validationAction', stored.validationAction)]
                 : []),
-              validatorBodyFilter(stored.validator ?? {}),
+              validatorFilter(stored.validator ?? {}),
             ]),
             expect: 'exists' as const,
           },
