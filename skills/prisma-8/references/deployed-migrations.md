@@ -17,7 +17,7 @@ With `prisma6Schema` as the contract source, run only `contract emit` and `db si
 ## When Not to Use
 
 - The database's signature names a contract outside the migration graph (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`) → `references/migrations.md` § *Workflow — A database whose contract signature is not in the migration graph*.
-- A migration failed part way on MySQL or MongoDB → `references/migrations.md` § *Workflow — Recover from a partially-applied migration* first, then come back here.
+- A migration failed part way on MySQL, MariaDB or MongoDB → `references/migrations.md` § *Workflow — Recover from a partially-applied migration* first, then come back here.
 - A database with no contract signature that is already ahead of the migrations → `references/migrations.md` § *Common Pitfalls*, "Replaying migrations onto a database that is already ahead".
 - `main` moved while your branch has a migration → `references/migration-review.md` § *Workflow — bring `main` into your branch*.
 
