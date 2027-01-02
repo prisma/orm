@@ -23,7 +23,6 @@
 (not exported) interface DbVerifyOptions, readonly required property skipSignature: boolean
 (not exported) interface DbVerifyOptions, readonly required property strict: boolean
 (not exported) interface ExecuteDbSignSuccess
-(not exported) interface ExecuteDbSignSuccess, readonly optional property appWarnings?: readonly SchemaDiffIssue[]
 (not exported) interface ExecuteDbSignSuccess, readonly required property changePolicy: readonly ChangeStrategy[]
 (not exported) interface ExecuteDbSignSuccess, readonly required property removedSignatures: readonly LeftoverSignature[]
 (not exported) interface ExecuteDbSignSuccess, readonly required property signaturesNotRemoved: readonly SignatureNotRemovedReport[]

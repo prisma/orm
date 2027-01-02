@@ -795,12 +795,13 @@ export function createDbSignCommand(
         );
         const databaseRefused = refusing.length > 0;
         const app = spaces.find((outcome) => outcome.space === APP_SPACE_ID);
+        const appSchema = app === undefined ? undefined : failedSchemaOf(app)?.schema;
         const deleted =
           recovery.kind === 'db-update'
             ? deletedByDbUpdate({
                 contract,
-                issues: (app === undefined ? undefined : failedSchemaOf(app))?.schema.issues ?? [],
-                warnings: signed.value.appWarnings ?? [],
+                issues: appSchema?.issues ?? [],
+                warnings: appSchema?.warnings?.issues ?? [],
               })
             : { issues: [], warnings: [] };
         const verdictDiagnostic = (space: string, schema: VerifyDatabaseSchemaResult) =>
