@@ -242,6 +242,12 @@ export function fetchReleaseTag(tag, root) {
   }
 }
 
+// A JSON file as it is at the release's tag, or undefined where the tag does not have it.
+export function jsonAtTag(tag, file, root) {
+  if (git(['ls-tree', '--name-only', tag, '--', file], root).trim() === '') return undefined;
+  return JSON.parse(git(['show', `${tag}:${file}`], root));
+}
+
 // The published packages at the release's tag, each with the version it was published at, from
 // their package.json files.
 export function packagesAtTag(tag, root) {

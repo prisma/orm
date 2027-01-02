@@ -271,9 +271,9 @@ function reachedDeclarationFiles(packageRoot, options) {
 
 // The names of the markers a package's declarations make, as `markedName` gives them, each with the
 // files that declare it.
-function markedNamesOf(packageRoot, options) {
+function markedNamesOf(declarationFiles) {
   const found = { class: new Map(), symbol: new Map() };
-  for (const file of reachedDeclarationFiles(packageRoot, options)) {
+  for (const file of declarationFiles) {
     const source = ts.createSourceFile(
       file,
       readFileSync(file, 'utf8'),
@@ -299,6 +299,10 @@ const packageRootOf = (fileName, name) => {
   return at < 0 ? undefined : fileName.slice(0, at + marker.length);
 };
 
+// V8 reports a stack overflow only as a RangeError with this message.
+export const isStackOverflow = (error) =>
+  error instanceof RangeError && error.message === 'Maximum call stack size exceeded';
+
 // `packageOf` gives the name and folder of the package a file belongs to, and `isOwn` whether a
 // package name is one of ours. Source files are kept for the host's life, so the programs one
 // package is compiled in share them; the test files themselves change between programs and are
@@ -307,7 +311,11 @@ export function createCompareHost(options, { packageOf, isOwn }) {
   const host = ts.createCompilerHost(options);
   const readSourceFile = host.getSourceFile.bind(host);
   const files = new Map();
+  let edits = 0;
   const symbolsByRoot = new Map();
+  // For the folder of each copy of our packages that was read: the package's name, and the
+  // declaration files its entry points reach.
+  host.ownPackages = new Map();
   // Two unique symbols with one name in one package cannot be told apart by anything an edit to
   // the package does not change, so both get the one name; they are listed in `mergedSymbols`.
   host.mergedSymbols = new Set();
@@ -316,9 +324,11 @@ export function createCompareHost(options, { packageOf, isOwn }) {
   host.mergedClasses = new Set();
   const symbolNameIn = ({ name, root }) => {
     if (!symbolsByRoot.has(root)) {
-      symbolsByRoot.set(root, markedNamesOf(root, options));
-      for (const [className, files] of symbolsByRoot.get(root).class) {
-        if (files.length > 1) host.mergedClasses.add(`${name}:${className}`);
+      const files = reachedDeclarationFiles(root, options);
+      host.ownPackages.set(root, { name, files });
+      symbolsByRoot.set(root, markedNamesOf(files));
+      for (const [className, declaring] of symbolsByRoot.get(root).class) {
+        if (declaring.length > 1) host.mergedClasses.add(`${name}:${className}`);
       }
     }
     return (symbol) => {
@@ -328,15 +338,13 @@ export function createCompareHost(options, { packageOf, isOwn }) {
       return `unique symbol ${name}:${symbol}`;
     };
   };
-  host.getSourceFile = (fileName, languageVersion, onError, shouldCreate) => {
-    if (!DECLARATION_FILE.test(fileName)) {
-      return readSourceFile(fileName, languageVersion, onError, shouldCreate);
-    }
-    const key = `${fileName}\0${JSON.stringify(languageVersion)}`;
+  const sourceFile = (fileName, languageVersion, edit) => {
+    const key = `${fileName}\0${JSON.stringify(languageVersion)}\0${edit ? edit.id : ''}`;
     if (!files.has(key)) {
-      const text = host.readFile(fileName);
+      const read = host.readFile(fileName);
       let file;
-      if (text !== undefined) {
+      if (read !== undefined) {
+        const text = edit ? edit.apply(fileName, read) : read;
         const owner = TYPESCRIPT_LIB.test(fileName) ? undefined : packageOf(fileName);
         const own = owner !== undefined && isOwn(owner.name);
         const rewritten =
@@ -352,6 +360,21 @@ export function createCompareHost(options, { packageOf, isOwn }) {
       files.set(key, file);
     }
     return files.get(key);
+  };
+  host.getSourceFile = (fileName, languageVersion, onError, shouldCreate) =>
+    DECLARATION_FILE.test(fileName)
+      ? sourceFile(fileName, languageVersion)
+      : readSourceFile(fileName, languageVersion, onError, shouldCreate);
+  // A host that reads the files in `edited` through `apply`, and shares all others with this one.
+  host.withEdited = (edited, apply) => {
+    const edit = { id: ++edits, apply };
+    return {
+      ...host,
+      getSourceFile: (fileName, languageVersion, ...rest) =>
+        edited.has(fileName)
+          ? sourceFile(fileName, languageVersion, edit)
+          : host.getSourceFile(fileName, languageVersion, ...rest),
+    };
   };
 
   // Two installs of one third-party version, with different peers, are two packages to

@@ -65,10 +65,11 @@ CI checks every pull request for changes that would break code written against t
 | The last release's example apps | A changed query result type, which is computed from the user's contract and can change while no declaration does | The apps under `examples/`, as they were at the last release, are compiled against the current build | On an error nobody has recorded |
 | The API list and the description | A new or changed export, including one made by accident | Each package commits a generated `api.txt`. A pull request that changes one must name each changed export in its description, with a reason | Until the description names each change |
 
-Four rules complete the decision:
+Five rules complete the decision:
 
 - **The last release** is the newest release tag at or below the version in the root `package.json` of the branch the pull request merges into. Development builds do not count, and the registry's `latest` tag is not consulted. Each package is compared with its version at the release's tag, read from its `package.json` there. From release 8.0 that version can differ from the root version: it shows the package's maturity level, as in `8.0.1-ea.0`. Before it publishes a release, and on every dry run of one, the publish workflow refuses if the committed versions differ from the ones it is about to publish, so the version at a release's tag is the version on the registry. A manual publish under any other registry tag, such as `beta`, skips that check. When no tag for its version exists yet, it creates one, which the job reads like any other. The release procedures never publish that way, and they say never to publish under `beta` while a release has no tag.
 - **A break fails unless it is recorded as deliberate,** with a reason, in a file beside the package. The record stops applying when the export changes again.
+- **A further value of an input set is no break.** An input set is one whose values users only pass to us, and [ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md) lets it grow. Such a change needs no record, and the report names it. This holds only where the check [can show](#a-further-value-of-an-input-set) that nothing else changes.
 - **An API whose name carries a maturity level may break.** A break in an export named `ea_…`, `preview_…` or `rc_…` is listed and never fails, with one exception described under [Names that carry a level](#names-that-carry-a-level).
 - **A check that could not compare fails.** A registry that cannot be reached, or a package that cannot be read, must not look like a pass.
 
@@ -184,6 +185,30 @@ A type that has no members to split into, such as a function or a union, stops a
 
 A comparison therefore counts as a pass only when TypeScript's own comparison passed, on the whole type or on each of its members. Each package has ten minutes. A failure that could not be confirmed in that time is reported as a break, so a slow machine cannot hide one.
 
+### A further value of an input set
+
+ADR 341 lets a set that is an input gain a value in any release. For example, `NodeMismatchExplanation.cause` is `'differs' | 'possibly-equivalent'`, and gains `'in-progress'`. An implementation of `explainMismatch()` passes it to us, so nobody's code breaks. But TypeScript finds a difference wherever an export gives the type to users, in this case in 361 comparisons of 14 packages.
+
+So when comparisons break and an input set has grown, the check writes the further value into the last release's own declaration of that set. A break is then no break if both of these hold:
+
+1. **The same comparison passes against the release with the value.** So there is no other break. It also shows that the set stands only where it stood: if the build writes `type Direction = OrderByDirection` where the release had `type Direction = 'asc' | 'desc'`, the release's `Direction` still lacks the value, and the comparison fails.
+2. **The value decides nothing else in the release.** The release with the value is compared with its unchanged copy, side by side.
+   - **One difference is allowed:** a union that holds the values of exactly the set, and now holds the further value too. Beside them it may hold `null`, `undefined` and types that aren't single values, such as an object type.
+   - **Any other effect of the value is a difference.** With a parameter of type `Record<OrderByDirection, string>`, users would have to supply a further key. The value can also lead to another branch of a conditional type, to another template literal made from the set, or into a union that holds the set and other values, such as `OrderByDirection | 'none'`. A condition or a key that only contains the set counts as a difference, too, because the set may decide its result.
+   - **Whatever can't be compared is a difference:** what this comparison has no rule for, what TypeScript can't resolve, and what is too large to finish. So a gap in its rules leaves a break reported.
+   - **A generic type is compared as it is declared, too.** The other comparisons see it only with its defaults or `never` as its arguments, where a condition on a type parameter is gone.
+
+If either test fails, is undecided or runs out of time, the break is reported as without this rule. A result that wasn't reported because of an excused break is reported in its place: another break of the same export, such as a value that can only be imported as a type now, or a member that is undecided.
+
+Which sets count is read from `packages/9-public/value-sets.json`, by package and name. A set has to be an `input` both at the last release's tag and in the pull request. Otherwise one pull request could turn a closed set into an input, and the next one add the value. A value counts for nothing here if:
+
+- its set has lost a value, because that is a renamed value;
+- the entry matches no type or several, or the set is listed twice;
+- another listed set that isn't an input changes along with it. If the check can't read one of those sets in the last release, it excuses nothing, and names the set as a problem;
+- the set isn't written as a union of string or number literals.
+
+Open sets are left out, because a further member of a union of objects can lack a property that the member for a later value has, and that is a real break. Type parameters are left out, because ADR 341 lets them grow only under a condition.
+
 ### Making sure the tests ran
 
 A check like this can pass because it compared nothing. Three safeguards prevent that:
@@ -225,6 +250,8 @@ Under each break, the job prints a record. The author pastes it into the package
 
 `kind` is `break` for a deliberate break, which the release notes must name. It is `allowed` for a change the policy permits and the check reports anyway: either the change is safe for users, or it breaks only an API with a level that the check cannot recognise as one. The fingerprint covers the export's lines in `api.txt` and the lines of every type of the same package that they use. When any of them changes, the record stops applying and the break is reported again, so a record cannot hide a later, different break. A record whose export no longer breaks fails the job, so it cannot outlive its break either. Changing a record file is itself an API change, which the description must name.
 
+One kind of record may outlive its break: that of a break that is excused as [a further value of an input set](#a-further-value-of-an-input-set). A record of such a break that still applies is kept as it is, and one that has stopped applying neither fails the job nor has to be removed. Otherwise an unrelated change to the same export would fail until somebody removed a record that was right when it was made.
+
 ## How the example apps cover result types
 
 Each app under `examples/` imports the published packages by name, and its type tests assert exact result types against a committed contract.
@@ -253,7 +280,7 @@ Reviewers, people and agents, then judge what CI cannot: whether each addition i
 
 - Where the checks are required, a break cannot merge unless someone records why, and a new export cannot merge unless the description names it.
 - The release notes must name each record of kind `break`. No check enforces that.
-- Some reported breaks are permitted by the policy, and someone has to record them as `allowed`.
+- Some reported breaks are permitted by the policy, and someone has to record them as `allowed`. A further value of an input set written as literals is not among them.
 - Some changed lines in an `api.txt` are not API changes, and the description must still name their package.
 - The type tests install a release on every run, so they need the registry. A full run takes several minutes, and several gigabytes of memory for the largest packages.
 - When a new release becomes the last release, the records made against the earlier one stop applying, and the job lists them as removable.
@@ -270,6 +297,8 @@ Reviewers, people and agents, then judge what CI cannot: whether each addition i
 - **Some other type changes:** a property made `readonly`, and a change to a type inside a namespace that holds only types, which is listed as not compared.
 - **A method users override.** If a class's method is not abstract, a subclass users write can still override it. A narrower return type on that method stops their override compiling. The check does not see it, because it treats a class as something users call, not something they extend, except for abstract members.
 - **A level on a member.** Only an export's own name is read, so a member named with a level, such as `Client.preview_run`, is checked like its export. Its break fails like any other, and is recorded as `allowed`.
+- **An effect of a further value of an input set that no comparison sees.** The rule for such a value excuses reported breaks, and looks at no export that passes. One that passes although the value breaks its users is `label<K extends string = OrderByDirection>(): (labels: Record<K, string>) => void`. Whoever calls the function that it returns has to supply a further key, and the run doesn't say so, because TypeScript's comparison doesn't look at the default of a type parameter. Nor does it look at its bound, as in `K extends OrderByDirection`, or at the bound of an inferred type, as in `infer U extends OrderByDirection`. Without the rule, the run would fail all the same, for the set itself.
+- **A set wrongly listed as an input.** The check trusts `value-sets.json`, so a further value of such a set passes where users do receive it. The report names the value, so a reviewer can see it.
 - **Third-party types.** Both sides use the same versions of third-party packages, so a dependency upgrade that changes what our packages expose is not seen.
 - **The `exports` field.** Each package's `exports` is written by the build and committed. One that is out of date is not seen.
 
@@ -282,4 +311,6 @@ Reviewers, people and agents, then judge what CI cannot: whether each addition i
 - **Type tests and example apps only, with no list**, as Drizzle, Kysely and Zod do. Nothing would notice an accidental export.
 - **Compiling the example apps from the pull request's branch.** The pull request could change an app to fit its own break.
 - **A list of which interfaces users implement.** It would remove the reports that are safe for users, at the cost of a list that goes out of date without anyone noticing.
+- **Recording a further value of an input set,** like other changes that the policy permits. One value needed 361 records, and a record stops applying when its export or a type it uses changes. So other pull requests would have had to renew records that have nothing to do with them.
+- **Taking the further value out of the build** and comparing again. This hides the break when the value itself is the break: with `type Direction = OrderByDirection`, or with a `Record` keyed by the set, both sides are equal once the value is gone.
 - **Failing when a package declares two classes or symbols with one name**, with a message asking for a rename, in place of undecided results. An unrelated change, or a bundler that merges two files, would then fail a pull request that did not cause it.

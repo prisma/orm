@@ -7,9 +7,16 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { createCompareHost, exportsReaching, nameText } from './compat-declarations.mjs';
+import {
+  createCompareHost,
+  exportsReaching,
+  isStackOverflow,
+  nameText,
+} from './compat-declarations.mjs';
+import { STAMP, TWIN_STAMP } from './compat-install.mjs';
 import { COMPILER_OPTIONS } from './compiler-options.mjs';
 import { apiFingerprint } from './fingerprint.mjs';
+import { declarationsNamed, furtherValuesOf, withFurtherValues } from './further-values.mjs';
 import { entryPointsOf } from './read-api.mjs';
 import {
   heldByAnotherName,
@@ -20,6 +27,7 @@ import {
 } from './read-exports.mjs';
 import { BREAKS_FILE, byLastRelease, exportLabel, normaliseMessage } from './records.mjs';
 import { isExemptExport } from './release.mjs';
+import { createTypeComparison } from './same-apart-from-values.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const HELPERS = join(here, 'compat-structural.ts');
@@ -133,11 +141,12 @@ const isConstructible = (symbol) => !hasConstructorWith(symbol, isRestricted);
 const isExtensible = (symbol) =>
   !hasConstructorWith(symbol, (modifier) => modifier.kind === ts.SyntaxKind.PrivateKeyword);
 
-// The comparisons of one export or member: TypeScript's own assignability, and the structural
-// mapping it falls back to.
+// The comparisons of one export or member: TypeScript's own assignability, the structural mapping
+// it falls back to, and the types they compare.
 const comparisons = (newer, older) => ({
   native: `requireAssignableTo<${newer}, ${older}>`,
   structural: `requireAssignableTo<StructuralNew<${newer}>, StructuralOld<${older}>>`,
+  sides: [{ newer, older }],
 });
 
 const isRestrictedMember = (declaration) =>
@@ -418,6 +427,12 @@ export function generateTests({
             texts: {
               native: `requireAssignableTo<ConstructorParameters<typeof ${release}.${name}>, ConstructorParameters<typeof ${current}.${name}>>`,
               structural: value.structural,
+              sides: [
+                {
+                  newer: `ConstructorParameters<typeof ${current}.${name}>`,
+                  older: `ConstructorParameters<typeof ${release}.${name}>`,
+                },
+              ],
             },
           });
         }
@@ -472,6 +487,10 @@ export function generateTests({
             texts: {
               native: `[${abstract.map((key) => `requireAssignableTo<${member(release, key)}, ${member(current, key)}>`).join(', ')}]`,
               structural: `[${abstract.map((key) => `requireAssignableTo<StructuralNew<${member(release, key)}>, StructuralOld<${member(current, key)}>>`).join(', ')}]`,
+              sides: abstract.map((key) => ({
+                newer: member(current, key),
+                older: member(release, key),
+              })),
             },
           });
         }
@@ -578,6 +597,22 @@ function render(entries, { stage = 'native', side = 'current', mustFail = true }
   return { lines, cases };
 }
 
+// A file with the types of each comparison as the release has them and as its twin does, one pair
+// of aliases for each. explainedByValues() compares the two of a pair.
+function renderSides(imports, compared) {
+  const lines = imports
+    .filter((entry) => entry.twin !== undefined)
+    .flatMap((entry) => [entry.release, entry.twin]);
+  const names = compared.map(({ segment }, index) =>
+    segment.texts.sides.map(({ newer, older }, side) => {
+      const name = `${index}_${side}`;
+      lines.push(`type release${name} = ${older};`, `type twin${name} = ${newer};`);
+      return [`release${name}`, `twin${name}`];
+    }),
+  );
+  return { text: `${lines.join('\n')}\n`, names };
+}
+
 const packageNameOf = (fileName) => packageOf(fileName)?.name;
 
 // The folder a package is installed in, as Node resolves it from a folder.
@@ -630,10 +665,6 @@ function programProblems(program, testFile, ownNames, names) {
 
 const lastMessageLine = (message) =>
   withoutRoot(ts.flattenDiagnosticMessageText(message, '\n').split('\n').at(-1).trim());
-
-// V8 reports a stack overflow only as a RangeError with this message.
-const isStackOverflow = (error) =>
-  error instanceof RangeError && error.message === 'Maximum call stack size exceeded';
 
 const isDeep = (code) => code === EXCESSIVELY_DEEP || code === EXCESSIVE_STACK_DEPTH;
 const deepOnly = (outcome) => [...outcome.codes].every(isDeep);
@@ -836,6 +867,230 @@ function currentProgram(dir) {
   };
 }
 
+const unionMembersOf = (type) => (type.isUnion() ? type.types : [type]);
+
+// The values of a set as one sorted text, or undefined where there are none to read. `path` is what
+// follows the type's name in the name of the set: nothing for the type's own values and its `kind`,
+// `property` for that property of every member of the union, and `kind.property` for that property
+// of the members that have the value `kind` in one of their properties.
+function valuesKeyOf(checker, type, path) {
+  const propertyOf = (part, name) => {
+    const property = checker.getPropertyOfType(part, name);
+    return property && unionMembersOf(checker.getTypeOfSymbol(property));
+  };
+  const parts = unionMembersOf(type);
+  const isValue = (part) => (part.flags & (ts.TypeFlags.Unit | ts.TypeFlags.StringLike)) !== 0;
+  const textOf = (part) =>
+    part.isStringLiteral() || part.isNumberLiteral() ? String(part.value) : part.intrinsicName;
+  let values;
+  if (path.length === 0) {
+    values = parts.flatMap((part) => (isValue(part) ? [part] : (propertyOf(part, 'kind') ?? [])));
+  } else {
+    const property = path.at(-1);
+    const held =
+      path.length === 1
+        ? parts
+        : parts.filter((part) =>
+            checker
+              .getPropertiesOfType(part)
+              .some(({ name }) =>
+                propertyOf(part, name).some(
+                  (value) => textOf(value) === path.slice(0, -1).join('.'),
+                ),
+              ),
+          );
+    values = held.flatMap((part) => propertyOf(part, property) ?? []);
+  }
+  return values.length === 0
+    ? undefined
+    : values
+        .map((value) => checker.typeToString(value, undefined, ts.TypeFormatFlags.NoTruncation))
+        .sort()
+        .join('\0');
+}
+
+// The generic types a comparison names, each as it is declared, with its type parameters. They are
+// compared with `never` as their arguments, so a condition on a type parameter is gone there, and
+// only the declaration still holds both of its branches.
+function declaredTypesIn(checker, node) {
+  const found = [];
+  const visit = (each) => {
+    const named = ts.isTypeReferenceNode(each)
+      ? each.typeName
+      : ts.isTypeQueryNode(each)
+        ? each.exprName
+        : undefined;
+    const local = named && checker.getSymbolAtLocation(named);
+    const symbol =
+      local && local.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(local) : local;
+    const parameters = (symbol?.declarations ?? []).flatMap(
+      ({ typeParameters }) => typeParameters ?? [],
+    );
+    if (parameters.length > 0) {
+      if (symbol.flags & TYPE_FLAGS) found.push(checker.getDeclaredTypeOfSymbol(symbol));
+      if (ts.isTypeQueryNode(each)) found.push(checker.getTypeOfSymbol(symbol));
+      found.push(...parameters.map((parameter) => checker.getTypeAtLocation(parameter)));
+    }
+    ts.forEachChild(each, visit);
+  };
+  visit(node);
+  return found;
+}
+
+// Whether writing the further values into the input sets also changes a set that is no input, as where
+// the last release has `type Closed = InputSet`, and which of these sets the check can't read.
+// `copies` gives a package's declaration files in the release and in its twin.
+function effectOnOtherSets(program, others, copies) {
+  const checker = program.getTypeChecker();
+  const unreadable = [];
+  const changed = [];
+  for (const { package: owner, type: name, released } of others) {
+    const [typeName, ...path] = name.split('.');
+    const valuesIn = (files) =>
+      declarationsNamed(
+        files.map((file) => program.getSourceFile(file)).filter((file) => file !== undefined),
+        typeName,
+      ).map(({ symbol }) => valuesKeyOf(checker, checker.getDeclaredTypeOfSymbol(symbol), path));
+    for (const { release, twin } of copies(owner)) {
+      const values = valuesIn(release);
+      // A set in a file that this package's types do not reach cannot matter to them.
+      const reached = release.every((file) => program.getSourceFile(file) !== undefined);
+      const found = values.length > 0 || reached;
+      if (released && found && !values.some((each) => each !== undefined)) {
+        unreadable.push(`${owner}: ${name}`);
+      }
+      if (values.join('\n') !== valuesIn(twin).join('\n')) changed.push(`${owner}: ${name}`);
+    }
+  }
+  return { changed, unreadable };
+}
+
+// The breaks that only further values of input sets make (ADR 336, "A further value of an input
+// set"). The values are written into the release's own declarations of each set. A break is explained
+// if both hold: the build passes the same comparison with this edited release, so nothing else has
+// changed; and the edited release differs from the unedited twin only in the unions that gained the
+// values, so a value has no other effect, such as a further required key. Whatever is undecided or
+// unfinished stays a break.
+function explainedByValues({
+  compared,
+  valueSets,
+  host,
+  imports,
+  options,
+  testFile,
+  deadline,
+  compareAgain,
+}) {
+  const explained = new Set();
+  const none = { explained, sets: [], problems: [] };
+  if (compared.length === 0 || valueSets.inputs.length === 0) return none;
+  const late = () => performance.now() > deadline;
+  const sideOf = (root) => {
+    const { version = '' } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    return version.endsWith(`-${STAMP}`)
+      ? 'release'
+      : version.endsWith(`-${TWIN_STAMP}`)
+        ? 'twin'
+        : 'current';
+  };
+  const filesOf = (owner, side) =>
+    [...host.ownPackages]
+      .filter(([root, each]) => each.name === owner && sideOf(root) === side)
+      .map(([, { files }]) => files);
+  const owners = new Set([...host.ownPackages.values()].map(({ name }) => name));
+  const grown = [...owners].flatMap((owner) => {
+    const current = filesOf(owner, 'current');
+    return current.length === 1
+      ? furtherValuesOf({
+          owner,
+          inputs: valueSets.inputs,
+          releaseCopies: filesOf(owner, 'release'),
+          current: current[0],
+        })
+      : [];
+  });
+  if (grown.length === 0 || late()) return none;
+
+  const gains = `a further value of an input set is allowed (${grown.map(({ package: owner, type, added }) => `${owner}: ${type} gains ${added.join(', ')}`).join('; ')})`;
+  const sides = renderSides(imports, compared);
+  const files = new Set(grown.flatMap(({ places }) => places.map(({ file }) => file)));
+  const widened = host.withEdited(files, (fileName, text) =>
+    withFurtherValues(fileName, text, grown),
+  );
+  writeFileSync(testFile, sides.text);
+  const program = ts.createProgram({ rootNames: [testFile], options, host: widened });
+  const checker = program.getTypeChecker();
+  const noneBecause = (why) => {
+    for (const { broken } of compared) broken.note = `${gains}, but no break is excused: ${why}`;
+    return none;
+  };
+  const copies = (owner) => {
+    const twins = filesOf(owner, 'twin');
+    return filesOf(owner, 'release').map((release, index) => ({
+      release,
+      twin: twins[index] ?? twins[0] ?? [],
+    }));
+  };
+  let effect;
+  try {
+    effect = effectOnOtherSets(program, valueSets.others, copies);
+  } catch (error) {
+    if (!isStackOverflow(error)) throw error;
+    return noneBecause('TypeScript ran out of stack reading the other sets of values');
+  }
+  if (effect.unreadable.length > 0) {
+    const problem = `${gains}, but no break is excused: the check cannot find the values of these other sets from value-sets.json in the last release, so it cannot tell whether they grow too: ${effect.unreadable.join(', ')}`;
+    return { ...none, problems: [problem] };
+  }
+  if (effect.changed.length > 0) {
+    return noneBecause(
+      `the value also changes ${effect.changed.join(', ')}, which value-sets.json doesn't list as an input set both in the last release and now`,
+    );
+  }
+
+  const again = compareAgain(compared, widened);
+  const counts = new Map();
+  const same = createTypeComparison(checker, grown, { deadline });
+  const source = program.getSourceFile(testFile);
+  const aliases = new Map(
+    source.statements.filter(ts.isTypeAliasDeclaration).map((alias) => [alias.name.text, alias]),
+  );
+  const typesOf = (name) => {
+    const { type } = aliases.get(name);
+    return [checker.getTypeFromTypeNode(type), ...declaredTypesIn(checker, type)];
+  };
+  compared.forEach(({ broken, segment, first }, index) => {
+    const outcome = again.outcomes.get(segment.id);
+    if (outcome !== undefined) {
+      // What is left is the break, so the report names it and not the further value.
+      if (first && !deepOnly(outcome)) broken.message = normaliseMessage(outcome.message);
+      return;
+    }
+    const held = new Set();
+    for (const [release, twin] of sides.names[index]) {
+      const result = same(() => [typesOf(release), typesOf(twin)]);
+      if (result.grownSets === undefined) {
+        broken.note = `${gains} and is the only difference here, but it may have a further effect on users${result.where ? `, in ${result.where}` : ''}: ${result.why}`;
+        return;
+      }
+      for (const set of result.grownSets) held.add(set);
+    }
+    if (held.size === 0) return;
+    explained.add(broken);
+    for (const set of held) counts.set(set, (counts.get(set) ?? 0) + 1);
+  });
+  return {
+    explained,
+    problems: [],
+    sets: [...counts].map(([{ package: owner, type, added }, comparisonCount]) => ({
+      package: owner,
+      type,
+      added,
+      comparisonCount,
+    })),
+  };
+}
+
 // Generates and compiles the tests for one package. A break fails the run, except in an export
 // whose name starts with a level (ea_, preview_, rc_), unless the release also exports it under a
 // name without one. `twinSpecifier` imports a second copy of the release; `budgetMs` is the time
@@ -857,6 +1112,7 @@ export function checkPackage({
   keptExports = [],
   mustFail = true,
   budgetMs = 600_000,
+  valueSets = { inputs: [], others: [] },
 }) {
   const started = performance.now();
   const deadline = started + budgetMs;
@@ -884,16 +1140,16 @@ export function checkPackage({
   let passes = 0;
   const stageFile = (stage) =>
     testFile.replace(/\.ts$/, stage === 'native' ? '.ts' : `.${stage}.ts`);
-  const run = (stage, entries, side = 'current') => {
+  const run = (stage, entries, side = 'current', { host: readBy = host, fileSuffix } = {}) => {
     const result = compileTests({
-      testFile: stageFile(side === 'twin' ? 'twin' : stage),
+      testFile: stageFile(fileSuffix ?? (side === 'twin' ? 'twin' : stage)),
       imports,
       entries,
       stage,
       side,
       ownNames: own,
       options,
-      host,
+      host: readBy,
       deadline,
       mustFail,
     });
@@ -913,14 +1169,22 @@ export function checkPackage({
   const verdicts = [breaks, notCompared, undecided, decidedByMembers];
   const sameTest = (one, other) =>
     one.path === other.path && one.name === other.name && one.test === other.test;
+  // Results that were dropped because the same test had a result of a higher rank. They are settled
+  // again if its break is excused.
+  const hidden = [];
   const settle = (list, result) => {
     const rank = verdicts.indexOf(list);
     const held = verdicts.slice(0, list === breaks ? 0 : rank + 1);
-    if (held.some((each) => each.some((other) => sameTest(other, result)))) return;
+    if (held.some((each) => each.some((other) => sameTest(other, result)))) {
+      hidden.push({ list, result });
+      return;
+    }
     list.push(result);
     for (const lower of verdicts.slice(rank + 1)) {
       for (let index = lower.length - 1; index >= 0; index--) {
-        if (sameTest(lower[index], result)) lower.splice(index, 1);
+        if (!sameTest(lower[index], result)) continue;
+        hidden.push({ list: lower, result: lower[index] });
+        lower.splice(index, 1);
       }
     }
   };
@@ -950,12 +1214,22 @@ export function checkPackage({
   }
 
   const testOf = (entry, segment) => ({ path: entry.path, name: entry.name, test: segment.test });
-  const broke = (entry, segment, outcome, note = '') =>
-    settle(breaks, {
+  // What each break compared, for the comparison with the further values of input sets.
+  const comparedBy = new Map();
+  const messageOf = (segment, outcome, note = '') =>
+    `${segment.member === undefined ? '' : `${segment.member}: `}${normaliseMessage(outcome.message)}${note}`;
+  const broke = (entry, segment, outcome, note = '') => {
+    const result = {
       ...testOf(entry, segment),
       code: [...outcome.codes][0],
-      message: `${segment.member === undefined ? '' : `${segment.member}: `}${normaliseMessage(outcome.message)}${note}`,
-    });
+      message: messageOf(segment, outcome, note),
+    };
+    settle(breaks, result);
+    if (segment.texts.sides) {
+      const first = native.outcomes.get(segment.id) === outcome;
+      comparedBy.set(result, { entry, segment, first });
+    }
+  };
   const notDecided = (entry, segment, stage, message) =>
     settle(undecided, {
       ...testOf(entry, segment),
@@ -1130,9 +1404,12 @@ export function checkPackage({
     else settle(decidedByMembers, testOf(each.entry, each.segment));
   }
 
+  // A use that isn't reported because its comparison is. It is reported if that break is excused.
+  const droppedUses = [];
   for (const { entry, segment, outcome } of heldUses) {
-    if (breaks.some((each) => sameTest(each, testOf(entry, segment)))) continue;
-    broke(entry, segment, outcome);
+    const test = testOf(entry, segment);
+    if (breaks.some((each) => sameTest(each, test))) droppedUses.push({ entry, segment, outcome });
+    else broke(entry, segment, outcome);
   }
 
   // Two classes or unique symbols with one name share one marker, so a comparison that reaches one
@@ -1152,6 +1429,9 @@ export function checkPackage({
     const labels = ambiguous.map(({ label }) => label).join(', ');
     for (const entry of exported) {
       if (!reaching.has(`${entry.path}\0${entry.name}`)) continue;
+      for (const [broken, compared] of comparedBy) {
+        if (compared.entry === entry) comparedBy.delete(broken);
+      }
       const compares = (segment) =>
         !segment.probe && !segment.use && segment.test !== 'exists' && segment.test !== 'path';
       for (const segment of entry.segments.filter(compares)) {
@@ -1191,7 +1471,7 @@ export function checkPackage({
     );
   }
   const recordedBreaks = new Set();
-  const outdated = new Set();
+  const outdated = [];
   const recorded = [];
   for (const record of applied) {
     const found = breaks.filter(recordedTest(record));
@@ -1203,7 +1483,7 @@ export function checkPackage({
         );
       }
     } else if (record.fingerprint !== fingerprintOf(record.path, record.export)) {
-      for (const each of found) outdated.add(each);
+      outdated.push(record);
     } else {
       for (const each of found) recordedBreaks.add(each);
       recorded.push({
@@ -1215,11 +1495,38 @@ export function checkPackage({
       });
     }
   }
+  // Excuses the breaks that no record covers and that only further values of input sets cause.
+  const values = explainedByValues({
+    compared: breaks
+      .filter((each) => !recordedBreaks.has(each) && comparedBy.has(each))
+      .map((each) => ({ broken: each, ...comparedBy.get(each) })),
+    valueSets,
+    host,
+    imports,
+    options,
+    testFile: stageFile('sides'),
+    deadline,
+    compareAgain: (list, widened) =>
+      run('native', asEntries(list), 'current', { host: widened, fileSuffix: 'further' }),
+  });
+  for (const problem of values.problems) problems.add(problem);
+  const remaining = breaks.filter((each) => !values.explained.has(each));
+  if (values.explained.size > 0) {
+    breaks.splice(0, breaks.length, ...remaining);
+    for (const { entry, segment, outcome } of droppedUses) {
+      if (!breaks.some((each) => sameTest(each, testOf(entry, segment)))) {
+        broke(entry, segment, outcome);
+      }
+    }
+    for (const { list, result } of hidden.splice(0)) settle(list, result);
+  }
   const unrecorded = breaks
     .filter((each) => !recordedBreaks.has(each))
     .map((each) => ({
       ...each,
-      ...(outdated.has(each) ? { note: OUTDATED } : {}),
+      ...(outdated.some((record) => recordedTest(record)(each))
+        ? { note: [OUTDATED, each.note].filter(Boolean).join('; ') }
+        : {}),
       ...(hasApi
         ? {
             record: {
@@ -1268,6 +1575,7 @@ export function checkPackage({
     undecided,
     notCompared: allNotCompared,
     recorded,
+    furtherValues: values.sets,
     removable: generated.removable,
     problems: [...problems],
     decidedByMembers,

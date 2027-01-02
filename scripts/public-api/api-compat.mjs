@@ -26,6 +26,10 @@
 // recorded in the package's api-breaks.json, and a deleted package in
 // packages/9-public/removed-packages.json (records.mjs).
 //
+// An input set is a set of values that value-sets.json lists as `input`, and ADR 341 lets it grow. A
+// break that comes only from such a further value is not reported (further-values.mjs,
+// same-apart-from-values.mjs). The report names each set that has grown once.
+//
 // Needs `pnpm build` and network access to origin and to the registry.
 
 import { fork } from 'node:child_process';
@@ -44,6 +48,7 @@ import {
   supplyChainSettings,
   thirdPartyVersions,
 } from './compat-install.mjs';
+import { splitValueSets } from './further-values.mjs';
 import { keptExportsOf, readKeptLevelNames } from './kept-level-names.mjs';
 import {
   BREAKS_FILE,
@@ -56,11 +61,16 @@ import {
 import {
   fetchReleaseTag,
   isReleased,
+  jsonAtTag,
   LastReleaseError,
   lastRelease,
   packagesAtTag,
 } from './release.mjs';
 import { withinBytes } from './summary.mjs';
+import {
+  readDeclarations as readValueSetList,
+  DECLARATIONS_FILE as VALUE_SETS_FILE,
+} from './value-sets.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const INSTALL_FOLDER = '.api-compat';
@@ -245,6 +255,32 @@ const RECORDED = [
 const recordedOfKind = (result, kind) =>
   (result.recorded ?? []).filter((each) => each.kind === kind);
 
+// One text for each input set that has grown, over all packages, with the number of comparisons that
+// would otherwise be reported as breaks.
+function furtherValueTexts(results) {
+  const sets = new Map();
+  for (const { furtherValues = [] } of results) {
+    for (const { package: owner, type, added, comparisonCount } of furtherValues) {
+      const key = `${owner}: ${type} gains ${added.join(', ')}`;
+      const held = sets.get(key) ?? { comparisons: 0, packages: 0 };
+      sets.set(key, {
+        comparisons: held.comparisons + comparisonCount,
+        packages: held.packages + 1,
+      });
+    }
+  }
+  const counted = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+  return [...sets]
+    .sort(([a], [b]) => compareCodeUnits(a, b))
+    .map(
+      ([key, { comparisons, packages }]) =>
+        `${key}, the only difference in ${counted(comparisons, 'comparison')} of ${counted(packages, 'package')}`,
+    );
+}
+
+const FURTHER_VALUES_HEADING =
+  'Further values of input sets (listed as `input` in value-sets.json), which need no record (ADR 341)';
+
 const FROM_DISK =
   'the fingerprint is taken from the package’s api.txt as it is on disk: run pnpm build and pnpm api:update first, or it will not match';
 
@@ -301,6 +337,9 @@ export function reportText({ version, results, releasedAt, notReleased }) {
     }
     for (const problem of result.problems ?? []) lines.push(`  problem  ${problem}`);
   }
+  const further = furtherValueTexts(results);
+  if (further.length > 0)
+    lines.push(`\n${FURTHER_VALUES_HEADING}:`, ...further.map((each) => `  ${each}`));
   if (notReleased.length > 0) {
     lines.push(`\nNot checked, no release ${version}: ${notReleased.join(', ')}`);
   }
@@ -320,11 +359,15 @@ const cell = (text) =>
     .replaceAll('\n', ' ');
 
 export function reportMarkdown({ version, results, releasedAt, notReleased }, { maxBytes } = {}) {
+  const further = furtherValueTexts(results);
   const lines = [
     `## Breaks since the last release, ${version}`,
     '',
     'A break fails the job unless it is recorded in the package’s `api-breaks.json`.',
     '',
+    ...(further.length > 0
+      ? [`${FURTHER_VALUES_HEADING}:`, '', ...further.map((each) => `- ${cell(each)}`), '']
+      : []),
     '| Package | Comparisons | Forwarded names | Breaks | Undecided | Not compared | Recorded breaks | Recorded allowed | Problems |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...results.map(
@@ -398,6 +441,11 @@ const steps = {
   check: runAll,
   removedRecords: (root) => readRemovedRecords(root),
   keptNames: readKeptLevelNames,
+  valueSets: (tag, root) =>
+    splitValueSets(
+      jsonAtTag(tag, VALUE_SETS_FILE, root)?.sets ?? [],
+      readValueSetList(join(root, VALUE_SETS_FILE)),
+    ),
 };
 
 export async function main({
@@ -417,6 +465,7 @@ export async function main({
     check,
     removedRecords: readRemoved,
     keptNames: readKeptNames,
+    valueSets: readValueSets,
   } = {
     ...steps,
     ...replaced,
@@ -451,11 +500,13 @@ export async function main({
   let releasedAt;
   let released;
   let plan;
+  let valueSets;
   try {
     selected = selectPackages(inRepository, values.only);
     const release = await findRelease(root);
     version = release.version;
     fetchTag(release.tag, root);
+    valueSets = readValueSets(release.tag, root);
     const selectedNames = new Set(selected.map(({ name }) => name));
     const everyAtTag = packagesAt(release.tag, root);
     released = Object.fromEntries(everyAtTag.map((each) => [each.name, each.version]));
@@ -529,6 +580,7 @@ export async function main({
         version,
         ownNames: [...ownNames],
         keptExports: keptExportsOf(keptNames, name),
+        valueSets,
         cost: comparisonCost(name, dirsByName),
       });
     } catch (error) {
