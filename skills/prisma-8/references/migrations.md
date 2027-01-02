@@ -255,7 +255,7 @@ Fill in any data transforms (see *Fill a placeholder*), self-emit if you edited 
 pnpm prisma db migrate
 ```
 
-On the database `prisma.config.ts` connects to, when the CLI does not detect CI, `db migrate` also moves the `db` ref to the contract it applied, so the next `migration plan` starts there. If a run on MySQL, MariaDB or MongoDB fails after it recorded some migrations, `db` moves to the contract those reached. Against another database, pass `--db <url>`; that run leaves the `db` ref alone.
+On the database `prisma.config.ts` connects to, when the CLI does not detect CI, `db migrate` also moves the `db` ref to the contract it applied, so the next `migration plan` starts there. If a run on MySQL, MariaDB or MongoDB fails after it recorded some migrations, `db` moves to the contract those reached. If the process was killed or the connection lost, `db` can stay behind the database, and with `--db` or in CI it never moves: before you plan again, run `prisma db migrate` again until it finishes, or plan with `--from <contract the database is at>`. Against another database, pass `--db <url>`; that run leaves the `db` ref alone.
 
 `db migrate` runs without prompting: the data-loss questions were answered when `migration plan` wrote the package. Review `destructive` and `data` operations in the plan output or in `migration show` *before* applying.
 
