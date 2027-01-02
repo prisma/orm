@@ -185,8 +185,8 @@ function runningCopyQuery(into: string): string {
 }
 
 /** How to tell that a copy whose connection dropped has ended: MongoDB can keep running an aggregate that writes with `$out` or `$merge` after its client goes, and `killOp` only marks it to end. */
-function copyEndedText(into: string, stage: '$out' | '$merge' = '$out'): string {
-  return `first check that it is no longer running: MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. In mongosh, connected to this database, ${runningCopyQuery(into)} lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment.`;
+function copyEndedText(into: string): string {
+  return `first check that it is no longer running: MongoDB can keep running an aggregate that ends in $out after the connection that sent it drops. In mongosh, connected to this database, ${runningCopyQuery(into)} lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment.`;
 }
 
 const UNCHANGED = 'nothing wrote to or deleted from either collection since the apply started';
@@ -230,20 +230,27 @@ function undroppedText(copy: UnionCopy, dropId: string, running: boolean): strin
 }
 
 /**
- * The advice for a data transform whose aggregate writes into `target` and threw while
- * it ran, when it is not a copy the planner prints, so the runner cannot tell what it read or what
- * a re-run does: it may have finished, and the user settles the collections by hand.
+ * What the failure says when a data transform threw after it sent its copy into `target`, and the
+ * copy does not have the form the planner generates. The runner cannot tell what such a copy read
+ * or what a re-run does, so the text gives no instructions: the error reference says what to do
+ * before the next run.
  */
 export function unrecognisedCopyText(
-  id: string,
-  target: { readonly stage: '$out' | '$merge'; readonly collection: string; readonly name: string },
+  target: { readonly stage: '$out' | '$merge'; readonly name: string },
   checked: boolean,
-): string {
-  const { stage, collection, name: into } = target;
-  const rerun = checked
-    ? "unless the operation's check shows it already ran, the run copies the documents again"
-    : 'the run would copy the documents again';
-  return `Operation ${id} writes into collection ${into} with an aggregate that ends in ${stage}, and the error does not show whether it finished: it may have. Before you do anything else, ${copyEndedText(collection, stage)} Then compare collection ${into} with the collections the operation reads by hand, and settle which documents each should keep. Do not run the command again until you have: ${rerun}, and could write them into collection ${into} a second time.`;
+): { readonly outcome: string; readonly why: string } {
+  const { stage, name: into } = target;
+  const rerun =
+    stage === '$merge'
+      ? 'If the copy finished, or wrote some of the documents, the next run can write them a second time'
+      : 'If the copy finished, the next run can write its documents a second time';
+  const unless = checked
+    ? ", unless the operation's check passes and the run skips the operation"
+    : '';
+  return {
+    outcome: `Its copy into collection ${into} may have finished all the same. The steps that come before the next run are in the error reference, under "Checking that a MongoDB copy has ended".`,
+    why: `MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. If the migration runs again while the copy still runs, two copies write into collection ${into} at the same time. Until the copy has ended, a comparison of collection ${into} with the collections the copy reads can change. ${rerun}, depending on the copy${unless}.`,
+  };
 }
 
 /**

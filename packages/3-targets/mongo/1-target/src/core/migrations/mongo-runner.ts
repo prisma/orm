@@ -375,9 +375,9 @@ function prismaContractSpaceThrownFailure(
 }
 
 /**
- * The failure for an error thrown while a data transform that copies with `$out` or `$merge` ran,
- * when the runner does not recognise the copy: it may have finished, and a re-run copies again
- * unless `skips` and the operation's check shows it ran.
+ * The failure for an error thrown after a data transform sent a copy that ends in `$out` or
+ * `$merge`, when the runner does not recognise the copy. It may have finished, and a re-run copies
+ * again, unless the operation has a check that passes and the run skips such operations (`skips`).
  */
 function thrownCopyFailure(
   operation: AnyMongoMigrationOperation,
@@ -388,14 +388,31 @@ function thrownCopyFailure(
   const reason = error instanceof Error ? error.message : String(error);
   const name =
     copy.database === undefined ? copy.collection : `${copy.database}.${copy.collection}`;
+  const { outcome, why } = unrecognisedCopyText(
+    { stage: copy.stage, name },
+    skips && hasCheck(operation),
+  );
   return migrationRunnerFailure(
     'MIGRATION.EXECUTION_FAILED',
-    `Operation ${operation.id} failed: ${reason}`,
+    `Operation ${operation.id} failed: ${asSentence(reason)} ${outcome}`,
     {
-      why: unrecognisedCopyText(operation.id, { ...copy, name }, skips && hasCheck(operation)),
+      why,
       meta: { operationId: operation.id },
       cause: error,
     },
+  );
+}
+
+/** The failure for an error thrown before a data transform sent its copy, as while its check is read. */
+function unsentCopyFailure(
+  operation: AnyMongoMigrationOperation,
+  error: unknown,
+): MongoMigrationRunnerFailure {
+  const reason = error instanceof Error ? error.message : String(error);
+  return migrationRunnerFailure(
+    'MIGRATION.EXECUTION_FAILED',
+    `Operation ${operation.id} failed: ${reason}`,
+    { meta: { operationId: operation.id }, cause: error },
   );
 }
 
@@ -2327,7 +2344,11 @@ export class MongoMigrationRunner {
         const copy =
           inFlight && !isStructuredError(error) ? copyTargetOfTransform(stopped) : undefined;
         if (copy === undefined) throw error;
-        result = notOk(thrownCopyFailure(stopped, error, copy, runSkips(options.executionChecks)));
+        result = notOk(
+          progress.inFlightMayHaveWritten
+            ? thrownCopyFailure(stopped, error, copy, runSkips(options.executionChecks))
+            : unsentCopyFailure(stopped, error),
+        );
       } else if (isStructuredError(error)) {
         throw rewritten(error, { why: withSentence(error.why, text) });
       } else {
@@ -2401,7 +2422,6 @@ export class MongoMigrationRunner {
       options.callbacks?.onOperationStart?.(operation);
       try {
         if (isMongoDmlOperation(operation)) {
-          progress.inFlightMayHaveWritten = true;
           const result = await this.executeDmlOperation(
             operation,
             adapter,
@@ -2422,6 +2442,7 @@ export class MongoMigrationRunner {
                 dirName: migrationDirNameAt(options.migrationEdges, operationIndex),
               }),
             },
+            progress,
           );
           if (result.failure) return result.failure;
           if (result.executed) operationsExecuted += 1;
@@ -2816,6 +2837,7 @@ export class MongoMigrationRunner {
     runPostchecks: boolean,
     wrote: () => void,
     position: DmlPosition,
+    progress: ApplyProgress,
   ): Promise<{ executed: boolean; failure?: MongoMigrationRunnerResult }> {
     if (runPostchecks && runIdempotency && op.postcheck.length > 0) {
       const allSatisfied = await this.evaluateDmlChecks(op.postcheck, filterEvaluator);
@@ -2845,6 +2867,7 @@ export class MongoMigrationRunner {
 
     for (const plan of op.run) {
       const wireCommand = await adapter.lower(plan, {});
+      progress.inFlightMayHaveWritten = true;
       try {
         let reportedNoChange = false;
         let reportedChange = false;

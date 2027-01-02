@@ -80,10 +80,16 @@ const UNCHANGED = 'nothing wrote to or deleted from either collection since the 
 const COPY_ENDED =
   'first check that it is no longer running: MongoDB can keep running an aggregate that ends in $out after the connection that sent it drops. In mongosh, connected to this database, db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: ["measurements", ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }]) lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment.';
 
-const CHECKED_RERUN =
-  "unless the operation's check shows it already ran, the run copies the documents again";
-const UNRECOGNISED = (id: string, into: string, stage: string, rerun: string) =>
-  `Operation ${id} writes into collection ${into} with an aggregate that ends in ${stage}, and the error does not show whether it finished: it may have. Before you do anything else, first check that it is no longer running: MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. In mongosh, connected to this database, db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: [${JSON.stringify(into)}, ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }]) lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment. Then compare collection ${into} with the collections the operation reads by hand, and settle which documents each should keep. Do not run the command again until you have: ${rerun}, and could write them into collection ${into} a second time. The operations that ran before the failure stay applied.`;
+const UNRECOGNISED = (id: string, into: string, stage: string, rerun: string) => ({
+  code: 'MIGRATION.EXECUTION_FAILED',
+  message: `Operation ${id} failed: connection 3 to 127.0.0.1:27017 closed. Its copy into collection ${into} may have finished all the same. The steps that come before the next run are in the error reference, under "Checking that a MongoDB copy has ended".`,
+  why: `MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. If the migration runs again while the copy still runs, two copies write into collection ${into} at the same time. Until the copy has ended, a comparison of collection ${into} with the collections the copy reads can change. ${rerun} The operations that ran before the failure stay applied.`,
+  meta: { operationId: id, databaseUnchanged: false },
+});
+const MERGE_RERUN =
+  'If the copy finished, or wrote some of the documents, the next run can write them a second time, depending on the copy';
+const OUT_RERUN =
+  'If the copy finished, the next run can write its documents a second time, depending on the copy';
 
 const MAJORITY_COUNT =
   'Then count the documents of collection measurements that a majority of the replica set has written, which a failover cannot roll back, for example with db.getCollection("measurements").countDocuments({}, { readConcern: { level: "majority" } }) in mongosh.';
@@ -649,6 +655,15 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       stage: '$merge',
     },
     {
+      shape: 'a $merge copy into another database',
+      copy: dataTransform('archive events', {
+        run: () =>
+          rawAggregate('events', [{ $merge: { into: { db: 'archive', coll: 'events' } } }]),
+      }),
+      into: 'archive.events',
+      stage: '$merge',
+    },
+    {
       shape: 'a $merge copy that sets _id',
       copy: dataTransform('move Member to members', {
         run: () =>
@@ -662,28 +677,29 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       stage: '$merge',
     },
   ])(
-    'says a copy the runner does not recognise may have finished when it throws, and to settle both collections by hand before running again: $shape',
+    'says a copy the runner does not recognise may have finished when it throws, and where the steps before the next run are: $shape',
     async ({ copy, into, stage }) => {
       const harness = makeHarness();
       harness.driver.failAggregateWith(LOST);
 
       const result = await execute(harness, [copy, deletion]);
 
-      expect(failureFields(result.assertNotOk())).toEqual({
-        code: 'MIGRATION.EXECUTION_FAILED',
-        message: `Operation ${copy.id} failed: connection 3 to 127.0.0.1:27017 closed`,
-        why: UNRECOGNISED(copy.id, into, stage, 'the run would copy the documents again'),
-        meta: { operationId: copy.id, databaseUnchanged: false },
-      });
+      expect(failureFields(result.assertNotOk())).toEqual(
+        UNRECOGNISED(copy.id, into, stage, `${stage === '$out' ? OUT_RERUN : MERGE_RERUN}.`),
+      );
     },
   );
 
   it.each([
-    { when: 'with postchecks on', executionChecks: undefined, rerun: CHECKED_RERUN },
+    {
+      when: 'with postchecks on',
+      executionChecks: undefined,
+      rerun: `${MERGE_RERUN}, unless the operation's check passes and the run skips the operation.`,
+    },
     {
       when: 'not with postchecks off',
       executionChecks: { prechecks: true, postchecks: false, idempotencyChecks: true },
-      rerun: 'the run would copy the documents again',
+      rerun: `${MERGE_RERUN}.`,
     },
   ])(
     'says a re-run copies again unless the check of a copy the runner does not recognise shows it ran, $when',
@@ -702,9 +718,47 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
       const result = await execute(harness, [copy, deletion], executionChecks);
 
-      expect(failureFields(result.assertNotOk()).why).toBe(
+      expect(failureFields(result.assertNotOk())).toEqual(
         UNRECOGNISED(copy.id, 'members', '$merge', rerun),
       );
+    },
+  );
+
+  it.each([
+    {
+      before: [],
+      responses: [],
+      changed: 'nothing',
+      rest: { why: 'The failed apply changed nothing.', meta: { databaseUnchanged: true } },
+    },
+    {
+      before: [deletion],
+      responses: [[{ _id: 1 }], [], []],
+      changed: 'an earlier operation',
+      rest: {
+        why: 'The operations that ran before the failure stay applied.',
+        meta: { databaseUnchanged: false },
+      },
+    },
+  ])(
+    'says whether the database was changed, and nothing about the copy, when reading the check of a copy throws after $changed ran',
+    async ({ before, responses, rest }) => {
+      const copy = dataTransform('archive events', {
+        check: { source: () => rawAggregate('archived', [{ $match: FILTER }, { $limit: 1 }]) },
+        run: () => rawAggregate('events', [{ $merge: { into: 'archived', on: 'email' } }]),
+      });
+      const harness = makeHarness();
+      for (const rows of responses) harness.driver.queueResponse(rows);
+      harness.driver.failAggregateWith(LOST, before.length * 2);
+
+      const result = await execute(harness, [...before, copy]);
+
+      expect(failureFields(result.assertNotOk())).toEqual({
+        code: 'MIGRATION.EXECUTION_FAILED',
+        message: `Operation ${copy.id} failed: connection 3 to 127.0.0.1:27017 closed`,
+        ...rest,
+        meta: { operationId: copy.id, ...rest.meta },
+      });
     },
   );
 
