@@ -131,7 +131,7 @@ This differs from SQL (ADR 161) in three ways:
 
 ## The name
 
-The index has MongoDB's default name, such as `authorId_1` (ADR 317).[^POS-60413] An index the user wrote can have that name and not serve the relation. The schema is then refused, at the relation.[^POS-53067] The message offers a way out that depends on that index:
+The index has MongoDB's default name, such as `authorId_1` (ADR 317).[^POS-60413] An index the user wrote can have that name and not serve the relation. The schema is then refused, at the relation.[^POS-53067] The message says why that index does not serve the relation, such as that it is sparse, and offers a way out that depends on the index:
 
 [^POS-60413]: **POS-60413.** The index that a MongoDB relation gets must have MongoDB's default name for its keys. *Applies to:* Every index that Prisma ORM adds for a relation.
 [^POS-53067]: **POS-53067.** A Prisma 8 schema for MongoDB must be refused, at the relation, if an index that does not serve the relation has the name of the index that the relation needs. *Applies to:* Every such relation in PSL. `defineContract` in TypeScript reports the first one.

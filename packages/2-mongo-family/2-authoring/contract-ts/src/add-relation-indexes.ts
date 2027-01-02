@@ -33,11 +33,22 @@ export interface RelationIndexRefusal {
   readonly takenBy: IndexKey | RelationKey;
   /** Whether that index is unique. Renaming it would drop it and leave its uniqueness unenforced until it is built again. */
   readonly takenByUnique: boolean;
+  /** Why that index does not serve the relation: it does not begin with the relation's fields, has a key that is neither ascending nor descending, is sparse, has a filter, holds only the documents of another variant, or has another collation than its collection. Undefined when another relation gets the index. */
+  readonly notServingReason:
+    | 'collation'
+    | 'fields'
+    | 'filter'
+    | 'keyKind'
+    | 'sparse'
+    | 'variant'
+    | undefined;
   /** The relation's join fields, by their names in the source. */
   readonly localFields: readonly string[];
   /** The name to suggest for a plain index the user writes for the relation. On a variant it holds the model's name, because two variants need two indexes with two names. */
   readonly suggestedIndexName: string;
 }
+
+type NotServingReason = NonNullable<RelationIndexRefusal['notServingReason']>;
 
 /** The `index` choices of a definition's relations, by `relationIndexChoiceKey`. */
 export type RelationIndexChoices = ReadonlyMap<string, boolean>;
@@ -71,6 +82,8 @@ interface AcceptedIndex {
   readonly index: MongoIndex;
   /** Whether the index compares text by another collation than its collection. */
   readonly hasOtherCollation: boolean;
+  /** The condition of the variant whose model writes the index. */
+  readonly variantScope: PolymorphicIndexScope | undefined;
 }
 
 /** An index to add for one or more relations. It is built from `relation`, the one with the most fields. */
@@ -142,12 +155,10 @@ function indexableRelations(
   });
 }
 
-/** Whether the index holds every document the relation can look for: it has no filter, or only the condition of the variant that declares the relation. */
-function holdsRelationDocuments(
-  filter: MongoIndex['partialFilterExpression'],
+function isConditionOf(
+  filter: NonNullable<MongoIndex['partialFilterExpression']>,
   variantScope: PolymorphicIndexScope | undefined,
 ): boolean {
-  if (filter === undefined) return true;
   return (
     variantScope !== undefined &&
     Object.keys(filter).length === 1 &&
@@ -156,20 +167,26 @@ function holdsRelationDocuments(
   );
 }
 
-function servesRelation(
-  { index, hasOtherCollation }: AcceptedIndex,
+/** Why the index does not serve the relation, or undefined when it does. An index whose only filter is the condition of the variant that declares the relation holds every document the relation can look for. */
+function notServingReasonOf(
+  { index, hasOtherCollation, variantScope }: AcceptedIndex,
   relation: IndexableRelation,
-): boolean {
-  if (index.sparse || hasOtherCollation) return false;
-  if (!holdsRelationDocuments(index.partialFilterExpression, relation.variantScope)) return false;
+): NotServingReason | undefined {
   const beginsWithRelationFields = relation.storedFields.every(
     (field, position) => index.keys[position]?.field === field,
   );
-  if (!beginsWithRelationFields) return false;
-  if (index.keys.length === 1 && index.keys[0]?.direction === 'hashed') return true;
-  return index.keys.every(
+  if (!beginsWithRelationFields) return 'fields';
+  const isHashedOnOneField = index.keys.length === 1 && index.keys[0]?.direction === 'hashed';
+  const hasOnlyOrderedKeys = index.keys.every(
     ({ field, direction }) => (direction === 1 || direction === -1) && !isWildcardKey(field),
   );
+  if (!isHashedOnOneField && !hasOnlyOrderedKeys) return 'keyKind';
+  if (index.sparse) return 'sparse';
+  const filter = index.partialFilterExpression;
+  if (filter !== undefined && !isConditionOf(filter, relation.variantScope)) {
+    return isConditionOf(filter, variantScope) ? 'variant' : 'filter';
+  }
+  return hasOtherCollation ? 'collation' : undefined;
 }
 
 function beginsWith(fields: readonly string[], start: readonly string[]): boolean {
@@ -180,7 +197,7 @@ function acceptedIndexes(
   checkedModels: readonly ModelWithCheckedIndexes[],
 ): readonly AcceptedIndex[] {
   const collationByCollection = collationsByCollection(checkedModels.map(({ model }) => model));
-  return checkedModels.flatMap(({ model, collection, indexes }) => {
+  return checkedModels.flatMap(({ model, collection, variantScope, indexes }) => {
     const collectionCollation = collationByCollection.get(collection);
     return indexes.flatMap((checked, position): AcceptedIndex[] =>
       checked.kind === 'accepted'
@@ -192,6 +209,7 @@ function acceptedIndexes(
                 effectiveCollation(checked.index.collation, collectionCollation),
                 effectiveCollation(undefined, collectionCollation),
               ),
+              variantScope,
             },
           ]
         : [],
@@ -211,7 +229,7 @@ function relationIndexesToAdd(
   );
   const toAdd: { relation: IndexableRelation; servedRelations: IndexableRelation[] }[] = [];
   for (const relation of longestFirst) {
-    if (accepted.some((index) => servesRelation(index, relation))) continue;
+    if (accepted.some((index) => notServingReasonOf(index, relation) === undefined)) continue;
     const serving = toAdd.find((other) =>
       beginsWith(other.relation.storedFields, relation.storedFields),
     );
@@ -256,6 +274,7 @@ function decideRelationIndexes(
         name,
         takenBy,
         takenByUnique: holder?.index.unique === true,
+        notServingReason: holder === undefined ? undefined : notServingReasonOf(holder, refused),
         localFields: refused.localFields,
         suggestedIndexName: [
           ...(refused.onVariant ? [refused.key.model] : []),

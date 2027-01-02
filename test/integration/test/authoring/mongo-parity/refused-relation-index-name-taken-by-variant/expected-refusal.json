@@ -1,12 +1,12 @@
 {
   "ts": {
     "code": "CONTRACT.NAME_DUPLICATE",
-    "message": "Prisma gives relation \"Article.owner\" the index \"ownerId_1\" in collection \"posts\", but index 0 of model \"Video\" already has that name and does not serve the relation. Give that index another name with its option `name`, or pass index: false to the relation if it needs no index."
+    "message": "Prisma gives relation \"Article.owner\" the index \"ownerId_1\" in collection \"posts\", but index 0 of model \"Video\" already has that name and does not serve the relation, because it holds only the documents of that variant. Give that index another name with its option `name`, or pass index: false to the relation if it needs no index."
   },
   "psl": [
     {
       "code": "PSL_INVALID_INDEX",
-      "message": "Prisma gives relation field \"Article.owner\" the index \"ownerId_1\" in collection \"posts\", but @@index([ownerId]) on model \"Video\" already has that name and does not serve the relation. Give that index another name with `map`, or add `index: false` to @relation if the relation needs no index.",
+      "message": "Prisma gives relation field \"Article.owner\" the index \"ownerId_1\" in collection \"posts\", but @@index([ownerId]) on model \"Video\" already has that name and does not serve the relation, because it holds only the documents of that variant. Give that index another name with `map`, or add `index: false` to @relation if the relation needs no index.",
       "spanText": "owner   User     @relation(fields: [ownerId], references: [id])"
     }
   ]

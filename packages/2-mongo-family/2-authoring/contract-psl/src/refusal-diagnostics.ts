@@ -299,12 +299,23 @@ function unsupportedNameDiagnostic(
   }
 }
 
+const NOT_SERVING_REASONS: Readonly<
+  Record<NonNullable<RelationIndexRefusal['notServingReason']>, string>
+> = {
+  fields: "it does not begin with the relation's fields in their order",
+  keyKind: 'not all of its keys are plain ascending or descending ones',
+  sparse: 'it is sparse and leaves out documents',
+  filter: 'its filter leaves out documents',
+  variant: 'it holds only the documents of that variant',
+  collation: 'it compares text by another collation than the collection',
+};
+
 /** Reports, on the relation field, that another index already has the name of the relation's index. `sites` must still contain the indexes that `mergeRedundantIndexes` removed, because the refusal counts positions as the schema writes them. */
 export function relationIndexDiagnostic(
   refusal: RelationIndexRefusal,
   sites: SchemaSites,
 ): PslDiagnostic {
-  const { key, collection, name, takenBy, localFields } = refusal;
+  const { key, collection, name, takenBy, localFields, notServingReason } = refusal;
   const label = `${key.model}.${key.relation}`;
   const holder =
     takenBy.kind === 'index'
@@ -312,9 +323,9 @@ export function relationIndexDiagnostic(
       : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
   const ownIndex = `@@index([${localFields.join(', ')}], map: "${refusal.suggestedIndexName}") on model "${key.model}"`;
   const problem =
-    takenBy.kind === 'index'
-      ? `${holder} already has that name and does not serve the relation`
-      : `${holder} has the same name`;
+    notServingReason === undefined
+      ? `${holder} has the same name`
+      : `${holder} already has that name and does not serve the relation, because ${NOT_SERVING_REASONS[notServingReason]}`;
   const wayOut =
     takenBy.kind === 'relation'
       ? `Write ${ownIndex} for this relation`

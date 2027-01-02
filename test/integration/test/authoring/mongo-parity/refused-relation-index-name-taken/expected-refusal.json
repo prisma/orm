@@ -1,12 +1,12 @@
 {
   "ts": {
     "code": "CONTRACT.NAME_DUPLICATE",
-    "message": "Prisma gives relation \"Post.author\" the index \"authorId_1\" in collection \"posts\", but index 0 of model \"Post\" already has that name and does not serve the relation. Give that index another name with its option `name`, or pass index: false to the relation if it needs no index."
+    "message": "Prisma gives relation \"Post.author\" the index \"authorId_1\" in collection \"posts\", but index 0 of model \"Post\" already has that name and does not serve the relation, because it is sparse and leaves out documents. Give that index another name with its option `name`, or pass index: false to the relation if it needs no index."
   },
   "psl": [
     {
       "code": "PSL_INVALID_INDEX",
-      "message": "Prisma gives relation field \"Post.author\" the index \"authorId_1\" in collection \"posts\", but @@index([authorId], sparse: true) on model \"Post\" already has that name and does not serve the relation. Give that index another name with `map`, or add `index: false` to @relation if the relation needs no index.",
+      "message": "Prisma gives relation field \"Post.author\" the index \"authorId_1\" in collection \"posts\", but @@index([authorId], sparse: true) on model \"Post\" already has that name and does not serve the relation, because it is sparse and leaves out documents. Give that index another name with `map`, or add `index: false` to @relation if the relation needs no index.",
       "spanText": "author   User     @relation(fields: [authorId], references: [id])"
     }
   ]

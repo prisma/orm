@@ -97,10 +97,84 @@ model Post {
       {
         code: 'PSL_INVALID_INDEX',
         message:
-          'Prisma gives relation field "Post.author" the index "authorId_1" in collection "posts", but @@index([authorId], sparse: true) on model "Post" already has that name and does not serve the relation. Give that index another name with `map`, or add `index: false` to @relation if the relation needs no index.',
+          'Prisma gives relation field "Post.author" the index "authorId_1" in collection "posts", but @@index([authorId], sparse: true) on model "Post" already has that name and does not serve the relation, because it is sparse and leaves out documents. Give that index another name with `map`, or add `index: false` to @relation if the relation needs no index.',
         at: 'author   User @relation(fields: [authorId], references: [id])',
       },
     ]);
+  });
+});
+
+describe('the reason in a refusal of a relation whose index name is taken', () => {
+  const reasonsOf = (schema: string) =>
+    refusalsOf(schema).map(
+      ({ message }) =>
+        /does not serve the relation, because (.*?)\. /.exec(message)?.[1] ?? message,
+    );
+
+  it.each([
+    ['@@index([authorId], sparse: true)', 'it is sparse and leaves out documents'],
+    [
+      String.raw`@@index([authorId], filter: "{\"title\": \"x\"}")`,
+      'its filter leaves out documents',
+    ],
+    [
+      '@@index([authorId], collationLocale: "en")',
+      'it compares text by another collation than the collection',
+    ],
+    [
+      '@@index([title], map: "authorId_1")',
+      "it does not begin with the relation's fields in their order",
+    ],
+    [
+      '@@index([authorId], type: "2dsphere", map: "authorId_1")',
+      'not all of its keys are plain ascending or descending ones',
+    ],
+  ])('of %s is that %s', (written, reason) => {
+    expect(
+      reasonsOf(`model User {
+  id ObjectId @id @map("_id")
+  @@map("users")
+}
+
+model Post {
+  id       ObjectId @id @map("_id")
+  title    String
+  authorId ObjectId
+  author   User @relation(fields: [authorId], references: [id])
+  ${written}
+  @@map("posts")
+}
+`),
+    ).toEqual([reason]);
+  });
+
+  it('of an index on another variant is that it holds only the documents of that variant', () => {
+    expect(
+      reasonsOf(`model User {
+  id ObjectId @id @map("_id")
+  @@map("users")
+}
+
+model Post {
+  id   ObjectId @id @map("_id")
+  kind String
+  @@discriminator(kind)
+  @@map("posts")
+}
+
+model Article {
+  ownerId ObjectId
+  owner   User @relation(fields: [ownerId], references: [id])
+  @@base(Post, "article")
+}
+
+model Video {
+  ownerId ObjectId
+  @@index([ownerId])
+  @@base(Post, "video")
+}
+`),
+    ).toEqual(['it holds only the documents of that variant']);
   });
 });
 
@@ -124,7 +198,7 @@ model Profile {
     expect(refusalsOf(profile(''))).toMatchObject([
       {
         message:
-          'Prisma gives relation field "Profile.user" the index "userId_1" in collection "profiles", but @@unique([userId], sparse: true) on model "Profile" already has that name and does not serve the relation. Keep that unique index, and write @@index([userId], map: "userId_lookup") on model "Profile" for the relation, or add `index: false` to @relation if the relation needs no index.',
+          'Prisma gives relation field "Profile.user" the index "userId_1" in collection "profiles", but @@unique([userId], sparse: true) on model "Profile" already has that name and does not serve the relation, because it is sparse and leaves out documents. Keep that unique index, and write @@index([userId], map: "userId_lookup") on model "Profile" for the relation, or add `index: false` to @relation if the relation needs no index.',
       },
     ]);
     expect(refusalsOf(profile('@@index([userId], map: "userId_lookup")'))).toEqual([]);

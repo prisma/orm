@@ -4,6 +4,7 @@ import { extractCodecLookup } from '@internal/framework-components/control';
 import type { MongoCollationOptionsInput } from '@internal/mongo-contract';
 import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
+import type { RelationIndexRefusal } from '../src/add-relation-indexes';
 import { buildMongoContractFromDefinition } from '../src/build-contract';
 import { field } from '../src/contract-builder';
 import type {
@@ -220,12 +221,14 @@ describe('the relation indexes of prepareIndexes', () => {
     expect(indexNamesOf([post({ relations: [member, org] })])).toEqual(['orgId_1_authorId_1']);
   });
 
-  it.each<[string, IndexNode]>([
+  it.each<[NonNullable<RelationIndexRefusal['notServingReason']>, IndexNode]>([
     ['sparse', { fields: { authorId: 1 }, options: { sparse: true } }],
-    ['filtered', { fields: { authorId: 1 }, options: { partialFilterExpression: { title: 'x' } } }],
-    ['collated', { fields: { authorId: 1 }, options: { collation: { locale: 'en' } } }],
-    ['on another field', { fields: { title: 1 }, options: { name: 'authorId_1' } }],
-  ])('refuses the relation when an index that is %s has its name', (_, index) => {
+    ['filter', { fields: { authorId: 1 }, options: { partialFilterExpression: { title: 'x' } } }],
+    ['collation', { fields: { authorId: 1 }, options: { collation: { locale: 'en' } } }],
+    ['fields', { fields: { title: 1 }, options: { name: 'authorId_1' } }],
+    ['keyKind', { fields: { authorId: '2dsphere' }, options: { name: 'authorId_1' } }],
+    ['keyKind', { fields: { authorId: 1, 'title.$**': 1 }, options: { name: 'authorId_1' } }],
+  ])('refuses the relation when an index has its name, with the reason %s', (reason, index) => {
     const { refusals } = outcomeOf([post({ indexes: [index] })]);
 
     expect(refusals).toEqual([
@@ -236,6 +239,7 @@ describe('the relation indexes of prepareIndexes', () => {
         name: 'authorId_1',
         takenBy: { kind: 'index', model: 'Post', position: 0 },
         takenByUnique: false,
+        notServingReason: reason,
         localFields: ['authorId'],
         suggestedIndexName: 'authorId_lookup',
       },
@@ -438,6 +442,7 @@ describe('the relation indexes of prepareIndexes', () => {
         {
           key: { model: 'Article', relation: 'author' },
           takenBy: { kind: 'index', model: 'Video', position: 0 },
+          notServingReason: 'variant',
           suggestedIndexName: 'Article_authorId_lookup',
         },
       ]);

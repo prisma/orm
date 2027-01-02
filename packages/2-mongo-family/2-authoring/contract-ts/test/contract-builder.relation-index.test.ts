@@ -30,7 +30,7 @@ describe('defineContract with an index that has the name a relation implies', ()
       expect.objectContaining({
         code: 'CONTRACT.NAME_DUPLICATE',
         message:
-          'Prisma gives relation "Post.author" the index "authorId_1" in collection "posts", but index 0 of model "Post" already has that name and does not serve the relation. Give that index another name with its option `name`, or pass index: false to the relation if it needs no index.',
+          'Prisma gives relation "Post.author" the index "authorId_1" in collection "posts", but index 0 of model "Post" already has that name and does not serve the relation, because it is sparse and leaves out documents. Give that index another name with its option `name`, or pass index: false to the relation if it needs no index.',
         meta: {
           kind: 'index',
           name: 'authorId_1',
@@ -40,6 +40,89 @@ describe('defineContract with an index that has the name a relation implies', ()
           reason: 'relation-index-name-taken',
         },
       }),
+    );
+  });
+});
+
+describe('the reason defineContract gives when an index that has the name does not serve the relation', () => {
+  it.each([
+    ['sparse', index({ authorId: 1 }, { sparse: true }), 'it is sparse and leaves out documents'],
+    [
+      'filter',
+      index({ authorId: 1 }, { partialFilterExpression: { title: 'x' } }),
+      'its filter leaves out documents',
+    ],
+    [
+      'collation',
+      index({ authorId: 1 }, { collation: { locale: 'en' } }),
+      'it compares text by another collation than the collection',
+    ],
+    [
+      'fields',
+      index({ title: 1 }, { name: 'authorId_1' }),
+      "it does not begin with the relation's fields in their order",
+    ],
+    [
+      'keyKind',
+      index({ authorId: '2dsphere' }, { name: 'authorId_1' }),
+      'not all of its keys are plain ascending or descending ones',
+    ],
+  ])('%s', (_, written, reason) => {
+    expect(() =>
+      defineContract({
+        family: mongoFamilyPack,
+        target: mongoTargetPack,
+        models: {
+          User,
+          Post: model('Post', {
+            collection: 'posts',
+            fields: {
+              id: field.scalar(type.ObjectId()).mongo({ field: '_id' }),
+              title: field.scalar(type.String()),
+              authorId: field.scalar(type.ObjectId()),
+            },
+            relations: { author: rel.belongsTo(User, { from: 'authorId', to: User.ref('id') }) },
+            indexes: [written],
+          }),
+        },
+      }),
+    ).toThrow(`does not serve the relation, because ${reason}. Give`);
+  });
+
+  it('variant', () => {
+    const Post = model('Post', {
+      collection: 'posts',
+      fields: {
+        id: field.scalar(type.ObjectId()).mongo({ field: '_id' }),
+        kind: field.scalar(type.String()),
+      },
+      discriminator: {
+        field: 'kind',
+        variants: { Article: { value: 'article' }, Video: { value: 'video' } },
+      },
+    });
+    const ownerId = field.scalar(type.ObjectId());
+    expect(() =>
+      defineContract({
+        family: mongoFamilyPack,
+        target: mongoTargetPack,
+        models: {
+          User,
+          Post,
+          Article: model('Article', {
+            base: Post,
+            fields: { ownerId },
+            relations: { owner: rel.belongsTo(User, { from: 'ownerId', to: User.ref('id') }) },
+          }),
+          Video: model('Video', {
+            base: Post,
+            fields: { ownerId },
+            indexes: [index({ ownerId: 1 })],
+          }),
+        },
+      }),
+    ).toThrow(
+      'index 0 of model "Video" already has that name and does not serve the relation, because it holds only the documents of that variant. Give',
     );
   });
 });

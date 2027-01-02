@@ -724,18 +724,29 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
   }
 }
 
+const NOT_SERVING_REASONS: Readonly<
+  Record<NonNullable<RelationIndexRefusal['notServingReason']>, string>
+> = {
+  fields: "it does not begin with the relation's fields in their order",
+  keyKind: 'not all of its keys are plain ascending or descending ones',
+  sparse: 'it is sparse and leaves out documents',
+  filter: 'its filter leaves out documents',
+  variant: 'it holds only the documents of that variant',
+  collation: 'it compares text by another collation than the collection',
+};
+
 /** The error `defineContract` throws for a relation whose index has a name another index already has. */
 export function relationIndexError(refusal: RelationIndexRefusal): StructuredError {
-  const { key, collection, name, takenBy, localFields } = refusal;
+  const { key, collection, name, takenBy, localFields, notServingReason } = refusal;
   const holder =
     takenBy.kind === 'index'
       ? `index ${takenBy.position} of model "${takenBy.model}"`
       : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
   const ownIndex = `index({ ${localFields.map((field) => `${field}: 1`).join(', ')} }, { name: '${refusal.suggestedIndexName}' }) on model "${key.model}"`;
   const problem =
-    takenBy.kind === 'index'
-      ? `${holder} already has that name and does not serve the relation`
-      : `${holder} has the same name`;
+    notServingReason === undefined
+      ? `${holder} has the same name`
+      : `${holder} already has that name and does not serve the relation, because ${NOT_SERVING_REASONS[notServingReason]}`;
   const wayOut =
     takenBy.kind === 'relation'
       ? `Write ${ownIndex} for this relation`
