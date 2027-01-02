@@ -118,7 +118,7 @@ If the runner detects that the resulting schema does not match the contract, it 
 | Creates signature | Yes (on apply) | Creates or updates signature (on apply) |
 | Operation policy | Additive only | Additive + widening + destructive |
 | Execution checks | Disabled (fresh introspection) | Disabled by default (same-session plan/apply) |
-| Existing signature handling | Idempotent if hash matches; error if mismatched | Ignored; signature is bookkeeping only |
+| Existing signature handling | Idempotent if hash matches; a warning if it names another contract, and a refusal from Prisma 9 on | Ignored; signature is bookkeeping only |
 | Use case | Conservative first-time signing (additive only) | General-purpose schema evolution |
 
 ## Flags

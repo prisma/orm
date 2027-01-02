@@ -43,6 +43,11 @@ import {
   refAdvancementRefusal,
 } from './ref-advancement';
 import { createRunRecord } from './run-record';
+import {
+  type OtherSignedContract,
+  otherSignedContract,
+  signedWithAnotherContractWarning,
+} from './signed-with-another-contract';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
 function initPresentations(inputs: {
@@ -56,6 +61,8 @@ function initPresentations(inputs: {
   /** The ref flags the run was given, which the apply it suggests repeats. */
   readonly refFlags: readonly string[];
   readonly configuredExtensionIds: ReadonlySet<string>;
+  /** A dry run then does not offer to apply the plan: the warning says that `db init` is not the command for it. */
+  readonly signedWithAnotherContract: boolean;
 }): Presentations {
   const { document, database, dryRun } = inputs;
   return {
@@ -81,11 +88,13 @@ function initPresentations(inputs: {
     ],
     json: () => inputs.output,
     next: () =>
-      migrationResultNextActions(
-        document,
-        inputs.invocation,
-        cliCommand(inputs.invocation, 'db init', inputs.refFlags),
-      ),
+      dryRun && inputs.signedWithAnotherContract
+        ? []
+        : migrationResultNextActions(
+            document,
+            inputs.invocation,
+            cliCommand(inputs.invocation, 'db init', inputs.refFlags),
+          ),
   };
 }
 
@@ -148,6 +157,7 @@ export function createDbInitCommand(
         'have yet, using additive operations only. Structures already in place and\n' +
         'compatible are left alone, a conflict that would need a destructive change\n' +
         'stops the run, and the database is signed with the contract it now matches.\n' +
+        'After a change of the contract, use db update or a migration instead.\n' +
         'Use --dry-run to see the operations without applying them.\n' +
         REF_ADVANCEMENT_HELP,
       examples: [
@@ -231,10 +241,12 @@ export function createDbInitCommand(
       const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       let diagnostics: readonly Diagnostic[] = [];
+      let signed: OtherSignedContract | undefined;
       const run = createRunRecord();
       const failedWithFindings = (error: unknown) => run.failure(normalizeError(error));
       try {
         await client.connect(dbConnection);
+        signed = await otherSignedContract(client, storageHashOf(contractJson));
 
         const result = await client.dbInit({
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
@@ -269,7 +281,13 @@ export function createDbInitCommand(
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
           },
         );
-        diagnostics = [...run.diagnostics(), ...refs.diagnostics];
+        diagnostics = [
+          ...(signed === undefined
+            ? []
+            : [signedWithAnotherContractWarning(signed, mode, cliInvocation(ctx, args.flags.db))]),
+          ...run.diagnostics(),
+          ...refs.diagnostics,
+        ];
 
         document = initDocument({
           mode,
@@ -325,6 +343,7 @@ export function createDbInitCommand(
             database: prepared.value.database,
             dryRun: args.flags.dryRun,
             refFlags,
+            signedWithAnotherContract: signed !== undefined,
           }),
         ),
       );

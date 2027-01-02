@@ -1099,12 +1099,12 @@ Applying migration plan and verifying schema...
 - `PN-CLI-4010`: Missing driver in config
 - `PN-CLI-4020`: Migration planning failed (conflicts)
 - `PN-CLI-4021`: Target does not support migrations
-- `PN-RUN-3000`: Runtime error (includes signature mismatch failures)
+- `PN-RUN-3000`: Runtime error
 
 **Behavior Notes:**
 
 - If the database already has a signature that matches the destination contract, `db init` succeeds as a noop (0 operations planned/executed).
-- If the database's signature names a different contract, `db init` does not refuse it. It plans from the live schema, adds what the contract needs and the database lacks, and replaces the signature with one for the new contract; `--dry-run` shows those operations. It applies only additive operations, so a difference that needs something changed or removed fails planning, and the advice points to `db update` or a migration.
+- If the database's signature names a different contract, `db init` goes on and warns with `CONTRACT.SIGNATURE_MISMATCH`, because it is for a database's first contract: for a changed one, use `db update` or a migration. From Prisma 9 on, it refuses such a database. Until then, it plans from the live schema, adds what the contract needs and the database lacks, and replaces the signature with one for the new contract; `--dry-run` shows those operations, warns too, and does not offer to apply them. It applies only additive operations, so a difference that needs something changed or removed fails planning, and the advice points to `db update` or a migration.
 - `db init` needs `reconcile` in the database's change policy, as `db update` and `db sign` do. On a database whose change policy permits only migrations it fails with `MIGRATION.CHANGE_POLICY_FORBIDS` before it plans anything, in `--dry-run` mode too. A database that records no policies takes the defaults, which permit it.
 
 ### `prisma db update`
