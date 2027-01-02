@@ -15,6 +15,7 @@ import {
   MongoFieldFilter,
   MongoLimitStage,
   MongoMatchStage,
+  MongoProjectStage,
   type MongoQueryPlan,
   MongoRedactStage,
   MongoSortStage,
@@ -405,6 +406,65 @@ describeWithMongoDB('Pipeline builder integration (mongoQuery DSL)', (ctx) => {
       );
 
       expect(results).toEqual([{ _id: expect.anything(), details: { b: 1 } }]);
+    });
+
+    it('replaces the stored document in an update with f.stage.set', async () => {
+      await seed();
+
+      const replace = (details: Record<string, number>) =>
+        exec(
+          products()
+            .match((f) => f.name.eq('Laptop'))
+            .updateMany((f) => [f.stage.set({ details: fn.literal<DocField>(details).node })]),
+        );
+      await replace({ old: 1 });
+      await replace({ b: 1 });
+
+      const results = await exec(
+        products()
+          .match((f) => f.name.eq('Laptop'))
+          .addFields((f) => ({ details: f.rawPath('details') }))
+          .project('details')
+          .build(),
+      );
+      expect(results).toEqual([{ _id: expect.anything(), details: { b: 1 } }]);
+    });
+
+    it('is the value of a projected _id, and a raw stage leaves _id out', async () => {
+      await seed();
+      const laptop = products().match((f) => f.name.eq('Laptop'));
+
+      expect(
+        await exec(laptop.project(() => ({ _id: fn.literal(0), name: 1 as const })).build()),
+      ).toEqual([{ _id: 0, name: 'Laptop' }]);
+      expect(
+        await exec(
+          laptop
+            .project('name')
+            .pipe(new MongoProjectStage({ _id: 0 }))
+            .build(),
+        ),
+      ).toEqual([{ name: 'Laptop' }]);
+    });
+
+    it.each([
+      ['year', fn.year],
+      ['month', fn.month],
+      ['dayOfMonth', fn.dayOfMonth],
+      ['hour', fn.hour],
+      ['minute', fn.minute],
+      ['second', fn.second],
+      ['millisecond', fn.millisecond],
+    ] as const)('is no set of named arguments when it is a document: %s', async (_name, part) => {
+      await seed();
+
+      await expect(
+        exec(
+          products()
+            .project(() => ({ value: part(fn.literal<DocField>({ date: new Date(0) })) }))
+            .build(),
+        ),
+      ).rejects.toThrow("can't convert from BSON type object to Date");
     });
 
     it.each([

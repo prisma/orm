@@ -38,6 +38,7 @@ const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
     return `$${expr.path}`;
   },
 
+  // A constant that is unambiguous in most places. `lowerProjectionValue`, `lowerAddedField` and `lowerOnlyOperand` ask for `$literal` where MongoDB reads more bare values as something else.
   literal(expr) {
     return needsLiteralWrap(expr.value) ? { $literal: expr.value } : expr.value;
   },
@@ -52,7 +53,7 @@ const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
     } else if (expr.op === '$literal' && args.kind === 'literal') {
       loweredArgs = args.value;
     } else {
-      loweredArgs = lowerOnlyOperand(args);
+      loweredArgs = lowerOnlyOperand(expr.op, args);
     }
     return { [expr.op]: loweredArgs };
   },
@@ -64,7 +65,7 @@ const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
     if (isRecordArgs(expr.arg)) {
       return { [expr.op]: lowerExprRecord(expr.arg) };
     }
-    return { [expr.op]: lowerOnlyOperand(expr.arg) };
+    return { [expr.op]: lowerOnlyOperand(expr.op, expr.arg) };
   },
 
   cond(expr) {
@@ -145,11 +146,34 @@ export function lowerAggExpr(expr: MongoAggExpr): unknown {
   return expr.accept(aggExprLoweringVisitor);
 }
 
-/** MongoDB takes a bare array in this place for the list of operands. A bare document stays, because it gives an operator its named arguments. */
-function lowerOnlyOperand(expr: MongoAggExpr): unknown {
-  return expr.kind === 'literal' && Array.isArray(expr.value)
-    ? { $literal: expr.value }
-    : lowerAggExpr(expr);
+/** The operators that take either a date or a document with the named arguments `date` and `timezone`. */
+const DATE_PART_OPERATORS: ReadonlySet<string> = new Set([
+  '$year',
+  '$month',
+  '$dayOfMonth',
+  '$dayOfWeek',
+  '$dayOfYear',
+  '$hour',
+  '$minute',
+  '$second',
+  '$millisecond',
+  '$week',
+  '$isoWeek',
+  '$isoWeekYear',
+  '$isoDayOfWeek',
+]);
+
+function isDocumentOrArray(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && !(value instanceof Date);
+}
+
+/** MongoDB takes a bare array in this place for the list of operands, and a bare document for the named arguments of an operator. Only the date operators also take a value there, so elsewhere a document stays bare. */
+function lowerOnlyOperand(op: string, expr: MongoAggExpr): unknown {
+  if (expr.kind !== 'literal') return lowerAggExpr(expr);
+  const misread = DATE_PART_OPERATORS.has(op)
+    ? isDocumentOrArray(expr.value)
+    : Array.isArray(expr.value);
+  return misread ? { $literal: expr.value } : lowerAggExpr(expr);
 }
 
 /**
@@ -249,7 +273,7 @@ function lowerProjectionValue(value: MongoProjectionValue): unknown {
 
 /** MongoDB merges a bare document into the one that the field holds. */
 function lowerAddedField(expr: MongoAggExpr): unknown {
-  return expr.kind === 'literal' && typeof expr.value === 'object' && expr.value !== null
+  return expr.kind === 'literal' && isDocumentOrArray(expr.value)
     ? { $literal: expr.value }
     : lowerAggExpr(expr);
 }

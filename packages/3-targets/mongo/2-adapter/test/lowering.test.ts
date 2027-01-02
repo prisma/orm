@@ -621,6 +621,14 @@ describe('lowerAggExpr', () => {
     expect(lowerAggExpr(MongoAggAccumulator.push(list))).toEqual({ $push: { $literal: [1] } });
   });
 
+  it('wraps a document only for an operator that takes a value or named arguments there', () => {
+    const named = MongoAggLiteral.of({ date: 1 });
+    expect(lowerAggExpr(MongoAggOperator.of('$year', named))).toEqual({
+      $year: { $literal: { date: 1 } },
+    });
+    expect(lowerAggExpr(MongoAggOperator.of('$trim', named))).toEqual({ $trim: { date: 1 } });
+  });
+
   it('does not wrap the value that an explicit $literal holds', () => {
     for (const value of [[1], '$name']) {
       expect(lowerAggExpr(MongoAggOperator.of('$literal', MongoAggLiteral.of(value)))).toEqual({
