@@ -34,7 +34,7 @@
     {"n": 31631, "what": "The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning", "next": "Cut to 50 files. All its reviewers read it now, and their findings go into one push"},
     {"n": 31644, "what": "Many-to-many relations over a list of ids", "next": "Being reduced, because it has about 100 files. Follows #31631"},
     {"n": 31651, "what": "Indexes on fields inside embedded documents", "next": "Cut to about 85 files. Its reviewers and a local run of Steward have read it, and its author settles their findings in one push"},
-    {"n": 31658, "what": "Generated ids, such as `uuid()` and `cuid()`", "next": "65 files. A reader has judged it and a local run of Steward is going; their findings go into one push"},
+    {"n": 31658, "what": "Generated ids, such as `uuid()` and `cuid()`", "next": "65 files. Its reviewers and a local run of Steward have read it, and its author settles their findings in one push"},
     {"n": 31623, "what": "Creating a document requires an id when MongoDB can't generate it"},
     {"n": 31630, "what": "Our published types don't depend on the driver version"}
   ],
