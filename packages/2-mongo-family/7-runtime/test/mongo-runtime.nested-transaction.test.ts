@@ -125,6 +125,23 @@ describe('tx.transaction', () => {
     expect(calls).toEqual(['begin', 'commit']);
   });
 
+  it('keeps the transaction when activityStarted refuses an inner one', async () => {
+    const refusal = new Error('refused');
+    const { runtime, calls } = setUp([
+      {
+        name: 'refuser',
+        activityStarted: async ({ kind }, ctx) => {
+          if (kind === 'transaction' && ctx.inTransaction()) throw refusal;
+        },
+      },
+    ]);
+    await runtime.transaction(async (tx) => {
+      await expect(tx.transaction(write)).rejects.toBe(refusal);
+      await write(tx);
+    });
+    expect(calls).toEqual(['begin', 'execute', 'commit']);
+  });
+
   it('keeps the transaction when activityEnded throws for an inner one that succeeded', async () => {
     const hookError = new Error('hook');
     const { runtime, calls } = setUp([
