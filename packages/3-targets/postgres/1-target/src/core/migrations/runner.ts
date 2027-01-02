@@ -1,7 +1,7 @@
 import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   MigrationToRecord,
-  PlanMigration,
+  PlannedMigration,
   SqlControlFamilyInstance,
   SqlMigrationPlanContractInfo,
   SqlMigrationPlanOperation,
@@ -18,7 +18,7 @@ import {
   convertedColumnOf,
   ensureNoSpaceDeclaresReservedName,
   keepRowsEdit,
-  planMigrationsOf,
+  plannedMigrationsOf,
   prismaTablesMissingFailure,
   type RequiredColumn,
   recordMigration,
@@ -105,9 +105,9 @@ import {
   unexpectedColumnsSummary,
 } from './table-columns';
 
-interface ApplyPlanSuccessValue {
+interface ApplyMigrationSuccessValue {
   readonly operationsExecuted: number;
-  readonly executedOperations: readonly SqlMigrationPlanOperation<PostgresPlanTargetDetails>[];
+  readonly ledgerOperations: readonly SqlMigrationPlanOperation<PostgresPlanTargetDetails>[];
 }
 
 /**
@@ -259,17 +259,17 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       incomingInvariants.every((id) => existingInvariants.has(id)) &&
       (isSelfEdge || (signatureAtDestination && options.databasePolicies !== undefined));
 
-    const migrations = planMigrationsOf(planOps.length, options.migrationEdges);
+    const migrations = plannedMigrationsOf(planOps.length, options.migrationEdges);
     let signature: Pick<ContractSignatureRecord, 'storageHash'> | null = existingSignature;
     let operationsExecuted = 0;
-    // Migrations that found nothing to do in a run whose signature already holds what the plan leads to: they are recorded only once an operation has run.
+    // Migrations not recorded yet. If the signature already has the contract and the invariants at which the plan ends, a run that changes nothing writes no ledger entries, so its migrations wait here until an operation runs.
     let unrecorded: Pick<
       MigrationToRecord<PostgresPlanTargetDetails>,
-      'migration' | 'executedOperations'
+      'migration' | 'ledgerOperations'
     >[] = [];
     for (const migration of migrations) {
-      const applied: Result<ApplyPlanSuccessValue, SqlMigrationRunnerFailure> = skipOperations
-        ? ok({ operationsExecuted: 0, executedOperations: [] })
+      const applied: Result<ApplyMigrationSuccessValue, SqlMigrationRunnerFailure> = skipOperations
+        ? ok({ operationsExecuted: 0, ledgerOperations: [] })
         : await this.applyMigration(driver, options, planOps, migration);
       if (!applied.ok) return applied;
       operationsExecuted += applied.value.operationsExecuted;
@@ -279,13 +279,13 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         if (!verified.ok) return verified;
       }
 
-      unrecorded.push({ migration, executedOperations: applied.value.executedOperations });
+      unrecorded.push({ migration, ledgerOperations: applied.value.ledgerOperations });
       if (operationsExecuted === 0 && signatureHoldsPlan) continue;
       for (const done of unrecorded) {
         const recorded = await recordMigration({
           family: this.family,
           options,
-          operations: planOps,
+          planOperations: planOps,
           signature,
           ...done,
         });
@@ -422,20 +422,19 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     return ok({ perSpaceResults, removedSignatures });
   }
 
-  /** Runs the operations of one migration of the plan. */
   private async applyMigration(
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
     options: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
     ops: readonly SqlMigrationPlanOperation<PostgresPlanTargetDetails>[],
-    { start, end }: PlanMigration,
-  ): Promise<Result<ApplyPlanSuccessValue, SqlMigrationRunnerFailure>> {
+    { start, end }: PlannedMigration,
+  ): Promise<Result<ApplyMigrationSuccessValue, SqlMigrationRunnerFailure>> {
     const checks = options.executionChecks;
     const runPrechecks = checks?.prechecks !== false; // Default true
     const runPostchecks = checks?.postchecks !== false; // Default true
     const runIdempotency = checks?.idempotencyChecks !== false; // Default true
 
     let operationsExecuted = 0;
-    const executedOperations: Array<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> = [];
+    const ledgerOperations: Array<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> = [];
     for (const [position, operation] of ops.slice(start, end).entries()) {
       const operationIndex = start + position;
       options.callbacks?.onOperationStart?.(operation);
@@ -447,7 +446,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
             operation.postcheck,
           );
           if (postcheckAlreadySatisfied) {
-            executedOperations.push(this.createPostcheckPreSatisfiedSkipRecord(operation));
+            ledgerOperations.push(this.createPostcheckPreSatisfiedSkipRecord(operation));
             continue;
           }
         }
@@ -492,13 +491,13 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           }
         }
 
-        executedOperations.push(operation);
+        ledgerOperations.push(operation);
         operationsExecuted += 1;
       } finally {
         options.callbacks?.onOperationComplete?.(operation);
       }
     }
-    return ok({ operationsExecuted, executedOperations });
+    return ok({ operationsExecuted, ledgerOperations });
   }
 
   /**

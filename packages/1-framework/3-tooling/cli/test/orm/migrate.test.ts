@@ -18,10 +18,10 @@ import { writeRef } from '@internal/migration-tools/refs';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import type { EngineEvent, Envelope } from '@prisma/cli-engine';
+import { CliStructuredError } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
 import { buildPathNotFoundFailure } from '../../src/control-api/operations/migrate';
 import { runnerFailureFacts } from '../../src/control-api/operations/run-migration';
 import type { ControlClient, MigrateOptions } from '../../src/control-api/types';
@@ -423,6 +423,125 @@ describe('migrate', () => {
         ],
       });
       expect(await dbRefHash(cwd)).toBeUndefined();
+    });
+
+    describe('after a run that failed', () => {
+      const signedWith = (storageHash: string) =>
+        new Map([['app', { storageHash, invariants: [] }]]);
+      const failed = () =>
+        notOk(new CliStructuredError('MIGRATION.EXECUTION_FAILED', 'Operation nick failed'));
+
+      /** A project whose `db` ref names nothing yet, and a run that records the migration to C1 and then fails. */
+      async function stoppedAtC1(): Promise<string> {
+        const cwd = await buildProject();
+        await storeSnapshot(cwd, C1);
+        mocks.readAllSignatures
+          .mockReset()
+          .mockResolvedValueOnce(new Map())
+          .mockResolvedValueOnce(signedWith(C1));
+        mocks.migrate.mockResolvedValue(failed());
+        return cwd;
+      }
+
+      it('is moved to the contract the run signed the database with, and the run says so', async () => {
+        const cwd = await stoppedAtC1();
+
+        const run = await harness(ormConfig(cwd)).run(['db', 'migrate'], { cwd });
+
+        expect(run.exitCode).not.toBe(0);
+        expect(await dbRefHash(cwd)).toBe(C1);
+        expect(stripAnsi(run.stderr)).toContain(
+          `Ref "db" now names ${C1}, the contract the database is signed with after this run.`,
+        );
+      });
+
+      it('is moved also when the run throws', async () => {
+        const cwd = await stoppedAtC1();
+        mocks.migrate.mockRejectedValue(new Error('the driver gave up'));
+
+        const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+
+        expect(run.envelope).toMatchObject({
+          ok: false,
+          error: { why: expect.stringContaining('the driver gave up') },
+        });
+        expect(await dbRefHash(cwd)).toBe(C1);
+      });
+
+      it.each([
+        { when: 'in CI', args: [], env: { CI: 'true' } },
+        { when: 'with --db', args: ['--db', 'postgres://other/db'], env: {} },
+        { when: 'with --no-advance-ref', args: ['--no-advance-ref'], env: {} },
+        { when: 'with --advance-ref db', args: ['--advance-ref', 'db'], env: {} },
+        { when: 'with --advance-ref staging', args: ['--advance-ref', 'staging'], env: {} },
+      ])('stays $when', async ({ args, env }) => {
+        const cwd = await stoppedAtC1();
+
+        const run = await harness(ormConfig(cwd)).run(['db', 'migrate', ...args, '--json'], {
+          cwd,
+          env,
+        });
+
+        expect(run.envelope).toMatchObject({
+          ok: false,
+          error: { code: 'MIGRATION.EXECUTION_FAILED' },
+          diagnostics: [],
+        });
+        expect(existsSync(refsDirOf(cwd))).toBe(false);
+      });
+
+      it.each([
+        { when: 'the run signed nothing', after: () => Promise.resolve(new Map()) },
+        {
+          when: 'the signature can no longer be read',
+          after: () => Promise.reject(new Error('connection closed')),
+        },
+      ])('stays when $when', async ({ after }) => {
+        const cwd = await stoppedAtC1();
+        mocks.readAllSignatures
+          .mockReset()
+          .mockResolvedValueOnce(new Map())
+          .mockImplementationOnce(after);
+
+        const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+
+        expect(run.envelope).toMatchObject({
+          ok: false,
+          error: { code: 'MIGRATION.EXECUTION_FAILED' },
+          diagnostics: [],
+        });
+        expect(existsSync(refsDirOf(cwd))).toBe(false);
+      });
+
+      it('that cannot be written leaves the error and the exit code of the run, and adds a warning', async () => {
+        const expected = await harness(ormConfig(await stoppedAtC1())).run(
+          ['db', 'migrate', '--no-advance-ref', '--json'],
+          { cwd: tempDirs.at(-1) ?? '' },
+        );
+        const cwd = await stoppedAtC1();
+        await mkdir(refsDirOf(cwd), { recursive: true });
+        await chmod(refsDirOf(cwd), 0o555);
+
+        const run = await harness(ormConfig(cwd))
+          .run(['db', 'migrate', '--json'], { cwd })
+          .finally(() => chmod(refsDirOf(cwd), 0o755));
+
+        expect(run.exitCode).toBe(expected.exitCode);
+        expect(run.exitCode).not.toBe(0);
+        expect(run.envelope).toMatchObject({
+          ok: false,
+          error: { code: 'MIGRATION.EXECUTION_FAILED' },
+          diagnostics: [
+            {
+              code: 'MIGRATION.REF_NOT_WRITTEN',
+              severity: 'warn',
+              summary: 'Some migrations applied, but ref "db" was not written',
+              nextActions: [{ command: `prisma-test migration ref set db ${C1}` }],
+            },
+          ],
+        });
+        expect(await dbRefHash(cwd)).toBeUndefined();
+      });
     });
 
     it('is advanced when the CI variable is false', async () => {

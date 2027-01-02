@@ -121,6 +121,7 @@ import {
   type OrderedResolution,
   runMigration,
   runnerFailureFacts,
+  withSignatureAfterRun,
 } from './run-migration';
 import { migrationWithUnfilledPlaceholders } from './unfilled-placeholders';
 
@@ -186,7 +187,7 @@ export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId exten
  *    replay.
  * 4. Hand off to {@link runMigration} (the runner-driving tail
  *    shared with `db init` / `db update`). The runner advances each
- *    space's signature as the last step of applying it.
+ *    space's signature after each of its migrations.
  *
  * Encodes the replay-only contract: the app contract space must have an
  * authored migration graph on disk before this operation can advance it.
@@ -437,12 +438,16 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   });
 
   if (!applied.ok) {
-    const facts = await withEditsAsWritten(
-      runnerFailureFacts(
-        applied.failure,
-        collectOrdered(applyOrder, perSpacePlans),
-        options.prismaContractSpaceApplied,
+    const facts = await withSignatureAfterRun(
+      await withEditsAsWritten(
+        runnerFailureFacts(
+          applied.failure,
+          collectOrdered(applyOrder, perSpacePlans),
+          options.prismaContractSpaceApplied,
+        ),
       ),
+      applied.failure,
+      { driver, familyInstance },
     );
     return notOk(
       migrateRunnerFailureError(

@@ -2,7 +2,7 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { ListCollectionsCommand } from '@internal/mongo-query-ast/control';
 import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { MongoServerError, MongoWriteConcernError } from 'mongodb';
+import { MongoNetworkError, MongoServerError, MongoWriteConcernError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
   dataTransform,
@@ -56,7 +56,7 @@ const badValue = new MongoServerError({
   errmsg: 'bad value',
 });
 const COPY_COUNTS: Row[][] = [[], []];
-const LOST = new Error('connection 3 to 127.0.0.1:27017 closed');
+const LOST = new MongoNetworkError('connection 3 to 127.0.0.1:27017 closed');
 const copyAndDelete = [...COPY_COUNTS, [], [{ _id: 1 }], [], []];
 const stopsAtCheckedTransform = [...copyAndDelete, [{ _id: 1 }], []];
 
@@ -726,7 +726,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       options: { bypassDocumentValidation: true },
     },
   ])(
-    'passes on what a move the planner prints into a collection that is not time-series throws, since its merge stage matches by _id and a re-run is safe: $shape',
+    'says nothing of a second copy when a move the planner prints into a collection that is not time-series fails, since its merge stage matches by _id and a re-run is safe: $shape',
     async ({ pipeline, options }) => {
       const copy = dataTransform('move Member to members', {
         run: () => rawAggregate('events', pipeline, options),
@@ -734,7 +734,10 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       const harness = makeHarness();
       harness.driver.failAggregateWith(LOST);
 
-      await expect(execute(harness, [copy, deletion])).rejects.toBe(LOST);
+      const failure = (await execute(harness, [copy, deletion])).assertNotOk();
+
+      expect(failure).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED', cause: LOST });
+      expect(failure.why).not.toContain('copies again');
     },
   );
 

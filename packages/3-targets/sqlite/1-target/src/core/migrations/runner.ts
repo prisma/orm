@@ -1,7 +1,7 @@
 import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   MigrationToRecord,
-  PlanMigration,
+  PlannedMigration,
   SqlControlFamilyInstance,
   SqlMigrationPlanContractInfo,
   SqlMigrationPlanOperation,
@@ -18,7 +18,7 @@ import {
   ensureNoSpaceDeclaresReservedName,
   fieldOfColumn,
   keepRowsEdit,
-  planMigrationsOf,
+  plannedMigrationsOf,
   prismaTablesMissingFailure,
   recordMigration,
   removalsOfMigration,
@@ -110,9 +110,9 @@ export function createSqliteMigrationRunner(
   return new SqliteMigrationRunner(family, capabilitiesByVersion);
 }
 
-interface ApplyPlanSuccessValue {
+interface ApplyMigrationSuccessValue {
   readonly operationsExecuted: number;
-  readonly executedOperations: readonly SqlMigrationPlanOperation<SqlitePlanTargetDetails>[];
+  readonly ledgerOperations: readonly SqlMigrationPlanOperation<SqlitePlanTargetDetails>[];
 }
 
 class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetails> {
@@ -177,17 +177,17 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       incomingInvariants.every((id) => existingInvariants.has(id)) &&
       (isSelfEdge || (signatureAtDestination && options.databasePolicies !== undefined));
 
-    const migrations = planMigrationsOf(planOps.length, options.migrationEdges);
+    const migrations = plannedMigrationsOf(planOps.length, options.migrationEdges);
     let signature: Pick<ContractSignatureRecord, 'storageHash'> | null = existingSignature;
     let operationsExecuted = 0;
-    // Migrations that found nothing to do in a run whose signature already holds what the plan leads to: they are recorded only once an operation has run.
+    // Migrations not recorded yet. If the signature already has the contract and the invariants at which the plan ends, a run that changes nothing writes no ledger entries, so its migrations wait here until an operation runs.
     let unrecorded: Pick<
       MigrationToRecord<SqlitePlanTargetDetails>,
-      'migration' | 'executedOperations'
+      'migration' | 'ledgerOperations'
     >[] = [];
     for (const migration of migrations) {
-      const applied: Result<ApplyPlanSuccessValue, SqlMigrationRunnerFailure> = skipOperations
-        ? ok({ operationsExecuted: 0, executedOperations: [] })
+      const applied: Result<ApplyMigrationSuccessValue, SqlMigrationRunnerFailure> = skipOperations
+        ? ok({ operationsExecuted: 0, ledgerOperations: [] })
         : await this.applyMigration(driver, options, planOps, migration);
       if (!applied.ok) return applied;
       operationsExecuted += applied.value.operationsExecuted;
@@ -197,13 +197,13 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         if (!verified.ok) return verified;
       }
 
-      unrecorded.push({ migration, executedOperations: applied.value.executedOperations });
+      unrecorded.push({ migration, ledgerOperations: applied.value.ledgerOperations });
       if (operationsExecuted === 0 && signatureHoldsPlan) continue;
       for (const done of unrecorded) {
         const recorded = await recordMigration({
           family: this.family,
           options,
-          operations: planOps,
+          planOperations: planOps,
           signature,
           ...done,
         });
@@ -220,9 +220,9 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         const recorded = await recordMigration({
           family: this.family,
           options,
-          operations: planOps,
+          planOperations: planOps,
           migration: { edge: undefined, start: 0, end: 0, last: true },
-          executedOperations: [],
+          ledgerOperations: [],
           signature,
         });
         if (!recorded.ok) return recorded;
@@ -421,20 +421,19 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     );
   }
 
-  /** Runs the operations of one migration of the plan. */
   private async applyMigration(
     driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
     options: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>,
     ops: readonly SqlMigrationPlanOperation<SqlitePlanTargetDetails>[],
-    { start, end }: PlanMigration,
-  ): Promise<Result<ApplyPlanSuccessValue, SqlMigrationRunnerFailure>> {
+    { start, end }: PlannedMigration,
+  ): Promise<Result<ApplyMigrationSuccessValue, SqlMigrationRunnerFailure>> {
     const checks = options.executionChecks;
     const runPrechecks = checks?.prechecks !== false;
     const runPostchecks = checks?.postchecks !== false;
     const runIdempotency = checks?.idempotencyChecks !== false;
 
     let operationsExecuted = 0;
-    const executedOperations: Array<SqlMigrationPlanOperation<SqlitePlanTargetDetails>> = [];
+    const ledgerOperations: Array<SqlMigrationPlanOperation<SqlitePlanTargetDetails>> = [];
 
     for (const [position, operation] of ops.slice(start, end).entries()) {
       const operationIndex = start + position;
@@ -446,7 +445,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
             operation.postcheck,
           );
           if (postcheckAlreadySatisfied) {
-            executedOperations.push(this.createSkipRecord(operation));
+            ledgerOperations.push(this.createSkipRecord(operation));
             continue;
           }
         }
@@ -497,13 +496,13 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
           }
         }
 
-        executedOperations.push(operation);
+        ledgerOperations.push(operation);
         operationsExecuted += 1;
       } finally {
         options.callbacks?.onOperationComplete?.(operation);
       }
     }
-    return ok({ operationsExecuted, executedOperations });
+    return ok({ operationsExecuted, ledgerOperations });
   }
 
   private async ensurePrismaTablesExist(

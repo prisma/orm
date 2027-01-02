@@ -14,20 +14,19 @@ import type {
 } from './types';
 
 /** One migration of a plan, and which of the plan's operations are its own: those from `start` to before `end`. */
-export interface PlanMigration {
+export interface PlannedMigration {
   /** `undefined` for a plan without migrations: recording it writes no ledger entry and only moves the signature. */
   readonly edge: AggregateMigrationEdgeRef | undefined;
   readonly start: number;
   readonly end: number;
-  /** Whether the plan ends with it. */
   readonly last: boolean;
 }
 
 /** The migrations of a plan in the order they are applied. A plan with none is one entry without operations. Throws when the migrations do not cover the plan's operations. */
-export function planMigrationsOf(
+export function plannedMigrationsOf(
   operationCount: number,
   edges: readonly AggregateMigrationEdgeRef[],
-): readonly PlanMigration[] {
+): readonly PlannedMigration[] {
   let end = 0;
   const migrations = edges.map((edge, index) => {
     const start = end;
@@ -45,13 +44,12 @@ export function planMigrationsOf(
 /** A migration whose operations have run, and what {@link recordMigration} needs to record it. */
 export interface MigrationToRecord<TTargetDetails> {
   readonly family: SqlControlFamilyInstance;
-  /** The options of the run. */
   readonly options: SqlMigrationRunnerExecuteOptions<TTargetDetails>;
-  /** Every operation of the plan. */
-  readonly operations: readonly SqlMigrationPlanOperation<TTargetDetails>[];
-  readonly migration: PlanMigration;
-  /** The migration's operations as they ran, which the ledger keeps. */
-  readonly executedOperations: readonly SqlMigrationPlanOperation<TTargetDetails>[];
+  /** Every operation of the plan, not only those of `migration`. */
+  readonly planOperations: readonly SqlMigrationPlanOperation<TTargetDetails>[];
+  readonly migration: PlannedMigration;
+  /** One entry for each operation of `migration`, as the ledger keeps it: the operation, or a skip record if it was skipped. */
+  readonly ledgerOperations: readonly SqlMigrationPlanOperation<TTargetDetails>[];
   /** The signature of the space as the run last read or wrote it, `null` for none. */
   readonly signature: Pick<ContractSignatureRecord, 'storageHash'> | null;
 }
@@ -59,14 +57,14 @@ export interface MigrationToRecord<TTargetDetails> {
 /**
  * Records a migration whose operations have run: writes its ledger entry, then moves the signature of the space to the contract the migration ends at, and returns the signature written. This is the one place at which a migration of a run is finished. The run's transaction stays open.
  *
- * The last migration ends at the contract of the plan, and the database's policies are written with it. The signature of one before it carries the profile hash of the plan's contract too, since the runner is given no other.
+ * The last migration ends at the contract of the plan, and the database's policies are written with it. The runner is given only the contract at which the plan ends, so the signature of an earlier migration carries its profile hash too.
  */
 export async function recordMigration<TTargetDetails>({
   family,
   options,
-  operations,
+  planOperations,
   migration,
-  executedOperations,
+  ledgerOperations,
   signature,
 }: MigrationToRecord<TTargetDetails>): Promise<
   Result<Pick<ContractSignatureRecord, 'storageHash'>, SqlMigrationRunnerFailure>
@@ -84,7 +82,7 @@ export async function recordMigration<TTargetDetails>({
         to: edge.to,
         migrationName: edge.dirName,
         migrationHash: edge.migrationHash,
-        operations: executedOperations,
+        operations: ledgerOperations,
         destinationContractJson: edge.destinationContractJson,
       },
     });
@@ -98,7 +96,7 @@ export async function recordMigration<TTargetDetails>({
       plan.destination.storageHash,
     invariants: last
       ? (plan.providedInvariants ?? [])
-      : deriveProvidedInvariants(operations.slice(start, end)),
+      : deriveProvidedInvariants(planOperations.slice(start, end)),
     ...ifDefined('databasePolicies', last ? options.databasePolicies : undefined),
   };
   if (signature === null) {
