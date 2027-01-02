@@ -27,7 +27,7 @@ interface Project extends JourneyContext {
   readonly dbPath: string;
 }
 
-const user = (field: string, table = 'user') => `// use prisma-8
+const userSchema = (field: string, table = 'user') => `// use prisma-8
 
 model User {
   id   Int     @id
@@ -36,7 +36,7 @@ model User {
 }
 `;
 
-const NAME = 'name String?';
+const NAME_FIELD = 'name String?';
 
 function setup(createTempDir: () => string): Project {
   const testDir = createTempDir();
@@ -48,14 +48,14 @@ function setup(createTempDir: () => string): Project {
   return { testDir, configPath, outputDir: testDir, dbPath };
 }
 
-function passed(result: EngineCommandResult, label: string): EngineCommandResult {
+function expectPassed(result: EngineCommandResult, label: string): EngineCommandResult {
   expect(result.exitCode, `${label}: ${result.stdout}\n${result.stderr}`).toBe(0);
   return result;
 }
 
 async function useSchema(ctx: Project, schema: string): Promise<void> {
   writeFileSync(join(ctx.testDir, 'contract.prisma'), schema, 'utf-8');
-  passed(await runContractEmit(ctx), 'contract emit');
+  expectPassed(await runContractEmit(ctx), 'contract emit');
 }
 
 function query(ctx: Project, sql: string): unknown {
@@ -68,19 +68,19 @@ function query(ctx: Project, sql: string): unknown {
 }
 
 /** A database that `db init` has signed with `schema`, with one user in it. */
-async function initialized(ctx: Project, schema: string): Promise<void> {
+async function initWithOneUser(ctx: Project, schema: string): Promise<void> {
   await useSchema(ctx, schema);
-  const first = passed(await runDbInit(ctx, ['--json']), 'first db init');
+  const first = expectPassed(await runDbInit(ctx, ['--json']), 'first db init');
   expect(engineDiagnosticCodes(first)).toEqual([]);
   query(ctx, `INSERT INTO "user" (id, name) VALUES (1, 'Ada')`);
 }
 
-const labels = (result: EngineCommandResult) =>
+const operationLabels = (result: EngineCommandResult) =>
   parseJsonOutput<{ readonly operations: readonly { readonly label: string }[] }>(
     result,
   ).operations.map(({ label }) => label);
 
-const migrations = (result: EngineCommandResult) =>
+const migrationDirNames = (result: EngineCommandResult) =>
   parseJsonOutput<{ readonly migrations: readonly { readonly dirName: string }[] }>(
     result,
   ).migrations.map(({ dirName }) => dirName);
@@ -90,7 +90,7 @@ withTempDir(({ createTempDir }) => {
     it.each([
       {
         renamed: 'table',
-        next: user(NAME, 'people'),
+        next: userSchema(NAME_FIELD, 'people'),
         added: 'Create table people',
         left: 'SELECT (SELECT count(*) FROM "people") AS "new", (SELECT name FROM "user") AS "old"',
         empty: 0,
@@ -98,7 +98,7 @@ withTempDir(({ createTempDir }) => {
       },
       {
         renamed: 'optional column',
-        next: user('name String? @map("full_name")'),
+        next: userSchema('name String? @map("full_name")'),
         added: 'Add column full_name on user',
         left: 'SELECT full_name AS "new", name AS "old" FROM "user"',
         empty: null,
@@ -108,23 +108,23 @@ withTempDir(({ createTempDir }) => {
       'warns that the data of a renamed $renamed stays under the old name',
       async ({ next, added, left, empty, drop }) => {
         const ctx = setup(createTempDir);
-        await initialized(ctx, user(NAME));
+        await initWithOneUser(ctx, userSchema(NAME_FIELD));
         await useSchema(ctx, next);
 
-        const dryRun = passed(await runDbInit(ctx, ['--dry-run', '--json']), 'dry run');
-        expect(labels(dryRun)).toEqual([added]);
+        const dryRun = expectPassed(await runDbInit(ctx, ['--dry-run', '--json']), 'dry run');
+        expect(operationLabels(dryRun)).toEqual([added]);
         expect(engineDiagnosticCodes(dryRun)).toEqual(['CONTRACT.SIGNATURE_MISMATCH']);
         expect(dryRun.stdout).not.toContain('run-command');
 
-        const run = passed(await runDbInit(ctx, ['--json']), 'db init');
-        expect(labels(run)).toEqual([added]);
+        const run = expectPassed(await runDbInit(ctx, ['--json']), 'db init');
+        expect(operationLabels(run)).toEqual([added]);
         expect(engineDiagnosticCodes(run)).toEqual(['CONTRACT.SIGNATURE_MISMATCH']);
         expect(query(ctx, left)).toEqual([{ new: empty, old: 'Ada' }]);
 
         const update = await runDbUpdate(ctx, ['--no-interactive']);
         expect(update.stderr).toContain(drop);
 
-        const again = passed(await runDbInit(ctx, ['--json']), 'the same contract again');
+        const again = expectPassed(await runDbInit(ctx, ['--json']), 'the same contract again');
         expect(engineDiagnosticCodes(again)).toEqual([]);
       },
       timeouts.spinUpPpgDev,
@@ -134,31 +134,31 @@ withTempDir(({ createTempDir }) => {
       'lets db sign undo the signature of an older contract, so that db migrate repeats nothing',
       async () => {
         const ctx = setup(createTempDir);
-        const older = user(NAME);
-        const newer = user(`${NAME}\n  age Int?`);
+        const older = userSchema(NAME_FIELD);
+        const newer = userSchema(`${NAME_FIELD}\n  age Int?`);
         for (const [name, schema] of [
           ['older', older],
           ['newer', newer],
         ] as const) {
           await useSchema(ctx, schema);
-          passed(await runMigrationPlan(ctx, ['--name', name]), `migration plan ${name}`);
-          passed(await runMigrate(ctx), `db migrate ${name}`);
+          expectPassed(await runMigrationPlan(ctx, ['--name', name]), `migration plan ${name}`);
+          expectPassed(await runMigrate(ctx), `db migrate ${name}`);
         }
 
         await useSchema(ctx, older);
-        const run = passed(await runDbInit(ctx, ['--json']), 'db init of the older version');
-        expect(labels(run)).toEqual([]);
+        const run = expectPassed(await runDbInit(ctx, ['--json']), 'db init of the older version');
+        expect(operationLabels(run)).toEqual([]);
         expect(engineDiagnosticCodes(run)).toEqual(['CONTRACT.SIGNATURE_MISMATCH']);
 
         await useSchema(ctx, newer);
-        const repeated = passed(
+        const repeated = expectPassed(
           await runMigrate(ctx, ['--dry-run', '--json']),
           'dry run of migrate',
         );
-        expect(migrations(repeated)).toEqual([expect.stringMatching(/_newer$/)]);
-        passed(await runDbSign(ctx), 'db sign');
-        const last = passed(await runMigrate(ctx, ['--json']), 'db migrate after db sign');
-        expect(migrations(last)).toEqual([]);
+        expect(migrationDirNames(repeated)).toEqual([expect.stringMatching(/_newer$/)]);
+        expectPassed(await runDbSign(ctx), 'db sign');
+        const last = expectPassed(await runMigrate(ctx, ['--json']), 'db migrate after db sign');
+        expect(migrationDirNames(last)).toEqual([]);
       },
       timeouts.spinUpPpgDev,
     );

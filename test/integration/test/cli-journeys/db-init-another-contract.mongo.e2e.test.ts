@@ -1,6 +1,6 @@
 /**
- * `db init` on a MongoDB database that is signed with another contract: it warns when it goes on,
- * and a run that it refuses has only its error.
+ * `db init` on a MongoDB database that is signed with another contract: a run that succeeds
+ * warns about it, and a run that fails has only its error.
  */
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ import {
   useSchema,
 } from '../utils/mongo-stored-name-journeys';
 
-const user = (field: string) => `// use prisma-8
+const userSchema = (field: string) => `// use prisma-8
 
 model User {
   id   ObjectId @id @map("_id")
@@ -43,8 +43,8 @@ model Post {
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, 'utf-8'));
 
-/** Ships the contract and the migrations of the project `author` to `app` as its extension, and emits the contract of `app`. */
-async function useExtension(app: MongoJourney, author: MongoJourney): Promise<void> {
+/** Ships the contract and the migrations of the project `author` to `app` as its extension. */
+function writeExtension(app: MongoJourney, author: MongoJourney): void {
   const migrationsDir = join(author.ctx.testDir, 'migrations/app');
   const migrations = readdirSync(migrationsDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && /^\d/.test(entry.name))
@@ -65,11 +65,10 @@ async function useExtension(app: MongoJourney, author: MongoJourney): Promise<vo
     join(app.ctx.testDir, 'extension.json'),
     JSON.stringify({ contractJson, migrations, headRef }),
   );
-  await useSchema(app, user('name String?'), 'contract of the application');
 }
 
-async function initialized(journey: MongoJourney): Promise<void> {
-  await useSchema(journey, user('name String?'), 'first contract');
+async function initWithOneUser(journey: MongoJourney): Promise<void> {
+  await useSchema(journey, userSchema('name String?'), 'first contract');
   const first = await runDbInit(journey.ctx, ['--json']);
   expect(first.exitCode, first.stderr).toBe(0);
   expect(engineDiagnosticCodes(first)).toEqual([]);
@@ -83,8 +82,8 @@ describe('MongoDB: db init on a database signed with another contract', () => {
     'warns when it adds a collection, in a dry run and in a run',
     async () => {
       const journey = setup('init_added_collection');
-      await initialized(journey);
-      await useSchema(journey, `${user('name String?')}${POST}`, 'second contract');
+      await initWithOneUser(journey);
+      await useSchema(journey, `${userSchema('name String?')}${POST}`, 'second contract');
 
       for (const args of [['--dry-run', '--json'], ['--json']]) {
         const run = await runDbInit(journey.ctx, args);
@@ -115,7 +114,8 @@ describe('MongoDB: db init on a database signed with another contract', () => {
       ] as const) {
         await useSchema(author, `${schema}${POST}`, name);
         await planAndMigrate(author, [], name);
-        await useExtension(app, author);
+        writeExtension(app, author);
+        await useSchema(app, userSchema('name String?'), 'contract of the application');
 
         const run = await runDbInit(app.ctx, ['--json']);
         expect(run.exitCode, run.stderr).toBe(0);
@@ -135,8 +135,8 @@ describe('MongoDB: db init on a database signed with another contract', () => {
     'refuses a renamed field without the warning, and db update renames it',
     async () => {
       const journey = setup('init_renamed_field');
-      await initialized(journey);
-      await useSchema(journey, user('name String? @map("full_name")'), 'second contract');
+      await initWithOneUser(journey);
+      await useSchema(journey, userSchema('name String? @map("full_name")'), 'second contract');
 
       const run = await runDbInit(journey.ctx, ['--json']);
       expect(run.exitCode).toBe(2);

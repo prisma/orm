@@ -44,8 +44,8 @@ import {
 } from './ref-advancement';
 import { createRunRecord } from './run-record';
 import {
-  type OtherSignedContract,
-  otherSignedContract,
+  readStorageHashMismatch,
+  type StorageHashMismatch,
   signedWithAnotherContractWarning,
 } from './signed-with-another-contract';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
@@ -61,7 +61,7 @@ function initPresentations(inputs: {
   /** The ref flags the run was given, which the apply it suggests repeats. */
   readonly refFlags: readonly string[];
   readonly configuredExtensionIds: ReadonlySet<string>;
-  /** A dry run then does not offer to apply the plan: the warning says that `db init` is not the command for it. */
+  /** Whether the database is signed with another contract than the given one. If so, a dry run does not suggest `db init` to apply its plan, because the warning advises against it. */
   readonly signedWithAnotherContract: boolean;
 }): Presentations {
   const { document, database, dryRun } = inputs;
@@ -241,12 +241,12 @@ export function createDbInitCommand(
       const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       let diagnostics: readonly Diagnostic[] = [];
-      let signed: OtherSignedContract | undefined;
+      let mismatch: StorageHashMismatch | undefined;
       const run = createRunRecord();
       const failedWithFindings = (error: unknown) => run.failure(normalizeError(error));
       try {
         await client.connect(dbConnection);
-        signed = await otherSignedContract(client, storageHashOf(contractJson));
+        mismatch = await readStorageHashMismatch(client, storageHashOf(contractJson));
 
         const result = await client.dbInit({
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
@@ -282,9 +282,11 @@ export function createDbInitCommand(
           },
         );
         diagnostics = [
-          ...(signed === undefined
+          ...(mismatch === undefined
             ? []
-            : [signedWithAnotherContractWarning(signed, mode, cliInvocation(ctx, args.flags.db))]),
+            : [
+                signedWithAnotherContractWarning(mismatch, mode, cliInvocation(ctx, args.flags.db)),
+              ]),
           ...run.diagnostics(),
           ...refs.diagnostics,
         ];
@@ -343,7 +345,7 @@ export function createDbInitCommand(
             database: prepared.value.database,
             dryRun: args.flags.dryRun,
             refFlags,
-            signedWithAnotherContract: signed !== undefined,
+            signedWithAnotherContract: mismatch !== undefined,
           }),
         ),
       );

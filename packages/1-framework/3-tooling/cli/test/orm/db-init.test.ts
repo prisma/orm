@@ -402,7 +402,7 @@ describe('db init', () => {
     const COPY_FIRST = {
       kind: 'user-choice',
       label:
-        "Whatever you run next, don't let it drop anything whose data you still need. Copy the data first",
+        "Whatever you run next, don't let it drop anything whose data you still need. Copy that data first, to its new place or into a backup",
     };
     const run = (...flags: readonly string[]) =>
       harness(ormConfig()).run(['db', 'init', ...flags, '--json'], { cwd: projectDir });
@@ -423,7 +423,7 @@ describe('db init', () => {
             severity: 'warn',
             summary:
               'This database was signed with another contract, and `db init` only adds what is missing',
-            why: `If the stored name of a model or field has changed, the new name starts empty, and the data is still under the old one. The database was signed with contract ${SIGNED}. For the next change of the contract, use \`prisma-test db update\` or a migration, not \`db init\`. From Prisma 9 on, \`db init\` refuses such a database.`,
+            why: `If the stored name of a model or field has changed, \`db init\` created the new one empty, and the data is still in the old one. For the next change of the contract, use \`prisma-test db update\` or a migration, not \`db init\`. The database was signed with contract ${SIGNED}. From Prisma 9 on, \`db init\` refuses such a database.`,
             nextActions: [COPY_FIRST],
             meta: { expected: SIGNATURE_HASH, actual: SIGNED },
           },
@@ -445,8 +445,8 @@ describe('db init', () => {
             code: 'CONTRACT.SIGNATURE_MISMATCH',
             severity: 'warn',
             summary:
-              "`db init` is for a database's first contract, and this database is signed with another one",
-            why: `It is signed with contract ${SIGNED}. \`db init\` only adds what is missing. If the stored name of a model or field has changed, the new name starts empty, and the data stays under the old one. For a changed contract, use \`prisma-test db update\` or a migration. From Prisma 9 on, \`db init\` refuses such a database.`,
+              "This database is signed with another contract, and `db init` is only for a database's first contract",
+            why: `\`db init\` only adds what is missing. If the stored name of a model or field has changed, it creates the new one empty and leaves the data in the old one. For a changed contract, use \`prisma-test db update\`, and look at its \`--dry-run\` first, or use a migration. The database is signed with contract ${SIGNED}. From Prisma 9 on, \`db init\` refuses such a database.`,
             nextActions: [COPY_FIRST],
             meta: { expected: SIGNATURE_HASH, actual: SIGNED },
           },

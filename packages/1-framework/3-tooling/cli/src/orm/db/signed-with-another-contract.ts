@@ -4,32 +4,35 @@ import type { ControlClient } from '../../control-api/types';
 import { chooseAction } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 
-/** The hashes of the contract that the application's signature names, and of the one that the run was given. */
-export interface OtherSignedContract {
-  readonly signed: string;
-  readonly given: string;
+export interface StorageHashMismatch {
+  /** The storage hash in the application's signature, before the run. */
+  readonly signatureHash: string;
+  /** The storage hash of the contract that the run was given. */
+  readonly contractHash: string;
 }
 
 /**
- * Both contracts, if the application's signature names another one than `given`. A signature that cannot be read counts as none, because the run reads it again and reports the failure itself.
+ * Reads the application's signature, and returns both hashes if it names another contract. A signature that cannot be read counts as none, because the run reads it again and reports the failure itself.
  */
-export async function otherSignedContract(
+export async function readStorageHashMismatch(
   client: Pick<ControlClient, 'readSignature'>,
-  given: string | undefined,
-): Promise<OtherSignedContract | undefined> {
-  if (given === undefined) return undefined;
+  contractHash: string | undefined,
+): Promise<StorageHashMismatch | undefined> {
+  if (contractHash === undefined) return undefined;
   const signature = await client.readSignature().catch(() => null);
-  const signed = signature?.storageHash;
-  return signed === undefined || signed === given || signed === EMPTY_CONTRACT_HASH
+  const signatureHash = signature?.storageHash;
+  return signatureHash === undefined ||
+    signatureHash === contractHash ||
+    signatureHash === EMPTY_CONTRACT_HASH
     ? undefined
-    : { signed, given };
+    : { signatureHash, contractHash };
 }
 
 /**
  * Warns that `db init` ran, or would run, on a database that is signed with another contract. It names no command as the next one: which is right depends on what changed in the contract, and a wrong one drops data.
  */
 export function signedWithAnotherContractWarning(
-  { signed, given }: OtherSignedContract,
+  { signatureHash, contractHash }: StorageHashMismatch,
   mode: 'plan' | 'apply',
   invocation: CliInvocation,
 ): Diagnostic {
@@ -39,13 +42,13 @@ export function signedWithAnotherContractWarning(
     mode === 'plan'
       ? {
           summary:
-            "`db init` is for a database's first contract, and this database is signed with another one",
-          why: `It is signed with contract ${signed}. \`db init\` only adds what is missing. If the stored name of a model or field has changed, the new name starts empty, and the data stays under the old one. For a changed contract, use \`${update}\` or a migration. ${refusal}`,
+            "This database is signed with another contract, and `db init` is only for a database's first contract",
+          why: `\`db init\` only adds what is missing. If the stored name of a model or field has changed, it creates the new one empty and leaves the data in the old one. For a changed contract, use \`${update}\`, and look at its \`--dry-run\` first, or use a migration. The database is signed with contract ${signatureHash}. ${refusal}`,
         }
       : {
           summary:
             'This database was signed with another contract, and `db init` only adds what is missing',
-          why: `If the stored name of a model or field has changed, the new name starts empty, and the data is still under the old one. The database was signed with contract ${signed}. For the next change of the contract, use \`${update}\` or a migration, not \`db init\`. ${refusal}`,
+          why: `If the stored name of a model or field has changed, \`db init\` created the new one empty, and the data is still in the old one. For the next change of the contract, use \`${update}\` or a migration, not \`db init\`. The database was signed with contract ${signatureHash}. ${refusal}`,
         };
   return {
     code: 'CONTRACT.SIGNATURE_MISMATCH',
@@ -53,9 +56,9 @@ export function signedWithAnotherContractWarning(
     ...texts,
     nextActions: [
       chooseAction(
-        "Whatever you run next, don't let it drop anything whose data you still need. Copy the data first",
+        "Whatever you run next, don't let it drop anything whose data you still need. Copy that data first, to its new place or into a backup",
       ),
     ],
-    meta: { expected: given, actual: signed },
+    meta: { expected: contractHash, actual: signatureHash },
   };
 }
