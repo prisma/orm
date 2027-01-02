@@ -1,5 +1,5 @@
 /**
- * `db update` without a saved copy of the contract the database is at, when a value object of one variant loses a key that another variant's `Json` may hold: the removal is not offered, the document check stops the update, the `$unset` its message advises fixes the documents, and the same command then succeeds. The other variant's documents stay as they are. Once with an optional value object, and once with a list.
+ * `db update` without a saved copy of the contract the database is at, when a value object of one variant loses a key that another variant's `Json` may hold: the removal is not offered, the document check stops the update, the `$unset` its message advises fixes the documents, and the same command then succeeds. The other variant's documents stay as they are. Once with an optional value object, and once with a list. With two root models in the collection, the removal is offered when both lose the key, and not when one of them is replaced.
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -42,6 +42,34 @@ model Story {
 }
 `;
 }
+
+function rootModels(homeMembers: string, second: string): string {
+  return `// use prisma-8
+
+type Home {
+${homeMembers}}
+
+model Order {
+  id   ObjectId @id @map("_id")
+  home Home
+  @@map("papers")
+}
+
+${second}
+`;
+}
+
+const QUOTE = `model Quote {
+  id   ObjectId @id @map("_id")
+  home Home
+  @@map("papers")
+}`;
+
+const RECEIPT = `model Receipt {
+  id    ObjectId @id @map("_id")
+  total String?
+  @@map("papers")
+}`;
 
 function setupProject(connectionString: string): JourneyContext {
   const testDir = join(
@@ -101,7 +129,7 @@ describe('Journey (MongoDB): a key removal that could reach another variant, wit
       path: 'home.$[].city',
       fixed: [{ street: 's' }, { street: 's' }],
     },
-  ])('$name value object: the advised $unset lets the same command succeed', async (shape) => {
+  ])('$name value object: the advised update lets the same command succeed', async (shape) => {
     const url = new URL(replSet.getUri());
     url.pathname = `/key_removal_${shape.name}`;
     const db = client.db(`key_removal_${shape.name}`);
@@ -122,12 +150,14 @@ describe('Journey (MongoDB): a key removal that could reach another variant, wit
     expect({ code, why }).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
       why: expect.stringMatching(
-        /To remove a field, use \{ \$unset: \{ <field>: "" \} \} in place of \{ \$set: … \}/,
+        /To remove a field, use \{ \$unset: \{ "<field>": "" \} \} in place of \{ \$set: … \}/,
       ),
     });
     const [, id] = /has _id ObjectId\("(\w+)"\)/.exec(why ?? '') ?? [];
     const [, path = ''] =
-      /has "([^"]+)", a field the new validator does not name/.exec(why ?? '') ?? [];
+      /(?:has|\$unset takes it at) "([^"]+)"(?:, a field the new validator does not name|\))/.exec(
+        why ?? '',
+      ) ?? [];
     expect({ id, path }).toEqual({ id: bug._id.toHexString(), path: shape.path });
 
     await db.command({
@@ -141,5 +171,42 @@ describe('Journey (MongoDB): a key removal that could reach another variant, wit
       { ...bug, home: shape.fixed },
       story,
     ]);
+  });
+
+  it.each([
+    { name: 'both lose the key', second: QUOTE, error: undefined, kept: { street: 's' } },
+    {
+      name: 'one is replaced by another',
+      second: RECEIPT,
+      error: 'CLI.CONSENT_UNUSED',
+      kept: place,
+    },
+  ])('two root models, $name: --delete for the key', async ({ second, error, kept }) => {
+    const name = `key_removal_roots_${error === undefined ? 'kept' : 'replaced'}`;
+    const url = new URL(replSet.getUri());
+    url.pathname = `/${name}`;
+    const papers = client.db(name).collection('papers');
+    const ctx = setupProject(url.toString());
+    created.add(ctx.testDir);
+
+    await emit(ctx, rootModels('  street String\n  city   String\n', QUOTE));
+    const first = await runDbUpdate(ctx, ['--no-interactive']);
+    expect(first.exitCode, first.stderr).toBe(0);
+    const ids = [new ObjectId(), new ObjectId()];
+    await papers.insertMany(ids.map((_id) => ({ _id, home: place })));
+
+    await rm(join(ctx.testDir, 'migrations'), { recursive: true });
+    await emit(ctx, rootModels('  street String\n', second));
+    const result = await runDbUpdate(ctx, [
+      '--json',
+      '--no-interactive',
+      '--delete',
+      'papers.home.city',
+    ]);
+
+    expect({
+      error: result.exitCode === 0 ? undefined : engineError(result)?.code,
+      papers: await papers.find().toArray(),
+    }).toEqual({ error, papers: ids.map((_id) => ({ _id, home: kept })) });
   });
 });
