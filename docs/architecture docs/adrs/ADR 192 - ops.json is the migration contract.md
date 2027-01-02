@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "ops.json is the migration contract"
-description: "Only `ops.json` and `migration.json` count when a migration is applied. `migration.ts` is a tool for writing them, and `db migrate` never loads it. `ops.json` holds what the database receives, such as finished SQL with its parameters, so nothing is compiled at that time. The hash of the two files is checked first."
+description: "Only `ops.json` and `migration.json` count when a migration is applied. `migration.ts` is a tool for writing them, and nothing in it runs against the database. If it is there, `db migrate` evaluates it before the run, only to see whether it still agrees with `ops.json`. `ops.json` holds what the database receives, such as finished SQL with its parameters, so nothing is compiled at that time. The hash of the two files is checked first."
 x-belongs-to: "/design/subjects/migrations.md"
 ---
 
@@ -23,11 +23,11 @@ migrations/
     contract.d.ts
 ```
 
-When a developer runs `migrate`, the runner reads `migration.json` and `ops.json`. It never loads `migration.ts`. The TypeScript file is a development tool — a convenient way to author operations using typed builders and query APIs. It produces `ops.json` when evaluated (either by running the file directly or via `migration emit` / inline from `migration plan`). Once emitted, the JSON is the artifact that gets attested, hash-verified, and replayed.
+When a developer runs `migrate`, the runner reads `migration.json` and `ops.json`. Nothing in `migration.ts` runs against the database. The TypeScript file is a development tool — a convenient way to author operations using typed builders and query APIs. It produces `ops.json` when evaluated (either by running the file directly or via `migration emit` / inline from `migration plan`). Once emitted, the JSON is the artifact that gets attested, hash-verified, and replayed.
 
 ## Decision
 
-`ops.json` + `migration.json` are the migration contract. `migration.ts` is authoring sugar that emits `ops.json`; it is never loaded at apply time.
+`ops.json` + `migration.json` are the migration contract. `migration.ts` is authoring sugar that emits `ops.json`; what runs never comes from it. If it is present, it is evaluated before the run, only to compare what it emits with `ops.json`.
 
 The `migrationId` in `migration.json` is a content-addressed hash computed over the *stripped* manifest metadata plus `ops.json` — `fromContract`, `toContract`, and `hints` are excluded so the identity reflects what the migration does to storage, not the shape of the contract objects at planning time (see [ADR 199 — Storage-only migration identity](ADR%20199%20-%20Storage-only%20migration%20identity.md); manifest layout in [ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md), [ADR 169](ADR%20169%20-%20On-disk%20migration%20persistence.md)). Editing `ops.json` changes the `migrationId`. Editing `migration.ts` in a way that doesn't change the emitted ops — reformatting, adding comments, renaming local variables — does not.
 
@@ -54,7 +54,7 @@ Today's symmetric realization of this invariant lives on the Mongo side (`packag
 
 2. **Auditability.** A reviewer reads the JSON to understand exactly what a migration does. The operations are data — inspectable, diffable, greppable. Reviewing `migration.ts` tells you what the author *intended*; reviewing `ops.json` tells you what will *happen*.
 
-3. **Security.** `migrate` executes structured database commands, not arbitrary code. There is no `eval`, no dynamic `import`, no user-authored function bodies running at deploy time. A compromised `migration.ts` can only affect what gets emitted to `ops.json` — and `ops.json` is reviewed and hash-attested before apply.
+3. **Security.** `migrate` executes structured database commands, not arbitrary code. No user-authored function decides what runs against the database. A deploy that leaves `migration.ts` out evaluates no user code at all; one that ships it imports the file once, for the comparison below. What a compromised `migration.ts` can change in the operations has to pass through `ops.json` — and `ops.json` is reviewed and hash-attested before apply.
 
 4. **Portability.** Any environment that can read JSON and talk to the database can apply migrations — CI runners, edge workers, hosted services. There's no requirement for a TypeScript toolchain, a bundler, or even Node.js at apply time.
 
@@ -76,7 +76,7 @@ Step (2) relies on the emit pipeline being deterministic: instantiating the clas
 
 The developer's workflow is: scaffold the package with `migration plan` (which writes `migration.json`, `ops.json`, `migration.ts`, and the contract snapshot), then iterate by editing `migration.ts` and re-running it directly — `Migration.run(...)` re-emits both `ops.json` and an attested `migration.json` on every invocation ([ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md)). The committed artifacts are `migration.json`, `ops.json`, and `migration.ts` — but only the first two are load-bearing at apply time.
 
-`migrate` never imports or evaluates `migration.ts`. If the file is missing from the migration directory, apply still succeeds — it needs only the JSON.
+`migrate` takes no operation from `migration.ts`. It imports the file only for the comparison above, before the run. If the file is missing from the migration directory, there is nothing to compare, and apply still succeeds — it needs only the JSON.
 
 ### Identity tracks output, not source
 

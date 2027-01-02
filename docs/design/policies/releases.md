@@ -7,7 +7,7 @@ x-belongs-to: /README.md
 
 # Releases
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../../README.md). <!-- recall -->
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../../README.md) leads to all other pages. <!-- recall -->
 
 A release of Prisma ORM is published only by the workflow [`Publish to npm`](../../../.github/workflows/publish.yml), and only from the main branch. Only maintainers can merge the pull request that starts it.
 

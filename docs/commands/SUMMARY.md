@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "`prisma db init` and `prisma db update`"
-description: "What `db init` and `db update` do, how they differ, which flags they share, and how `db update` reacts if the database already matches the contract, lacks something or conflicts with it. Also how to call both from code. It lacks that both move the `db` ref (ADR 343), and the flags for this."
+description: "What `db init` and `db update` do, how they differ, which flags they share, and how `db update` reacts if the database already matches the contract, lacks something or conflicts with it. Also how to call both from code. It lacks that both move the `db` ref, and the flags for this."
 x-belongs-to: "/design/subjects/migrations.md"
 ---
 

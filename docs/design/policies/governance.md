@@ -1,13 +1,13 @@
 ---
 type: Policy
 title: "Governance"
-description: "Who decides on changes to Prisma ORM, and what a contribution has to meet before it is merged. For example, one team of maintainers owns the whole repository, and one of them has to approve each pull request. Decisions on the architecture are recorded, and each commit is signed off under the Developer Certificate of Origin, without a Contributor License Agreement. How a version is published belongs to \"Releases\", and what may break to \"Versions and support\"."
+description: "Who decides on changes to Prisma ORM, and what a contribution has to meet before it is merged. For example, one team of maintainers owns the whole repository, and one of them has to approve each pull request. Decisions on the architecture are recorded in ADRs, which are corrected in place when a decision changes, and each commit is signed off under the Developer Certificate of Origin, without a Contributor License Agreement. How a version is published belongs to \"Releases\", and what may break to \"Versions and support\"."
 x-belongs-to: "/README.md"
 ---
 
 # Governance
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../../README.md). <!-- recall -->
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../../README.md) leads to all other pages. <!-- recall -->
 
 This page describes how Prisma 8 is governed today. It is deliberately descriptive of the current reality rather than aspirational — projects with one team and a small contributor base do not benefit from formal governance theatre. Expect this to evolve as the contributor base grows; that evolution will be written down here when it happens.
 
@@ -23,6 +23,10 @@ Decisions are reached by **maintainer consensus on the relevant PR or issue thre
 
 ### Where a decision is written down
 
+**The design docs hold the design, and the decision records support them.** The page of a subject and the design docs below it explain how a part of Prisma ORM works, and which principles it follows. An Architecture Decision Record (ADR) gives the reasons for one choice within this design. So read the design docs first, and if a record contradicts them, question the record.
+
+**A design doc describes how the system behaves and why, without details of the implementation,** such as the names of internal classes and files, or the order of internal steps. So it goes out of date only when the behaviour or the design changes, and not when somebody rewrites the code. The model, the principles and the architecture that was chosen on purpose aren't such details, although no user would notice if they changed, because a rewrite has to keep to them: for example, that a migration is an edge between two contracts, or which part may depend on which. In doubt, a passage is part of the design, and stays.
+
 **Each decision stands on the page of its subject, with its reason.** [The list of the subjects](../../README.md) says what belongs to each. If the decision is about how Prisma ORM may change, it stands in the policy on this.
 
 **A decision that is architecturally significant also gets an Architecture Decision Record (ADR)** in [`docs/architecture docs/adrs/`](../../architecture%20docs/adrs/), which says what was decided, and why. A decision is architecturally significant if it affects the structure, the qualities of the whole, what Prisma ORM depends on, its interfaces, or how it is built. A choice that is small and local needs no page: a PR description is sufficient.
@@ -37,13 +41,19 @@ An ADR takes the next free number. The number of a deleted ADR is never free ([l
 
 ### Changing a decision
 
-To change a decision, correct the page that states it, and every other text that does. If the decision has an ADR, write a new one, and correct the old one in the same pull request wherever it no longer holds. If nothing of the old one holds any more, delete it:
+**To change a decision, correct every text that states it, the ADR included, in the same pull request.** The ADR then states the decision as it is now, as if it had always been so. The former design moves to its alternatives, with the reason against it. The ADR keeps its number, and Git keeps the old text.
 
-- Move what is still valid, and the rejected design with the reason against it, to the new ADR.
-- Correct every text that refers to the old one.
+**Don't write a new ADR for the change.** A new ADR is only for an architecturally significant decision that no ADR has yet, and a changed decision is not a new one.
+
+This departs from the usual practice, in which an accepted ADR is never changed and a later one supersedes it. People and agents act on the ADR that they find, and rarely look for a later one. So each ADR has to be current.
+
+**Delete an ADR if nothing of it is true any more and no decision has taken its place in it,** for example because its decision is part of another ADR now:
+
+- Move what is still valid, and the rejected design with the reason against it, to the ADR that has the decision now.
+- Correct every text that refers to the deleted one.
 - Add its number to the [numbers that are not used again](../../architecture%20docs/adrs/README.md#numbers-that-are-not-used-again).
 
-If a published package or skill links to the old ADR, keep a short page at its path that names the new one. Git keeps the old text.
+If a published package or skill links to the deleted ADR, keep a short page at its path that names the other one.
 
 ## Contributor provenance
 
