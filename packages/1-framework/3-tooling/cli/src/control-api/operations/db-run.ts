@@ -124,6 +124,7 @@ import {
   type MigrationPlanArguments,
   migrationPlanForDatabase,
   type PlanEnd,
+  unappliedMigrationNames,
 } from './plan-arguments';
 import { mapPlannerError } from './planner-error';
 import {
@@ -275,10 +276,12 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   const appSpace = appSpaceOf(aggregate, {
     hash: emittedContractHash ?? (ref === undefined ? contract.storage.storageHash : undefined),
   });
+  const appSignature = signatureRows.get(aggregate.app.spaceId);
+  const planEnd = dbUpdatePlanEnd(ref, contract.storage.storageHash);
   const migrationPlan: MigrationPlanArguments = migrationPlanForDatabase(
     appSpace,
-    signatureRows.get(aggregate.app.spaceId),
-    dbUpdatePlanEnd(ref, contract.storage.storageHash),
+    appSignature,
+    planEnd,
     cliCommand(options.invocation, 'db sign'),
   );
 
@@ -517,7 +520,11 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       destination: contract,
       answer: options.answerQuestions,
       keepDataEditAdvice: dbUpdateKeepDataEditAdvice(options.invocation, migrationPlan),
-      storageDropAdvice: dbUpdateStorageDropAdvice(options.invocation, migrationPlan),
+      storageDropAdvice: dbUpdateStorageDropAdvice(
+        options.invocation,
+        migrationPlan,
+        unappliedMigrationNames(appSpace, appSignature, planEnd, migrationPlan),
+      ),
       migrationPlan,
       invocation: options.invocation,
       replan: (planned) => plan([...consentTexts, ...planned], resolveRenames(planned)),

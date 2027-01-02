@@ -10,17 +10,25 @@ import { describe, expect, it } from 'vitest';
 import { withTempDir, writeProjectManifest } from '../utils/cli-test-helpers';
 import {
   type JourneyContext,
+  latestMigrationDirName,
   runContractEmit,
   runDbInit,
   runDbUpdate,
   runDbVerify,
+  runMigrationPlan,
+  runOnEngine,
   setupJourney,
   sql,
   sqlitePslConfigFixture,
   timeouts,
   useDevDatabase,
 } from '../utils/journey-test-helpers';
-import { expectPassed, refusedDropAdvice, runPrinted } from '../utils/undeclared-storage-advice';
+import {
+  expectPassed,
+  printedCommands,
+  refusedDropAdvice,
+  runPrinted,
+} from '../utils/undeclared-storage-advice';
 
 const model = (name: string, table: string, attributes = '') =>
   `\nmodel ${name} {\n  id Int @id\n  @@map("${table}")\n${attributes}}\n`;
@@ -57,6 +65,7 @@ withTempDir(({ createTempDir }) => {
   describe('PostgreSQL: db update beside a table no contract declares', () => {
     const migration = useDevDatabase();
     const external = useDevDatabase();
+    const onDisk = useDevDatabase();
 
     const setup = async (connectionString: string) => {
       for (const statement of AUDIT_LOG) await sql(connectionString, statement);
@@ -72,6 +81,58 @@ withTempDir(({ createTempDir }) => {
           'public.audit_log',
           async (text) => (await sql(connectionString, text)).rows,
         );
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'names the migrations on disk to look at, one of which drops the table',
+      async () => {
+        const { connectionString } = onDisk;
+        const ctx = await setup(connectionString);
+        const plan = async (name: string, ...args: readonly string[]) => {
+          expectPassed(await runMigrationPlan(ctx, ['--name', name, ...args]), name);
+          return latestMigrationDirName(ctx);
+        };
+        await useModels(ctx, USER);
+        const origin = await plan('origin');
+        expectPassed(await runDbInit(ctx, []), 'db init');
+        await useModels(ctx, USER, model('Audit', 'audit_log'));
+        const creates = await plan('creates', '--from', origin);
+        await useModels(ctx, USER, POST);
+        const drops = await plan('drops', '--from', creates, '--delete', 'Audit');
+
+        const { keep } = await refusedDropAdvice(ctx, ['public.audit_log']);
+
+        const shown = printedCommands(keep).filter(([, verb]) => verb === 'show');
+        expect(shown).toEqual([
+          ['migration', 'show', creates],
+          ['migration', 'show', drops],
+        ]);
+        const outputs: string[] = [];
+        for (const argv of shown) {
+          const { stdout, stderr } = expectPassed(await runOnEngine(ctx, argv), argv.join(' '));
+          outputs.push(stdout + stderr);
+        }
+        expect(outputs.map((output) => output.includes('Drop table "audit_log"'))).toEqual([
+          false,
+          true,
+        ]);
+
+        await useModels(ctx, USER, POST, model('Tag', 'tag'));
+        const next = await refusedDropAdvice(ctx, ['public.audit_log']);
+        expect(
+          printedCommands(next.keep)
+            .map((argv) => argv.slice(0, 3).join(' '))
+            .slice(0, 3),
+        ).toEqual([
+          `migration show ${creates}`,
+          `migration show ${drops}`,
+          'migration plan --from',
+        ]);
+        expect((await sql(connectionString, 'SELECT * FROM audit_log')).rows).toEqual([
+          { id: 1, what: 'login' },
+        ]);
       },
       timeouts.spinUpPpgDev,
     );

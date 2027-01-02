@@ -22,13 +22,14 @@ import {
 } from './printed-command';
 import {
   dbInitRowsWithoutValueAdvice,
+  dbUpdateDropsUndeclared,
   refusedForDatabaseCapabilities,
 } from './runner-failure-advice';
 import { runnerFailureError } from './runner-failure-error';
 import { schemaCheckIssues } from './schema-check-issues';
 
-function dbInitAdditiveOnlyFix(dbUpdate: string): string {
-  return `\`db init\` applies only additive changes. Run \`${dbUpdate}\`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with \`--delete\` or \`--rename\`.`;
+function dbInitAdditiveOnlyFix(dbUpdate: string, dropsUndeclared: string): string {
+  return `\`db init\` applies only additive changes. ${dropsUndeclared}. If it drops nothing that has to stay, run \`${dbUpdate}\`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with \`--delete\` or \`--rename\`.`;
 }
 
 const DB_INIT_NEEDS_MIGRATION =
@@ -50,7 +51,7 @@ function adviceForRefusedClasses(
   context: DbInitPlanContext,
 ): {
   readonly fix: string;
-  readonly nextAction: NextAction;
+  readonly nextActions: readonly NextAction[];
 } {
   const allowedByDbUpdate: ReadonlySet<MigrationOperationClass> = new Set(
     DB_UPDATE_POLICY.allowedOperationClasses,
@@ -60,26 +61,31 @@ function adviceForRefusedClasses(
     if (plan.kind === 'none') {
       return {
         fix: `${DB_INIT_NEEDS_MIGRATION} No migration can be planned for them. ${plan.reason}.`,
-        nextAction: planAction('Plan a migration', plan),
+        nextActions: [planAction('Plan a migration', plan)],
       };
     }
     return {
       fix: `${DB_INIT_NEEDS_MIGRATION} Plan a migration with ${quotedPlan(plan)}, which can include them, and apply it with \`${cliCommand(context.invocation, 'db migrate')}\`.`,
-      nextAction: planAction(
-        'Plan a migration, since db update does not apply data operations',
-        plan,
-      ),
+      nextActions: [
+        planAction('Plan a migration, since db update does not apply data operations', plan),
+      ],
     };
   }
   const dbUpdate = cliCommand(context.invocation, 'db update');
   return {
-    fix: dbInitAdditiveOnlyFix(dbUpdate),
-    nextAction: runCommandAction(
-      refused.has('destructive')
-        ? 'Apply the change with db update, which asks what each operation that would lose data means'
-        : 'Apply the change with db update',
-      dbUpdate,
-    ),
+    fix: dbInitAdditiveOnlyFix(dbUpdate, dbUpdateDropsUndeclared(context.invocation)),
+    nextActions: [
+      runCommandAction(
+        'Look first at what db update would do. It also drops what no contract declares, which can belong to another program, and asks only before it loses data, unless the database permits that',
+        cliCommand(context.invocation, 'db update', ['--dry-run']),
+      ),
+      runCommandAction(
+        refused.has('destructive')
+          ? 'If it drops nothing that has to stay, apply the change with db update, which asks what each operation that would lose data means'
+          : 'If it drops nothing that has to stay, apply the change with db update',
+        dbUpdate,
+      ),
+    ],
   };
 }
 
@@ -101,11 +107,11 @@ export function dbInitPlanningFailedError(
   if (refused.size === 0) {
     return planningFailed;
   }
-  const { fix, nextAction } = adviceForRefusedClasses(refused, context);
+  const { fix, nextActions } = adviceForRefusedClasses(refused, context);
   return new ActionableCliError(planningFailed.code, planningFailed.message, {
     why: planningFailed.why,
     fix,
-    nextActions: [nextAction],
+    nextActions,
     ...ifDefined('meta', planningFailed.meta),
     ...ifDefined('docsUrl', planningFailed.docsUrl),
   });
@@ -134,7 +140,7 @@ export function dbInitRunnerFailureError(
             ? dbInitFailedPrecheckAdvice(invocation)
             : [
                 chooseAction(
-                  `Fix the schema mismatch (db init is additive-only), or bring the database to the contract with \`${cliCommand(invocation, 'db update')}\`, which moves the database without a reset, and asks before losing data unless the database permits it`,
+                  `Fix the schema mismatch (db init is additive-only), or bring the database to the contract with \`${cliCommand(invocation, 'db update')}\`, which moves the database without a reset. ${dbUpdateDropsUndeclared(invocation)}`,
                 ),
               ];
   return runnerFailureError(failure, advice, facts);

@@ -142,10 +142,11 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
     expect(collections).toEqual([]);
   });
 
-  it('points db init at db update when a collection with data needs a validator', async () => {
+  it('points db init at db update, whose dry run lists the undeclared index that it drops, when a collection with data needs a validator', async () => {
     const dbName = 'mongo_init_journey';
     const connectionString = withDatabase(replSet.getUri(), dbName);
     await client.db(dbName).collection('events').insertOne({ name: 'launch' });
+    await client.db(dbName).collection('events').createIndex({ at: 1 }, { name: 'of_another' });
     const ctx = setupPslProject(connectionString);
     created.add(ctx.testDir);
 
@@ -157,9 +158,13 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
     expect(engineError(init)).toMatchObject({
       code: 'MIGRATION.PLANNING_FAILED',
       nextActions: [
-        expect.objectContaining({ kind: 'run-command', command: 'prisma-test db update' }),
+        expect.objectContaining({ command: 'prisma-test db update --dry-run' }),
+        expect.objectContaining({ command: 'prisma-test db update' }),
       ],
     });
+
+    const look = await runDbUpdate(ctx, ['--dry-run']);
+    expect(stripAnsi(look.stdout + look.stderr)).toContain('Drop index of_another on events');
 
     const update = await runDbUpdate(ctx, ['--no-interactive']);
     expect(update.exitCode, stripAnsi(update.stderr)).toBe(0);

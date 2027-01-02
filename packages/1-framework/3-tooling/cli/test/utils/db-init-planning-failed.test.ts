@@ -18,15 +18,19 @@ const CONTEXT = {
   targetId: 'postgres',
 };
 
+const LOOK =
+  'Look first at what db update would do. It also drops what no contract declares, which can belong to another program, and asks only before it loses data, unless the database permits that';
+
 describe('dbInitPlanningFailedError', () => {
-  it('points at db update when any conflict is a refused operation class, beside conflicts that are not', () => {
+  it('points at db update, after its dry run, when any conflict is a refused operation class, beside conflicts that are not', () => {
     const error = dbInitPlanningFailedError([typeMismatch, refusedWidening], CONTEXT);
     expect({ code: error.code, nextActions: error.nextActions }).toEqual({
       code: 'MIGRATION.PLANNING_FAILED',
       nextActions: [
+        { kind: 'run-command', label: LOOK, command: '{bin} db update --dry-run' },
         {
           kind: 'run-command',
-          label: 'Apply the change with db update',
+          label: 'If it drops nothing that has to stay, apply the change with db update',
           command: '{bin} db update',
         },
       ],
@@ -38,13 +42,16 @@ describe('dbInitPlanningFailedError', () => {
       ...CONTEXT,
       invocation: { cwd: '/work', configPath: undefined, dbGiven: true },
     });
-    expect({ fix: error.fix, command: error.nextActions?.[0] }).toEqual({
-      fix: '`db init` applies only additive changes. Run `{bin} db update --db <url>`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with `--delete` or `--rename`.',
-      command: {
-        kind: 'run-command',
-        label: 'Apply the change with db update',
-        command: '{bin} db update --db <url>',
-      },
+    expect({ fix: error.fix, nextActions: error.nextActions }).toEqual({
+      fix: '`db init` applies only additive changes. db update also drops what no contract declares, which can belong to another program, and asks only before it loses data, unless the database permits that. So look first at what it would do, with `{bin} db update --dry-run --db <url>`. If it drops nothing that has to stay, run `{bin} db update --db <url>`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with `--delete` or `--rename`.',
+      nextActions: [
+        { kind: 'run-command', label: LOOK, command: '{bin} db update --dry-run --db <url>' },
+        {
+          kind: 'run-command',
+          label: 'If it drops nothing that has to stay, apply the change with db update',
+          command: '{bin} db update --db <url>',
+        },
+      ],
     });
   });
 

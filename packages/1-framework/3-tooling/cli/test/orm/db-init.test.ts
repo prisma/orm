@@ -631,10 +631,11 @@ describe('db init', () => {
         code: 'MIGRATION.PLANNING_FAILED',
         why: 'destructive operation disallowed: Add validator on events',
         nextActions: [
+          { kind: 'run-command', command: 'prisma-test db update --dry-run' },
           {
             kind: 'run-command',
             label:
-              'Apply the change with db update, which asks what each operation that would lose data means',
+              'If it drops nothing that has to stay, apply the change with db update, which asks what each operation that would lose data means',
             command: 'prisma-test db update',
           },
         ],
@@ -663,7 +664,11 @@ describe('db init', () => {
     expect(run.envelope).toMatchObject({
       error: {
         nextActions: [
-          { label: 'Apply the change with db update', command: 'prisma-test db update' },
+          { command: 'prisma-test db update --dry-run' },
+          {
+            label: 'If it drops nothing that has to stay, apply the change with db update',
+            command: 'prisma-test db update',
+          },
         ],
       },
     });

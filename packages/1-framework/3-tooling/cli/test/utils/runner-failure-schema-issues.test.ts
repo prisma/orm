@@ -267,7 +267,7 @@ describe('a failed schema check after apply', () => {
       const error = dbInitError(withoutIssues);
       expect({ why: error.why, fix: error.fix }).toEqual({
         why: RUNNER_WHY,
-        fix: 'Fix the schema mismatch (db init is additive-only), or bring the database to the contract with `{bin} db update`, which moves the database without a reset, and asks before losing data unless the database permits it.',
+        fix: 'Fix the schema mismatch (db init is additive-only), or bring the database to the contract with `{bin} db update`, which moves the database without a reset. db update also drops what no contract declares, which can belong to another program, and asks only before it loses data, unless the database permits that. So look first at what it would do, with `{bin} db update --dry-run`.',
       });
     });
   });

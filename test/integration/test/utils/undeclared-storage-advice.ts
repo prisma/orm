@@ -28,15 +28,17 @@ export async function refusedDropAdvice(
   return { look, keep };
 }
 
+/** The arguments of each `prisma` command a text prints, in order. */
+export const printedCommands = (text: string): readonly (readonly string[])[] =>
+  [...text.matchAll(/`prisma ([^`]+)`/g)].map((match) => (match[1] ?? '').split(/\s+/));
+
 /** Runs the `prisma` commands a text prints, in order, as printed, and `afterFirstCommand` once the first has run. */
 export async function runPrinted(
   ctx: JourneyContext,
   text: string,
   afterFirstCommand: () => Promise<void> = async () => {},
 ): Promise<readonly string[]> {
-  const commands = [...text.matchAll(/`prisma ([^`]+)`/g)].map((match) =>
-    (match[1] ?? '').split(/\s+/),
-  );
+  const commands = printedCommands(text);
   for (const [index, argv] of commands.entries()) {
     expectPassed(await runOnEngine(ctx, argv), argv.join(' '));
     if (index === 0) await afterFirstCommand();

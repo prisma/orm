@@ -17,6 +17,7 @@ import {
   migrationPlansFromHistoryEnds,
   migrationPlanTo,
   type PlanEnd,
+  unappliedMigrationNames,
 } from '../../src/control-api/operations/plan-arguments';
 import {
   type FromResolution,
@@ -30,6 +31,7 @@ const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
 const C = 'c'.repeat(64);
 const OFF_GRAPH = 'd'.repeat(64);
+const UNPLANNED = 'e'.repeat(64);
 const MIGRATION_DIR_RESOLUTION = { cwd: '/project', spaceMigrationsDir: '/project/migrations/app' };
 
 let counter = 0;
@@ -464,6 +466,45 @@ describe('a plan that carries a statement never starts at @empty', () => {
     expect(
       migrationPlanFromForStatements({ kind: 'reference', reference: '@empty' }),
     ).toMatchObject({ kind: 'none' });
+  });
+});
+
+describe('unappliedMigrationNames', () => {
+  const BRANCH = 'f'.repeat(64);
+  const graph = buildGraph([
+    entry(E, A, 'm1'),
+    entry(A, B, 'creates'),
+    entry(B, C, 'drops'),
+    entry(A, BRANCH, 'branch'),
+  ]);
+  const refs: Refs = { production: { hash: C, invariants: [] } };
+  const namesFor = (storageHash: string, emittedHash: string, end: PlanEnd) => {
+    const space = { graph, refs, emittedHash };
+    const signature = { storageHash, invariants: [] };
+    return unappliedMigrationNames(
+      space,
+      signature,
+      end,
+      migrationPlanForDatabase(space, signature, end, '{bin} db sign'),
+    );
+  };
+
+  it('names the migrations that lead to the end of the run, in the order they run', () => {
+    expect(namesFor(A, C, { kind: 'emitted' })).toEqual(['creates', 'drops']);
+    expect(namesFor(A, UNPLANNED, { kind: 'ref', name: 'production' })).toEqual([
+      'creates',
+      'drops',
+    ]);
+  });
+
+  it('names those that run before the migration to plan, to each start the user can choose', () => {
+    expect(namesFor(B, UNPLANNED, { kind: 'emitted' })).toEqual(['drops']);
+    expect(namesFor(A, UNPLANNED, { kind: 'emitted' })).toEqual(['creates', 'drops', 'branch']);
+  });
+
+  it('names none when the database has applied all of them', () => {
+    expect(namesFor(C, UNPLANNED, { kind: 'emitted' })).toEqual([]);
+    expect(namesFor(C, C, { kind: 'emitted' })).toEqual([]);
   });
 });
 
