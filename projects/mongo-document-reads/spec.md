@@ -2,6 +2,8 @@
 
 Linear: [MongoDB GA: reads tell the truth when a document differs from the contract](https://linear.app/prisma-company/project/mongodb-ga-reads-tell-the-truth-when-a-document-differs-from-the-b5d119db74fb). Tickets: TML-3243, TML-3384, TML-3245.
 
+**What was decided later, and wins over this text:** ADR 356. The error has no `reason` and no `allowed`. `_id` and a relation's key are not fetched when `select` leaves them out, so the error names the document only if the query fetched its `_id` (this changes criterion 13). For an included document the error names that document.
+
 ## Problem
 
 MongoDB does not enforce a schema, so a stored document can differ from the contract. The ORM's types then say something untrue, with no error. All of this was run on `8.0.1-ea.0` ([what the runs showed](prisma8-probe/output.txt)):

@@ -4,8 +4,9 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 | # | Slice | Outcome | Depends on | State |
 | --- | --- | --- | --- | --- |
-| 1 | Fields | A field reads as a value of its type or the read fails. A list Prisma 6 left out reads as `[]`. The decision record is in | Nothing any more: prisma/orm#31624 has merged | Being rebuilt smaller since 2026-12-31, prisma/orm#31620 |
-| 2 | Relations | Embedded models are decoded and may be absent; a missing related document fails or reads `null`, as the schema says; a value object that contains itself decodes at every depth | 1 | Not started |
+| 1 | Fields | A field reads as a value of its type or the read fails. A list Prisma 6 left out reads as `[]`. The decision record is in | Nothing any more: prisma/orm#31624 has merged | prisma/orm#31620, finished, waits for approval |
+| 2a | Related documents that are gone | `include` of a required relation fails when the related document is gone, and `author User?` over a required key is accepted on MongoDB | 1 | Started on 2027-01-02, TML-4512 |
+| 2b | Embedded models | Embedded models are decoded and may be absent; a value object that contains itself decodes at every depth | 1 | Not started, TML-4454 and TML-3245 |
 | 3 | Literal defaults | A literal default Prisma 6 left out is filled on read | 1 | Not started |
 | 4 | Vector length | A vector of another length than its type says is refused on read and write | 1 | Not started |
 | 5 | Cutover checks | One script finds the documents that a read refuses, and those that would stop the move to a Prisma 8 schema: fields the schema does not declare, and values the new validator refuses | 1; the function that says why a document does not fit a validator, left out of prisma/orm#31626 for a later pull request | First part built, waits for the end of the pause |
@@ -21,6 +22,8 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 - **Risk:** the ORM wrong-data project changes the `Binary` codec's `fromWire` at the same time. Leave binary subtypes to it.
 
 ## 2. Relations
+
+Two pull requests since 2027-01-02, because nobody needs both changes to get one of them. 2a has criterion 7 and TML-4512, and its spec stands in a comment on its pull request. 2b has the rest of this section.
 
 - **Criteria:** 5, 6, 7 and the rest of 10, 13 and 14; TML-4512, TML-4454 and TML-3245.
 - **Files:** `orm/src/compile.ts`, `orm/src/types.ts`, `query-builder/src/result-shape.ts`, the three contract sources, `validate-storage.ts`.
@@ -75,4 +78,4 @@ The bot reviews again by itself when a pull request is marked ready, also if it 
 
 The machine ran out of memory on 2026-12-24 with about 100 agents open, so all MongoDB projects share about ten working agents. This project runs one worker at a time, reviewers and QA included, and starts no new slice while a finished pull request of its own waits for approval or for another project's merge. A command that ends with exit code 143 or 137 was too large: make it smaller before running it again. Workers delete their own trial apps and test data when they finish.
 
-Since 2026-12-26 no MongoDB project starts work that ends in a new pull request until the ones open now have merged, so that they land before more is added. For this project that means finishing https://github.com/prisma/orm/pull/31620 and leaving slices 2 to 5 until the coordinator (ringo-64) says that the pause is over. New findings go into a ticket, or into the open pull request if it must not merge without them.
+New pull requests are allowed again since 2027-01-02. The open ones come first.
