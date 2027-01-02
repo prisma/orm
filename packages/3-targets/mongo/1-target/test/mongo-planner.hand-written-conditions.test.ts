@@ -28,7 +28,9 @@ const kind = 'MIGRATION.VALIDATOR_CONDITION_REMOVED';
 interface PlanInput {
   readonly from: ReturnType<typeof users> | null;
   readonly to: ReturnType<typeof users>;
-  readonly live: Partial<Pick<MongoSchemaValidator, 'jsonSchema' | 'otherConditions'>>;
+  readonly live: Partial<
+    Pick<MongoSchemaValidator, 'jsonSchema' | 'otherConditions' | 'validationAction'>
+  >;
 }
 
 function planned(input: PlanInput, policy = ALL_CLASSES_POLICY) {
@@ -41,9 +43,9 @@ function planned(input: PlanInput, policy = ALL_CLASSES_POLICY) {
           name: 'users',
           validator: new MongoSchemaValidator({
             jsonSchema: {},
-            ...input.live,
             validationLevel: 'strict',
             validationAction: 'error',
+            ...input.live,
           }),
         }),
       ],
@@ -93,6 +95,30 @@ describe('MongoMigrationPlanner, a validator with conditions no contract has', (
       ],
     });
   });
+
+  it.each([
+    ['warn', ' So afterwards MongoDB can refuse writes that it lets through now.'],
+    ['error', undefined],
+  ] as const)(
+    'says what the line does not restore, for validationAction %s',
+    (validationAction, text) => {
+      const result = planned({
+        from: current,
+        to: current,
+        live: { jsonSchema: ours, otherConditions: { $expr }, validationAction },
+      });
+      if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts));
+      const why = result.warnings?.find((warning) => warning.kind === kind)?.why?.split('\n');
+      expect(why?.slice(2)).toEqual([
+        'Before you run it, check that it names the fields that the documents have after the change.',
+        ...(text === undefined
+          ? []
+          : [
+              `The change also sets validationAction from "warn" to "error", and the line doesn't set it back.${text}`,
+            ]),
+      ]);
+    },
+  );
 
   it('removes a validator without a $jsonSchema when the contract has none', () => {
     const none = users('none', {});

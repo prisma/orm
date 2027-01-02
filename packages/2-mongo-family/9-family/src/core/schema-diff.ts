@@ -149,12 +149,16 @@ function onlyInDatabase(
   what: string,
   origin: string,
   controlPolicy: ControlPolicy,
+  withoutSchema = false,
 ): NodeMismatchExplanation {
+  const keep = withoutSchema
+    ? "db verify fails until the $jsonSchema of the contract is there, too. If the collection belongs to the application's contract, run db update, which adds the $jsonSchema, deletes this and prints a line for mongosh that puts it back"
+    : "If the collection belongs to the application's contract, db update deletes it, so to keep it, don't run db update. Run db verify without --strict then";
   return {
     cause: 'differs',
     text:
       controlPolicy === 'managed'
-        ? `${origin}. The database may hold the only copy, so ask first what it is for. If the collection belongs to the application's contract, db update deletes it, so to keep it, don't run db update. Run db verify without --strict then`
+        ? `${origin}. The database may hold the only copy, so ask first what it is for. ${keep}`
         : `Prisma leaves ${what} alone, because the control policy of the collection is ${controlPolicy}`,
   };
 }
@@ -287,6 +291,7 @@ function diffValidator(
           `the condition ${condition}`,
           `Somebody added the condition ${condition} by hand or in a migration.ts, and a contract can't hold it`,
           collectionControlPolicy,
+          Object.keys(liveVal.jsonSchema).length === 0,
         ),
       },
       strict ? 'fail' : 'warn',

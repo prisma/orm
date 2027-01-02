@@ -12,11 +12,39 @@ import {
 } from '@internal/mongo-query-ast/control';
 import { deepEqual } from '@internal/mongo-schema-ir';
 import { mongoshText } from '@internal/mongo-value/bson-text';
+import { holdsAmbiguousReference } from './filter-evaluator';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import { sourceOnOneLine } from './op-factory-call';
 
 /** Conditions of a validator, by name, such as `{ $expr: … }`. */
 type Conditions = Readonly<Record<string, unknown>>;
+
+/** How strictly MongoDB applies a validator. It reports neither value where nobody has set one. */
+interface Enforcement {
+  readonly validationLevel?: unknown;
+  readonly validationAction?: unknown;
+}
+
+interface EnforcementChange {
+  readonly before: Enforcement;
+  readonly after: Enforcement;
+}
+
+const DEFAULT_ENFORCEMENT = { validationLevel: 'strict', validationAction: 'error' } as const;
+
+/** What the line that adds conditions does not restore, or `undefined` when the change keeps the level and the action. */
+function enforcementText({ before, after }: EnforcementChange): string | undefined {
+  const names = ['validationLevel', 'validationAction'] as const;
+  const changed = names.flatMap((name) => {
+    const was = before[name] ?? DEFAULT_ENFORCEMENT[name];
+    const becomes = after[name];
+    return becomes === undefined || becomes === was ? [] : [{ name, was, becomes }];
+  });
+  if (changed.length === 0) return undefined;
+  const list = changed.map(({ name, was, becomes }) => `${name} from "${was}" to "${becomes}"`);
+  const stricter = changed.some(({ name, was }) => was !== DEFAULT_ENFORCEMENT[name]);
+  return `The change also sets ${list.join(' and ')}, and the line doesn't set it back.${stricter ? ' So afterwards MongoDB can refuse writes that it lets through now.' : ''}`;
+}
 
 /** What an operation would remove from the validator a collection has now. */
 interface RemovedConditions {
@@ -24,6 +52,8 @@ interface RemovedConditions {
   readonly conditions: Conditions;
   /** What `collMod` needs to set the validator as it is now, but without `conditions`. */
   readonly kept: Conditions;
+  /** What the operation does to the level and the action of the validator. */
+  readonly enforcement: EnforcementChange;
   /** The names of those the operation sets to another value. */
   readonly replaced: readonly string[];
 }
@@ -45,13 +75,18 @@ function addConditionsCommand(collection: string, conditions: Conditions): strin
 export function removedConditionsWarning(
   collection: string,
   conditions: Conditions,
+  enforcement: EnforcementChange,
 ): MongoPlannerConflict {
+  const theyName = Object.keys(conditions).length === 1 ? 'it names' : 'they name';
+  const enforced = enforcementText(enforcement);
   return {
     kind: 'MIGRATION.VALIDATOR_CONDITION_REMOVED',
     summary: `The validator change of collection ${JSON.stringify(collection)} removes ${otherConditionsText(conditions)}`,
     why: [
       'The database may hold the only copy. After the change, this line for mongosh puts back what it removed:',
       addConditionsCommand(collection, conditions),
+      `Before you run it, check that ${theyName} the fields that the documents have after the change.`,
+      ...(enforced === undefined ? [] : [enforced]),
     ].join('\n'),
   };
 }
@@ -109,6 +144,7 @@ export class HandWrittenConditions {
           validationLevel: Reflect.get(live.options, 'validationLevel'),
           validationAction: Reflect.get(live.options, 'validationAction'),
         },
+        enforcement: { before: live.options, after: command },
         replaced: names.filter((name) => Object.hasOwn(validator, name)),
       };
     }
@@ -148,16 +184,19 @@ function removalText(names: readonly string[], replaced: readonly string[]): str
 
 /** The failure of an operation that would remove conditions somebody added by hand. `rerun` says to run the command again. */
 export function removedConditionsFailure(
-  { collection, conditions, kept, replaced }: RemovedConditions,
+  { collection, conditions, kept, enforcement, replaced }: RemovedConditions,
   {
     operation,
     space,
     dirName,
+    documentsChanged,
     rerun,
   }: {
     readonly operation: MongoMigrationPlanOperation;
     readonly space: string;
     readonly dirName: string;
+    /** Whether an earlier operation of the migration changes documents of the collection. */
+    readonly documentsChanged: boolean;
     readonly rerun: string;
   },
 ): MigrationRunnerFailure & { readonly code: 'MIGRATION.PRECHECK_FAILED' } {
@@ -166,16 +205,23 @@ export function removedConditionsFailure(
   const them = one ? 'it' : 'them';
   const stays = `If ${one ? 'it has' : 'they have'} to stay,`;
   const beside = without(conditions, replaced);
-  const keep =
+  const enforced = enforcementText(enforcement);
+  const notInMigration =
     space !== APP_SPACE_ID
+      ? "The migration comes from an extension, so it can't be changed in this project."
+      : holdsAmbiguousReference(conditions)
+        ? `The migration can't set ${them}, because the check of its operation can't compare a reference with $db.`
+        : undefined;
+  const keep =
+    notInMigration !== undefined
       ? [
           replaced.length === 0
             ? `${stays} run the line that removes ${them}, and after the run the line that adds ${them}.`
             : `${stays} run the line that removes ${them}, and add ${them} by hand after the run. The operation sets ${replaced.join(', ')} to another value, and the line that adds ${them} would replace that value. So don't run that line. Set the validator with collMod, with both values of ${replaced.join(', ')} in a $and.`,
-          "The migration comes from an extension, so it can't be changed in this project.",
+          notInMigration,
         ]
       : [
-          `${stays} change the validator of this operation in the migration's migration.ts. setValidation takes only a $jsonSchema, so replace it with collMod.`,
+          `${stays} change the validator of this operation in the migration.ts of ${dirName}. setValidation takes only a $jsonSchema, so replace it with collMod.`,
           ...(Object.keys(beside).length === 0
             ? []
             : [`Write beside the $jsonSchema: ${sourceOnOneLine(beside).slice(2, -2)}`]),
@@ -190,15 +236,22 @@ export function removedConditionsFailure(
         ];
   return migrationRunnerFailure(
     'MIGRATION.PRECHECK_FAILED',
-    `Operation ${operation.id} stopped: it would remove the ${one ? 'condition' : 'conditions'} ${names.join(', ')}, ${removalText(names, replaced)}, from the validator of collection ${collection}`,
+    `Operation ${operation.id} of migration ${dirName} stopped: it would remove the ${one ? 'condition' : 'conditions'} ${names.join(', ')}, ${removalText(names, replaced)}, from the validator of collection ${collection}`,
     {
       why: [
         `Somebody added ${them} by hand or in an earlier migration, and the database may hold the only copy. So first save this line for mongosh, which adds ${them} to the validator that the collection has at that time:`,
         addConditionsCommand(collection, conditions),
+        ...(enforced === undefined ? [] : [enforced]),
         `If ${one ? 'it' : 'they'} may go, run this line in mongosh, which removes ${them} from this database:`,
         `db.runCommand(${mongoshText({ collMod: collection, ...kept })})`,
         ...keep,
+        `Before you keep ${them} or add ${them} back, check that ${one ? 'it names' : 'they name'} the fields that the documents have after this migration. After a rename, a condition on the old field guards nothing, or refuses every write.`,
         'This operation did not change the validator.',
+        ...(documentsChanged
+          ? [
+              `An earlier operation of this migration changes documents of ${collection}. Until the migration has finished, MongoDB can refuse every write to these documents, because they don't fit the validator that is still there. The quickest way on is the line that removes ${them}.`,
+            ]
+          : []),
         rerun,
       ].join('\n'),
       meta: {

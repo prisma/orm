@@ -333,6 +333,8 @@ export function schemaDriftNextActions(inputs: {
   readonly databaseRefused: boolean;
   /** Whether `db update` would delete something that only the database has, in the application's contract. It brings every contract up to date, so the question comes before it also when another one failed. */
   readonly dbUpdateDeletes: boolean;
+  /** Whether `db update` leaves every difference as it is: what only the database has, in an object that the control policy keeps from being changed, or in an extension's. */
+  readonly dbUpdateChangesNothing: boolean;
   /** The command line whose `--config` and `--db` the `db update` it advises repeats. */
   readonly invocation: CliInvocation | undefined;
 }): readonly NextAction[] {
@@ -357,6 +359,18 @@ export function schemaDriftNextActions(inputs: {
   const other =
     issues.length === 0 ||
     issues.some((issue) => issue.explanation?.cause !== 'possibly-equivalent');
+  if (inputs.dbUpdateChangesNothing) {
+    return [
+      runCommandAction(
+        'db update leaves this as it is. Without --strict, db verify only warns about most of what no contract has',
+        cliCommand(inputs.invocation, 'db verify'),
+      ),
+      chooseAction('Or, if it may go, remove it from the database by hand'),
+      chooseAction(
+        `Or, if a contract can hold what is there, change the contract source to describe the database as it is, re-run contract emit, then ${retryAfterEmit}`,
+      ),
+    ];
+  }
   const deletes = recovery.kind === 'db-update' && inputs.dbUpdateDeletes;
   const orWhen = [
     'Or',

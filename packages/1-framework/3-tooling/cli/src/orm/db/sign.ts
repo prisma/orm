@@ -817,6 +817,7 @@ export function createDbSignCommand(
               recovery,
               databaseRefused,
               dbUpdateDeletes: deleted.issues.length + deleted.warnings.length > 0,
+              dbUpdateChangesNothing: false,
               invocation: cliInvocation(ctx, args.flags.db),
             }),
           });

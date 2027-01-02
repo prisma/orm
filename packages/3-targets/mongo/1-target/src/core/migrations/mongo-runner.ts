@@ -2671,7 +2671,42 @@ export class MongoMigrationRunner {
 
         const isDone = () =>
           this.allChecksSatisfied(operation.postcheck, inspectionExecutor, filterEvaluator);
-        if (skips && (await isDone())) {
+        const dirName = migrationDirNameAt(options.migrationEdges, operationIndex);
+        const collectionsOfValidator = async () =>
+          validatorSetBy(operation) === undefined
+            ? []
+            : await inspectionExecutor.listCollections(new ListCollectionsCommand());
+        const removedConditions = (collections: readonly Record<string, unknown>[]) => {
+          if (!runPrechecks || dirName === undefined) return undefined;
+          const removed = handWritten.removedBy(operation, collections);
+          if (removed === undefined) return undefined;
+          const before = ran(operationIndex);
+          return removedConditionsFailure(removed, {
+            operation,
+            space,
+            dirName,
+            documentsChanged: before.operations.some(
+              (earlier) =>
+                isMongoDmlOperation(earlier) &&
+                earlier.run.some((plan) => plan.collection === removed.collection),
+            ),
+            rerun: rerunText('Then run the command again', before),
+          });
+        };
+        /** Whether the operation is done. A condition somebody added can hold a value that the check can't compare. Then nothing is wrong with the migration, and the user has to hear about the condition. */
+        const isDoneOrStopped = async () => {
+          try {
+            return ok(await isDone());
+          } catch (error) {
+            if (!isUnsupportedCheck(error)) throw error;
+            const failure = removedConditions(await collectionsOfValidator());
+            if (failure === undefined) throw error;
+            return notOk(failure);
+          }
+        };
+        const done = skips ? await isDoneOrStopped() : ok(false);
+        if (!done.ok) return notOk(done.failure);
+        if (done.value) {
           const unfinished = await this.waitForIndexes(
             operation,
             progress,
@@ -2728,23 +2763,10 @@ export class MongoMigrationRunner {
           }
         }
 
-        const dirName = migrationDirNameAt(options.migrationEdges, operationIndex);
         if (runPrechecks && dirName !== undefined) {
-          const collections =
-            validatorSetBy(operation) === undefined
-              ? []
-              : await inspectionExecutor.listCollections(new ListCollectionsCommand());
-          const removed = handWritten.removedBy(operation, collections);
-          if (removed !== undefined) {
-            return notOk(
-              removedConditionsFailure(removed, {
-                operation,
-                space,
-                dirName,
-                rerun: rerunText('Then run the command again', ran(operationIndex)),
-              }),
-            );
-          }
+          const collections = await collectionsOfValidator();
+          const failure = removedConditions(collections);
+          if (failure !== undefined) return notOk(failure);
           handWritten.follow(operation, collections);
         }
 

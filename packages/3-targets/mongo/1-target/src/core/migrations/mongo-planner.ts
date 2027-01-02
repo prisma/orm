@@ -249,7 +249,15 @@ function planMongoCalls(
     validatorOps.push(...planned.validatorOps);
     const conditions = schemas.origin.collection(collName)?.validator?.otherConditions;
     if (conditions !== undefined && planned.validatorOps.length > 0) {
-      warnings.push(removedConditionsWarning(collName, conditions));
+      warnings.push(
+        removedConditionsWarning(collName, conditions, {
+          before: schemas.origin.collection(collName)?.validator ?? {},
+          after: schemas.destination.collection(collName)?.validator ?? {
+            validationLevel: 'strict',
+            validationAction: 'error',
+          },
+        }),
+      );
     }
     mutableOptionOps.push(...planned.mutableOptionOps);
     collDrops.push(...planned.collDrops);

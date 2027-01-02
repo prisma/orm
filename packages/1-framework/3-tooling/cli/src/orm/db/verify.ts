@@ -7,6 +7,7 @@ import type {
 } from '@internal/framework-components/control';
 import {
   issueLabel,
+  issueOutcome,
   VERIFY_CODE_SIGNATURE_MISMATCH,
   VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
@@ -500,6 +501,7 @@ function driftDiagnostics(inputs: {
   readonly appSpaceId: string;
   readonly perSpace: ReadonlyMap<string, CombinedVerifyResult['result']>;
   readonly combined: CombinedVerifyResult;
+  readonly strict: boolean;
   readonly invocation: CliInvocation;
 }): readonly Diagnostic[] {
   const failed = [...inputs.perSpace].filter(([, result]) => !result.ok);
@@ -526,6 +528,12 @@ function driftDiagnostics(inputs: {
         recovery: { kind: 'db-update' },
         databaseRefused,
         dbUpdateDeletes: deleted.issues.length + deleted.warnings.length > 0,
+        dbUpdateChangesNothing:
+          inputs.strict &&
+          result.schema.issues.length > 0 &&
+          result.schema.issues.every(
+            (issue) => issueOutcome(issue) === 'not-expected' && !deleted.issues.includes(issue),
+          ),
         invocation: inputs.invocation,
       }),
     }),
@@ -696,6 +704,7 @@ export function createDbVerifyCommand(
                       appSpaceId: aggregate.value.appSpaceId,
                       perSpace: aggregate.value.schemaResults,
                       combined,
+                      strict,
                       invocation,
                     }),
               },
@@ -828,6 +837,7 @@ export function createDbVerifyCommand(
                         appSpaceId: aggregate.value.appSpaceId,
                         perSpace: aggregate.value.schemaResults,
                         combined: driftCombined,
+                        strict,
                         invocation,
                       })
                     : []),
@@ -913,6 +923,7 @@ export function createDbVerifyCommand(
                   appSpaceId: aggregate.value.appSpaceId,
                   perSpace: aggregate.value.schemaResults,
                   combined,
+                  strict,
                   invocation,
                 }),
               },

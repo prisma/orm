@@ -693,6 +693,66 @@ describe('db verify', () => {
       ]);
     });
 
+    it.each([
+      ['an extension has more than its contract', 'pgvector', undefined, 'prisma-test db verify'],
+      ['db update may not change the collection', 'app', 'tolerated', 'prisma-test db verify'],
+      ['db update deletes it', 'app', 'managed', undefined],
+    ])(
+      'offers db update under --strict only where it changes something: %s',
+      async (_case, space, control, first) => {
+        const dir = await projectDir();
+        const users = control === undefined ? {} : { control };
+        await writeFile(
+          join(dir, 'output', 'contract.json'),
+          JSON.stringify({
+            formatVersion: 1,
+            storage: {
+              storageHash: HASH_A,
+              namespaces: { main: { entries: { collection: { users } } } },
+            },
+            target: 'postgres',
+          }),
+          'utf-8',
+        );
+        const condition: SchemaDiffIssue = {
+          path: ['users', 'validator:$expr'],
+          actual: {
+            id: 'validator',
+            nodeKind: 'validator',
+            isEqualTo: () => false,
+            children: () => [],
+          },
+        };
+        const failed = schemaResult({
+          ok: false,
+          code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
+          summary: 'Database schema does not satisfy contract',
+          schema: { issues: [condition] },
+        });
+        mocks.dbVerify.mockResolvedValue(
+          aggregateOk({
+            perSpace:
+              space === 'app'
+                ? [['app', failed]]
+                : [
+                    ['app', schemaResult({})],
+                    [space, failed],
+                  ],
+          }),
+        );
+
+        const run = await harness(ormConfig()).run(['db', 'verify', '--strict', '--json'], {
+          cwd: dir,
+        });
+
+        const actions = diagnosticsOf(run)[0]?.nextActions ?? [];
+        const commands = actions.flatMap((action) =>
+          action.kind === 'run-command' ? [action.command] : [],
+        );
+        expect(commands).toEqual([first ?? 'prisma-test db update']);
+      },
+    );
+
     it('offers to change the database, or the contract source', async () => {
       const dir = await projectDir();
       mocks.dbVerify.mockResolvedValue(aggregateOk({ perSpace: [['app', DRIFTED]] }));

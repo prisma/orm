@@ -307,6 +307,9 @@ describe('diffMongoSchemas', () => {
 
       expect(result.failures.map(({ path }) => path)).toEqual([['users', 'validator']]);
       expect(result.warnings.map(({ path }) => path)).toEqual([['users', 'validator:$expr']]);
+      const text = result.warnings[0]?.explanation?.text;
+      expect(text).toContain('run db update, which adds the $jsonSchema');
+      expect(text).not.toContain('without --strict');
     });
 
     it('fails when validationLevel differs', () => {

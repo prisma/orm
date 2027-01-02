@@ -71,7 +71,7 @@ describe('a validator change of a migration, over a condition somebody added by 
     expect(failure).toMatchObject({
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
-        'Operation validator.users.update stopped: it would remove the condition $expr, which it does not set, from the validator of collection users',
+        'Operation validator.users.update of migration 20270101T0000_add_plan stopped: it would remove the condition $expr, which it does not set, from the validator of collection users',
       meta: {
         operationId: 'validator.users.update',
         removedConditions: {
