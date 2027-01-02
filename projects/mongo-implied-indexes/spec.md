@@ -48,9 +48,11 @@ This departs from ADR 161, which adds the index unless another one is on exactly
 | `tolerated` | added, because Prisma creates such a collection with its indexes when it is absent; `contract emit` warns that `db verify` fails if the collection exists without it, and names `index: false` | added, with a warning that names `nullsDistinct: false` |
 | `external`, `observed` | not added | added, because the user wrote the unique index; the same warning |
 
+The policy has to be in the contract when it is built, because the validators and the indexes follow from it. The config helpers `typescriptContract` and `typescriptContractFromPath` can set a default policy on a finished contract, which is too late. They refuse one that would change the contract's policy, and say to write it in `defineContract` (TML-4468).
+
 The warnings stop when the user states the choice: `index: true` or `false`, `nullsDistinct: true` or `false`, or an index of their own that serves the relation. SQL gives an index to every foreign key whatever the policy. There the user declared a foreign key, a thing of the database, and here only a relation.
 
-**A Prisma 6 schema** gets no index and no change in its contract. But an include that Prisma 6 answered with one more query can now read the whole collection for each parent, on MongoDB 7.0. So `contract emit` gives one warning that lists the relations nothing serves, by the same rule, each with the line to add, such as `@@index([authorId])`. Prisma 6 accepts that line, and its `db push` builds the index.
+**A Prisma 6 schema** gets no index and no change in its contract. But an include that Prisma 6 answered with one more query can now read the whole collection for each parent, on MongoDB 7.0. So `contract emit` gives one warning that lists the relations nothing serves, by the same rule, each with the line to add, such as `@@index([authorId])`. Prisma 6 accepts that line, and its `db push` builds the index. The warning is a slice of its own (TML-4752), which also settles how a team that doesn't want an index silences it. It changes no contract, so it can come after GA.
 
 **A variant's relation** gets an index over the whole collection, as on SQL, where it goes on the base table (ADR 173). If it were limited to the variant, two variants with a relation on `authorId` would give two different indexes named `authorId_1`. Covering the collection, they share one.
 
