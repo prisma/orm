@@ -344,7 +344,7 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
         .replace(/(collMod\(\s*'users',\s*\{\s*validator: \{)/, (start) => `${start} ${text},`)
         .replace(
           /from '\S+\/migration';\n/,
-          (line) => `${line}import { BSONRegExp, ObjectId } from 'mongodb';\n`,
+          (line) => `${line}import { BSONRegExp, ObjectId } from '@prisma/orm-mongo/bson';\n`,
         ),
     );
     const finished = await runMigrate(ctx);

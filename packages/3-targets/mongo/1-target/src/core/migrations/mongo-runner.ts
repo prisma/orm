@@ -963,9 +963,12 @@ function operationWithoutCheckText({ operations }: Ran): string | undefined {
     : undefined;
 }
 
+/** The first step of `op` that sets a validator. */
 function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undefined {
-  const step = op.execute.find(({ command }) => command instanceof CollModCommand)?.command;
-  return step instanceof CollModCommand && step.validator !== undefined ? step : undefined;
+  for (const { command } of op.execute) {
+    if (command instanceof CollModCommand && command.validator !== undefined) return command;
+  }
+  return undefined;
 }
 
 /** The BSON types a property schema's `bsonType` allows, or `undefined` when it names none. */

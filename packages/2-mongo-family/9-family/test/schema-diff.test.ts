@@ -267,7 +267,10 @@ describe('diffMongoSchemas', () => {
     });
 
     it.each([
-      ['managed', 'db update deletes it'],
+      [
+        'managed',
+        'The contract has no validator for this collection. This one can come from an earlier contract',
+      ],
       ['tolerated', 'the control policy of the collection is tolerated'],
       ['observed', 'the control policy of the collection is observed'],
     ] as const)(
@@ -282,7 +285,12 @@ describe('diffMongoSchemas', () => {
         );
         const [issue] = [...failures, ...warnings];
         expect(issue?.explanation?.text).toContain(text);
-        expect(issue?.explanation?.text.includes('db update deletes')).toBe(policy === 'managed');
+        expect(
+          issue?.explanation?.text.includes(
+            "If the collection belongs to the application's contract, db update deletes it",
+          ),
+        ).toBe(policy === 'managed');
+        expect(issue?.explanation?.text).not.toContain('Somebody added');
       },
     );
 

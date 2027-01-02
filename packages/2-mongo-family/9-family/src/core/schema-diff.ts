@@ -144,13 +144,17 @@ const UNFINISHED_INDEX_EXPLANATION: NodeMismatchExplanation = {
   cause: 'in-progress',
 };
 
-/** What `db verify` says of a condition or a validator that only the database has. The command line advises `db update` for every difference, and on a managed collection that deletes it. */
-function addedByHand(what: string, controlPolicy: ControlPolicy): NodeMismatchExplanation {
+/** What `db verify` says of a condition or a validator that only the database has; `origin` says where it comes from. The command line advises `db update` for every difference, and that deletes it in a managed collection of the application. An extension's collections are changed only by the extension's migrations, and the comparison isn't told whose collection this is. */
+function onlyInDatabase(
+  what: string,
+  origin: string,
+  controlPolicy: ControlPolicy,
+): NodeMismatchExplanation {
   return {
     cause: 'differs',
     text:
       controlPolicy === 'managed'
-        ? `Somebody added ${what} by hand or in a migration.ts. db update deletes it, and the database may hold the only copy, so ask first what it is for. To keep it, don't run db update, and run db verify without --strict, because a contract can't hold it`
+        ? `${origin}. The database may hold the only copy, so ask first what it is for. If the collection belongs to the application's contract, db update deletes it, so to keep it, don't run db update. Run db verify without --strict then`
         : `Prisma leaves ${what} alone, because the control policy of the collection is ${controlPolicy}`,
   };
 }
@@ -237,7 +241,11 @@ function diffValidator(
       {
         path: [collName, 'validator'],
         actual: live.validator,
-        explanation: addedByHand('this validator', collectionControlPolicy),
+        explanation: onlyInDatabase(
+          'this validator',
+          'The contract has no validator for this collection. This one can come from an earlier contract, from a migration.ts, or from somebody who added it by hand',
+          collectionControlPolicy,
+        ),
       },
       strict ? 'fail' : 'warn',
       failures,
@@ -275,7 +283,11 @@ function diffValidator(
       {
         path: [collName, `validator:${condition}`],
         actual: liveVal,
-        explanation: addedByHand(`the condition ${condition}`, collectionControlPolicy),
+        explanation: onlyInDatabase(
+          `the condition ${condition}`,
+          `Somebody added the condition ${condition} by hand or in a migration.ts, and a contract can't hold it`,
+          collectionControlPolicy,
+        ),
       },
       strict ? 'fail' : 'warn',
       failures,

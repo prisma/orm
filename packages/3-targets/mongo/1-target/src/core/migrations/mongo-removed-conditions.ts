@@ -184,6 +184,9 @@ export function removedConditionsFailure(
               `The operation sets ${name} to another value, and a validator holds each name only once. So write both values into a $and in place of its ${name}, and also run the line that removes ${them} from this database. The value in the database: ${sourceOnOneLine(conditions[name])}`,
           ),
           'Import BSON classes such as ObjectId from @prisma/orm-mongo/bson. Then run that migration.ts with node. Each later migration that changes this validator has to set the same again.',
+          replaced.length === 0
+            ? `A database that has already applied this migration stays without ${them}. Run the line that adds ${them} there, too.`
+            : "A database that has already applied this migration doesn't get the change. Set the same validator there by hand.",
         ];
   return migrationRunnerFailure(
     'MIGRATION.PRECHECK_FAILED',

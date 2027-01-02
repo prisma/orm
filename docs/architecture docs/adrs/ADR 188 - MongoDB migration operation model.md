@@ -21,7 +21,7 @@ But the operation isn't just "create this index." Three things must happen:
 2. **Execute**: create the index
 3. **After** mutating: verify the unique index now exists (to confirm success)
 
-These three concerns — precheck, execute, postcheck — must be captured as data that can be persisted to a JSON file (`ops.json`), loaded later by a generic runner, and executed without the runner knowing anything about indexes specifically, apart from [how MongoDB reports their collation](#checks) and that it [lists them before they are finished](#an-index-is-in-the-list-before-it-is-finished).
+These three concerns — precheck, execute, postcheck — must be captured as data that can be persisted to a JSON file (`ops.json`), loaded later by a generic runner, and executed without the runner knowing anything about indexes specifically, apart from [how MongoDB reports their collation](#checks) and that it [lists them before they are finished](#an-index-is-in-the-list-before-it-is-finished). About validators, it knows one thing: [an operation may not remove a condition that somebody added](#a-validator-change-is-about-the-whole-validator).
 
 Here is what the operation looks like:
 
@@ -362,7 +362,7 @@ An earlier design had each migration operation as its own class (`CreateIndexOp`
 
 - **The commands already carry the semantics.** A `CreateIndexCommand` fully describes what to do. Wrapping it in a `CreateIndexOp` duplicates the structure.
 - **Checks become inspectable data.** In the behavioral design, pre/postchecks were runtime logic inside the visitor — invisible in the plan file and untestable in isolation. The data-driven design makes them part of the serialized plan.
-- **The runner stays generic.** It runs the same three-phase loop for every operation. No visitor, no per-operation dispatch. Only two things about indexes are known to it: [how MongoDB reports their collation](#checks), and that it [lists them before they are finished](#an-index-is-in-the-list-before-it-is-finished).
+- **The runner stays generic.** It runs the same three-phase loop for every operation. No visitor, no per-operation dispatch. Only three things are known to it: [how MongoDB reports the collation of an index](#checks), that it [lists an index before it is finished](#an-index-is-in-the-list-before-it-is-finished), and that [a validator can hold a condition which no operation may remove unseen](#a-validator-change-is-about-the-whole-validator).
 - **Adding a new DDL command is cheap.** One new class and one new case in the command executor — not a new operation class, visitor method, union member, and deserializer branch.
 
 ### Purpose-built check vocabulary

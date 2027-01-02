@@ -297,7 +297,12 @@ function schemaVerdictWhy(
     schemaIssuesWhy('The live schema differs', drift),
     ...(deletedWarnings.length === 0
       ? []
-      : [schemaIssuesWhy('What only the database has, as a warning', deletedWarnings)]),
+      : [
+          schemaIssuesWhy(
+            "Beside the application's contract, the database also has, as a warning",
+            deletedWarnings,
+          ),
+        ]),
   ].join(' ');
 }
 

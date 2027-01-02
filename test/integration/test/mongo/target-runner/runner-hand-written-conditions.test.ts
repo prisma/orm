@@ -90,6 +90,9 @@ describe('a validator change of a migration, over a condition somebody added by 
     expect(failure.why).toContain(
       'Write beside the $jsonSchema: $expr: { $ne: ["$_id", new ObjectId("64b000000000000000000001")] }',
     );
+    expect(failure.why).toContain(
+      'A database that has already applied this migration stays without it. Run the line that adds it there, too.',
+    );
     expect(await validatorOf()).toEqual(withRule);
   });
 
@@ -115,6 +118,8 @@ describe('a validator change of a migration, over a condition somebody added by 
     );
     expect(stopped.why).toContain('So write both values into a $and in place of its $expr');
     expect(stopped.why).not.toContain('Write beside the $jsonSchema');
+    expect(stopped.why).toContain('Set the same validator there by hand');
+    expect(stopped.why).not.toContain('Run the line that adds');
 
     const same = { $jsonSchema: usersSchema(both), ...rule };
     const result = await run(change(same), usersContract(both), migration);

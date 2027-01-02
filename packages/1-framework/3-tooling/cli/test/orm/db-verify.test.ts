@@ -675,7 +675,9 @@ describe('db verify', () => {
 
       const [failure] = diagnosticsOf(run);
       expect(failure?.meta).toMatchObject({ spaceId: 'pgvector' });
-      expect(failure?.why).toContain('extra: users/validator:$expr');
+      expect(failure?.why).toContain(
+        "Beside the application's contract, the database also has, as a warning: extra: users/validator:$expr",
+      );
       expect(failure?.nextActions?.slice(0, 2)).toEqual([
         {
           kind: 'user-choice',
