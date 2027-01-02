@@ -130,7 +130,7 @@ describe('control policy mongo CLI (e2e)', { timeout: timeouts.spinUpMongoMemory
       );
       expect(relationWarnings.map(([message]) => message)).toEqual([
         expect.stringMatching(
-          /^Relation "AuditLog\.item" adds the index "itemId_1" to collection "audit_log".*Set index: false/,
+          /^Relation "AuditLog\.item" adds the index "itemId_1" to collection "audit_log".*create the index in the database yourself\. Then set index: true .* or set index: false/,
         ),
       ]);
 
