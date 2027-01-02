@@ -160,9 +160,9 @@ CI asks what the deploy of a pull request will do:
 prisma db migrate --dry-run --to production --db "$PRODUCTION_READ_ONLY_URL"
 ```
 
-The dry run lists the migrations that the deploy would run, in order, each with the contracts at which it starts and ends. If the deploy would be refused before its first operation, the dry run is refused with the same code.[^POS-79473] [Two exceptions](#what-a-dry-run-that-passes-doesnt-promise) are below.
+The dry run lists the migrations that the deploy would run, in order, each with the contracts at which it starts and ends. If the deploy would be refused before its first operation, the dry run is refused with the same code.[^POS-79473] [Three exceptions](#what-a-dry-run-that-passes-doesnt-promise) are below.
 
-[^POS-79473]: **POS-79473.** `db migrate --dry-run` must refuse, with the same error code, whatever `db migrate` would refuse before it runs its first operation. *Applies to:* Every target, with two exceptions. It doesn't check whether the server has the capabilities that the contract requires. And on a database whose Prisma tables are still where a release candidate kept them, it refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, although the run would succeed.
+[^POS-79473]: **POS-79473.** `db migrate --dry-run` must refuse, with the same error code, whatever `db migrate` would refuse before it runs its first operation. *Applies to:* Every target, with three exceptions. It doesn't check whether the server has the capabilities that the contract requires, nor, on MongoDB, whether the user of the database has the permission `collStats`. And on a database whose Prisma tables are still where a release candidate kept them, it refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, although the run would succeed.
 
 
 - **A dry run takes exactly the inputs of the run it previews,** besides `--config` and options for the output.[^POS-34633]
@@ -193,6 +193,8 @@ So a pull request check without access to production has no preview.[^POS-66222]
 
 
 **The dry run doesn't check whether the server has the capabilities that the contract requires.**[^POS-79473] The run does, and refuses with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`. This check is part of each target's runner, and to make it without a run would take a new interface on every target.
+
+**On MongoDB, the dry run doesn't check whether the user of the database has the permission `collStats`,**[^POS-79473] because it has to work for a role that may read only Prisma's own tables.[^POS-35483] The run does, and refuses with `CONTRACT.INDEX_STATE_READ_FAILED`. The output of the dry run says that missing permissions can still stop the run.
 
 **On a database of a release candidate, the dry run refuses although the run would succeed.**[^POS-79473] Release candidates kept Prisma's own tables in another place. The run moves them before it plans. The dry run may write nothing, so it refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, until the first command that changes the database has moved them.
 

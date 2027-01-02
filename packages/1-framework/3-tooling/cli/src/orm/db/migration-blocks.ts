@@ -246,15 +246,17 @@ function applySummaryText(result: MigrationCommandResult): string {
   const across = spaces > 0 ? ` across ${spaces} contract space${spaces === 1 ? '' : 's'}` : '';
   const policies = result.databasePoliciesUpdated;
   if (result.changedStorageEntities !== undefined) return result.summary;
-  if (executed === 0) {
+  if (planned === 0) {
     return policies === undefined
       ? `Database already matches contract${across}`
       : `Policies updated: ${declaredSettingsText(policies)}`;
   }
   const applied =
-    executed < planned
-      ? `Applied ${executed} of ${planned} operation(s)${across}; ${skippedOperationsText(planned - executed)}`
-      : `Applied ${executed} operation(s)${across}`;
+    executed === 0
+      ? `The ${planned} planned operation(s)${across} had nothing left to do`
+      : executed < planned
+        ? `Applied ${executed} of ${planned} operation(s)${across}; ${skippedOperationsText(planned - executed)}`
+        : `Applied ${executed} operation(s)${across}`;
   return policies === undefined
     ? applied
     : `${applied}; policies updated: ${declaredSettingsText(policies)}`;

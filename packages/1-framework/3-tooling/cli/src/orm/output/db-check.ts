@@ -20,6 +20,7 @@ import {
 const MISMATCH_CAUSES = everyValueOf<KnownCases<MismatchExplanation['cause']>>()([
   'differs',
   'possibly-equivalent',
+  'in-progress',
   'database-capabilities-not-provided',
 ]);
 
@@ -48,6 +49,7 @@ function explanationOf(explanation: MismatchExplanation): SchemaIssueOutput['exp
   switch (explanation.cause) {
     case 'differs':
     case 'possibly-equivalent':
+    case 'in-progress':
       return { cause: explanation.cause };
     case 'database-capabilities-not-provided':
       return { cause: explanation.cause, notProvided: { ...explanation.notProvided } };
