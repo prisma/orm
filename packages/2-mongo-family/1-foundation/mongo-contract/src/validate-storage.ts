@@ -265,9 +265,10 @@ export function validateMongoStorage(contract: MongoContract): void {
 }
 
 /**
- * A same-space to-one relation that states `nullable` must agree with its local fields: nullable
- * exactly when one of them is nullable (a field that is not declared counts as nullable). A
- * relation without the flag is left to hydration, which derives it the same way.
+ * A same-space to-one relation that states `nullable: false` must hold its key in fields that are
+ * all required (a field that is not declared counts as nullable). `nullable: true` is right over
+ * any key, because MongoDB does not guarantee that the related document exists. A relation without
+ * the flag is left to hydration, which derives it from the local fields.
  */
 function toOneRelationNullabilityError(
   qualifiedName: string,
@@ -279,21 +280,14 @@ function toOneRelationNullabilityError(
     'on' in relation &&
     (relation.cardinality === '1:1' || relation.cardinality === 'N:1') &&
     relation.to.space === undefined;
-  if (!isSameSpaceToOne || relation.nullable === undefined) return undefined;
+  if (!isSameSpaceToOne || relation.nullable !== false) return undefined;
   const location = `Relation "${relationName}" on model "${qualifiedName}"`;
   const { ownsForeignKey, fields } = resolveMongoToOneRelationFields(model, relation);
   if (!ownsForeignKey) {
-    return relation.nullable
-      ? undefined
-      : `${location} is required but does not own the foreign key, so nothing in storage guarantees the related document exists`;
+    return `${location} is required but does not own the foreign key, so nothing in storage guarantees the related document exists`;
   }
-  const anyNullable = fields.some((field) => field.nullable);
-  if (relation.nullable === anyNullable) return undefined;
-  const fieldList = fields
-    .filter((field) => field.nullable !== relation.nullable)
-    .map((field) => `"${field.name}"`)
-    .join(', ');
-  return relation.nullable
-    ? `${location} is nullable but every local field is required (fields ${fieldList})`
-    : `${location} is required but a local field is nullable (fields ${fieldList})`;
+  const nullableFields = fields.filter((field) => field.nullable);
+  if (nullableFields.length === 0) return undefined;
+  const fieldList = nullableFields.map((field) => `"${field.name}"`).join(', ');
+  return `${location} is required but a local field is nullable (fields ${fieldList})`;
 }

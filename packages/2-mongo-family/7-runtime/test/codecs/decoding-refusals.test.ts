@@ -295,6 +295,46 @@ describe('a decode failure in an included document', () => {
   });
 });
 
+describe('an include of a required relation that joined no document', () => {
+  const requiredBy = {
+    relation: 'author',
+    field: 'authorId',
+    storedField: 'author_id',
+    relatedModel: 'User',
+    relatedField: 'id',
+  };
+  const author: MongoFieldShape = {
+    kind: 'document',
+    nullable: false,
+    fields: { name: text },
+    collection: 'people',
+    requiredBy,
+  };
+
+  it('fails only when everything else fits, whichever field comes first', async () => {
+    const row = { _id: 'a', author_id: 'b', name: 5 };
+    for (const fields of [
+      { author, name: text },
+      { name: text, author },
+    ]) {
+      expect((await failureOf(row, fields)).details).toMatchObject({ path: 'name' });
+      expect((await failureOf({ ...row, name: 'x' }, fields)).details).toMatchObject({
+        path: 'author_id',
+        relation: 'author',
+      });
+    }
+  });
+
+  it('names the document when its key is the _id, which no repair can change', async () => {
+    const shape = { ...author, requiredBy: { ...requiredBy, field: 'id', storedField: '_id' } };
+    const failure = await failureOf({ _id: 'a' }, { _id: text, author: shape });
+    expect(failure.details).toMatchObject({ documentId: '"a"', path: '_id', relation: 'author' });
+    expect(labels(failure)).toContain(
+      'Repair the reference: store the User that belongs to the document, or delete the document',
+    );
+  });
+});
+
 describe('the _id in a decode failure', () => {
   const secret = 'ada@example.com';
   const people = (fields: Record<string, MongoFieldShape>): MongoFieldShape => ({

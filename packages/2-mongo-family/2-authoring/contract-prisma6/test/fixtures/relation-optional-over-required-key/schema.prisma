@@ -9,7 +9,6 @@ model User {
   posts   Post[]
   profile Profile?
   notes   Note[]
-  drafts  Draft[]
   badge   Badge?
 
   @@unique([id, name])
@@ -31,12 +30,6 @@ model Note {
   authorId   String @db.ObjectId
   authorName String
   author     User?  @relation(fields: [authorId, authorName], references: [id, name])
-}
-
-model Draft {
-  id String @id @default(auto()) @map("_id") @db.ObjectId
-  authorId String? @db.ObjectId
-  author   User    @relation(fields: [authorId], references: [id])
 }
 
 model Badge {

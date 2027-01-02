@@ -135,6 +135,7 @@ MongoDB does not enforce the contract. A read throws `RUNTIME.DECODE_FAILED` for
 
 - **If `details.write` is `'applied'`, the write is stored.** Do not repeat it. After `deleteFirst`, and `findOneAndDelete` of the pipeline builder, the document is deleted and the error does not hold its contents. If the application needs them, read the document first, or give `deleteFirst` a `select` with only the fields it needs: the others are not decoded. `deleteAll` reads first, and deletes nothing if that fails.
 - **To read the rest,** leave the field out with `select`. For an included document, whose own collection and `_id` the error names, leave out the include.
+- **If `details.relation` is there, an included required relation found no document.** See [No match](#workflow--eager-loading-relations-include).
 - **To repair the document,** show the user what is stored and let them choose the value. `db.raw` reads it as it is stored, and `updateAndCount` writes without reading it back. First make sure that the document is of this model: if models share a collection without a discriminator, a document of another one is not damaged.
 - **A new required field, or a new enum member:** write the field into the existing documents before you deploy the contract. Deploy the contract with the new member everywhere before you write its value.
 
@@ -154,7 +155,9 @@ Relation names match the contract's `@relation` field names. `.include(...)` tak
 
 An include never changes which root documents a read returns:
 
-- **No match.** A to-one relation reads as `null` and a to-many relation as `[]`. That is also what a root whose key is null or missing gets.
+- **No match.** A to-many relation reads as `[]`. An optional to-one relation reads as `null`, also if the key is null or missing. An include of a required one throws `RUNTIME.DECODE_FAILED`: nothing in MongoDB stops somebody from deleting a user whose posts stay.
+- **Where the related document may be gone, declare the relation optional:** `author User?`, or `optional: true` on `belongsTo`. On MongoDB the key `authorId` can stay required, so a create still asks for it. The include is then typed `User | null`. Do not add `?` only to silence the error: ask the user whether the reference should be repaired instead.
+- **If every include of a relation fails,** compare the types of its two fields. An `authorId String` never equals an `ObjectId`.
 - **Several matches for a to-one relation.** The row gets one of them, and which one is not defined. This can happen on the side of a one-to-one relation that does not hold the foreign key, such as `profile` on `User` when two profiles have the same `userId`: a MongoDB contract does not require that key to be unique.
 - **Keeping it to one.** Put `@unique` on the foreign key field if the field is required. Not if it is optional: MongoDB counts a missing or null key as a value, so a second profile without a user could not be stored. For an optional field, use an index that leaves such documents out, which names the field as it is stored: `@@unique([userId], filter: "{\"userId\": {\"$type\": \"objectId\"}}")` for an `ObjectId?` field.
 

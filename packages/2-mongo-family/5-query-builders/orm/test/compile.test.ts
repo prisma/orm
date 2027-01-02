@@ -404,6 +404,41 @@ describe('compileMongoQuery', () => {
     });
   });
 
+  it('describes what a required relation joins as required, with what its failure names', () => {
+    const requiredBy = {
+      relation: 'author',
+      field: 'authorId',
+      storedField: 'authorId',
+      relatedModel: 'User',
+      relatedField: '_id',
+    };
+    const state: MongoCollectionState = {
+      ...emptyCollectionState(),
+      includes: [
+        {
+          relationName: 'author',
+          alias: 'author',
+          targetModelName: 'User',
+          targetModel: testUserModel,
+          variantFilter: undefined,
+          from: 'users',
+          localField: 'authorId',
+          foreignField: '_id',
+          cardinality: 'N:1',
+          requiredBy,
+        },
+      ],
+    };
+    const { resultShape } = compileMongoQuery(
+      'posts',
+      state,
+      testHash,
+      testPostModel,
+      emptyContract,
+    );
+    expect(resultShape).toMatchObject({ fields: { author: { nullable: false, requiredBy } } });
+  });
+
   it.each([
     { posts: 'managed', users: 'tolerated' },
     { posts: 'tolerated', users: 'managed' },

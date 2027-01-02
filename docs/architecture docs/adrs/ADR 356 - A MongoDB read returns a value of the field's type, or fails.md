@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "A MongoDB read returns a value of the field's type, or fails"
-description: "MongoDB doesn't enforce the contract, so a read checks each value, list, embedded document and enum. A value that the field's type doesn't hold fails with `RUNTIME.DECODE_FAILED`, which names the field, and the document if the read fetched its `_id`. A number is read from another number type if the value is the same, and a list that Prisma 6 left out reads as `[]`. The record names the gaps that remain, such as the fields of a variant read through its base."
+description: "MongoDB doesn't enforce the contract, so a read checks each value, list, embedded document and enum. A value that the field's type doesn't hold fails with `RUNTIME.DECODE_FAILED`, which names the field, and the document if the read fetched its `_id`. So does the include of a required relation whose document is gone. A number is read from another number type if the value is the same, and a list that Prisma 6 left out reads as `[]`. The record names the gaps that remain, such as the fields of a variant read through its base."
 x-presents: [POS-89501, POS-30749]
 x-belongs-to: "/design/subjects/types-and-values.md"
 x-concerns:
@@ -65,6 +65,7 @@ It holds for every read that knows its fields: the ORM's reads and includes, pre
 | A `decimal` for another number type, or another number type for a `Decimal` | fails |
 | Any other value that the field's codec doesn't hold | fails |
 | A value that isn't a member of the field's enum | fails |
+| No document for a required relation that is included | fails; an optional relation gives `null`, [see below](#a-required-relation-whose-document-is-gone) |
 
 - **The codec decides about a value,** in its `fromWire`. The codecs of Prisma refuse what their type doesn't hold. An extension's codec that doesn't refuse returns the wrong value.
 - **Numbers.** MongoDB compares numbers by value, so a filter for the value that was read finds the document. An `Int` refuses a fraction and a number outside its range, because nothing is rounded. MongoDB compares a `decimal` by value, too, but accepting it can be added later, and refusing it later can't.
@@ -85,6 +86,24 @@ Elsewhere such a list fails the read. A managed collection of a Prisma 8 contrac
 
 The list is filled in the row only. Nothing is written, and `where({ tags: [] })` doesn't find the document.
 
+### A required relation whose document is gone
+
+Somebody deletes a user, and the posts of that user stay. This is ordinary on MongoDB, which has no foreign keys. With `author User` in the schema, `include('author')` then fails on such a post:
+
+```ts
+await db.orm.posts.include('author').all();
+// RUNTIME.DECODE_FAILED: Failed to include relation author of the document with _id 65f0000000000000000000a1
+// in collection 'posts': the relation is required, and there is no User whose id equals the authorId of the document. …
+```
+
+- **With `author User?` it reads as `null`,** and its type is `User | null`. MongoDB accepts this also where `authorId` is required, which SQL refuses ([ADR 250](ADR%20250%20-%20Models%20and%20views%20are%20emitted%20from%20the%20contract.md), decision 9). Otherwise an application whose users can be deleted would have no true way to say so.[^POS-42505]
+- **The error says what the read knows,** which is that no document has this key. It doesn't say that one was deleted: the key can also have been wrong from the start, or belong to another variant.
+- **It doesn't show the key,** by the rule on [what an error carries](../../design/subjects/errors.md). `details` has the `relation`, the `field` that holds the key, the `relatedModel` and its `relatedField`, and `path` is the key as it is stored. The `documentId` leads to the key.
+- **If the key itself is missing, `null` or of another type, and the read fetched it,** the error is about the key, because that is what has to be repaired.
+- **The same read without the include works.**
+
+[^POS-42505]: **POS-42505.** An optional to-one relation must be accepted over a required key. *Applies to:* MongoDB, in a Prisma schema, in TypeScript and in a Prisma 6 schema. Not SQL, where a foreign key guarantees the related row. Not the reverse, a required relation over an optional key, which is refused on every database.
+
 ## The failure
 
 - **It names the document that holds the wrong value.** For a document that `include` loaded, `collection`, `documentId` and `path` are its own, so the three lead straight to the document to repair, and the path is `name` and not `author.name`. If that document has no `_id`, or one that can't be decoded, there is no `documentId`. For a pipeline, `path` and `documentId` belong to the document that the pipeline returned.
@@ -102,7 +121,6 @@ For these, a read can still return a value that contradicts its type:
 - **The fields of a variant, read through its base.** The shape has the base's fields only.
 - **An include whose target is a variant.** Its own fields are checked. The base's fields, which the row's type doesn't have either, come back as they are stored.
 - **A discriminator** with a value that no variant declares, which its type doesn't have.
-- **An included required relation whose document is gone.** It reads as `null`, although its type is the related model.
 - **The parameters of a type.** A `Vector(4)` that holds three numbers is returned, because the client has one codec for each type, without its parameters ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version,%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)).
 - **A composite type inside itself,** below the first level.
 - **Embedded models.**
@@ -114,12 +132,15 @@ For these, a read can still return a value that contradicts its type:
 - One document that doesn't fit fails a whole page that worked before. The application finds these documents before it deploys, by reading each of them through its client.
 - A new enum member is deployed everywhere before its value is written.
 - A required field that is added to a collection with documents is written into them before the new contract is deployed.
+- A required relation whose two fields have different types, such as an `authorId String` for an `ObjectId`, never finds a document, so its include always fails.
 
 ## Alternatives considered
 
 - **Return the value, and widen every type** to include `null`, `undefined` and any other value. That is the driver, which `db.raw` offers.
 - **Return the value, and report it to a log.** The type stays untrue, and the failure still comes far from its cause.
 - **Convert where that is possible,** such as `"5"` to 5. It hides which documents are wrong, and a filter disagrees with what the read shows.
+- **Type every included to-one relation as possibly `null`.** Every use of every relation would need a check, and the `?` in the schema would say nothing.
+- **Leave out the document whose related document is gone,** as an inner join does. Documents would vanish from a list without a word.
 - **A setting that chooses.** Every type would depend on it.
 - **Fill missing lists in every collection.** It would hide the defects above. Failing now and filling later breaks nobody, and the reverse would.
 - **Fetch `_id` also when `select` leaves it out,** so that the error can always name the document. It changes what a query asks for. A read of whole documents names it.

@@ -22,7 +22,7 @@ On Mongo the imports are `./prisma/contract` and `@prisma/orm-mongo/components/r
 
 ## The model
 
-`contract.d.ts` exports a `Models` namespace with one member per model and a `models` declared constant that reaches the same types by dotted access. Each member carries every scalar field and every relation. A relation is typed as the related model: `X[]` for to-many, `X | null` for a to-one relation whose field is optional in the schema (`author User?`, or `belongsTo(User, { ..., optional: true })`), and `X` for a required one.
+`contract.d.ts` exports a `Models` namespace with one member per model and a `models` declared constant that reaches the same types by dotted access. Each member carries every scalar field and every relation. A relation is typed as the related model: `X[]` for to-many, `X | null` for a to-one relation whose field is optional in the schema (`author User?`, or `belongsTo(User, { ..., optional: true })`), and `X` for a required one. On MongoDB the related document can be gone although the key is required, so there the relation may be optional over a required key. An include of a required relation fails if it finds no document.
 
 ```ts
 export namespace Models {

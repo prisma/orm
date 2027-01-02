@@ -1,0 +1,52 @@
+---
+changes:
+  - id: mongo-required-relation-refuses
+    summary: |
+      On MongoDB, an `include` of a required relation fails with `RUNTIME.DECODE_FAILED` if the related document is gone. Before, it read as `null`, although its type said that it was there. One such document fails the whole query, so find them before you deploy. Where the related document may be gone, declare the relation optional (`author User?`), which MongoDB now accepts also over a required key.
+    detection:
+      glob: "**/contract.json"
+      matches:
+        - '(?<![\s\S])(?=[\s\S]*"targetFamily"\s*:\s*"mongo")[\s\S]*"nullable"\s*:\s*false\s*,\s*"on"\s*:'
+---
+
+## `mongo-required-relation-refuses`
+
+MongoDB has no foreign keys, so a post can stay after its author was deleted. With `author User` in the schema, `db.orm.posts.include('author')` now fails on a page that has one such post. Reads without the include aren't affected, and neither are a relation to many, which reads as `[]`, and the side of a one-to-one relation that doesn't hold the key, which reads as `null`.
+
+### 1. Find the references that lead nowhere
+
+After you have installed this release, and before you deploy it, read each collection once with its required relations included. These are the to-one relations without a `?` in a Prisma schema, and in TypeScript each `belongsTo` with a required key and without `optional: true`. This only reads, but it reads every document. For production, use a copy, or a secondary with `readPreference=secondary` in the URL, and ask the user before you run it there.
+
+```ts
+import { db } from './prisma/db';
+
+for await (const _post of db.orm.posts.include('author').all()) {
+}
+await db.close();
+```
+
+If a read fails and `error.details` has a `relation`, list all documents for which that relation finds nothing. In this command for `mongosh`, `localField` and `foreignField` are the two fields of the relation as they are stored, and `from` is the collection of the related model:
+
+```js
+db.posts.aggregate([
+  { $lookup: { from: 'users', localField: 'authorId', foreignField: '_id', as: 'found' } },
+  { $match: { found: { $size: 0 } } },
+  { $project: { authorId: 1 } },
+])
+```
+
+**If it lists every document,** compare the types of the two fields. An `authorId String` never equals an `id ObjectId`. Such a relation read as `null` for every document before, and its include fails for every document now. Give the two fields the same type, in the schema and in the stored documents, or leave out the include.
+
+### 2. Decide what such a document means
+
+Show the user what you have found, and let them choose:
+
+- **The related document may be gone,** because the application deletes users and keeps their posts. Declare the relation optional: `author User?` in a Prisma schema, or `optional: true` on `belongsTo`. The key `authorId` stays required, and so does its value in a `create`. Emit the contract again. The database needs no migration. The include is then typed `User | null` and reads as `null`, so the type checker shows each place that has to handle it. In a Prisma 6 schema, `author User?` changes the type in the Prisma 6 client in the same way.
+- **It should not be gone.** Repair the reference, or delete the document that holds it, after the user has agreed. Then read the collection again.
+
+**Upgrade everything that reads the contract before you declare a relation optional over a required key.** An earlier release refuses such a contract. This concerns each application and each tool that uses the same `contract.json`, also in CI and in production.
+
+### 3. Check the code
+
+- **A check such as `if (post.author === null)`** is never reached for a required relation. Declare the relation optional, or remove the check.
+- **`updateAll` with an include** writes first and reads afterwards, so it can fail after the write is stored. `error.details.write` is then `'applied'`: don't repeat the write. `deleteAll` reads first, and deletes nothing if that fails.

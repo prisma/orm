@@ -1,0 +1,8 @@
+[
+  {
+    "code": "PSL_RELATION_NULLABILITY_MISMATCH",
+    "file": "schema.prisma",
+    "line": 14,
+    "message": "Relation field \"Draft.author\" is required but a field in @relation(fields: [...]) is optional. Prisma 6 refuses this too. Add \"?\" to \"author\" or make those fields required."
+  }
+]

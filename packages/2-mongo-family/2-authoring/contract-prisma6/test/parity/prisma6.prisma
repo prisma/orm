@@ -5,7 +5,8 @@ datasource db {
 
 model User {
   id    String @id @default(auto()) @map("_id") @db.ObjectId
-  posts Post[]
+  posts Post[] @relation("written")
+  edits Post[] @relation("edited")
 }
 
 model Post {
@@ -24,7 +25,9 @@ model Post {
   extra     Json     @db.Json
   meta      Json
   authorId  String   @db.ObjectId
-  author    User     @relation(fields: [authorId], references: [id])
+  author    User     @relation("written", fields: [authorId], references: [id])
+  editorId  String   @db.ObjectId
+  editor    User?    @relation("edited", fields: [editorId], references: [id])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

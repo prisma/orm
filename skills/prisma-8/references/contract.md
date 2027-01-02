@@ -141,6 +141,8 @@ The concept: PSL models lower to tables (or collections, on Mongo); fields lower
 - **On a SQL database**, the FK fields need `@unique`, or `@@unique([...])` on the FK side; otherwise emit fails with `PSL_NON_UNIQUE_BACKRELATION`.
 - **On MongoDB**, emit does not check it. Without a unique key several documents can match, and `include` returns any one of them. Put `@unique` on the FK field if it is required. Not if it is optional: MongoDB counts a missing or null key as a value, so a second document without one could not be stored. For an optional field, use an index that leaves such documents out, which names the field as it is stored: `@@unique([userId], filter: "{\"userId\": {\"$type\": \"objectId\"}}")` for an `ObjectId?` field.
 
+**Whether a to-one relation is optional** must match its key on a SQL database: `author User?` with an optional `authorId`, `author User` with a required one. On MongoDB `author User?` is also accepted over a required `authorId`, and is right if users can be deleted while their posts stay: an include then reads `null`, where it throws for `author User`.
+
 ```prisma
 model User {
   id    Int    @id @default(autoincrement())

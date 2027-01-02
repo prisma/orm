@@ -6,6 +6,7 @@ import { isMongoDataType } from '@internal/mongo-contract/data-type';
 import type {
   MongoCodecLookup,
   MongoFieldShape,
+  MongoRequiredRelation,
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
 import { bsonClassTag } from '@internal/mongo-value';
@@ -153,6 +154,51 @@ function nextActionsFor(
   }
 }
 
+const MAY_BE_OF_OTHER_MODEL =
+  ' If other models share this collection, this may be a document of one of them, which is not damaged.';
+
+/** The failure of an include of a required relation that joined no document to the one at `location`. Its `path` is the stored key, because that is what the document holds of the relation. */
+function missingRelatedFailure(location: DocumentLocation, requiredBy: MongoRequiredRelation) {
+  const { relation, field, storedField, relatedModel, relatedField } = requiredBy;
+  const { collection, idShape, storedId } = location;
+  const documentId = describeDocumentId(storedId);
+  const ofDocument = documentId === undefined ? '' : ` of the document with _id ${documentId}`;
+  const addId: NextAction = {
+    kind: 'edit-file',
+    label: 'To learn which document it is, add its id to the select and read again',
+  };
+  const nextActions: readonly NextAction[] = [
+    ...(idShape === undefined ? [addId] : []),
+    {
+      kind: 'edit-file',
+      label: `If the ${relatedModel} may be gone, declare relation ${relation} optional: with ? in a Prisma schema, or with optional: true in TypeScript. It then reads as null`,
+    },
+    {
+      kind: 'user-choice',
+      label: isInDocumentId(storedField)
+        ? `Repair the reference: store the ${relatedModel} that belongs to the document, or delete the document`
+        : `Repair the reference: give ${field} the ${relatedField} of a ${relatedModel} that exists`,
+    },
+    LEAVE_OUT_INCLUDE,
+  ];
+  return Object.assign(
+    runtimeError(
+      'RUNTIME.DECODE_FAILED',
+      `Failed to include relation ${relation}${ofDocument} in collection '${collection}': the relation is required, and there is no ${relatedModel} whose ${relatedField} equals the ${field} of the document.${MAY_BE_OF_OTHER_MODEL}`,
+      {
+        collection,
+        path: storedField,
+        ...ifDefined('documentId', documentId),
+        relation,
+        field,
+        relatedModel,
+        relatedField,
+      },
+    ),
+    { nextActions },
+  );
+}
+
 /** Why a field cannot be decoded. `decodeMongoRow` makes the error of it only at the end, because to learn whether the error may show the `_id`, the `_id` has to be decoded. */
 class Refusal {
   constructor(
@@ -189,9 +235,7 @@ function decodeFailure(
   const sentence = /[.!?]$/.test(problem) ? problem : `${problem}.`;
   // A document that is gone needs no repair, and one that was just written is of this model.
   const otherModel =
-    returnedBy === 'delete' || returnedBy === 'insert'
-      ? ''
-      : ' If other models share this collection, this may be a document of one of them, which is not damaged.';
+    returnedBy === 'delete' || returnedBy === 'insert' ? '' : MAY_BE_OF_OTHER_MODEL;
   return Object.assign(
     runtimeError(
       'RUNTIME.DECODE_FAILED',
@@ -291,6 +335,7 @@ export async function decodeMongoRow(
   const rowObj = blindCast<Record<string, unknown>, 'a non-null object row is a document'>(row);
   const out: Record<string, unknown> = {};
   const tasks: Array<Promise<void>> = [];
+  const missingRelated: MongoRequiredRelation[] = [];
 
   // Queued and not thrown, because the codecs that already run have to be awaited: if one of them failed later, nobody would handle its rejection.
   function fail(
@@ -383,6 +428,10 @@ export async function decodeMongoRow(
     }
     if (fieldShape.kind === 'array' && fieldShape.whenMissing?.kind === 'empty-list') {
       assign([]);
+      return;
+    }
+    if (fieldShape.kind === 'document' && fieldShape.requiredBy !== undefined) {
+      missingRelated.push(fieldShape.requiredBy);
       return;
     }
     if (!isElement) {
@@ -508,5 +557,8 @@ export async function decodeMongoRow(
     const documentId = isRefused ? undefined : describeDocumentId(error.location.storedId);
     throw decodeFailure(error, documentId, isRefused);
   }
+  // Only once everything else fits: where the key itself is wrong, the key has to be repaired.
+  const [firstMissing] = missingRelated;
+  if (firstMissing !== undefined) throw missingRelatedFailure(location, firstMissing);
   return out;
 }

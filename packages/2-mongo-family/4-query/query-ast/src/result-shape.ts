@@ -6,6 +6,17 @@ export type MongoResultShape =
   | { readonly kind: 'document'; readonly fields: Readonly<Record<string, MongoFieldShape>> }
   | { readonly kind: 'unknown' };
 
+/** The required relation through which an include joins a document: what a read says when there is no such document. */
+export interface MongoRequiredRelation {
+  readonly relation: string;
+  /** The field that holds the key, as the model names it and as the documents store it. */
+  readonly field: string;
+  readonly storedField: string;
+  readonly relatedModel: string;
+  /** The field of the related model that the key refers to, as that model names it. */
+  readonly relatedField: string;
+}
+
 export type MongoFieldShape =
   | {
       readonly kind: 'leaf';
@@ -22,6 +33,8 @@ export type MongoFieldShape =
       readonly row?: true;
       /** Set only on a document that an include joined into the one that was read: the collection that stores it. A decode failure in it names this collection and its own `_id`, and gives the field's path from it. */
       readonly collection?: string;
+      /** Set only beside `collection`, when the relation is required. */
+      readonly requiredBy?: MongoRequiredRelation;
     }
   | {
       readonly kind: 'array';
@@ -56,6 +69,10 @@ export function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape {
         fields: Object.freeze(fields),
         ...ifDefined('row', shape.row),
         ...ifDefined('collection', shape.collection),
+        ...ifDefined(
+          'requiredBy',
+          shape.requiredBy === undefined ? undefined : Object.freeze({ ...shape.requiredBy }),
+        ),
       });
     }
     case 'array':

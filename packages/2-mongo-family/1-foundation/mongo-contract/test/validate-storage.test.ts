@@ -288,12 +288,10 @@ describe('validateMongoStorage()', () => {
       ).not.toThrow();
     });
 
-    it('rejects nullable: true over a required local field, naming the field', () => {
+    it('accepts nullable: true over a required local field, because the document may be gone', () => {
       expect(() =>
         validateMongoStorage(toOneContract({ nullable: true, authorIdNullable: false })),
-      ).toThrow(
-        /Relation "author" on model "unbound:Post" is nullable but every local field is required.*"authorId"/,
-      );
+      ).not.toThrow();
     });
 
     it('rejects nullable: false over a nullable local field, naming the field', () => {

@@ -39,7 +39,7 @@ function isToOne(include: MongoIncludeExpr): boolean {
 }
 
 /**
- * An included document is decoded through the related model's codecs, like the root document. A to-one include with no related document reads as `null`.
+ * An included document is decoded through the related model's codecs, like the root document. A to-one include with no related document reads as `null`, or fails the read if the relation is required.
  */
 function includeShape(
   include: MongoIncludeExpr,
@@ -49,7 +49,13 @@ function includeShape(
   const target = contractModelToMongoResultShape(include.targetModel, { contract, collection });
   const fields = target.kind === 'document' ? target.fields : {};
   return isToOne(include)
-    ? { kind: 'document', nullable: true, fields, collection }
+    ? {
+        kind: 'document',
+        nullable: include.requiredBy === undefined,
+        fields,
+        collection,
+        ...ifDefined('requiredBy', include.requiredBy),
+      }
     : {
         kind: 'array',
         nullable: false,
