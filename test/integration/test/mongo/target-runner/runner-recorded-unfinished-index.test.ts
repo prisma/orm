@@ -3,7 +3,12 @@ import { MongoControlDriver } from '@internal/driver-mongo/control';
 import { MongoCollection } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';
-import { createIndex, dataTransform, rawUpdateMany } from '@internal/target-mongo/migration';
+import {
+  createCollection,
+  createIndex,
+  dataTransform,
+  rawUpdateMany,
+} from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -15,7 +20,7 @@ const DB_NAME = 'recorded_unfinished_index';
 const INDEX = 'slug_unique';
 const slug = [{ field: 'slug', direction: 1 as const }];
 
-/** A transform without a check, so every run of it counts. */
+/** Adds 1 to a counter each time it runs. It has no check, so a repeated migration runs it again. */
 const countRun = (name: string) =>
   dataTransform(`count-${name}`, {
     run: () => rawUpdateMany('counters', {}, { $inc: { [name]: 1 } }),
@@ -84,7 +89,11 @@ describe('a run that stops while it waits for an index MongoDB is still creating
     });
   });
 
-  afterEach(() => holdBuilds('off'));
+  /** A command whose client is gone goes on waiting on the server, and would create the index in the next test. */
+  afterEach(async () => {
+    await holdBuilds('off');
+    await until(async () => (await waitingClients()) === 0);
+  });
 
   const holdBuilds = (mode: 'alwaysOn' | 'off') =>
     client.db('admin').command({ configureFailPoint: 'hangAfterStartingIndexBuild', mode });
@@ -122,7 +131,7 @@ describe('a run that stops while it waits for an index MongoDB is still creating
     }).execute({
       plan: {
         targetId: 'mongo',
-        origin: { storageHash: migrations[0]?.from ?? '' },
+        origin: migrations[0]?.from === '' ? null : { storageHash: migrations[0]?.from ?? '' },
         destination: { storageHash: 'second' },
         operations: JSON.parse(serializeMongoOps(migrations.flatMap((m) => m.operations))),
       },
@@ -206,6 +215,26 @@ describe('a run that stops while it waits for an index MongoDB is still creating
       });
     },
   );
+
+  it('signs nothing when its connection is lost on a database without a signature where every operation is done', async () => {
+    await db.collection('prisma_signatures').deleteMany({});
+    await leaveBuildRunning(['a', 'b']);
+    const lost = new MongoClient(replSet.getUri());
+    await lost.connect();
+    const foundDone = { ...first, from: '', operations: [createCollection('posts')] };
+    const stopping = run([foundDone, createsIndex], lost);
+    await until(async () => (await waitingClients()) === 2);
+    await lost.close(true);
+    const failure = (await stopping).assertNotOk();
+
+    expect({ code: failure.code, why: failure.why, ...(await state()) }).toEqual({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      why: expect.not.stringContaining('is recorded'),
+      signature: undefined,
+      ledger: [],
+      counts: {},
+    });
+  });
 
   it('leaves the migration before signed when MongoDB removes the index, and names where the next run starts', async () => {
     await leaveBuildRunning(['a', 'a']);

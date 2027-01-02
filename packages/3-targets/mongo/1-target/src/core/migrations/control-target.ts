@@ -46,6 +46,7 @@ import { mongoTargetError } from '../mongo-target-errors';
 import { MongoMigrationPlanner } from './mongo-planner';
 import {
   checkDatabasePolicies,
+  isMongoError,
   MongoMigrationRunner,
   type MongoMigrationRunnerExecuteOptions,
   readPlanOperations,
@@ -213,7 +214,8 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
         });
       };
 
-      const runner: MigrationRunner<'mongo', 'mongo'> = {
+      let changedDatabase = false;
+      const spaces: MigrationRunner<'mongo', 'mongo'> = {
         // Mongo cannot wrap DDL ops in a session transaction (createCollection,
         // createIndex, collMod, setValidation all bypass transactions even on
         // replica sets), so the cross-space envelope is *resumable* rather than
@@ -265,7 +267,7 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
             space: string;
             value: MigrationRunnerPerSpaceSuccessValue;
           }> = [];
-          let changedDatabase = false;
+          changedDatabase = false;
           let policiesInForce = expectedDatabasePolicies;
           for (let i = 0; i < perSpaceOptions.length; i++) {
             const spaceOptions = perSpaceOptions[i];
@@ -319,7 +321,25 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
           return ok({ perSpaceResults, ...removal });
         },
       };
-      return runner;
+      return {
+        async execute(options) {
+          try {
+            return await spaces.execute(options);
+          } catch (error) {
+            if (!isMongoError(error)) throw error;
+            return notOk(
+              withDatabaseUnchanged(
+                migrationRunnerFailure(
+                  'MIGRATION.EXECUTION_FAILED',
+                  `The run stopped while it read Prisma's own collections: ${error.message}`,
+                  { cause: error },
+                ),
+                !changedDatabase,
+              ),
+            );
+          }
+        },
+      };
     },
     contractToSchema(contract: Contract | null) {
       return contractToMongoSchemaIR(

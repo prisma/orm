@@ -39,4 +39,5 @@ export const REF_ADVANCEMENT_HELP =
   'GITHUB_ACTIONS; when CI is the only reason no ref moves, it says so.\n' +
   '--advance-ref <name> advances that ref instead, also with --db and in CI;\n' +
   '--no-advance-ref advances none. A ref that cannot be written is a warning:\n' +
-  'the database has already changed.';
+  'the database has already changed. A db migrate that failed after it recorded\n' +
+  'migrations also moves db, to the contract they reached.';

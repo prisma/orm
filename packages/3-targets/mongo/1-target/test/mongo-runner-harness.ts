@@ -294,7 +294,6 @@ export interface Harness {
 export function makeHarness(
   options: {
     readonly ddlError?: unknown;
-    /** An error of the driver when the schema is read to compare it with the contract. */
     readonly introspectError?: Error;
     readonly prismaCollectionOps?: PrismaCollectionOperations;
     readonly liveSchema?: MongoSchemaIR;

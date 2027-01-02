@@ -8,7 +8,6 @@ export interface PlannedMigration {
   readonly end: number;
 }
 
-/** The migrations of a plan in the order they run. */
 export function plannedMigrationsOf(
   operationCount: number,
   edges: readonly AggregateMigrationEdgeRef[],

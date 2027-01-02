@@ -447,12 +447,16 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
     );
   });
 
-  it('passes any other error on as it is', async () => {
+  it('reports any other error of MongoDB with the operation that met it', async () => {
     const refused = mongoError(112, 'WriteConflict');
 
-    await expect(execute(harnessWithIndex({ ddlError: refused }), [createEmailIndex])).rejects.toBe(
-      refused,
-    );
+    const result = await execute(harnessWithIndex({ ddlError: refused }), [createEmailIndex]);
+
+    expect(result.assertNotOk()).toMatchObject({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      meta: { operationId: createEmailIndex.id },
+      cause: refused,
+    });
   });
 });
 
