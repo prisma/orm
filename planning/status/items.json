@@ -39,7 +39,6 @@
     {"n": 31630, "what": "Our published types don't depend on the driver version"}
   ],
   "other": [
-    {"what": "**May `DbInitSuccess` in `packages/1-framework` get the optional property `migrationPlan`?** `DbUpdateSuccess` has the same one already. `db init` needs it to warn about a changed contract and to name the right command. It is generic and no new type. I would say yes", "urgency": "Now: the warning can't be built without it, and #31695, #31700 and #31702 follow it"},
     {"what": "**Ask Steward to evaluate #31647,** the new contract format, by the comment `@prisma-steward` on it. Only an owner can, because it has more than 100 files. Everything else on it is finished", "urgency": "Now: nothing else is left on it, and #31650 waits for it"},
     {"what": "**A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it", "urgency": "Soon: it holds up each review"}
   ]
