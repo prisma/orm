@@ -88,38 +88,39 @@ export function dbUpdateKeepDataEditAdvice(
 }
 
 /**
- * What `db update` says of a drop of what no model of the origin contract stores: what it can hold,
+ * What `db update` says of a drop of what no model of the origin contract stores: what it can be,
  * and how to change the database without the drop. A migration goes from contract to contract, so it
- * leaves what the origin contract does not declare. That contract can declare storage no model
- * maps, which a migration drops, too, so the advice names the condition. The engine does not put the
- * CLI's name in a question's text, so the commands name `prisma`.
+ * leaves what neither declares. The origin contract can declare storage no model maps, which a
+ * migration drops, too, so the advice says to check. The engine does not put the CLI's name in a
+ * question's text, so the commands name `prisma`.
  */
 export function dbUpdateStorageDropAdvice(
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments,
 ): readonly string[] {
   return [
-    'What no model of the origin contract stores can belong to another program, or hold the data of a model or field whose stored name has changed. Look at what is in it, and copy what you need before you use --delete.',
-    migrationThatLeavesIt(invocation, migrationPlan).replaceAll('{bin}', 'prisma'),
+    'Data that no model of the origin contract stores can belong to another program, or to a model or field whose stored name has changed. Look at what is in it, and copy what you need before you delete it.',
+    migrationInsteadOfUpdate(invocation, migrationPlan).replaceAll('{bin}', 'prisma'),
   ];
 }
 
-function migrationThatLeavesIt(
+function migrationInsteadOfUpdate(
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments,
 ): string {
-  const leaves =
-    'If the contract that the database is signed with does not declare it, a migration leaves it where it is';
   const renames = (invocation.statementArgs ?? []).filter((flag) => flag.startsWith('--rename'));
   const way = printedWayToTarget(invocation, migrationPlan, renames);
+  const instead = 'To keep it where it is, use a migration instead of db update';
   switch (way.kind) {
     case 'at-target':
-      return 'To keep it where it is, do not run db update now: the database is already signed with the contract this run goes to.';
+      return 'To keep it where it is, leave out db update: the database is already signed with the contract that this run goes to.';
     case 'on-disk':
-      return `${leaves}: instead of db update, run \`${way.apply}\`, which applies the migrations on disk that lead to the contract.`;
+      return `${instead}: the migrations on disk already lead to the contract. Check with \`${way.apply} --dry-run\` that they do not delete it, and then run \`${way.apply}\`.`;
     case 'none':
-      return `${leaves}, but none can start from this database yet: ${way.reason}. The error reference says how to get there, under CLI.CONSENT_REQUIRED.`;
+      return migrationPlan.from.kind === 'none'
+        ? `${instead}. None can start from this database yet: ${way.reason}. What to do first is in the error reference, under CLI.CONSENT_REQUIRED.`
+        : `${instead}. ${way.reason}.`;
     default:
-      return `${leaves}: instead of db update, run ${quotedPlan(way)}, and then \`${dbUpdateApplyCommand(invocation, migrationPlan.to)}\`.`;
+      return `${instead}: run ${quotedPlan(way)}, check that the migration does not delete it, and then run \`${dbUpdateApplyCommand(invocation, migrationPlan.to)}\`.`;
   }
 }

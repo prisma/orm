@@ -22,7 +22,7 @@ export async function refusedDropAdvice(
   expect(error?.code, run.stdout).toBe('CLI.CONSENT_REQUIRED');
   const labels = (error?.nextActions ?? []).map(({ label }) => label);
   const [look = '', keep = '', ...rest] = labels;
-  expect(look).toContain('can belong to another program, or hold the data of a model or field');
+  expect(look).toContain('can belong to another program, or to a model or field whose stored name');
   expect(rest).toEqual(names.map((name) => expect.stringContaining(`--delete ${name}`)));
   return { look, keep };
 }

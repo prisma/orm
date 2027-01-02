@@ -121,7 +121,7 @@ describe('the plan db update advises for kept members of several enums', () => {
 
 describe('what db update says of a drop of what no model of the origin contract stores', () => {
   const HOLDS =
-    'What no model of the origin contract stores can belong to another program, or hold the data of a model or field whose stored name has changed. Look at what is in it, and copy what you need before you use --delete.';
+    'Data that no model of the origin contract stores can belong to another program, or to a model or field whose stored name has changed. Look at what is in it, and copy what you need before you delete it.';
   const from = originOf('sha256:0123');
   const keep = (...args: Parameters<typeof dbUpdateStorageDropAdvice>) => {
     const [holds, ...ways] = dbUpdateStorageDropAdvice(...args);
@@ -133,7 +133,7 @@ describe('what db update says of a drop of what no model of the origin contract 
     expect(
       keep({ ...PROJECT, configPath: 'other.config.ts', dbGiven: true }, toEmitted(from)),
     ).toEqual([
-      'If the contract that the database is signed with does not declare it, a migration leaves it where it is: instead of db update, run `prisma migration plan --from sha256:0123 --config other.config.ts`, and then `prisma db migrate --config other.config.ts --db <url>`.',
+      'To keep it where it is, use a migration instead of db update: run `prisma migration plan --from sha256:0123 --config other.config.ts`, check that the migration does not delete it, and then run `prisma db migrate --config other.config.ts --db <url>`.',
     ]);
   });
 
@@ -144,13 +144,13 @@ describe('what db update says of a drop of what no model of the origin contract 
         toEmitted(from),
       ),
     ).toEqual([
-      'If the contract that the database is signed with does not declare it, a migration leaves it where it is: instead of db update, run `prisma migration plan --from sha256:0123 --rename User:Person`, and then `prisma db migrate`.',
+      'To keep it where it is, use a migration instead of db update: run `prisma migration plan --from sha256:0123 --rename User:Person`, check that the migration does not delete it, and then run `prisma db migrate`.',
     ]);
   });
 
   it('applies the migrations on disk that already lead to the contract', () => {
     expect(keep(PROJECT, { ...toEmitted(from), migrationsToTarget: { kind: 'on-disk' } })).toEqual([
-      'If the contract that the database is signed with does not declare it, a migration leaves it where it is: instead of db update, run `prisma db migrate`, which applies the migrations on disk that lead to the contract.',
+      'To keep it where it is, use a migration instead of db update: the migrations on disk already lead to the contract. Check with `prisma db migrate --dry-run` that they do not delete it, and then run `prisma db migrate`.',
     ]);
   });
 
@@ -158,13 +158,33 @@ describe('what db update says of a drop of what no model of the origin contract 
     expect(
       keep(PROJECT, { ...toEmitted(from), migrationsToTarget: { kind: 'none-needed' } }),
     ).toEqual([
-      'To keep it where it is, do not run db update now: the database is already signed with the contract this run goes to.',
+      'To keep it where it is, leave out db update: the database is already signed with the contract that this run goes to.',
     ]);
   });
 
   it('says why no migration starts where the database is, and where to read on', () => {
     expect(keep(PROJECT, toEmitted({ kind: 'none', reason: NOT_RECORDED_REASON }))).toEqual([
-      `If the contract that the database is signed with does not declare it, a migration leaves it where it is, but none can start from this database yet: ${NOT_RECORDED_REASON}. The error reference says how to get there, under CLI.CONSENT_REQUIRED.`,
+      `To keep it where it is, use a migration instead of db update. None can start from this database yet: ${NOT_RECORDED_REASON}. What to do first is in the error reference, under CLI.CONSENT_REQUIRED.`,
+    ]);
+  });
+
+  it('leaves the start to the user when the history has more than one end', () => {
+    const ambiguous = {
+      kind: 'ambiguous' as const,
+      reason: 'The migration history has more than one end',
+      candidates: ['first', 'second'],
+    };
+
+    expect(keep(PROJECT, toEmitted(ambiguous))).toEqual([
+      'To keep it where it is, use a migration instead of db update: run `prisma migration plan --from <contract>` (The migration history has more than one end, so replace <contract> with one of `first`, `second`), check that the migration does not delete it, and then run `prisma db migrate`.',
+    ]);
+  });
+
+  it('gives only the reason when no migration can end where the run goes', () => {
+    expect(
+      keep(PROJECT, { from, to: { kind: 'none', reason: 'No migration records that contract' } }),
+    ).toEqual([
+      'To keep it where it is, use a migration instead of db update. No migration records that contract.',
     ]);
   });
 });

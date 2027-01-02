@@ -3,6 +3,8 @@
  * collection can hold and how to keep it before it says how to delete it, and each way works.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import {
@@ -70,7 +72,7 @@ describe('MongoDB: db update beside a collection no contract declares', {
     expect(await auditLog(journey)).toEqual(before);
     expectPassed(await runDbVerify(journey.ctx, []), 'db verify');
     const settled = await refusedDropAdvice(journey.ctx, ['audit_log']);
-    expect(settled.keep).toContain('do not run db update now');
+    expect(settled.keep).toContain('leave out db update');
   });
 
   it('keeps the collection when the contract declares it as external', async () => {
@@ -134,30 +136,40 @@ describe('MongoDB: db update beside a collection no contract declares', {
     expect(removed.stderr).not.toContain('another program');
   });
 
-  it('says why no migration can start, and a migration to the contract of the db ref makes one start', async () => {
-    const journey = setup('update_undeclared_history');
-    await addAuditLog(journey);
-    const before = await auditLog(journey);
-    await useSchema(journey, schema(USER), 'first contract');
-    expectPassed(await runDbInit(journey.ctx, []), 'first db init');
-    await useSchema(journey, schema(USER, POST), 'second contract');
-    await planAndMigrate(journey, [], 'post');
-    await useSchema(journey, schema(USER, POST, model('Tag', 'tag')), 'third contract');
-    expectPassed(await runDbInit(journey.ctx, []), 'second db init');
-    await useSchema(
-      journey,
-      schema(USER, POST, model('Tag', 'tag'), model('Note', 'note')),
-      'fourth contract',
-    );
+  it.each(['the db ref', 'the emitted contract'])(
+    'says why no migration can start, and a migration that ends at %s makes one start',
+    async (end) => {
+      const journey = setup(`update_undeclared_history_${end.replaceAll(' ', '_')}`);
+      await addAuditLog(journey);
+      const before = await auditLog(journey);
+      await useSchema(journey, schema(USER), 'first contract');
+      expectPassed(await runDbInit(journey.ctx, []), 'first db init');
+      await useSchema(journey, schema(USER, POST), 'second contract');
+      await planAndMigrate(journey, [], 'post');
+      await useSchema(journey, schema(USER, POST, model('Tag', 'tag')), 'third contract');
+      expectPassed(await runDbInit(journey.ctx, []), 'second db init');
+      await useSchema(
+        journey,
+        schema(USER, POST, model('Tag', 'tag'), model('Note', 'note')),
+        'fourth contract',
+      );
 
-    const stuck = await refusedDropAdvice(journey.ctx, ['audit_log']);
-    expect(stuck.keep).toContain('none can start from this database yet');
-    const end = journey.origin ?? '';
-    await runPrinted(journey.ctx, `\`prisma migration plan --from ${end} --to db --name tag\``);
+      const stuck = await refusedDropAdvice(journey.ctx, ['audit_log']);
+      expect(stuck.keep).toContain('None can start from this database yet');
+      const from = `migration plan --name tag --from ${journey.origin}`;
+      if (end === 'the db ref') {
+        await runPrinted(journey.ctx, `\`prisma ${from} --to db\``);
+      } else {
+        const latest = readFileSync(join(journey.ctx.testDir, 'contract.prisma'), 'utf-8');
+        await useSchema(journey, schema(USER, POST, model('Tag', 'tag')), 'third contract again');
+        await runPrinted(journey.ctx, `\`prisma ${from}\``);
+        await useSchema(journey, latest, 'fourth contract again');
+      }
 
-    const { keep } = await refusedDropAdvice(journey.ctx, ['audit_log']);
-    expect(await runPrinted(journey.ctx, keep)).toEqual(['migration plan', 'db migrate']);
-    expect(await collectionNames(journey)).toEqual(['audit_log', 'note', 'post', 'tag', 'user']);
-    expect(await auditLog(journey)).toEqual(before);
-  });
+      const { keep } = await refusedDropAdvice(journey.ctx, ['audit_log']);
+      expect(await runPrinted(journey.ctx, keep)).toEqual(['migration plan', 'db migrate']);
+      expect(await collectionNames(journey)).toEqual(['audit_log', 'note', 'post', 'tag', 'user']);
+      expect(await auditLog(journey)).toEqual(before);
+    },
+  );
 });
