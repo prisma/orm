@@ -294,6 +294,7 @@ export interface Harness {
 export function makeHarness(
   options: {
     readonly ddlError?: unknown;
+    readonly introspectError?: Error;
     readonly prismaCollectionOps?: PrismaCollectionOperations;
     readonly liveSchema?: MongoSchemaIR;
     readonly assertIndexStateReadable?: () => Promise<void>;
@@ -314,8 +315,10 @@ export function makeHarness(
       if (options.ddlError !== undefined) throw options.ddlError;
     },
     prismaCollectionOps: options.prismaCollectionOps ?? NOOP_SIGNATURE_OPS,
-    introspectSchema: async () =>
-      options.liveSchema ?? new MongoSchemaIR([], { fromDatabase: false }),
+    introspectSchema: async () => {
+      if (options.introspectError !== undefined) throw options.introspectError;
+      return options.liveSchema ?? new MongoSchemaIR([], { fromDatabase: false });
+    },
     ...ifDefined('assertIndexStateReadable', options.assertIndexStateReadable),
   };
   return {

@@ -18,7 +18,7 @@ import type {
   RunnerFailureFacts,
 } from '../control-api/types';
 import { migrateFailedPrecheckAdvice } from './failed-precheck-advice';
-import { chooseAction, editFileAction } from './next-actions';
+import { chooseAction, editFileAction, runCommandAction } from './next-actions';
 import {
   afterRunToEmitted,
   type CliInvocation,
@@ -963,5 +963,15 @@ export function migrateAdvice(
   if (facts.failedPrecheck !== undefined) {
     return migrateFailedPrecheckAdvice(facts.failedPrecheck, invocation, signPermitted);
   }
-  return [resolveTheCause(invocation)];
+  return [
+    resolveTheCause(invocation),
+    ...(failure.meta.databaseUnchanged === false
+      ? [
+          runCommandAction(
+            'See which migrations are still pending',
+            cliCommand(invocation, 'migration status'),
+          ),
+        ]
+      : []),
+  ];
 }

@@ -33,7 +33,7 @@ import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate
 import type { PerSpacePlan } from '@internal/migration-tools/aggregate-planning';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InvariantError } from '@internal/utils/invariant-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase } from '@internal/utils/types';
 import { schemaCheckIssues } from '../../utils/schema-check-issues';
@@ -203,6 +203,34 @@ export function runnerFailureFacts(
   };
 }
 
+/**
+ * `facts` for a run that failed, in which a plan without an origin counts as starting from a signature if the failed space has one now: the run may have recorded migrations before the check failed, and the next run starts from there. If the signature can't be read, for example because the connection is gone, `facts` stay as they are.
+ */
+export async function withSignatureAfterRun<TFamilyId extends string, TTargetId extends string>(
+  facts: RunnerFailureFacts,
+  failure: MigrationRunnerFailure,
+  connected: {
+    readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
+    readonly familyInstance: ControlFamilyInstance<TFamilyId, unknown>;
+  },
+): Promise<RunnerFailureFacts> {
+  const { failedPrecheck } = facts;
+  const space = failure.meta.failingSpace;
+  if (failedPrecheck === undefined || failedPrecheck.planStartsFromSignature) return facts;
+  if (space === undefined) return facts;
+  try {
+    const signature = await connected.familyInstance.readSignature({
+      driver: connected.driver,
+      space,
+    });
+    if (signature === null) return facts;
+  } catch (error) {
+    if (isInvariantError(error)) throw error;
+    return facts;
+  }
+  return { ...facts, failedPrecheck: { ...failedPrecheck, planStartsFromSignature: true } };
+}
+
 export interface RunMigrationInputs<TFamilyId extends string, TTargetId extends string>
   extends Pick<MigrationRunnerPerSpaceOptions, 'databasePolicies'>,
     Pick<
@@ -361,8 +389,8 @@ function withoutDestinationContract<TEdge extends { readonly destinationContract
  * plans (the planner-vs-replay distinction is owned by the caller) and
  * dispatches them to the runner in canonical order.
  *
- * The runner writes each space's signature as the last step of applying that
- * space, so this primitive does not advance signatures separately — by the time
+ * The runner writes the signature of a space after each of its migrations, so
+ * this primitive does not advance signatures separately — by the time
  * `execute` returns ok, every space's signature has been advanced to its plan's
  * destination. A failure is returned as the runner reported it; its `why`
  * says whether the database changed.
@@ -467,7 +495,7 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
  *
  * `includeSignatures` is `true` for apply-mode (each space's signature is
  * the `destination.storageHash` of its plan, which the runner
- * advances as the last step of applying each space) and `false`
+ * has written by the end of each space) and `false`
  * for plan-mode (no signature has been written yet).
  *
  * Exported alongside {@link runMigration} so plan-mode callers can

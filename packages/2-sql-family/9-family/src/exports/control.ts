@@ -93,6 +93,11 @@ export {
   changeInContractSource,
   thenEmit,
 } from '../core/migrations/plan-text';
+export type { MigrationToRecord, PlannedMigration } from '../core/migrations/planned-migrations';
+export {
+  plannedMigrationsOf,
+  recordMigration,
+} from '../core/migrations/planned-migrations';
 export {
   errorPrismaTablesAtEarlierContract,
   errorPrismaTablesMissing,

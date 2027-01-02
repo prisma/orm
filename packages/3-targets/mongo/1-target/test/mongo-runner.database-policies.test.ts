@@ -302,7 +302,7 @@ describe('MongoMigrationRunner database policies', () => {
 
     expect(result.assertNotOk().code).toBe('MIGRATION.PRECHECK_FAILED');
     expect({ storageHash: store.signature?.storageHash, config: store.config }).toEqual({
-      storageHash: 'start',
+      storageHash: 'mid',
       config: MIGRATE_ONLY,
     });
   });
@@ -805,6 +805,10 @@ describe("MongoMigrationRunner and Prisma's own collections", () => {
 });
 
 describe("MongoMigrationRunner, an error thrown while the Prisma contract space's own migration runs", () => {
+  const mongoError = (message: string, code: number) =>
+    Object.assign(new Error(message), { name: 'MongoServerError', code });
+  const lostConnection = () =>
+    Object.assign(new Error('connection reset'), { name: 'MongoNetworkError' });
   const releaseCandidates = [{ name: '_prisma_migrations' }];
 
   function failingWith(
@@ -839,20 +843,19 @@ describe("MongoMigrationRunner, an error thrown while the Prisma contract space'
     ['a collection another command created first', 48],
     ['a document another command inserted first', 11000],
   ])('reports %s as a concurrent change', async (_name, code) => {
-    const result = await failingWith(Object.assign(new Error('raced'), { code }), '_prisma');
+    const result = await failingWith(mongoError('raced', code), '_prisma');
 
     expect(result.assertNotOk()).toMatchObject({
       code: 'MIGRATION.CONCURRENT_CHANGE',
-      why: 'Another command was bringing the records Prisma keeps for itself in this database up to date at the same time. Run the command again: it finishes what is left, and copies nothing twice. The operations that ran before the failure stay applied.',
+      why: 'Another command was bringing the records Prisma keeps for itself in this database up to date at the same time. Run the command again: it finishes what is left, and copies nothing twice. The failed apply changed nothing.',
     });
   });
 
   it('reports a collection not found as a concurrent change when _prisma_migrations was there when the run began and is gone', async () => {
-    const result = await failingWith(
-      Object.assign(new Error('ns not found'), { code: 26 }),
-      '_prisma',
-      { atStart: releaseCandidates, atFailure: [] },
-    );
+    const result = await failingWith(mongoError('ns not found', 26), '_prisma', {
+      atStart: releaseCandidates,
+      atFailure: [],
+    });
 
     expect(result.assertNotOk()).toMatchObject({
       code: 'MIGRATION.CONCURRENT_CHANGE',
@@ -861,20 +864,15 @@ describe("MongoMigrationRunner, an error thrown while the Prisma contract space'
   });
 
   it('reports a collection not found as it is while _prisma_migrations is still there, since no other command dropped it', async () => {
-    const result = await failingWith(
-      Object.assign(new Error('ns not found'), { code: 26 }),
-      '_prisma',
-      { atStart: releaseCandidates },
-    );
+    const result = await failingWith(mongoError('ns not found', 26), '_prisma', {
+      atStart: releaseCandidates,
+    });
 
     expect(result.assertNotOk()).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED' });
   });
 
   it('reports a collection not found as it is on a database that never had _prisma_migrations, since no other command dropped it', async () => {
-    const result = await failingWith(
-      Object.assign(new Error('ns not found'), { code: 26 }),
-      '_prisma',
-    );
+    const result = await failingWith(mongoError('ns not found', 26), '_prisma');
 
     expect(result.assertNotOk()).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED' });
   });
@@ -906,13 +904,13 @@ describe("MongoMigrationRunner, an error thrown while the Prisma contract space'
   });
 
   it('does not say the database is unchanged when the reply to the first command was lost, since it may have run', async () => {
-    const result = await failingWith(new Error('connection reset'), '_prisma');
+    const result = await failingWith(lostConnection(), '_prisma');
 
     expect(result.assertNotOk().meta).toMatchObject({ databaseUnchanged: false });
   });
 
   it('says to run the command again after any other error, since every step skips what an earlier run did', async () => {
-    const result = await failingWith(new Error('connection reset'), '_prisma');
+    const result = await failingWith(lostConnection(), '_prisma');
     const failure = result.assertNotOk();
 
     expect({ code: failure.code, why: failure.why }).toEqual({
@@ -926,7 +924,7 @@ describe("MongoMigrationRunner, an error thrown while the Prisma contract space'
     const inspection = new StubInspectionExecutor();
     inspection.collections = [{ name: 'prisma_ledger', type: 'collection', options: {} }];
     const lostReply = async (): Promise<boolean> => {
-      throw new Error('connection reset');
+      throw lostConnection();
     };
     const dependencies = {
       ...makeDependencies(store, inspection),
@@ -964,7 +962,7 @@ describe("MongoMigrationRunner, an error thrown while the Prisma contract space'
       prismaCollectionOps: {
         ...store.ops,
         initSignature: async () => {
-          throw new Error('connection reset');
+          throw lostConnection();
         },
       },
     });

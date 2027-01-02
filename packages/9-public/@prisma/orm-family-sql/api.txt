@@ -2349,6 +2349,7 @@
 ./family/control: function planStoredRewrites<TCall extends OpFactoryCall, TRemoval extends TCall>(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; readonly types: TypeLookups; readonly policy: MigrationOperationPolicy; readonly calls: StoredRewriteCalls<TCall, TRemoval>; }): Result<PlannedStoredRewrites<TCall>, SqlPlannerConflict>
 ./family/control: function planVariantColumnClears(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; }): readonly VariantColumnClear[]
 ./family/control: function planVariantStorageMoves(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; }): readonly VariantStorageMove[]
+./family/control: function plannedMigrationsOf(operationCount: number, edges: readonly AggregateMigrationEdgeRef[]): readonly PlannedMigration[]
 ./family/control: function plannedStatementsAfter(planned: readonly PlannedStatement[], count: number): readonly PlannedStatement[]
 ./family/control: function plannerFailure(conflicts: readonly SqlPlannerConflict[]): SqlPlannerFailureResult
 ./family/control: function prismaReservedTables(tables: ReservedTables): PrismaReservedNames
@@ -2356,6 +2357,7 @@
 ./family/control: function probeUnknownKeys(document: unknown, read: (document: unknown) => unknown, openPlaces: readonly DocumentPlace[]): UnknownKeyProbe
 ./family/control: function readColumnDefault(codec: @prisma/orm-framework.Codec, reported: { readonly literal: ReportedLiteralDefault; readonly raw: string; }, written: undefined | { readonly literal: ReportedLiteralDefault; readonly expression: string; }): Promise<ReadColumnDefault>
 ./family/control: function readReportedDefault(codec: @prisma/orm-framework.Codec, literal: ReportedLiteralDefault, raw: string): Promise<ReadReportedDefault>
+./family/control: function recordMigration<TTargetDetails>(input: MigrationToRecord<TTargetDetails>): Promise<Result<Pick<ContractSignatureRecord, 'storageHash'>, SqlMigrationRunnerFailure>>
 ./family/control: function removalsOfMigration<TOperation extends { readonly precheck: readonly SqlMigrationPlanOperationStep[]; readonly execute: readonly SqlMigrationPlanOperationStep[]; readonly postcheck: readonly SqlMigrationPlanOperationStep[]; }>(operations: readonly TOperation[], edges: readonly { readonly operationCount: number; }[], operationIndex: number): readonly MarkedRemoval<TOperation>[]
 ./family/control: function requiredColumnMeta(table: string, column: string, reason: RowsWithoutValue['reason'], variants?: RequiredInVariants): { readonly requiredColumn: RequiredColumn; }
 ./family/control: function requiredColumnOf(step: SqlMigrationPlanOperationStep): RequiredColumn | undefined
@@ -2473,6 +2475,13 @@
 ./family/control: interface MarkedRemoval, readonly required property operation: TOperation
 ./family/control: interface MarkedRemoval, readonly required property operationIndex: number
 ./family/control: interface MarkedRemoval<TOperation>
+./family/control: interface MigrationToRecord, readonly required property family: SqlControlFamilyInstance
+./family/control: interface MigrationToRecord, readonly required property ledgerOperations: readonly SqlMigrationPlanOperation<TTargetDetails>[]
+./family/control: interface MigrationToRecord, readonly required property migration: PlannedMigration
+./family/control: interface MigrationToRecord, readonly required property options: SqlMigrationRunnerExecuteOptions<TTargetDetails>
+./family/control: interface MigrationToRecord, readonly required property planOperations: readonly SqlMigrationPlanOperation<TTargetDetails>[]
+./family/control: interface MigrationToRecord, readonly required property signature: Pick<ContractSignatureRecord, 'storageHash'> | null
+./family/control: interface MigrationToRecord<TTargetDetails>
 ./family/control: interface ModelTable
 ./family/control: interface ModelTable, readonly required property namespaceId: string
 ./family/control: interface ModelTable, readonly required property table: string
@@ -2494,6 +2503,11 @@
 ./family/control: interface PlanFieldEventOperationsOptions, readonly required property newContract: Contract<SqlStorage>
 ./family/control: interface PlanFieldEventOperationsOptions, readonly required property priorContract: Contract<SqlStorage> | null
 ./family/control: interface PlanFieldEventOperationsOptions, readonly required property tableRenames: readonly TableRename[]
+./family/control: interface PlannedMigration
+./family/control: interface PlannedMigration, readonly required property edge: AggregateMigrationEdgeRef | undefined
+./family/control: interface PlannedMigration, readonly required property end: number
+./family/control: interface PlannedMigration, readonly required property last: boolean
+./family/control: interface PlannedMigration, readonly required property start: number
 ./family/control: interface PlannedStatement
 ./family/control: interface PlannedStatement, readonly required property operations: StatementOperations
 ./family/control: interface PlannedStatement, readonly required property statement: ResolvedMigrationStatement

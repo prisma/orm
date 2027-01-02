@@ -237,8 +237,17 @@ describe('Journey (MongoDB): an unfinished index', {
       meta: { index: 'slug_1', collection: 'posts' },
     });
     expect(error?.meta).not.toHaveProperty('schemaIssues');
-    expect(error?.nextActions?.length).toBeGreaterThan(0);
-    expect(JSON.stringify(error?.nextActions)).not.toMatch(/contract|migration/);
+    expect(error?.nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label: 'Do what the message says, or fix what it names, then run `prisma-test db migrate`',
+      },
+      {
+        kind: 'run-command',
+        label: 'See which migrations are still pending',
+        command: 'prisma-test migration status',
+      },
+    ]);
     expect(await signatures()).toEqual(before);
 
     await posts.deleteOne({ slug: 'a' });

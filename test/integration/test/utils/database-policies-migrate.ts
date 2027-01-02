@@ -76,7 +76,12 @@ interface MigrateJson {
   readonly databasePoliciesUpdated?: readonly unknown[];
 }
 
-export function definePolicyMigrateJourneys(withProject: WithPolicyProject, timeout: number): void {
+export function definePolicyMigrateJourneys(
+  withProject: WithPolicyProject,
+  timeout: number,
+  /** Whether a run that stops keeps the migrations it finished recorded, as on MongoDB. */
+  recordsEachMigration = false,
+): void {
   it(
     'refuses a ref whose policies differ, before any migration runs',
     async (test) => {
@@ -158,7 +163,7 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
       await withProject(test, async (project) => {
         const base = await recordedDataLossPermitted(project);
         await insertDuplicateUsers(project);
-        await planTo(project, 'next', 'add-name');
+        const next = await planTo(project, 'next', 'add-name');
         const unique = await planTo(project, 'unique', 'unique-email');
         await writePolicyRef(project, 'production', unique, MIGRATE_ONLY_DECLARED);
         const ledgerBefore = await ledgerLength(project);
@@ -175,11 +180,14 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
           code: 'MIGRATION.EXECUTION_FAILED',
           meta: { failingSpace: 'app' },
         });
-        expect(await ledgerLength(project)).toBe(ledgerBefore);
+        expect(await ledgerLength(project)).toBe(ledgerBefore + (recordsEachMigration ? 1 : 0));
         expect({
           storageHash: (await appSignature(project))?.storageHash,
           policies: await recordedPolicies(project),
-        }).toEqual({ storageHash: base, policies: DATA_LOSS_PERMITTED_RECORDED });
+        }).toEqual({
+          storageHash: recordsEachMigration ? next : base,
+          policies: DATA_LOSS_PERMITTED_RECORDED,
+        });
       });
     },
     timeout,

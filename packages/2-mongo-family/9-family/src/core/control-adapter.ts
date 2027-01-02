@@ -162,7 +162,11 @@ export interface MongoControlAdapter<TTarget extends string = string>
   ): Promise<boolean>;
 
   /**
-   * Writes the ledger entries one run applied in `space`, in order. `startedFrom` is the storage hash the space's signature recorded when the run began, or `null` when it had none. Each entry is written once for its migration, `startedFrom`, and the latest entry that recorded reaching `startedFrom` when the run began, so a run retried after its signature write failed, or two runs at once, record each migration once. An entry of a self-edge, which starts where it ends, does not count as reaching its point, so a self-edge applied again from the same arrival, as by a retry after its signature write failed, is recorded once. A starting point the ledger never recorded reaching, such as no signature or one `db sign` or a hand edit set, records a repeat application of the same migration only once, and so does one whose arrival another process recorded with an earlier clock; the operations still ran, and the signature says where the database is.
+   * Writes the ledger entries of migrations that a run applied in `space`, in order. Call it before the signature moves past them. `startedFrom` is the storage hash that the signature holds at that moment, or `null` when there is none.
+   *
+   * An entry is skipped if one exists with the same migration, the same `startedFrom` and the same latest arrival at `startedFrom`. So a run that is repeated because its signature write failed, or two runs at once, record each migration once. An entry of a self-edge, which starts where it ends, doesn't count as an arrival, so a repeated self-edge is recorded once, too.
+   *
+   * If the ledger has no arrival at `startedFrom`, because there is no signature or because `db sign` or a hand edit set it, or if another process recorded the arrival with an earlier clock, the same migration is recorded only once, even if it is applied again. Its operations still ran, and the signature says where the database is.
    */
   writeLedgerEntries(
     driver: ControlDriverInstance<'mongo', TTarget>,

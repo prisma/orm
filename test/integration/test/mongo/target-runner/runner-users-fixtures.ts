@@ -135,10 +135,12 @@ export function useUsersDatabase(dbName: string) {
       await live().dropCollection(collection.name);
     }
     await createPrismaCollections(live());
-    await controlAdapter.initSignature(new MongoControlDriver(live(), connected()), 'app', {
-      storageHash: 'origin',
-      profileHash: 'p1',
-    });
+    for (const space of ['app', 'audit']) {
+      await controlAdapter.initSignature(new MongoControlDriver(live(), connected()), space, {
+        storageHash: 'origin',
+        profileHash: 'p1',
+      });
+    }
   });
 
   /** Runs `operations` as `db update` does, or, given a `directory`, as the migration in it. */

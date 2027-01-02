@@ -4,10 +4,12 @@ import type {
   MigrationPlan,
   MigrationRunnerPerSpaceOptions,
 } from '@internal/framework-components/control';
+import { MongoNetworkError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { mongoTargetDescriptor } from '../src/core/migrations/control-target';
 import { createCollection } from '../src/core/migrations/migration-factories';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
+import { ALL_POLICY, makeContract, makeHarness, NOOP_SIGNATURE_OPS } from './mongo-runner-harness';
 
 /** Dependencies with no members: the runner refuses the plan before it calls any. */
 const noDependencies = {} as MongoRunnerDependencies;
@@ -33,7 +35,9 @@ describe('the Mongo target runner across spaces', () => {
       destinationContract: { storage: { storageHash: 'dest', namespaces: {} } },
       policy: { allowedOperationClasses: ['widening'] },
       frameworkComponents: [],
-      migrationEdges: [],
+      migrationEdges: [
+        { dirName: '', migrationHash: 'dest', from: '', to: 'dest', operationCount: 1 },
+      ],
     } as unknown as MigrationRunnerPerSpaceOptions<'mongo', 'mongo'>;
 
     const result = await runner.execute({
@@ -86,4 +90,80 @@ describe('the Mongo target runner across spaces', () => {
     });
     expect(started).toEqual([]);
   });
+
+  it.each([
+    { when: 'before the first space', readFailing: 1, signed: undefined, databaseUnchanged: true },
+    {
+      when: 'after the last space',
+      readFailing: 2,
+      signed: 'dest',
+      databaseUnchanged: false,
+    },
+  ])(
+    'says whether the database changed when the connection is lost $when',
+    async ({ readFailing, signed, databaseUnchanged }) => {
+      const lost = new MongoNetworkError('connection closed');
+      let reads = 0;
+      let signature: string | undefined;
+      const harness = makeHarness({
+        prismaCollectionOps: {
+          ...NOOP_SIGNATURE_OPS,
+          initSignature: async (_space, { storageHash }) => {
+            signature = storageHash;
+            return true;
+          },
+          readSignature: async () =>
+            signature === undefined
+              ? null
+              : {
+                  storageHash: signature,
+                  profileHash: 'p',
+                  invariants: [],
+                  updatedAt: new Date(0),
+                },
+        },
+      });
+      const runner = mongoTargetDescriptor.migrations.createRunner({
+        createRunnerDependencies: () => harness.deps,
+        readAllSignatures: async () => {
+          reads += 1;
+          if (reads === readFailing) throw lost;
+          return new Map();
+        },
+      } as unknown as MongoControlFamilyInstance);
+
+      const result = await runner.execute({
+        driver: {} as never,
+        perSpaceOptions: [
+          {
+            space: 'app',
+            plan: { ...plan, spaceId: 'app' },
+            driver: {} as never,
+            destinationContract: makeContract('dest'),
+            policy: ALL_POLICY,
+            frameworkComponents: [],
+            migrationEdges: [
+              { dirName: '001', migrationHash: 'h1', from: '', to: 'dest', operationCount: 1 },
+            ],
+            databasePolicies: {
+              change: ['migrate'],
+              dataProtection: {
+                dataLoss: 'data-loss-forbidden',
+                accessWidening: 'access-widening-forbidden',
+              },
+            },
+            executionChecks: { prechecks: false, postchecks: false, idempotencyChecks: false },
+          },
+        ],
+      });
+
+      expect(result.assertNotOk()).toMatchObject({
+        code: 'MIGRATION.EXECUTION_FAILED',
+        message: "The run stopped while it read Prisma's own collections: connection closed",
+        meta: { databaseUnchanged },
+        cause: lost,
+      });
+      expect(signature).toBe(signed);
+    },
+  );
 });

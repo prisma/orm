@@ -45,10 +45,12 @@ beforeEach(async () => {
     await db.dropCollection(col['name'] as string);
   }
   await createPrismaCollections(db);
-  await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
-    storageHash: 'origin',
-    profileHash: 'p1',
-  });
+  for (const space of ['app', 'audit']) {
+    await controlAdapter.initSignature(new MongoControlDriver(db, client), space, {
+      storageHash: 'origin',
+      profileHash: 'p1',
+    });
+  }
 });
 
 const schemaWithPlan = {

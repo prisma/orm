@@ -15,7 +15,7 @@ import { isLiveSignatureRef } from '@internal/migration-tools/ref-resolution';
 import type { RefEntry } from '@internal/migration-tools/refs';
 import { blindCast, castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InvariantError } from '@internal/utils/invariant-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
 import type {
@@ -50,7 +50,12 @@ import {
   resolveContractRef,
   retryCommandFor,
 } from '../control-api/operations/ref-resolution';
-import type { CreateControlClient, MigrateSuccess, MigrateTarget } from '../control-api/types';
+import type {
+  ControlClient,
+  CreateControlClient,
+  MigrateSuccess,
+  MigrateTarget,
+} from '../control-api/types';
 import { errorAdvanceRefArgConflict, errorContractValidationFailed } from '../utils/cli-errors';
 import {
   closeQuietly,
@@ -319,6 +324,19 @@ function showPresentations(inputs: {
     ],
     json: () => output,
   };
+}
+
+/** The contract that the signature of `spaceId` names, or `undefined` if there is no signature or it can't be read, for example because the connection is gone. */
+async function appSignatureHash(
+  client: Pick<ControlClient, 'readAllSignatures'>,
+  spaceId: string,
+): Promise<string | undefined> {
+  try {
+    return (await client.readAllSignatures()).get(spaceId)?.storageHash;
+  } catch (error) {
+    if (isInvariantError(error)) throw error;
+    return undefined;
+  }
 }
 
 function applyPresentations(inputs: {
@@ -803,25 +821,67 @@ export function createMigrateCommand(
           advancement = prepared.value;
         }
 
-        const applied = await client.migrate({
-          ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
-          onUnrecordedSnapshot: unrecordedSnapshotWarning(run.add, 'db migrate', ctx.cwd),
-          contract: applyContract,
-          emittedContractHash: appContract.storage.storageHash,
-          migrationsDir,
-          invocation: {
-            ...cliInvocation(ctx, args.flags.db),
-            rerunArgs: rerunFlags(args.flags),
-            ...ifDefined('targetArgument', args.flags.to),
-            ...ifDefined('targetRef', target.refName),
-            ...ifDefined('refToAdvance', decision.kind === 'advance' ? decision.name : undefined),
-          },
-          onProgress: controlProgressReporter(ctx.report),
-          ...ifDefined('target', migrateTargetOf(target)),
-          ...(permitPolicyChange ? { permitPolicyChange } : {}),
-          prismaContractSpaceApplied,
-        });
+        /** A failed run may have recorded migrations, and then the database has left the contract that `db` names. */
+        const afterFailure = async () => {
+          if (decision.kind !== 'advance' || args.flags.advanceRef !== undefined) return;
+          const hash = await appSignatureHash(client, aggregate.app.spaceId);
+          if (
+            hash === undefined ||
+            hash === appSignature?.storageHash ||
+            hash === EMPTY_CONTRACT_HASH
+          ) {
+            return;
+          }
+          const moved = await advanceRefAfterChange({
+            decision,
+            advancement:
+              hash === targetHash
+                ? advancement
+                : { name: decision.name, snapshot: { kind: 'stored' } },
+            hash,
+            refsDir,
+            migrationsDir,
+            writePointer: writeRefPointer,
+            command: 'db migrate',
+            changed: 'Some migrations applied',
+            invocation: cliInvocation(ctx, args.flags.db),
+            rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
+          });
+          for (const finding of moved.diagnostics) run.add(finding);
+          if (moved.advancedRef !== null) {
+            ctx.report({
+              kind: 'message',
+              severity: 'info',
+              text: `Ref "${decision.name}" now names ${hash}, the contract the database is signed with after this run.`,
+            });
+          }
+        };
+
+        const applied = await client
+          .migrate({
+            ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
+            onUnrecordedSnapshot: unrecordedSnapshotWarning(run.add, 'db migrate', ctx.cwd),
+            contract: applyContract,
+            emittedContractHash: appContract.storage.storageHash,
+            migrationsDir,
+            invocation: {
+              ...cliInvocation(ctx, args.flags.db),
+              rerunArgs: rerunFlags(args.flags),
+              ...ifDefined('targetArgument', args.flags.to),
+              ...ifDefined('targetRef', target.refName),
+              ...ifDefined('refToAdvance', decision.kind === 'advance' ? decision.name : undefined),
+            },
+            onProgress: controlProgressReporter(ctx.report),
+            ...ifDefined('target', migrateTargetOf(target)),
+            ...(permitPolicyChange ? { permitPolicyChange } : {}),
+            prismaContractSpaceApplied,
+          })
+          .catch(async (error: unknown) => {
+            await afterFailure();
+            throw error;
+          });
         if (!applied.ok) {
+          await afterFailure();
           return notOk(run.failure(normalizeError(applied.failure)));
         }
         diagnostics.push(...run.diagnostics());
