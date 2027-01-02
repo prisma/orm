@@ -196,12 +196,12 @@ describe("MongoMigrationRunner, --backfill advice for a model's first discrimina
         rowsWithoutValue: result.failure.meta.rowsWithoutValue,
       }).toEqual({
         why: [
-          'This validator change makes "severity" and "type" required. It has _id ObjectId("65f000000000000000000001"). That document has no "type".',
+          'This validator change makes "severity" and "type" required. It has _id ObjectId("65f000000000000000000001"). That document has no "type". It does not show which root model or variant it belongs to: these reasons are for the one it seems to fit best, and another may name a field that this one does not. Find out which it is before you remove a field.',
           `Find them all with db.getCollection("tasks").find(${JSON.stringify({ $nor: [{ $jsonSchema: tasks }] })}) in mongosh.`,
           'To give "type" values you choose, plan the change with --backfill Task.type, as the steps to take describe.',
           'The update you write for --backfill Task.type can also set "severity" in the documents it gives value "bug", such as { $set: { type: "bug", severity: <value> } }.',
           'Or keep "severity" optional until a later change, which can make it required with --backfill Bug.severity.',
-          'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "tasks", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }). This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.',
+          'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "tasks", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }). To remove a field, use { $unset: { "<field>": "" } } in place of { $set: … }; to keep its values, declare it in the contract instead, or move them first if you renamed it. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.',
         ].join(' '),
         rowsWithoutValue: [
           {

@@ -130,11 +130,14 @@ import {
 import { byHandRenamePlacement, thenEmit } from './mongo-plan-text';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
+import { onlyFormOf } from './mongo-value-form';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
 import {
   documentsWithObject,
+  type Expression,
   type JsonPathStep,
   jsonPathText,
+  keyOf,
   keysOf,
   lacksKey,
   storedKeyPath,
@@ -906,20 +909,14 @@ interface DocumentField {
 /** The fields an object schema requires and declares, and whether it allows any other. */
 type FieldsShape = Pick<ValidatorDocumentShape, 'required' | 'properties' | 'closed'>;
 
-/** The shape of a property schema that describes an embedded document, such as a value object. */
+/** The shape of the embedded document, such as a value object, that a property schema describes, also if the schema allows `null` in its place. `undefined` if it describes none, or the value may have another form. */
 function nestedShapeOf(schema: unknown): FieldsShape | undefined {
-  if (typeof schema !== 'object' || schema === null) return undefined;
-  const properties: unknown = Reflect.get(schema, 'properties');
-  const required: unknown = Reflect.get(schema, 'required');
-  if (typeof properties !== 'object' || properties === null || Array.isArray(properties)) {
-    return undefined;
-  }
+  const object = onlyFormOf(schema);
+  if (object === undefined || !isRecord(object['properties'])) return undefined;
   return {
-    properties: { ...properties },
-    required: Array.isArray(required)
-      ? required.filter((name): name is string => typeof name === 'string')
-      : [],
-    closed: Reflect.get(schema, 'additionalProperties') === false,
+    properties: object['properties'],
+    required: [...requiredOf(object)],
+    closed: object['additionalProperties'] === false,
   };
 }
 
@@ -929,12 +926,29 @@ interface DocumentProblem {
   readonly uncheckable: boolean;
 }
 
+function valuesOfType(values: Expression, type: 'object' | 'array'): Expression {
+  return { $filter: { input: values, cond: { $eq: [{ $type: '$$this' }, type] } } };
+}
+
+/** Joins a list's path to a field of its elements in an update: `places.$[].city` is `city` in every element of `places`. */
+const IN_EACH_ELEMENT = '.$[].';
+
+/** A field of the object that `updatePrefix` leads to, as a message names it: `"home.city"`, or `"city" in an element of the list "places"`. */
+function fieldInMessage(updatePrefix: string, field: string): string {
+  const listEnd = updatePrefix.lastIndexOf(IN_EACH_ELEMENT);
+  if (listEnd === -1) return JSON.stringify(`${updatePrefix}${field}`);
+  const inElement = `${updatePrefix.slice(listEnd + IN_EACH_ELEMENT.length)}${field}`;
+  const list = updatePrefix.slice(0, listEnd).replaceAll(IN_EACH_ELEMENT, '.');
+  return `${JSON.stringify(inElement)} in an element of the list ${JSON.stringify(list)}`;
+}
+
+/** The problems of an object, as message text. Only a field the validator does not name comes with its path for an update of every element of a list, because `$unset` is safe there, and `$set` would overwrite the elements that fit. */
 function problemsAgainst(
   fields: ReadonlyMap<string, DocumentField>,
   shape: FieldsShape,
-  path: string,
+  updatePrefix: string,
 ): readonly DocumentProblem[] {
-  const named = (field: string) => JSON.stringify(`${path}${field}`);
+  const named = (field: string) => fieldInMessage(updatePrefix, field);
   const unreadable = (field: string) =>
     field === '_id' ? undefined : unrewritableFieldNameReason(field);
   const unchecked = [...fields.keys()].flatMap((field) => {
@@ -969,7 +983,12 @@ function problemsAgainst(
         .filter(
           (field) => !Object.hasOwn(shape.properties, field) && unreadable(field) === undefined,
         )
-        .map((field) => `has ${named(field)}, a field the new validator does not name`)
+        .map((field) => {
+          const unsetPath = updatePrefix.includes(IN_EACH_ELEMENT)
+            ? ` ($unset takes it at ${JSON.stringify(`${updatePrefix}${field}`)})`
+            : '';
+          return `has ${named(field)}, a field the new validator does not name${unsetPath}`;
+        })
     : [];
   return [
     ...unchecked.map((text) => ({ text, uncheckable: true })),
@@ -982,25 +1001,28 @@ function problemsAgainst(
 
 /**
  * The root model or variant of a validator a document is read against: the variant whose
- * discriminator value the document holds, or else the one it fits best.
+ * discriminator value the document holds, or else the one it fits best. `certain` is whether there
+ * was no other candidate.
  */
 function shapeOfDocument(
   fields: ReadonlyMap<string, DocumentField>,
   shapes: readonly ValidatorDocumentShape[],
-): ValidatorDocumentShape | undefined {
+): { readonly shape: ValidatorDocumentShape | undefined; readonly certain: boolean } {
   const selected = shapes.filter(
     ({ discriminator }) =>
       discriminator !== undefined &&
       canonicalize(fields.get(discriminator.field)?.value) === canonicalize(discriminator.value),
   );
-  return (selected.length > 0 ? selected : shapes).reduce<ValidatorDocumentShape | undefined>(
-    (best, shape) =>
+  const candidates = selected.length > 0 ? selected : shapes;
+  const shape = candidates.reduce<ValidatorDocumentShape | undefined>(
+    (best, candidate) =>
       best === undefined ||
-      problemsAgainst(fields, shape, '').length < problemsAgainst(fields, best, '').length
-        ? shape
+      problemsAgainst(fields, candidate, '').length < problemsAgainst(fields, best, '').length
+        ? candidate
         : best,
     undefined,
   );
+  return { shape, certain: candidates.length <= 1 };
 }
 
 function joinedList(items: readonly string[]): string {
@@ -1207,13 +1229,20 @@ function backfillStatements(
   });
 }
 
+const UNCERTAIN_KIND_TEXT =
+  'It does not show which root model or variant it belongs to: these reasons are for the one it seems to fit best, and another may name a field that this one does not. Find out which it is before you remove a field.';
+
 /** How to change documents by hand while the old validator, which may reject their new shape, is in place. */
 function byHandAdvice(collection: string, source: OperationSource): string {
   const ways =
     source === 'appMigration'
       ? "with a dataTransform in the migration's migration.ts, or in mongosh"
       : 'in mongosh';
-  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${ways} with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).`;
+  const keepValues =
+    source === 'extensionMigration'
+      ? ''
+      : '; to keep its values, declare it in the contract instead, or move them first if you renamed it';
+  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${ways} with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }). To remove a field, use { $unset: { "<field>": "" } } in place of { $set: … }${keepValues}.`;
 }
 
 const ANY_VALUE = canonicalize({});
@@ -1223,6 +1252,12 @@ interface RequiredKey {
   readonly field: string;
   readonly path: string;
   readonly steps: readonly JsonPathStep[];
+}
+
+/** A nested key as a message names it, in the words of `fieldInMessage`. */
+function requiredKeyInMessage({ field, steps }: RequiredKey): string {
+  const names = [field, ...steps.map((step) => (step.kind === 'member' ? step.name : '$[]'))];
+  return fieldInMessage(`${names.slice(0, -1).join('.')}.`, names.at(-1) ?? field);
 }
 
 /** What a validator change touches: the fields and nested keys it makes required, each by its dotted stored path such as `home.seen`, and the fields whose accepted values it changes. */
@@ -1410,12 +1445,12 @@ function keyFindingsOf(
 function nestedFindings(
   touched: TouchedFields,
   shown: ReadonlyMap<string, DocumentField>,
-): { readonly lacking: readonly string[]; readonly notObjects: readonly string[] } {
-  const lacking: string[] = [];
+): { readonly lacking: readonly RequiredKey[]; readonly notObjects: readonly string[] } {
+  const lacking: RequiredKey[] = [];
   const notObjects = new Set<string>();
-  for (const [dotted, key] of touched.keys) {
+  for (const key of touched.keys.values()) {
     const findings = keyFindingsOf(shown.get(key.field)?.value, key.steps);
-    if (findings.has('lacks')) lacking.push(dotted);
+    if (findings.has('lacks')) lacking.push(key);
     if (findings.has('notObject')) notObjects.add(key.field);
   }
   for (const field of touched.objectLists) {
@@ -1435,9 +1470,10 @@ function touchedSentence(
   shown: ReadonlyMap<string, DocumentField>,
 ): string {
   const lackingNested = new Set(nestedFindings(touched, shown).lacking);
-  const lacking = touched.requires.filter((field) =>
-    touched.keys.has(field) ? lackingNested.has(field) : !shown.has(field),
-  );
+  const lacking = touched.requires.filter((field) => {
+    const key = touched.keys.get(field);
+    return key === undefined ? !shown.has(field) : lackingNested.has(key);
+  });
   const retypes = touched.retypes.filter((field) => shown.has(field));
   const parts = [
     ...(lacking.length === 0 ? [] : [`makes ${quotedList(lacking)} required`]),
@@ -2953,30 +2989,23 @@ export class MongoMigrationRunner {
     );
     const one = documents === 1;
     const documentObjectId = counted?.['documentId'];
-    const fields = await this.fieldsOfDocument(
-      failed.source,
-      collection,
-      documentObjectId,
+    const document = { source: failed.source, collection, id: documentObjectId };
+    const [fields = new Map<string, DocumentField>()] = await this.fieldsOfObjects(document, [
       '$$ROOT',
-    );
-    const shape =
+    ]);
+    const { shape, certain } =
       fields.size === 0
-        ? undefined
+        ? { shape: undefined, certain: true }
         : shapeOfDocument(fields, validatorDocumentShapesOf(Reflect.get(validator, '$jsonSchema')));
     const problems =
       shape === undefined
         ? []
-        : await this.documentProblems(
-            { source: failed.source, collection, id: documentObjectId },
-            fields,
-            shape,
-            '',
-          );
+        : await this.documentProblems(document, ['$$ROOT'], [fields], shape, '');
     const nested = nestedFindings(touched, fields);
     const shownProblems = [
       ...problems,
       ...[
-        ...nested.lacking.map((key) => `has no ${JSON.stringify(key)}`),
+        ...nested.lacking.map((key) => `has no ${requiredKeyInMessage(key)}`),
         ...nested.notObjects.map(
           (field) => `holds an element in ${JSON.stringify(field)} that is not an object`,
         ),
@@ -2985,14 +3014,15 @@ export class MongoMigrationRunner {
         .map((text) => ({ text, uncheckable: false })),
     ];
     const hadValidator = typeof validatorBefore === 'object' && validatorBefore !== null;
+    const uncheckable = problems.length > 0 && problems.every((problem) => problem.uncheckable);
     const found = [
       `${touchedSentence(touched, fields)}${one ? 'It has' : 'One of them has'} _id ${documentId}.`,
       ...(shownProblems.length === 0
         ? []
         : [`That document ${joinedList(shownProblems.map(({ text }) => text))}.`]),
+      ...(certain || uncheckable || shownProblems.length === 0 ? [] : [UNCERTAIN_KIND_TEXT]),
       `Find them all with ${query} in mongosh.`,
     ];
-    const uncheckable = problems.length > 0 && problems.every((problem) => problem.uncheckable);
     const backfills =
       uncheckable || !hadValidator || source === 'extensionMigration'
         ? { sentences: [], rowsWithoutValue: [] }
@@ -3112,7 +3142,8 @@ export class MongoMigrationRunner {
   /**
    * Why a document does not fit a validator, against `shape`: the required fields it lacks, the
    * fields whose type the validator does not allow, the fields a closed validator does not name, and
-   * the same inside each embedded document the validator describes, such as a value object.
+   * the same inside each embedded document the validator describes, such as a value object, or a
+   * list of them. `objects` is the expression for the list of objects that `updatePrefix` leads to, and `objectFields` their fields.
    */
   private async documentProblems(
     document: {
@@ -3120,25 +3151,54 @@ export class MongoMigrationRunner {
       readonly collection: string;
       readonly id: unknown;
     },
-    fields: ReadonlyMap<string, DocumentField>,
+    objects: Expression | readonly Expression[],
+    objectFields: readonly ReadonlyMap<string, DocumentField>[],
     shape: FieldsShape,
-    path: string,
+    updatePrefix: string,
   ): Promise<readonly DocumentProblem[]> {
     const nested = await Promise.all(
-      [...fields].map(async ([field, { type }]) => {
-        const nestedShape = type === 'object' ? nestedShapeOf(shape.properties[field]) : undefined;
-        if (nestedShape === undefined) return [];
-        const nestedPath = `${path}${field}`;
-        const nestedFields = await this.fieldsOfDocument(
-          document.source,
-          document.collection,
-          document.id,
-          `$${nestedPath}`,
-        );
-        return this.documentProblems(document, nestedFields, nestedShape, `${nestedPath}.`);
+      Object.entries(shape.properties).flatMap(([field, schema]) => {
+        const holds = (type: string) =>
+          objectFields.some((fields) => fields.get(field)?.type === type);
+        const values = { $map: { input: objects, as: 'object', in: keyOf('$$object', field) } };
+        const elements = {
+          $reduce: {
+            input: valuesOfType(values, 'array'),
+            initialValue: [],
+            in: { $concatArrays: ['$$value', '$$this'] },
+          },
+        };
+        const inside = async (inner: Expression, innerShape: FieldsShape, innerPrefix: string) =>
+          this.documentProblems(
+            document,
+            inner,
+            await this.fieldsOfObjects(document, inner),
+            innerShape,
+            innerPrefix,
+          );
+        const object = nestedShapeOf(schema);
+        const element = nestedShapeOf(onlyFormOf(schema)?.['items']);
+        return [
+          ...(object !== undefined && holds('object')
+            ? [inside(valuesOfType(values, 'object'), object, `${updatePrefix}${field}.`)]
+            : []),
+          ...(element !== undefined && holds('array')
+            ? [
+                inside(
+                  valuesOfType(elements, 'object'),
+                  element,
+                  `${updatePrefix}${field}${IN_EACH_ELEMENT}`,
+                ),
+              ]
+            : []),
+        ];
       }),
     );
-    return [...problemsAgainst(fields, shape, path), ...nested.flat()];
+    const problems = [
+      ...objectFields.flatMap((fields) => problemsAgainst(fields, shape, updatePrefix)),
+      ...nested.flat(),
+    ];
+    return [...new Map(problems.map((problem) => [problem.text, problem])).values()];
   }
 
   /**
@@ -3199,40 +3259,51 @@ export class MongoMigrationRunner {
   }
 
   /**
-   * Each field of the document with `_id`, at `input`, `$$ROOT` or the path of an embedded document:
-   * its BSON type, read with `$type`, and its value.
+   * Evaluates `objects`, an aggregation expression for a list of objects, against the document:
+   * one map for each object, from a field's name to its BSON type, read with `$type`, and its value.
    */
-  private async fieldsOfDocument(
-    source: MongoQueryPlan,
-    collection: string,
-    id: unknown,
-    input: string,
-  ): Promise<ReadonlyMap<string, DocumentField>> {
+  private async fieldsOfObjects(
+    document: {
+      readonly source: MongoQueryPlan;
+      readonly collection: string;
+      readonly id: unknown;
+    },
+    objects: Expression | readonly Expression[],
+  ): Promise<readonly ReadonlyMap<string, DocumentField>[]> {
     const row = await this.firstRow({
-      ...source,
-      command: new RawAggregateCommand(collection, [
-        { $match: { _id: id } },
+      ...document.source,
+      command: new RawAggregateCommand(document.collection, [
+        { $match: { _id: document.id } },
         { $limit: 1 },
         {
           $project: {
             _id: 0,
-            fields: {
+            objects: {
               $map: {
-                input: { $objectToArray: input },
-                in: ['$$this.k', { $type: '$$this.v' }, '$$this.v'],
+                input: objects,
+                as: 'object',
+                in: {
+                  $map: {
+                    input: { $objectToArray: '$$object' },
+                    in: ['$$this.k', { $type: '$$this.v' }, '$$this.v'],
+                  },
+                },
               },
             },
           },
         },
       ]),
     });
-    const fields: unknown = row?.['fields'];
-    return new Map(
-      (Array.isArray(fields) ? fields : []).flatMap((entry): [string, DocumentField][] =>
-        Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string'
-          ? [[entry[0], { type: entry[1], value: entry[2] }]]
-          : [],
-      ),
+    const found: unknown = row?.['objects'];
+    return (Array.isArray(found) ? found : []).map(
+      (fields: unknown) =>
+        new Map(
+          (Array.isArray(fields) ? fields : []).flatMap((entry): [string, DocumentField][] =>
+            Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string'
+              ? [[entry[0], { type: entry[1], value: entry[2] }]]
+              : [],
+          ),
+        ),
     );
   }
 

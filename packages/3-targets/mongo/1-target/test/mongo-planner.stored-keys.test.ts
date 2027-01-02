@@ -246,6 +246,225 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
     });
   });
 
+  describe('without an origin contract, in a collection that stores several kinds of document', () => {
+    const text = { bsonType: 'string' };
+    const json = {};
+    const objectOf = (properties: Record<string, unknown>) => ({
+      bsonType: 'object',
+      properties,
+      additionalProperties: false,
+    });
+    const object = (...keys: string[]) =>
+      objectOf(Object.fromEntries(keys.map((key) => [key, text])));
+    const listOf = (items: unknown) => ({ bsonType: 'array', items });
+    const nullable = (schema: unknown) => ({ oneOf: [{ bsonType: 'null' }, schema] });
+    const root = (properties: Record<string, unknown>) =>
+      objectOf({ _id: { bsonType: 'objectId' }, ...properties });
+    const anyOf = (...schemas: Record<string, unknown>[]) => ({
+      bsonType: 'object',
+      anyOf: schemas,
+    });
+    const roots = (...homes: unknown[]) => anyOf(...homes.map((home) => root({ home })));
+    const note = root({ note: text });
+    /** The validator of a model with one variant per entry, which gives the schema of its `home`; `undefined` for a variant without one. */
+    const variants = (homes: Record<string, unknown>, discriminator = 'kind') => ({
+      bsonType: 'object',
+      properties: { _id: { bsonType: 'objectId' }, [discriminator]: text },
+      oneOf: Object.entries(homes).map(([value, home]) => ({
+        properties: {
+          _id: { bsonType: 'objectId' },
+          [discriminator]: { enum: [value] },
+          ...(home === undefined ? {} : { home }),
+        },
+        additionalProperties: false,
+      })),
+    });
+    const removals = (before: Record<string, unknown>, after: Record<string, unknown>) =>
+      planned(
+        plan({
+          from: null,
+          to: contract('to', {}, { tasks: { jsonSchema: after } }),
+          schema: [schemaCollection('tasks', { jsonSchema: before })],
+        }),
+      ).dataLoss.map(({ subject }) => subject);
+    const city = { kind: 'storage', name: 'tasks.home.city' };
+    type Case = [string, Record<string, unknown>, Record<string, unknown>];
+
+    it.each<Case>([
+      [
+        'another variant accepts any value there',
+        variants({ bug: object('street', 'city'), story: json }),
+        variants({ bug: object('street'), story: json }),
+      ],
+      [
+        'another variant accepts any object there',
+        variants({ bug: object('street', 'city'), story: nullable({ bsonType: 'object' }) }),
+        variants({ bug: object('street'), story: nullable({ bsonType: 'object' }) }),
+      ],
+      [
+        'another variant still has the key in its own value object',
+        variants({ bug: object('street', 'city'), story: object('city', 'zip') }),
+        variants({ bug: object('street'), story: object('city', 'zip') }),
+      ],
+      [
+        'another variant accepted any value there before',
+        variants({ bug: object('street', 'city'), story: json }),
+        variants({ bug: object('street'), story: object('street') }),
+      ],
+      [
+        'the new contract has no such variant any more',
+        variants({ bug: object('street', 'city'), story: object('street', 'city') }),
+        variants({ bug: object('street') }),
+      ],
+      [
+        'another root model accepts any value there',
+        roots(object('street', 'city'), json),
+        roots(object('street'), json),
+      ],
+      [
+        'another root model that had the key is removed',
+        roots(object('street', 'city'), object('street', 'city')),
+        root({ home: object('street') }),
+      ],
+      [
+        'one of several root models is removed',
+        roots(object('street', 'city'), object('street', 'city'), text),
+        roots(object('street'), text),
+      ],
+      [
+        'another variant holds a string there, or a list of any values',
+        variants({ bug: object('street', 'city'), story: text, epic: listOf(json) }),
+        variants({ bug: object('street'), story: text, epic: listOf(json) }),
+      ],
+      [
+        'a new variant accepts any value there',
+        variants({ bug: object('street', 'city') }),
+        variants({ bug: object('street'), story: json }),
+      ],
+      [
+        'a root model is new',
+        roots(object('street', 'city'), object('zip', 'city')),
+        roots(object('street'), object('zip'), text),
+      ],
+      [
+        'a variant is removed beside another root model',
+        anyOf(variants({ bug: object('street', 'city'), story: object('street', 'city') }), note),
+        anyOf(variants({ bug: object('street') }), note),
+      ],
+      [
+        'another root model that had the key is replaced by one without the field',
+        anyOf(root({ home: object('street', 'city') }), root({ home: object('street', 'city') })),
+        anyOf(root({ home: object('street') }), note),
+      ],
+      [
+        'a root model changes its position and accepts any value there',
+        roots(object('street', 'city'), object('street')),
+        roots(object('street'), json),
+      ],
+      [
+        'the model gets its first variants',
+        root({ home: object('street', 'city') }),
+        variants({ bug: object('street'), story: undefined }),
+      ],
+      [
+        'another variant loses the whole field',
+        variants({ bug: object('street', 'city'), story: object('street', 'city') }),
+        variants({ bug: object('street'), story: undefined }),
+      ],
+      [
+        'the value object accepted other keys before',
+        root({ home: { bsonType: 'object', properties: { street: text, city: text } } }),
+        root({ home: object('street') }),
+      ],
+      [
+        'the value object accepts other keys now',
+        root({ home: object('street', 'city') }),
+        root({ home: { bsonType: 'object', properties: { street: text } } }),
+      ],
+      [
+        'the field may also hold any object',
+        root({ home: { oneOf: [object('street', 'city'), { bsonType: 'object' }] } }),
+        root({ home: { oneOf: [object('street'), { bsonType: 'object' }] } }),
+      ],
+      [
+        'another root model accepts fields it does not name',
+        anyOf(root({ home: object('street', 'city') }), { bsonType: 'object', properties: {} }),
+        anyOf(root({ home: object('street') }), { bsonType: 'object', properties: {} }),
+      ],
+      [
+        'another variant accepts any value in the list',
+        variants({ bug: listOf(object('street', 'city')), story: listOf(json) }),
+        variants({ bug: listOf(object('street')), story: listOf(json) }),
+      ],
+      [
+        'another variant accepts any value in place of the nested value object',
+        variants({
+          bug: objectOf({ place: object('street', 'city') }),
+          story: objectOf({ place: json }),
+        }),
+        variants({ bug: objectOf({ place: object('street') }), story: objectOf({ place: json }) }),
+      ],
+    ])('offers no removal when %s', (_name, before, after) => {
+      expect(removals(before, after)).toEqual([]);
+    });
+
+    it.each<Case>([
+      [
+        'every variant loses the key',
+        variants({ bug: object('street', 'city'), story: nullable(object('zip', 'city')) }),
+        variants({ bug: object('street'), story: nullable(object('zip')) }),
+      ],
+      [
+        'the other variants never had the key',
+        variants({ bug: object('street', 'city'), story: object('zip'), epic: undefined }),
+        variants({ bug: object('street'), story: object('zip'), epic: undefined }),
+      ],
+      [
+        'every root model loses the key',
+        roots(object('street', 'city'), object('zip', 'city')),
+        roots(object('street'), object('zip')),
+      ],
+      [
+        'a new variant does not have the field',
+        variants({ bug: object('street', 'city') }),
+        variants({ bug: object('street'), story: undefined }),
+      ],
+      [
+        'the model has no variants, and another field accepts any value',
+        root({ home: object('street', 'city'), notes: json }),
+        root({ home: object('street'), notes: json }),
+      ],
+    ])('offers the removal when %s', (_name, before, after) => {
+      expect(removals(before, after)).toEqual([city]);
+    });
+
+    it.each<Case>([
+      [
+        'the discriminator field changes',
+        variants({ bug: object('street', 'city') }, 'kind'),
+        variants({ bug: object('street') }, 'type'),
+      ],
+      [
+        'the model loses its variants',
+        variants({ bug: object('street', 'city'), story: object('street', 'city') }),
+        root({ home: object('street') }),
+      ],
+    ])(
+      'offers the removal beside that of the old discriminator when %s',
+      (_name, before, after) => {
+        expect(removals(before, after)).toEqual([{ kind: 'storage', name: 'tasks.kind' }, city]);
+      },
+    );
+
+    it('offers the removal of a key of a nested value object in a list', () => {
+      const places = (...keys: string[]) =>
+        root({ home: objectOf({ places: listOf(object(...keys)) }) });
+      expect(removals(places('street', 'city'), places('street'))).toEqual([
+        { kind: 'storage', name: 'tasks.home.places.city' },
+      ]);
+    });
+  });
+
   it('without an origin contract, refuses a key removal in a time-series collection', () => {
     const validator = (...keys: string[]) => ({
       bsonType: 'object',
@@ -255,9 +474,11 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
           items: {
             bsonType: 'object',
             properties: Object.fromEntries(keys.map((key) => [key, { bsonType: 'string' }])),
+            additionalProperties: false,
           },
         },
       },
+      additionalProperties: false,
     });
     expect(
       refusal(

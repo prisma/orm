@@ -128,6 +128,9 @@ describe('MongoMigrationRunner, a required field new inside a value object', () 
         'This validator change makes "addresses.seen" and "home.seen" required and changes what "addresses" and "home" accept.',
       );
       expect(result.failure.why).toContain(
+        'That document has no "home.seen" and has no "seen" in an element of the list "addresses". Find them all',
+      );
+      expect(result.failure.why).toContain(
         'To give "addresses.seen" and "home.seen" values you choose, plan the change with --backfill Address.seen, as the steps to take describe.',
       );
     },
