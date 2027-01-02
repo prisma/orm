@@ -1,0 +1,25 @@
+// use prisma-8
+
+type Slot {
+  from Time
+  rest Duration?
+}
+
+model Shop {
+  id      ObjectId @id @map("_id")
+  name    String
+  opensAt Time
+  breakAt Time?
+  visit   Duration
+  calls   Time[]
+  slot    Slot?
+
+  @@map("shops")
+}
+
+model Note {
+  id   ObjectId @id @map("_id")
+  text String
+
+  @@map("notes")
+}

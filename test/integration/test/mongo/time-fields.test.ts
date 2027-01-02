@@ -16,7 +16,7 @@ import mongo from '@internal/mongo/runtime';
 import { mongoCodec, mongoCodecDescriptor } from '@internal/mongo-codec';
 import { mongoDataType } from '@internal/mongo-contract/data-type';
 import { timeouts } from '@repo/test-utils';
-import type { Db, ObjectId } from 'mongodb';
+import type { Db } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { withMongod } from './setup';
 
@@ -87,6 +87,48 @@ const contract = defineContract({
   },
 });
 
+const airportType = mongoDataType('airport/code', {
+  read: (json) => json,
+  bsonTypes: ['string'],
+  textForm: { pattern: '^[A-Z]{3}$(?!\\n)', example: 'PRG' },
+});
+const airportCodec = mongoCodec({
+  typeId: 'airport/code@1',
+  dataType: airportType,
+  toWire: (value: string) => value,
+  fromWire: (wire: string) => wire,
+  fromDataTypeValue: (value) => String(value.value),
+});
+const airportPack = {
+  kind: 'extension',
+  id: 'airport',
+  familyId: 'mongo',
+  targetId: 'mongo',
+  version: '0.0.1',
+  dataTypes: [airportType],
+  authoring: {
+    type: {
+      airport: { Code: { kind: 'typeConstructor', output: { codecId: 'airport/code@1' } } },
+    },
+  },
+  types: {
+    codecTypes: {
+      codecDescriptors: [mongoCodecDescriptor(airportCodec, { traits: ['equality'] })],
+    },
+  },
+} as const;
+const airportContract = defineContract(
+  { extensions: { airport: airportPack } },
+  ({ field: f, model: m, type: t }) => ({
+    models: {
+      Flight: m('Flight', {
+        collection: 'flights',
+        fields: { _id: f.scalar(t.ObjectId()), from: f.scalar(t.airport.Code()) },
+      }),
+    },
+  }),
+);
+
 interface Validated {
   readonly validator?: {
     readonly jsonSchema: Record<string, unknown>;
@@ -152,7 +194,7 @@ function refusedByValidator(error: unknown): false {
 
 describe('the validator of a Time and a Duration', () => {
   it(
-    'accepts exactly what a read returns, wherever the field is',
+    'accepts exactly what a read returns, which also holds without a validator, wherever the field is',
     () =>
       withMongod(async ({ client, dbName }) => {
         const db = client.db(dbName);
@@ -163,10 +205,10 @@ describe('the validator of a Time and a Duration', () => {
             .collection(collection)
             .insertOne({ ...document })
             .then(() => true, refusedByValidator);
-        const readable = async (each: FieldName, text: string) => {
-          await db.collection('shared').deleteMany({});
-          await db.collection('shared').insertOne({ [each]: text });
-          return orm.shared
+        const readable = async (each: FieldName, text: string, root: 'shared' | 'places') => {
+          await db.collection(root).deleteMany({});
+          await db.collection(root).insertOne({ [each]: text }, { bypassDocumentValidation: true });
+          return orm[root]
             .select(each)
             .all()
             .then(
@@ -192,12 +234,13 @@ describe('the validator of a Time and a Duration', () => {
             await taken((each) => accepted({ inner: { [each]: text } })),
             await taken((each) => accepted({ kind: 'booked', [each]: text }, 'visits')),
             await taken((each) => accepted({ kind: 'booked', part: { [each]: text } }, 'visits')),
-            await taken((each) => readable(each, text)),
+            await taken((each) => readable(each, text, 'shared')),
+            await taken((each) => readable(each, text, 'places')),
           ];
         }
 
         expect(found).toEqual(
-          Object.fromEntries(CELLS.map(([text, fields]) => [text, Array(7).fill(fields)])),
+          Object.fromEntries(CELLS.map(([text, fields]) => [text, Array(8).fill(fields)])),
         );
         expect(await accepted({ time: null, temporal: null, duration: null })).toBe(true);
       }),
@@ -293,6 +336,30 @@ describe('the validator of a Time and a Duration', () => {
           await accepted('06:00'),
           await accepted('07:00:00.000'),
         ]).toEqual([true, false, false]);
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'takes the form that the data type of an extension declares',
+    () =>
+      withMongod(async ({ client, dbName }) => {
+        const db = client.db(dbName);
+        await createCollections(
+          db,
+          airportContract.storage.namespaces['unbound']?.entries.collection ?? {},
+        );
+        const accepted = (from: string) =>
+          db
+            .collection('flights')
+            .insertOne({ from })
+            .then(() => true, refusedByValidator);
+
+        expect([await accepted('PRG'), await accepted('prg'), await accepted('PRG\n')]).toEqual([
+          true,
+          false,
+          false,
+        ]);
       }),
     timeouts.spinUpMongoMemoryServer,
   );

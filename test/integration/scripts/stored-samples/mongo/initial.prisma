@@ -45,11 +45,13 @@ model Product {
 }
 
 model Order {
-  id       ObjectId      @id @map("_id")
-  tracking Uuid?
-  userId   ObjectId
-  history  StatusEntry[]
-  user     User          @relation(fields: [userId], references: [id])
+  id           ObjectId      @id @map("_id")
+  tracking     Uuid?
+  pickupFrom   Time
+  returnWithin Duration
+  userId       ObjectId
+  history      StatusEntry[]
+  user         User          @relation(fields: [userId], references: [id])
 
   @@index([userId])
   @@map("orders")
