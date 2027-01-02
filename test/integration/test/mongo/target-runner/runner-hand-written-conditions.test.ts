@@ -110,6 +110,9 @@ describe('a validator change of a migration, over a condition somebody added by 
     const other = { $jsonSchema: usersSchema(both), $expr: { $ne: ['$name', ''] } };
 
     const stopped = failureOf(await run(change(other), usersContract(both), migration));
+    expect(stopped.message).toContain(
+      'it would remove the condition $expr, which it sets to another value, from the validator',
+    );
     expect(stopped.why).toContain('So write both values into a $and in place of its $expr');
     expect(stopped.why).not.toContain('Write beside the $jsonSchema');
 
@@ -176,6 +179,27 @@ describe('a validator change of a migration, over a condition somebody added by 
     expect(failure.why).not.toContain('migration.ts');
     expect(failure.why).toContain(
       'run the line that removes it, and after the run the line that adds it',
+    );
+  });
+
+  it("does not advise the line that adds the condition where it would replace the extension's own", async () => {
+    await createUsers({ ...withRule, name: 'Ada' });
+    const operation = collMod('users', {
+      validator: { $jsonSchema: usersSchema(both), $expr: { $ne: ['$name', ''] } },
+      validationLevel: 'strict',
+      validationAction: 'error',
+    });
+
+    const failure = failureOf(
+      await run([operation], usersContract(both), { ...migration, spaceId: 'audit' }),
+    );
+
+    expect(failure.message).toContain(
+      'the conditions $expr, name, of which it sets $expr to another value',
+    );
+    expect(failure.why).not.toContain('after the run the line that adds');
+    expect(failure.why).toContain(
+      "The operation sets $expr to another value, and the line that adds them would replace that value. So don't run that line",
     );
   });
 

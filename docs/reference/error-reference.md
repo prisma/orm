@@ -2832,7 +2832,7 @@ MongoDB commits each command as it runs, so a command that stops after some of t
 
 - **It may go.** Run the line that removes it from this database, and start the command again.
 - **It has to stay.** In the migration's `migration.ts`, write it into the validator of the operation that stopped, beside its `$jsonSchema`. The message prints the text. `setValidation` takes only a `$jsonSchema`, so replace it with a `collMod`. If the operation sets a condition of the same name to another value, put both into `$and: [{ $expr: <its own> }, { $expr: <the other> }]`, and also run the line that removes it from this database. Then run the `migration.ts` with `node`, and start the command again. Another database that has already applied the migration doesn't get the condition from it, so add it there with the line that adds it. Each later migration that changes this validator has to set the condition again. A later migration that drops it on purpose stops on each database that has it, and there somebody has to run the line that removes it.
-- **It has to stay, and the migration comes from an extension.** Run the line that removes it, then the command, then the line that adds it.
+- **It has to stay, and the migration comes from an extension.** Run the line that removes it, then the command, then the line that adds it. If the operation sets a condition of the same name to another value, don't run the line that adds it, because it would replace the extension's own condition. After the command, set the validator by hand with a `collMod` that has both in `$and: [{ $expr: <the extension's> }, { $expr: <yours> }]`.
 
 Operations of the migration that ran before stay applied, and the next run skips those whose check shows it.
 

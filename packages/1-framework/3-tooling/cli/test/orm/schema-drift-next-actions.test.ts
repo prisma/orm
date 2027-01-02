@@ -58,11 +58,11 @@ const dbUpdate = (verb: string, command = '{bin} db update') => ({
   label: `Change the database to match the contract, then ${verb} again`,
   command,
 });
-const decideFirst = (advice: string) => ({
+const decideFirst = {
   kind: 'user-choice',
-  label: `Decide first whether what only the database has may be deleted, because db update deletes it${advice}`,
-});
-const WITHOUT_STRICT = '. To keep it without a change, verify without --strict';
+  label:
+    'Decide first whether what only the database has may be deleted, because db update deletes it',
+};
 const dbUpdateIfItMayGo = (verb: string) => ({
   ...dbUpdate(verb),
   label: `If it may be deleted, change the database to match the contract, then ${verb} again`,
@@ -102,6 +102,7 @@ describe('schemaDriftNextActions', () => {
         issues: [],
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
+        dbUpdateDeletes: false,
       }),
     ).toEqual([dbUpdate('sign'), describeDatabase('sign again')]);
   });
@@ -115,6 +116,7 @@ describe('schemaDriftNextActions', () => {
         issues: [plain],
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
+        dbUpdateDeletes: false,
       }),
     ).toEqual([dbUpdate('verify'), describeDatabase('verify again')]);
   });
@@ -128,6 +130,7 @@ describe('schemaDriftNextActions', () => {
         issues: [],
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
+        dbUpdateDeletes: false,
       }),
     ).toEqual([
       dbUpdate('sign', '{bin} db update --to "staging"'),
@@ -144,6 +147,7 @@ describe('schemaDriftNextActions', () => {
         issues: [possiblyEquivalent],
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
+        dbUpdateDeletes: false,
       }),
     ).toEqual([writeAsStored('verify again'), dbUpdate('verify')]);
   });
@@ -157,6 +161,7 @@ describe('schemaDriftNextActions', () => {
         issues: [possiblyEquivalent],
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
+        dbUpdateDeletes: false,
       }),
     ).toEqual([
       writeAsStored('sign the emitted contract instead of "staging"'),
@@ -173,6 +178,7 @@ describe('schemaDriftNextActions', () => {
         issues: [possiblyEquivalent, plain, possiblyEquivalent],
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
+        dbUpdateDeletes: false,
       }),
     ).toEqual([
       writeAsStored('verify again'),
@@ -190,6 +196,7 @@ describe('schemaDriftNextActions', () => {
         issues: [differs],
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
+        dbUpdateDeletes: false,
       }),
     ).toEqual([dbUpdate('verify'), describeDatabase('verify again')]);
   });
@@ -203,6 +210,7 @@ describe('schemaDriftNextActions', () => {
         issues: [differs, possiblyEquivalent],
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
+        dbUpdateDeletes: false,
       }),
     ).toEqual([
       writeAsStored('verify again'),
@@ -220,6 +228,7 @@ describe('schemaDriftNextActions', () => {
         issues: [plain],
         recovery: BY_MIGRATIONS,
         databaseRefused: false,
+        dbUpdateDeletes: false,
       }),
     ).toEqual([signEarlier, authorMigrations, describeDatabase('sign again')]);
   });
@@ -233,6 +242,7 @@ describe('schemaDriftNextActions', () => {
         issues: [possiblyEquivalent],
         recovery: BY_MIGRATIONS,
         databaseRefused: false,
+        dbUpdateDeletes: false,
       }),
     ).toEqual([
       writeAsStored('sign the emitted contract instead of "staging"'),
@@ -250,6 +260,7 @@ describe('schemaDriftNextActions', () => {
         issues: [databaseCapabilitiesNotProvided, possiblyEquivalent],
         recovery: BY_DB_UPDATE,
         databaseRefused: true,
+        dbUpdateDeletes: false,
       }),
     ).toEqual([]);
   });
@@ -263,6 +274,7 @@ describe('schemaDriftNextActions', () => {
         issues: [differs],
         recovery: BY_DB_UPDATE,
         databaseRefused: true,
+        dbUpdateDeletes: false,
       }),
     ).toEqual([]);
   });
@@ -281,6 +293,7 @@ describe('schemaDriftNextActions', () => {
         issues: [plain],
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
+        dbUpdateDeletes: false,
       })[0],
     ).toEqual({
       kind: 'run-command',
@@ -289,11 +302,11 @@ describe('schemaDriftNextActions', () => {
     });
   });
 
-  describe('something that only the database has', () => {
+  describe('something that db update would delete', () => {
     const actions = (
       verb: 'sign' | 'verify',
-      issues: readonly SchemaDiffIssue[],
       recovery: Parameters<typeof schemaDriftNextActions>[0]['recovery'] = BY_DB_UPDATE,
+      dbUpdateDeletes = true,
     ) =>
       schemaDriftNextActions({
         invocation: undefined,
@@ -301,29 +314,23 @@ describe('schemaDriftNextActions', () => {
         contractRef: undefined,
         recovery,
         databaseRefused: false,
-        issues,
+        issues: [differs],
+        dbUpdateDeletes,
       });
 
-    it.each([
-      { verb: 'verify', advice: WITHOUT_STRICT },
-      { verb: 'sign', advice: '' },
-    ] as const)(
-      'asks whether it may be deleted before it offers db update, for db $verb',
-      ({ verb, advice }) => {
-        const expected = [
-          decideFirst(advice),
+    it.each(['verify', 'sign'] as const)(
+      'asks whether it may be deleted before it offers db update, for db %s',
+      (verb) => {
+        expect(actions(verb)).toEqual([
+          decideFirst,
           dbUpdateIfItMayGo(verb),
           describeDatabase(`${verb} again`, IF_IT_CAN),
-        ];
-        expect(actions(verb, [extra])).toEqual(expected);
-        expect(actions(verb, [differs, extra])).toEqual(expected);
+        ]);
       },
     );
 
     it('changes nothing where db update is not offered', () => {
-      expect(actions('sign', [extra], BY_MIGRATIONS)).toEqual(
-        actions('sign', [plain], BY_MIGRATIONS),
-      );
+      expect(actions('sign', BY_MIGRATIONS)).toEqual(actions('sign', BY_MIGRATIONS, false));
     });
   });
 
@@ -338,6 +345,7 @@ describe('schemaDriftNextActions', () => {
         contractRef: undefined,
         recovery: BY_DB_UPDATE,
         databaseRefused: false,
+        dbUpdateDeletes: false,
         ...inputs,
         issues,
       });
@@ -377,9 +385,9 @@ describe('schemaDriftNextActions', () => {
     });
 
     it('offers to wait, and the actions for something that the contract does not have beside it', () => {
-      expect(actions([inProgress, extra])).toEqual([
+      expect(actions([inProgress, extra], { dbUpdateDeletes: true })).toEqual([
         waitForDatabase('verify'),
-        decideFirst(WITHOUT_STRICT),
+        decideFirst,
         dbUpdateIfItMayGo('verify'),
         describeOtherIssues('verify again', IF_IT_CAN),
       ]);

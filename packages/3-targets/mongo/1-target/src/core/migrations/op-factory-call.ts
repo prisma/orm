@@ -39,7 +39,7 @@ import type {
   MongoSchemaIndex,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
-import type { Document } from '@internal/mongo-value';
+import { type Document, documentEntries } from '@internal/mongo-value';
 import { typescriptScalarText } from '@internal/mongo-value/bson-text';
 import {
   type ImportRequirement,
@@ -559,7 +559,7 @@ export function sourceOnOneLine(value: unknown): string {
     return `[${value.map(sourceOnOneLine).join(', ')}]`;
   }
   if (typeof value === 'object' && value !== null) {
-    const entries = Object.entries(value).filter(([, entry]) => entry !== undefined);
+    const entries = documentEntries(value).filter(([, entry]) => entry !== undefined);
     if (entries.length === 0) return '{}';
     return `{ ${entries.map(([key, entry]) => `${propertyName(key)}: ${sourceOnOneLine(entry)}`).join(', ')} }`;
   }

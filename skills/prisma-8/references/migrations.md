@@ -790,7 +790,7 @@ You are here when `db migrate` stopped with `meta.removedConditions`, when `db v
 
 Tell the user what keeping it costs: `db verify` goes on warning, `--strict` fails, and each later migration that changes this validator has to set the rule again. If one forgets it, a new database loses the rule without a message. A migration can't drop the rule later by itself: `db migrate` stops on each database that has it, and there somebody has to run the line that removes it.
 
-A database that has already applied the migration doesn't get the rule from the changed file. Add it there with the line that adds it. At an extension's migration, where `db update` stops as well, run the line that removes the rule, then the command, then the line that adds it.
+A database that has already applied the migration doesn't get the rule from the changed file. Add it there with the line that adds it. At an extension's migration, where `db update` stops as well, run the line that removes the rule, then the command, then the line that adds it. But if the error says that the operation sets the rule to another value, don't run the line that adds it: it would replace the extension's own rule. After the command, set the validator by hand with a `collMod` that has both rules in a `$and`.
 
 ## Workflow — Recover from `MIGRATION.HASH_MISMATCH`
 

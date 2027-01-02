@@ -21,6 +21,7 @@ import {
   runContractEmit,
   runDbInit,
   runDbSchema,
+  runDbSign,
   runDbUpdate,
   runDbVerify,
   runMigrate,
@@ -214,7 +215,21 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
 
       const verified = await runDbVerify(ctx);
       expect(verified.exitCode === 0, outputOf(verified)).toBe(beside);
-      for (const path of paths) expect(outputOf(verified)).toContain(path);
+      for (const path of paths) expect(outputOf(verified)).toContain(`${path}. Somebody added`);
+      if (!beside) {
+        const failed = await runDbVerify(ctx, ['--json']);
+        const [difference] = failed.presented?.diagnostics ?? [];
+        for (const path of paths) expect(difference?.why).toContain(`${path}. Somebody added`);
+        expect(difference?.nextActions?.[0]?.label).toContain('Decide first whether');
+        const signed = await runDbSign(ctx);
+        expect(signed.exitCode, outputOf(signed)).not.toBe(0);
+        const text = outputOf(signed).replace(/\s+/g, ' ');
+        for (const path of paths) expect(text).toContain(`${path}. Somebody added`);
+        expect(text.indexOf('Decide first whether')).toBeGreaterThan(-1);
+        expect(text.indexOf('Decide first whether')).toBeLessThan(
+          text.indexOf('If it may be deleted'),
+        );
+      }
       const strict = await runDbVerify(ctx, ['--strict']);
       expect(strict.exitCode, outputOf(strict)).not.toBe(0);
       for (const path of paths) expect(outputOf(strict)).toContain(`${path}. Somebody added`);

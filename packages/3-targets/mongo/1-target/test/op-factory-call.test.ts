@@ -13,6 +13,7 @@
  *   minimal.
  */
 
+import * as bson from 'bson';
 import { describe, expect, it } from 'vitest';
 import {
   collMod,
@@ -32,6 +33,7 @@ import {
   MIGRATION_MODULE,
   RenameCollectionCall,
   ReplaceStoredValueCall,
+  sourceOnOneLine,
 } from '../src/core/migrations/op-factory-call';
 
 describe('Mongo call classes', () => {
@@ -280,5 +282,39 @@ describe('callInSentence', () => {
     expect(source).toBe(
       'replaceStoredValue({ collection: "tasks", field: "meta", from: "issue", to: { $literal: { ["__proto__"]: 1 } } })',
     );
+  });
+});
+
+describe('sourceOnOneLine', () => {
+  const id = new bson.ObjectId('64b000000000000000000001');
+
+  it.each<[string, unknown]>([
+    ['an ObjectId', id],
+    ['a reference', { $ref: 'users', $id: id }],
+    [
+      'a reference with a database and a further field',
+      { $ref: 'users', $id: id, $db: 'crm', at: 1 },
+    ],
+    ['a date', new Date('1999-01-01T00:00:00Z')],
+    ['a regular expression', new bson.BSONRegExp('a  b', 'ix')],
+    ['a Decimal128', bson.Decimal128.fromString('1.50')],
+    ['a Long', bson.Long.fromString('9007199254740993')],
+    ['a Timestamp', new bson.Timestamp({ t: 1, i: 2 })],
+    ['binary data', new bson.Binary(new Uint8Array([1, 2]), 0)],
+    ['a UUID', new bson.UUID('00112233-4455-4677-8899-aabbccddeeff')],
+    ['a MinKey', new bson.MinKey()],
+    ['a MaxKey', new bson.MaxKey()],
+    ['code', new bson.Code('return 1')],
+    ['code with a scope', new bson.Code('return a', { a: id })],
+  ])('writes %s so that it is stored as it was read', (_name, value) => {
+    const condition = { owner: { $nin: [value, { nested: value }] } };
+    const stored = bson.serialize(condition);
+    const read = bson.deserialize(stored, { bsonRegExp: true });
+
+    const built: unknown = new Function(...Object.keys(bson), `return ${sourceOnOneLine(read)};`)(
+      ...Object.values(bson),
+    );
+
+    expect(bson.serialize(Object(built))).toEqual(stored);
   });
 });

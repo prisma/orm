@@ -138,6 +138,14 @@ export class HandWrittenConditions {
   }
 }
 
+/** Why an operation would remove the conditions `names`: it does not set them, or sets `replaced` to another value. */
+function removalText(names: readonly string[], replaced: readonly string[]): string {
+  if (replaced.length === 0) return 'which it does not set';
+  return replaced.length === names.length
+    ? 'which it sets to another value'
+    : `of which it sets ${replaced.join(', ')} to another value`;
+}
+
 /** The failure of an operation that would remove conditions somebody added by hand. `rerun` says to run the command again. */
 export function removedConditionsFailure(
   { collection, conditions, kept, replaced }: RemovedConditions,
@@ -161,7 +169,10 @@ export function removedConditionsFailure(
   const keep =
     space !== APP_SPACE_ID
       ? [
-          `${stays} run the line that removes ${them}, and after the run the line that adds ${them}. The migration comes from an extension, so it can't be changed in this project.`,
+          replaced.length === 0
+            ? `${stays} run the line that removes ${them}, and after the run the line that adds ${them}.`
+            : `${stays} run the line that removes ${them}, and add ${them} by hand after the run. The operation sets ${replaced.join(', ')} to another value, and the line that adds ${them} would replace that value. So don't run that line. Set the validator with collMod, with both values of ${replaced.join(', ')} in a $and.`,
+          "The migration comes from an extension, so it can't be changed in this project.",
         ]
       : [
           `${stays} change the validator of this operation in the migration's migration.ts. setValidation takes only a $jsonSchema, so replace it with collMod.`,
@@ -176,7 +187,7 @@ export function removedConditionsFailure(
         ];
   return migrationRunnerFailure(
     'MIGRATION.PRECHECK_FAILED',
-    `Operation ${operation.id} stopped: it would remove the ${one ? 'condition' : 'conditions'} ${names.join(', ')}, which it does not set, from the validator of collection ${collection}`,
+    `Operation ${operation.id} stopped: it would remove the ${one ? 'condition' : 'conditions'} ${names.join(', ')}, ${removalText(names, replaced)}, from the validator of collection ${collection}`,
     {
       why: [
         `Somebody added ${them} by hand or in an earlier migration, and the database may hold the only copy. So first save this line for mongosh, which adds ${them} to the validator that the collection has at that time:`,
