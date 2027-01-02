@@ -107,6 +107,8 @@ Here the foreign key is stated as `post_written_by` and the primary key stays un
 
 One consequence is a compatibility commitment. Whether a name is stated, and so the storage hash of a contract the reader produces, depends on Prisma 8's naming rule. Changing how Prisma 8 derives a primary key or foreign key name changes the storage hash of every affected contract from an earlier version's schema, and needs an upgrade instruction telling those users to re-sign or plan a migration.
 
+The database does not hold how a client generates a value, so a default that Prisma 8 generates in another form than the earlier version is read, with a warning. `prisma6Schema` reads `@default(cuid())` in this way: Prisma 6 generates a version 1 CUID, and Prisma 8 has only version 2. The Prisma 7 reader reads `cuid()` as version 2 too, but gives no warning yet.
+
 Every lowering rule is checked against SQL that the earlier version's own toolchain generated, not against its documentation. The proof schemas in the repository carry that SQL beside them.
 
 ## How the pieces fit

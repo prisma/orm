@@ -22,8 +22,12 @@ import {
   type WrittenValue,
 } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
-import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
+import type {
+  GeneratorFunctionCall,
+  GeneratorFunctionRegistry,
+} from '@internal/framework-components/components';
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
+import { CUID_VERSION } from '@internal/ids';
 import {
   type MongoBackRelationCandidate,
   type MongoForeignKeyRelation,
@@ -63,6 +67,7 @@ import {
   dottedPathsIn,
   FunctionCallAst,
   IdentifierAst,
+  NumberLiteralExprAst,
   printSyntax,
   StringLiteralExprAst,
 } from '@internal/psl-parser/syntax';
@@ -122,6 +127,7 @@ export interface InterpretPrisma6DocumentsInput {
   readonly codecLookup: CodecLookupWithDescriptors;
   readonly dataTypes: DataTypeSupport;
   readonly defaultNamespaceId: string;
+  readonly reportWarning?: (warning: ContractSourceDiagnostic) => void;
 }
 
 export const INTERPRETATION_FAILED = 'Prisma 6 MongoDB schema interpretation failed';
@@ -143,7 +149,7 @@ interface ModelBuild {
   readonly rejectedFields: Set<string>;
   readonly fields: Map<string, ContractField>;
   readonly relations: Map<string, ContractReferenceRelation>;
-  /** The generators `@default(now())` and `@updatedAt` resolve to, by field name. */
+  /** By field name, the generators that fill the field: from `@updatedAt`, or from a `@default` that calls a function such as `uuid()`. */
   readonly generatedValues: Map<string, ExecutionMutationDefaultPhases>;
   readonly uniqueFields: IndexAttribute[];
   readonly modelIndexes: IndexAttribute[];
@@ -202,6 +208,48 @@ function defaultKind(attribute: ResolvedAttribute): 'auto' | 'now' | 'other' {
   if (call === undefined || [...call.args()].length > 0) return 'other';
   const path = call.path().join('.');
   return path === 'auto' ? 'auto' : path === 'now' ? 'now' : 'other';
+}
+
+/** The functions the Prisma 6 client generates a value with on MongoDB. `parameter` names the one integer a function may take. */
+const PRISMA6_GENERATOR_FUNCTIONS: ReadonlyMap<string, { readonly parameter: string | undefined }> =
+  new Map([
+    ['now', { parameter: undefined }],
+    ['uuid', { parameter: 'version' }],
+    ['cuid', { parameter: 'version' }],
+    ['ulid', { parameter: undefined }],
+    ['nanoid', { parameter: 'size' }],
+  ]);
+
+/**
+ * The call of a generator function in a `@default`, as Prisma 8 writes it. `undefined` if it calls none of `PRISMA6_GENERATOR_FUNCTIONS`, or if its arguments are anything but one unnamed number where the function takes one; whether the function takes that number is not checked here. Prisma 6 writes a version 1 CUID for `cuid()`. Prisma 8 has only version 2, so it is read as `cuid(2)`, as the Prisma 7 reader reads it.
+ */
+function prisma8GeneratorCall(attribute: ResolvedAttribute): GeneratorFunctionCall | undefined {
+  const expression = defaultExpression(attribute);
+  const call = expression === undefined ? undefined : FunctionCallAst.cast(expression.syntax);
+  const name = call?.path().join('.');
+  if (call === undefined || name === undefined) return undefined;
+  const generatorFunction = PRISMA6_GENERATOR_FUNCTIONS.get(name);
+  if (generatorFunction === undefined) return undefined;
+  const { parameter } = generatorFunction;
+  const [argument, ...others] = [...call.args()];
+  if (argument === undefined) {
+    return { name, args: name === 'cuid' ? { version: CUID_VERSION } : {} };
+  }
+  const value = argument.value();
+  const written =
+    value === undefined ? undefined : NumberLiteralExprAst.cast(value.syntax)?.value();
+  if (
+    parameter === undefined ||
+    others.length > 0 ||
+    argument.name() !== undefined ||
+    written === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    name,
+    args: { [parameter]: written },
+  };
 }
 
 function unknownAttribute(
@@ -538,7 +586,38 @@ export function interpretPrisma6Documents(
       diagnostics: inSourceOrder(diagnostics, input.documents),
     });
   }
+  const versionChanged = cuidVersionChanged(builds.values());
+  if (versionChanged !== undefined) input.reportWarning?.(versionChanged);
   return ok(built.value.contract);
+}
+
+/** The warning that lists the fields for which Prisma 6 writes a version 1 CUID and Prisma 8 a version 2, or `undefined` when there are none. */
+function cuidVersionChanged(builds: Iterable<ModelBuild>): ContractSourceDiagnostic | undefined {
+  const fields = [...builds].flatMap(({ located, generatedValues }) =>
+    Object.values(located.symbol.fields).flatMap((field) => {
+      const attribute = field.attributes.find(({ name }) => name === 'default');
+      return attribute !== undefined && generatedValues.has(field.name) && isBareCuid(attribute)
+        ? [
+            {
+              name: `${located.symbol.name}.${field.name}`,
+              sourceId: located.sourceId,
+              span: attribute.span,
+            },
+          ]
+        : [];
+    }),
+  );
+  const [first] = fields;
+  if (first === undefined) return undefined;
+  return {
+    ...prisma6Diagnostic(
+      'PSL.PRISMA6_MONGO_CUID_VERSION_CHANGED',
+      `Prisma 6 generates version 1 CUIDs for @default(cuid()), and Prisma 8 generates version 2. A version 2 CUID has 24 characters and not 25, starts with any letter and not always with "c", and does not sort by creation time. So code that sorts by such a value, or checks its form, can go wrong with the values Prisma 8 generates. Stored values do not change. Write @default(cuid(2)) in this schema, and both clients generate version 2. This changes no stored value, and ends this warning. To keep version 1, pass the value in each create through Prisma 8. Fields: ${fields.map(({ name }) => name).join(', ')}`,
+      first.sourceId,
+      first.span,
+    ),
+    severity: 'warning',
+  };
 }
 
 function fieldNodeOf(fieldName: string, field: ContractField): FieldNode {
@@ -1132,15 +1211,63 @@ function isDefaultRefusedByPrisma6(
     case undefined:
       return false;
     case 'now':
-      return field.typeName !== 'DateTime';
-    case 'uuid':
+      return (
+        field.typeName !== 'DateTime' || generatorArgumentRefusal(attribute, ctx) !== undefined
+      );
     case 'cuid':
+      if (isVersion1Cuid(attribute)) return field.typeName !== 'String';
+      return field.typeName !== 'String' || generatorArgumentRefusal(attribute, ctx) !== undefined;
+    case 'uuid':
     case 'ulid':
     case 'nanoid':
-      return field.typeName !== 'String';
+      return field.typeName !== 'String' || generatorArgumentRefusal(attribute, ctx) !== undefined;
     default:
       return true;
   }
+}
+
+/** Whether a `@default` is `cuid()` without a version, for which Prisma 6 writes version 1. */
+function isBareCuid(attribute: ResolvedAttribute): boolean {
+  const expression = defaultExpression(attribute);
+  const call = expression === undefined ? undefined : FunctionCallAst.cast(expression.syntax);
+  return call?.path().join('.') === 'cuid' && [...call.args()].length === 0;
+}
+
+/** Whether a `@default` is `cuid(1)`, which Prisma 6 takes and Prisma 8 does not. */
+function isVersion1Cuid(attribute: ResolvedAttribute): boolean {
+  const call = prisma8GeneratorCall(attribute);
+  return call?.name === 'cuid' && call.args['version'] === 1;
+}
+
+/** Whether the function a `@default` calls could fill a field of this type, whatever its arguments. */
+function isTypeOfGeneratorFunction(attribute: ResolvedAttribute, field: FieldSymbol): boolean {
+  return (
+    !isStoredAsObjectId(field) &&
+    field.typeName === (defaultFunction(attribute) === 'now' ? 'DateTime' : 'String')
+  );
+}
+
+/** Why the function a `@default` calls does not take the arguments written, or `undefined` when it takes them. The functions of Prisma 8 decide. Prisma 6 takes the same arguments, and also `cuid(1)`. */
+function generatorArgumentRefusal(
+  attribute: ResolvedAttribute,
+  ctx: TypeContext,
+): string | undefined {
+  const name = defaultFunction(attribute);
+  const generatorFunction = name === undefined ? undefined : PRISMA6_GENERATOR_FUNCTIONS.get(name);
+  if (generatorFunction === undefined) return undefined;
+  const call = prisma8GeneratorCall(attribute);
+  if (call === undefined) {
+    return generatorFunction.parameter === undefined
+      ? `${name}() takes no argument`
+      : `${name}() takes at most one argument, a number without a name`;
+  }
+  const { DateTime, String: text } = ctx.binding.scalarCodecIds;
+  const resolution = ctx.generatorFunctions.resolve(call, {
+    codecId: call.name === 'now' ? DateTime : text,
+    typeParams: undefined,
+    length: undefined,
+  });
+  return !resolution.ok && resolution.reason === 'refused' ? resolution.message : undefined;
 }
 
 /** The stored value of the enum member a `@default` names, when `@map` makes it differ from the member's name. */
@@ -1165,15 +1292,29 @@ function defaultProblem(
   ctx: TypeContext,
 ): string {
   if (isDefaultRefusedByPrisma6(attribute, field, ctx)) {
+    const argumentRefusal =
+      owner.kind === 'model' && !field.list && isTypeOfGeneratorFunction(attribute, field)
+        ? generatorArgumentRefusal(attribute, ctx)
+        : undefined;
+    if (argumentRefusal !== undefined) {
+      return `. ${argumentRefusal}. Prisma 6 refuses this too. Correct the argument.`;
+    }
     return ', and Prisma 6 refuses it on this field on MongoDB too. Remove it.';
   }
   const isGenerated = defaultFunction(attribute) !== undefined;
+  if (isGenerated && owner.kind === 'model' && !field.list && isStoredAsObjectId(field)) {
+    const edit = isId ? 'Write @default(auto()) instead' : 'Remove the default';
+    return `. It generates no ObjectId, so every Prisma 6 create call that relies on it fails already. ${edit}.`;
+  }
+  if (owner.kind === 'model' && !field.list && isVersion1Cuid(attribute)) {
+    return '. It asks for version 1, and Prisma 8 generates only version 2. Write cuid(2), and both clients generate version 2. This changes no stored value. Or write cuid(), for which Prisma 6 still generates version 1.';
+  }
   const reason =
     owner.kind === 'type'
       ? 'Prisma 8 fills no value inside a composite type'
       : isGenerated && field.list
         ? 'Prisma 8 generates no value for a list'
-        : 'MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields';
+        : 'MongoDB stores no defaults, and Prisma 8 does not fill in a fixed value, only one that a function generates, such as `now()` or `uuid()`';
   const consequence = defaultRemovalConsequence(owner, field);
   if (isGenerated || field.optional || field.list || isId) {
     return `. ${reason}. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: ${consequence}. Set the value in the application code that creates documents, then remove the default.`;
@@ -1449,7 +1590,10 @@ function readModelField(
     );
     return;
   }
-  const defaultIsNow = generatedDefault !== undefined && defaultKind(generatedDefault) === 'now';
+  const onCreate =
+    generatedDefault === undefined
+      ? undefined
+      : generatorForDefault(generatedDefault, codecId, ctx.generatorFunctions);
   if (generatedDefault !== undefined) {
     const unsupported = () =>
       defaultUnsupported(
@@ -1461,25 +1605,33 @@ function readModelField(
         sourceId,
         ctx,
       );
-    if (!defaultIsNow || !isDateTime) {
+    if (onCreate === undefined) {
       diagnostics.push(unsupported());
       return;
     }
     ctx.words.set(refusalWordsKey('generatedList', symbol.name, field.name), unsupported);
   }
-  const generator =
-    updatedAt !== undefined || defaultIsNow
-      ? dateTimeNowGenerator(ctx.generatorFunctions, binding.scalarCodecIds.DateTime)
-      : undefined;
-  const phases: ExecutionMutationDefaultPhases | undefined =
-    generator === undefined
-      ? undefined
-      : updatedAt !== undefined
-        ? { onCreate: generator, onUpdate: generator }
-        : defaultIsNow
-          ? { onCreate: generator }
-          : undefined;
-  if (phases !== undefined) build.generatedValues.set(field.name, phases);
+  if (updatedAt !== undefined) {
+    const now = dateTimeNowGenerator(ctx.generatorFunctions, binding.scalarCodecIds.DateTime);
+    build.generatedValues.set(field.name, { onCreate: now, onUpdate: now });
+  } else if (onCreate !== undefined) {
+    build.generatedValues.set(field.name, { onCreate });
+  }
+}
+
+function generatorForDefault(
+  attribute: ResolvedAttribute,
+  codecId: string | undefined,
+  generatorFunctions: GeneratorFunctionRegistry,
+): ExecutionMutationDefaultValue | undefined {
+  const call = prisma8GeneratorCall(attribute);
+  if (call === undefined || codecId === undefined) return undefined;
+  const resolution = generatorFunctions.resolve(call, {
+    codecId,
+    typeParams: undefined,
+    length: undefined,
+  });
+  return resolution.ok ? resolution.generator : undefined;
 }
 
 /** Why Prisma 6 refuses a model's `@id`, and the edit it accepts, or `undefined` when it accepts the id. */

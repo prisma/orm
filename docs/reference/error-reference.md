@@ -1056,13 +1056,33 @@ An `@@index`, `@@unique`, or `@@fulltext` path that reaches into a composite typ
 
 The Prisma 6 MongoDB schema gives a contract that Prisma 8 rejects, for a cause the source has no specific diagnostic for: a structured error was thrown while the contract was built, or the contract failed the domain or storage check. This is a bug in Prisma ORM; the message names the cause, and the user should report it with the schema. Reported at the schema path by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file> <message>` (the terminal prints the code before it), and `where` carries `path`. Payload: none; the error's `providerMeta` carries `schemaPath` and the thrown error's `code`.
 
+### PSL.PRISMA6_MONGO_CUID_VERSION_CHANGED
+
+A warning, not an error: `contract emit` still writes the contract. For `@default(cuid())` the Prisma 6 client generates a version 1 CUID, and Prisma 8 has only version 2. The message lists every field concerned, such as `User.id`. Stored values don't change, and both clients read both versions.
+
+| | Version 1, from Prisma 6 | Version 2, from Prisma 8 |
+| --- | --- | --- |
+| Length | 25 characters | 24 characters |
+| First letter | always `c` | any letter |
+| Order | sorts by creation time | none |
+
+So look for code that depends on the older form before you create documents through Prisma 8. A query for the newest documents that sorts by the id misses new ones: sort by a field that holds the time. A check for a leading `c`, such as Zod's `z.string().cuid()`, refuses most new values.
+
+- **To use version 2 in both clients,** write `@default(cuid(2))` in the Prisma 6 schema, and run `prisma generate` with Prisma 6. Prisma 6.19.3 accepts it. It changes no stored value, and ends the warning.
+- **To keep version 1,** pass the value in each create through Prisma 8. The warning stays, because the contract still generates version 2 where no value is passed.
+
+Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`), once for the whole schema, at the first field it lists. Payload: none.
+
 ### PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED
 
-A `@default` other than `now()` on a `DateTime` field and `auto()` on the id.
+A `@default` other than `auto()` on the id, `now()` on a `DateTime` field, and `uuid()`, `cuid()`, `ulid()` or `nanoid()` on a `String` field. Those are read, and Prisma 8 generates the value on create. For `cuid()` it writes a version 2 CUID, where Prisma 6 writes version 1, and [`PSL.PRISMA6_MONGO_CUID_VERSION_CHANGED`](#pslprisma6_mongo_cuid_version_changed) warns of it.
 
-- **Prisma 6 refuses it too:** `dbgenerated(...)`, `null`, `auto()` on another field, `now()` on another type, or any default on a field whose type is `Unsupported("...")` or a composite type. Remove it.
+- **Prisma 6 refuses it too:** `dbgenerated(...)`, `null`, `auto()` on another field, `now()` or an id function on another type, or any default on a field whose type is `Unsupported("...")` or a composite type. Remove it.
+- **An argument the function does not take,** such as `nanoid(1)`, `uuid(5)` or `ulid(1)`. Prisma 6 refuses it too. Correct the argument; the message says what the function takes.
+- **`cuid(1)`.** It asks for version 1, and Prisma 8 generates only version 2. Write `cuid(2)`, and both clients generate version 2, which changes no stored value. Or write `cuid()`, for which Prisma 6 still generates version 1.
 - **A literal on a required field.** The Prisma 6 client fills it on create, and also when it reads a document that lacks the field. Without the default that read fails. So first write the value into every document that lacks it (filters on the value then find those documents, which they do not today), then set it in the application code that creates documents, and only then remove the default. The same holds for a field of a composite type, in every stored value of that type. The `$type` condition in the second update below keeps it from creating an embedded value where there is none. For an enum member with `@map`, write the stored value, not the member's name; Prisma 6 already fails to read a document that lacks such a field.
-- **A generated value such as `uuid()` or `cuid()`, or any default on an optional or list field.** The Prisma 6 client fills it on create only. Set the value in application code, then remove the default: a required field must then be passed to every Prisma 6 create call, and an optional or list field no longer gets the default.
+- **`uuid()`, `cuid()`, `ulid()` or `nanoid()` on an `@db.ObjectId` field.** None of them generates an ObjectId, so each Prisma 6 create call that relies on the default already fails (P2023). Write `@default(auto())` on the id, and remove the default from any other field.
+- **A generated value on a list or in a composite type, or a literal on an optional or list field.** The Prisma 6 client fills it on create only. Set the value in application code, then remove the default: a required field must then be passed to every Prisma 6 create call, and an optional or list field no longer gets the default.
 
 These updates write a literal default into the documents that lack it, for a field of a model, of an embedded value, and of a list of them:
 
@@ -1082,7 +1102,7 @@ db.Place.updateMany(
 );
 ```
 
-MongoDB has no stored defaults, and Prisma 8 fills only `now()`, on a `DateTime` field of a model that is not a list. It fills no value inside a composite type. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
+MongoDB stores no defaults, and Prisma 8 does not fill in a fixed value, only one that a function generates, on a field of a model that is not a list. It fills no value inside a composite type. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
 ### PSL.PRISMA6_MONGO_ID_INVALID
 

@@ -101,6 +101,8 @@ SQLite maps `sqlite/datetime@1` to `timestampNow`. Mongo maps `mongo/date@1` to 
 
 An entry also says which of the column's type parameters become generator params. The time generators take `precision`, so they write a value the column stores without rounding. `nanoid` takes its `size` from the call, or 21. It never reads the column's `length`, which would turn `VarChar(255)` into 255-character identifiers. Every identifier generator states how many characters it writes, and a column whose length, in its type's normal form, is shorter is refused, because the identifier does not fit: `uuid() writes 36 characters, which does not fit a column of 5 characters.` A bare `Char` counts as one character. SQLite columns are never refused for length, because SQLite stores the longer value. The arguments of `uuid`, `cuid` and `nanoid` are values of the target's integer type, read by the cast rule of [ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md) and then checked by the function (`PSL_INVALID_GENERATOR_ARGUMENT`); each target declares those three signatures with its integer type. (Amended by TML-3389.)
 
+MongoDB binds the five functions to `mongo/string@1`, and `uuid` to `mongo/uuid@1` as well. The MongoDB target declares them itself, with the same names, arguments, refusals and generators, because the SQL family's bindings add the length check and a MongoDB application must not depend on the SQL family. A test resolves the same calls on both and compares the results.
+
 
 Compatibility is checked by codec, not by data type. Two codecs of one data type expect different in-memory values, so a data-type check would accept a generator whose output the codec cannot encode.
 

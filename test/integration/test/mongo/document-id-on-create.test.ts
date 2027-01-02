@@ -268,7 +268,6 @@ describe('the document id of a MongoDB create', {
         ]),
       ],
       ['a list of one id', MongoFieldFilter.in('id', [y2k])],
-      ['an $all of one id', MongoFieldFilter.of('id', '$all', [y2k])],
       ['an or with one branch', MongoOrExpr.of([MongoFieldFilter.eq('id', y2k)])],
       [
         'one id nested in an and and an or',

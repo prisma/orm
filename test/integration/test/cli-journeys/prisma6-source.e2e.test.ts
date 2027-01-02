@@ -13,7 +13,7 @@
  *
  * A second schema has ids of several types, optional generated fields and
  * `Unsupported` fields. Its documents come from a run of Prisma 6.19.3. `test/mongo/prisma6-source/ids/ids.test.ts` reads and writes them
- * through the Prisma 8 client.
+ * through the Prisma 8 client. A third schema has ids and fields filled by `uuid()`, `cuid()`, `ulid()` and `nanoid()`. Its documents come from Prisma 6.19.3 too, and `test/mongo/prisma6-source/generated-ids/generated-ids.test.ts` reads and writes them through the Prisma 8 client.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { timeouts } from '@repo/test-utils';
@@ -22,6 +22,9 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import generatedIdsContractJson from '../mongo/prisma6-source/generated-ids/_fixture/generated/contract.json' with {
+  type: 'json',
+};
 import idsContractJson from '../mongo/prisma6-source/ids/_fixture/generated/contract.json' with {
   type: 'json',
 };
@@ -40,7 +43,7 @@ const JOURNEY_FIXTURES = join(
   '../fixtures/cli/cli-e2e-test-app/fixtures/mongo-cli-journeys',
 );
 
-const IDS_FIXTURE = join(__dirname, '../mongo/prisma6-source/ids/_fixture');
+const PRISMA6_SOURCE_DIR = join(__dirname, '../mongo/prisma6-source');
 
 /** Splices the database name into the replica set URI, keeping its query. */
 function buildMongoUri(baseUri: string, dbName: string): string {
@@ -286,27 +289,41 @@ withTempDir(({ createTempDir }) => {
       expect(verify.exitCode, `db verify --strict\n${output(verify)}`).toBe(0);
     });
 
-    describe('with ids of several types, optional generated fields and Unsupported fields', () => {
+    describe.each([
+      {
+        name: 'ids of every type, optional generated fields and Unsupported fields',
+        fixture: join(PRISMA6_SOURCE_DIR, 'ids/_fixture'),
+        contractJson: idsContractJson,
+        uniqueIndex: { collection: 'Session', field: 'token' },
+      },
+      {
+        name: 'generated ids and fields',
+        fixture: join(PRISMA6_SOURCE_DIR, 'generated-ids/_fixture'),
+        contractJson: generatedIdsContractJson,
+        uniqueIndex: { collection: 'Nanoid', field: 'slug' },
+      },
+    ])('with $name', ({ fixture, contractJson, uniqueIndex }) => {
       const db = () => client.db(dbName);
 
       beforeEach(async () => {
         await db().dropDatabase();
         const documents: Record<string, BSON.Document[]> = BSON.EJSON.parse(
-          readFileSync(join(IDS_FIXTURE, 'documents.json'), 'utf-8'),
+          readFileSync(join(fixture, 'documents.json'), 'utf-8'),
           { relaxed: false },
         );
         for (const [collection, stored] of Object.entries(documents)) {
           await db().collection(collection).insertMany(stored);
         }
+        const { collection, field } = uniqueIndex;
         await db()
-          .collection('Session')
-          .createIndex({ token: 1 }, { name: 'Session_token_key', unique: true });
+          .collection(collection)
+          .createIndex({ [field]: 1 }, { name: `${collection}_${field}_key`, unique: true });
       });
 
       it('contract emit, db sign, and db verify --strict succeed with no findings', async () => {
-        const ctx = await emitAndSign(join(IDS_FIXTURE, 'schema.prisma'));
+        const ctx = await emitAndSign(join(fixture, 'schema.prisma'));
         expect(JSON.parse(readFileSync(join(ctx.testDir, 'contract.json'), 'utf-8'))).toEqual(
-          idsContractJson,
+          contractJson,
         );
 
         const verify = await runDbVerify(ctx, ['--json', '--strict']);

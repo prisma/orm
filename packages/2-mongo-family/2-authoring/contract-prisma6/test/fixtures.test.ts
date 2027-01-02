@@ -18,6 +18,7 @@ const CASES: readonly string[] = [
   'enum-refused',
   'enums',
   'fulltext',
+  'generated-values',
   'generator-ignored',
   'generator-not-closed-before-datasource',
   'generator-not-closed-before-model',

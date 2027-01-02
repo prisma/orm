@@ -1,0 +1,18 @@
+{
+  "ts": {
+    "code": "CONTRACT.DEFAULT_INVALID",
+    "message": "Field \"Doc.id\": uuid() does not apply to codec \"mongo/objectId@1\"."
+  },
+  "psl": [
+    {
+      "code": "PSL_GENERATOR_NOT_APPLICABLE",
+      "message": "Field \"Doc.id\": uuid() does not apply to codec \"mongo/objectId@1\". No generator function applies to this codec.",
+      "spanText": "uuid()"
+    },
+    {
+      "code": "PSL_GENERATOR_NOT_APPLICABLE",
+      "message": "Field \"Doc.count\": nanoid() does not apply to codec \"mongo/int32@1\". No generator function applies to this codec.",
+      "spanText": "nanoid()"
+    }
+  ]
+}

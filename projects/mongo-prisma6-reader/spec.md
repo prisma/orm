@@ -97,9 +97,9 @@ MongoDB registers the generator functions SQL has: `uuid()`, `uuid(7)`, `cuid(2)
 
 The generators exist in `@internal/ids`. The SQL family's bindings refuse a column too short for the identifier, a concern MongoDB does not have, and depending on the SQL family would pull it into every MongoDB application. So `@internal/target-mongo`, which owns the MongoDB codecs and already declares `now`, declares the signatures, bindings and descriptors, and `@internal/adapter-mongo` registers the run-time generators, as the PostgreSQL and SQLite adapters do. Sharing the SQL family's code would mean moving it into `packages/1-framework`, which the repository's framework rule refuses for code that moves only to be shared; what ADR 256 keeps single, the registry, the check and the apply loop, stays the framework's. The argument limits come from `@internal/ids`, and a test resolves the same calls on both families and compares the results.
 
-Upsert by id generates none, by the rule above.
+Upsert by id generates none, by the rule above. An `$all` with one value does not count as giving the id, because its values are sent unencoded.
 
-The Prisma 6 reader then reads `@default(uuid())`, `uuid(4)`, `uuid(7)`, `cuid()`, `cuid(2)`, `ulid()`, `nanoid()` and `nanoid(n)` as `onCreate`. `cuid()` with no argument becomes `cuid(2)`, as the Prisma 7 reader does it: Prisma 6 writes a version 1 id there. The two look different and do not sort together, so the guide says so and shows how to keep version 1 by passing the id.
+The Prisma 6 reader then reads `@default(uuid())`, `uuid(4)`, `uuid(7)`, `cuid()`, `cuid(2)`, `ulid()`, `nanoid()` and `nanoid(n)` as `onCreate`. `cuid()` with no argument becomes `cuid(2)`, as the Prisma 7 reader does it: Prisma 6 writes a version 1 id there. The two look different and do not sort together, so the reader warns at `contract emit`, and the guide says so and shows how to keep version 1 by passing the id. `cuid(1)` asks for version 1 and is refused, with the advice to write `cuid(2)`.
 
 ### Referential actions are read, and one warning lists them
 

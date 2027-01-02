@@ -1,0 +1,60 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Uuid {
+  id     String  @id @default(uuid()) @map("_id")
+  token  String  @default(uuid(7))
+  label  String?
+  events Event[]
+}
+
+model Uuid4 {
+  id String @id @default(uuid(4)) @map("_id")
+}
+
+model Uuid7 {
+  id String @id @default(uuid(7)) @map("_id")
+}
+
+model Cuid {
+  id   String  @id @default(cuid()) @map("_id")
+  code String? @default(cuid()) @map("short_code")
+}
+
+model Cuid1 {
+  id String @id @default(cuid(1)) @map("_id")
+}
+
+model Cuid2 {
+  id String @id @default(cuid(2)) @map("_id")
+}
+
+model Ulid {
+  id String @id @default(ulid()) @map("_id")
+}
+
+model Nanoid {
+  id   String @id @default(nanoid()) @map("_id")
+  slug String @unique @default(nanoid(8))
+}
+
+model Event {
+  id     String @id @default(cuid()) @map("_id")
+  uuidId String
+  uuid   Uuid   @relation(fields: [uuidId], references: [id])
+}
+
+model ObjectIdField {
+  id  String @id @default(auto()) @map("_id") @db.ObjectId
+  ref String @default(uuid()) @db.ObjectId
+}
+
+model ObjectIdId {
+  id String @id @default(cuid()) @map("_id") @db.ObjectId
+}

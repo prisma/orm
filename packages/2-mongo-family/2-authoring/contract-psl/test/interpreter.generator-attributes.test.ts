@@ -174,6 +174,70 @@ model Click {
   });
 });
 
+describe('Mongo PSL @default with a function that generates a value', () => {
+  it.each([
+    ['uuid()', '@onCreate(uuid())'],
+    ['cuid()', '@onCreate(cuid(2))'],
+    ['ulid()', '@onCreate(ulid())'],
+    ['nanoid()', '@onCreate(nanoid())'],
+    ['ksuid()', '@onCreate(ksuid())'],
+  ])('%s names %s', (written, replacement) => {
+    expect(
+      diagnostics(`model Post {
+  id String @id @map("_id") @default(${written})
+}`),
+    ).toEqual([
+      {
+        code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
+        message: `Field "Post.id" uses unsupported attribute "@default". Use ${replacement} instead; MongoDB has no database defaults.`,
+      },
+    ]);
+  });
+
+  const noReplacement =
+    "MongoDB has no database defaults. @onCreate(...) lets Prisma generate a value, where the field's type allows it.";
+
+  it.each([
+    ['ObjectId', 'uuid()'],
+    ['Int', 'now()'],
+    ['String', 'now()'],
+    ['String', 'uuid(7)'],
+    ['String', 'cuid(1)'],
+    ['String', '"text"'],
+    ['Int', 'autoincrement()'],
+    ['String[]', 'uuid()'],
+    ['String @onCreate(ulid())', 'uuid()'],
+  ])('on a %s field, %s names no replacement', (type, written) => {
+    expect(
+      diagnostics(`model Post {
+  id    ObjectId @id @map("_id")
+  token ${type} @default(${written})
+}`),
+    ).toContainEqual({
+      code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
+      message: `Field "Post.token" uses unsupported attribute "@default". ${noReplacement}`,
+    });
+  });
+
+  it('on a field of a variant, which takes no generator, names no replacement', () => {
+    expect(
+      diagnostics(`model Event {
+  id   ObjectId @id @map("_id")
+  kind String
+  @@discriminator(kind)
+}
+
+model Click {
+  token String @default(uuid())
+  @@base(Event, "click")
+}`),
+    ).toContainEqual({
+      code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
+      message: `Field "Click.token" uses unsupported attribute "@default". ${noReplacement}`,
+    });
+  });
+});
+
 describe('Mongo PSL generated values keyed by collection', () => {
   it('emit one ref for a generator on the base model, shared by its variants', () => {
     const result = interpret(`model Event {

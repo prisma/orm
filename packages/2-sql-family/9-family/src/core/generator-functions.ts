@@ -115,7 +115,7 @@ function nanoidBinding(codecIds: readonly string[]): GeneratorFunctionBinding {
       const explicit = args['size'];
       if (explicit !== undefined && !isNanoidSize(explicit)) {
         return refused(
-          `nanoid: size must be between ${NANOID_SIZE.min} and ${NANOID_SIZE.max}, got ${String(explicit)}`,
+          `nanoid: size must be ${typeof explicit === 'number' && !Number.isInteger(explicit) ? 'a whole number ' : ''}between ${NANOID_SIZE.min} and ${NANOID_SIZE.max}, got ${String(explicit)}`,
         );
       }
       return explicit === undefined ? generated('nanoid') : generated('nanoid', { size: explicit });

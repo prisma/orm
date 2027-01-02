@@ -24,6 +24,13 @@ model Post {
   author    User                   @relation(fields: [authorId], references: [id])
   createdAt temporal.CreatedAt
   updatedAt temporal.UpdatedAt
+  slug      String                 @onCreate(nanoid(8))
+  token     String?                @onCreate(cuid(2))
 
   @@index([authorId], map: "Post_authorId_idx")
+}
+
+model Tag {
+  id   String @id @map("_id") @onCreate(uuid(7))
+  name String
 }

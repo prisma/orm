@@ -27,6 +27,13 @@ model Post {
   author    User     @relation(fields: [authorId], references: [id])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  slug      String   @default(nanoid(8))
+  token     String?  @default(cuid())
 
   @@index([authorId])
+}
+
+model Tag {
+  id   String @id @default(uuid(7)) @map("_id")
+  name String
 }

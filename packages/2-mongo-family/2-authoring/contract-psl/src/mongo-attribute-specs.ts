@@ -75,14 +75,40 @@ const UNLOWERED_FIELD_ATTRIBUTE_HINTS: ReadonlyMap<string, string> = new Map([
   ['updatedAt', 'Use @onCreate(now()) @onUpdate(now()), or type the field temporal.UpdatedAt.'],
 ]);
 
-const DEFAULT_NOW_HINT = 'Use @onCreate(now()) instead; MongoDB has no database defaults.';
+const ON_CREATE_CALLS: ReadonlyMap<string, string> = new Map([
+  ['DateTime now()', 'now()'],
+  ['String uuid()', 'uuid()'],
+  ['String cuid()', 'cuid(2)'],
+  ['String ulid()', 'ulid()'],
+  ['String nanoid()', 'nanoid()'],
+  ['String ksuid()', 'ksuid()'],
+]);
 
-/** The hint for an attribute MongoDB PSL does not lower, naming what to write instead. */
-export function unloweredAttributeHint(attribute: ResolvedAttribute): string | undefined {
-  if (attribute.name === 'default' && attribute.args[0]?.value.replace(/\s/g, '') === 'now()') {
-    return DEFAULT_NOW_HINT;
-  }
-  return UNLOWERED_FIELD_ATTRIBUTE_HINTS.get(attribute.name);
+function takesOnCreate(field: FieldSymbol, owner: UnsupportedAttribute['owner']): boolean {
+  const isVariant = owner.kind === 'model' && owner.attributes.some(({ name }) => name === 'base');
+  return (
+    owner.kind !== 'compositeType' &&
+    !isVariant &&
+    !field.list &&
+    field.typeConstructor === undefined &&
+    !field.attributes.some(({ name }) => name === 'onCreate')
+  );
+}
+
+/** The hint for a `@default`. It names the `@onCreate` to write for a call without arguments on a plain `String` or `DateTime` field. */
+export function defaultHint(
+  attribute: ResolvedAttribute,
+  target: Pick<UnsupportedAttribute, 'field' | 'owner'> | undefined,
+): string {
+  const field = target?.field;
+  const written = attribute.args[0]?.value.replace(/\s/g, '');
+  const call =
+    target !== undefined && field !== undefined && takesOnCreate(field, target.owner)
+      ? ON_CREATE_CALLS.get(`${field.typeName} ${written}`)
+      : undefined;
+  return call === undefined
+    ? "MongoDB has no database defaults. @onCreate(...) lets Prisma generate a value, where the field's type allows it."
+    : `Use @onCreate(${call}) instead; MongoDB has no database defaults.`;
 }
 
 function ownerDeclaration(owner: UnsupportedAttribute['owner']) {
@@ -116,7 +142,10 @@ export function describeUnsupportedMongoAttribute(
     }
     if (field === undefined) return undefined;
     const base = `Field "${owner.name}.${field.name}" uses unsupported attribute "@${attribute.name}"`;
-    const hint = unloweredAttributeHint(attribute);
+    const hint =
+      attribute.name === 'default'
+        ? defaultHint(attribute, { field, owner })
+        : UNLOWERED_FIELD_ATTRIBUTE_HINTS.get(attribute.name);
     return {
       code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
       message: hint === undefined ? base : `${base}. ${hint}`,
