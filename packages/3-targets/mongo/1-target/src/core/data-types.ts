@@ -27,7 +27,11 @@ import {
   refuseWrongShape,
   SAFE_INTEGER_RANGE,
 } from '@internal/framework-components/codec';
-import { type MongoTemporaryValue, mongoDataType } from '@internal/mongo-contract/data-type';
+import {
+  type MongoTemporaryValue,
+  type MongoTextForm,
+  mongoDataType,
+} from '@internal/mongo-contract/data-type';
 import {
   withoutZerosBelowAMillisecond,
   withThreeFractionDigits,
@@ -53,6 +57,7 @@ import {
   spellObjectIdJson,
   spellUuidJson,
 } from './bson-scalar-helpers';
+import { MONGO_DURATION_TEXT_FORM, MONGO_TIME_TEXT_FORM } from './text-forms';
 
 /** The vector's dimension: the TypeScript type `Vector<n>` and the type's reader read it. */
 export const mongoVectorParams = arktype({ '+': 'reject', 'length?': 'number.integer >= 1' });
@@ -178,7 +183,7 @@ function storedStringDataType(
   id: string,
   stored: (text: string) => string,
   expected: string,
-  options: { readonly respell: boolean; readonly zero: string },
+  options: { readonly respell: boolean; readonly zero: string; readonly textForm: MongoTextForm },
 ) {
   const fromString: Cast = (value) =>
     typeof value === 'string' ? stored(value) : refuseWrongShape(value, 'text');
@@ -192,6 +197,7 @@ function storedStringDataType(
     read,
     ...ifDefined('spell', options.respell ? spell : undefined),
     bsonTypes: ['string'],
+    textForm: options.textForm,
     temporaryValue: storedTextTemporaryValue(stored(options.zero)),
     casts: { [mongoString.id]: fromString },
   });
@@ -263,7 +269,7 @@ export const mongoTime = storedStringDataType(
   'mongo/time',
   mongoTimeText,
   'ISO 8601 time of day text with at most three fraction digits, as in "09:30:00"',
-  { respell: true, zero: '00:00:00' },
+  { respell: true, zero: '00:00:00', textForm: MONGO_TIME_TEXT_FORM },
 );
 
 /** A length of time, stored as the ISO 8601 duration it was written as, `PT1H30M`. Equal durations can be written differently, `P1D` and `PT24H`, so a duration keeps its spelling. */
@@ -271,7 +277,7 @@ export const mongoDuration = storedStringDataType(
   'mongo/duration',
   mongoDurationText,
   'an ISO 8601 duration, as in "PT1H30M"',
-  { respell: false, zero: 'PT0S' },
+  { respell: false, zero: 'PT0S', textForm: MONGO_DURATION_TEXT_FORM },
 );
 
 const MILLISECONDS_PER_DAY = 86_400_000;

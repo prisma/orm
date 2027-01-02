@@ -44,6 +44,7 @@
 (not exported) interface CastFieldOptions
 (not exported) interface CastFieldOptions, readonly optional property filter?: Document
 (not exported) interface CastFieldOptions, readonly optional property list?: boolean
+(not exported) interface CastFieldOptions, readonly optional property via?: string
 (not exported) interface CastFieldOptions, readonly required property collection: string
 (not exported) interface CastFieldOptions, readonly required property field: string
 (not exported) interface CastFieldOptions, readonly required property from: readonly string[]

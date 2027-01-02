@@ -20,6 +20,11 @@ import {
 } from '@internal/framework-components/runtime';
 import type { MongoCodecTypesBase } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoDriver, MongoLoweredDraft } from '@internal/mongo-lowering';
+import {
+  addWriteAppliedToDecodeFailure,
+  assertShapeCodecsRegistered,
+  rememberWriteResultFromDriver,
+} from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
   MongoCodecLookup,
@@ -28,10 +33,11 @@ import type {
   MongoQueryPlan,
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
+import type { AnyMongoDmlWireCommand } from '@internal/mongo-wire';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
-import { decodeMongoRow } from './codecs/decoding';
+import { decodeMongoRow, type ReturningCommand } from './codecs/decoding';
 import { runtimeLog } from './console-log';
 import { computeMongoContentHash } from './content-hash';
 import type { MongoExecutionPlan } from './mongo-execution-plan';
@@ -69,6 +75,18 @@ type MongoStatementOptions = StatementOptions<
   MongoParamRefMutator,
   MongoMiddlewareContext
 >;
+
+/** The commands that change documents. Any other one counts as a read. */
+const WRITE_COMMANDS: ReadonlySet<string> = new Set<AnyMongoDmlWireCommand['kind']>([
+  'insertOne',
+  'insertMany',
+  'updateOne',
+  'updateMany',
+  'deleteOne',
+  'deleteMany',
+  'findOneAndUpdate',
+  'findOneAndDelete',
+]);
 
 function isUnknownRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -399,20 +417,40 @@ class MongoRuntimeImpl
     exec: MongoExecutionPlan,
     codecCtx: CodecCallContext,
   ): Promise<StatementSteps<Row>> {
-    const { resultShape } = exec;
+    const { resultShape, command } = exec;
+    if (resultShape !== undefined) {
+      assertShapeCodecsRegistered(resultShape, this.#codecs, command.collection);
+    }
+    const isWrite = WRITE_COMMANDS.has(command.kind);
+    // Stays false when a middleware supplies the rows, because then nothing was written.
+    let written = false;
+    const returnedBy = (): ReturningCommand => {
+      if (!isWrite) return 'read';
+      if (command.kind === 'insertOne' || command.kind === 'insertMany') return 'insert';
+      return written && command.kind === 'findOneAndDelete' ? 'delete' : 'write';
+    };
+    const decode = (row: unknown, shape: MongoResultShape): Promise<unknown> => {
+      const { collection } = command;
+      const decoded = decodeMongoRow(row, shape, this.#codecs, collection, codecCtx, returnedBy());
+      return written
+        ? decoded.catch((error: unknown) => {
+            throw addWriteAppliedToDecodeFailure(error);
+          })
+        : decoded;
+    };
     return run.openRows(
       exec,
-      () => this.runDriver(exec),
+      () => {
+        written = isWrite;
+        return this.runDriver(exec);
+      },
       (row) => {
         checkAborted(codecCtx, 'stream');
+        if (written) rememberWriteResultFromDriver(row);
         return blindCast<
           Row | Promise<Row>,
           'a driver row, decoded by the result shape when the plan has one, matches the plan _row phantom'
-        >(
-          resultShape === undefined
-            ? row
-            : decodeMongoRow(row, resultShape, this.#codecs, exec.command.collection, codecCtx),
-        );
+        >(resultShape === undefined ? row : decode(row, resultShape));
       },
     );
   }

@@ -7,7 +7,11 @@ import type {
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
-import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';
+import {
+  MongoMigrationRunner,
+  mongoTargetDescriptor,
+  serializeMongoOps,
+} from '@internal/target-mongo/control';
 import { collMod } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
@@ -169,7 +173,7 @@ export function useUsersDatabase(dbName: string) {
       ],
       destinationContract: contract,
       policy,
-      frameworkComponents: [],
+      frameworkComponents: [mongoTargetDescriptor],
     });
   }
 

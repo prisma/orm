@@ -10,12 +10,14 @@ import type {
 import { valueObjectAt } from '@internal/contract/types';
 import type { TypeLookups } from '@internal/framework-components/codec';
 import { assertDefined } from '@internal/utils/assertions';
+import { ifDefined } from '@internal/utils/defined';
 import type { MongoModelStorage } from './contract-types';
 import { MongoValidator } from './ir/mongo-validator';
 import {
   acceptedValuesOfCodec,
   bsonTypesOfCodec,
   type MongoAcceptedValues,
+  textFormOfCodec,
 } from './mongo-data-type';
 import { modelKey, recursiveGroupsOf, valueObjectKey } from './recursive-groups';
 import { isEmbedRelation } from './relation-fields';
@@ -180,29 +182,21 @@ function fieldToBsonSchema(
     );
     if (bsonTypes.length === 0) return anyValueSchema(field);
     const accepted = acceptedValuesOfCodec(field.type.codecId, lookups);
-    const schemaOf = (nullable: boolean) =>
-      valueSchema(nullable ? withNull(bsonTypes) : bsonTypes, accepted);
-
+    const textForm = textFormOfCodec(field.type.codecId, lookups);
     const enumValues =
-      field.valueSet !== undefined ? (valueSets[field.valueSet.entityName]?.values ?? null) : null;
-
-    if (field.many) {
-      const items = schemaOf(field.many.elementNullable);
-      if (enumValues) {
-        items['enum'] = field.many.elementNullable ? [...enumValues, null] : enumValues;
-      }
-      return { bsonType: field.nullable ? ['null', 'array'] : 'array', items };
-    }
-
-    if (field.nullable) {
-      const s = schemaOf(true);
-      if (enumValues) s['enum'] = [...enumValues, null];
-      return s;
-    }
-
-    const s = schemaOf(false);
-    if (enumValues) s['enum'] = enumValues;
-    return s;
+      field.valueSet === undefined ? undefined : valueSets[field.valueSet.entityName]?.values;
+    const schemaOf = (nullable: boolean): Record<string, unknown> => ({
+      ...valueSchema(nullable ? withNull(bsonTypes) : bsonTypes, accepted),
+      ...(enumValues === undefined
+        ? ifDefined('pattern', textForm?.pattern)
+        : { enum: nullable ? [...enumValues, null] : enumValues }),
+    });
+    return field.many
+      ? {
+          bsonType: field.nullable ? ['null', 'array'] : 'array',
+          items: schemaOf(field.many.elementNullable),
+        }
+      : schemaOf(field.nullable);
   }
 
   if (field.type.kind === 'valueObject') {

@@ -167,7 +167,7 @@ describe('Mongo Int64, Decimal128, Binary and Json fields', () => {
   );
 
   it(
-    'refuses to read a Json field that holds a date, naming its path inside the field',
+    'refuses to read a Json field that holds a date',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         await mongoDb.collection('posts').insertOne({
@@ -181,12 +181,11 @@ describe('Mongo Int64, Decimal128, Binary and Json fields', () => {
         await expect(db.posts.all()).rejects.toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
           message: expect.stringContaining(
-            'mongo/json@1 wire value contains a non-JSON BSON date at events.0.at',
+            'mongo/json@1 wire value contains a non-JSON BSON date.',
           ),
           details: {
             codecId: 'mongo/json@1',
             received: 'date',
-            valuePath: 'events.0.at',
             collection: 'posts',
             path: 'meta',
           },

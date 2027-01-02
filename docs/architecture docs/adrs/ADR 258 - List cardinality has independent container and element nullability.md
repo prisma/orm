@@ -90,7 +90,7 @@ SQLite has no scalar-list capability, so it has no storage or enforcement behavi
 
 ### Runtime codecs preserve null at either level
 
-A whole-list `null` bypasses list traversal. Within a present nullable-element list, each `null` element bypasses the element codec while non-null elements are encoded or decoded normally. Strictness is enforced at authoring and, where supported, by generated storage constraints rather than by making shared runtime loops reject null defensively.
+A whole-list `null` bypasses list traversal. Within a present nullable-element list, each `null` element bypasses the element codec while non-null elements are encoded or decoded normally. Strictness is enforced at authoring and, on SQL, by generated storage constraints rather than by making shared runtime loops reject null defensively. A MongoDB read refuses a `null` in a list whose elements are required, unless their type holds `null`, as `Json` and `Bson` do, because a collection can lack a validator ([ADR 356](<./ADR 356 - A MongoDB read returns a value of the field's type, or fails.md>)); [some reads don't do this yet](<./ADR 356 - A MongoDB read returns a value of the field's type, or fails.md#not-reached-yet>).
 
 Defaults follow the same rule: a nullable-element list may contain bare `null`; a strict-element list rejects it. The quoted string `"null"` remains an ordinary string value.
 
@@ -125,6 +125,8 @@ The later Mongo container-validator correction in [PR #30568](https://github.com
 - TypeScript authoring rejects widened boolean options; callers that choose field shape dynamically must resolve that choice before constructing the statically typed field.
 
 ## Alternatives considered
+
+**Leave a `null` in a MongoDB list to the database, as on SQL.** This was the design before reads checked it. Rejected: a collection that Prisma doesn't manage, or that comes from a Prisma 6 schema, has no validator, so the read returned a `null` that the element's type excludes.
 
 **Use whole-field `nullable` for both axes.** Rejected: one boolean cannot represent four combinations, and a nullable list is semantically different from a list containing nullable elements.
 

@@ -14,6 +14,22 @@ import { fromContractJson, toContractJson } from './contract-json';
 
 const call = {};
 
+const UNREADABLE_TIMES = ['noon', '09:30', '09:30:00', '09:30:00.0000', '09:30:00.000\n'];
+
+function wrongFormError(codecId: string, example: string) {
+  return {
+    code: 'RUNTIME.DECODE_FAILED',
+    message: `Codec '${codecId}' cannot read the stored value: the text is not in the form that the field requires. A correct one looks like "${example}".`,
+    meta: { codecId },
+    nextActions: [
+      { label: 'Declare the field String, if it is meant to hold any text' },
+      {
+        label: `Otherwise, correct the program that wrote it, and rewrite the stored text to look like "${example}"`,
+      },
+    ],
+  };
+}
+
 describe('mongo/date-instant@1', () => {
   it('writes a Temporal.Instant as a BSON date and reads it back', async () => {
     const wire = await mongoDateInstantCodec.toWire(
@@ -127,9 +143,13 @@ describe('mongo/date-string@1', () => {
     ).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
       message: expect.stringContaining(
-        "Codec 'mongo/date-string@1' cannot read 2024-02-29T09:30:00.000Z: a calendar date is stored as a BSON date at midnight UTC.",
+        "Codec 'mongo/date-string@1' cannot read the stored value: a calendar date is stored as a BSON date at midnight UTC, and this one is at another time.",
       ),
-      meta: { codecId: 'mongo/date-string@1', value: '2024-02-29T09:30:00.000Z' },
+      meta: { codecId: 'mongo/date-string@1' },
+      nextActions: [
+        { label: 'Declare the field DateTime, if it holds a time of day' },
+        { label: 'Otherwise, store the date at midnight UTC' },
+      ],
     });
   });
 
@@ -185,7 +205,7 @@ describe('mongo/date-temporal@1', () => {
       mongoDateTemporalCodec.fromWire(new Date('2024-02-29T00:00:00.001Z'), call),
     ).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
-      meta: { codecId: 'mongo/date-temporal@1', value: '2024-02-29T00:00:00.001Z' },
+      meta: { codecId: 'mongo/date-temporal@1' },
     });
   });
 
@@ -213,11 +233,10 @@ describe('mongo/time-string@1', () => {
     });
   });
 
-  it('refuses to read a string that is not a time of day', async () => {
-    await expect(mongoTimeStringCodec.fromWire('noon', call)).rejects.toMatchObject({
-      code: 'RUNTIME.DECODE_FAILED',
-      message: expect.stringContaining("Codec 'mongo/time-string@1' cannot read"),
-    });
+  it.each(UNREADABLE_TIMES)('refuses to read %j, without showing it', async (text) => {
+    await expect(mongoTimeStringCodec.fromWire(text, call)).rejects.toMatchObject(
+      wrongFormError('mongo/time-string@1', '09:30:00.000'),
+    );
   });
 });
 
@@ -229,6 +248,12 @@ describe('mongo/time-temporal@1', () => {
       wire: '09:30:00.500',
       read: '09:30:00.5',
     });
+  });
+
+  it.each(UNREADABLE_TIMES)('refuses to read %j', async (text) => {
+    await expect(mongoTimeTemporalCodec.fromWire(text, call)).rejects.toMatchObject(
+      wrongFormError('mongo/time-temporal@1', '09:30:00.000'),
+    );
   });
 
   it('refuses digits below a millisecond', async () => {
@@ -245,6 +270,12 @@ describe('mongo/duration-string@1', () => {
       wire: 'PT1H30M',
       read: 'PT1H30M',
     });
+  });
+
+  it.each(['90 minutes', 'P', 'PT', 'PT1H30M\n'])('refuses to read %j', async (text) => {
+    await expect(mongoDurationStringCodec.fromWire(text, call)).rejects.toMatchObject(
+      wrongFormError('mongo/duration-string@1', 'PT1H30M'),
+    );
   });
 
   it('refuses text that is not a duration', async () => {

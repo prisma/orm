@@ -11,6 +11,7 @@ import {
   SAFE_INTEGER_BIGINT_RANGE,
   SAFE_INTEGER_RANGE,
 } from '@internal/framework-components/codec';
+import { bsonClassTag } from '@internal/mongo-value';
 import { dateOfThisRealm, isDate, isValidDate } from '@internal/type-implementations/date';
 import {
   decimalTextWithoutExponent,
@@ -22,6 +23,7 @@ import { ifDefined } from '@internal/utils/defined';
 import type { NextAction } from '@internal/utils/structured-error';
 import { counted } from '@internal/utils/text';
 import { Binary, Decimal128, Double, Long, ObjectId, UUID } from 'bson';
+import { BSON_TYPE_BY_TAG } from './bson-types';
 import { mongoTargetError } from './mongo-target-errors';
 
 const BASE64_TEXT = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -29,10 +31,7 @@ const BASE64_TEXT = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3
 /**
  * Checks the BSON type tag rather than `instanceof`: the driver deserialises with its own load of `bson` (CommonJS, where this module may be loaded as ESM), so a value read from the database need not be an instance of the class imported here.
  */
-function hasBsonTypeTag(
-  value: unknown,
-  tag: 'Long' | 'Decimal128' | 'Binary' | 'ObjectId',
-): boolean {
+function hasBsonTypeTag(value: unknown, tag: 'Long' | 'Binary' | 'ObjectId'): boolean {
   return (
     typeof value === 'object' && value !== null && '_bsontype' in value && value._bsontype === tag
   );
@@ -43,11 +42,32 @@ function isLong(value: unknown): value is Long {
 }
 
 function isDecimal128(value: unknown): value is Decimal128 {
-  return hasBsonTypeTag(value, 'Decimal128');
+  return typeof value === 'object' && value !== null && bsonClassTag(value) === 'Decimal128';
 }
 
 function isBinary(value: unknown): value is Binary {
   return hasBsonTypeTag(value, 'Binary');
+}
+
+/**
+ * Turns a stored `int`, `long` or `double` into a `number` or `bigint`. The driver returns one of these already, or an `Int32`, `Double` or `Long`, as `promoteValues`, `promoteLongs` and `useBigInt64` decide. Any other value is returned as it is.
+ */
+function unwrapNumber(wire: unknown): unknown {
+  if (typeof wire !== 'object' || wire === null) return wire;
+  switch (bsonClassTag(wire)) {
+    case 'Int32':
+    case 'Double':
+      return Number(wire);
+    case 'Long':
+      return isLong(wire) ? wire.toBigInt() : wire;
+    default:
+      return wire;
+  }
+}
+
+/** Whether the driver read `wire` as binary data. A stored document with a `_bsontype` key is not that. */
+function isStoredBinary(wire: unknown): wire is Binary {
+  return typeof wire === 'object' && wire !== null && bsonClassTag(wire) === 'Binary';
 }
 
 /** `RUNTIME.DECODE_FAILED` for binary data of a subtype the codec does not read. */
@@ -115,6 +135,112 @@ function refuseType(
     `value must be ${expected}; received ${received}`,
     value,
     nextActions,
+  );
+}
+
+/** What the driver handed over, by its BSON type as far as that is known, and never by its value. */
+function describeWire(wire: unknown): string {
+  if (typeof wire === 'bigint') return 'a BSON long';
+  if (typeof wire !== 'object') return `a ${typeof wire}`;
+  if (wire === null) return 'null';
+  if (Array.isArray(wire)) return 'an array';
+  if (isDate(wire)) {
+    return isValidDate(wire) ? 'a BSON date' : 'a BSON date outside the range of a JavaScript Date';
+  }
+  if (wire instanceof RegExp) return 'a BSON regex';
+  if (wire instanceof Uint8Array) return 'BSON binData';
+  const tag = bsonClassTag(wire);
+  return tag === undefined || tag === 'DBRef'
+    ? 'a document'
+    : `a BSON ${BSON_TYPE_BY_TAG[tag] ?? tag}`;
+}
+
+function refuseWire(
+  codecId: string,
+  expected: string,
+  wire: unknown,
+  received = describeWire(wire),
+): never {
+  return decodeFailed(codecId, `wire value must be ${expected}; received ${received}`, wire);
+}
+
+export function stringDecode(codecId: string, wire: unknown): string {
+  return typeof wire === 'string' ? wire : refuseWire(codecId, 'a string', wire);
+}
+
+export function booleanDecode(codecId: string, wire: unknown): boolean {
+  return typeof wire === 'boolean' ? wire : refuseWire(codecId, 'a boolean', wire);
+}
+
+export function dateDecode(codecId: string, wire: unknown): Date {
+  return isValidDate(wire) ? wire : refuseWire(codecId, 'a BSON date', wire);
+}
+
+export function objectIdDecode(codecId: string, wire: unknown): string {
+  const hex =
+    typeof wire === 'object' && wire !== null && bsonClassTag(wire) === 'ObjectId'
+      ? hexStringOf(wire)
+      : undefined;
+  return hex ?? refuseWire(codecId, 'an ObjectId', wire);
+}
+
+/** The `number` equal to a stored `int`, `long` or `double`; `undefined` for a `long` that no `number` equals and for any other value. */
+function exactNumberOf(wire: unknown): number | undefined {
+  const stored = unwrapNumber(wire);
+  if (typeof stored === 'number') return stored;
+  if (typeof stored !== 'bigint') return undefined;
+  const number = Number(stored);
+  return BigInt(number) === stored ? number : undefined;
+}
+
+/** Describes a stored value that `exactNumberOf` refused. A `long` gets a text of its own, because it is refused only when a `double` can't hold it exactly. */
+function describeRefusedAsDouble(wire: unknown): string {
+  return typeof unwrapNumber(wire) === 'bigint'
+    ? 'a BSON long that a double would round'
+    : describeWire(wire);
+}
+
+export function doubleDecode(codecId: string, wire: unknown): number {
+  return (
+    exactNumberOf(wire) ?? refuseWire(codecId, 'a number', wire, describeRefusedAsDouble(wire))
+  );
+}
+
+export function vectorDecode(codecId: string, wire: unknown): readonly number[] {
+  if (!Array.isArray(wire)) return refuseWire(codecId, 'an array of numbers', wire);
+  if (wire.every((element) => typeof element === 'number')) return wire;
+  return wire.map(
+    (element, index) =>
+      exactNumberOf(element) ??
+      refuseWire(
+        codecId,
+        'an array of numbers',
+        wire,
+        `an array whose element ${index} is ${describeRefusedAsDouble(element)}`,
+      ),
+  );
+}
+
+/** Why a stored value is not a whole number that the type holds: its fraction or its size when it is a number, and otherwise its type. */
+function describeNotWhole(wire: unknown): string {
+  const stored = unwrapNumber(wire);
+  if (typeof stored === 'number' && Number.isFinite(stored) && !Number.isInteger(stored)) {
+    return 'a number with a fraction';
+  }
+  return typeof stored === 'number' || typeof stored === 'bigint'
+    ? 'a number outside the range'
+    : describeWire(wire);
+}
+
+export function int32Decode(codecId: string, wire: unknown): number {
+  const stored = unwrapNumber(wire);
+  const number = typeof stored === 'bigint' ? Number(stored) : stored;
+  if (typeof number === 'number' && isIntegerIn(number, INT32_RANGE)) return number;
+  return refuseWire(
+    codecId,
+    `a whole number from ${INT32_RANGE.min} to ${INT32_RANGE.max}`,
+    wire,
+    describeNotWhole(wire),
   );
 }
 
@@ -292,28 +418,34 @@ export function int64Encode(codecId: string, value: bigint): Long {
   return Long.fromBigInt(requireInt64(codecId, value));
 }
 
+const REWRITE_AS_LONG: NextAction = {
+  kind: 'user-choice',
+  label:
+    'Rewrite each such stored value as a long, rounded or cut off: { $toLong: { $round: [<value>, 0] } }, or $trunc in place of $round',
+  reason:
+    'The upgrade guide step prisma6-int-written-as-long has the queries for a plain field, a list and a list of composite values.',
+};
+
 /**
  * A stored double with a fraction, which a 64-bit integer codec cannot read. Such values were written through a Prisma 6 `Int` while its contract used the 32-bit codec, which took any number.
  */
 function refuseFractionalDouble(codecId: string, wire: number): never {
   return decodeFailed(
     codecId,
-    `wire value is the fractional double ${wire}, and a 64-bit integer holds whole numbers only. Rewrite each such stored value as a long, rounded or cut off ({ $toLong: { $round: [<value>, 0] } }, or $trunc in place of $round), mapping over the list when the value sits in one. The upgrade guide step prisma6-int-written-as-long has the queries for a plain field, a list and a list of composite values.`,
+    'wire value must be a whole number; received a number with a fraction',
     wire,
+    [REWRITE_AS_LONG],
   );
 }
 
-/**
- * The driver promotes a stored `long` that fits in 53 bits to a `number`, and hands larger ones over as `Long`, so both arrive here.
- */
-export function int64Decode(codecId: string, wire: Long | number | bigint): bigint {
+export function int64Decode(codecId: string, stored: unknown): bigint {
+  const wire = unwrapNumber(stored);
   if (typeof wire === 'bigint') return wire;
-  if (isLong(wire)) return wire.toBigInt();
   if (typeof wire === 'number' && Number.isSafeInteger(wire)) return BigInt(wire);
   if (typeof wire === 'number' && Number.isFinite(wire) && !Number.isInteger(wire)) {
     return refuseFractionalDouble(codecId, wire);
   }
-  return decodeFailed(codecId, 'wire value must be a Long or a safe integer', wire);
+  return refuseWire(codecId, 'a Long or a safe integer', stored, describeNotWhole(stored));
 }
 
 /**
@@ -345,30 +477,19 @@ export function int64NumberEncode(codecId: string, value: number): Long {
 
 function safeIntegerOf(codecId: string, value: bigint): number {
   if (value < SAFE_INTEGER_BIGINT_RANGE.min || value > SAFE_INTEGER_BIGINT_RANGE.max) {
-    decodeFailed(
-      codecId,
-      `wire value must be a whole number ${SAFE_INTEGERS}; received ${value}`,
-      value,
-    );
+    refuseWire(codecId, `a whole number ${SAFE_INTEGERS}`, value, 'a number outside the range');
   }
   return Number(value);
 }
 
-/**
- * The driver hands a stored `long` over as a `number` when it fits in 53 bits (the default `promoteLongs`), as a `Long` otherwise or with `promoteLongs: false`, and as a `bigint` with `useBigInt64`.
- */
-export function int64NumberDecode(codecId: string, wire: Long | number | bigint): number {
+export function int64NumberDecode(codecId: string, stored: unknown): number {
+  const wire = unwrapNumber(stored);
   if (typeof wire === 'bigint') return safeIntegerOf(codecId, wire);
-  if (isLong(wire)) return safeIntegerOf(codecId, wire.toBigInt());
-  if (isIntegerIn(wire, SAFE_INTEGER_RANGE)) return wire;
+  if (typeof wire === 'number' && isIntegerIn(wire, SAFE_INTEGER_RANGE)) return wire;
   if (typeof wire === 'number' && Number.isFinite(wire) && !Number.isInteger(wire)) {
     return refuseFractionalDouble(codecId, wire);
   }
-  return decodeFailed(
-    codecId,
-    `wire value must be a whole number ${SAFE_INTEGERS}; received ${describeReceived(wire)}`,
-    wire,
-  );
+  return refuseWire(codecId, `a whole number ${SAFE_INTEGERS}`, stored, describeNotWhole(stored));
 }
 
 export function int64NumberToJson(codecId: string, value: number): string {
@@ -411,14 +532,14 @@ export function decimal128Encode(codecId: string, value: string): Decimal128 {
 
 export function decimal128Wire(codecId: string, wire: unknown): Decimal128 {
   if (!isDecimal128(wire)) {
-    return decodeFailed(codecId, 'wire value must be a Decimal128', wire);
+    return refuseWire(codecId, 'a Decimal128', wire);
   }
   return wire;
 }
 
 export function decimal128Decode(codecId: string, wire: Decimal128): string {
   if (!isDecimal128(wire)) {
-    return decodeFailed(codecId, 'wire value must be a Decimal128', wire);
+    return refuseWire(codecId, 'a Decimal128', wire);
   }
   const text = decimalTextWithoutExponent(wire.toString());
   if (text === undefined) return decodeFailed(codecId, 'wire value is not decimal text', wire);
@@ -461,12 +582,8 @@ export function binaryEncode(codecId: string, value: Uint8Array): Binary {
   return new Binary(value);
 }
 
-const LEAVE_OUT_ON_PRISMA_6 =
-  'In a Prisma 6 schema, leave the field out with select instead, and load related documents with a query of their own, until the project moves to a Prisma 8 schema; Unsupported("...") is read as Bson there, but hides the field from the Prisma 6 client.';
-
 const UUID_GUIDE_URL =
   'https://github.com/prisma/orm/blob/main/docs/reference/scalar-types.md#uuids-and-binary-subtypes';
-const UUID_GUIDE = `How to: ${UUID_GUIDE_URL}`;
 
 const OPEN_UUID_GUIDE: NextAction = {
   kind: 'open-url',
@@ -491,7 +608,7 @@ function refuseBinarySubtype(codecId: string, wire: Binary): never {
   if (isUuidBinary(wire)) {
     return binaryDecodeFailed(
       codecId,
-      `wire value is a UUID, binary data of subtype 4, and a Uint8Array would lose the subtype. Declare the field Uuid, after rewriting any plain bytes the field also holds. If you cannot rewrite those, declare it Bson, which reads both; an _id cannot be Bson. ${LEAVE_OUT_ON_PRISMA_6} ${UUID_GUIDE}`,
+      'wire value is a UUID, binary data of subtype 4, and a Uint8Array would lose the subtype',
       subtype,
       [
         {
@@ -507,7 +624,7 @@ function refuseBinarySubtype(codecId: string, wire: Binary): never {
   }
   return binaryDecodeFailed(
     codecId,
-    `wire value is binary data of subtype ${subtype}, and a Uint8Array would lose the subtype. Declare the field Bson, which keeps it. An _id cannot be Bson: read such an _id with db.raw. ${LEAVE_OUT_ON_PRISMA_6}`,
+    `wire value is binary data of subtype ${subtype}, and a Uint8Array would lose the subtype`,
     subtype,
     [
       {
@@ -523,12 +640,8 @@ function refuseBinarySubtype(codecId: string, wire: Binary): never {
  * Copies the bytes of a `Binary` of subtype 0 into a plain `Uint8Array`, which cannot hold a subtype, so any other subtype is refused, and so is a bare `Uint8Array`, whose subtype is unknown.
  */
 export function binaryDecode(codecId: string, wire: Binary): Uint8Array {
-  if (!isBinary(wire)) {
-    return decodeFailed(
-      codecId,
-      `wire value must be a Binary; received ${describeReceived(wire)}`,
-      wire,
-    );
+  if (!isStoredBinary(wire)) {
+    return refuseWire(codecId, 'a Binary', wire);
   }
   if (wire.sub_type !== Binary.SUBTYPE_DEFAULT) return refuseBinarySubtype(codecId, wire);
   return new Uint8Array(wire.value());
@@ -573,10 +686,10 @@ export function uuidEncode(codecId: string, value: string): UUID {
 }
 
 export function uuidDecode(codecId: string, wire: Binary): string {
-  if (!isBinary(wire)) {
+  if (!isStoredBinary(wire)) {
     return decodeFailed(
       codecId,
-      `wire value must be a UUID, binary data of subtype 4; received ${describeReceived(wire)}`,
+      `wire value must be a UUID, binary data of subtype 4; received ${describeWire(wire)}`,
       wire,
       typeof wire === 'string'
         ? [
@@ -630,13 +743,13 @@ function notAUuidActions(wire: Binary): readonly NextAction[] | undefined {
 function notAUuid(wire: Binary): string {
   switch (wire.sub_type) {
     case Binary.SUBTYPE_DEFAULT:
-      return `was written as plain binary data, subtype 0, and a UUID is subtype 4. If the bytes are a UUID, rewrite the stored value as one, or declare the field Bson, which reads both; an _id cannot be Bson. If they are not, declare the field Bytes. ${UUID_GUIDE}`;
+      return 'was written as plain binary data, subtype 0, and a UUID is subtype 4';
     case Binary.SUBTYPE_UUID_OLD:
-      return `is a UUID in the old form, subtype 3. Drivers wrote its bytes in different orders, so which UUID it is cannot be known. Rewrite the stored value as subtype 4, reading the bytes in the order of the driver that wrote them. ${UUID_GUIDE}`;
+      return 'is a UUID in the old form, subtype 3. Drivers wrote its bytes in different orders, so which UUID it is cannot be known';
     case Binary.SUBTYPE_UUID:
-      return `is binary data of subtype 4 with ${counted(wire.length(), 'byte')}, and a UUID has 16.`;
+      return `is binary data of subtype 4 with ${counted(wire.length(), 'byte')}, and a UUID has 16`;
     default:
-      return `is binary data of subtype ${wire.sub_type}, and a UUID is subtype 4. Declare the field Bson, which keeps the subtype. An _id cannot be Bson: read such an _id with db.raw.`;
+      return `is binary data of subtype ${wire.sub_type}, and a UUID is subtype 4`;
   }
 }
 

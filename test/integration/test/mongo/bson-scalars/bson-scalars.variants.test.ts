@@ -67,7 +67,7 @@ describe('Mongo fields declared only on a variant', () => {
   );
 
   it(
-    'refuse a stored non-JSON value in a Json field on read, naming its path',
+    'refuse a stored non-JSON value in a Json field on read, naming the field',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         await mongoDb.collection('assets').insertOne({
@@ -79,7 +79,7 @@ describe('Mongo fields declared only on a variant', () => {
 
         await expect(db.assets.variant('photo').all().toArray()).rejects.toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
-          details: { collection: 'assets', path: 'exif', valuePath: 'list.0' },
+          details: { collection: 'assets', path: 'exif', received: 'date' },
         });
       }),
     timeouts.spinUpMongoMemoryServer,

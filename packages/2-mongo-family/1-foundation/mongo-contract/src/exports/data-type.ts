@@ -4,6 +4,7 @@ export type {
   MongoDataTypeFacts,
   MongoDataTypeSpec,
   MongoTemporaryValue,
+  MongoTextForm,
 } from '../mongo-data-type';
 export {
   acceptedValuesOfCodec,

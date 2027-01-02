@@ -22,7 +22,7 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | After GA |
 | B1 | `storage` lists each collection's documents | TML-2961 | A1 | In review, #31647 |
 | B3.1 | A number field accepts every number that Prisma reads from it | TML-4753 | B1, #31620 | In progress |
-| B3.2 | Patterns for `Time` and `Duration` | TML-3821 | B3.1 | Not started |
+| B3.2 | Patterns for `Time` and `Duration` | TML-3821 | B3.1 | In progress |
 | B3.3 | The order of variants, and `null` for an embedded model | TML-4003 | B3.1 | Not started |
 | B3.4 | No validator on a time series | TML-4131 | B3.1 | Not started |
 | B3.5 | A changed number of root models, and the advice for a rename | TML-4155 | B3.1 | Not started |
@@ -66,6 +66,7 @@ The work stays on two branches:
 - **Where:** `mongo-type-changes.ts`, `mongo-data-transforms.ts`, `mongo-stored-key-planning.ts`, `mongo-documents-not-rewritten.ts`.
 - **After B1:** the contract records the data type of every scalar in `storage`, so the planner can compare the two contracts without asking a codec, also one that is no longer registered.
 - **Notes:** confirmed by a run. First the mechanism, with `Date` as the type that uses it: a data type declares the condition for values it does not hold. `Uuid` and `Bytes` (project 1.10) declare theirs once the type exists and `ops.json` holds BSON values (project 1.2). A5 and `Uuid` ship in the same release. An operation that only checks has an empty `run`; if the reader of `ops.json` in 8.0.1-ea.0 refuses that, this part moves to group B. If the work is larger than one slice, tell the coordinator.
+- **No cast to a type that has a pattern,** such as from `DateTime` to `Time` with `--delete`. It writes text that never fits, so the check of the documents stops the migration afterwards.
 
 ### A6. A validator too large for MongoDB is refused at emit
 

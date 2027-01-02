@@ -17,7 +17,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'a3789f4b59b06e8e7e654892b99104fee15b968c7dd357cd04f1a0edfb8f0477'>;
+  StorageHashBase<'03c1b947d8a876a71fb58ef9220a45281d2cf3ed3c2891ad8f12d26f74ecb750'>;
 export type ExecutionHash =
   ExecutionHashBase<'49b17a8997b247e62af7473a68657ce5afc00086da229149a6119a02b1a63c67'>;
 export type ProfileHash =
@@ -92,18 +92,33 @@ type ContractBase = Omit<
                   readonly bsonType: 'object';
                   readonly properties: {
                     readonly _id: { readonly bsonType: 'objectId' };
-                    readonly closesAt: { readonly bsonType: 'string' };
+                    readonly closesAt: {
+                      readonly bsonType: 'string';
+                      readonly pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}$(?!\\n)';
+                    };
                     readonly createdAt: { readonly bsonType: 'date' };
                     readonly createdAtS: { readonly bsonType: 'date' };
                     readonly createdAtT: { readonly bsonType: 'date' };
-                    readonly createdAtTime: { readonly bsonType: 'string' };
-                    readonly createdAtTimeT: { readonly bsonType: 'string' };
+                    readonly createdAtTime: {
+                      readonly bsonType: 'string';
+                      readonly pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}$(?!\\n)';
+                    };
+                    readonly createdAtTimeT: {
+                      readonly bsonType: 'string';
+                      readonly pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}$(?!\\n)';
+                    };
                     readonly createdOn: { readonly bsonType: 'date' };
                     readonly createdOnT: { readonly bsonType: 'date' };
                     readonly deliverBy: { readonly bsonType: 'date' };
                     readonly label: { readonly bsonType: 'string' };
-                    readonly lasts: { readonly bsonType: 'string' };
-                    readonly opensAt: { readonly bsonType: 'string' };
+                    readonly lasts: {
+                      readonly bsonType: 'string';
+                      readonly pattern: '^([+-]P(?!$)([0-9]+Y)?([0-9]+M)?([0-9]+W)?([0-9]+D)?(T(?!$)([0-9]+H)?([0-9]+M)?([0-9]+(\\.[0-9]+)?S)?)?|P(?!$)(-?[0-9]+Y)?(-?[0-9]+M)?(-?[0-9]+W)?(-?[0-9]+D)?(T(?!$)(-?[0-9]+H)?(-?[0-9]+M)?(-?[0-9]+(\\.[0-9]+)?S)?)?)$(?!\\n)';
+                    };
+                    readonly opensAt: {
+                      readonly bsonType: 'string';
+                      readonly pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}$(?!\\n)';
+                    };
                     readonly paidAt: { readonly bsonType: 'date' };
                     readonly settledAt: { readonly bsonType: 'date' };
                     readonly shipBy: { readonly bsonType: 'date' };

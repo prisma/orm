@@ -28,12 +28,13 @@ import {
   calendarDateFromWire,
   dateFromWire,
   midnightUtcOf,
+  requireStoredText,
   storedTextForWrite,
-  storedTextFromWire,
   storedTextOfTemporal,
   type TemporalCodecIdentity,
   temporalFromStoredText,
 } from './date-time-values';
+import { MONGO_DURATION_TEXT_FORM, MONGO_TIME_TEXT_FORM } from './text-forms';
 
 const INSTANT: TemporalCodecIdentity = {
   codecId: MONGO_DATE_INSTANT_CODEC_ID,
@@ -129,7 +130,13 @@ export const mongoDateTemporalCodec = mongoCodec({
 export const mongoTimeStringCodec = mongoCodec({
   typeId: MONGO_TIME_STRING_CODEC_ID,
   dataType: mongoTime,
-  fromWire: (wire: string) => storedTextFromWire(MONGO_TIME_STRING_CODEC_ID, wire, mongoTimeText),
+  fromWire: (wire: string) =>
+    requireStoredText(
+      MONGO_TIME_STRING_CODEC_ID,
+      wire,
+      mongoTimeText,
+      MONGO_TIME_TEXT_FORM.example,
+    ),
   toWire: (value: string) => storedTextForWrite(MONGO_TIME_STRING_CODEC_ID, value, mongoTimeText),
   toDataTypeValue: (value: string) =>
     mongoTime.valueFrom(storedTextForWrite(MONGO_TIME_STRING_CODEC_ID, value, mongoTimeText), {}),
@@ -143,7 +150,12 @@ export const mongoTimeTemporalCodec = mongoCodec({
   fromWire: (wire: string) =>
     temporalFromStoredText(
       PLAIN_TIME,
-      storedTextFromWire(MONGO_TIME_TEMPORAL_CODEC_ID, wire, mongoTimeText),
+      requireStoredText(
+        MONGO_TIME_TEMPORAL_CODEC_ID,
+        wire,
+        mongoTimeText,
+        MONGO_TIME_TEXT_FORM.example,
+      ),
       (temporal, text) => temporal.PlainTime.from(text),
     ),
   toWire: (value: Temporal.PlainTime) => plainTimeText(value),
@@ -159,7 +171,12 @@ export const mongoDurationStringCodec = mongoCodec({
   typeId: MONGO_DURATION_STRING_CODEC_ID,
   dataType: mongoDuration,
   fromWire: (wire: string) =>
-    storedTextFromWire(MONGO_DURATION_STRING_CODEC_ID, wire, mongoDurationText),
+    requireStoredText(
+      MONGO_DURATION_STRING_CODEC_ID,
+      wire,
+      mongoDurationText,
+      MONGO_DURATION_TEXT_FORM.example,
+    ),
   toWire: (value: string) =>
     storedTextForWrite(MONGO_DURATION_STRING_CODEC_ID, value, mongoDurationText),
   fromDataTypeValue: (value: DataTypeValue<string>) => value.value,

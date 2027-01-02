@@ -48,28 +48,38 @@ export function storedTextForWrite(
   }
 }
 
-/** The stored form of a BSON string MongoDB returned, as `stored` reads it; text `stored` refuses is refused as `RUNTIME.DECODE_FAILED`. */
-export function storedTextFromWire(
+/** Returns the string from MongoDB if `stored`, which puts a text into the stored form, leaves it unchanged. Any other fails with `RUNTIME.DECODE_FAILED`, also a correct value in another form, such as `09:30` for `09:30:00.000`, because MongoDB compares the texts and doesn't find the two equal. */
+export function requireStoredText(
   codecId: string,
   wire: unknown,
   stored: (text: string) => string,
+  example: string,
 ): string {
   if (typeof wire !== 'string') {
     throw errorDateTimeUnreadable({
       codecId,
-      value: String(wire),
       detail: `MongoDB returned ${describeValue(wire)}, not a string.`,
     });
   }
+  if (isStoredUnchanged(wire, stored)) return wire;
+  throw errorDateTimeUnreadable({
+    codecId,
+    detail: `the text is not in the form that the field requires. A correct one looks like ${JSON.stringify(example)}.`,
+    nextActions: [
+      { kind: 'edit-file', label: 'Declare the field String, if it is meant to hold any text' },
+      {
+        kind: 'user-choice',
+        label: `Otherwise, correct the program that wrote it, and rewrite the stored text to look like ${JSON.stringify(example)}`,
+      },
+    ],
+  });
+}
+
+function isStoredUnchanged(text: string, stored: (text: string) => string): boolean {
   try {
-    return stored(wire);
-  } catch (cause) {
-    throw errorDateTimeUnreadable({
-      codecId,
-      value: JSON.stringify(wire),
-      detail: messageOf(cause),
-      cause,
-    });
+    return stored(text) === text;
+  } catch {
+    return false;
   }
 }
 
@@ -78,7 +88,6 @@ export function dateFromWire(codecId: string, wire: unknown): Date {
   if (isValidDate(wire)) return wire;
   throw errorDateTimeUnreadable({
     codecId,
-    value: String(wire),
     detail: `MongoDB returned ${describeValue(wire)}, not a BSON date.`,
   });
 }
@@ -100,9 +109,12 @@ export function calendarDateFromWire(codecId: string, wire: unknown): string {
   if (isAtMidnightUtc(date)) return calendarDateTextOf(date);
   throw errorDateTimeUnreadable({
     codecId,
-    value: date.toISOString(),
     detail:
-      'a calendar date is stored as a BSON date at midnight UTC. A field that holds a time of day is a DateTime.',
+      'a calendar date is stored as a BSON date at midnight UTC, and this one is at another time.',
+    nextActions: [
+      { kind: 'edit-file', label: 'Declare the field DateTime, if it holds a time of day' },
+      { kind: 'user-choice', label: 'Otherwise, store the date at midnight UTC' },
+    ],
   });
 }
 
@@ -129,9 +141,13 @@ export function temporalFromStoredText<T>(
   if (read.kind === 'unreadable') {
     throw errorDateTimeUnreadable({
       codecId: identity.codecId,
-      value: JSON.stringify(text),
-      detail: `${identity.temporalTag} cannot hold it: ${read.detail}. Use ${identity.stringType} to read the field as text.`,
-      cause: read.cause,
+      detail: `${identity.temporalTag} cannot hold it.`,
+      nextActions: [
+        {
+          kind: 'edit-file',
+          label: `Declare the field ${identity.stringType}, which reads it as text`,
+        },
+      ],
     });
   }
   return read.value;

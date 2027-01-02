@@ -10,6 +10,7 @@ import type {
   PrismaCollectionOperations,
 } from '@internal/family-mongo/control-adapter';
 import { collationsMatch, verifyMongoSchema } from '@internal/family-mongo/schema-verify';
+import type { DataType } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import {
   APP_SPACE_ID,
@@ -59,7 +60,7 @@ import {
   validatorDocumentShapesOf,
   validatorRootShapesOf,
 } from '@internal/mongo-contract';
-import type { MongoAcceptedValues } from '@internal/mongo-contract/data-type';
+import { isMongoDataType, type MongoAcceptedValues } from '@internal/mongo-contract/data-type';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
   AnyMongoInspectionCommand,
@@ -900,6 +901,31 @@ function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undef
 interface DocumentField {
   readonly type: string;
   readonly value: unknown;
+  /** If `value` is a list, its elements with the BSON type of each. */
+  readonly elements?: readonly DocumentField[];
+}
+
+function documentFieldOf(type: string, value: unknown, elementTypes: unknown): DocumentField {
+  return {
+    type,
+    value,
+    ...(Array.isArray(value) && Array.isArray(elementTypes)
+      ? {
+          elements: value.map((each, index) => ({
+            type: String(elementTypes[index]),
+            value: each,
+          })),
+        }
+      : {}),
+  };
+}
+
+/** Finds the example that a data type declares together with a pattern, and `undefined` if none declares the pattern. */
+type ExampleLookup = (pattern: string) => string | undefined;
+
+function exampleLookupOf(types: readonly DataType[]): ExampleLookup {
+  const forms = types.flatMap((type) => (isMongoDataType(type) ? (type.mongo.textForm ?? []) : []));
+  return (pattern) => forms.find((form) => form.pattern === pattern)?.example;
 }
 
 /** Why a number isn't one of the accepted `values`, as the end of `holds 2.5 in "age", ...`. */
@@ -933,6 +959,60 @@ function typeProblem(
   }
   const problem = numberProblem(Number(value), values);
   return problem === undefined ? undefined : `holds ${mongoshText(value)} in ${named}, ${problem}`;
+}
+
+/** Why a text isn't in the form that a property schema's `pattern` asks for. A pattern that somebody wrote for MongoDB's engine gets no reason if JavaScript can't read it. */
+function patternProblem(
+  { type, value }: DocumentField,
+  schema: unknown,
+  named: string,
+  exampleOf: ExampleLookup,
+): string | undefined {
+  const pattern = isRecord(schema) ? schema['pattern'] : undefined;
+  if (type !== 'string' || typeof value !== 'string' || typeof pattern !== 'string') {
+    return undefined;
+  }
+  let matches: boolean;
+  try {
+    matches = new RegExp(pattern, 'u').test(value);
+  } catch {
+    return undefined;
+  }
+  if (matches) return undefined;
+  const example = exampleOf(pattern);
+  return example === undefined
+    ? `holds a text in ${named} that is not in the form that the new validator requires there`
+    : `holds a text in ${named} that is not in the form that the field requires (a correct one looks like ${JSON.stringify(example)})`;
+}
+
+function enumProblem({ value }: DocumentField, schema: unknown, named: string): string | undefined {
+  const allowed: unknown = Reflect.get(Object(schema), 'enum');
+  return !Array.isArray(allowed) ||
+    allowed.some((member) => canonicalize(member) === canonicalize(value))
+    ? undefined
+    : `holds ${mongoshText(value)} in ${named}, a value the new validator does not allow there`;
+}
+
+/** Why the elements of a list do not fit. It reports only the first wrong element of each BSON type, because a list may hold thousands. The objects of a list are checked in `documentProblems`. */
+function scalarElementProblems(
+  { elements = [] }: DocumentField,
+  schema: unknown,
+  named: string,
+  exampleOf: ExampleLookup,
+): readonly string[] {
+  const items = onlyFormOf(schema)?.['items'];
+  if (items === undefined || nestedShapeOf(items) !== undefined) return [];
+  const inElement = `an element of the list ${named}`;
+  const byType = new Map<string, string>();
+  for (const element of elements) {
+    if (byType.has(element.type)) continue;
+    const problem =
+      typeProblem(element, items, inElement) ??
+      patternProblem(element, items, inElement, exampleOf) ??
+      enumProblem(element, items, inElement);
+    if (problem !== undefined) byType.set(element.type, problem);
+  }
+  return [...byType.values()];
 }
 
 /** The fields an object schema requires and declares, and whether it allows any other. */
@@ -976,6 +1056,7 @@ function problemsAgainst(
   fields: ReadonlyMap<string, DocumentField>,
   shape: FieldsShape,
   updatePrefix: string,
+  exampleOf: ExampleLookup,
 ): readonly DocumentProblem[] {
   const named = (field: string) => fieldInMessage(updatePrefix, field);
   const unreadable = (field: string) =>
@@ -993,15 +1074,17 @@ function problemsAgainst(
     if (unreadable(field) !== undefined) return [];
     return typeProblem(held, shape.properties[field], named(field)) ?? [];
   });
-  const outsideEnum = [...fields].flatMap(([field, { value }]) => {
-    const allowed: unknown = Reflect.get(Object(shape.properties[field]), 'enum');
-    return !Array.isArray(allowed) ||
-      allowed.some((member) => canonicalize(member) === canonicalize(value))
-      ? []
-      : [
-          `holds ${mongoshText(value)} in ${named(field)}, a value the new validator does not allow there`,
-        ];
+  const misspelled = [...fields].flatMap(([field, held]) => {
+    if (unreadable(field) !== undefined) return [];
+    return patternProblem(held, shape.properties[field], named(field), exampleOf) ?? [];
   });
+  const wrongElements = [...fields].flatMap(([field, held]) => {
+    if (unreadable(field) !== undefined) return [];
+    return scalarElementProblems(held, shape.properties[field], named(field), exampleOf);
+  });
+  const outsideEnum = [...fields].flatMap(
+    ([field, held]) => enumProblem(held, shape.properties[field], named(field)) ?? [],
+  );
   const undeclared = shape.closed
     ? [...fields.keys()]
         .filter(
@@ -1016,10 +1099,9 @@ function problemsAgainst(
     : [];
   return [
     ...unchecked.map((text) => ({ text, uncheckable: true })),
-    ...[...missing, ...retyped, ...outsideEnum, ...undeclared].map((text) => ({
-      text,
-      uncheckable: false,
-    })),
+    ...[...missing, ...retyped, ...misspelled, ...wrongElements, ...outsideEnum, ...undeclared].map(
+      (text) => ({ text, uncheckable: false }),
+    ),
   ];
 }
 
@@ -1030,7 +1112,10 @@ function problemsAgainst(
 function shapeOfDocument(
   fields: ReadonlyMap<string, DocumentField>,
   shapes: readonly ValidatorDocumentShape[],
+  exampleOf: ExampleLookup,
 ): ValidatorDocumentShape | undefined {
+  const problemCount = (shape: ValidatorDocumentShape) =>
+    problemsAgainst(fields, shape, '', exampleOf).length;
   const selected = shapes.filter(
     ({ discriminator }) =>
       discriminator !== undefined &&
@@ -1038,10 +1123,7 @@ function shapeOfDocument(
   );
   return (selected.length > 0 ? selected : shapes).reduce<ValidatorDocumentShape | undefined>(
     (best, shape) =>
-      best === undefined ||
-      problemsAgainst(fields, shape, '').length < problemsAgainst(fields, best, '').length
-        ? shape
-        : best,
+      best === undefined || problemCount(shape) < problemCount(best) ? shape : best,
     undefined,
   );
 }
@@ -2470,6 +2552,9 @@ export class MongoMigrationRunner {
                 failing,
                 options.destinationContract,
                 { operationIndex, plan: operations, skips, migration },
+                exampleLookupOf(
+                  options.frameworkComponents.flatMap(({ dataTypes }) => dataTypes ?? []),
+                ),
               )) ??
               runnerFailure(
                 'MIGRATION.PRECHECK_FAILED',
@@ -2980,6 +3065,7 @@ export class MongoMigrationRunner {
       readonly skips: boolean;
       readonly migration: MigrationOfOperation;
     },
+    exampleOf: ExampleLookup,
   ): Promise<MongoMigrationRunnerResult | undefined> {
     const { operationIndex, plan } = position;
     const source = sourceOf(position.migration);
@@ -3007,18 +3093,11 @@ export class MongoMigrationRunner {
     );
     const one = documents === 1;
     const documentObjectId = counted?.['documentId'];
-    const document = { source: failed.source, collection, id: documentObjectId };
-    const [fields = new Map<string, DocumentField>()] = await this.fieldsOfObjects(document, [
-      '$$ROOT',
-    ]);
-    const shape =
-      fields.size === 0
-        ? undefined
-        : shapeOfDocument(fields, validatorDocumentShapesOf(Reflect.get(validator, '$jsonSchema')));
-    const problems =
-      shape === undefined
-        ? []
-        : await this.documentProblems(document, ['$$ROOT'], [fields], shape, '');
+    const { fields, problems } = await this.explanationOf(
+      { source: failed.source, collection, id: documentObjectId },
+      validator,
+      exampleOf,
+    );
     const nested = nestedFindings(touched, fields);
     const shownProblems = [
       ...problems,
@@ -3157,6 +3236,38 @@ export class MongoMigrationRunner {
   }
 
   /**
+   * The fields of a document and why it does not fit `validator`. Both are only explanation, so a read that fails leaves them out: with the BSON type of each element of a very long list, the result exceeds the 16 MB that MongoDB allows.
+   */
+  private async explanationOf(
+    document: {
+      readonly source: MongoQueryPlan;
+      readonly collection: string;
+      readonly id: unknown;
+    },
+    validator: Readonly<Record<string, unknown>>,
+    exampleOf: ExampleLookup,
+  ): Promise<{
+    readonly fields: ReadonlyMap<string, DocumentField>;
+    readonly problems: readonly DocumentProblem[];
+  }> {
+    const unexplained = { fields: new Map<string, DocumentField>(), problems: [] };
+    try {
+      const [fields] = await this.fieldsOfObjects(document, ['$$ROOT']);
+      if (fields === undefined) return unexplained;
+      const shapes = validatorDocumentShapesOf(Reflect.get(validator, '$jsonSchema'));
+      const shape = shapeOfDocument(fields, shapes, exampleOf);
+      const problems =
+        shape === undefined
+          ? []
+          : await this.documentProblems(document, ['$$ROOT'], [fields], shape, '', exampleOf);
+      return { fields, problems };
+    } catch (error) {
+      if (isInvariantError(error)) throw error;
+      return unexplained;
+    }
+  }
+
+  /**
    * Why a document does not fit a validator, against `shape`: the required fields it lacks, the
    * fields whose type the validator does not allow, the fields a closed validator does not name, and
    * the same inside each embedded document the validator describes, such as a value object, or a
@@ -3172,6 +3283,7 @@ export class MongoMigrationRunner {
     objectFields: readonly ReadonlyMap<string, DocumentField>[],
     shape: FieldsShape,
     updatePrefix: string,
+    exampleOf: ExampleLookup,
   ): Promise<readonly DocumentProblem[]> {
     const nested = await Promise.all(
       Object.entries(shape.properties).flatMap(([field, schema]) => {
@@ -3192,6 +3304,7 @@ export class MongoMigrationRunner {
             await this.fieldsOfObjects(document, inner),
             innerShape,
             innerPrefix,
+            exampleOf,
           );
         const object = nestedShapeOf(schema);
         const element = nestedShapeOf(onlyFormOf(schema)?.['items']);
@@ -3212,7 +3325,7 @@ export class MongoMigrationRunner {
       }),
     );
     const problems = [
-      ...objectFields.flatMap((fields) => problemsAgainst(fields, shape, updatePrefix)),
+      ...objectFields.flatMap((fields) => problemsAgainst(fields, shape, updatePrefix, exampleOf)),
       ...nested.flat(),
     ];
     return [...new Map(problems.map((problem) => [problem.text, problem])).values()];
@@ -3277,7 +3390,7 @@ export class MongoMigrationRunner {
 
   /**
    * Evaluates `objects`, an aggregation expression for a list of objects, against the document:
-   * one map for each object, from a field's name to its BSON type, read with `$type`, and its value.
+   * one map for each object, from a field's name to its value and its BSON type, and for a list also the BSON type of each element. The types come from `$type`.
    */
   private async fieldsOfObjects(
     document: {
@@ -3302,7 +3415,19 @@ export class MongoMigrationRunner {
                 in: {
                   $map: {
                     input: { $objectToArray: '$$object' },
-                    in: ['$$this.k', { $type: '$$this.v' }, '$$this.v'],
+                    as: 'field',
+                    in: [
+                      '$$field.k',
+                      { $type: '$$field.v' },
+                      '$$field.v',
+                      {
+                        $cond: [
+                          { $isArray: '$$field.v' },
+                          { $map: { input: '$$field.v', in: { $type: '$$this' } } },
+                          [],
+                        ],
+                      },
+                    ],
                   },
                 },
               },
@@ -3317,7 +3442,7 @@ export class MongoMigrationRunner {
         new Map(
           (Array.isArray(fields) ? fields : []).flatMap((entry): [string, DocumentField][] =>
             Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string'
-              ? [[entry[0], { type: entry[1], value: entry[2] }]]
+              ? [[entry[0], documentFieldOf(entry[1], entry[2], entry[3])]]
               : [],
           ),
         ),

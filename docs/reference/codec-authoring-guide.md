@@ -501,17 +501,25 @@ import type { DataTypeValue } from '@internal/framework-components/codec';
 import { mongoCodec } from '@internal/mongo-codec';
 import { MONGO_STRING_CODEC_ID } from '@internal/target-mongo/codec-ids';
 import { mongoString } from '@internal/target-mongo/data-types';
+import { structuredError } from '@internal/utils/structured-error';
 
 export const mongoStringCodec = mongoCodec({
   typeId: MONGO_STRING_CODEC_ID,
   dataType: mongoString,
-  fromWire: (wire: string) => wire,
+  fromWire: (wire: unknown) => {
+    if (typeof wire !== 'string') {
+      throw structuredError('RUNTIME.DECODE_FAILED', `expected a string, received ${typeof wire}`);
+    }
+    return wire;
+  },
   toWire: (value: string) => value,
   fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
 });
 ```
 
-`Json` (`mongo/json@1`) means a JSON value, no more. `toWire` accepts exactly a plain JSON value (plain objects, arrays without holes, strings, finite numbers, booleans, `null`) and refuses anything else at any depth with `RUNTIME.ENCODE_FAILED`, naming its path. `fromWire` accepts a stored value whose every part is a BSON `object`, `array`, `string`, `double`, `int`, `bool`, `null`, or a `long` in the safe-integer range (returned as a `number`), and refuses anything else (a `Date`, `ObjectId`, `Decimal128`, `Binary`, regex, timestamp, a larger `long`, a non-finite double) with `RUNTIME.DECODE_FAILED`, naming its BSON type and path. The validator admits the same BSON types at the field's top level.
+MongoDB doesn't enforce the contract, so `fromWire` can be given any BSON value. If the type doesn't hold it, throw a structured error with the code `RUNTIME.DECODE_FAILED`, and keep the value out of its message and `meta`, which can end up in a log. The runtime adds the field to it, and the document if the read fetched its `_id`. Of an error that isn't structured, the message says only that the codec refused the value, because the text can hold it; the error itself is the `cause`. An application can configure its MongoDB client to return numbers as `Int32`, `Double`, `Long` or `bigint`, so a codec that reads a number accepts each of these whose value its type holds exactly.
+
+`Json` (`mongo/json@1`) means a JSON value, no more. `toWire` accepts exactly a plain JSON value (plain objects, arrays without holes, strings, finite numbers, booleans, `null`) and refuses anything else at any depth with `RUNTIME.ENCODE_FAILED`, naming its path. `fromWire` accepts a stored value whose every part is a BSON `object`, `array`, `string`, `double`, `int`, `bool`, `null`, or a `long` in the safe-integer range (returned as a `number`), and refuses anything else (a `Date`, `ObjectId`, `Decimal128`, `Binary`, regex, timestamp, a larger `long`, a non-finite double) with `RUNTIME.DECODE_FAILED`, naming its BSON type. The validator admits the same BSON types at the field's top level.
 
 `Bson` (`mongo/bson@1`) passes values through, so the driver's number handling shows: a stored `long` in the safe-integer range and an integral `double` read back as a JavaScript `number` (the driver's default `promoteLongs` and `promoteValues`), and a `number` that fits in 32 bits is written back as `int`. Wrap a value in `Long` or `Double` to keep its BSON type across a read and a write.
 
@@ -541,6 +549,23 @@ export const mileage = mongoDataType('acme/mileage', {
 [^POS-95472]: **POS-95472.** A MongoDB data type must hold exactly each value that it declares as accepted beside the BSON types that Prisma writes, and its codecs must read it. *Applies to:* Data types of Prisma and of extensions. One exception: `BigInt(as: number)` refuses to read a `long` above 2^53 - 1, which its data type accepts. *Why:* [ADR 367](../architecture%20docs/adrs/ADR%20367%20-%20The%20validator%20of%20a%20MongoDB%20collection%20accepts%20what%20the%20contract%27s%20types%20hold.md)
 
 [ADR 367](../architecture%20docs/adrs/ADR%20367%20-%20The%20validator%20of%20a%20MongoDB%20collection%20accepts%20what%20the%20contract%27s%20types%20hold.md) says how the validator writes this, and why.
+
+**`textForm` names the form of a text.** If a type is stored as a string and its codecs don't read every string, declare which texts fit. Then MongoDB refuses any other when it is written, and not only Prisma when it is read:
+
+```ts
+export const airportCode = mongoDataType('acme/airport-code', {
+  read: readAirportCode,
+  bsonTypes: ['string'],
+  textForm: { pattern: '^[A-Z]{3}$(?!\\n)', example: 'FRA' },
+});
+```
+
+- **Every text that `toWire` of a codec writes must match the pattern, and `fromWire` must read every text that matches.** Nothing checks that for you, so compare the two in a test.
+- **The `example` tells people what the form is,** such as when a stored document stops a migration.
+- **Begin the pattern with `^`, and end it in `$(?!\n)`.** Without `^` it accepts text before the value. In MongoDB, `$` also matches before a final line break, so `^[A-Z]{3}$` accepts `"FRA\n"`. `mongoDataType` refuses a pattern that doesn't begin with `^` or that ends in a bare `$`, because you couldn't correct it later without a new hash for your users.
+- **Try the pattern on a MongoDB server.** JavaScript compiles it with the flag `u` when `mongoDataType` is called, but MongoDB has another engine for regular expressions, and can refuse it or read it in another way.
+- **The text of the pattern is in the storage hash,** as what a type accepts is. So write it out as a fixed text. A change to one character gives the users of your extension a new hash and a validator update.
+- **A type with `textForm` can't have `accepts`,** and its `bsonTypes` are exactly `['string']`. A wrong declaration is refused with `CONTRACT.DATA_TYPE_TEXT_FORM_INVALID`, and the message says what to write instead.
 
 ## The data type a codec represents
 
