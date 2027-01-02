@@ -19,7 +19,7 @@ export function isOneDocumentId(filter: MongoFilterExpr): boolean {
 }
 
 /**
- * Whether `filter`, which names stored names, gives the `_id` of the document an upsert inserts, so that no generated id may be sent: MongoDB copies the one `_id` every match must have, and refuses an upsert that sets another. False does not mean that the filter leaves `_id` out.
+ * Whether `filter`, which names stored names, gives the `_id` of the document an upsert inserts, so that no generated id may be sent: MongoDB copies the one `_id` every match must have, and refuses an upsert that sets another. An `$all` does not count: its values are sent unencoded, so MongoDB could store one as another BSON type than the id has. With a generated id beside it, MongoDB refuses the upsert instead. False does not mean that the filter leaves `_id` out.
  */
 export function fixesDocumentId(filter: MongoFilterExpr): boolean {
   switch (filter.kind) {
@@ -27,8 +27,10 @@ export function fixesDocumentId(filter: MongoFilterExpr): boolean {
       return filter.exprs.some(fixesDocumentId);
     case 'or':
       return filter.exprs.length === 1 && filter.exprs.every(fixesDocumentId);
+    case 'field':
+      return filter.op !== '$all' && isOneDocumentId(filter);
     default:
-      return isOneDocumentId(filter);
+      return false;
   }
 }
 

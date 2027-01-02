@@ -204,7 +204,7 @@ describe('SQL family generator functions', () => {
       nanoidFraction: {
         ok: false,
         reason: 'refused',
-        message: 'nanoid: size must be between 2 and 255, got 2.5',
+        message: 'nanoid: size must be a whole number between 2 and 255, got 2.5',
       },
     });
   });

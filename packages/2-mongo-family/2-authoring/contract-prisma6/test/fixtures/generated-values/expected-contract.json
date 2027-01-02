@@ -87,13 +87,6 @@
                 },
                 "nullable": false
               },
-              "first": {
-                "type": {
-                  "kind": "scalar",
-                  "codecId": "mongo/string@1"
-                },
-                "nullable": false
-              },
               "second": {
                 "type": {
                   "kind": "scalar",
@@ -128,9 +121,6 @@
               "fields": {
                 "id": {
                   "field": "_id"
-                },
-                "first": {
-                  "field": "first"
                 },
                 "second": {
                   "field": "second"
@@ -232,7 +222,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "execution": {
-    "executionHash": "fc42ff96f2536333ada2573373eaf365b2118bed0a27240b84f62e6833552cff",
+    "executionHash": "cb1b9b13c05233dfc58e74a65a6dbed86f5106ef9eb03156d14739fe47282fdb",
     "mutations": {
       "defaults": [
         {
@@ -240,17 +230,6 @@
             "namespace": "unbound",
             "entry": "Cuid",
             "field": "_id"
-          },
-          "onCreate": {
-            "kind": "generator",
-            "id": "cuid2"
-          }
-        },
-        {
-          "ref": {
-            "namespace": "unbound",
-            "entry": "Cuid",
-            "field": "first"
           },
           "onCreate": {
             "kind": "generator",

@@ -7,7 +7,7 @@ import { type MongoPortContext, withMongoPort } from '../../../_harness/mongo';
 import type { Contract } from './_fixture/generated/contract';
 import contractJson from './_fixture/generated/contract.json' with { type: 'json' };
 
-/** The documents the Prisma 6.19.3 client stored for this schema with `create`, `createMany` and nested creates; see `prisma6-probe/generated-ids` of the reader's project. */
+/** The documents the Prisma 6.19.3 client stored for this schema with `create`, `createMany` and nested creates; the script that made them is in `projects/mongo-prisma6-reader/prisma6-probe/generated-ids`. */
 const documents: Record<string, Document[]> = JSON.parse(
   readFileSync(join(__dirname, '_fixture/documents.json'), 'utf-8'),
 );
@@ -29,7 +29,7 @@ function withPrisma6Documents(
   });
 }
 
-function storedBy6(collection: string): Document[] {
+function prisma6Documents(collection: string): Document[] {
   const stored = documents[collection];
   if (stored === undefined) throw new Error(`no documents of ${collection}`);
   return stored;
@@ -40,9 +40,9 @@ describe('a Prisma 6 schema with generated ids and fields', () => {
     'the client reads each document the Prisma 6 client stored, and finds it by its id',
     () =>
       withPrisma6Documents(async ({ db }) => {
-        const [uuid] = storedBy6('Uuid');
-        const [cuid] = storedBy6('Cuid');
-        const [nanoid] = storedBy6('Nanoid');
+        const [uuid] = prisma6Documents('Uuid');
+        const [cuid] = prisma6Documents('Cuid');
+        const [nanoid] = prisma6Documents('Nanoid');
         expect(await db.Uuid.where({ id: uuid?.['_id'] }).all().toArray()).toEqual([
           { id: uuid?.['_id'], token: uuid?.['token'], label: null },
         ]);
@@ -56,12 +56,13 @@ describe('a Prisma 6 schema with generated ids and fields', () => {
         const readIds = {
           Uuid4: await db.Uuid4.all().toArray(),
           Uuid7: await db.Uuid7.all().toArray(),
-          Cuid1: await db.Cuid1.all().toArray(),
           Cuid2: await db.Cuid2.all().toArray(),
           Ulid: await db.Ulid.all().toArray(),
         };
         for (const [collection, rows] of Object.entries(readIds)) {
-          expect(rows, collection).toEqual(storedBy6(collection).map(({ _id }) => ({ id: _id })));
+          expect(rows, collection).toEqual(
+            prisma6Documents(collection).map(({ _id }) => ({ id: _id })),
+          );
         }
       }),
     timeouts.spinUpMongoMemoryServer,
@@ -75,7 +76,6 @@ describe('a Prisma 6 schema with generated ids and fields', () => {
         await db.Uuid4.create({});
         await db.Uuid7.create({});
         await db.Cuid.create({});
-        await db.Cuid1.create({});
         await db.Cuid2.create({});
         await db.Ulid.create({});
         await db.Nanoid.create({});
@@ -84,13 +84,13 @@ describe('a Prisma 6 schema with generated ids and fields', () => {
           Uuid: { by6: UUID_V4, by8: UUID_V4 },
           Uuid4: { by6: UUID_V4, by8: UUID_V4 },
           Uuid7: { by6: UUID_V7, by8: UUID_V7 },
-          Cuid1: { by6: CUID_V1, by8: CUID_V2 },
+          Cuid: { by6: CUID_V1, by8: CUID_V2 },
           Cuid2: { by6: CUID_V2, by8: CUID_V2 },
           Ulid: { by6: ULID, by8: ULID },
           Nanoid: { by6: /^[\w-]{21}$/, by8: /^[\w-]{21}$/ },
         };
         for (const [collection, { by6, by8 }] of Object.entries(kinds)) {
-          const before = storedBy6(collection).map(({ _id }) => _id);
+          const before = prisma6Documents(collection).map(({ _id }) => _id);
           const added = (await mongoDb.collection(collection).find().toArray())
             .map(({ _id }) => String(_id))
             .filter((id) => !before.includes(id));
@@ -114,13 +114,13 @@ describe('a Prisma 6 schema with generated ids and fields', () => {
     'a relation joins children of both clients to one parent',
     () =>
       withPrisma6Documents(async ({ db }) => {
-        const parentId = storedBy6('Event')[0]?.['uuidId'];
+        const parentId = prisma6Documents('Event')[0]?.['uuidId'];
         const added = await db.Event.create({ uuidId: parentId });
 
         const parent = await db.Uuid.where({ id: parentId }).include('events').first();
 
         expect(parent?.events.map(({ id }) => id).sort()).toEqual(
-          [...storedBy6('Event').map(({ _id }) => _id), added.id].sort(),
+          [...prisma6Documents('Event').map(({ _id }) => _id), added.id].sort(),
         );
         expect(await db.Event.where({ id: added.id }).include('uuid').first()).toMatchObject({
           uuid: { id: parentId, label: 'parent' },

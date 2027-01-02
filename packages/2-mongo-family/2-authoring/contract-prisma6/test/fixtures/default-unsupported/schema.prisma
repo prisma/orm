@@ -13,8 +13,7 @@ model Post {
   version   String   @default(uuid(5))
   sorted    String   @default(ulid(1))
   old       String   @default(cuid(3))
-  serial    Int      @default(autoincrement())
-  next      Int      @default(sequence())
+  first     String   @default(cuid(1))
   stamp     Int      @default(now())
   other     String   @default(auto()) @db.ObjectId
   legacy    String   @default(dbgenerated("legacy()"))

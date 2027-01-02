@@ -154,15 +154,29 @@ describe('generated ids on MongoDB', { timeout: timeouts.spinUpMongoMemoryServer
     expect((await stored('accounts')).map(({ _id }) => _id)).toEqual([generated.id, 'given']);
   });
 
-  it('an upsert refuses a pattern among the ids of its filter, and stores nothing', async () => {
-    const upsert = { create: { label: 'new' }, update: {} };
+  it('an upsert by an $all of one id is refused by MongoDB, and stores nothing', async () => {
+    const text = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
+    const { accounts, devices } = orm();
+    const upsert = { create: { label: 'new' }, update: { label: 'old' } };
 
     await expect(
-      orm()
-        .accounts.where(MongoFieldFilter.in('id', [/^a/ as never]))
-        .upsert(upsert),
-    ).rejects.toMatchObject({ code: 'RUNTIME.ENCODE_FAILED' });
-    expect(await stored('accounts')).toEqual([]);
+      devices.where(MongoFieldFilter.of('id', '$all', [text])).upsert(upsert),
+    ).rejects.toThrow('_id');
+    await expect(
+      accounts.where(MongoFieldFilter.of('id', '$all', [text])).upsert(upsert),
+    ).rejects.toThrow('_id');
+    expect([...(await stored('devices')), ...(await stored('accounts'))]).toEqual([]);
+  });
+
+  it('an update of several documents gives them all one value', async () => {
+    const { accounts } = orm();
+    await accounts.createAndCount([{ label: 'a' }, { label: 'a' }]);
+
+    await accounts.where({ label: 'a' }).updateAndCount({ label: 'b' });
+
+    const [first, second] = await stored('accounts');
+    expect(first?.['revision']).toMatch(ULID);
+    expect(second?.['revision']).toBe(first?.['revision']);
   });
 
   it('a Uuid field stores one as a BSON UUID, and a filter by it finds the document', async () => {

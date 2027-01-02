@@ -196,6 +196,72 @@ describe('Mongo PSL @default with a function that generates a value', () => {
     ]);
   });
 
+  it.each([
+    ['ObjectId', 'uuid()'],
+    ['ObjectId', 'cuid()'],
+    ['Uuid', 'ulid()'],
+    ['Int', 'nanoid()'],
+    ['String[]', 'uuid()'],
+    ['Int', 'now()'],
+    ['String', 'now()'],
+    ['String', 'cuid(1)'],
+    ['String', 'uuid(5)'],
+    ['String', 'nanoid(1)'],
+    ['String', 'nanoid(2.5)'],
+    ['String', 'ulid(1)'],
+    ['String', 'uuid(4, 7)'],
+    ['String @onCreate(ulid())', 'uuid()'],
+  ])('on a %s field, %s names no replacement', (type, written) => {
+    expect(
+      diagnostics(`model Post {
+  id    ObjectId @id @map("_id")
+  token ${type} @default(${written})
+}`),
+    ).toContainEqual({
+      code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
+      message:
+        'Field "Post.token" uses unsupported attribute "@default". MongoDB has no database defaults.',
+    });
+  });
+
+  it('on a field of a variant, which takes no generator, names no replacement', () => {
+    expect(
+      diagnostics(`model Event {
+  id   ObjectId @id @map("_id")
+  kind String
+  @@discriminator(kind)
+}
+
+model Click {
+  token String @default(uuid())
+  @@base(Event, "click")
+}`),
+    ).toContainEqual({
+      code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
+      message:
+        'Field "Click.token" uses unsupported attribute "@default". MongoDB has no database defaults.',
+    });
+  });
+
+  it.each([
+    ['String', 'Use @onCreate(cuid(2)) instead; MongoDB has no database defaults.'],
+    ['ObjectId', 'MongoDB has no database defaults.'],
+  ])('on a type alias of %s, cuid() says "%s"', (base, hint) => {
+    expect(
+      diagnostics(`types {
+  Token = ${base} @default(cuid())
+}
+
+model Post {
+  id    ObjectId @id @map("_id")
+  token Token
+}`),
+    ).toContainEqual({
+      code: 'PSL_UNSUPPORTED_NAMED_TYPE_ATTRIBUTE',
+      message: `Type alias "Token" uses unsupported attribute "@default". ${hint}`,
+    });
+  });
+
   it.each(['autoincrement()', '"text"'])('%s names no replacement', (written) => {
     expect(
       diagnostics(`model Post {

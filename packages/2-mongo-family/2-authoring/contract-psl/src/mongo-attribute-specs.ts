@@ -1,3 +1,4 @@
+import { CUID_VERSION, NANOID_SIZE, UUID_VERSIONS } from '@internal/ids';
 import type {
   AttributeSpec,
   AttributeSpecContext,
@@ -41,6 +42,7 @@ import {
   type FieldAttributeAst,
   FunctionCallAst,
   type ModelAttributeAst,
+  NumberLiteralExprAst,
   type PslSources,
 } from '@internal/psl-parser/syntax';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -80,30 +82,92 @@ const UNLOWERED_FIELD_ATTRIBUTE_HINTS: ReadonlyMap<string, string> = new Map([
   ['updatedAt', 'Use @onCreate(now()) @onUpdate(now()), or type the field temporal.UpdatedAt.'],
 ]);
 
-const CLIENT_GENERATORS: ReadonlySet<string> = new Set([
-  'now',
-  'uuid',
-  'cuid',
-  'ulid',
-  'nanoid',
-  'ksuid',
+const TEXT_TYPE_NAMES = ['String', 'BsonString'];
+
+/** The built-in types each generator function of MongoDB fills. */
+const TYPE_NAMES_BY_GENERATOR_FUNCTION: ReadonlyMap<string, readonly string[]> = new Map([
+  [
+    'now',
+    [
+      'DateTime',
+      'DateJsDate',
+      'DateInstant',
+      'DateInstantString',
+      'Date',
+      'DateString',
+      'DateTemporal',
+      'Time',
+      'TimeString',
+      'TimeTemporal',
+    ],
+  ],
+  ['uuid', [...TEXT_TYPE_NAMES, 'Uuid']],
+  ['cuid', TEXT_TYPE_NAMES],
+  ['ulid', TEXT_TYPE_NAMES],
+  ['nanoid', TEXT_TYPE_NAMES],
+  ['ksuid', TEXT_TYPE_NAMES],
 ]);
 
-function generatedDefaultHint(attribute: ResolvedAttribute): string | undefined {
-  const [argument] = attribute.args;
-  const expression = argument?.expression;
-  if (argument === undefined || expression === undefined) return undefined;
-  const call = FunctionCallAst.cast(expression.syntax);
-  const name = call?.path().join('.');
-  if (call === undefined || name === undefined || !CLIENT_GENERATORS.has(name)) return undefined;
+/** The call as `@onCreate` takes it, or `undefined` when the function does not take the arguments written. `cuid()` generates version 2 as `cuid(2)`. */
+function acceptedGeneratorCall(name: string, call: FunctionCallAst): string | undefined {
+  const [argument, ...others] = [...call.args()];
+  if (argument === undefined) return name === 'cuid' ? `cuid(${CUID_VERSION})` : `${name}()`;
+  const value = argument.value();
   const written =
-    name === 'cuid' && [...call.args()].length === 0 ? 'cuid(2)' : argument.value.trim();
-  return `Use @onCreate(${written}) instead; MongoDB has no database defaults.`;
+    value === undefined ? undefined : NumberLiteralExprAst.cast(value.syntax)?.value();
+  if (others.length > 0 || argument.name() !== undefined || written === undefined) return undefined;
+  const isAccepted =
+    (name === 'uuid' && (written === UUID_VERSIONS.v4 || written === UUID_VERSIONS.v7)) ||
+    (name === 'cuid' && written === CUID_VERSION) ||
+    (name === 'nanoid' &&
+      Number.isInteger(written) &&
+      written >= NANOID_SIZE.min &&
+      written <= NANOID_SIZE.max);
+  return isAccepted ? `${name}(${written})` : undefined;
 }
 
-/** The hint for an attribute MongoDB PSL does not lower, naming what to write instead. */
-export function unloweredAttributeHint(attribute: ResolvedAttribute): string | undefined {
-  if (attribute.name === 'default') return generatedDefaultHint(attribute);
+/** What has the attribute: a field, or a type alias. `typeName` is `undefined` where no `@onCreate` is accepted. */
+interface AttributedType {
+  readonly typeName: string | undefined;
+}
+
+function attributedField(field: FieldSymbol, owner: UnsupportedAttribute['owner']): AttributedType {
+  const isVariant = owner.kind === 'model' && owner.attributes.some(({ name }) => name === 'base');
+  const takesOnCreate =
+    owner.kind !== 'compositeType' &&
+    !isVariant &&
+    !field.list &&
+    !field.attributes.some(({ name }) => name === 'onCreate');
+  return {
+    typeName: takesOnCreate ? (field.typeConstructor?.path.join('.') ?? field.typeName) : undefined,
+  };
+}
+
+function generatedDefaultHint(
+  attribute: ResolvedAttribute,
+  { typeName }: AttributedType,
+): string | undefined {
+  const expression = attribute.args[0]?.expression;
+  const call = expression === undefined ? undefined : FunctionCallAst.cast(expression.syntax);
+  const name = call?.path().join('.');
+  if (call === undefined || name === undefined) return undefined;
+  const typeNames = TYPE_NAMES_BY_GENERATOR_FUNCTION.get(name);
+  if (typeNames === undefined) return undefined;
+  const replacement =
+    typeName !== undefined && typeNames.includes(typeName)
+      ? acceptedGeneratorCall(name, call)
+      : undefined;
+  return replacement === undefined
+    ? 'MongoDB has no database defaults.'
+    : `Use @onCreate(${replacement}) instead; MongoDB has no database defaults.`;
+}
+
+/** The hint for an attribute MongoDB PSL does not lower. It names what to write instead, where that is accepted. */
+export function unloweredAttributeHint(
+  attribute: ResolvedAttribute,
+  type: AttributedType,
+): string | undefined {
+  if (attribute.name === 'default') return generatedDefaultHint(attribute, type);
   return UNLOWERED_FIELD_ATTRIBUTE_HINTS.get(attribute.name);
 }
 
@@ -138,7 +202,7 @@ export function describeUnsupportedMongoAttribute(
     }
     if (field === undefined) return undefined;
     const base = `Field "${owner.name}.${field.name}" uses unsupported attribute "@${attribute.name}"`;
-    const hint = unloweredAttributeHint(attribute);
+    const hint = unloweredAttributeHint(attribute, attributedField(field, owner));
     return {
       code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
       message: hint === undefined ? base : `${base}. ${hint}`,

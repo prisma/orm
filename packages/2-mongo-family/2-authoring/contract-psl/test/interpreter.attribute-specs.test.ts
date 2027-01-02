@@ -182,7 +182,7 @@ describe('unknown attribute names diagnose against the registered namespace', ()
     ]);
   });
 
-  it('points @default(now()) at @onCreate(now())', () => {
+  it('refuses @default, and names no replacement that the field would not take', () => {
     expect(
       diagnosticsOf(`
         model Item {
@@ -195,7 +195,7 @@ describe('unknown attribute names diagnose against the registered namespace', ()
       expect.objectContaining({
         code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
         message:
-          'Field "Item.createdAt" uses unsupported attribute "@default". Use @onCreate(now()) instead; MongoDB has no database defaults.',
+          'Field "Item.createdAt" uses unsupported attribute "@default". MongoDB has no database defaults.',
       }),
       expect.objectContaining({
         code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',

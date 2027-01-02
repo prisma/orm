@@ -13,7 +13,7 @@
  *
  * A second schema has ids of several types, optional generated fields and
  * `Unsupported` fields. Its documents come from a run of Prisma 6.19.3. `test/mongo/prisma6-source/ids/ids.test.ts` reads and writes them
- * through the Prisma 8 client. A third has a field for each function the Prisma 6 client generates a value with, and is used in the same way.
+ * through the Prisma 8 client. A third schema has ids and fields filled by `uuid()`, `cuid()`, `ulid()` and `nanoid()`. Its documents come from Prisma 6.19.3 too, and `test/mongo/prisma6-source/generated-ids/generated-ids.test.ts` reads and writes them through the Prisma 8 client.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { timeouts } from '@repo/test-utils';
@@ -43,7 +43,7 @@ const JOURNEY_FIXTURES = join(
   '../fixtures/cli/cli-e2e-test-app/fixtures/mongo-cli-journeys',
 );
 
-const PRISMA6_SOURCES = join(__dirname, '../mongo/prisma6-source');
+const PRISMA6_SOURCE_DIR = join(__dirname, '../mongo/prisma6-source');
 
 /** Splices the database name into the replica set URI, keeping its query. */
 function buildMongoUri(baseUri: string, dbName: string): string {
@@ -292,13 +292,13 @@ withTempDir(({ createTempDir }) => {
     describe.each([
       {
         name: 'ids of every type, optional generated fields and Unsupported fields',
-        fixture: join(PRISMA6_SOURCES, 'ids/_fixture'),
+        fixture: join(PRISMA6_SOURCE_DIR, 'ids/_fixture'),
         contractJson: idsContractJson,
         uniqueIndex: { collection: 'Session', field: 'token' },
       },
       {
         name: 'generated ids and fields',
-        fixture: join(PRISMA6_SOURCES, 'generated-ids/_fixture'),
+        fixture: join(PRISMA6_SOURCE_DIR, 'generated-ids/_fixture'),
         contractJson: generatedIdsContractJson,
         uniqueIndex: { collection: 'Nanoid', field: 'slug' },
       },

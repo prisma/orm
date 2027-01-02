@@ -49,7 +49,8 @@ Every slice updates the documents its own change makes untrue: the package READM
 ### 5. `id-generators`
 
 - **Criteria:** spec 1, 2, 4, 5 and 6 for generated ids. This is the generator half of TML-4182, so the pull request must not close the ticket while the literal half is open.
-- **Left as it is:** an `$all` with one value counts as giving the id in an upsert's filter. The rewrite of `upsert` (prisma/orm#31621) kept this, tests it, and no longer takes a pattern for an id. Its values are sent unencoded, as in every `$all` filter.
+- **`cuid()` gives a warning** at `contract emit`, which lists the fields, because Prisma 8 generates version 2. `cuid(1)` is refused.
+- **Also here:** an `$all` no longer counts as giving a generated id in an upsert's filter (`document-id.ts`). Its values are sent unencoded, so a text UUID would be stored as the `_id` of a model whose id is a `Uuid`. MongoDB now refuses such an upsert. Encoding the values of every `$all` filter is separate work.
 
 ### 6. `nested-indexes` and 7. `literal-defaults`
 

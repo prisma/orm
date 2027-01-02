@@ -75,7 +75,7 @@ describe('the Mongo generator functions', () => {
     ['cuid', {}, 'cuid: version must be 2, got undefined'],
     ['nanoid', { size: 1 }, 'nanoid: size must be between 2 and 255, got 1'],
     ['nanoid', { size: 256 }, 'nanoid: size must be between 2 and 255, got 256'],
-    ['nanoid', { size: 2.5 }, 'nanoid: size must be between 2 and 255, got 2.5'],
+    ['nanoid', { size: 2.5 }, 'nanoid: size must be a whole number between 2 and 255, got 2.5'],
   ])('refuse %s(%o)', (name, args, message) => {
     expect(registry.resolve({ name, args }, textField)).toEqual({
       ok: false,

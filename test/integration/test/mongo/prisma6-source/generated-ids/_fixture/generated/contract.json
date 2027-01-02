@@ -8,10 +8,6 @@
       "model": "Cuid",
       "namespace": "unbound"
     },
-    "Cuid1": {
-      "model": "Cuid1",
-      "namespace": "unbound"
-    },
     "Cuid2": {
       "model": "Cuid2",
       "namespace": "unbound"
@@ -69,26 +65,6 @@
                 "code": {
                   "field": "short_code"
                 },
-                "id": {
-                  "field": "_id"
-                }
-              }
-            }
-          },
-          "Cuid1": {
-            "fields": {
-              "id": {
-                "nullable": false,
-                "type": {
-                  "codecId": "mongo/string@1",
-                  "kind": "scalar"
-                }
-              }
-            },
-            "relations": {},
-            "storage": {
-              "collection": "Cuid1",
-              "fields": {
                 "id": {
                   "field": "_id"
                 }
@@ -320,9 +296,6 @@
             "Cuid": {
               "kind": "mongo-collection"
             },
-            "Cuid1": {
-              "kind": "mongo-collection"
-            },
             "Cuid2": {
               "kind": "mongo-collection"
             },
@@ -363,10 +336,10 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "1b3d49c0ae94ec27bee57a8415481b058540cff5456a21af12aa228a561004ad"
+    "storageHash": "5b0ddb182e2a8c57acbf54743b7f69b31a724d4abfcae5e1879a94906dae2cc1"
   },
   "execution": {
-    "executionHash": "ab678a3e9de46e7574501ed09666e631adf882fe56acf36ba16ca6afd12cae50",
+    "executionHash": "1500de2e1fe4dc73d6e404ee8514e8f8bef1cd2f97c22df595598e12992a3872",
     "mutations": {
       "defaults": [
         {
@@ -388,17 +361,6 @@
           "ref": {
             "entry": "Cuid",
             "field": "short_code",
-            "namespace": "unbound"
-          }
-        },
-        {
-          "onCreate": {
-            "id": "cuid2",
-            "kind": "generator"
-          },
-          "ref": {
-            "entry": "Cuid1",
-            "field": "_id",
             "namespace": "unbound"
           }
         },

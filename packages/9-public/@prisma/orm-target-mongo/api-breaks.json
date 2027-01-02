@@ -16,5 +16,32 @@
     "lastRelease": "8.0.1",
     "fingerprint": "74b3825b1aeae8e8",
     "reason": "A target's Prisma 6 binding gives the codec for Unsupported(\"...\") fields, and no longer an ObjectId codec, because the reader accepts an id of any type MongoDB allows as _id; MongoDB is at Early Access."
+  },
+  {
+    "path": "./target",
+    "export": "MongoTargetPack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "d0eb28ca69337e7d",
+    "reason": "The MongoDB pack's type lists its generator functions, which grew from `now` to six: `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` are new. Applications pass the pack on and do not build one. MongoDB support is at Early Access."
+  },
+  {
+    "path": "./target/pack",
+    "export": "MongoTargetPack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "d0eb28ca69337e7d",
+    "reason": "The MongoDB pack's type lists its generator functions, which grew from `now` to six: `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` are new. Applications pass the pack on and do not build one. MongoDB support is at Early Access."
+  },
+  {
+    "path": "./target/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "0d43b3fca6c3514e",
+    "reason": "The MongoDB pack's type lists its generator functions, which grew from `now` to six: `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` are new. Applications pass the pack on and do not build one. MongoDB support is at Early Access."
   }
 ]

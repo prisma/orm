@@ -17,9 +17,9 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'1b3d49c0ae94ec27bee57a8415481b058540cff5456a21af12aa228a561004ad'>;
+  StorageHashBase<'5b0ddb182e2a8c57acbf54743b7f69b31a724d4abfcae5e1879a94906dae2cc1'>;
 export type ExecutionHash =
-  ExecutionHashBase<'ab678a3e9de46e7574501ed09666e631adf882fe56acf36ba16ca6afd12cae50'>;
+  ExecutionHashBase<'1500de2e1fe4dc73d6e404ee8514e8f8bef1cd2f97c22df595598e12992a3872'>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
 
@@ -49,10 +49,6 @@ export namespace Models {
   export type unbound_Cuid = {
     code: FieldOutputTypes['unbound']['Cuid']['code'];
     id: FieldOutputTypes['unbound']['Cuid']['id'];
-    readonly [RelationKeys]?: never;
-  };
-  export type unbound_Cuid1 = {
-    id: FieldOutputTypes['unbound']['Cuid1']['id'];
     readonly [RelationKeys]?: never;
   };
   export type unbound_Cuid2 = {
@@ -94,7 +90,6 @@ export namespace Models {
 export declare const models: {
   unbound: {
     Cuid: Models.unbound_Cuid;
-    Cuid1: Models.unbound_Cuid1;
     Cuid2: Models.unbound_Cuid2;
     Event: Models.unbound_Event;
     Nanoid: Models.unbound_Nanoid;
@@ -116,7 +111,6 @@ type ContractBase = Omit<
         readonly entries: {
           readonly collection: {
             readonly Cuid: MongoCollection;
-            readonly Cuid1: MongoCollection;
             readonly Cuid2: MongoCollection;
             readonly Event: MongoCollection;
             readonly Nanoid: {
@@ -146,7 +140,6 @@ type ContractBase = Omit<
   readonly targetFamily: 'mongo';
   readonly roots: {
     readonly Cuid: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Cuid' };
-    readonly Cuid1: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Cuid1' };
     readonly Cuid2: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Cuid2' };
     readonly Event: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Event' };
     readonly Nanoid: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Nanoid' };
@@ -177,19 +170,6 @@ type ContractBase = Omit<
                 readonly code: { readonly field: 'short_code' };
                 readonly id: { readonly field: '_id' };
               };
-            };
-          };
-          readonly Cuid1: {
-            readonly fields: {
-              readonly id: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
-              };
-            };
-            readonly relations: Record<string, never>;
-            readonly storage: {
-              readonly collection: 'Cuid1';
-              readonly fields: { readonly id: { readonly field: '_id' } };
             };
           };
           readonly Cuid2: {
@@ -357,14 +337,6 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'Cuid';
             readonly field: 'short_code';
-            readonly namespace: 'unbound';
-          };
-        },
-        {
-          readonly onCreate: { readonly id: 'cuid2'; readonly kind: 'generator' };
-          readonly ref: {
-            readonly entry: 'Cuid1';
-            readonly field: '_id';
             readonly namespace: 'unbound';
           };
         },

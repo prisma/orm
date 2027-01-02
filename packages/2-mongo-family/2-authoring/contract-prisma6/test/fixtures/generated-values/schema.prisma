@@ -12,7 +12,6 @@ model Uuid {
 
 model Cuid {
   id       String @id @default(cuid()) @map("_id")
-  first    String @default(cuid(1))
   second   String @default(cuid(2))
   parentId String
   parent   Uuid2  @relation(fields: [parentId], references: [id])

@@ -158,7 +158,9 @@ function describeUnsupportedMongoAliasAttribute(
 ): string | undefined {
   if (attribute.name !== 'default') return undefined;
   const base = `Type alias "${declaration.name}" uses unsupported attribute "@default"`;
-  const hint = unloweredAttributeHint(attribute);
+  const hint = unloweredAttributeHint(attribute, {
+    typeName: declaration.typeConstructor?.path.join('.') ?? declaration.baseType,
+  });
   return hint === undefined ? base : `${base}. ${hint}`;
 }
 
