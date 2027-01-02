@@ -89,6 +89,11 @@ describe('MongoRuntime.transaction', () => {
       'gone',
       'Transaction commit failed: gone. It is unknown whether the transaction was stored, so running it again can apply its changes twice. Check first whether its changes are in the database.',
     ],
+    [
+      'the driver threw a value that has no text',
+      Object.create(null),
+      'Transaction commit failed: a value that has no text. It is unknown whether the transaction was stored, so running it again can apply its changes twice. Check first whether its changes are in the database.',
+    ],
   ])('says when a commit failed and %s', async (_name, cause, message) => {
     const { runtime, calls } = setUp({ commit: () => Promise.reject(cause) });
     await expect(runtime.transaction(async () => 1)).rejects.toMatchObject({

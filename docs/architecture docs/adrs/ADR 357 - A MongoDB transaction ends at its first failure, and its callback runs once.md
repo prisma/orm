@@ -44,7 +44,7 @@ await runtime.transaction(async (tx) => {
 
 [^POS-79046]: **POS-79046.** On MongoDB, an inner transaction must be a part of the outer one. *Applies to:* MongoDB, for `tx.transaction(fn)` at any depth. On SQL databases it is a savepoint.
 [^POS-67402]: **POS-67402.** When an inner transaction on MongoDB fails, the whole transaction must be rolled back. *Applies to:* MongoDB, also if the inner callback had sent nothing, and also if the outer callback catches the error. Not if the inner transaction was refused before its callback ran.
-[^POS-42173]: **POS-42173.** The first statement that fails after it was sent must end a transaction on MongoDB. *Applies to:* MongoDB, for every kind of error, also one that the server would let the transaction survive. Not an error that was certainly raised before anything was sent, or while a result was read.
+[^POS-42173]: **POS-42173.** The first statement that fails after it was sent must end a transaction on MongoDB. *Applies to:* MongoDB, for every kind of error, also one that the server would let the transaction survive, and also for the next batch of a row stream. Not an error that was certainly raised before anything was sent, and not one that decoding or middleware raises for a result that has arrived.
 [^POS-47333]: **POS-47333.** `transaction(fn)` on MongoDB must run its callback only once. *Applies to:* MongoDB, also if MongoDB labels the error as one after which a second run can help.
 [^POS-75032]: **POS-75032.** The requests of one transaction on MongoDB must be sent one after another. *Applies to:* MongoDB, in the order in which they reach the driver, which can differ from the order of the calls.
 [^POS-20141]: **POS-20141.** A transaction on a standalone MongoDB server must be refused at its first statement, with the way to turn the server into a replica set. *Applies to:* MongoDB. A transaction that sends no statement succeeds.
@@ -118,11 +118,11 @@ The driver applies one rule to every error, so that nobody has to know which err
 
 An error that was certainly raised before anything was sent does not itself end the transaction. There are three kinds: a codec refuses a value, a value is not BSON, or the `mongodb` package refuses an argument. To be certain about the second, the driver converts each statement's values to BSON once before it sends the statement. The same error raised later could come from a server's reply, or from the second batch of a large insert. Every error the driver does not recognise ends the transaction. A wrong guess in that direction costs a transaction that could have gone on; a wrong guess in the other would store half of one.[^POS-42173]
 
-**Reading a result is not part of the statement.** The server may accept a write and return a document that does not fit the contract. The statement has then succeeded, although `tx.query` rejects, so the transaction stays open and a callback that catches the error can commit. The same holds for an error that middleware throws after the statement.[^POS-42173]
+**Decoding a result is not part of the statement.** The server may accept a write and return a document that does not fit the contract. The statement has then succeeded, although `tx.query` rejects, so the transaction stays open and a callback that catches the error can commit. The same holds for an error that middleware throws after the statement. Loading the next batch of a row stream is a request to the server, so the transaction ends when that fails.[^POS-42173]
 
 **Middleware sees such a transaction finalized as `unknown`, although it commits.** One of its statements counts as failed, and [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) gives every activity of a transaction the outcome `unknown` when it commits after that.
 
-- A value that is refused before sending, and an error raised while the result is read, make the outcome `unknown`.
+- A value that is refused before sending, and an error raised while the result is decoded, make the outcome `unknown`.
 - A prepared statement that is run without one of its parameters is refused before its activity starts, so it does not count.
 - When an `activityEnded` hook throws for a statement, the statement has ended by then and counts as succeeded, so the outcome is `committed`.
 

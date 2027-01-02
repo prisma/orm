@@ -184,6 +184,17 @@ describe('an inner callback that throws', { timeout: timeouts.spinUpMongoMemoryS
     expect(await stored()).toEqual([]);
   });
 
+  it('gives the caller the thrown value also when it has no text', async () => {
+    const thrown = Object.create(null);
+    const outcome = observed.runtime.transaction(async (tx) => {
+      await write(tx, 1);
+      await tx.transaction(() => Promise.reject(thrown));
+    });
+    expect(await caught(outcome)).toBe(thrown);
+    expect(observed.unendedSessions()).toEqual([]);
+    expect(await stored()).toEqual([]);
+  });
+
   it('rolls back everything when the level between catches it', async () => {
     const reason = new Error('deepest');
     const outcome = await caught(

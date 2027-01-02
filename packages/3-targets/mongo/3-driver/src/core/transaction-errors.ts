@@ -61,8 +61,15 @@ const RUN_SEPARATELY = 'Run work that may fail on its own after the outermost tr
 const RUN_AGAIN_AFTER_LIMIT =
   'Run the whole transaction again, unless its callback also sends statements outside the transaction. Such a statement can wait for a document that the transaction changed, until the time limit, and is then stored on its own, once more on each run. Send every statement on the context that the callback receives. If the transaction needs more time than the limit, make it shorter.';
 
+/** A callback can throw any value, also one that String() refuses, such as `Object.create(null)`. */
 function messageOf(cause: unknown): string {
-  return (cause instanceof Error ? cause.message : String(cause)).replace(/\.?$/, '.');
+  let text: string;
+  try {
+    text = String(cause instanceof Error ? cause.message : cause);
+  } catch {
+    text = 'a value that has no text';
+  }
+  return text.replace(/\.?$/, '.');
 }
 
 /** The error of a standalone server, or of an inner transaction that was still open, already says what happened and what to change. */

@@ -26,7 +26,7 @@ export interface MongoRuntimeTransactionContext extends MongoQueryExecutor {
    *
    * MongoDB cannot undo a part of a transaction. So when `fn` throws, or a statement in it fails, the whole transaction is rolled back, also when the error is caught: later statements reject with `DRIVER.TRANSACTION_ROLLED_BACK`, and the outermost call rejects.
    *
-   * Until the call has settled, this transaction refuses other work with `RUNTIME.TRANSACTION_SUSPENDED`. Await it before the callback returns, or nothing is stored.
+   * While `fn` runs, this transaction refuses other work with `RUNTIME.TRANSACTION_SUSPENDED`. Await the call before the callback returns: if `fn` is still running then, nothing is stored.
    */
   transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R>;
 }
@@ -88,10 +88,19 @@ export function createTransactionContext(
   };
 }
 
+/** A driver can reject with any value, also one that String() refuses, such as `Object.create(null)`. */
+function textOf(error: unknown): string {
+  try {
+    return String(error instanceof Error ? error.message : error);
+  } catch {
+    return 'a value that has no text';
+  }
+}
+
 export function commitFailedError(commitError: unknown): RuntimeErrorEnvelope {
   const nothingStored =
     isStructuredError(commitError) && commitError.code === 'DRIVER.TRANSACTION_ROLLED_BACK';
-  const reason = commitError instanceof Error ? commitError.message : String(commitError);
+  const reason = textOf(commitError);
   const message = nothingStored
     ? reason
     : `${reason.replace(/\.?$/, '.')} It is unknown whether the transaction was stored, so running it again can apply its changes twice. Check first whether its changes are in the database.`;

@@ -1964,7 +1964,7 @@ On PostgreSQL, `db.transaction()` also rejects with this code when PostgreSQL re
 
 In a nested `tx.transaction()`, the same mistake makes PostgreSQL refuse to release the savepoint, so `cause` is that refusal, a `SqlQueryError` with SQLSTATE `25P02`. The nested work is rolled back and the enclosing transaction can continue. When that rollback fails too, every level of the transaction is closed.
 
-**MongoDB.** A statement that fails after it was sent ends the transaction, so a callback that catches the error and returns gets this code too. So does a callback that catches the error of an inner `tx.transaction()` and returns, because MongoDB cannot undo a part of a transaction, and one that returns while an inner transaction is still open. The code of the `cause` says what happened:
+**MongoDB.** A statement that fails after it was sent ends the transaction, so a callback that catches the error and returns gets this code too. So does a callback that catches the error of an inner `tx.transaction()` whose callback had failed, and returns, because MongoDB cannot undo a part of a transaction, and one that returns while an inner transaction is still open. An inner transaction that was refused before its callback ran, for example by a middleware's `activityStarted` hook, leaves the outer one open. The code of the `cause` says what happened:
 
 - `DRIVER.TRANSACTION_ROLLED_BACK`: nothing was stored. Its own `cause` is the first failure, or [`RUNTIME.TRANSACTION_SUSPENDED`](#runtimetransaction_suspended) when an inner transaction was still open.
 - Any other `cause`, which is then MongoDB's own error: the transaction may have been stored. Usually the connection failed during the commit, or the replica set did not confirm the write in time. Running it again can then apply its changes twice, so check first whether they are in the database. The message says so.
@@ -2096,7 +2096,7 @@ For development, turn the server into a replica set of one member. The data in i
 
 1. While the server still runs without `--replSet`, create the key file in its data volume: `docker compose -f docker-compose.mongodb.yml exec --user mongodb mongodb bash -c "openssl rand -base64 756 > /data/db/replica.key && chmod 400 /data/db/replica.key"`
 2. Add `command: ["--replSet", "rs0", "--keyFile", "/data/db/replica.key"]` to the service, and start it again: `docker compose -f docker-compose.mongodb.yml up -d`. Until the next step has run, the server refuses work with "not primary" or "Server selection timed out", as above. If that step fails with `ECONNREFUSED`, run it again a few seconds later.
-3. Create the replica set, once, signed in as the administrator: `docker compose -f docker-compose.mongodb.yml exec mongodb mongosh -u <user> -p <password> --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"`
+3. Create the replica set, once, signed in as the administrator: `docker compose -f docker-compose.mongodb.yml exec mongodb mongosh -u <user> --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })" --password`. It asks for the password.
 
 For a `mongod` you run yourself, follow [MongoDB's steps for converting a standalone server](https://www.mongodb.com/docs/manual/tutorial/convert-standalone-to-replica-set/), and choose "Keyfile Authentication" there. Sign in as the administrator before you run `rs.initiate()`.
 

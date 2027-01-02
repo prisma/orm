@@ -97,6 +97,23 @@ describe('rollback() with the error of a callback', () => {
     expect(await items().countDocuments()).toBe(0);
   });
 
+  it('aborts and ends the session also when the thrown value has no text', async () => {
+    const transaction = await observed.driver.beginTransaction();
+    await run(transaction, insert(1));
+    const error = Object.create(null);
+
+    await transaction.rollback({ error });
+
+    expect(observed.sent).toEqual(['insert', 'abortTransaction']);
+    expect(observed.unendedSessions()).toEqual([]);
+    const failure = await transaction.commit().catch((rejection: unknown) => rejection);
+    expect(failure).toMatchObject({
+      code: 'DRIVER.TRANSACTION_ROLLED_BACK',
+      message: expect.stringContaining('failed: a value that has no text.'),
+    });
+    expect(failure).toHaveProperty('cause', error);
+  });
+
   it('keeps the error of the statement that failed first', async () => {
     const transaction = await observed.driver.beginTransaction();
     await run(transaction, insert(1));

@@ -14,9 +14,9 @@ export interface MongoQueryable {
  * After `commit()` or `rollback()`, a statement, the next batch of an open row stream and `commit()` reject with `RUNTIME.TRANSACTION_CLOSED`, unless a statement had failed or `rollback` was given a failure.
  */
 export interface MongoTransaction extends Pick<MongoQueryable, 'execute'> {
-  /** Waits for the statements that reached the transaction before it. Rejects with `DRIVER.TRANSACTION_ROLLED_BACK` when the transaction has been rolled back, and sends nothing. */
+  /** Waits for the statements that reached the transaction before it. Sends nothing. Rejects with `DRIVER.TRANSACTION_ROLLED_BACK` after a failed statement or a `rollback` that was given a failure, and with `RUNTIME.TRANSACTION_CLOSED` after any other end. */
   waitForStatements(): Promise<void>;
-  /** Waits for the statements that reached the transaction before it, commits, and ends the session. Rejects with `DRIVER.TRANSACTION_ROLLED_BACK` when nothing was stored. After any other error the transaction may have been stored. */
+  /** Waits for the statements that reached the transaction before it, commits, and ends the session. If it fails and nothing was stored for certain, it rejects with `DRIVER.TRANSACTION_ROLLED_BACK`. The runtime reports any other error as "it is unknown whether the transaction was stored". */
   commit(): Promise<void>;
   /**
    * Aborts and ends the session. Never rejects, and does nothing after a commit attempt or an abort.

@@ -58,12 +58,15 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
   }
 
   rollback(failure?: { readonly error: unknown }): Promise<void> {
-    return this.#inTurn(() => {
-      if (failure !== undefined && !this.#closed) {
-        this.#rollbackError ??= rolledBackByCallbackError(failure.error);
+    return this.#inTurn(async () => {
+      try {
+        if (failure !== undefined && !this.#closed) {
+          this.#rollbackError ??= rolledBackByCallbackError(failure.error);
+        }
+      } finally {
+        this.#closed = true;
+        await this.#end();
       }
-      this.#closed = true;
-      return this.#end();
     });
   }
 
