@@ -183,10 +183,32 @@
                   "bsonType": "object",
                   "properties": {
                     "_id": {
-                      "bsonType": "int"
+                      "anyOf": [
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": ["long", "double"],
+                          "maximum": 2147483647,
+                          "minimum": -2147483648,
+                          "multipleOf": 1
+                        }
+                      ],
+                      "bsonType": ["int", "long", "double"]
                     },
                     "count": {
-                      "bsonType": "int"
+                      "anyOf": [
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": ["long", "double"],
+                          "maximum": 2147483647,
+                          "minimum": -2147483648,
+                          "multipleOf": 1
+                        }
+                      ],
+                      "bsonType": ["int", "long", "double"]
                     }
                   },
                   "required": ["_id", "count"]
@@ -234,7 +256,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "6464b20a94d4900742875c29ea6443fc1fc6a4f1b6d69a57c2b47e273a13b01b"
+    "storageHash": "42899c846ef94adfe120fc6fad4edfa1c2ab2de5d0c0159f8e871c9f9654bc69"
   },
   "requiredCapabilities": [],
   "extensions": {},

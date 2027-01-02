@@ -57,9 +57,21 @@ function emit(schema: string = REPRESENTATIVE_SCHEMA) {
   );
 }
 
+const INT64_BRANCHES = [
+  { bsonType: 'long' },
+  { bsonType: 'int' },
+  {
+    bsonType: 'double',
+    multipleOf: 1,
+    minimum: Number.MIN_SAFE_INTEGER,
+    maximum: Number.MAX_SAFE_INTEGER,
+  },
+];
+
 // The legacy scalar-type map channel (name-to-codecId, retired in TML-2985) is gone; the pinned literals
 // below carry the parity claim forward — they are the exact
 // {codecId} pairs the retired map + codecLookup derivation produced.
+
 describe('mongo scalar types derived from the unified namespace', () => {
   it('pins every base scalar to its {codecId}', () => {
     const derived = collectScalarTypeConstructors(stack.authoringContributions.type);
@@ -214,8 +226,8 @@ describe('mongo scalar types derived from the unified namespace', () => {
                   validator: {
                     jsonSchema: {
                       properties: {
-                        views: { bsonType: 'long' },
-                        hits: { bsonType: 'long' },
+                        views: { bsonType: ['long', 'int', 'double'], anyOf: INT64_BRANCHES },
+                        hits: { bsonType: ['long', 'int', 'double'], anyOf: INT64_BRANCHES },
                         price: { bsonType: 'decimal' },
                         thumbnail: { bsonType: 'binData' },
                         meta: {

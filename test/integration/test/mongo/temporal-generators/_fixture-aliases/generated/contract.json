@@ -374,10 +374,45 @@
                       "bsonType": "objectId"
                     },
                     "factor": {
-                      "bsonType": "double"
+                      "anyOf": [
+                        {
+                          "bsonType": "double"
+                        },
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": "long",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991
+                        }
+                      ],
+                      "bsonType": [
+                        "double",
+                        "int",
+                        "long"
+                      ]
                     },
                     "hits": {
-                      "bsonType": "int"
+                      "anyOf": [
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": [
+                            "long",
+                            "double"
+                          ],
+                          "maximum": 2147483647,
+                          "minimum": -2147483648,
+                          "multipleOf": 1
+                        }
+                      ],
+                      "bsonType": [
+                        "int",
+                        "long",
+                        "double"
+                      ]
                     },
                     "key": {
                       "bsonType": "string"
@@ -391,7 +426,25 @@
                     "scores": {
                       "bsonType": "array",
                       "items": {
-                        "bsonType": "int"
+                        "anyOf": [
+                          {
+                            "bsonType": "int"
+                          },
+                          {
+                            "bsonType": [
+                              "long",
+                              "double"
+                            ],
+                            "maximum": 2147483647,
+                            "minimum": -2147483648,
+                            "multipleOf": 1
+                          }
+                        ],
+                        "bsonType": [
+                          "int",
+                          "long",
+                          "double"
+                        ]
                       }
                     },
                     "tags": {
@@ -639,7 +692,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "074d964be1c20e61af2d118638a15e14197d7d064a606bdcc405092aa55566fa"
+    "storageHash": "5d556b66eab09f77503f95283513cd733bb74ec6e774bb029b97ad8029eaa27e"
   },
   "execution": {
     "executionHash": "c58b70dd7e35448674d8035e45b856b8ac9bf318b0b7c65c39b8199634d38795",

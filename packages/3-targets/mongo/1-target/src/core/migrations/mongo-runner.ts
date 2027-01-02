@@ -51,6 +51,7 @@ import {
   type MongoContract,
   modelFieldStoredAs,
   propertyBsonTypesOf,
+  propertyValuesOf,
   sameKindOfDocumentIn,
   selectedVariantOf,
   type ValidatorDiscriminator,
@@ -58,6 +59,7 @@ import {
   validatorDocumentShapesOf,
   validatorRootShapesOf,
 } from '@internal/mongo-contract';
+import type { MongoAcceptedValues } from '@internal/mongo-contract/data-type';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
   AnyMongoInspectionCommand,
@@ -895,15 +897,42 @@ function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undef
   return step instanceof CollModCommand && step.validator !== undefined ? step : undefined;
 }
 
-/** The BSON types a property schema's `bsonType` allows, or `undefined` when it names none. */
-function allowedBsonTypes(schema: unknown): ReadonlySet<string> | undefined {
-  const types = propertyBsonTypesOf(schema);
-  return types.length === 0 ? undefined : new Set(types);
-}
-
 interface DocumentField {
   readonly type: string;
   readonly value: unknown;
+}
+
+/** Why a number isn't one of the accepted `values`, as the end of `holds 2.5 in "age", ...`. */
+function numberProblem(
+  value: number,
+  { bsonType, minimum, maximum, whole }: MongoAcceptedValues,
+): string | undefined {
+  if (whole === true && !Number.isInteger(value)) return 'which is not a whole number';
+  if (maximum !== undefined && value > maximum) {
+    return `which is a ${bsonType} and too large: the largest ${bsonType} allowed there is ${maximum}`;
+  }
+  return minimum !== undefined && value < minimum
+    ? `which is a ${bsonType} and too small: the smallest ${bsonType} allowed there is ${minimum}`
+    : undefined;
+}
+
+/** Why a property schema does not allow a value: its type, or the size or fraction of a number. */
+function typeProblem(
+  { type, value }: DocumentField,
+  schema: unknown,
+  named: string,
+): string | undefined {
+  const { written, accepted } = propertyValuesOf(schema) ?? {
+    written: propertyBsonTypesOf(schema),
+    accepted: [],
+  };
+  if (written.length === 0 || written.includes(type)) return undefined;
+  const values = accepted.find(({ bsonType }) => bsonType === type);
+  if (values === undefined) {
+    return `holds a value of type ${type} in ${named}, which the new validator does not allow there`;
+  }
+  const problem = numberProblem(Number(value), values);
+  return problem === undefined ? undefined : `holds ${mongoshText(value)} in ${named}, ${problem}`;
 }
 
 /** The fields an object schema requires and declares, and whether it allows any other. */
@@ -960,14 +989,9 @@ function problemsAgainst(
   const missing = shape.required
     .filter((field) => !fields.has(field))
     .map((field) => `has no ${named(field)}`);
-  const retyped = [...fields].flatMap(([field, { type }]) => {
+  const retyped = [...fields].flatMap(([field, held]) => {
     if (unreadable(field) !== undefined) return [];
-    const allowed = allowedBsonTypes(shape.properties[field]);
-    return allowed === undefined || allowed.has(type)
-      ? []
-      : [
-          `holds a value of type ${type} in ${named(field)}, which the new validator does not allow there`,
-        ];
+    return typeProblem(held, shape.properties[field], named(field)) ?? [];
   });
   const outsideEnum = [...fields].flatMap(([field, { value }]) => {
     const allowed: unknown = Reflect.get(Object(shape.properties[field]), 'enum');

@@ -1,11 +1,11 @@
 #!/usr/bin/env -S node
 import { collMod, Migration, MigrationCLI } from '@prisma/orm-mongo/target/migration';
-import type { Contract as Start } from '../../snapshots/5aa0d88b61635900b07262ab23845648e68332f62315c183ce745fef6ce2b238/contract';
-import startContract from '../../snapshots/5aa0d88b61635900b07262ab23845648e68332f62315c183ce745fef6ce2b238/contract.json' with {
+import type { Contract as End } from '../../snapshots/0063d8a3a98bea95ded56e3cbaa8312d38b6feeada79395c5f32382a01682f2b/contract';
+import endContract from '../../snapshots/0063d8a3a98bea95ded56e3cbaa8312d38b6feeada79395c5f32382a01682f2b/contract.json' with {
   type: 'json',
 };
-import type { Contract as End } from '../../snapshots/833e0a8d8877673cf099268e6ec3b7c4387c10b25eded6c3c909facbe73ff573/contract';
-import endContract from '../../snapshots/833e0a8d8877673cf099268e6ec3b7c4387c10b25eded6c3c909facbe73ff573/contract.json' with {
+import type { Contract as Start } from '../../snapshots/f9b8a7d664b4de7539e9d6573b1654383ff31cd60ba3ef5ef6b43d9e30237ba6/contract';
+import startContract from '../../snapshots/f9b8a7d664b4de7539e9d6573b1654383ff31cd60ba3ef5ef6b43d9e30237ba6/contract.json' with {
   type: 'json',
 };
 
@@ -30,7 +30,18 @@ class M extends Migration<Start, End> {
                     additionalProperties: false,
                     bsonType: 'object',
                     properties: {
-                      amount: { bsonType: 'int' },
+                      amount: {
+                        bsonType: ['int', 'long', 'double'],
+                        anyOf: [
+                          { bsonType: 'int' },
+                          {
+                            bsonType: ['long', 'double'],
+                            multipleOf: 1,
+                            minimum: -2147483648,
+                            maximum: 2147483647,
+                          },
+                        ],
+                      },
                       brand: { bsonType: 'string' },
                       image: {
                         additionalProperties: false,
@@ -43,7 +54,18 @@ class M extends Migration<Start, End> {
                         additionalProperties: false,
                         bsonType: 'object',
                         properties: {
-                          amount: { bsonType: 'double' },
+                          amount: {
+                            bsonType: ['double', 'int', 'long'],
+                            anyOf: [
+                              { bsonType: 'double' },
+                              { bsonType: 'int' },
+                              {
+                                bsonType: 'long',
+                                minimum: -9007199254740991,
+                                maximum: 9007199254740991,
+                              },
+                            ],
+                          },
                           currency: { bsonType: 'string' },
                         },
                         required: ['amount', 'currency'],
@@ -91,7 +113,17 @@ class M extends Migration<Start, End> {
                 brand: { bsonType: 'string' },
                 code: { bsonType: 'string' },
                 description: { bsonType: 'string' },
-                embedding: { bsonType: 'array', items: { bsonType: 'double' } },
+                embedding: {
+                  bsonType: 'array',
+                  items: {
+                    bsonType: ['double', 'int', 'long'],
+                    anyOf: [
+                      { bsonType: 'double' },
+                      { bsonType: 'int' },
+                      { bsonType: 'long', minimum: -9007199254740991, maximum: 9007199254740991 },
+                    ],
+                  },
+                },
                 image: {
                   additionalProperties: false,
                   bsonType: 'object',
@@ -102,7 +134,17 @@ class M extends Migration<Start, End> {
                 price: {
                   additionalProperties: false,
                   bsonType: 'object',
-                  properties: { amount: { bsonType: 'double' }, currency: { bsonType: 'string' } },
+                  properties: {
+                    amount: {
+                      bsonType: ['double', 'int', 'long'],
+                      anyOf: [
+                        { bsonType: 'double' },
+                        { bsonType: 'int' },
+                        { bsonType: 'long', minimum: -9007199254740991, maximum: 9007199254740991 },
+                      ],
+                    },
+                    currency: { bsonType: 'string' },
+                  },
                   required: ['amount', 'currency'],
                 },
                 primaryCategory: { bsonType: 'string' },

@@ -17,7 +17,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'074d964be1c20e61af2d118638a15e14197d7d064a606bdcc405092aa55566fa'>;
+  StorageHashBase<'5d556b66eab09f77503f95283513cd733bb74ec6e774bb029b97ad8029eaa27e'>;
 export type ExecutionHash =
   ExecutionHashBase<'c58b70dd7e35448674d8035e45b856b8ac9bf318b0b7c65c39b8199634d38795'>;
 export type ProfileHash =
@@ -117,13 +117,46 @@ type ContractBase = Omit<
                   readonly bsonType: 'object';
                   readonly properties: {
                     readonly _id: { readonly bsonType: 'objectId' };
-                    readonly factor: { readonly bsonType: 'double' };
-                    readonly hits: { readonly bsonType: 'int' };
+                    readonly factor: {
+                      readonly anyOf: readonly [
+                        { readonly bsonType: 'double' },
+                        { readonly bsonType: 'int' },
+                        {
+                          readonly bsonType: 'long';
+                          readonly maximum: 9007199254740991;
+                          readonly minimum: -9007199254740991;
+                        },
+                      ];
+                      readonly bsonType: readonly ['double', 'int', 'long'];
+                    };
+                    readonly hits: {
+                      readonly anyOf: readonly [
+                        { readonly bsonType: 'int' },
+                        {
+                          readonly bsonType: readonly ['long', 'double'];
+                          readonly maximum: 2147483647;
+                          readonly minimum: -2147483648;
+                          readonly multipleOf: 1;
+                        },
+                      ];
+                      readonly bsonType: readonly ['int', 'long', 'double'];
+                    };
                     readonly key: { readonly bsonType: 'string' };
                     readonly label: { readonly bsonType: readonly ['null', 'string'] };
                     readonly scores: {
                       readonly bsonType: 'array';
-                      readonly items: { readonly bsonType: 'int' };
+                      readonly items: {
+                        readonly anyOf: readonly [
+                          { readonly bsonType: 'int' },
+                          {
+                            readonly bsonType: readonly ['long', 'double'];
+                            readonly maximum: 2147483647;
+                            readonly minimum: -2147483648;
+                            readonly multipleOf: 1;
+                          },
+                        ];
+                        readonly bsonType: readonly ['int', 'long', 'double'];
+                      };
                     };
                     readonly tags: {
                       readonly bsonType: 'array';

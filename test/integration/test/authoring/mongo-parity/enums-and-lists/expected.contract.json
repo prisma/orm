@@ -310,7 +310,18 @@
                           "bsonType": "string"
                         },
                         "level": {
-                          "bsonType": "int",
+                          "anyOf": [
+                            {
+                              "bsonType": "int"
+                            },
+                            {
+                              "bsonType": ["long", "double"],
+                              "maximum": 2147483647,
+                              "minimum": -2147483648,
+                              "multipleOf": 1
+                            }
+                          ],
+                          "bsonType": ["int", "long", "double"],
                           "enum": [1, 10]
                         }
                       },
@@ -326,7 +337,18 @@
                             "bsonType": "string"
                           },
                           "level": {
-                            "bsonType": "int",
+                            "anyOf": [
+                              {
+                                "bsonType": "int"
+                              },
+                              {
+                                "bsonType": ["long", "double"],
+                                "maximum": 2147483647,
+                                "minimum": -2147483648,
+                                "multipleOf": 1
+                              }
+                            ],
+                            "bsonType": ["int", "long", "double"],
                             "enum": [1, 10]
                           }
                         },
@@ -336,7 +358,18 @@
                     "levels": {
                       "bsonType": "array",
                       "items": {
-                        "bsonType": "int",
+                        "anyOf": [
+                          {
+                            "bsonType": "int"
+                          },
+                          {
+                            "bsonType": ["long", "double"],
+                            "maximum": 2147483647,
+                            "minimum": -2147483648,
+                            "multipleOf": 1
+                          }
+                        ],
+                        "bsonType": ["int", "long", "double"],
                         "enum": [1, 10]
                       }
                     },
@@ -409,7 +442,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "f0c38be87f1c596ab5f471529d11b4447b2adb06045126b9b4251564232026c2"
+    "storageHash": "53df460acddf8625f65880f30feb421743cceaf0b65e6900d52c5ac9e88f015e"
   },
   "requiredCapabilities": [],
   "extensions": {},

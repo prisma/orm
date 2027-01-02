@@ -74,9 +74,9 @@ Storing `title` under another name, or giving it another type, changes `storage`
 
 ## Decision
 
-**Every collection in the `storage` of a MongoDB contract lists the shapes of the documents it holds,** whatever its control policy and whichever source the contract was written in.[^POS-95842]
+**Every collection in the `storage` of a MongoDB contract lists the shapes of the documents it holds,** whatever its control policy and whichever source the contract was written in.[^POS-95842] The contract of Prisma's own collections stays as 8.0.1 released it, without the list, because a released hash of theirs never changes ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)).
 
-[^POS-95842]: **POS-95842.** Every collection in the `storage` of a MongoDB contract must list the shapes of the documents that it holds, under `documentShapes`. *Applies to:* Every contract that a release after 8.0.1 writes, whatever the control policy of the collection and whichever source the contract was written in. A contract without the list was written by 8.0.1 and stays readable.
+[^POS-95842]: **POS-95842.** Every collection in the `storage` of a MongoDB contract must list the shapes of the documents that it holds, under `documentShapes`. *Applies to:* Every contract that a release after 8.0.1 writes, whatever the control policy of the collection and whichever source the contract was written in. One exception: the contract of Prisma's own collections stays as 8.0.1 released it. A contract without the list was written by 8.0.1 and stays readable.
 
 **Every scalar in a MongoDB contract's `storage` records its data type beside its codec,** in this list, at every depth, and in value objects. The fields of a model name the codec alone.[^POS-94680]
 

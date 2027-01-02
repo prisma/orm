@@ -17,7 +17,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'05b0e0c196387ca34a963af622068be0f3446cdb81cb690357a5889824f09634'>;
+  StorageHashBase<'22caa217fb71d326239f59eb45ccf5f8b80a78002e3044a62c96a6e19397f1af'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -127,7 +127,18 @@ type ContractBase = Omit<
                   readonly bsonType: 'object';
                   readonly properties: {
                     readonly _id: { readonly bsonType: 'objectId' };
-                    readonly age: { readonly bsonType: 'int' };
+                    readonly age: {
+                      readonly anyOf: readonly [
+                        { readonly bsonType: 'int' },
+                        {
+                          readonly bsonType: readonly ['long', 'double'];
+                          readonly maximum: 2147483647;
+                          readonly minimum: -2147483648;
+                          readonly multipleOf: 1;
+                        },
+                      ];
+                      readonly bsonType: readonly ['int', 'long', 'double'];
+                    };
                     readonly email: { readonly bsonType: 'string' };
                     readonly name: { readonly bsonType: readonly ['null', 'string'] };
                   };

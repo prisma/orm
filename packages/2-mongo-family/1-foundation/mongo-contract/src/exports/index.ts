@@ -178,6 +178,7 @@ export type {
 } from '../validator-shapes';
 export {
   propertyBsonTypesOf,
+  propertyValuesOf,
   sameKindOfDocumentIn,
   validatorDocumentShapesOf,
   validatorFieldNamesOf,

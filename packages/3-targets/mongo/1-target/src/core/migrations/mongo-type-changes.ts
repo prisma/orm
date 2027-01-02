@@ -10,15 +10,19 @@ import {
   collectionOfModel,
   type MongoContract,
   ownStoredNameOf,
-  propertyBsonTypesOf,
+  propertyValuesOf,
   type SelectedVariant,
   selectedVariantOf,
   validatorDocumentShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
-import { bsonTypesOfCodec } from '@internal/mongo-contract/data-type';
+import {
+  acceptedValuesOfCodec,
+  bsonTypesOfCodec,
+  type MongoAcceptedValues,
+} from '@internal/mongo-contract/data-type';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
-import { castsFrom, isConvertTarget } from './bson-convert';
+import { castsFrom, isConvertTarget, isNumberType } from './bson-convert';
 import { type CastFieldOptions, unrewritableFieldNameReason } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates } from './mongo-model-coordinates';
@@ -35,9 +39,10 @@ import { CastFieldCall } from './op-factory-call';
 
 type Document = Record<string, unknown>;
 
-/** The BSON types a field holds, `null` left out, and whether it is a list of them. No types means any value. */
+/** The BSON types that Prisma writes in a field, `null` left out, what the field accepts beside them, and whether it is a list. No types means any value. */
 interface FieldShape {
   readonly types: readonly string[];
+  readonly accepted: readonly MongoAcceptedValues[];
   readonly list: boolean;
 }
 
@@ -54,7 +59,7 @@ export interface TypeChange {
   /** The variant whose documents the change is about; `undefined` for a root model's documents. */
   readonly variant: SelectedVariant | undefined;
   /** The cast's types, when every old type casts to the new one keeping what the values mean; `undefined` when only a conversion can change the values. */
-  readonly cast: Pick<CastFieldOptions, 'from' | 'to' | 'list'> | undefined;
+  readonly cast: Pick<CastFieldOptions, 'from' | 'to' | 'via' | 'list'> | undefined;
 }
 
 function withoutNull(types: readonly string[]): readonly string[] {
@@ -69,51 +74,81 @@ function fieldShapeOf(
   const types = bsonTypesOfCodec(field.type.codecId, lookups);
   return types === undefined
     ? undefined
-    : { types: withoutNull(types), list: field.many !== undefined && field.many !== false };
+    : {
+        types: withoutNull(types),
+        accepted: acceptedValuesOfCodec(field.type.codecId, lookups),
+        list: field.many !== undefined && field.many !== false,
+      };
 }
 
 function isRecord(value: unknown): value is Document {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function bsonTypesOf(schema: Document): readonly string[] {
-  return withoutNull(propertyBsonTypesOf(schema));
-}
-
-function isObjectSchema(schema: Document): boolean {
-  return ['properties', 'oneOf', 'anyOf'].some((keyword) => Object.hasOwn(schema, keyword));
+function valueShapeOf(schema: Document, list: boolean): FieldShape | undefined {
+  if (['properties', 'oneOf'].some((keyword) => Object.hasOwn(schema, keyword))) return undefined;
+  const values = propertyValuesOf(schema);
+  return values === undefined
+    ? undefined
+    : { types: withoutNull(values.written), accepted: values.accepted, list };
 }
 
 /** The shape a validator's property schema gives a field; `undefined` for an object, whose fields are not compared here. */
 function propertyShapeOf(schema: unknown): FieldShape | undefined {
-  if (!isRecord(schema) || isObjectSchema(schema)) return undefined;
-  const types = bsonTypesOf(schema);
+  if (!isRecord(schema)) return undefined;
+  const shape = valueShapeOf(schema, false);
   const items = schema['items'];
-  if (types.length === 1 && types[0] === 'array' && isRecord(items)) {
-    return isObjectSchema(items) ? undefined : { types: bsonTypesOf(items), list: true };
-  }
-  return { types, list: false };
+  return shape?.types.length === 1 && shape.types[0] === 'array' && isRecord(items)
+    ? valueShapeOf(items, true)
+    : shape;
 }
 
-/** Whether a field of shape `to` takes every value a field of shape `from` holds. */
-function takesEveryValue(from: FieldShape, to: FieldShape): boolean {
+function takesValues(to: FieldShape, values: MongoAcceptedValues): boolean {
+  return (
+    to.types.includes(values.bsonType) ||
+    to.accepted.some(
+      ({ bsonType, minimum, maximum, whole }) =>
+        bsonType === values.bsonType &&
+        (minimum === undefined || (values.minimum ?? Number.NEGATIVE_INFINITY) >= minimum) &&
+        (maximum === undefined || (values.maximum ?? Number.POSITIVE_INFINITY) <= maximum) &&
+        (whole !== true || values.whole === true || ['int', 'long'].includes(bsonType)),
+    )
+  );
+}
+
+/** Whether a field of shape `to` takes every value a field of shape `from` holds, and Prisma goes on writing the type it wrote: `Int` to `BigInt` is a change although a `BigInt` accepts every `int`. */
+function needsNoTypeChange(from: FieldShape, to: FieldShape): boolean {
   if (to.types.length === 0 && !to.list) return true;
   if (from.list !== to.list) return false;
   if (to.types.length === 0) return true;
-  return from.types.length > 0 && from.types.every((type) => to.types.includes(type));
+  return (
+    from.types.length > 0 &&
+    from.types.every((type) => to.types.includes(type)) &&
+    from.accepted.every((values) => takesValues(to, values))
+  );
 }
 
 function castOptions(
   from: FieldShape,
   to: FieldShape,
-): Pick<CastFieldOptions, 'from' | 'to' | 'list'> | undefined {
+): Pick<CastFieldOptions, 'from' | 'to' | 'via' | 'list'> | undefined {
   const [target, ...others] = to.types;
   if (from.types.length === 0) return undefined;
   if (from.list !== to.list || target === undefined || others.length > 0) return undefined;
-  if (!isConvertTarget(target) || !from.types.every((type) => castsFrom(type, target))) {
-    return undefined;
-  }
-  return { from: from.types, to: target, ...(to.list ? { list: true } : {}) };
+  const held = [...from.types, ...from.accepted.map(({ bsonType }) => bsonType)];
+  const [written, ...otherWritten] = from.types;
+  const via =
+    from.accepted.length > 0 && otherWritten.length === 0 && held.every(isNumberType)
+      ? written
+      : undefined;
+  const cast = via === undefined ? held : from.types;
+  if (!isConvertTarget(target) || !cast.every((type) => castsFrom(type, target))) return undefined;
+  return {
+    from: held,
+    to: target,
+    ...(via === undefined ? {} : { via }),
+    ...(to.list ? { list: true } : {}),
+  };
 }
 
 function typeChange(input: Omit<TypeChange, 'cast'>): TypeChange {
@@ -160,7 +195,7 @@ export function planFieldTypeChanges(
         const from = fieldShapeOf(model.fields[field], lookups);
         const to = fieldShapeOf(destinationModel.fields[destinationField], lookups);
         const storedName = ownStoredNameOf(destinationModel, destinationField);
-        if (from === undefined || to === undefined || takesEveryValue(from, to)) return [];
+        if (from === undefined || to === undefined || needsNoTypeChange(from, to)) return [];
         if (storedName === '_id') return [];
         return [
           typeChange({
@@ -200,7 +235,7 @@ export function planValidatorTypeChanges(input: {
         .flatMap((field) => {
           const from = propertyShapeOf(matched.properties[field]);
           const to = propertyShapeOf(after.properties[field]);
-          if (from === undefined || to === undefined || takesEveryValue(from, to)) return [];
+          if (from === undefined || to === undefined || needsNoTypeChange(from, to)) return [];
           return [{ shape: after, field, from, to }];
         });
     });

@@ -33,7 +33,20 @@
                 "embedding": {
                   "bsonType": ["null", "array"],
                   "items": {
-                    "bsonType": "double"
+                    "anyOf": [
+                      {
+                        "bsonType": "double"
+                      },
+                      {
+                        "bsonType": "int"
+                      },
+                      {
+                        "bsonType": "long",
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991
+                      }
+                    ],
+                    "bsonType": ["double", "int", "long"]
                   }
                 },
                 "image": {
@@ -54,7 +67,20 @@
                   "bsonType": "object",
                   "properties": {
                     "amount": {
-                      "bsonType": "double"
+                      "anyOf": [
+                        {
+                          "bsonType": "double"
+                        },
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": "long",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991
+                        }
+                      ],
+                      "bsonType": ["double", "int", "long"]
                     },
                     "currency": {
                       "bsonType": "string"
@@ -124,7 +150,7 @@
           },
           "meta": {
             "target": "mongo",
-            "storageHash": "5aa0d88b61635900b07262ab23845648e68332f62315c183ce745fef6ce2b238",
+            "storageHash": "f9b8a7d664b4de7539e9d6573b1654383ff31cd60ba3ef5ef6b43d9e30237ba6",
             "lane": "mongo-pipeline"
           }
         },
@@ -155,7 +181,7 @@
         },
         "meta": {
           "target": "mongo",
-          "storageHash": "5aa0d88b61635900b07262ab23845648e68332f62315c183ce745fef6ce2b238",
+          "storageHash": "f9b8a7d664b4de7539e9d6573b1654383ff31cd60ba3ef5ef6b43d9e30237ba6",
           "lane": "mongo-raw"
         }
       }
@@ -185,7 +211,7 @@
           },
           "meta": {
             "target": "mongo",
-            "storageHash": "5aa0d88b61635900b07262ab23845648e68332f62315c183ce745fef6ce2b238",
+            "storageHash": "f9b8a7d664b4de7539e9d6573b1654383ff31cd60ba3ef5ef6b43d9e30237ba6",
             "lane": "mongo-pipeline"
           }
         },

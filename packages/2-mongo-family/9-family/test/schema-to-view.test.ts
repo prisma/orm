@@ -45,6 +45,14 @@ describe('mongoSchemaToView', () => {
     ).toEqual(['_id: objectId (required)', 'name: null | string']);
   });
 
+  it('shows only the type that Prisma writes for a field that accepts others', () => {
+    const size = {
+      bsonType: ['null', 'long', 'int'],
+      anyOf: [{ bsonType: ['null', 'long'] }, { bsonType: 'int' }],
+    };
+    expect(validatorFieldLabels(branch({ size }, []))).toEqual(['size: null | long']);
+  });
+
   it('shows the fields of every root model of a shared collection', () => {
     expect(
       validatorFieldLabels({

@@ -296,7 +296,14 @@ describe.each(samples)('what $release stored in the project $name', ({ release, 
           'document-shapes',
           '--json',
         );
-        expect(planned).toMatchObject({ noOp: false, operations: [] });
+        expect(planned).toMatchObject({
+          noOp: false,
+          operations: collectionsWithOtherValidators(saved, expected).map((collection) =>
+            expect.objectContaining({
+              label: expect.stringMatching(`^Update validator on ${collection}\\b`),
+            }),
+          ),
+        });
       }
     });
   });
@@ -404,7 +411,66 @@ function withoutDataTypes(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value), (key, each) => (key === 'dataType' ? undefined : each));
 }
 
-/** What this release should emit for a MongoDB contract that 8.0.1 saved: `saved`, with the `documentShapes` and value object data types of `emitted`, and any other storage hash. 8.0.1 stored neither, and MongoDB was Early Access then (ADR 360). Every other difference fails the test. No other release or difference is allowed for. */
+const SAFE_RANGE = { minimum: Number.MIN_SAFE_INTEGER, maximum: Number.MAX_SAFE_INTEGER };
+
+/** What a release after 8.0.1 adds to the validator of a number field, by the BSON type that Prisma writes: the other BSON types that the field accepts, and the conditions on them (ADR 367). */
+const NUMBER_VALIDATORS: Readonly<
+  Record<string, { others: readonly string[]; branches: readonly object[] }>
+> = {
+  int: {
+    others: ['long', 'double'],
+    branches: [
+      {
+        bsonType: ['long', 'double'],
+        multipleOf: 1,
+        minimum: -2147483648,
+        maximum: 2147483647,
+      },
+    ],
+  },
+  long: {
+    others: ['int', 'double'],
+    branches: [{ bsonType: 'int' }, { bsonType: 'double', multipleOf: 1, ...SAFE_RANGE }],
+  },
+  double: {
+    others: ['int', 'long'],
+    branches: [{ bsonType: 'int' }, { bsonType: 'long', ...SAFE_RANGE }],
+  },
+};
+
+/** A validator of 8.0.1, in which each number field accepts the numbers that this release lets it accept. */
+function withNumbersOfOtherTypes(validator: unknown): unknown {
+  return JSON.parse(JSON.stringify(validator), (_key, schema) => {
+    const written = [schema?.bsonType].flat();
+    const number = NUMBER_VALIDATORS[written.filter((type) => type !== 'null').join()];
+    return number === undefined
+      ? schema
+      : {
+          bsonType: [...written, ...number.others],
+          anyOf: [{ bsonType: schema.bsonType }, ...number.branches],
+        };
+  });
+}
+
+function collectionsWithOtherValidators(
+  saved: EmittedContent | undefined,
+  expected: EmittedContent | undefined,
+): readonly string[] {
+  return Object.entries(expected?.storage.namespaces ?? {}).flatMap(([namespaceId, { entries }]) =>
+    Object.entries(entries.collection ?? {})
+      .filter(
+        ([name, collection]) =>
+          JSON.stringify(collection['validator']) !==
+          JSON.stringify(
+            saved?.storage.namespaces[namespaceId]?.entries.collection?.[name]?.['validator'],
+          ),
+      )
+      .map(([name]) => name)
+      .sort(),
+  );
+}
+
+/** What this release should emit for a MongoDB contract that 8.0.1 saved: `saved`, with the `documentShapes` and value object data types of `emitted`, the validators that accept numbers of other BSON types, and a storage hash that differs from the saved one. 8.0.1 had narrower validators and no `documentShapes`, and MongoDB was Early Access then (ADR 360, ADR 367). Every other difference fails the test. No other release or difference is allowed for. */
 function withDocumentShapesOf(saved: EmittedContent, emitted: EmittedContent | undefined) {
   const expected = structuredClone(saved);
   expected.storage.storageHash = expect.not.stringMatching(saved.storage.storageHash);
@@ -416,6 +482,9 @@ function withDocumentShapesOf(saved: EmittedContent, emitted: EmittedContent | u
         expect.objectContaining({ fields: expect.objectContaining({ _id: expect.anything() }) }),
       ]);
       collection['documentShapes'] = documentShapes;
+      if (collection['validator'] !== undefined) {
+        collection['validator'] = withNumbersOfOtherTypes(collection['validator']);
+      }
     }
     if (entries.valueObject !== undefined) {
       const valueObject = emitted?.storage.namespaces[namespaceId]?.entries.valueObject;

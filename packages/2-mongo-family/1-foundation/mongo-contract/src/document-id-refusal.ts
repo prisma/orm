@@ -1,6 +1,6 @@
 import type { ContractField } from '@internal/contract/types';
 import type { TypeLookups } from '@internal/framework-components/codec';
-import { bsonTypesOfCodec } from './mongo-data-type';
+import { acceptedValuesOfCodec, bsonTypesOfCodec } from './mongo-data-type';
 
 /** The codec of an ObjectId, the only type of `_id` MongoDB generates. */
 export const MONGO_OBJECTID_CODEC_ID = 'mongo/objectId@1' as const;
@@ -57,7 +57,7 @@ export function documentIdRefusalOf(
 }
 
 /**
- * The BSON types a field stored as `_id` can hold: its codec's, an array for a list, and null for a nullable field. Undefined for a value object, which is stored as an object, and for a codec whose BSON types are unknown, which the field rule refuses.
+ * The BSON types a field stored as `_id` can hold: those its data type writes and accepts, an array for a list, and null for a nullable field. Undefined for a value object, which is stored as an object, and for a codec whose BSON types are unknown, which the field rule refuses.
  */
 export function documentIdBsonTypesOf(
   field: ContractField,
@@ -66,6 +66,10 @@ export function documentIdBsonTypesOf(
   if (field.type.kind !== 'scalar') return undefined;
   const codecTypes = bsonTypesOfCodec(field.type.codecId, lookups);
   if (codecTypes === undefined) return undefined;
-  const stored = field.many ? ['array'] : codecTypes;
+  const accepted =
+    codecTypes.length === 0 ? [] : acceptedValuesOfCodec(field.type.codecId, lookups);
+  const stored = field.many
+    ? ['array']
+    : [...codecTypes, ...accepted.map(({ bsonType }) => bsonType)];
   return field.nullable ? [...stored, 'null'] : stored;
 }

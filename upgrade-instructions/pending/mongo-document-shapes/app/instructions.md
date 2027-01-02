@@ -19,7 +19,7 @@ Files that are already in the project stay as they are: do not edit or rewrite o
 2. **Run `prisma contract emit`** and commit the result. If it refuses the schema, follow the instruction for the error first, such as `mongo-embedded-model-ownership`. Keep the way the documents are stored, unless that instruction says to change it. Make no other change to the schema in this step. If `mongo-uuid-and-binary-subtypes` has you change a field to `Uuid`, do that after step 3, in the same deployment.
 3. **Bring the development database to the new contract.** Take the first case that fits:
    - **The project has migrations** (a `migrations/app` folder that holds migrations, not only `refs`), **or you are handing the database over to Prisma 8 now:** if Prisma 6 is still in use to change the database, such as by `db push`, ask the user which of the two changes it. If it is Prisma 6, take the second case, and ask the user whether the migrations in `migrations/app` may be deleted (keep `refs`): after signing, `prisma db migrate` can't use them. Otherwise run `prisma migration plan --name document-shapes`, read the plan, commit the migration, and run `prisma db migrate`. If the contract source is still a Prisma 6 schema and you are handing the database over now, take the second case first, and hand the database over after it. Do not sign a contract that no migration leads to yet: the next `prisma db migrate` would stop with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.
-   - **Prisma 8 has only signed the database so far, or Prisma 6 or another program still changes it:** check the documents as described under "Before you sign", then run `prisma db sign`. With a Prisma 6 schema, do this before you move the schema to Prisma 8's schema language, even if you signed the database before. If `prisma db sign` refuses because the database doesn't match, change the index or validator with the program that owns the database, and don't run `prisma db update`, even if the error advises it.
+   - **Prisma 8 has only signed the database so far, or Prisma 6 or another program still changes it:** check the documents as described under "Before you sign", then run `prisma db sign`. With a Prisma 6 schema, do this before you move the schema to Prisma 8's schema language, even if you signed the database before. If `prisma db sign` refuses because the database doesn't match, change the index or validator with the program that owns the database, and don't run `prisma db update`, even if the error advises it. Expect this if the contract has a validator with number fields: the database needs the new validator first, as `mongo-number-fields` says.
    - **The project has changed the database only with `prisma db init` or `prisma db update` so far, and nothing else changes it:** run `prisma db update --dry-run` and read the plan. If it drops a collection, stop and ask the user. Otherwise run `prisma db update`.
 
    Then run `prisma db verify`, which fails until this is done.
@@ -27,9 +27,9 @@ Files that are already in the project stay as they are: do not edit or rewrite o
 
 ### Read the plan before you apply it
 
-The plan lists every collection under "What changed", because each one now has its list of documents. That is expected. When nothing else in the schema changed, the migration has no operations, and the command says so.
+The plan lists every collection under "What changed", because each one now has its list of documents. That is expected. When nothing else in the schema changed, the only operations are those of `mongo-number-fields`: one "Update validator" for each managed collection with an `Int`, `BigInt` or `Float` field, which names only such fields as changed. Without such a collection the migration has no operations, and the command says so.
 
-Operations in the plan come from a change to the schema that was not noticed when it was made: in a collection whose control policy is not `managed`, or while the project used a Prisma 6 schema. The plan does not always ask about such a change. For a field that got another stored name, it renames the field in the documents of a collection that is `managed`. Check what the documents hold before you apply it or answer a question.
+Any other operation comes from a change to the schema that was not noticed when it was made: in a collection whose control policy is not `managed`, or while the project used a Prisma 6 schema. The plan does not always ask about such a change. For a field that got another stored name, it renames the field in the documents of a collection that is `managed`. Check what the documents hold before you apply it or answer a question.
 
 In a collection that is not `managed`, the plan never changes documents, and it does not say that they differ. If a stored name or a type changed there, look at some of its documents, as described under "Before you sign".
 
@@ -56,7 +56,7 @@ So see what changed first:
    - **If it changed the contract, too, and the plan reports no changes,** `main` already has that change. Ask the user whether a database has run the deleted migration before you write its data change again.
 5. Bring your development database to the new contract:
    - **It has not run the deleted migration, or that migration changed only data:** run `prisma db migrate`. If you wrote a migration that changes only data, run `prisma db migrate --to <ref>` for it.
-   - **It has run it, and it changed the contract, too:** `prisma db migrate` stops with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`. Run `prisma db update --dry-run` and read the plan, which normally has no operations. Then run `prisma db update --advance-ref db`. The database keeps its documents, and `prisma db migrate` works again. If the plan drops or removes anything, such as a field, do not run `db update`. Use a new development database instead: change the connection in the project's configuration, such as `DATABASE_URL`, to a new, empty database, and run `prisma db migrate`. Do not pass the new database with `--db`, because that leaves the `db` ref where it is, and the next `prisma migration plan` stops. Leave the old database as it is until the user has decided what to do with it.
+   - **It has run it, and it changed the contract, too:** `prisma db migrate` stops with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`. Run `prisma db update --dry-run` and read the plan, which normally has no operations but the "Update validator" of `mongo-number-fields`. Then run `prisma db update --advance-ref db`. The database keeps its documents, and `prisma db migrate` works again. If the plan drops or removes anything, such as a field, do not run `db update`. Use a new development database instead: change the connection in the project's configuration, such as `DATABASE_URL`, to a new, empty database, and run `prisma db migrate`. Do not pass the new database with `--db`, because that leaves the `db` ref where it is, and the next `prisma migration plan` stops. Leave the old database as it is until the user has decided what to do with it.
 
 If you wrote a migration that changes only data, each deployment has to run `prisma db migrate --to <ref>`, too. Otherwise it skips the migration.
 
@@ -66,4 +66,24 @@ A shared database that has run a deleted migration that changed the contract, to
 
 Look at the operations of the upgrade's migration first. Restoring files and signing do not change documents back. If the upgrade renamed a field or changed values, the earlier version of the application does not find them, so tell the user which changes have to be reversed in the documents, and let them decide.
 
-Then restore the project's files and run `prisma db sign` with the earlier release, on each database that has the new contract. If it stops with `MIGRATION.CHANGE_POLICY_FORBIDS`, that database allows only migrations. The person responsible for the database can then run `prisma db sign --force`. It still checks that the database matches the contract, and it keeps the policy. Use `--force` only for going back, not for the upgrade.
+Then restore the project's files, and with the earlier release bring back each database that has the new contract. Run `prisma db sign` first. If the upgrade changed no validator, that is all.
+
+If it refuses because a validator differs, the database still has the validator of this release. If another program sets the validators, have it put the earlier ones back, and sign again. Otherwise run `prisma db update --dry-run` and read the plan. If it has anything but "Update validator", stop and ask the user. If not, run `prisma db update`, which puts the earlier validators back and signs the database.
+
+`prisma db update` stops with `MIGRATION.PRECHECK_FAILED` if a document holds a number that the earlier validator refuses, because another program has stored it since the upgrade. The error names the field and a query that finds all such documents. Convert the numbers to the type that Prisma writes, then run the command again. For an `Int` field `age` of `users`, this does it in `mongosh`. Use `$toLong` for a `BigInt`, and `$toDouble` for a `Float`:
+
+```js
+db.users.updateMany({ age: { $type: 'number' } }, [{ $set: { age: { $toInt: '$age' } } }])
+```
+
+That fails on a list, so convert each element of one, such as of a list `scores`:
+
+```js
+db.users.updateMany({ scores: { $type: 'number' } }, [{ $set: { scores: { $map: { input: '$scores', in: { $toInt: '$$this' } } } } }])
+```
+
+**If `prisma db sign` stops with `MIGRATION.CHANGE_POLICY_FORBIDS`,** the database allows only migrations, and `prisma db update` is refused, too. Then the person responsible for the database does this:
+
+1. Convert the numbers as above. This query finds the documents that hold one, and has to return 0 afterwards. Take `<jsonSchema>` from the collection's `validator` in the restored `contract.json`: `db.users.countDocuments({ $nor: [{ $jsonSchema: <jsonSchema> }] })`.
+2. Put the earlier validator back, for each collection whose validator the upgrade changed: `db.runCommand({ collMod: 'users', validator: { $jsonSchema: <jsonSchema> } })`.
+3. Run `prisma db sign --force`. It still checks that the database matches the contract, and it keeps the policy. Use `--force` only for going back, not for the upgrade.

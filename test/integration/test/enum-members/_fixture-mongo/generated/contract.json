@@ -198,14 +198,49 @@
                       "bsonType": "objectId"
                     },
                     "double": {
-                      "bsonType": "double",
+                      "anyOf": [
+                        {
+                          "bsonType": "double"
+                        },
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": "long",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991
+                        }
+                      ],
+                      "bsonType": [
+                        "double",
+                        "int",
+                        "long"
+                      ],
                       "enum": [
                         1.5,
                         2.25
                       ]
                     },
                     "int32": {
-                      "bsonType": "int",
+                      "anyOf": [
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": [
+                            "long",
+                            "double"
+                          ],
+                          "maximum": 2147483647,
+                          "minimum": -2147483648,
+                          "multipleOf": 1
+                        }
+                      ],
+                      "bsonType": [
+                        "int",
+                        "long",
+                        "double"
+                      ],
                       "enum": [
                         1,
                         10
@@ -260,7 +295,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "d9dbb31cf0c597a89cc5ceafdace58fa2376da768afd4d2a91c2b2a0f38fabf8"
+    "storageHash": "8aea4bf022f9ce9dbcbd6d0a99b887312742dd4ba47427d167b5db4f14337c36"
   },
   "requiredCapabilities": [],
   "extensions": {},

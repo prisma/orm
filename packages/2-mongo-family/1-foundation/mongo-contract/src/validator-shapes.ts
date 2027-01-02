@@ -1,4 +1,5 @@
 import type { NonExhaustive } from '@internal/utils/types';
+import type { MongoAcceptedValues } from './mongo-data-type';
 
 /** One object shape a collection validator describes: a root model's fields, or a variant's. */
 export interface ValidatorShape {
@@ -188,4 +189,62 @@ export function propertyBsonTypesOf(schema: unknown): readonly string[] {
   return names
     .filter((name): name is string => typeof name === 'string')
     .flatMap((name) => (name === 'number' ? NUMBER_TYPES : [name]));
+}
+
+/** The values a property schema allows: the BSON types that Prisma writes, `null` among them, and what the schema accepts beside them. */
+export interface PropertyValues {
+  readonly written: readonly string[];
+  readonly accepted: readonly MongoAcceptedValues[];
+}
+
+const KEYWORDS_BESIDE_ANY_OF: ReadonlySet<string> = new Set(['bsonType', 'anyOf', 'enum']);
+const KEYWORDS_IN_BRANCH: ReadonlySet<string> = new Set([
+  'bsonType',
+  'minimum',
+  'maximum',
+  'multipleOf',
+]);
+
+function hasOnly(schema: Record<string, unknown>, keywords: ReadonlySet<string>): boolean {
+  return Object.keys(schema).every((keyword) => keywords.has(keyword));
+}
+
+/**
+ * The values that a scalar's property schema allows. In an `anyOf` that Prisma derived, the first branch names the BSON types that Prisma writes, and the `bsonType` beside it lists the types of all branches in their order. Any other `anyOf` gives `undefined`, because in one that somebody wrote by hand the first branch has no special meaning.
+ */
+export function propertyValuesOf(schema: unknown): PropertyValues | undefined {
+  if (!isRecord(schema) || !Object.hasOwn(schema, 'anyOf')) {
+    return { written: propertyBsonTypesOf(schema), accepted: [] };
+  }
+  const { bsonType: allTypes, anyOf } = schema;
+  const branches = records(anyOf);
+  const [written, ...others] = branches;
+  if (
+    written === undefined ||
+    !Array.isArray(anyOf) ||
+    anyOf.length !== branches.length ||
+    JSON.stringify(allTypes) !== JSON.stringify(branches.flatMap(({ bsonType }) => bsonType)) ||
+    others.some((branch) => propertyBsonTypesOf(branch).includes('null')) ||
+    !hasOnly(schema, KEYWORDS_BESIDE_ANY_OF) ||
+    !hasOnly(written, new Set(['bsonType'])) ||
+    !others.every(
+      (branch) =>
+        hasOnly(branch, KEYWORDS_IN_BRANCH) &&
+        (branch['multipleOf'] === undefined || branch['multipleOf'] === 1),
+    )
+  ) {
+    return undefined;
+  }
+  return {
+    written: propertyBsonTypesOf(written),
+    accepted: others.flatMap((branch) => {
+      const { minimum, maximum, multipleOf } = branch;
+      return propertyBsonTypesOf(branch).map((bsonType) => ({
+        bsonType,
+        ...(typeof minimum === 'number' ? { minimum } : {}),
+        ...(typeof maximum === 'number' ? { maximum } : {}),
+        ...(multipleOf === 1 ? { whole: true as const } : {}),
+      }));
+    }),
+  };
 }

@@ -40,7 +40,18 @@
                     "bsonType": "object",
                     "properties": {
                       "amount": {
-                        "bsonType": "int"
+                        "bsonType": ["int", "long", "double"],
+                        "anyOf": [
+                          {
+                            "bsonType": "int"
+                          },
+                          {
+                            "bsonType": ["long", "double"],
+                            "multipleOf": 1,
+                            "minimum": -2147483648,
+                            "maximum": 2147483647
+                          }
+                        ]
                       },
                       "brand": {
                         "bsonType": "string"
@@ -63,7 +74,20 @@
                         "bsonType": "object",
                         "properties": {
                           "amount": {
-                            "bsonType": "double"
+                            "bsonType": ["double", "int", "long"],
+                            "anyOf": [
+                              {
+                                "bsonType": "double"
+                              },
+                              {
+                                "bsonType": "int"
+                              },
+                              {
+                                "bsonType": "long",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            ]
                           },
                           "currency": {
                             "bsonType": "string"
@@ -158,7 +182,18 @@
                       "bsonType": "object",
                       "properties": {
                         "amount": {
-                          "bsonType": "int"
+                          "bsonType": ["int", "long", "double"],
+                          "anyOf": [
+                            {
+                              "bsonType": "int"
+                            },
+                            {
+                              "bsonType": ["long", "double"],
+                              "multipleOf": 1,
+                              "minimum": -2147483648,
+                              "maximum": 2147483647
+                            }
+                          ]
                         },
                         "brand": {
                           "bsonType": "string"
@@ -181,7 +216,20 @@
                           "bsonType": "object",
                           "properties": {
                             "amount": {
-                              "bsonType": "double"
+                              "bsonType": ["double", "int", "long"],
+                              "anyOf": [
+                                {
+                                  "bsonType": "double"
+                                },
+                                {
+                                  "bsonType": "int"
+                                },
+                                {
+                                  "bsonType": "long",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              ]
                             },
                             "currency": {
                               "bsonType": "string"
@@ -281,7 +329,20 @@
                 "embedding": {
                   "bsonType": "array",
                   "items": {
-                    "bsonType": "double"
+                    "bsonType": ["double", "int", "long"],
+                    "anyOf": [
+                      {
+                        "bsonType": "double"
+                      },
+                      {
+                        "bsonType": "int"
+                      },
+                      {
+                        "bsonType": "long",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    ]
                   }
                 },
                 "image": {
@@ -302,7 +363,20 @@
                   "bsonType": "object",
                   "properties": {
                     "amount": {
-                      "bsonType": "double"
+                      "bsonType": ["double", "int", "long"],
+                      "anyOf": [
+                        {
+                          "bsonType": "double"
+                        },
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": "long",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      ]
                     },
                     "currency": {
                       "bsonType": "string"
@@ -394,7 +468,20 @@
                   "embedding": {
                     "bsonType": "array",
                     "items": {
-                      "bsonType": "double"
+                      "bsonType": ["double", "int", "long"],
+                      "anyOf": [
+                        {
+                          "bsonType": "double"
+                        },
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": "long",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      ]
                     }
                   },
                   "image": {
@@ -415,7 +502,20 @@
                     "bsonType": "object",
                     "properties": {
                       "amount": {
-                        "bsonType": "double"
+                        "bsonType": ["double", "int", "long"],
+                        "anyOf": [
+                          {
+                            "bsonType": "double"
+                          },
+                          {
+                            "bsonType": "int"
+                          },
+                          {
+                            "bsonType": "long",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        ]
                       },
                       "currency": {
                         "bsonType": "string"

@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'8a0f5f411bef7ac6d13dfafe77468ffdf41fa4f8d596d4d43ccd147d3f7d1eb9'>;
+  StorageHashBase<'53bdfb7a6073dbe2250c527e0221110c9c9909a247e13e42b62d56e94daa02ae'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -165,7 +165,18 @@ type ContractBase = Omit<
                         readonly content: { readonly bsonType: 'string' };
                         readonly createdAt: { readonly bsonType: 'date' };
                         readonly difficulty: { readonly bsonType: 'string' };
-                        readonly duration: { readonly bsonType: 'int' };
+                        readonly duration: {
+                          readonly anyOf: readonly [
+                            { readonly bsonType: 'int' },
+                            {
+                              readonly bsonType: readonly ['long', 'double'];
+                              readonly maximum: 2147483647;
+                              readonly minimum: -2147483648;
+                              readonly multipleOf: 1;
+                            },
+                          ];
+                          readonly bsonType: readonly ['int', 'long', 'double'];
+                        };
                         readonly kind: { readonly enum: readonly ['tutorial'] };
                         readonly title: { readonly bsonType: 'string' };
                       };

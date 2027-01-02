@@ -12,7 +12,11 @@ import type { TypeLookups } from '@internal/framework-components/codec';
 import { assertDefined } from '@internal/utils/assertions';
 import type { MongoModelStorage } from './contract-types';
 import { MongoValidator } from './ir/mongo-validator';
-import { bsonTypesOfCodec } from './mongo-data-type';
+import {
+  acceptedValuesOfCodec,
+  bsonTypesOfCodec,
+  type MongoAcceptedValues,
+} from './mongo-data-type';
 import { modelKey, recursiveGroupsOf, valueObjectKey } from './recursive-groups';
 import { isEmbedRelation } from './relation-fields';
 import {
@@ -120,6 +124,42 @@ function withNull(bsonTypes: readonly string[]): readonly string[] {
   return bsonTypes.includes('null') ? bsonTypes : ['null', ...bsonTypes];
 }
 
+function conditionsOf({ minimum, maximum, whole }: MongoAcceptedValues): Record<string, unknown> {
+  return {
+    ...(whole === true ? { multipleOf: 1 } : {}),
+    ...(minimum === undefined ? {} : { minimum }),
+    ...(maximum === undefined ? {} : { maximum }),
+  };
+}
+
+/** The schema of one value: only a `bsonType` if the data type accepts nothing but the BSON types that Prisma writes. Otherwise it also has an `anyOf`, whose first branch has to name the types that Prisma writes, because {@link propertyValuesOf} finds them by this position. */
+function valueSchema(
+  written: readonly string[],
+  accepted: readonly MongoAcceptedValues[],
+): Record<string, unknown> {
+  if (accepted.length === 0) return { bsonType: bsonTypeKeyword(written) };
+  const branches = new Map<
+    string,
+    { readonly types: string[]; readonly values: MongoAcceptedValues }
+  >();
+  for (const values of accepted) {
+    const key = JSON.stringify(conditionsOf(values));
+    const branch = branches.get(key) ?? { types: [], values };
+    branch.types.push(values.bsonType);
+    branches.set(key, branch);
+  }
+  return {
+    bsonType: [...written, ...[...branches.values()].flatMap(({ types }) => types)],
+    anyOf: [
+      { bsonType: bsonTypeKeyword(written) },
+      ...[...branches.values()].map(({ types, values }) => ({
+        bsonType: bsonTypeKeyword(types),
+        ...conditionsOf(values),
+      })),
+    ],
+  };
+}
+
 function anyValueSchema(field: ContractField): Record<string, unknown> {
   if ('many' in field && field.many) {
     return { bsonType: field.nullable ? ['null', 'array'] : 'array', items: {} };
@@ -139,15 +179,15 @@ function fieldToBsonSchema(
       `Field codec "${field.type.codecId}" has no MongoDB data type; the authoring surface refuses such a field before it derives the validator`,
     );
     if (bsonTypes.length === 0) return anyValueSchema(field);
-    const bsonType = bsonTypeKeyword(bsonTypes);
+    const accepted = acceptedValuesOfCodec(field.type.codecId, lookups);
+    const schemaOf = (nullable: boolean) =>
+      valueSchema(nullable ? withNull(bsonTypes) : bsonTypes, accepted);
 
     const enumValues =
       field.valueSet !== undefined ? (valueSets[field.valueSet.entityName]?.values ?? null) : null;
 
     if (field.many) {
-      const items: Record<string, unknown> = {
-        bsonType: field.many.elementNullable ? ['null', bsonType] : bsonType,
-      };
+      const items = schemaOf(field.many.elementNullable);
       if (enumValues) {
         items['enum'] = field.many.elementNullable ? [...enumValues, null] : enumValues;
       }
@@ -155,12 +195,12 @@ function fieldToBsonSchema(
     }
 
     if (field.nullable) {
-      const s: Record<string, unknown> = { bsonType: bsonTypeKeyword(withNull(bsonTypes)) };
+      const s = schemaOf(true);
       if (enumValues) s['enum'] = [...enumValues, null];
       return s;
     }
 
-    const s: Record<string, unknown> = { bsonType };
+    const s = schemaOf(false);
     if (enumValues) s['enum'] = enumValues;
     return s;
   }

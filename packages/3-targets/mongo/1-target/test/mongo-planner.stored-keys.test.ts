@@ -249,6 +249,18 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
   describe('without an origin contract, in a collection that stores several kinds of document', () => {
     const text = { bsonType: 'string' };
     const json = {};
+    const wideInt = {
+      bsonType: ['int', 'long', 'double'],
+      anyOf: [
+        { bsonType: 'int' },
+        {
+          bsonType: ['long', 'double'],
+          multipleOf: 1,
+          minimum: -2147483648,
+          maximum: 2147483647,
+        },
+      ],
+    };
     const objectOf = (properties: Record<string, unknown>) => ({
       bsonType: 'object',
       properties,
@@ -433,6 +445,16 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
         'the model has no variants, and another field accepts any value',
         root({ home: object('street', 'city'), notes: json }),
         root({ home: object('street'), notes: json }),
+      ],
+      [
+        'number fields stand beside it, whose validator has an anyOf',
+        root({ home: objectOf({ city: text, floor: wideInt, doors: listOf(wideInt) }) }),
+        root({ home: objectOf({ floor: wideInt, doors: listOf(wideInt) }) }),
+      ],
+      [
+        'the number fields beside it get their wider validator in the same plan',
+        root({ home: objectOf({ city: text, floor: { bsonType: 'int' } }) }),
+        root({ home: objectOf({ floor: wideInt }) }),
       ],
     ])('offers the removal when %s', (_name, before, after) => {
       expect(removals(before, after)).toEqual([city]);

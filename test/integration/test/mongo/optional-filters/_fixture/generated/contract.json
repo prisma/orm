@@ -235,9 +235,28 @@
                       "bsonType": "objectId"
                     },
                     "authorId": {
+                      "anyOf": [
+                        {
+                          "bsonType": [
+                            "null",
+                            "int"
+                          ]
+                        },
+                        {
+                          "bsonType": [
+                            "long",
+                            "double"
+                          ],
+                          "maximum": 2147483647,
+                          "minimum": -2147483648,
+                          "multipleOf": 1
+                        }
+                      ],
                       "bsonType": [
                         "null",
-                        "int"
+                        "int",
+                        "long",
+                        "double"
                       ]
                     },
                     "createdAt": {
@@ -253,7 +272,25 @@
                       "bsonType": "string"
                     },
                     "stock": {
-                      "bsonType": "int"
+                      "anyOf": [
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": [
+                            "long",
+                            "double"
+                          ],
+                          "maximum": 2147483647,
+                          "minimum": -2147483648,
+                          "multipleOf": 1
+                        }
+                      ],
+                      "bsonType": [
+                        "int",
+                        "long",
+                        "double"
+                      ]
                     },
                     "tags": {
                       "bsonType": "array",
@@ -262,7 +299,25 @@
                       }
                     },
                     "tenantId": {
-                      "bsonType": "int"
+                      "anyOf": [
+                        {
+                          "bsonType": "int"
+                        },
+                        {
+                          "bsonType": [
+                            "long",
+                            "double"
+                          ],
+                          "maximum": 2147483647,
+                          "minimum": -2147483648,
+                          "multipleOf": 1
+                        }
+                      ],
+                      "bsonType": [
+                        "int",
+                        "long",
+                        "double"
+                      ]
                     },
                     "title": {
                       "bsonType": "string"
@@ -291,7 +346,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "bd15b61cddf7f7264afd6240f7b6191eadced91b67c46dd1ff49efdf76de3847"
+    "storageHash": "297359a84dd59b7e22d0bf76495ee5363abc7e4ca649852fed70511d34fd6268"
   },
   "requiredCapabilities": [],
   "extensions": {},

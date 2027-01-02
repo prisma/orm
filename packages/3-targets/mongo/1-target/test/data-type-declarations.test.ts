@@ -70,6 +70,43 @@ describe('the Mongo data type declarations', () => {
     },
   );
 
+  it('declares these accepted values, whose ranges are in the hash of every contract with such a field', () => {
+    expect(
+      registered.flatMap((type) =>
+        isMongoDataType(type) && type.mongo.accepts !== undefined
+          ? [[type.id, type.mongo.accepts]]
+          : [],
+      ),
+    ).toEqual([
+      [
+        'mongo/double',
+        [
+          { bsonType: 'int' },
+          { bsonType: 'long', minimum: -9007199254740991, maximum: 9007199254740991 },
+        ],
+      ],
+      [
+        'mongo/int32',
+        [
+          { bsonType: 'long', whole: true, minimum: -2147483648, maximum: 2147483647 },
+          { bsonType: 'double', whole: true, minimum: -2147483648, maximum: 2147483647 },
+        ],
+      ],
+      [
+        'mongo/int64',
+        [
+          { bsonType: 'int' },
+          {
+            bsonType: 'double',
+            whole: true,
+            minimum: -9007199254740991,
+            maximum: 9007199254740991,
+          },
+        ],
+      ],
+    ]);
+  });
+
   it('declares these casts, each by the type that receives the value', () => {
     expect(
       Object.fromEntries(

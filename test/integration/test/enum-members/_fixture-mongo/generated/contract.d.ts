@@ -17,7 +17,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d9dbb31cf0c597a89cc5ceafdace58fa2376da768afd4d2a91c2b2a0f38fabf8'>;
+  StorageHashBase<'8aea4bf022f9ce9dbcbd6d0a99b887312742dd4ba47427d167b5db4f14337c36'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -89,10 +89,31 @@ type ContractBase = Omit<
                   readonly properties: {
                     readonly _id: { readonly bsonType: 'objectId' };
                     readonly double: {
-                      readonly bsonType: 'double';
+                      readonly anyOf: readonly [
+                        { readonly bsonType: 'double' },
+                        { readonly bsonType: 'int' },
+                        {
+                          readonly bsonType: 'long';
+                          readonly maximum: 9007199254740991;
+                          readonly minimum: -9007199254740991;
+                        },
+                      ];
+                      readonly bsonType: readonly ['double', 'int', 'long'];
                       readonly enum: readonly [1.5, 2.25];
                     };
-                    readonly int32: { readonly bsonType: 'int'; readonly enum: readonly [1, 10] };
+                    readonly int32: {
+                      readonly anyOf: readonly [
+                        { readonly bsonType: 'int' },
+                        {
+                          readonly bsonType: readonly ['long', 'double'];
+                          readonly maximum: 2147483647;
+                          readonly minimum: -2147483648;
+                          readonly multipleOf: 1;
+                        },
+                      ];
+                      readonly bsonType: readonly ['int', 'long', 'double'];
+                      readonly enum: readonly [1, 10];
+                    };
                     readonly text: {
                       readonly bsonType: 'string';
                       readonly enum: readonly ['low', 'high'];

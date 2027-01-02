@@ -54,7 +54,7 @@ import { mongoshText } from '@internal/mongo-value/bson-text';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { correctOrGoAround, mongoTargetError } from '../mongo-target-errors';
-import { convertKeepsEveryValue, isConvertTarget } from './bson-convert';
+import { convertKeepsEveryValue, isConvertTarget, isNumberType } from './bson-convert';
 import type { CollModMeta } from './op-factory-call';
 import {
   documentsWithObject,
@@ -123,6 +123,7 @@ const REWRITE_OPTIONS = [
   'path',
   'from',
   'to',
+  'via',
   'list',
   'value',
   'required',
@@ -432,10 +433,14 @@ export function unsetField(
 export interface CastFieldOptions {
   readonly collection: string;
   readonly field: string;
-  /** The BSON types the field held before, which say whether the cast keeps every value. */
+  /** The BSON types the field held before. Without `via`, they say whether the cast keeps every value. */
   readonly from: readonly string[];
   /** The BSON type `$convert` casts the field to. */
   readonly to: string;
+  /**
+   * The number type that Prisma wrote in the field. Give it if other programs may have stored numbers of the other types in `from`. Each number is converted to `via` first and then to `to`, so that equal numbers give the same result: MongoDB turns the `long` 9007199254740991 into the same `decimal`, but the `double` into 9.00719925474099E+15. A number that `via` can't hold stays as it is. Only `via` then says whether the cast keeps every value.
+   */
+  readonly via?: string;
   /** Whether the field is a list, whose elements are cast one by one. */
   readonly list?: boolean;
   readonly filter?: Document;
@@ -478,39 +483,87 @@ function documentsOfType(
   return { $expr: { $in: [{ $type: `$${field}` }, [...shape.types]] } };
 }
 
-/**
- * The documents the cast changes: those holding a value of a type it is planned from, other than
- * `to`. A value of any other type is left as it is, for the validator change's document check to
- * name. A cast planned from no type casts every value that is not of type `to`.
- */
-function documentsToCast(field: string, to: string, options: CastFieldOptions): Document {
-  const list = options.list === true;
-  const from = [
-    ...new Set(options.from.flatMap((type) => (type === 'number' ? NUMBER_TYPES : [type]))),
-  ].filter((type) => type !== to);
-  const condition =
-    options.from.length === 0
-      ? documentsNotOfType(field, { types: [to], list })
-      : documentsOfType(field, { types: from, list });
-  return options.filter === undefined ? condition : { $and: [options.filter, condition] };
+function typesToCast(from: readonly string[], to: string): readonly string[] {
+  return [...new Set(from.flatMap((type) => (type === 'number' ? NUMBER_TYPES : [type])))].filter(
+    (type) => type !== to,
+  );
 }
 
-function castExpression(field: string, to: string, list: boolean): Document {
-  return list
-    ? {
-        $map: {
-          input: `$${field}`,
-          as: 'value',
-          in: { $convert: { input: '$$value', to } },
+/** Whether a value is a number of one of `types` that the type `via` holds: one that stays equal when it is converted to `via`. */
+function isHeldBy(value: string, types: readonly string[], via: string): Document {
+  return {
+    $and: [
+      { $in: [{ $type: value }, [...types]] },
+      { $eq: [{ $convert: { input: value, to: via, onError: null } }, value] },
+    ],
+  };
+}
+
+/** The documents whose field, or for a list one of its elements, {@link isHeldBy} accepts. */
+function documentsHeldBy(
+  field: string,
+  shape: { readonly types: readonly string[]; readonly list: boolean; readonly via: string },
+): Document {
+  const value = `$${field}`;
+  if (!shape.list) return { $expr: isHeldBy(value, shape.types, shape.via) };
+  return {
+    $expr: {
+      $anyElementTrue: [
+        {
+          $map: {
+            input: { $cond: [{ $isArray: value }, value, []] },
+            as: 'value',
+            in: isHeldBy('$$value', shape.types, shape.via),
+          },
         },
-      }
-    : { $convert: { input: `$${field}`, to } };
+      ],
+    },
+  };
+}
+
+/**
+ * The documents the cast changes: those holding a value of a type it is planned from, other than
+ * `to`. If `via` is given, the value also has to be a number that `via` can hold. Any other value is left as it is, for the
+ * validator change's document check to name. A cast planned from no type casts every value that is
+ * not of type `to`.
+ */
+function documentsToCast(
+  field: string,
+  { from, to, via, list = false, filter }: CastFieldOptions,
+): Document {
+  const types = typesToCast(from, to);
+  const condition =
+    from.length === 0
+      ? documentsNotOfType(field, { types: [to], list })
+      : via === undefined
+        ? documentsOfType(field, { types, list })
+        : documentsHeldBy(field, { types, list, via });
+  return filter === undefined ? condition : { $and: [filter, condition] };
+}
+
+function castExpression(field: string, { from, to, via, list }: CastFieldOptions): Document {
+  const cast = (input: string): Document => ({
+    $convert: { input: via === undefined ? input : { $convert: { input, to: via } }, to },
+  });
+  if (list !== true) return cast(`$${field}`);
+  return {
+    $map: {
+      input: `$${field}`,
+      as: 'value',
+      in:
+        via === undefined
+          ? cast('$$value')
+          : {
+              $cond: [isHeldBy('$$value', typesToCast(from, to), via), cast('$$value'), '$$value'],
+            },
+    },
+  };
 }
 
 /**
  * Casts a field to the BSON type `to` with `$convert`, in the documents where it holds another
- * type. A value `$convert` cannot cast fails the update. Widening when every type in `from` casts
- * to `to` keeping its value, destructive otherwise.
+ * type. A value `$convert` cannot cast fails the update. Widening when every type in `from`,
+ * or the type `via` alone, casts to `to` keeping its value, destructive otherwise.
  */
 export function castField(options: CastFieldOptions): MongoDmlOperation {
   const documents = documentsOf('castField', options.collection);
@@ -524,15 +577,24 @@ export function castField(options: CastFieldOptions): MongoDmlOperation {
       { meta: { context: 'castField', collection: collectionName, field, to } },
     );
   }
+  const { via } = stored;
+  if (via !== undefined && !(isNumberType(via) && stored.from.includes(via))) {
+    throw mongoTargetError(
+      'MIGRATION.INVALID_OPERATION_ENTRY',
+      `castField casts field "${field}" in collection ${collectionName} via "${via}", which must be int, long, double or decimal and one of the types in "from".`,
+      { meta: { context: 'castField', collection: collectionName, field, via } },
+    );
+  }
   const listOf = (types: string) => (stored.list === true ? `list of ${types}` : types);
   const id = `field.${collectionName}.${field}.cast(${to})${idSuffix(filter)}`;
-  const toCast = documentsToCast(field, to, stored);
+  const toCast = documentsToCast(field, stored);
+  const written = via === undefined ? stored.from : [via];
   return documents.finish({
     id,
     meta: { rewrite: { kind: 'cast', collection: collectionName, field, to } },
-    label: `Cast field ${field} in collection ${collectionName}${stored.from.length === 0 ? '' : ` from ${listOf(stored.from.join(', '))}`} to ${listOf(to)}${labelSuffix(filter)}`,
+    label: `Cast field ${field} in collection ${collectionName}${stored.from.length === 0 ? '' : ` from ${listOf(written.join(', '))}`} to ${listOf(to)}${labelSuffix(filter)}`,
     operationClass:
-      stored.from.length > 0 && stored.from.every((from) => convertKeepsEveryValue(from, to))
+      written.length > 0 && written.every((from) => convertKeepsEveryValue(from, to))
         ? 'widening'
         : 'destructive',
     name: id,
@@ -543,7 +605,7 @@ export function castField(options: CastFieldOptions): MongoDmlOperation {
         new RawUpdateManyCommand(
           collectionName,
           toCast,
-          [{ $set: { [field]: castExpression(field, to, stored.list === true) } }],
+          [{ $set: { [field]: castExpression(field, stored) } }],
           { bypassDocumentValidation: true },
         ),
       ),
