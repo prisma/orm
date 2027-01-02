@@ -5,6 +5,7 @@ import {
   type SchemaDiffIssue,
   schemaCheckWhy,
 } from '@internal/framework-components/control';
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { notOk, ok } from '@internal/utils/result';
 import { structuredError } from '@internal/utils/structured-error';
@@ -52,6 +53,7 @@ const WARNING = {
 
 const mocks = {
   connect: vi.fn(),
+  readSignature: vi.fn(),
   dbInit: vi.fn(),
   renderContractDts: vi.fn(),
   close: vi.fn(),
@@ -64,6 +66,7 @@ const commands = createBinCommands(
   () =>
     ({
       connect: mocks.connect,
+      readSignature: mocks.readSignature,
       dbInit: mocks.dbInit,
       renderContractDts: mocks.renderContractDts,
       close: mocks.close,
@@ -95,6 +98,7 @@ beforeEach(() => {
   writeFileSync(join(projectDir, 'contract.d.ts'), 'export type Contract = never;\n');
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
+  mocks.readSignature.mockReset().mockResolvedValue(null);
   mocks.dbInit.mockReset().mockResolvedValue(ok(applySuccess()));
   mocks.renderContractDts.mockReset().mockResolvedValue(ok({ contractDts: RENDERED_CONTRACT_DTS }));
 });
@@ -391,6 +395,103 @@ describe('db init', () => {
         rows: expect.arrayContaining([{ label: 'mode', value: 'dry run' }]),
       });
     });
+  });
+
+  describe('on a database signed with another contract', () => {
+    const SIGNED = 'b'.repeat(64);
+    const COPY_FIRST = {
+      kind: 'user-choice',
+      label:
+        "Whatever you run next, don't let it drop anything whose data you still need. Copy that data first, to its new place or into a backup",
+    };
+    const run = (...flags: readonly string[]) =>
+      harness(ormConfig()).run(['db', 'init', ...flags, '--json'], { cwd: projectDir });
+
+    beforeEach(() => {
+      mocks.readSignature.mockResolvedValue({ storageHash: SIGNED, profileHash: 'p' });
+    });
+
+    it('warns after a run, which goes on', async () => {
+      const { exitCode, envelope } = await run();
+
+      expect(exitCode).toBe(0);
+      expect(envelope).toMatchObject({
+        ok: true,
+        diagnostics: [
+          {
+            code: 'CONTRACT.SIGNATURE_MISMATCH',
+            severity: 'warn',
+            summary:
+              'This database was signed with another contract, and `db init` only adds what is missing',
+            why: `If the stored name of a model or field has changed, \`db init\` created the new one empty, and the data is still in the old one. For the next change of the contract, use \`prisma-test db update\` or a migration, not \`db init\`. The database was signed with contract ${SIGNED}. From Prisma 9 on, \`db init\` refuses such a database.`,
+            nextActions: [COPY_FIRST],
+            meta: { expected: SIGNATURE_HASH, actual: SIGNED },
+          },
+        ],
+      });
+    });
+
+    it('warns in a dry run, which then offers no command', async () => {
+      mocks.dbInit.mockResolvedValue(ok(planSuccess()));
+
+      const { exitCode, envelope, presented } = await run('--dry-run');
+
+      expect(exitCode).toBe(0);
+      expect(presented?.presentation.next).toEqual([]);
+      expect(JSON.stringify(envelope)).not.toContain('run-command');
+      expect(envelope).toMatchObject({
+        diagnostics: [
+          {
+            code: 'CONTRACT.SIGNATURE_MISMATCH',
+            severity: 'warn',
+            summary:
+              "This database is signed with another contract, and `db init` is only for a database's first contract",
+            why: `\`db init\` only adds what is missing. If the stored name of a model or field has changed, it creates the new one empty and leaves the data in the old one. For a changed contract, use \`prisma-test db update\`, and look at its \`--dry-run\` first, or use a migration. The database is signed with contract ${SIGNED}. From Prisma 9 on, \`db init\` refuses such a database.`,
+            nextActions: [COPY_FIRST],
+            meta: { expected: SIGNATURE_HASH, actual: SIGNED },
+          },
+        ],
+      });
+    });
+
+    it('names db update with the --db the run was given', async () => {
+      const { envelope } = await run('--db', 'postgres://other/db');
+
+      expect(JSON.stringify(envelope)).toContain('`prisma-test db update --db <url>`');
+    });
+
+    it('leaves a failed run to its error', async () => {
+      mocks.dbInit.mockResolvedValue(
+        notOk(
+          dbInitPlanningFailedError(
+            [{ ...WARNING, refusedOperationClass: 'destructive' }],
+            PLAN_CONTEXT,
+          ),
+        ),
+      );
+
+      const { exitCode, envelope } = await run();
+
+      expect(exitCode).toBe(2);
+      expect(JSON.stringify(envelope)).not.toContain('SIGNATURE_MISMATCH');
+    });
+  });
+
+  it.each([
+    ['no signature', async () => null],
+    [
+      'the same contract with another profile hash',
+      async () => ({ storageHash: SIGNATURE_HASH, profileHash: 'other' }),
+    ],
+    ['the empty contract', async () => ({ storageHash: EMPTY_CONTRACT_HASH })],
+    ['a signature that cannot be read', async () => Promise.reject(new Error('behind'))],
+  ])('does not warn with %s', async (_case, readSignature) => {
+    mocks.readSignature.mockImplementation(readSignature);
+
+    const run = await harness(ormConfig()).run(['db', 'init', '--json'], { cwd: projectDir });
+
+    expect(run.exitCode).toBe(0);
+    expect(run.envelope).toMatchObject({ diagnostics: [] });
   });
 
   it('takes the connection from --db over the config', async () => {
