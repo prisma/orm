@@ -1,0 +1,18 @@
+{
+  "ts": {
+    "code": "CONTRACT.RELATION_INVALID",
+    "message": "Relation \"Post.tags\" joins on \"Post.tagIDs\", which is declared in its base \"Doc\". A relation can use only fields that the model declares itself. Declare \"tagIDs\" in \"Post\" too, with the same type and stored name, but without .onCreate() or .onUpdate()."
+  },
+  "psl": [
+    {
+      "code": "PSL_UNRESOLVED_REFERENCE",
+      "message": "Cannot find field \"tagIDs\" on \"Post\"",
+      "spanText": "tagIDs"
+    },
+    {
+      "code": "PSL_INVALID_RELATION_ATTRIBUTE",
+      "message": "Relation field \"Post.tags\" joins on \"Post.tagIDs\", which is declared in its base \"Doc\". A relation can use only fields that the model declares itself. Declare \"tagIDs\" in \"Post\" too, with the same type and stored name, but without @onCreate or @onUpdate.",
+      "spanText": "tags Tag[] @relation(fields: [tagIDs], references: [id])"
+    }
+  ]
+}

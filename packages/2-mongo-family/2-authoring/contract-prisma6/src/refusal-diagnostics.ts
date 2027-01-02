@@ -36,6 +36,7 @@ export interface FieldSite extends Site {
 
 type WordedKind =
   | 'relationNullability'
+  | 'relationJoin'
   | 'generatedList'
   | 'generatedOnValueObject'
   | 'valueObjectFieldStoredName';
@@ -222,7 +223,8 @@ export function refusalDiagnostic(
         site.span,
       );
     }
-    case 'relationNullability': {
+    case 'relationNullability':
+    case 'relationJoin': {
       const worded = sites.words.get(
         refusalWordsKey(refusal.kind, refusal.key.model, refusal.key.relation),
       );

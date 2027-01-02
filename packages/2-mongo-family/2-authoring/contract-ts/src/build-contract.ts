@@ -19,6 +19,7 @@ import {
   checkValueObjectExecutionDefaults,
 } from './build-execution-defaults';
 import { checkFields } from './build-fields';
+import { checkJoins } from './build-joins';
 import { checkModelOwnership } from './build-model-ownership';
 import { buildModels, buildRoots, buildValueObjects, refuseUnsupportedNames } from './build-models';
 import { decidePolymorphism, inheritVariantCollections } from './build-polymorphism';
@@ -76,6 +77,7 @@ export function buildMongoContractFromDefinition(
     refusals,
   });
   checkModelOwnership({ ...definition, models }, refusals);
+  checkJoins({ models, lookups, refusals });
   const builtModels = buildModels({ models, variantValues, namespaceId, refusals });
   const builtValueObjects = buildValueObjects(definition.valueObjects, namespaceId, refusals);
   checkFields({

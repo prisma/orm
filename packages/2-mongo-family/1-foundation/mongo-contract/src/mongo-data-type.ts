@@ -28,11 +28,14 @@ export interface MongoTemporaryValue {
 export type MongoDataTypeSpec<Params extends DataTypeParams = DataTypeParams> =
   DataTypeSpec<Params> & {
     readonly bsonTypes: readonly string[];
+    /** The one binary subtype of every value, for a type stored as `binData`. */
+    readonly binarySubtype?: number;
     readonly temporaryValue?: MongoTemporaryValue;
   };
 
 export interface MongoDataTypeFacts {
   readonly bsonTypes: readonly string[];
+  readonly binarySubtype?: number;
   readonly temporaryValue?: MongoTemporaryValue;
 }
 
@@ -44,10 +47,14 @@ export function mongoDataType<Params extends DataTypeParams = DataTypeParams>(
   id: string,
   spec: MongoDataTypeSpec<Params>,
 ): MongoDataType {
-  const { bsonTypes, temporaryValue } = spec;
+  const { bsonTypes, binarySubtype, temporaryValue } = spec;
   return {
     ...dataType(id, spec),
-    mongo: { bsonTypes: [...bsonTypes], ...ifDefined('temporaryValue', temporaryValue) },
+    mongo: {
+      bsonTypes: [...bsonTypes],
+      ...ifDefined('binarySubtype', binarySubtype),
+      ...ifDefined('temporaryValue', temporaryValue),
+    },
   };
 }
 
@@ -65,6 +72,11 @@ export function bsonTypesOfCodec(
 ): readonly string[] | undefined {
   const type = dataTypeOfCodec(codecId, lookups);
   return type !== undefined && isMongoDataType(type) ? type.mongo.bsonTypes : undefined;
+}
+
+export function binarySubtypeOfCodec(codecId: string, lookups: TypeLookups): number | undefined {
+  const type = dataTypeOfCodec(codecId, lookups);
+  return type !== undefined && isMongoDataType(type) ? type.mongo.binarySubtype : undefined;
 }
 
 /** The temporary value of the data type the codec `codecId` represents, when it has one. */

@@ -139,6 +139,8 @@ Post: Post.relations({
 
 The PSL interpreters for SQL and for MongoDB match each back-reference to a foreign key declaration on the model it names. The field's form sets the relation's cardinality: a list is one-to-many, and a single field is one-to-one.
 
+On MongoDB, the key can be a list of ids. The side with the list then states the join, `tags Tag[] @relation(fields: [tagIDs], references: [id])`, and `posts Post[]` on the other model is its back-reference ([ADR 178](ADR%20178%20-%20Value%20objects%20in%20the%20contract.md#cardinality-many-on-value-objects-cardinality-on-relations)). A MongoDB list field whose `fields` names no list is refused, because it would be a second way to write a back-reference. On SQL, every list field with `fields` is refused, because a foreign key cannot be a list.
+
 On SQL, a list field may instead name a model it reaches through a join model, a model with a foreign key to each end. That declares a many-to-many relation, matched to the join model's two foreign keys. It is declared on the model like any other relation.
 
 The interpreters refuse a field they cannot match:
@@ -148,7 +150,7 @@ The interpreters refuse a field they cannot match:
 | has no foreign key declaration to match and, on SQL, no join model either | `PSL_ORPHANED_BACKRELATION` |
 | matches more than one, as with `author` and `editor` above | `PSL_AMBIGUOUS_BACKRELATION`; name both ends with `@relation("written")` |
 | is a single field but is required | `PSL_REQUIRED_ONE_TO_ONE_BACKRELATION` |
-| is a single field, on SQL, over a foreign key that is not unique | `PSL_NON_UNIQUE_BACKRELATION` |
+| is a single field, over a foreign key that is not unique on SQL, or over a list of ids on MongoDB | `PSL_NON_UNIQUE_BACKRELATION` |
 
 ## A tool may write the field for you
 

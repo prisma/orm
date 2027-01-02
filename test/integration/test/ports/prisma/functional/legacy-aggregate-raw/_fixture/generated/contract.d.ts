@@ -17,7 +17,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'472727964f8d7f8e0954aa4c96ad25f0cc04d37c52a626caf0f23ce5be852478'>;
+  StorageHashBase<'079a29e6535b552dd2d1c590fc7b734e8380a5ce79baf106f6f9069e0de1923a'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -91,7 +91,7 @@ type ContractBase = Omit<
                   readonly bsonType: 'object';
                   readonly properties: {
                     readonly _id: { readonly bsonType: 'objectId' };
-                    readonly authorId: { readonly bsonType: readonly ['null', 'string'] };
+                    readonly authorId: { readonly bsonType: readonly ['null', 'objectId'] };
                     readonly content: { readonly bsonType: readonly ['null', 'string'] };
                     readonly createdAt: { readonly bsonType: 'date' };
                     readonly published: { readonly bsonType: 'bool' };
@@ -160,7 +160,7 @@ type ContractBase = Omit<
             readonly fields: {
               readonly authorId: {
                 readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/objectId@1' };
               };
               readonly content: {
                 readonly nullable: true;

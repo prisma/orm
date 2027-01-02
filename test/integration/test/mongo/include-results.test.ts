@@ -37,9 +37,7 @@ const Owner = model('Owner', {
     pets: rel.hasMany(Pet, { from: 'email', to: 'ownerEmail' }),
     petsOfEmails: rel.hasMany(Pet, { from: 'emails', to: 'ownerEmail' }),
     sitting: rel.hasMany(Pet, { from: 'email', to: 'sitterEmails' }),
-    sittingForEmails: rel.hasMany(Pet, { from: 'emails', to: 'sitterEmails' }),
     listedPets: rel.hasMany(Pet, { from: 'petIds', to: 'id' }),
-    listedPet: rel.belongsTo(Pet, { from: 'petIds', to: 'id', optional: true }),
   },
 });
 
@@ -89,31 +87,6 @@ describe('include() of a to-one relation that several documents match', () => {
           ],
           offset: [{ id: 'o2', bio: 'bob' }],
         });
-      }),
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it(
-    'returns a root once when its key is a list of ids',
-    () =>
-      withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        await insert(mongoDb, 'owners', [
-          { _id: 'o1', petIds: ['a', 'b'] },
-          { _id: 'o2', petIds: [] },
-        ]);
-        await insert(mongoDb, 'pets', [{ _id: 'a' }, { _id: 'b' }]);
-
-        const rows = await db.owners
-          .select('id')
-          .orderBy({ id: 1 })
-          .include('listedPet')
-          .all()
-          .toArray();
-
-        expect(rows.map(({ id, listedPet }) => [id, listedPet === null])).toEqual([
-          ['o1', false],
-          ['o2', true],
-        ]);
       }),
     timeouts.spinUpMongoMemoryServer,
   );
@@ -177,7 +150,6 @@ describe('include() over keys that are null, missing or lists', () => {
           .include('pets')
           .include('petsOfEmails')
           .include('sitting')
-          .include('sittingForEmails')
           .include('listedPets')
           .all()
           .toArray();
@@ -188,7 +160,6 @@ describe('include() over keys that are null, missing or lists', () => {
             pets: ids(row.pets),
             petsOfEmails: ids(row.petsOfEmails),
             sitting: ids(row.sitting),
-            sittingForEmails: ids(row.sittingForEmails),
             listedPets: ids(row.listedPets),
           })),
         ).toEqual([
@@ -197,7 +168,6 @@ describe('include() over keys that are null, missing or lists', () => {
             pets: [],
             petsOfEmails: [],
             sitting: [],
-            sittingForEmails: [],
             listedPets: [],
           },
           {
@@ -205,7 +175,6 @@ describe('include() over keys that are null, missing or lists', () => {
             pets: [],
             petsOfEmails: ['d1', 'd2', 'e1'],
             sitting: [],
-            sittingForEmails: ['d1', 'd2', 'e1'],
             listedPets: ['d1', 'e1'],
           },
           {
@@ -213,7 +182,6 @@ describe('include() over keys that are null, missing or lists', () => {
             pets: [],
             petsOfEmails: ['e1'],
             sitting: [],
-            sittingForEmails: ['d2', 'e1'],
             listedPets: [],
           },
           {
@@ -221,48 +189,8 @@ describe('include() over keys that are null, missing or lists', () => {
             pets: ['d1', 'd2'],
             petsOfEmails: [],
             sitting: ['d1', 'd2'],
-            sittingForEmails: [],
             listedPets: [],
           },
-        ]);
-      }),
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it(
-    'reads a stored value that is not a list as a list of one, when both keys are lists',
-    () =>
-      withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        const unchecked = { bypassDocumentValidation: true };
-        await mongoDb.collection<Document>('owners').insertMany(
-          [
-            { _id: 'list', emails: ['d'] },
-            { _id: 'single', emails: 'd' },
-          ],
-          unchecked,
-        );
-        await mongoDb
-          .collection<Document>('pets')
-          .insertMany(
-            [
-              { _id: 'list', sitterEmails: [null, 'd'] },
-              { _id: 'missing' },
-              { _id: 'other', sitterEmails: 'e' },
-              { _id: 'single', sitterEmails: 'd' },
-            ],
-            unchecked,
-          );
-
-        const rows = await db.owners
-          .select('id')
-          .orderBy({ id: 1 })
-          .include('sittingForEmails')
-          .all()
-          .toArray();
-
-        expect(rows.map((row) => [row.id, ids(row.sittingForEmails)])).toEqual([
-          ['list', ['list', 'single']],
-          ['single', ['list', 'single']],
         ]);
       }),
     timeouts.spinUpMongoMemoryServer,

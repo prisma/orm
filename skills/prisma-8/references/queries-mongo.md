@@ -145,9 +145,22 @@ Relation names match the contract's `@relation` field names. `.include(...)` tak
 
 An include never changes which root documents a read returns:
 
-- **No match.** A to-one relation reads as `null` and a to-many relation as `[]`. That is also what a root whose key is null or missing gets.
+- **No match.** A to-one relation reads as `null` and a to-many relation as `[]`. That is also what a root whose key is null or missing gets, or whose list of ids is empty.
 - **Several matches for a to-one relation.** The row gets one of them, and which one is not defined. This can happen on the side of a one-to-one relation that does not hold the foreign key, such as `profile` on `User` when two profiles have the same `userId`: a MongoDB contract does not require that key to be unique.
 - **Keeping it to one.** Put `@unique` on the foreign key field if the field is required. Not if it is optional: MongoDB counts a missing or null key as a value, so a second profile without a user could not be stored. For an optional field, use an index that leaves such documents out, which names the field as it is stored: `@@unique([userId], filter: "{\"userId\": {\"$type\": \"objectId\"}}")` for an `ObjectId?` field.
+
+A relation over a list of ids is included from either side (`references/contract.md`, *Many-to-many on Mongo*). The related documents come in no promised order, not the order of the list, and an id whose document is gone is left out. Sort them in your code if the order matters.
+
+A relation of a Prisma 6 schema that `contract emit` lists in the warning `PSL.PRISMA6_MONGO_RELATION_TYPES_NEVER_EQUAL` is not in the contract, because its two fields never match in MongoDB. Use the two queries the warning gives, and do not add a cast to make `.include(...)` compile. Those queries load the related documents of one document. For a list, load all of them with one query, not one for each:
+
+```typescript
+import { MongoFieldFilter } from '@prisma/orm-mongo/query-ast/execution';
+
+const sessions = await db.orm.sessions.all();
+const userIds = [...new Set(sessions.map((s) => s.userId))]; // leave out null for an optional key
+const users = await db.orm.users.where(MongoFieldFilter.in('id', userIds)).all();
+const userById = new Map(users.map((u) => [u.id, u]));
+```
 
 ## Workflow — ORM writes
 
@@ -295,6 +308,20 @@ The query builder differs from the ORM:
 - **It fills no generated fields.** Set a field such as `updatedAt` yourself, in the same callback: `f.updatedAt.set(new Date())`.
 - **It knows no variants.** After `.variant('bug')`, the ORM changes bugs only. Add the discriminator to `match`, such as `.match((f) => f.kind.eq('bug'))`. Name a field that only the variant declares with `f.rawPath('labels')`: `f.labels` does not compile there.
 - **`updateOne` and `updateMany` return no document.** `runtime.execute(...)` gives `{ affectedRows }`; `runtime.query(...)` gives the driver's counts, such as `matchedCount`, instead. Where you use the document that `updateFirst` returns, run `.findOneAndUpdate((f) => [...], { returnDocument: 'after' })` with `runtime.query(...)`; it has stored names. In place of `updateAndCount` or `updateAll`, run `updateMany`, and read the documents afterwards if you need them.
+
+**Linking documents through a list of ids.** There is no `connect`. Change the list, with one operation on it in each update. To link several documents at once, use the query builder's `addToSet` with `$each`, in the form shown above for `push`: `push` would store an id that is already there a second time.
+
+```typescript
+await db.orm.posts.where({ id: postId }).updateFirst((p) => [p.tagIDs.addToSet(tagId)]); // link
+await db.orm.posts.where({ id: postId }).updateFirst((p) => [p.tagIDs.pull(tagId)]);     // unlink
+```
+
+When the other model keeps a list too, as every many-to-many relation of a Prisma 6 schema does (`contract emit` lists them in the warning `PSL.PRISMA6_MONGO_ID_LISTS_NOT_SYNCED`):
+
+- **Make the same change there:** `db.orm.tags.where({ id: tagId }).updateFirst((t) => [t.postIDs.addToSet(postId)])`. Otherwise the include from the tag, and Prisma 6 code that is still running, does not see the link, without an error.
+- **After a failure, repeat both writes.** They are two writes, so a failure in between leaves the lists different. Both are safe to repeat.
+
+Deleting a document does not remove its id from any list. An include ignores such an id. To clean up: `db.orm.posts.where({ tagIDs: tagId }).updateAndCount((p) => [p.tagIDs.pull(tagId)])`.
 
 ### Deletes and key changes that other documents depend on
 

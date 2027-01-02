@@ -1,0 +1,23 @@
+// use prisma-8
+
+model Doc {
+  id ObjectId @id @map("_id")
+  kind String
+  tagIDs ObjectId[]
+
+  @@discriminator(kind)
+  @@map("docs")
+}
+
+model Post {
+  title String
+  tags Tag[] @relation(fields: [tagIDs], references: [id])
+
+  @@base(Doc, "post")
+}
+
+model Tag {
+  id ObjectId @id @map("_id")
+
+  @@map("tags")
+}

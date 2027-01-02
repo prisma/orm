@@ -1,0 +1,316 @@
+{
+  "formatVersion": 1,
+  "target": "mongo",
+  "targetFamily": "mongo",
+  "roots": {
+    "Post": {
+      "namespace": "unbound",
+      "model": "Post"
+    },
+    "Tag": {
+      "namespace": "unbound",
+      "model": "Tag"
+    },
+    "Person": {
+      "namespace": "unbound",
+      "model": "Person"
+    },
+    "Shop": {
+      "namespace": "unbound",
+      "model": "Shop"
+    },
+    "Item": {
+      "namespace": "unbound",
+      "model": "Item"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Post": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "tagIDs": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false,
+                "many": {
+                  "elementNullable": false
+                }
+              }
+            },
+            "relations": {
+              "tags": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "Tag"
+                },
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["tagIDs"],
+                  "targetFields": ["id"]
+                }
+              }
+            },
+            "storage": {
+              "collection": "Post",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "tagIDs": {
+                  "field": "tagIDs"
+                }
+              }
+            }
+          },
+          "Tag": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "postIDs": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false,
+                "many": {
+                  "elementNullable": false
+                }
+              }
+            },
+            "relations": {
+              "posts": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "Post"
+                },
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["postIDs"],
+                  "targetFields": ["id"]
+                }
+              }
+            },
+            "storage": {
+              "collection": "Tag",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "postIDs": {
+                  "field": "postIDs"
+                }
+              }
+            }
+          },
+          "Person": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/string@1"
+                },
+                "nullable": false
+              },
+              "followingIDs": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/string@1"
+                },
+                "nullable": false,
+                "many": {
+                  "elementNullable": false
+                }
+              },
+              "followerIDs": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/string@1"
+                },
+                "nullable": false,
+                "many": {
+                  "elementNullable": false
+                }
+              }
+            },
+            "relations": {
+              "following": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "Person"
+                },
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["followingIDs"],
+                  "targetFields": ["id"]
+                }
+              },
+              "followers": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "Person"
+                },
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["followerIDs"],
+                  "targetFields": ["id"]
+                }
+              }
+            },
+            "storage": {
+              "collection": "Person",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "followingIDs": {
+                  "field": "followingIDs"
+                },
+                "followerIDs": {
+                  "field": "followerIDs"
+                }
+              }
+            }
+          },
+          "Shop": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/int64Number@1"
+                },
+                "nullable": false
+              },
+              "itemIDs": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/string@1"
+                },
+                "nullable": false,
+                "many": {
+                  "elementNullable": false
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Shop",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "itemIDs": {
+                  "field": "itemIDs"
+                }
+              }
+            }
+          },
+          "Item": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/string@1"
+                },
+                "nullable": false
+              },
+              "shopIDs": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/int64Number@1"
+                },
+                "nullable": false,
+                "many": {
+                  "elementNullable": false
+                }
+              }
+            },
+            "relations": {
+              "shops": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "Shop"
+                },
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["shopIDs"],
+                  "targetFields": ["id"]
+                }
+              }
+            },
+            "storage": {
+              "collection": "Item",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "shopIDs": {
+                  "field": "shop_ids"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "meta": {},
+  "storage": {
+    "storageHash": "dd036068f7c5bfbc3fc4b72a6ec8b956709bb24560afa60d9f4a0289579f6169",
+    "namespaces": {
+      "unbound": {
+        "id": "unbound",
+        "kind": "mongo-database",
+        "entries": {
+          "collection": {
+            "Post": {
+              "kind": "mongo-collection",
+              "indexes": [
+                {
+                  "kind": "mongo-index",
+                  "name": "Post_tagIDs_idx",
+                  "keys": [
+                    {
+                      "field": "tagIDs",
+                      "direction": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "Tag": {
+              "kind": "mongo-collection"
+            },
+            "Person": {
+              "kind": "mongo-collection"
+            },
+            "Shop": {
+              "kind": "mongo-collection"
+            },
+            "Item": {
+              "kind": "mongo-collection"
+            }
+          }
+        }
+      }
+    }
+  }
+}

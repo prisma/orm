@@ -119,6 +119,8 @@ export type { MongoValueObjectInput } from '../ir/mongo-value-object';
 export { MongoValueObject } from '../ir/mongo-value-object';
 export type { MongoValueSetInput } from '../ir/mongo-value-set';
 export { MongoValueSet } from '../ir/mongo-value-set';
+export type { JoinTypeMismatch } from '../join-type-mismatch';
+export { joinTypeMismatchOf } from '../join-type-mismatch';
 export type { MongoModelReference } from '../model-collections';
 export { collectionOfModel, embeddingModelOf, modelFieldStoredAs } from '../model-collections';
 export type { SelectedVariant } from '../model-documents';

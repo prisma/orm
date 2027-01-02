@@ -10,6 +10,8 @@ import type {
   FieldKey,
   IndexNode,
   IndexShapeRule,
+  JoinedFieldReference,
+  RelationJoinProblem,
   RestatedFieldDifference,
 } from '@internal/mongo-contract-ts/contract-builder';
 import type { DiagnosticSource, FieldSymbol, PslDiagnostic, PslSpan } from '@internal/psl-parser';
@@ -122,6 +124,44 @@ function generatedListDiagnostic(field: FieldSite, label: string): PslDiagnostic
     'PSL_LIST_EXECUTION_DEFAULT_UNSUPPORTED',
     `${label} is a list, and its type alias "${field.typeAlias?.name}" generates a value. ${perElement} remove "[]" or type the field without the alias.`,
   );
+}
+
+function joinedFieldText({ model, field }: JoinedFieldReference): string {
+  return `"${model}.${field}"`;
+}
+
+function bsonTypesText(bsonTypes: readonly string[], binarySubtype: number | undefined): string {
+  return bsonTypes
+    .map((bsonType) =>
+      bsonType === 'binData' && binarySubtype !== undefined
+        ? `binData subtype ${binarySubtype}`
+        : bsonType,
+    )
+    .join(' or ');
+}
+
+/** Why a relation field's join is refused, as the rest of a sentence that begins with `Relation field "Post.tags"`. */
+export function relationJoinWording(problem: RelationJoinProblem, relation: FieldSymbol): string {
+  switch (problem.kind) {
+    case 'toOneOverList':
+      return `loads one document, but it joins on ${joinedFieldText(problem.list)}, which is a list, so several documents can match. ${
+        problem.listSide === 'local'
+          ? `Make it a list: "${relation.name} ${relation.typeName}[]".`
+          : `Make it a list without fields and references, "${relation.name} ${relation.typeName}[]", and state the relation on "${problem.list.model}": a list relation field there with @relation(fields: [${problem.list.field}], references: [...]).`
+      }`;
+    case 'inheritedField':
+      return `joins on ${joinedFieldText(problem.field)}, which is declared in its base "${problem.baseModel}". A relation can use only fields that the model declares itself. ${problem.side === 'target' ? `Point the relation at "${problem.baseModel}", or declare` : 'Declare'} "${problem.field.field}" in "${problem.field.model}" too, with the same type and stored name, but without @onCreate or @onUpdate.`;
+    case 'twoLists':
+      return `joins two lists, ${joinedFieldText(problem.local)} and ${joinedFieldText(problem.target)}. Join a list to a field that holds one value, such as the id.`;
+    case 'listWithSeveralFields':
+      return `joins on the list ${joinedFieldText(problem.list)} together with another field, which is not supported yet. You can join on the list alone, but the relation then also loads documents that differ in the other field.`;
+    case 'typesNeverEqual':
+      return `can never find a document: ${joinedFieldText(problem.local)} is stored as BSON ${bsonTypesText(problem.localTypes, problem.localBinarySubtype)} and ${joinedFieldText(problem.target)} as BSON ${bsonTypesText(problem.targetTypes, problem.targetBinarySubtype)}, and MongoDB never matches the two. Give both fields the same type, or remove the relation.`;
+    default: {
+      const later: FutureCase = problem.kind;
+      throw new InvariantError(`A join problem of kind "${later}" has no wording.`);
+    }
+  }
 }
 
 function documentIdOnUpdateDiagnostic(field: FieldSite, label: string): PslDiagnostic {
@@ -376,6 +416,19 @@ export function refusalDiagnostic(
         }),
         model,
         refusal.ownsForeignKey,
+      );
+    }
+    case 'relationJoin': {
+      const { model, relation } = refusal.key;
+      const field = fieldSiteOf(sites, {
+        kind: 'field',
+        owner: { kind: 'model', name: model },
+        field: relation,
+      });
+      return atField(
+        field,
+        'PSL_INVALID_RELATION_ATTRIBUTE',
+        `Relation field "${model}.${relation}" ${relationJoinWording(refusal.problem, field.symbol)}`,
       );
     }
     case 'variantCollectionDiffers': {

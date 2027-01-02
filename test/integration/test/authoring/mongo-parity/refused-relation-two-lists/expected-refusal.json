@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.RELATION_INVALID",
+    "message": "Relation \"Post.tags\" joins two lists, \"Post.tagIDs\" and \"Tag.postIDs\". Join a list to a field that holds one value, such as the id."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_RELATION_ATTRIBUTE",
+      "message": "Relation field \"Post.tags\" joins two lists, \"Post.tagIDs\" and \"Tag.postIDs\". Join a list to a field that holds one value, such as the id.",
+      "spanText": "tags Tag[] @relation(fields: [tagIDs], references: [postIDs])"
+    }
+  ]
+}

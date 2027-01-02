@@ -8,8 +8,10 @@ import {
 } from '@internal/psl-parser/interpret';
 import type { PslSources } from '@internal/psl-parser/syntax';
 
-/** A relation field that holds the foreign key, with its local and referenced fields as stored. */
+/** A relation field that states its keys with `fields` and `references`. */
 export interface MongoForeignKeyRelation {
+  /** Whether the local field is a list of ids, so that several documents can refer to one. */
+  readonly holdsIdList?: boolean;
   readonly declaringModel: string;
   readonly targetModel: string;
   readonly relationName?: string;
@@ -31,6 +33,21 @@ export interface PairedMongoBackRelation {
   readonly modelName: string;
   readonly fieldName: string;
   readonly relation: ContractReferenceRelation;
+}
+
+function orphanedMessage(
+  { modelName, targetModelName, relationName, field }: MongoBackRelationCandidate,
+  otherwiseNamed: readonly MongoForeignKeyRelation[],
+): string {
+  const label = `Relation field "${modelName}.${field.name}"`;
+  if (otherwiseNamed.length === 0) {
+    return `${label} has no opposite relation field on "${targetModelName}". Add one there with @relation(fields: [...], references: [...]). In fields, name the field of "${targetModelName}" that stores the "${modelName}" id, or its list of ids.`;
+  }
+  const names = otherwiseNamed.map(
+    ({ localFields, relationName: name }) =>
+      `@relation(fields: [${localFields.join(', ')}], ...) has ${name === undefined ? 'no name' : `the name "${name}"`}`,
+  );
+  return `${label} has the relation name "${relationName}", but on "${targetModelName}" ${names.join(' and ')}. If these are the two sides of one relation, give both the same name. If not, add the other side to "${targetModelName}": a relation field with @relation("${relationName}", fields: [...], references: [...]).`;
 }
 
 /**
@@ -68,7 +85,7 @@ export function pairMongoBackRelations(input: {
       if (consumeInvalidFkPairing(candidate, pairKey, input.invalidFkPairings)) continue;
       diagnostics.push({
         code: 'PSL_ORPHANED_BACKRELATION',
-        message: `Backrelation list field "${modelName}.${field.name}" has no matching FK-side relation on model "${targetModelName}". Add @relation(fields: [...], references: [...]) on the FK-side relation or use an explicit join model for many-to-many.`,
+        message: orphanedMessage(candidate, pairMatches),
         ...source.at(field.span),
       });
       continue;
@@ -77,7 +94,16 @@ export function pairMongoBackRelations(input: {
     if (fk === undefined || matches.length > 1) {
       diagnostics.push({
         code: 'PSL_AMBIGUOUS_BACKRELATION',
-        message: `Backrelation list field "${modelName}.${field.name}" matches multiple FK-side relations on model "${targetModelName}". Add @relation("...") to both sides to disambiguate.`,
+        message: `Relation field "${modelName}.${field.name}" matches multiple FK-side relations on model "${targetModelName}". Add @relation("...") to both sides to disambiguate.`,
+        ...source.at(field.span),
+      });
+      continue;
+    }
+
+    if (candidate.cardinality === '1:1' && fk.holdsIdList) {
+      diagnostics.push({
+        code: 'PSL_NON_UNIQUE_BACKRELATION',
+        message: `Backrelation field "${modelName}.${field.name}" is singular, but the matching relation on "${targetModelName}" stores a list of ids (${fk.localFields.map((name) => `"${targetModelName}.${name}"`).join(', ')}), so several documents can refer to one "${modelName}". Make it a list: "${field.name} ${targetModelName}[]".`,
         ...source.at(field.span),
       });
       continue;

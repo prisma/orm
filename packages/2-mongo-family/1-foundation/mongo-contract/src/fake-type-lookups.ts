@@ -12,6 +12,7 @@ import {
 } from '@internal/framework-components/codec';
 import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
+import { ifDefined } from '@internal/utils/defined';
 import { mongoDataType } from './mongo-data-type';
 
 const bsonTypesByCodecId: Record<string, readonly string[]> = {
@@ -25,14 +26,23 @@ const bsonTypesByCodecId: Record<string, readonly string[]> = {
   'mongo/int64Number@1': ['long'],
   'mongo/decimal128@1': ['decimal'],
   'mongo/binary@1': ['binData'],
+  'mongo/uuid@1': ['binData'],
   'mongo/vector@1': ['array'],
   'mongo/json@1': ['object', 'array', 'string', 'double', 'int', 'long', 'bool', 'null'],
   'mongo/bson@1': [],
   'test/unconstrained@1': [],
   'test/int-or-long@1': ['int', 'long'],
   'test/number-or-null@1': ['null', 'int'],
+  'test/text-or-list@1': ['array', 'string'],
+  'test/symbol@1': ['symbol'],
+  'test/any-binary@1': ['binData'],
   'custom/oid@2': ['objectId'],
   'custom/text@2': ['string'],
+};
+
+const binarySubtypeByCodecId: Readonly<Record<string, number>> = {
+  'mongo/binary@1': 0,
+  'mongo/uuid@1': 4,
 };
 
 function dataTypeIdOf(codecId: string): string {
@@ -44,7 +54,11 @@ function dataTypeIdOf(codecId: string): string {
  */
 export const mongoTestDataTypes: readonly DataType[] = Object.entries(bsonTypesByCodecId).map(
   ([codecId, bsonTypes]) =>
-    mongoDataType(dataTypeIdOf(codecId), { read: (json) => json, bsonTypes }),
+    mongoDataType(dataTypeIdOf(codecId), {
+      read: (json) => json,
+      bsonTypes,
+      ...ifDefined('binarySubtype', binarySubtypeByCodecId[codecId]),
+    }),
 );
 
 /**

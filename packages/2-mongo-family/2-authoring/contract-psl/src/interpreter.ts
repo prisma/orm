@@ -43,6 +43,7 @@ import {
   type ModelNode,
   mergeRedundantIndexes,
   nameIndexes,
+  type RelationJoinProblem,
   type RelationNode,
   type RemovedIndex,
   type ValueObjectNode,
@@ -89,9 +90,11 @@ import {
   ArrayLiteralAst,
   type DocumentAst,
   FunctionCallAst,
+  IdentifierAst,
   type ModelAttributeAst,
   PathExprAst,
   type PslSources,
+  StringLiteralExprAst,
   type SyntaxNode,
 } from '@internal/psl-parser/syntax';
 import { assertDefined, invariant } from '@internal/utils/assertions';
@@ -104,6 +107,7 @@ import {
   interpretFieldAttribute,
   interpretModelAttribute,
   mongoAttributeSpecs,
+  type RelationFieldOutput,
 } from './mongo-attribute-specs';
 import {
   type MongoBackRelationCandidate,
@@ -118,6 +122,7 @@ import {
   type IndexSite,
   type ModelSites,
   refusalDiagnostic,
+  relationJoinWording,
   type SchemaSites,
   type Site,
 } from './refusal-diagnostics';
@@ -1035,13 +1040,81 @@ function withoutMergedIndexSites(
   );
 }
 
+/** The relation name as `@relation` writes it, for an attribute that could not be read. */
+function writtenRelationName(relation: FieldSymbol): string | undefined {
+  const args = relation.attributes.find(({ name }) => name === 'relation')?.args ?? [];
+  const expression = args.find(
+    ({ kind, name }) => kind === 'positional' || name === 'name',
+  )?.expression;
+  return expression === undefined
+    ? undefined
+    : StringLiteralExprAst.cast(expression.syntax)?.value();
+}
+
+/** The problem with the first field named in `@relation` that its model does not declare but inherits from its base. Such a name does not resolve, so the attribute could not be read, and this looks at its syntax instead. */
+function inheritedFieldProblem(
+  model: ModelSymbol,
+  target: ModelSymbol,
+  relation: FieldSymbol,
+  bases: PolymorphismDeclarations['bases'],
+): RelationJoinProblem | undefined {
+  const args = relation.attributes.find(({ name }) => name === 'relation')?.args ?? [];
+  for (const [argument, owner, side] of [
+    ['fields', model, 'local'],
+    ['references', target, 'target'],
+  ] as const) {
+    const expression = args.find(({ name }) => name === argument)?.expression;
+    const list = expression === undefined ? undefined : ArrayLiteralAst.cast(expression.syntax);
+    const base = bases.get(owner)?.base;
+    if (list === undefined || base === undefined) continue;
+    for (const element of list.elements()) {
+      const field = IdentifierAst.cast(element.syntax)?.name();
+      if (field === undefined || Object.hasOwn(owner.fields, field)) continue;
+      if (Object.hasOwn(base.fields, field)) {
+        return {
+          kind: 'inheritedField',
+          field: { model: owner.name, field },
+          side,
+          baseModel: base.name,
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
+/** What is wrong with `fields` and `references` on a list relation field. Undefined when it has neither, or when `fields` names a list of ids. */
+function listRelationProblem(
+  model: ModelSymbol,
+  target: ModelSymbol,
+  fieldName: string,
+  relation: RelationFieldOutput | undefined,
+): string | undefined {
+  const label = `List relation field "${model.name}.${fieldName}"`;
+  const names = relation?.fields ?? [];
+  if (relation?.fields === undefined && relation?.references === undefined) return undefined;
+  if (relation.fields === undefined || relation.references === undefined) {
+    return `${label} has only one of fields and references. Write both when "${model.name}" has a list of the related documents' ids, or neither when the other model has the key.`;
+  }
+  if (names.some((name) => model.fields[name]?.list)) return undefined;
+  const isId = (field: FieldSymbol | undefined) =>
+    field?.attributes.some(({ name }) => name === 'id') === true;
+  const single = names.map((name) => model.fields[name]).find((field) => !isId(field));
+  return single !== undefined && relation.references.some((name) => isId(target.fields[name]))
+    ? `${label} needs a list of ids, but "${model.name}.${single.name}" holds one value. Write "${single.name} ${single.typeName}[]", or make "${fieldName}" a single field.`
+    : `${label} has @relation(fields: [${names.join(', ')}], ...), but ${names.map((name) => `"${model.name}.${name}"`).join(' and ')} ${names.length === 1 ? 'is not a list' : 'are not lists'} of ids. If "${target.name}" stores the key, remove fields and references here, and write them on the relation field in "${target.name}". If "${model.name}" stores the ids, name that list in fields.`;
+}
+
 /** Whether PSL already reported the cause of a refusal, so the builder's refusal would repeat it. */
 function alreadyReported(
   refusal: BuildRefusal,
   dropped: ReadonlySet<string>,
   reported: ReportedPolymorphism,
+  pairedBackRelations: ReadonlySet<string>,
 ): boolean {
   switch (refusal.kind) {
+    case 'relationJoin':
+      return pairedBackRelations.has(fieldSiteKey(refusal.key.model, refusal.key.relation));
     case 'indexFieldUnknown':
       return dropped.has(fieldSiteKey(refusal.key.model, refusal.fieldName));
     case 'relationLocalFieldUnknown':
@@ -1271,7 +1344,50 @@ export function interpretPslDocumentToMongoContract(
             })
           : undefined;
 
-        if (field.list || !(relation?.fields && relation?.references)) {
+        const inherited =
+          relation === undefined
+            ? inheritedFieldProblem(pslModel, target, field, polymorphism.bases)
+            : undefined;
+        if (inherited !== undefined) {
+          diagnostics.push({
+            code: 'PSL_INVALID_RELATION_ATTRIBUTE',
+            message: `Relation field "${pslModel.name}.${field.name}" ${relationJoinWording(inherited, field)}`,
+            ...source.at(field.span),
+          });
+          invalidFkPairings.push({
+            pairKey: fkRelationPairKey(pslModel.name, target.name),
+            ...ifDefined('relationName', writtenRelationName(field)),
+          });
+          continue;
+        }
+
+        if (field.list && relationNode !== undefined && relation === undefined) {
+          invalidFkPairings.push({
+            pairKey: fkRelationPairKey(pslModel.name, target.name),
+            ...ifDefined('relationName', writtenRelationName(field)),
+          });
+          continue;
+        }
+
+        const listProblem = field.list
+          ? listRelationProblem(pslModel, target, field.name, relation)
+          : undefined;
+        if (listProblem !== undefined) {
+          diagnostics.push({
+            code: 'PSL_INVALID_RELATION_ATTRIBUTE',
+            message: listProblem,
+            ...source.at(
+              relationNode === undefined ? field.span : nodePslSpan(relationNode.syntax, sources),
+            ),
+          });
+          invalidFkPairings.push({
+            pairKey: fkRelationPairKey(pslModel.name, target.name),
+            ...ifDefined('relationName', relation?.name),
+          });
+          continue;
+        }
+
+        if (!(relation?.fields && relation?.references)) {
           backrelationCandidates.push({
             modelName: pslModel.name,
             targetModelName: target.name,
@@ -1284,13 +1400,20 @@ export function interpretPslDocumentToMongoContract(
         }
 
         if (!physicalNames.has(target)) continue;
-        relations.push({
-          relationName: field.name,
-          toModel: target.name,
-          cardinality: 'N:1',
-          on: { localFields: relation.fields, targetFields: relation.references },
-          nullable: field.optional,
-        });
+        const on = { localFields: relation.fields, targetFields: relation.references };
+        const foreignKey = {
+          declaringModel: pslModel.name,
+          targetModel: target.name,
+          ...ifDefined('relationName', relation.name),
+          ...on,
+        };
+        const related = { relationName: field.name, toModel: target.name, on };
+        if (field.list) {
+          relations.push({ ...related, cardinality: '1:N', nullable: undefined });
+          allFkRelations.push({ ...foreignKey, holdsIdList: true });
+          continue;
+        }
+        relations.push({ ...related, cardinality: 'N:1', nullable: field.optional });
         const nullability = resolveToOneRelationNullable({
           declaredNullable: field.optional,
           localFieldNullability: relation.fields.map(
@@ -1305,13 +1428,7 @@ export function interpretPslDocumentToMongoContract(
           });
           continue;
         }
-        allFkRelations.push({
-          declaringModel: pslModel.name,
-          targetModel: target.name,
-          ...ifDefined('relationName', relation.name),
-          localFields: relation.fields,
-          targetFields: relation.references,
-        });
+        allFkRelations.push(foreignKey);
         continue;
       }
 
@@ -1494,6 +1611,10 @@ export function interpretPslDocumentToMongoContract(
     relationsByModel.get(modelName)?.push(relationNodeOf(fieldName, relation));
   }
 
+  const pairedBackRelations = new Set(
+    paired.relations.map(({ modelName, fieldName }) => fieldSiteKey(modelName, fieldName)),
+  );
+
   const modelNodes = modelDrafts.map(({ node }) => ({
     ...node,
     relations: relationsByModel.get(node.modelName) ?? [],
@@ -1524,7 +1645,9 @@ export function interpretPslDocumentToMongoContract(
   };
   const built = buildMongoContractFromDefinition(definition, codecLookup, input.dataTypes);
   for (const refusal of built.ok ? [] : built.failure.refusals) {
-    if (alreadyReported(refusal, droppedFields, polymorphism.reported)) continue;
+    if (alreadyReported(refusal, droppedFields, polymorphism.reported, pairedBackRelations)) {
+      continue;
+    }
     const diagnostic = refusalDiagnostic(refusal, sites);
     if ('range' in diagnostic) diagnostics.push(diagnostic);
     else diagnostics.pushExternal(diagnostic);

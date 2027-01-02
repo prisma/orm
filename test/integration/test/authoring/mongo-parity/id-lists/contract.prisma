@@ -1,0 +1,41 @@
+// use prisma-8
+
+model Post {
+  id     ObjectId   @id @map("_id")
+  tagIDs ObjectId[] @map("tag_ids")
+  tags   Tag[]      @relation(fields: [tagIDs], references: [id])
+
+  @@map("posts")
+}
+
+model Tag {
+  id    ObjectId @id @map("_id")
+  posts Post[]
+
+  @@map("tags")
+}
+
+model Student {
+  id        String   @id @map("_id")
+  courseIDs Int32[]
+  courses   Course[] @relation(fields: [courseIDs], references: [id])
+
+  @@map("students")
+}
+
+model Course {
+  id         Int64BigInt @id @map("_id")
+  studentIDs String[]
+  students   Student[]   @relation(fields: [studentIDs], references: [id])
+
+  @@map("courses")
+}
+
+model Person {
+  id           ObjectId   @id @map("_id")
+  followingIDs ObjectId[]
+  following    Person[]   @relation("follows", fields: [followingIDs], references: [id])
+  followers    Person[]   @relation("follows")
+
+  @@map("people")
+}

@@ -171,7 +171,7 @@ A domain-level property on a model declaring aggregate membership. If Address sa
 
 ### Relation
 
-A connection between two models in the contract. Relations are plain graph edges: they declare `to` (target model), `cardinality` (`1:N`, `N:1`), and optionally `on` (join details for referenced relations). Relations carry no storage annotations — whether the target model is co-located or independent is determined by whether it has an `owner` property.
+A connection between two models in the contract. Relations are plain graph edges: they declare `to` (target model), `cardinality` (`1:N`, `N:1`), and optionally `on` (join details for referenced relations). `1:N` says that this side loads a list, not that a related record has one parent; a joined field with `many` holds a list of ids ([ADR 178](../architecture%20docs/adrs/ADR%20178%20-%20Value%20objects%20in%20the%20contract.md#cardinality-many-on-value-objects-cardinality-on-relations)). Relations carry no storage annotations — whether the target model is co-located or independent is determined by whether it has an `owner` property.
 
 ### Discriminator
 

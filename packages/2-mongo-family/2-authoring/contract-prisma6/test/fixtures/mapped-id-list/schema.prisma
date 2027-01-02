@@ -5,12 +5,12 @@ datasource db {
 
 model Post {
   id     String   @id @default(auto()) @map("_id") @db.ObjectId
-  tagIds String[] @db.ObjectId
-  tags   Tag[]    @relation(fields: [tagIds], references: [id])
+  tagIDs String[] @map("tag_ids") @db.ObjectId
+  tags   Tag[]    @relation(fields: [tagIDs], references: [id])
 }
 
 model Tag {
   id      String   @id @default(auto()) @map("_id") @db.ObjectId
-  postIds String[] @db.ObjectId
-  posts   Post[]   @relation(fields: [postIds], references: [id])
+  postIDs String[] @db.ObjectId
+  posts   Post[]   @relation(fields: [postIDs], references: [id])
 }

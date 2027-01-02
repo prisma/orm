@@ -313,12 +313,14 @@ export const mongoBinary = mongoDataType('mongo/binary', {
   read: (json) => readBinaryJson('mongo/binary', json),
   spell: spellBase64Json,
   bsonTypes: ['binData'],
+  binarySubtype: 0,
 });
 /** A UUID, stored as BSON binData of subtype 4. It has no cast from `mongo/binary`, whose values are subtype 0, and no temporary value, because MongoDB makes a UUID only from version 8.0. */
 export const mongoUuid = mongoDataType('mongo/uuid', {
   read: (json) => readUuidJson('mongo/uuid', json),
   spell: spellUuidJson,
   bsonTypes: ['binData'],
+  binarySubtype: 4,
   casts: { [mongoString.id]: asUuid },
 });
 export const mongoJson = mongoDataType('mongo/json', {

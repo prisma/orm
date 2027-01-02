@@ -35,17 +35,13 @@ export function oppositeField(
   );
 }
 
-/** Whether the side of a relation that holds the key is marked `@ignore`. The Prisma 6 client then has the relation on neither side. */
-export function isKeySideIgnored(
-  keyHolder: ModelSymbol,
-  modelName: string,
-  field: FieldSymbol,
-): boolean {
-  const keySide = oppositeField(keyHolder, modelName, field);
-  return (
-    keySide?.attributes.some((attribute) => attribute.name === 'ignore') === true &&
-    keyNames(keySide, 'fields').length > 0
-  );
+export function holdsKey(field: FieldSymbol): boolean {
+  return keyNames(field, 'fields').length > 0;
+}
+
+/** Whether a relation field is marked `@ignore`. The Prisma 6 client then has the relation on neither side. */
+export function isIgnored(field: FieldSymbol): boolean {
+  return field.attributes.some((attribute) => attribute.name === 'ignore');
 }
 
 const fieldSetKey = (names: readonly string[]) => JSON.stringify([...names].sort());
@@ -99,4 +95,16 @@ export function orphanedRelationMessage(
     return name === undefined ? 'has no relation name' : `has the relation name "${name}"`;
   };
   return `Relation field ${label} ${nameOf(field)}, but "${other.name}.${differing.name}" ${nameOf(differing)}, so they are not one relation. Prisma 6 refuses this too. Give both the same name in @relation, or neither a name.`;
+}
+
+/** Why a relation field without keys cannot be the other side of a relation over a list of ids, and the edit Prisma 6 accepts. */
+export function idListMissingMessage(
+  modelName: string,
+  field: FieldSymbol,
+  idListSide: FieldSymbol,
+): string {
+  const other = field.typeName;
+  const listName = `${other.charAt(0).toLowerCase()}${other.slice(1)}IDs`;
+  const makeList = field.list ? 'Add' : `Make "${field.name}" a list, add`;
+  return `Relation field "${modelName}.${field.name}": "${other}.${idListSide.name}" is a many-to-many relation over a list of ids, so "${modelName}" needs a list of its own. Prisma 6 refuses the relation without it. ${makeList} a list with the type of the "${other}" id, such as "${listName}", and name it in @relation(fields: [...], references: [...]) on "${field.name}".`;
 }

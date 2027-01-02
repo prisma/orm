@@ -1,8 +1,10 @@
 ---
 type: ADR
 title: "An earlier Prisma version's schema is a contract source"
-description: "Prisma 8 reads the schema of a project that still runs Prisma 7 directly, with `prisma7Schema(path)`, or `prisma6Schema(path)` for MongoDB. So `db sign` accepts the existing database unchanged. Each construct is described exactly or refused with an error, never approximated. Only `onDelete` and `onUpdate` on MongoDB, which the database doesn't hold and Prisma 8 has decided not to perform, are left out, with a warning. The rules of Prisma 8 aren't loosened for it. This lasts only as long as the older version is supported."
+description: "Prisma 8 reads the schema of a project that still runs Prisma 7 directly, with `prisma7Schema(path)`, or `prisma6Schema(path)` for MongoDB. So `db sign` accepts the existing database unchanged. Each construct is described exactly or refused with an error, never approximated. Only two things on MongoDB are left out, with a warning, because the database doesn't hold them and Prisma 8 has decided not to do them: `onDelete` and `onUpdate`, and a relation between two fields that MongoDB never finds equal, such as text and an ObjectId. The rules of Prisma 8 aren't loosened for it. This lasts only as long as the older version is supported."
 x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
 ---
 
 # ADR 252 — An earlier Prisma version's schema is a contract source
@@ -65,9 +67,9 @@ view ActiveUsers {
 
 The Prisma 7 schema is the one description of the database that Prisma 7's own migrations keep current. Reading it on every `contract emit` gives the project a single source of truth for as long as it keeps Prisma 7, and the Prisma 8 contract can never be out of date. Any other route creates a second artifact that has to be kept in step by hand (see Alternatives considered).
 
-## Every construct is described exactly or refused, with one exception
+## Every construct is described exactly or refused, with two exceptions
 
-The exception is [`onDelete` and `onUpdate` on MongoDB](#what-a-reader-may-leave-out-with-a-warning), which are left out, with a warning. Everything else in the schema is described exactly or refused. Described exactly means lowered to a contract that describes the database exactly. Refused means reported with a diagnostic that names the construct, gives its position, and states an edit that is valid in Prisma 7. The reader never guesses, never approximates, and never drops anything silently. A contract that quietly describes something other than the live database is worse than a refusal: it passes `db sign` and fails later, in production.
+The exceptions are [`onDelete` and `onUpdate` on MongoDB, and a relation between two fields that MongoDB never finds equal](#what-a-reader-may-leave-out-with-a-warning). They are left out, with a warning. Everything else in the schema is described exactly or refused. Described exactly means lowered to a contract that describes the database exactly. Refused means reported with a diagnostic that names the construct, gives its position, and states an edit that is valid in Prisma 7. The reader never guesses, never approximates, and never drops anything silently. A contract that quietly describes something other than the live database is worse than a refusal: it passes `db sign` and fails later, in production.
 
 Two rules follow, and they are what separate this reader from a compatibility layer:
 
@@ -77,6 +79,8 @@ Two rules follow, and they are what separate this reader from a compatibility la
 The set of refusals is therefore a standing list of Prisma 8 features to build, each with a real user behind it.
 
 ## What a reader may leave out, with a warning
+
+### `onDelete` and `onUpdate` on MongoDB
 
 A Prisma 6 schema for MongoDB can say this:
 
@@ -92,12 +96,36 @@ MongoDB has no foreign keys. When the application deletes a user, the Prisma 6 c
 
 The reader accepts such a schema. The contract has the relation and says nothing about `onDelete` or `onUpdate`, and `contract emit` gives one warning, `PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED`, that lists every relation whose action Prisma 8 does not perform.
 
-`onDelete` and `onUpdate` on MongoDB are all that a reader leaves out in this way. Each further construct is a decision of its own, which this record then names. It must meet all four of these conditions:
+### A relation between two fields that MongoDB never finds equal
+
+A Prisma 6 schema for MongoDB can also say this:
+
+```prisma
+model Session {
+  id     String @id @map("_id")
+  userId String // text
+  user   User   @relation(fields: [userId], references: [id]) // User.id has @db.ObjectId
+}
+```
+
+The Prisma 6 client converts the key to an ObjectId before it compares, so it loads the relation. The database holds text in one field and an ObjectId in the other, and MongoDB never finds the two equal. An include in Prisma 8 would find nothing, without an error.
+
+**On MongoDB, Prisma 8 never converts a key in a relation.** A relation says that two stored values are equal. MongoDB compares stored values by their type, so no comparison inside the database finds stored text equal to a stored ObjectId. Prisma 8 chooses to have the two types agree in the schema, and not to convert one of them silently.
+
+The queries in the warning find the documents, because there the application passes the value and the client writes it with the type of the field. Speed is not the reason: `$lookup` [can use an index](https://www.mongodb.com/docs/manual/reference/operator/aggregation/lookup/) when it converts the key and not the indexed field.
+
+The fix is to store both fields with one type, which a team can do once Prisma 6 no longer writes them. A conversion that the schema states explicitly on the relation would be a decision of its own.
+
+The reader accepts such a schema. The contract has both fields, and the relation on neither model. `contract emit` gives one warning, `PSL.PRISMA6_MONGO_RELATION_TYPES_NEVER_EQUAL`, that lists every such relation with the two types and the queries to use instead of an include. A relation with a side marked `@ignore` is not listed, because the Prisma 6 client doesn't have it either.
+
+### The conditions
+
+These two are all that a reader leaves out in this way. Each further construct is a decision of its own, which this record then names. It must meet all four of these conditions:
 
 1. **The database does not hold it.** The contract describes the database, so it is still exact without it, and `db sign` and `db verify` find nothing.
 2. **Where Prisma 8 then behaves differently, the user is told.** The difference must not first show as wrong data in production. So the reader gives a warning on every emit. It names each place concerned, what the earlier version did there, what can go wrong, and what to do instead. Defaults the earlier version applied without being asked are included, since no line in the schema shows them.
 3. **What stays in the contract is still true.** A warning covers only something the contract says nothing about. The `?` of `author User?` over a required `authorId` fails this where the database has no foreign key: a contract without the `?` would say that the author is always there, the opposite of what the schema says. With a foreign key the author cannot be missing, so there the Prisma 7 reader reads the relation as required, and the contract is true.
-4. **Prisma 8 has decided not to do it, and an ADR says so.** For `onDelete` and `onUpdate` on MongoDB that is ADR 301. What Prisma 8 only lacks is refused, because a refusal records a feature to build. `status String? @default("open")` on MongoDB is such a case: the Prisma 6 client fills in the default, and Prisma 8 cannot do so yet.
+4. **Prisma 8 has decided not to do it, and an ADR says so.** For `onDelete` and `onUpdate` on MongoDB that is ADR 301, and for the relation it is the decision above. What Prisma 8 only lacks is refused, because a refusal records a feature to build. `status String? @default("open")` on MongoDB is such a case: the Prisma 6 client fills in the default, and Prisma 8 cannot do so yet.
 
 When any of them fails, the construct is refused. An `onDelete` on a foreign key that PostgreSQL holds fails the first, so the contract must state it.
 
