@@ -11,4 +11,4 @@ alwaysApply: false
 - If you need to describe sequencing (order of operations), keep it **short** and place it near the responsibilities/decision; avoid long procedural sections that read out-of-place
 - Use fenced code blocks for SQL (` ```sql `) and TS (` ```ts `); avoid nested backticks inside inline code
 - Worked examples should be end-to-end and make it obvious which layer owns each step (lane, adapter, codec, driver, runtime)
-- **An ADR is for an architecturally significant decision, and says what holds now.** [Governance](../../docs/design/policies/governance.md#where-a-decision-is-written-down) says where others stand, and how one changes. It needs [metadata and Entries](../../docs/onboarding/Knowledge-Base.md).
+- **An ADR is for an architecturally significant decision, and states it as it is now.** If the decision changes, correct its ADR in place: no new ADR, and no note that something was superseded. [Governance](../../docs/design/policies/governance.md#changing-a-decision) says how, and where other decisions stand. It needs [metadata and Entries](../../docs/onboarding/Knowledge-Base.md).

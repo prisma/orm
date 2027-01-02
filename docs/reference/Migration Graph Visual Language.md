@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/migrations/drawing-the-graph.md"
 
 # Migration Graph Rendering — Visual Language
 
-> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Drawing the migration graph](../design/subjects/migrations/drawing-the-graph.md). <!-- recall -->
+> The rules on this page are binding. Its steps and its descriptions of the code are not. It belongs to [Drawing the migration graph](../design/subjects/migrations/drawing-the-graph.md). <!-- recall -->
 
 The locked visual vocabulary for the Tier-3 `migration graph` / `list` / `status`
 renderer: the glyph alphabet, lane/column layout, and the worked picture for each

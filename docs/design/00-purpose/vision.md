@@ -22,7 +22,7 @@ This page says where Prisma 8 is going, in two parts. **Values** do not change. 
 - "Prisma’s hosted products are built on the same foundation as every other extension, with the same access and no more" ([principle 5](https://www.prisma.io/blog/prisma-orm-manifesto-2026#5-we-are-stewards-not-gatekeepers))
 - **Familiar with one database, fluent in another.** We aim to give users a symmetrical interface across all our database targets. PostgreSQL is the reference implementation. Other targets follow its patterns and aim to support its full feature set, except where the database itself prevents it, or where another way is more idiomatic there.
 
-How the system is built is in the [guiding principles](../../Architecture%20Overview.md#guiding-principles) of the Architecture Overview.
+How the system is built is in the [guiding principles](../principles.md).
 
 ## Durable themes
 

@@ -8,11 +8,21 @@ description: "How a contract is written in the Prisma schema language: its synta
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Data contract](../data-contract.md). <!-- recall -->
 
-The Prisma schema language, PSL for short, is one of the two ways to write a contract. The other is TypeScript ([ADR 006](../../../architecture%20docs/adrs/ADR%20006%20-%20Dual%20Authoring%20Modes.md)).
+The Prisma schema language, PSL for short, is one way of writing a contract. It is a *contract source*: it takes text and returns a contract, or diagnostics that name the place in the text. This section explains the design. The whole design of contract sources stands in [Contract Emission](../../../architecture%20docs/subsystems/2.%20Contract%20Emitter%20%26%20Types.md#contract-source-providers-decoupling-authoring-from-the-framework) and [Data Contract](../../../architecture%20docs/subsystems/1.%20Data%20Contract.md#pack-owned-top-level-blocks).
+
+## The design
+
+- **PSL and TypeScript are equal.** Equivalent intent gives a byte-identical `contract.json`, whichever of the two states it. One source is authoritative in a project, and nothing downstream can tell which it was ([ADR 006](../../../architecture%20docs/adrs/ADR%20006%20-%20Dual%20Authoring%20Modes.md)).
+- **The framework doesn't know PSL by configuration.** The config supplies a provider, and the framework only sees the contract that it returns. This keeps the framework independent of the source, while validation and canonicalization still give every contract the same meaning.
+- **The grammar is fixed.** Packs add attributes, blocks and types under names of their own, and never extend the lexer or the parser. So a tool can read every schema, also one with a pack that it doesn't know, and no pack can change what the text of another means ([ADR 104](../../../architecture%20docs/adrs/ADR%20104%20-%20PSL%20extension%20namespacing%20%26%20syntax.md)).
+- **What a pack adds is described as data,** and its meaning is checked in validation, not while the text is read. The same description serves for reading, checking and printing the block ([ADR 126](../../../architecture%20docs/adrs/ADR%20126%20-%20PSL%20top-level%20block%20SPI.md), [ADR 236](../../../architecture%20docs/adrs/ADR%20236%20-%20Target-contributed%20model%20attributes.md)).
+- **An attribute changes an entity that exists, and a block adds a new one** with its own name. For example, `@map` gives a field another name in the database, and a `role` block declares a role.
+- **Feedback comes while the schema is written.** Each diagnostic is tied to the place in the source, long before a plan runs against a database.
+
+## More rules
 
 - **The schema can consist of several files.** The config names them with a pattern, and each file says with the line `// use prisma-8` that it belongs to the contract ([ADR 346](../../../architecture%20docs/adrs/ADR%20346%20-%20A%20PSL%20contract%20is%20every%20file%20its%20config%27s%20glob%20matches%20that%20opts%20in.md)).
-- **Targets and extensions add blocks and attributes,** such as PostgreSQL's `@@rls`. They describe these as data, and only the framework parses the language ([ADR 126](../../../architecture%20docs/adrs/ADR%20126%20-%20PSL%20top-level%20block%20SPI.md), [ADR 236](../../../architecture%20docs/adrs/ADR%20236%20-%20Target-contributed%20model%20attributes.md)).
-- **Text that Prisma doesn't parse is written as a tagged literal:** a tag such as `sql`, and then the text in backticks or quotes ([ADR 129](../../../architecture%20docs/adrs/ADR%20129%20-%20Template-Tagged%20Literals%20for%20Extensions.md)).
+- **A value whose text has a grammar of its own is written as a tagged literal:** a tag such as `sql`, `json` or `date`, and then the text in backticks or quotes. The tag names the data type. The framework brings the text into one form, the same for PSL and TypeScript, and the contract stores the value in its ordinary place ([ADR 129](../../../architecture%20docs/adrs/ADR%20129%20-%20Template-Tagged%20Literals%20for%20Extensions.md)).
 
 <!-- recall:begin -->
 
