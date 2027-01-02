@@ -1,0 +1,163 @@
+/**
+ * `db update` on a MongoDB database with a collection no contract declares: it says what the
+ * collection can hold and how to keep it before it says how to delete it, and each way works.
+ */
+
+import { timeouts } from '@repo/test-utils';
+import { describe, expect, it } from 'vitest';
+import {
+  engineDiagnosticCodes,
+  runDbInit,
+  runDbUpdate,
+  runDbVerify,
+} from '../utils/journey-test-helpers';
+import {
+  type MongoJourney,
+  operationLabels,
+  planAndMigrate,
+  useFixture,
+  useMongoJourneys,
+  useSchema,
+} from '../utils/mongo-stored-name-journeys';
+import { expectPassed, refusedDropAdvice, runPrinted } from '../utils/undeclared-storage-advice';
+
+const model = (name: string, collection: string) => `
+model ${name} {
+  id   ObjectId @id @map("_id")
+  name String?
+  @@map("${collection}")
+}
+`;
+const schema = (...models: readonly string[]) => `// use prisma-8\n${models.join('')}`;
+const USER = model('User', 'user');
+const POST = model('Post', 'post');
+
+async function addAuditLog({ db }: MongoJourney): Promise<void> {
+  await db.createCollection('audit_log', { validator: { what: { $type: 'string' } } });
+  await db.collection('audit_log').createIndex({ what: 1 }, { unique: true });
+  await db.collection('audit_log').insertOne({ what: 'login' });
+}
+
+const auditLog = async ({ db }: MongoJourney) => ({
+  documents: await db.collection('audit_log').find().toArray(),
+  indexes: await db.collection('audit_log').indexes(),
+  options: await db.collection('audit_log').options(),
+});
+
+const collectionNames = async ({ db }: MongoJourney) =>
+  (await db.listCollections().toArray())
+    .map(({ name }) => name)
+    .filter((name) => !name.startsWith('prisma_'))
+    .sort();
+
+describe('MongoDB: db update beside a collection no contract declares', {
+  timeout: timeouts.spinUpMongoMemoryServer,
+}, () => {
+  const setup = useMongoJourneys('mongo-update-undeclared');
+
+  it('prints the migration that keeps the collection of another program', async () => {
+    const journey = setup('update_undeclared_migration');
+    await addAuditLog(journey);
+    const before = await auditLog(journey);
+    await useSchema(journey, schema(USER), 'first contract');
+    expectPassed(await runDbInit(journey.ctx, []), 'db init');
+    await useSchema(journey, schema(USER, POST), 'second contract');
+
+    const { keep } = await refusedDropAdvice(journey.ctx, ['audit_log']);
+    expect(await runPrinted(journey.ctx, keep)).toEqual(['migration plan', 'db migrate']);
+
+    expect(await collectionNames(journey)).toEqual(['audit_log', 'post', 'user']);
+    expect(await auditLog(journey)).toEqual(before);
+    expectPassed(await runDbVerify(journey.ctx, []), 'db verify');
+    const settled = await refusedDropAdvice(journey.ctx, ['audit_log']);
+    expect(settled.keep).toContain('do not run db update now');
+  });
+
+  it('keeps the collection when the contract declares it as external', async () => {
+    const journey = setup('update_undeclared_external');
+    await addAuditLog(journey);
+    const before = await auditLog(journey);
+    await useFixture(journey, 'contract-additive.ts', 'first contract');
+    expectPassed(await runDbInit(journey.ctx, []), 'db init');
+    await useFixture(journey, 'contract-external-audit-log.ts', 'second contract');
+
+    const update = await runDbUpdate(journey.ctx, [
+      '--no-interactive',
+      '--delete',
+      'User.email',
+      '--delete',
+      'User.name',
+    ]);
+
+    expectPassed(update, 'db update');
+    expect(await auditLog(journey)).toEqual(before);
+    expectPassed(await runDbVerify(journey.ctx, []), 'db verify');
+  });
+
+  it('says that the collection can hold the data of a model that db init created anew', async () => {
+    const journey = setup('update_undeclared_renamed');
+    await useSchema(journey, schema(USER), 'first contract');
+    expectPassed(await runDbInit(journey.ctx, []), 'first db init');
+    await journey.db.collection('user').insertOne({ name: 'Ada' });
+    await useSchema(journey, schema(model('User', 'people')), 'second contract');
+    for (const args of [['--dry-run', '--json'], ['--json']]) {
+      const init = expectPassed(await runDbInit(journey.ctx, args), 'second db init');
+      expect(operationLabels(init)).toEqual(['Create collection people']);
+      expect(engineDiagnosticCodes(init)).toEqual(['CONTRACT.SIGNATURE_MISMATCH']);
+    }
+
+    await refusedDropAdvice(journey.ctx, ['user']);
+    const users = await journey.db.collection('user').find().toArray();
+    expect(users).toMatchObject([{ name: 'Ada' }]);
+
+    await journey.db.collection('people').insertMany(users);
+    const update = await runDbUpdate(journey.ctx, ['--no-interactive', '--delete', 'user']);
+    expectPassed(update, 'db update --delete');
+    expect(await collectionNames(journey)).toEqual(['people']);
+    expect(await journey.db.collection('people').find().toArray()).toEqual(users);
+  });
+
+  it('gives the advice once for two collections, and not for the collection of a removed model', async () => {
+    const journey = setup('update_undeclared_several');
+    await journey.db.collection('first_log').insertOne({ what: 'login' });
+    await journey.db.collection('second_log').insertOne({ what: 'login' });
+    await useSchema(journey, schema(USER, POST), 'first contract');
+    expectPassed(await runDbInit(journey.ctx, []), 'db init');
+
+    await refusedDropAdvice(journey.ctx, ['first_log', 'second_log']);
+
+    await journey.db.collection('first_log').drop();
+    await journey.db.collection('second_log').drop();
+    await useSchema(journey, schema(USER), 'second contract');
+    const removed = await runDbUpdate(journey.ctx, ['--no-interactive']);
+    expect(removed.stderr).toContain('--delete Post');
+    expect(removed.stderr).not.toContain('another program');
+  });
+
+  it('says why no migration can start, and a migration to the contract of the db ref makes one start', async () => {
+    const journey = setup('update_undeclared_history');
+    await addAuditLog(journey);
+    const before = await auditLog(journey);
+    await useSchema(journey, schema(USER), 'first contract');
+    expectPassed(await runDbInit(journey.ctx, []), 'first db init');
+    await useSchema(journey, schema(USER, POST), 'second contract');
+    await planAndMigrate(journey, [], 'post');
+    await useSchema(journey, schema(USER, POST, model('Tag', 'tag')), 'third contract');
+    expectPassed(await runDbInit(journey.ctx, []), 'second db init');
+    await useSchema(
+      journey,
+      schema(USER, POST, model('Tag', 'tag'), model('Note', 'note')),
+      'fourth contract',
+    );
+
+    const stuck = await refusedDropAdvice(journey.ctx, ['audit_log']);
+    expect(stuck.keep).toContain('none can start from this database yet');
+    const end = journey.origin ?? '';
+    await runPrinted(journey.ctx, `\`prisma migration plan --from ${end} --to db --name tag\``);
+
+    const { keep } = await refusedDropAdvice(journey.ctx, ['audit_log']);
+    expect(await runPrinted(journey.ctx, keep)).toEqual(['migration plan', 'db migrate']);
+    expect(await collectionNames(journey)).toEqual(['audit_log', 'note', 'post', 'tag', 'user']);
+    expect(await auditLog(journey)).toEqual(before);
+  });
+});

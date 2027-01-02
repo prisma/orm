@@ -2,6 +2,7 @@ import { asNamespaceId } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import {
   dbUpdateKeepDataEditAdvice,
+  dbUpdateStorageDropAdvice,
   migrationPlanKeepDataEditAdvice,
 } from '../../src/utils/keep-data-edit-advice';
 import { NOT_RECORDED_REASON, originOf, reference, toEmitted } from './plan-origins';
@@ -115,5 +116,55 @@ describe('the plan db update advises for kept members of several enums', () => {
     ).toBe(
       'To keep it, plan the change with `{bin} migration plan --from sha256:0123 --delete Status.ARCHIVED --delete Priority.LOW`; then, in the migration.ts that plan writes, replace removeStoredValue(archived) with replaceStoredValue(archived), and replace removeStoredValue(low) with replaceStoredValue(low); then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`.',
     );
+  });
+});
+
+describe('what db update says of a drop of what no model of the origin contract stores', () => {
+  const HOLDS =
+    'What no model of the origin contract stores can belong to another program, or hold the data of a model or field whose stored name has changed. Look at what is in it, and copy what you need before you use --delete.';
+  const from = originOf('sha256:0123');
+  const keep = (...args: Parameters<typeof dbUpdateStorageDropAdvice>) => {
+    const [holds, ...ways] = dbUpdateStorageDropAdvice(...args);
+    expect(holds).toBe(HOLDS);
+    return ways;
+  };
+
+  it('gives the migration that leaves it, against the database and config of the run', () => {
+    expect(
+      keep({ ...PROJECT, configPath: 'other.config.ts', dbGiven: true }, toEmitted(from)),
+    ).toEqual([
+      'If the contract that the database is signed with does not declare it, a migration leaves it where it is: instead of db update, run `prisma migration plan --from sha256:0123 --config other.config.ts`, and then `prisma db migrate --config other.config.ts --db <url>`.',
+    ]);
+  });
+
+  it('repeats the renames of the run, and not its deletes, which the migration has no question for', () => {
+    expect(
+      keep(
+        { ...PROJECT, statementArgs: ['--rename User:Person', '--delete audit_log'] },
+        toEmitted(from),
+      ),
+    ).toEqual([
+      'If the contract that the database is signed with does not declare it, a migration leaves it where it is: instead of db update, run `prisma migration plan --from sha256:0123 --rename User:Person`, and then `prisma db migrate`.',
+    ]);
+  });
+
+  it('applies the migrations on disk that already lead to the contract', () => {
+    expect(keep(PROJECT, { ...toEmitted(from), migrationsToTarget: { kind: 'on-disk' } })).toEqual([
+      'If the contract that the database is signed with does not declare it, a migration leaves it where it is: instead of db update, run `prisma db migrate`, which applies the migrations on disk that lead to the contract.',
+    ]);
+  });
+
+  it('says to leave db update out where the database is already at the contract', () => {
+    expect(
+      keep(PROJECT, { ...toEmitted(from), migrationsToTarget: { kind: 'none-needed' } }),
+    ).toEqual([
+      'To keep it where it is, do not run db update now: the database is already signed with the contract this run goes to.',
+    ]);
+  });
+
+  it('says why no migration starts where the database is, and where to read on', () => {
+    expect(keep(PROJECT, toEmitted({ kind: 'none', reason: NOT_RECORDED_REASON }))).toEqual([
+      `If the contract that the database is signed with does not declare it, a migration leaves it where it is, but none can start from this database yet: ${NOT_RECORDED_REASON}. The error reference says how to get there, under CLI.CONSENT_REQUIRED.`,
+    ]);
   });
 });

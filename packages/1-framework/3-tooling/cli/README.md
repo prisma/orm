@@ -1153,7 +1153,7 @@ The statements the plan applied are listed under `Statements applied` after the 
 
 Answering the questions:
 
-- Where nobody can answer (the run is not interactive, or `--yes` is set), the command fails with `CLI.CONSENT_REQUIRED` and lists every unanswered question with the flags that answer it.
+- Where nobody can answer (the run is not interactive, or `--yes` is set), the command fails with `CLI.CONSENT_REQUIRED` and lists every unanswered question with the flags that answer it. For data that no model of the origin contract stores, it first says what this can be and [how to keep it](../../../../docs/reference/error-reference.md#keep-what-no-contract-declares).
 - In a terminal it asks each question in turn; a typed rename is planned again, and when the plan still loses the subject's data the command fails with `MIGRATION.STATEMENT_DID_NOT_RESOLVE_LOSS`.
 - A `--delete` or `--allow` that answers no question fails with `CLI.CONSENT_UNUSED` before anything is applied. `--confirm` no longer consents to anything here.
 

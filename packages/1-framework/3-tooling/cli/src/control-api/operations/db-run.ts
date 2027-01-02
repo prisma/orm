@@ -53,7 +53,10 @@ import { withEditsAsWritten } from '../../utils/calls-as-written';
 import { CliStructuredError, errorStatementNeedsMigrationFile } from '../../utils/cli-errors';
 import { dbInitRunnerFailureError } from '../../utils/db-init-failure';
 import { dbUpdateRunnerFailureError } from '../../utils/db-update-failure';
-import { dbUpdateKeepDataEditAdvice } from '../../utils/keep-data-edit-advice';
+import {
+  dbUpdateKeepDataEditAdvice,
+  dbUpdateStorageDropAdvice,
+} from '../../utils/keep-data-edit-advice';
 import {
   type DataProtectionRefusedOperation,
   declaredSettingsText,
@@ -514,6 +517,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       destination: contract,
       answer: options.answerQuestions,
       keepDataEditAdvice: dbUpdateKeepDataEditAdvice(options.invocation, migrationPlan),
+      storageDropAdvice: dbUpdateStorageDropAdvice(options.invocation, migrationPlan),
       migrationPlan,
       invocation: options.invocation,
       replan: (planned) => plan([...consentTexts, ...planned], resolveRenames(planned)),

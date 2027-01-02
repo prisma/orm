@@ -699,6 +699,8 @@ type DataLossContracts = StatementContracts & {
   readonly migrationPlan?: QuestionMigrationPlan;
   /** The command's words for the edits that keep a subject's data; none when it gives none. */
   readonly keepDataEditAdvice?: KeepDataEditAdvice;
+  /** What the command says of a drop of what no model of a known origin contract stores. */
+  readonly storageDropAdvice?: readonly string[];
   /** The subjects of the round's questions whose data the command may say how to keep, in question order. */
   readonly keptSubjects?: readonly KeptSubject[];
   /** The fields the plan gives a temporary value, in the destination contract. */
@@ -930,6 +932,10 @@ export function dataLossQuestion(
           { subject: loss.subject, text: subject, edits },
           contracts.keptSubjects ?? [{ subject: loss.subject, text: subject, edits }],
         );
+  const storageDropAdvice =
+    loss.subject.kind === 'storage' && loss.loss === 'drop' && contracts.originKnown
+      ? contracts.storageDropAdvice
+      : undefined;
   const lost = lossText(loss.subject, subject, contracts.originKnown, loss.loss);
   const operations = [...new Set(labels)];
   const advice = [
@@ -939,6 +945,7 @@ export function dataLossQuestion(
     ...(loss.keepDataAdvice === undefined ? [] : [loss.keepDataAdvice]),
     ...(keepData?.lead === undefined ? [] : [keepData.lead]),
     ...(keepData?.ways ?? []),
+    ...(storageDropAdvice ?? []),
     ...newRequiredFieldNote(loss.subject, contracts),
   ];
   const question =
@@ -1004,7 +1011,7 @@ export function dataLossQuestion(
     !renamedByPlan(loss.subject, contracts);
   return {
     question,
-    ...ifDefined('keepDataWays', keepData?.ways),
+    ...ifDefined('keepDataWays', storageDropAdvice ?? keepData?.ways),
     subject,
     verbs: renamable ? ['rename', 'delete'] : ['delete'],
     forms: renamable ? { rename: renameForm(loss.subject, subject, contracts) } : {},
@@ -1233,6 +1240,8 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
   readonly replan: (statements: readonly StatementText[]) => Promise<Result<TPlan, TFailure>>;
   /** The command's words for the edits that keep a subject's data. */
   readonly keepDataEditAdvice?: KeepDataEditAdvice;
+  /** What the command says of a drop of what no model of a known origin contract stores. */
+  readonly storageDropAdvice?: readonly string[];
   /** Where a `migration plan` a question names starts and ends. */
   readonly migrationPlan?: MigrationPlanArguments;
   /** The command line whose `--config` and `--db` the commands the questions print repeat. */
@@ -1260,6 +1269,7 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
       canConvert: input.canConvert,
       statements,
       ...ifDefined('keepDataEditAdvice', input.keepDataEditAdvice),
+      ...ifDefined('storageDropAdvice', input.storageDropAdvice),
       ...ifDefined(
         'migrationPlan',
         input.migrationPlan === undefined

@@ -74,6 +74,51 @@ describe('dataLossQuestion for data no model names', () => {
   });
 });
 
+describe('dataLossQuestion with advice on a storage drop', () => {
+  const storageDropAdvice = ['It can belong to another program.', 'A migration leaves it.'];
+  const contracts = {
+    origin,
+    destination,
+    statements: [],
+    canConvert: false,
+    originKnown: true,
+    temporaryValues: [],
+    storageDropAdvice,
+  };
+
+  it('ends the question with it and gives it as the ways to keep the data', () => {
+    expect(dataLossQuestion(drop, contracts)).toMatchObject({
+      question:
+        'Drop column age from user would lose the data in "public.user.age", which no model of the origin contract stores. It can belong to another program. A migration leaves it.',
+      keepDataWays: storageDropAdvice,
+    });
+  });
+
+  it.each([
+    ['the origin contract is unknown', drop, { ...contracts, originKnown: false }],
+    ['the type changes', { ...drop, loss: 'typeChange' as const }, contracts],
+    ['a recorded migration of an extension drops it', { ...drop, loss: undefined }, contracts],
+    [
+      'a model of the origin contract stores it',
+      {
+        ...drop,
+        subject: {
+          kind: 'field' as const,
+          namespaceId: asNamespaceId('app'),
+          model: 'User',
+          field: 'email',
+        },
+      },
+      contracts,
+    ],
+  ])('leaves it out when %s', (_case, loss, given) => {
+    const question = dataLossQuestion(loss, given);
+
+    expect(question.keepDataWays).toBeUndefined();
+    expect(question.question).not.toContain('another program');
+  });
+});
+
 describe('dataLossQuestion verbs', () => {
   const unbound = asNamespaceId('app');
   const destinationWithoutNickname = contractOf({
