@@ -124,5 +124,41 @@
     "lastRelease": "8.0.1",
     "fingerprint": "c4afdbfeaa1d8207",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "typescriptContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "7e97f86c3258338c",
+    "reason": "The options no longer take `defaultControlPolicy`: `defineContract` has by then decided by the policy which collections get a validator and which enums it accepts, so `prisma db verify` asked for validators that Prisma would not create. Write it in `defineContract`. MongoDB is at Early Access. See upgrade-instructions/pending/mongo-config-default-control-policy."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "typescriptContractFromPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "83ca494dd5d33440",
+    "reason": "The options no longer take `defaultControlPolicy`: `defineContract` has by then decided by the policy which collections get a validator and which enums it accepts, so `prisma db verify` asked for validators that Prisma would not create. Write it in `defineContract`. MongoDB is at Early Access. See upgrade-instructions/pending/mongo-config-default-control-policy."
+  },
+  {
+    "path": "./contract-ts/config-types",
+    "export": "typescriptContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "7e97f86c3258338c",
+    "reason": "The options no longer take `defaultControlPolicy`: `defineContract` has by then decided by the policy which collections get a validator and which enums it accepts, so `prisma db verify` asked for validators that Prisma would not create. Write it in `defineContract`. MongoDB is at Early Access. See upgrade-instructions/pending/mongo-config-default-control-policy."
+  },
+  {
+    "path": "./contract-ts/config-types",
+    "export": "typescriptContractFromPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "83ca494dd5d33440",
+    "reason": "The options no longer take `defaultControlPolicy`: `defineContract` has by then decided by the policy which collections get a validator and which enums it accepts, so `prisma db verify` asked for validators that Prisma would not create. Write it in `defineContract`. MongoDB is at Early Access. See upgrade-instructions/pending/mongo-config-default-control-policy."
   }
 ]

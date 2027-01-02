@@ -9,11 +9,12 @@ import { contractError } from './contract-errors';
 import { importTypeScriptModule } from './import-typescript-module';
 
 export interface TypeScriptContractSpecifierOptions {
-  readonly defaultControlPolicy?: ControlPolicy;
+  /** Write it in `defineContract`: a policy set here would come too late. */
+  readonly defaultControlPolicy?: never;
 }
 
 /**
- * `defineContract` decides by the control policy which collections get a validator, and the built contract does not say which validators it derived. A default applied afterwards would leave them as they are, so one that changes the policy is refused.
+ * `defineContract` decides by the control policy which collections get a validator and which enums it accepts, so a policy that comes later cannot be applied. A config that is not type-checked can still pass one, and is refused if it would change the policy. To ignore it would let Prisma manage a database it must not touch.
  */
 function withDefaultControlPolicy(contract: Contract, policy: ControlPolicy | undefined): Contract {
   if (policy !== undefined && policy !== 'managed' && contract.defaultControlPolicy === undefined) {

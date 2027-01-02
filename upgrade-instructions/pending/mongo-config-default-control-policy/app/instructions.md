@@ -2,7 +2,7 @@
 changes:
   - id: mongo-config-default-control-policy
     summary: |
-      `typescriptContract` and `typescriptContractFromPath` from `@prisma/orm-family-mongo/contract-ts` or `@prisma/orm-family-mongo/contract-ts/config-types` refuse a `defaultControlPolicy` other than `managed` when the contract sets no default itself, with `CONTRACT.ARGUMENT_INVALID`. Write `defaultControlPolicy` in `defineContract` instead.
+      `typescriptContract` and `typescriptContractFromPath` from `@prisma/orm-family-mongo/contract-ts` or `@prisma/orm-family-mongo/contract-ts/config-types` no longer take `defaultControlPolicy`: TypeScript reports it, and one other than `managed` is refused with `CONTRACT.ARGUMENT_INVALID` when the contract sets no default itself. Write `defaultControlPolicy` in `defineContract` instead.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -11,7 +11,7 @@ changes:
 
 ## `mongo-config-default-control-policy`
 
-This applies to a config that calls `typescriptContract` or `typescriptContractFromPath` with `defaultControlPolicy`. If the contract sets its own `defaultControlPolicy`, or the option says `managed`, the option changes nothing: remove it, and you are done. Otherwise `prisma contract emit` is refused with `CONTRACT.ARGUMENT_INVALID`.
+This applies to a config that calls `typescriptContract` or `typescriptContractFromPath` with `defaultControlPolicy`. If the contract sets its own `defaultControlPolicy`, or the option says `managed`, the option changes nothing, but TypeScript reports it: remove it, and you are done. Otherwise `prisma contract emit` is refused with `CONTRACT.ARGUMENT_INVALID`, too.
 
 1. Keep a copy of the current `contract.json`, for step 3.
 2. Move the option into the contract, and run `prisma contract emit`:

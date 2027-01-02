@@ -116,7 +116,7 @@
 (not exported) interface StageEmitters, required method set(fields: Record<string, MongoAggExpr>): MongoUpdatePipelineStage
 (not exported) interface StageEmitters, required method unset(...paths: ReadonlyArray<string>): MongoUpdatePipelineStage
 (not exported) interface TypeScriptContractSpecifierOptions
-(not exported) interface TypeScriptContractSpecifierOptions, readonly optional property defaultControlPolicy?: ControlPolicy
+(not exported) interface TypeScriptContractSpecifierOptions, readonly optional property defaultControlPolicy?: never
 (not exported) type AliasExecutionDefaults<Instance> = Instance extends { readonly generatorCalls: infer Calls; } ? (Calls extends { readonly onCreate: GeneratorFunctionCall; } ? { readonly onCreate: ExecutionMutationDefaultValue; } : unknown) & (Calls extends { readonly onUpdate: GeneratorFunctionCall; } ? { readonly onUpdate: ExecutionMutationDefaultValue; } : unknown) : undefined
 (not exported) type AliasGeneratorCalls<Output> = (Output extends { readonly onCreate: GeneratorFunctionCall; } ? { readonly onCreate: GeneratorFunctionCall; } : unknown) & (Output extends { readonly onUpdate: GeneratorFunctionCall; } ? { readonly onUpdate: GeneratorFunctionCall; } : unknown)
 (not exported) type AnyEmbedRelationBuilder = RelationBuilder<string, '1:1' | '1:N', undefined>

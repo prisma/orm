@@ -7,7 +7,11 @@ import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/compon
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
-import { typescriptContract, typescriptContractFromPath } from '../src/config-types';
+import {
+  type TypeScriptContractSpecifierOptions,
+  typescriptContract,
+  typescriptContractFromPath,
+} from '../src/config-types';
 import { defineContract, field, model } from '../src/contract-builder';
 import { mongoFamilyPack, mongoTargetPack, type } from './mongo-test-packs';
 
@@ -56,6 +60,13 @@ describe('source format discriminator', () => {
   });
 });
 
+/** The options as a config that is not type-checked can pass them. */
+function untypedOptions(options: {
+  readonly defaultControlPolicy?: ControlPolicy;
+}): TypeScriptContractSpecifierOptions {
+  return options as TypeScriptContractSpecifierOptions;
+}
+
 function builtContract(defaultControlPolicy?: ControlPolicy): Contract {
   return defineContract({
     family: mongoFamilyPack,
@@ -74,9 +85,11 @@ describe('defaultControlPolicy on a contract with a collection', () => {
   /** The collections with a validator in the loaded contract, or the code of the error that loading throws. */
   const outcomeOf = async (contract: Contract, defaultControlPolicy: ControlPolicy) => {
     try {
-      const loaded = await typescriptContract(contract, undefined, {
-        defaultControlPolicy,
-      }).source.load(emptyContext);
+      const loaded = await typescriptContract(
+        contract,
+        undefined,
+        untypedOptions({ defaultControlPolicy }),
+      ).source.load(emptyContext);
       if (!loaded.ok) return 'not ok';
       const { storage } = JSON.parse(JSON.stringify(loaded.value));
       const { collection } = storage.namespaces[UNBOUND_NAMESPACE_ID].entries;
@@ -106,7 +119,11 @@ describe('defaultControlPolicy on a contract with a collection', () => {
 describe('defaultControlPolicy specifier precedence', () => {
   it('typescriptContract keeps an existing contract default when the specifier sets another', async () => {
     const contract = minimalMongoContract({ defaultControlPolicy: 'managed' });
-    const config = typescriptContract(contract, undefined, { defaultControlPolicy: 'external' });
+    const config = typescriptContract(
+      contract,
+      undefined,
+      untypedOptions({ defaultControlPolicy: 'external' }),
+    );
     const result = await config.source.load(emptyContext);
 
     expect(result.ok).toBe(true);
@@ -116,7 +133,11 @@ describe('defaultControlPolicy specifier precedence', () => {
 
   it('typescriptContract applies managed when the contract omits a default', async () => {
     const contract = minimalMongoContract();
-    const config = typescriptContract(contract, undefined, { defaultControlPolicy: 'managed' });
+    const config = typescriptContract(
+      contract,
+      undefined,
+      untypedOptions({ defaultControlPolicy: 'managed' }),
+    );
     const result = await config.source.load(emptyContext);
 
     expect(result.ok).toBe(true);
@@ -147,9 +168,11 @@ describe('defaultControlPolicy specifier precedence', () => {
           'utf-8',
         );
 
-        const config = typescriptContractFromPath('./contract.ts', undefined, {
-          defaultControlPolicy: 'external',
-        });
+        const config = typescriptContractFromPath(
+          './contract.ts',
+          undefined,
+          untypedOptions({ defaultControlPolicy: 'external' }),
+        );
         const result = await config.source.load({
           ...emptyContext,
           resolvedInputs: [contractPath],
@@ -179,9 +202,11 @@ describe('defaultControlPolicy specifier precedence', () => {
         );
 
         const load = (defaultControlPolicy: ControlPolicy) =>
-          typescriptContractFromPath('./contract.ts', undefined, {
-            defaultControlPolicy,
-          }).source.load({ ...emptyContext, resolvedInputs: [contractPath] });
+          typescriptContractFromPath(
+            './contract.ts',
+            undefined,
+            untypedOptions({ defaultControlPolicy }),
+          ).source.load({ ...emptyContext, resolvedInputs: [contractPath] });
 
         for (const policy of ['external', 'observed', 'tolerated'] as const) {
           await expect(load(policy)).rejects.toMatchObject({
