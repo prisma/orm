@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2027-01-02 09:15 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
+Updated 2027-01-02 09:18 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 5 other things.
 
@@ -114,8 +114,8 @@ Nothing to approve.
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | After [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
 | [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | Cut to 50 files. All its reviewers read it now, and their findings go into one push |
 | [#31644](https://github.com/prisma/orm/pull/31644) | Many-to-many relations over a list of ids | Being reduced, because it has about 100 files. Follows [#31631](https://github.com/prisma/orm/pull/31631) |
-| [#31651](https://github.com/prisma/orm/pull/31651) | Indexes on fields inside embedded documents | Cut to about 85 files. All its reviewers read it now, and their findings go into one push |
-| [#31658](https://github.com/prisma/orm/pull/31658) | Generated ids, such as `uuid()` and `cuid()` | In work again, first of its author's four: about 50 files, waits for nothing |
+| [#31651](https://github.com/prisma/orm/pull/31651) | Indexes on fields inside embedded documents | Cut to about 85 files. Its reviewers and a local run of Steward have read it, and its author settles their findings in one push |
+| [#31658](https://github.com/prisma/orm/pull/31658) | Generated ids, such as `uuid()` and `cuid()` | 65 files. A reader has judged it and a local run of Steward is going; their findings go into one push |
 
 ## Pull requests: merged
 
