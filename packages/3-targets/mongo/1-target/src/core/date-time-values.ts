@@ -48,11 +48,12 @@ export function storedTextForWrite(
   }
 }
 
-/** The stored form of a BSON string MongoDB returned, as `stored` reads it; text `stored` refuses is refused as `RUNTIME.DECODE_FAILED`. */
+/** The BSON string that MongoDB returned, if it is exactly what `stored` writes for it. Any other text is refused as `RUNTIME.DECODE_FAILED`, also one that `stored` reads, because a filter doesn't find it and it sorts in the wrong place. */
 export function storedTextFromWire(
   codecId: string,
   wire: unknown,
   stored: (text: string) => string,
+  example: string,
 ): string {
   if (typeof wire !== 'string') {
     throw errorDateTimeUnreadable({
@@ -60,13 +61,22 @@ export function storedTextFromWire(
       detail: `MongoDB returned ${describeValue(wire)}, not a string.`,
     });
   }
+  if (writesUnchanged(wire, stored)) return wire;
+  throw errorDateTimeUnreadable({
+    codecId,
+    detail: `the text is not in the form that the field stores, as in ${JSON.stringify(example)}.`,
+    nextActions: [
+      { kind: 'edit-file', label: 'Declare the field String, if it holds any text' },
+      { kind: 'user-choice', label: 'Otherwise, rewrite the stored text in that form' },
+    ],
+  });
+}
+
+function writesUnchanged(text: string, stored: (text: string) => string): boolean {
   try {
-    return stored(wire);
+    return stored(text) === text;
   } catch {
-    throw errorDateTimeUnreadable({
-      codecId,
-      detail: 'the text is not in the form that the field stores.',
-    });
+    return false;
   }
 }
 

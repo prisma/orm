@@ -27,7 +27,11 @@ import {
   refuseWrongShape,
   SAFE_INTEGER_RANGE,
 } from '@internal/framework-components/codec';
-import { type MongoTemporaryValue, mongoDataType } from '@internal/mongo-contract/data-type';
+import {
+  type MongoTemporaryValue,
+  type MongoTextForm,
+  mongoDataType,
+} from '@internal/mongo-contract/data-type';
 import {
   withoutZerosBelowAMillisecond,
   withThreeFractionDigits,
@@ -173,12 +177,25 @@ function storedOrUndefined(stored: (text: string) => string, text: string): stri
   }
 }
 
+/** The one form in which `mongoTimeText` writes a time. The storage hash of every contract with such a field has this text, so it stays as it is when the reader changes. */
+export const MONGO_TIME_TEXT_FORM: MongoTextForm = {
+  pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}$(?!\\n)',
+  example: '09:30:00.000',
+};
+
+/** Every form that `mongoDurationText` reads. It is fixed for the same reason as {@link MONGO_TIME_TEXT_FORM}. */
+export const MONGO_DURATION_TEXT_FORM: MongoTextForm = {
+  pattern:
+    '^([+-]P(?!$)([0-9]+Y)?([0-9]+M)?([0-9]+W)?([0-9]+D)?(T(?!$)([0-9]+H)?([0-9]+M)?([0-9]+(\\.[0-9]+)?S)?)?|P(?!$)(-?[0-9]+Y)?(-?[0-9]+M)?(-?[0-9]+W)?(-?[0-9]+D)?(T(?!$)(-?[0-9]+H)?(-?[0-9]+M)?(-?[0-9]+(\\.[0-9]+)?S)?)?)$(?!\\n)',
+  example: 'PT1H30M',
+};
+
 /** A BSON string type in one form for each value when `respell`: it reads any text `stored` takes, and spells it in the form `stored` writes. It takes a `mongo/string` value that `stored` reads. */
 function storedStringDataType(
   id: string,
   stored: (text: string) => string,
   expected: string,
-  options: { readonly respell: boolean; readonly zero: string },
+  options: { readonly respell: boolean; readonly zero: string; readonly textForm: MongoTextForm },
 ) {
   const fromString: Cast = (value) =>
     typeof value === 'string' ? stored(value) : refuseWrongShape(value, 'text');
@@ -192,6 +209,7 @@ function storedStringDataType(
     read,
     ...ifDefined('spell', options.respell ? spell : undefined),
     bsonTypes: ['string'],
+    textForm: options.textForm,
     temporaryValue: storedTextTemporaryValue(stored(options.zero)),
     casts: { [mongoString.id]: fromString },
   });
@@ -263,7 +281,7 @@ export const mongoTime = storedStringDataType(
   'mongo/time',
   mongoTimeText,
   'ISO 8601 time of day text with at most three fraction digits, as in "09:30:00"',
-  { respell: true, zero: '00:00:00' },
+  { respell: true, zero: '00:00:00', textForm: MONGO_TIME_TEXT_FORM },
 );
 
 /** A length of time, stored as the ISO 8601 duration it was written as, `PT1H30M`. Equal durations can be written differently, `P1D` and `PT24H`, so a duration keeps its spelling. */
@@ -271,7 +289,7 @@ export const mongoDuration = storedStringDataType(
   'mongo/duration',
   mongoDurationText,
   'an ISO 8601 duration, as in "PT1H30M"',
-  { respell: false, zero: 'PT0S' },
+  { respell: false, zero: 'PT0S', textForm: MONGO_DURATION_TEXT_FORM },
 );
 
 const MILLISECONDS_PER_DAY = 86_400_000;

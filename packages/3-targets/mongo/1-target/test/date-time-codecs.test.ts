@@ -14,6 +14,20 @@ import { fromContractJson, toContractJson } from './contract-json';
 
 const call = {};
 
+const NO_STORED_TIMES = ['noon', '09:30', '09:30:00', '09:30:00.0000', '09:30:00.000\n'];
+
+function wrongForm(codecId: string, example: string) {
+  return {
+    code: 'RUNTIME.DECODE_FAILED',
+    message: `Codec '${codecId}' cannot read the stored value: the text is not in the form that the field stores, as in "${example}".`,
+    meta: { codecId },
+    nextActions: [
+      { label: 'Declare the field String, if it holds any text' },
+      { label: 'Otherwise, rewrite the stored text in that form' },
+    ],
+  };
+}
+
 describe('mongo/date-instant@1', () => {
   it('writes a Temporal.Instant as a BSON date and reads it back', async () => {
     const wire = await mongoDateInstantCodec.toWire(
@@ -217,11 +231,10 @@ describe('mongo/time-string@1', () => {
     });
   });
 
-  it('refuses to read a string that is not a time of day', async () => {
-    await expect(mongoTimeStringCodec.fromWire('noon', call)).rejects.toMatchObject({
-      code: 'RUNTIME.DECODE_FAILED',
-      message: expect.stringContaining("Codec 'mongo/time-string@1' cannot read"),
-    });
+  it.each(NO_STORED_TIMES)('refuses to read %j, without showing it', async (text) => {
+    await expect(mongoTimeStringCodec.fromWire(text, call)).rejects.toMatchObject(
+      wrongForm('mongo/time-string@1', '09:30:00.000'),
+    );
   });
 });
 
@@ -233,6 +246,12 @@ describe('mongo/time-temporal@1', () => {
       wire: '09:30:00.500',
       read: '09:30:00.5',
     });
+  });
+
+  it.each(NO_STORED_TIMES)('refuses to read %j', async (text) => {
+    await expect(mongoTimeTemporalCodec.fromWire(text, call)).rejects.toMatchObject(
+      wrongForm('mongo/time-temporal@1', '09:30:00.000'),
+    );
   });
 
   it('refuses digits below a millisecond', async () => {
@@ -249,6 +268,12 @@ describe('mongo/duration-string@1', () => {
       wire: 'PT1H30M',
       read: 'PT1H30M',
     });
+  });
+
+  it.each(['90 minutes', 'P', 'PT', 'PT1H30M\n'])('refuses to read %j', async (text) => {
+    await expect(mongoDurationStringCodec.fromWire(text, call)).rejects.toMatchObject(
+      wrongForm('mongo/duration-string@1', 'PT1H30M'),
+    );
   });
 
   it('refuses text that is not a duration', async () => {

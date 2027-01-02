@@ -69,7 +69,7 @@ export function errorDateTimeUnreadable(options: {
     'RUNTIME.DECODE_FAILED',
     `Codec '${codecId}' cannot read the stored value: ${detail}`,
     {
-      why: 'MongoDB checks no form for a BSON date or string beyond its BSON type, so a document written outside Prisma can hold a value that is not a value of the field’s type.',
+      why: 'A document can hold a value that the field’s type does not. MongoDB checks no more of a date than its BSON type, and the form of a text only where the validator of the collection has it. Another program can have written the value, or the application itself where Prisma sends a value as given: in the query builder and in an embedded model.',
       ...ifDefined('nextActions', options.nextActions),
       meta: { codecId },
     },
