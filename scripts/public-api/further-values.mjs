@@ -14,8 +14,8 @@ import { nameText } from './compat-declarations.mjs';
 const setKey = ({ package: owner, type }) => `${owner}\0${type}`;
 
 // The entries of value-sets.json that say `input` both at the last release's tag and now, and
-// every other set the two lists name. A set that one of the lists names twice, or with two
-// statuses, is no input.
+// every other set the two lists name, with whether the last release has it. A set that one of the
+// lists names twice, or with two statuses, is no input.
 export function inputSets(atTag, now) {
   const statuses = (entries) => {
     const found = new Map();
@@ -31,7 +31,8 @@ export function inputSets(atTag, now) {
   for (const key of new Set([...before.keys(), ...after.keys()])) {
     const [owner, type] = key.split('\0');
     const isInput = before.get(key) === 'input' && after.get(key) === 'input';
-    (isInput ? inputs : others).push({ package: owner, type });
+    if (isInput) inputs.push({ package: owner, type });
+    else others.push({ package: owner, type, released: before.has(key) });
   }
   return { inputs, others };
 }
@@ -77,10 +78,8 @@ const propertyTypes = (members, name) =>
 // A bundler writes a second type of one name as `Name$1`, and api.txt and the lists say `Name`.
 const isNamed = (node, name) => node.name?.text.replace(/\$\d+$/, '') === name;
 
-// The type nodes a set's name can mean in a package's declaration files: `Type`, `Type.property`,
-// or `Type.kind.property`.
-export function setNodes(sources, type) {
-  const [name, ...path] = type.split('.');
+// The types, interfaces and classes of a name in a package's declaration files.
+export function declarationsNamed(sources, name) {
   const declarations = [];
   for (const source of sources) {
     const visit = (node) => {
@@ -98,7 +97,15 @@ export function setNodes(sources, type) {
     };
     visit(source);
   }
-  if (declarations.length !== 1) return declarations;
+  return declarations;
+}
+
+// The type nodes a set's name can mean in a package's declaration files: `Type`, `Type.property`,
+// or `Type.kind.property`.
+function setNodes(sources, type) {
+  const [name, ...path] = type.split('.');
+  const declarations = declarationsNamed(sources, name);
+  if (declarations.length !== 1) return [];
   const [declaration] = declarations;
   const alias = ts.isTypeAliasDeclaration(declaration) ? declaration.type : undefined;
   if (path.length === 0) return alias ? [alias] : [];

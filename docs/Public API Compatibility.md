@@ -240,7 +240,7 @@ Further values of input sets, which break nobody and need no record (ADR 341):
 If it reports breaks for such a value all the same, look for one of these causes:
 
 - **Something else changed too.** The message then names that change.
-- **The value breaks users in that place:** they have to supply every value, as in a parameter of type `Record<OrderByDirection, string>`, or another type is now written with the set, as in `type Direction = OrderByDirection`.
+- **The value breaks users in that place:** they have to supply every value, as in a parameter of type `Record<OrderByDirection, string>`, or the set decides a conditional type, or another type is now written with the set, as in `type Direction = OrderByDirection`.
 - **The set wasn't an input at the last release.** Changing its entry in `value-sets.json` helps only from the next release on.
 - **The set lost a value** in the same change. A renamed value is a break.
 - **The check can't read the set.** It reads a union of string or number literals. It doesn't read a union of objects, or a set made from a constant. If the value is safe for users, [record it](#recording-a-break-you-mean) as `allowed`.

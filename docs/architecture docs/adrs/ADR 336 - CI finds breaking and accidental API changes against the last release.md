@@ -192,15 +192,15 @@ ADR 341 lets a set that is an input gain a value in any release. For example, `N
 So when comparisons break and an input set has grown, the check writes the further value into the last release's own declaration of that set. A break is then no break if both of these hold:
 
 1. **The same comparison passes against the release with the value.** So nothing else differs. It also shows that the set stands only where it stood: if the build writes `type Direction = OrderByDirection` where the release had `type Direction = 'asc' | 'desc'`, the release's `Direction` still lacks the value, and the comparison fails.
-2. **The value decides nothing else in the release.** The release with the value is compared with its unchanged copy, side by side. The only difference allowed is a union that is exactly the set and now holds the value. With a parameter of type `Record<OrderByDirection, string>`, users would have to supply a further key, which is another difference. So is another branch of a conditional type, a template literal made from the set, or a larger union that the set is a part of.
+2. **The value decides nothing else in the release.** The release with the value is compared with its unchanged copy, side by side. The only difference allowed is a union that is exactly the set and now holds the value. With a parameter of type `Record<OrderByDirection, string>`, users would have to supply a further key, which is another difference. So is another branch of a conditional type, a template literal made from the set, or a larger union that the set is a part of. A condition or a key that only contains the set counts as a difference, too, because the set may decide its result. So does everything that this comparison has no rule for, that TypeScript can't resolve, or that is too large to finish: a gap in the comparison leaves a break reported, and never hides one.
 
-If either test fails, is undecided or runs out of time, the break is reported as without this rule.
+If either test fails, is undecided or runs out of time, the break is reported as without this rule. If another member of the same type is undecided, the type is listed as undecided once its break is excused, and not as a pass.
 
 Which sets count is read from `packages/9-public/value-sets.json`, by package and name. A set has to be an `input` both at the last release's tag and in the pull request. Otherwise one pull request could turn a closed set into an input, and the next one add the value. A value counts for nothing here if:
 
 - its set has lost a value, because that is a renamed value;
 - the entry matches no type or several, or the set is listed twice;
-- another listed set that isn't an input gains the value along with it;
+- another listed set that isn't an input changes along with it. If the check can't read one of those sets in the last release, it excuses nothing, and names the set as a problem;
 - the set isn't written as a union of string or number literals.
 
 Open sets are left out, because a further member of a union of objects can lack a property that the member for a later value has, and that is a real break. Type parameters are left out, because ADR 341 lets them grow only under a condition.
@@ -244,7 +244,7 @@ Under each break, the job prints a record. The author pastes it into the package
 {"path":".","export":"createCacheMiddleware","test":"value","kind":"break","lastRelease":"8.1.0","fingerprint":"b0e322358c4a297e","reason":"A cache always needs a store; see the release notes."}
 ```
 
-`kind` is `break` for a deliberate break, which the release notes must name. It is `allowed` for a change the policy permits and the check reports anyway: either the change is safe for users, or it breaks only an API with a level that the check cannot recognise as one. The fingerprint covers the export's lines in `api.txt` and the lines of every type of the same package that they use. When any of them changes, the record stops applying and the break is reported again, so a record cannot hide a later, different break. A record whose export no longer breaks fails the job, so it cannot outlive its break either. Changing a record file is itself an API change, which the description must name.
+`kind` is `break` for a deliberate break, which the release notes must name. It is `allowed` for a change the policy permits and the check reports anyway: either the change is safe for users, or it breaks only an API with a level that the check cannot recognise as one. The fingerprint covers the export's lines in `api.txt` and the lines of every type of the same package that they use. When any of them changes, the record stops applying and the break is reported again, so a record cannot hide a later, different break. A record whose export no longer breaks fails the job, so it cannot outlive its break either. The exception is a break that is excused as [a further value of an input set](#a-further-value-of-an-input-set). A record of such a break that still applies is kept as it is, and one that has stopped applying neither fails the job nor has to be removed. Otherwise an unrelated change to the same export would fail until somebody removed a record that was right when it was made. Changing a record file is itself an API change, which the description must name.
 
 ## How the example apps cover result types
 

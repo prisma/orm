@@ -11,7 +11,7 @@ import { createCompareHost, exportsReaching, nameText } from './compat-declarati
 import { STAMP, TWIN_STAMP } from './compat-install.mjs';
 import { COMPILER_OPTIONS } from './compiler-options.mjs';
 import { apiFingerprint } from './fingerprint.mjs';
-import { furtherValuesOf, setNodes, withFurtherValues } from './further-values.mjs';
+import { declarationsNamed, furtherValuesOf, withFurtherValues } from './further-values.mjs';
 import { entryPointsOf } from './read-api.mjs';
 import {
   heldByAnotherName,
@@ -866,47 +866,73 @@ function currentProgram(dir) {
   };
 }
 
-// The literal values of a set's type: its own, and the `kind` of each object it is a union of.
-function literalValues(checker, type) {
-  const parts = type.isUnion() ? type.types : [type];
-  return new Set(
-    parts
-      .flatMap((part) => {
-        if (!(part.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection))) return [part];
-        const kind = part.getProperty('kind');
-        const values = kind ? checker.getTypeOfSymbol(kind) : undefined;
-        return values?.isUnion() ? values.types : values ? [values] : [];
-      })
-      .filter((part) => part.isStringLiteral() || part.isNumberLiteral())
-      .map((part) => JSON.stringify(part.value)),
-  );
+const partsOf = (type) => (type.isUnion() ? type.types : [type]);
+
+// The values that the types of a name have under the rest of a set's name, as api:sets names it: a
+// property that each has, or a property of those with a value of that name. Without a rest they
+// are the types' own values and their `kind`. Undefined where nothing like that can be read.
+function valuesNamed(checker, type, path) {
+  const propertyOf = (part, name) => {
+    const property = checker.getPropertyOfType(part, name);
+    return property && partsOf(checker.getTypeOfSymbol(property));
+  };
+  const parts = partsOf(type);
+  const isValue = (part) => (part.flags & (ts.TypeFlags.Unit | ts.TypeFlags.StringLike)) !== 0;
+  const textOf = (part) =>
+    part.isStringLiteral() || part.isNumberLiteral() ? String(part.value) : part.intrinsicName;
+  let values;
+  if (path.length === 0) {
+    values = parts.flatMap((part) => (isValue(part) ? [part] : (propertyOf(part, 'kind') ?? [])));
+  } else {
+    const property = path.at(-1);
+    const held =
+      path.length === 1
+        ? parts
+        : parts.filter((part) =>
+            checker
+              .getPropertiesOfType(part)
+              .some(({ name }) =>
+                propertyOf(part, name).some(
+                  (value) => textOf(value) === path.slice(0, -1).join('.'),
+                ),
+              ),
+          );
+    values = held.flatMap((part) => propertyOf(part, property) ?? []);
+  }
+  return values.length === 0
+    ? undefined
+    : values
+        .map((value) => checker.typeToString(value, undefined, ts.TypeFormatFlags.NoTruncation))
+        .sort()
+        .join('\0');
 }
 
-// The grown sets without those whose values another set of the lists gains with them, such as a
-// closed set that the last release wrote with an input set's name. `copies` gives the declaration
-// files of a package in the release and in its twin.
-function withoutSharedValues(program, grown, others, copies) {
+// What the further values do to the sets that may not grow with them, such as a closed set that the
+// last release wrote with an input set's name: whether one of them changes, and which the check
+// can't read. `copies` gives a package's declaration files in the release and in its twin.
+function effectOnOtherSets(program, others, copies) {
   const checker = program.getTypeChecker();
-  const typesIn = (files, type) =>
-    setNodes(
-      files.map((file) => program.getSourceFile(file)).filter((file) => file !== undefined),
-      type,
-    ).map((node) =>
-      literalValues(
-        checker,
-        ts.isTypeNode(node) ? checker.getTypeFromTypeNode(node) : checker.getTypeAtLocation(node),
-      ),
-    );
-  const shared = new Set();
-  for (const { package: owner, type } of others) {
+  const unreadable = [];
+  let changed = false;
+  for (const { package: owner, type: name, released } of others) {
+    const [typeName, ...path] = name.split('.');
+    const valuesIn = (files) =>
+      declarationsNamed(
+        files.map((file) => program.getSourceFile(file)).filter((file) => file !== undefined),
+        typeName,
+      ).map(({ symbol }) => valuesNamed(checker, checker.getDeclaredTypeOfSymbol(symbol), path));
     for (const { release, twin } of copies(owner)) {
-      const plain = typesIn(twin, type);
-      typesIn(release, type).forEach((values, index) => {
-        for (const value of values) if (!plain[index]?.has(value)) shared.add(value);
-      });
+      const values = valuesIn(release);
+      // A set in a file that this package's types do not reach cannot matter to them.
+      const reached = release.every((file) => program.getSourceFile(file) !== undefined);
+      const found = values.length > 0 || reached;
+      if (released && found && !values.some((each) => each !== undefined)) {
+        unreadable.push(`${owner}: ${name}`);
+      }
+      if (values.join('\n') !== valuesIn(twin).join('\n')) changed = true;
     }
   }
-  return grown.filter(({ added }) => !added.some((value) => shared.has(value)));
+  return { changed, unreadable };
 }
 
 // The breaks that only further values of input sets make (ADR 336, "A further value of an input
@@ -925,7 +951,7 @@ function explainedByValues({
   compareAgain,
 }) {
   const explained = new Set();
-  const none = { explained, sets: [] };
+  const none = { explained, sets: [], problems: [] };
   if (compared.length === 0 || valueSets.inputs.length === 0) return none;
   const late = () => performance.now() > deadline;
   const sideOf = (root) => {
@@ -941,7 +967,7 @@ function explainedByValues({
       .filter(([root, each]) => each.name === owner && sideOf(root) === side)
       .map(([, { files }]) => files);
   const owners = new Set([...host.ownPackages.values()].map(({ name }) => name));
-  let grown = [...owners].flatMap((owner) => {
+  const grown = [...owners].flatMap((owner) => {
     const current = filesOf(owner, 'current');
     return current.length === 1
       ? furtherValuesOf({
@@ -952,28 +978,27 @@ function explainedByValues({
         })
       : [];
   });
+  if (grown.length === 0 || late()) return none;
 
   const sides = renderSides(imports, compared);
-  let widened;
-  let program;
-  for (;;) {
-    if (grown.length === 0 || late()) return none;
-    const files = new Set(grown.flatMap(({ places }) => places.map(({ file }) => file)));
-    const values = grown;
-    widened = host.withEdited(files, (fileName, text) => withFurtherValues(fileName, text, values));
-    writeFileSync(testFile, sides.text);
-    program = ts.createProgram({ rootNames: [testFile], options, host: widened });
-    program.getTypeChecker();
-    const left = withoutSharedValues(program, grown, valueSets.others, (owner) => {
-      const twins = filesOf(owner, 'twin');
-      return filesOf(owner, 'release').map((release, index) => ({
-        release,
-        twin: twins[index] ?? twins[0] ?? [],
-      }));
-    });
-    if (left.length === grown.length) break;
-    grown = left;
+  const files = new Set(grown.flatMap(({ places }) => places.map(({ file }) => file)));
+  const widened = host.withEdited(files, (fileName, text) =>
+    withFurtherValues(fileName, text, grown),
+  );
+  writeFileSync(testFile, sides.text);
+  const program = ts.createProgram({ rootNames: [testFile], options, host: widened });
+  const others = effectOnOtherSets(program, valueSets.others, (owner) => {
+    const twins = filesOf(owner, 'twin');
+    return filesOf(owner, 'release').map((release, index) => ({
+      release,
+      twin: twins[index] ?? twins[0] ?? [],
+    }));
+  });
+  if (others.unreadable.length > 0) {
+    const problem = `an input set has a further value, and the check cannot read these other sets of values in the last release, which it might change, so it excuses nothing: ${others.unreadable.join(', ')}`;
+    return { ...none, problems: [problem] };
   }
+  if (others.changed) return none;
 
   const again = compareAgain(compared, widened);
   const counts = new Map();
@@ -993,7 +1018,10 @@ function explainedByValues({
     const met = new Set();
     for (const [release, twin] of sides.names[index]) {
       const result = same(typeNamed(release), typeNamed(twin));
-      if (result.met === undefined) return;
+      if (result.met === undefined) {
+        broken.note = `only a further value of an input set differs, but it is not shown to be harmless here: ${result.why}`;
+        return;
+      }
       for (const set of result.met) met.add(set);
     }
     if (met.size === 0) return;
@@ -1002,6 +1030,7 @@ function explainedByValues({
   });
   return {
     explained,
+    problems: [],
     sets: [...counts].map(([{ package: owner, type, added }, comparisons]) => ({
       package: owner,
       type,
@@ -1089,14 +1118,21 @@ export function checkPackage({
   const verdicts = [breaks, notCompared, undecided, decidedByMembers];
   const sameTest = (one, other) =>
     one.path === other.path && one.name === other.name && one.test === other.test;
+  // What a break keeps out of the other lists, which counts again when the break is none.
+  const hidden = [];
   const settle = (list, result) => {
     const rank = verdicts.indexOf(list);
     const held = verdicts.slice(0, list === breaks ? 0 : rank + 1);
-    if (held.some((each) => each.some((other) => sameTest(other, result)))) return;
+    if (held.some((each) => each.some((other) => sameTest(other, result)))) {
+      hidden.push({ list, result });
+      return;
+    }
     list.push(result);
     for (const lower of verdicts.slice(rank + 1)) {
       for (let index = lower.length - 1; index >= 0; index--) {
-        if (sameTest(lower[index], result)) lower.splice(index, 1);
+        if (!sameTest(lower[index], result)) continue;
+        hidden.push({ list: lower, result: lower[index] });
+        lower.splice(index, 1);
       }
     }
   };
@@ -1418,8 +1454,14 @@ export function checkPackage({
     compareAgain: (list, widened) =>
       run('native', asEntries(list), 'current', { host: widened, file: 'further' }),
   });
+  for (const problem of values.problems) problems.add(problem);
+  const remaining = breaks.filter((each) => !values.explained.has(each));
+  if (values.explained.size > 0) {
+    breaks.splice(0, breaks.length, ...remaining);
+    for (const { list, result } of hidden.splice(0)) settle(list, result);
+  }
   const unrecorded = breaks
-    .filter((each) => !recordedBreaks.has(each) && !values.explained.has(each))
+    .filter((each) => !recordedBreaks.has(each))
     .map((each) => ({
       ...each,
       ...(outdated.has(each) ? { note: OUTDATED } : {}),

@@ -47,10 +47,11 @@ export function fixtureCheck(work) {
     if (stamp) stampVersion(releaseDir);
     cpSync(join(fixtures, current), currentDir, { recursive: true });
     // Declarations given as text take the place of the fixture's.
-    for (const [side, text] of Object.entries(declarations)) {
-      const dir = side === 'release' ? releaseDir : currentDir;
-      writeFileSync(join(dir, 'lib', 'index.d.mts'), text);
-    }
+    const write = (dir, text) => {
+      if (text !== undefined) writeFileSync(join(dir, 'lib', 'index.d.mts'), text);
+    };
+    write(releaseDir, declarations.release);
+    write(currentDir, declarations.current);
     if (apiText !== undefined) writeFileSync(join(currentDir, 'api.txt'), apiText);
     for (const dependency of dependencies) {
       cpSync(join(fixtures, dependency.folder), join(modules, dependency.name), {
@@ -74,6 +75,7 @@ export function fixtureCheck(work) {
     // between the release and an exact copy of it.
     if (twinDeclarations)
       cpSync(join(fixtures, twinDeclarations, 'lib'), join(twin, 'lib'), { recursive: true });
+    write(twin, declarations.twin);
     symlinkSync(twin, join(modules, 'twin-fixture'));
     return checkPackage({
       name: 'fixture-compat',

@@ -17,10 +17,10 @@ const causeIsInput = [entry('Explanation.cause')];
 
 // `release` and `current` are the declarations of the two sides. `atTag` and `now` are the lists of
 // sets of each.
-const check = ({ release, current, atTag = causeIsInput, now = atTag, ...options }) =>
+const check = ({ release, current, twin, atTag = causeIsInput, now = atTag, ...options }) =>
   fixture('hidden-release', {
     release: 'hidden-release',
-    declarations: { release, current },
+    declarations: { release, current, twin },
     valueSets: inputSets(atTag, now),
     ...options,
   });
@@ -37,10 +37,12 @@ const after = "'differs' | 'in-progress' | 'possibly-equivalent'";
 const direction = (values, more) => `export type OrderByDirection = ${values};
 export interface Order { readonly direction: OrderByDirection }
 ${more}
+export {};
 `;
 const twoDirections = "'asc' | 'desc'";
 const threeDirections = "'asc' | 'desc' | 'random'";
-const directionIsInput = [entry('OrderByDirection'), entry('Direction', 'closed')];
+const orderIsInput = [entry('OrderByDirection')];
+const directionIsInput = [...orderIsInput, entry('Direction', 'closed')];
 
 describe('a further value of an input set', () => {
   it('is no break, and is named once with the comparisons it explains', () => {
@@ -68,7 +70,7 @@ describe('a further value of an input set', () => {
     const result = check({
       release: direction(twoDirections, more),
       current: direction(threeDirections, more),
-      atTag: directionIsInput,
+      atTag: orderIsInput,
     });
     deepStrictEqual(names(result.breaks), []);
     deepStrictEqual(
@@ -88,6 +90,22 @@ describe('a further value of an input set', () => {
     });
     deepStrictEqual(names(result.breaks), []);
     strictEqual(result.furtherValues.length, 1);
+  });
+
+  it('leaves the type undecided where another member of it is', () => {
+    // A twin that differs in `text` stands in for a member that TypeScript cannot compare.
+    const withText = (type, causes) => explanation(causes).replace('text: string', `text: ${type}`);
+    const result = check({
+      release: withText('string', before),
+      twin: withText('number', before),
+      current: withText('number', after),
+    });
+    deepStrictEqual(names(result.breaks), []);
+    deepStrictEqual(names(result.undecided), ['. Explanation type', '. explain value']);
+    deepStrictEqual(
+      result.furtherValues.map(({ comparisons }) => comparisons),
+      [1],
+    );
   });
 
   it('leaves a record of its break as it is, and asks for no removal of an outdated one', () => {
@@ -144,7 +162,70 @@ describe('a further value of an input set that breaks somebody', () => {
     }
   });
 
+  it('says why it is a break', () => {
+    const more = 'export declare function label(labels: Record<OrderByDirection, string>): void;';
+    const [broken] = check({
+      release: direction(twoDirections, more),
+      current: direction(threeDirections, more),
+      atTag: orderIsInput,
+    }).breaks;
+    match(broken.note, /^only a further value .* harmless here: a type has other properties$/);
+  });
+
+  /* biome-ignore-start lint/suspicious/noTemplateCurlyInString: these are template literal types */
   for (const [what, more] of [
+    [
+      'the branch is true or false',
+      "type All<T> = [T] extends ['asc' | 'desc'] ? true : false;\nexport declare function label(): { readonly by: OrderByDirection; readonly known: All<OrderByDirection> };",
+    ],
+    [
+      'the branch is one bigint or another',
+      "type All<T> = [T] extends ['asc' | 'desc'] ? 1n : 2n;\nexport declare function label(): { readonly by: OrderByDirection; readonly known: All<OrderByDirection> };",
+    ],
+    [
+      'users supply every value of a mapped type that waits for an argument',
+      'type Held<T, K extends string> = { [P in keyof T]: Record<K, string> };\nexport declare function label<T extends object>(shape: T, held: Held<T, OrderByDirection>): void;',
+    ],
+    [
+      'users supply every value of a conditional type that waits for an argument',
+      'type Held<T, K extends string> = T extends object ? Record<K, string> : never;\nexport declare function label<T>(shape: T, held: Held<T, OrderByDirection>): void;',
+    ],
+    [
+      'users supply every value of such a mapped type in a generic interface',
+      'interface Shape<K extends string> { label<T extends object>(shape: T, held: { [P in keyof T]: Record<K, string> }): void }\nexport declare function label(): Shape<OrderByDirection>;',
+    ],
+    [
+      'users supply every value of such a conditional type in a generic interface',
+      'interface Shape<K extends string> { label<T>(shape: T, held: T extends object ? Record<K, string> : never): void }\nexport declare function label(): Shape<OrderByDirection>;',
+    ],
+    [
+      'a condition holds an array of the set',
+      'export declare function label<const T>(value: T): T extends readonly OrderByDirection[] ? { a: 1 } : { b: 1 };',
+    ],
+    [
+      'a condition holds an object with the set',
+      'export declare function label<const T>(value: T): T extends { readonly by: OrderByDirection } ? { a: 1 } : { b: 1 };',
+    ],
+    [
+      'users supply every value, two generic types deep',
+      'type Inner<T, K extends string> = { [P in keyof T]: Record<K, string> };\ntype Outer<T, K extends string> = T extends object ? Inner<T, K> : never;\nexport declare function label<T>(shape: T, held: Outer<T, OrderByDirection>): void;',
+    ],
+    [
+      'the set picks a member by its name',
+      'interface Names { asc: 1; desc: 2; [other: string]: number }\nexport declare function label(): { readonly by: OrderByDirection; readonly at: Names[OrderByDirection] };',
+    ],
+    [
+      'a mapped type renames its keys by the set',
+      "export declare function label(labels: { [P in 'x' as `${P}-${OrderByDirection}`]: string }): void;",
+    ],
+    [
+      'an inferred part of the set decides the result',
+      "type Last<T> = T extends { readonly direction: infer B } ? ([B] extends ['asc' | 'desc'] ? 'all' : 'more') : never;\nexport declare function label(): { readonly by: OrderByDirection; readonly last: Last<Order> };",
+    ],
+    [
+      'the members are readonly in one branch only',
+      "type Made<T> = [T] extends ['asc' | 'desc'] ? { on: string } : { readonly on: number };\nexport declare function label(): { readonly by: OrderByDirection; readonly made: Pick<Made<OrderByDirection>, 'on'> };",
+    ],
     [
       'users supply every value',
       'export declare function label(labels: Record<OrderByDirection, string>): void;',
@@ -163,7 +244,6 @@ describe('a further value of an input set that breaks somebody', () => {
     ],
     [
       'another union is made from the set',
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: it is a template literal type
       'export declare function label(): `by-${OrderByDirection}`;',
     ],
     [
@@ -175,17 +255,60 @@ describe('a further value of an input set that breaks somebody', () => {
       "export declare function label(): { readonly by: OrderByDirection | 'none' };",
     ],
   ]) {
+    /* biome-ignore-end lint/suspicious/noTemplateCurlyInString: these are template literal types */
     it(`fails where ${what}`, () => {
       deepStrictEqual(
         breaks({
           release: direction(twoDirections, more),
           current: direction(threeDirections, more),
-          atTag: directionIsInput,
+          atTag: orderIsInput,
         }),
         ['. label value'],
       );
     });
   }
+});
+
+describe('a further value that changes a set that is no input', () => {
+  const sort = (written, name = 'Sort.by') => ({
+    release: direction(twoDirections, written),
+    current: direction(threeDirections, written),
+    atTag: [entry('OrderByDirection'), entry(name, 'closed')],
+  });
+  const all = ['. Order type', '. OrderByDirection type', '. Sort type'];
+
+  for (const [what, written, name] of [
+    [
+      'a property that each member of a union has',
+      'export type Sort = { readonly on: 1; readonly by: OrderByDirection } | { readonly on: 2; readonly by: OrderByDirection };',
+    ],
+    [
+      'the property that tells the members of a union apart',
+      "export type Sort = { readonly by: OrderByDirection; readonly a: string } | { readonly by: 'none'; readonly b: string };",
+    ],
+    [
+      'a property of the members of one kind, named types among them',
+      "interface Kept { readonly kind: 'kept'; readonly by: OrderByDirection }\nexport type Sort = Kept | { readonly kind: 'gone' };",
+      'Sort.kept.by',
+    ],
+    [
+      'a property that an interface inherits',
+      'interface Base { readonly by: OrderByDirection }\nexport interface Sort extends Base { readonly a: string }',
+    ],
+  ]) {
+    it(`fails for ${what}`, () => {
+      const result = check(sort(written, name));
+      deepStrictEqual([names(result.breaks), result.problems], [all, []]);
+    });
+  }
+
+  it('names a set of the last release that it cannot read, and excuses nothing', () => {
+    const result = check(
+      sort('export interface Sort { readonly by: OrderByDirection }', 'Sort.to'),
+    );
+    deepStrictEqual(names(result.breaks), all);
+    match(result.problems[0], /cannot read these other sets .*: fixture-compat: Sort\.to$/);
+  });
 });
 
 describe('a further value that the lists do not allow', () => {
