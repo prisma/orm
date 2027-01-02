@@ -614,7 +614,7 @@ A data type declares a cast from a type no contract source can write, so the cas
 
 ### CONTRACT.DATA_TYPE_TEXT_FORM_INVALID
 
-A MongoDB data type declares in `textForm` a form that no field can use: `Data type "<id>" declares "textForm" wrongly: <what is wrong and what to write>`. Its `bsonTypes` aren't exactly `string`; it also has `accepts`; JavaScript can't compile the `pattern`; or the `example` doesn't match it. Raised by `mongoDataType()` while the data type is declared. Change the declaration as the message says. Payload: `dataType`.
+A MongoDB data type declares in `textForm` a form that no field can use: `Data type "<id>" declares "textForm" wrongly: <what is wrong and what to write>`. Its `bsonTypes` aren't exactly `string`; it also has `accepts`; JavaScript can't compile the `pattern`; the `pattern` doesn't begin with `^`, or ends in a bare `$`; or the `example` doesn't match it. Raised by `mongoDataType()` while the data type is declared. Change the declaration as the message says. Payload: `dataType`.
 
 ### CONTRACT.DATA_TYPE_UNREGISTERED
 

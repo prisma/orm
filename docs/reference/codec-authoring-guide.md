@@ -562,7 +562,7 @@ export const airportCode = mongoDataType('acme/airport-code', {
 
 - **Every text that `toWire` of a codec writes must match the pattern, and `fromWire` must read every text that matches.** Nothing checks that for you, so compare the two in a test.
 - **The `example` tells people what the form is,** such as when a stored document stops a migration.
-- **End the pattern in `$(?!\n)`.** In MongoDB, `$` also matches before a final line break, so `^[A-Z]{3}$` accepts `"FRA\n"`.
+- **Begin the pattern with `^`, and end it in `$(?!\n)`.** Without `^` it accepts text before the value. In MongoDB, `$` also matches before a final line break, so `^[A-Z]{3}$` accepts `"FRA\n"`. `mongoDataType` refuses a pattern that doesn't begin with `^` or that ends in a bare `$`, because you couldn't correct it later without a new hash for your users.
 - **Try the pattern on a MongoDB server.** JavaScript compiles it with the flag `u` when `mongoDataType` is called, but MongoDB has another engine for regular expressions, and can refuse it or read it in another way.
 - **The text of the pattern is in the storage hash,** as what a type accepts is. So write it out as a fixed text. A change to one character gives the users of your extension a new hash and a validator update.
 - **A type with `textForm` can't have `accepts`,** and its `bsonTypes` are exactly `['string']`. A wrong declaration is refused with `CONTRACT.DATA_TYPE_TEXT_FORM_INVALID`, and the message says what to write instead.

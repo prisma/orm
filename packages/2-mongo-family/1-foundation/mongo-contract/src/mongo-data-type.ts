@@ -37,7 +37,7 @@ export interface MongoAcceptedValues {
 }
 
 /**
- * The form of the text that a data type stores. Every text that its codecs write has to match `pattern`, and they have to read every text that matches it. The pattern is copied unchanged into the validator of each field, so a change to it changes the storage hash of every contract with such a field. MongoDB reads it with PCRE, where `$` also matches before a final line break, so end it with `$(?!\\n)`, as written in a string literal.
+ * The form of the text that a data type stores. Every text that its codecs write has to match `pattern`, and they have to read every text that matches it. The pattern is copied unchanged into the validator of each field, so a change to it changes the storage hash of every contract with such a field. It has to begin with `^`. MongoDB reads it with PCRE, where `$` also matches before a final line break, so end it with `$(?!\\n)`, as written in a string literal.
  */
 export interface MongoTextForm {
   readonly pattern: string;
@@ -104,6 +104,8 @@ function acceptsProblem({
   return undefined;
 }
 
+const UNESCAPED_DOLLAR_AT_END = /(?<!\\)(?:\\\\)*\$$/;
+
 function compiled(pattern: string): RegExp | undefined {
   try {
     return new RegExp(pattern, 'u');
@@ -127,6 +129,12 @@ function textFormDeclarationProblem({
   const expression = compiled(textForm.pattern);
   if (expression === undefined) {
     return 'its "pattern" is not a regular expression that JavaScript can read with the flag "u". Correct it, and try it on a MongoDB server too.';
+  }
+  if (!textForm.pattern.startsWith('^')) {
+    return 'its "pattern" doesn\'t begin with "^", so a field would accept other text before the value. Write "^" at its start.';
+  }
+  if (UNESCAPED_DOLLAR_AT_END.test(textForm.pattern)) {
+    return 'its "pattern" ends in "$", which in MongoDB also matches before a final line break. Write "$(?!\\\\n)" at its end, as in a string literal.';
   }
   return expression.test(textForm.example)
     ? undefined

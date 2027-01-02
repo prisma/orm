@@ -121,6 +121,18 @@ describe('mongoDataType, the form of a text', () => {
     expect(type.mongo.textForm).toEqual(TEXT_FORM);
   });
 
+  it.each([
+    ['only the start of the text', '^https://', 'https://prisma.io'],
+    ['a dollar sign at the end', '^[0-9]+\\$', '5$'],
+  ])('may ask for %s', (_case, pattern, example) => {
+    const type = mongoDataType('demo/open', {
+      read: (json) => json,
+      bsonTypes: ['string'],
+      textForm: { pattern, example },
+    });
+    expect(type.mongo.textForm).toEqual({ pattern, example });
+  });
+
   it.each<[string, Pick<MongoDataTypeFacts, 'bsonTypes' | 'accepts' | 'textForm'>, string]>([
     [
       'a type that is not stored as a string',
@@ -151,6 +163,21 @@ describe('mongoDataType, the form of a text', () => {
       'an escape that only MongoDB knows',
       { bsonTypes: ['string'], textForm: { pattern: '\\A[A-Z]{3}\\z', example: 'PRG' } },
       'its "pattern" is not a regular expression that JavaScript can read with the flag "u". Correct it, and try it on a MongoDB server too.',
+    ],
+    [
+      'a pattern that lets in text before the value',
+      { bsonTypes: ['string'], textForm: { pattern: '[A-Z]{3}$(?!\\n)', example: 'PRG' } },
+      'its "pattern" doesn\'t begin with "^", so a field would accept other text before the value. Write "^" at its start.',
+    ],
+    [
+      'a pattern that lets in a final line break',
+      { bsonTypes: ['string'], textForm: { pattern: '^[A-Z]{3}$', example: 'PRG' } },
+      'its "pattern" ends in "$", which in MongoDB also matches before a final line break. Write "$(?!\\\\n)" at its end, as in a string literal.',
+    ],
+    [
+      'a pattern that ends in a backslash and a bare $',
+      { bsonTypes: ['string'], textForm: { pattern: '^[A-Z]{3}\\\\$', example: 'PRG\\' } },
+      'its "pattern" ends in "$", which in MongoDB also matches before a final line break. Write "$(?!\\\\n)" at its end, as in a string literal.',
     ],
     [
       'an example in another form',

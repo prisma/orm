@@ -103,7 +103,11 @@ This goes by the data type, so it holds for every codec of the three, and wherev
 "opensAt": { "bsonType": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}$(?!\\n)" }
 ```
 
-It never stands in an `anyOf` of the field, so a data type can't have both `textForm` and `accepts`. Where the validator lists the members of an enum, it has no pattern, because the list says more.[^POS-37677]
+A pattern that doesn't begin with `^` or that ends in a bare `$` is refused when the type is declared. It would let in text before the value or a final line break, and it can't be corrected later without a new hash.[^POS-24201]
+
+[^POS-24201]: **POS-24201.** The declaration of a MongoDB data type must be refused if the pattern for its text doesn't begin with `^`, or ends in a bare `$`. *Applies to:* Data types of Prisma and of extensions that declare `textForm`. Such a pattern lets in text before the value, or a final line break. A `$` that is escaped, or followed by more of the pattern, is no bare `$` at the end.
+
+The pattern never stands in an `anyOf` of the field, so a data type can't have both `textForm` and `accepts`. Where the validator lists the members of an enum, it has no pattern, because the list says more.[^POS-37677]
 
 [^POS-37677]: **POS-37677.** The validator must have the pattern of a MongoDB data type directly beside `bsonType`, and never in an `anyOf` of the field. *Applies to:* Every field and list element of a managed collection whose data type declares the form of its text. Not where the validator lists the members of an enum: there it has no pattern.
 
@@ -136,7 +140,7 @@ It never stands in an `anyOf` of the field, so a data type can't have both `text
 
 **`Time` has one form, because MongoDB compares strings as text.** Prisma writes `09:30:00.000`, so a stored `09:30` isn't equal to it. A filter for half past nine doesn't find the document, and a filter for everything before half past nine does. If a read accepted it, the application would see a value that it can't find. So a read refuses it, too ([ADR 356](ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20of%20the%20field%27s%20type,%20or%20fails.md#what-a-read-accepts)).
 
-**`Duration` has many forms, because Prisma stores a duration as it was written.** `PT90M` and `PT1H30M` are both correct, and a filter finds the spelling that it names. So there is no one form that the validator could ask for.
+**`Duration` has many forms, because Prisma stores a duration as it was written.** `PT90M` and `PT1H30M` are both correct, and a filter finds the spelling that it names. So there is no one form that the validator could ask for. Its parts may have different signs, as in `P1DT-2H`, because Prisma reads such a duration today, although `Temporal.Duration` can't hold it.
 
 **The first branch has a meaning, because a validator is all that a database says about its fields.** `db update` can run without a saved copy of the contract that the database is at. Then it learns the type of a field only from the validator. The three number types list the same BSON types, so the list doesn't tell them apart, and the first branch does. So a change from `BigInt` to `Int` is recognised without the saved contract, and a wider list is never taken for a change of type.
 
@@ -156,7 +160,7 @@ MongoDB 7.0.50 and 8.0.40 gave the same results: each number type accepted and r
 
 MongoDB returns the validator with its branches and types in the order in which they were written.
 
-The two patterns ran on the same versions, again with equal results. Each accepted exactly the texts that the codec stores unchanged: 108 of 8,011 for `Time`, and 989 of 29,513 for `Duration`. JavaScript gave the same answer for each text. They work in a nullable field, in a list, in a list with nullable elements and in a value object, and MongoDB returns the text of a pattern unchanged. One fact shapes their form: **`$` also matches before a final line break,** so each pattern ends in `$(?!\n)`.
+The two patterns ran on the same versions, again with equal results. Each accepted exactly the texts that the codec stores unchanged: 108 of 8,011 for `Time`, and 989 of 29,513 for `Duration`. JavaScript gave the same answer for each text. Another list, of 39,424 texts for `Time` and 13,200 for `Duration`, gave no difference either, on MongoDB 8.0.40 and 9.0.9. They work in a nullable field, in a list, in a list with nullable elements and in a value object, and MongoDB returns the text of a pattern unchanged. One fact shapes their form: **`$` also matches before a final line break,** so each pattern ends in `$(?!\n)`.
 
 ## Consequences
 
