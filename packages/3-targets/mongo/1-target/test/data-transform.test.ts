@@ -7,12 +7,20 @@ import type {
 import {
   AggregateCommand,
   InsertManyCommand,
+  MongoAddFieldsStage,
+  MongoAggAccumulator,
+  MongoAggFieldRef,
+  MongoAggLiteral,
+  MongoAggOperator,
   type MongoExistsExpr,
   MongoFieldFilter,
   type MongoFilterExpr,
+  MongoGroupStage,
   MongoLimitStage,
   MongoMatchStage,
+  MongoOutStage,
   type MongoPipelineStage,
+  MongoProjectStage,
   type MongoQueryPlan,
   MongoSkipStage,
   RawAggregateCommand,
@@ -338,7 +346,7 @@ describe('the check of a transform that upserts', () => {
         code: 'MIGRATION.INVALID_OPERATION_ENTRY',
         message: expect.stringContaining('is an upsert with the filter of the check'),
         fix: expect.stringMatching(
-          /add expect: 'notExists' to the check.*To insert or update it, leave the check out/,
+          /add expect: 'notExists' to the check.*To insert or update it, leave the check out, if the update gives the same result when it runs twice/,
         ),
       }),
     );
@@ -394,6 +402,27 @@ describe('data transform serialization', () => {
     const restored = asDataTransformOp(deserialized[0]!);
     expect(restored.precheck).toHaveLength(0);
     expect(restored.postcheck).toHaveLength(0);
+  });
+
+  it('keeps a field named __proto__ in every stage that names fields', () => {
+    const named = <T>(value: T): Record<string, T> => Object.fromEntries([['__proto__', value]]);
+    const five = MongoAggOperator.add(MongoAggFieldRef.of('n'), MongoAggLiteral.of(5));
+    const op = dataTransform('t', {
+      run: () => ({
+        ...makeCheckPlan(),
+        command: new AggregateCommand('users', [
+          new MongoAddFieldsStage(named(five)),
+          new MongoProjectStage(named(five)),
+          new MongoGroupStage(null, named(MongoAggAccumulator.sum(five))),
+          new MongoOutStage('copies'),
+        ]),
+      }),
+    });
+
+    const stored = JSON.stringify(JSON.parse(serializeMongoOps([op])));
+    expect(stored).toContain('{"$addFields":{"__proto__":{"$add":["$n",5]}}}');
+    expect(stored).toContain('{"$project":{"__proto__":{"$add":["$n",5]}}}');
+    expect(stored).toContain('{"$group":{"_id":null,"__proto__":{"$sum":{"$add":["$n",5]}}}}');
   });
 
   it('round-trips check filter', () => {

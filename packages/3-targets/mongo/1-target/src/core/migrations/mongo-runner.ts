@@ -1661,7 +1661,7 @@ function namespaceTarget(stage: CopyTarget['stage'], into: unknown): CopyTarget 
     : undefined;
 }
 
-/** Where a typed pipeline copies to, as 8.0.1 stored it in `ops.json`: of the two stages that copy, it could store only `$merge`. */
+/** Where a typed pipeline copies to, as 8.0.1 stored it in `ops.json`. It stored `$out`, too, but no release can read that. */
 function typedCopyTargetOf(command: AggregateCommand): CopyTarget | undefined {
   for (const stage of command.pipeline) {
     if (stage.kind === 'merge') return namespaceTarget('$merge', stage.into);
