@@ -4,22 +4,13 @@
 (not exported) class MongoDriverImpl, protected constructor(db: Db, client: MongoClient | undefined)
 (not exported) class MongoDriverImpl, protected readonly required property client: MongoClient | undefined
 (not exported) class MongoDriverImpl, protected readonly required property db: Db
-(not exported) class MongoDriverImpl, protected required method asRead(document: Document): Document
-(not exported) class MongoDriverImpl, protected required method executeAggregateCommand<Row>(cmd: AggregateWireCommand): AsyncIterable<Row>
 (not exported) class MongoDriverImpl, protected required method executeCollModCommand(cmd: CollModWireCommand): Promise<void>
 (not exported) class MongoDriverImpl, protected required method executeCreateCollectionCommand(cmd: CreateCollectionWireCommand): Promise<void>
 (not exported) class MongoDriverImpl, protected required method executeCreateIndexCommand(cmd: CreateIndexWireCommand): Promise<void>
-(not exported) class MongoDriverImpl, protected required method executeDeleteManyCommand(cmd: DeleteManyWireCommand): AsyncIterable<DeleteManyResult>
-(not exported) class MongoDriverImpl, protected required method executeDeleteOneCommand(cmd: DeleteOneWireCommand): AsyncIterable<DeleteOneResult>
 (not exported) class MongoDriverImpl, protected required method executeDropCollectionCommand(cmd: DropCollectionWireCommand): Promise<void>
 (not exported) class MongoDriverImpl, protected required method executeDropIndexCommand(cmd: DropIndexWireCommand): Promise<void>
-(not exported) class MongoDriverImpl, protected required method executeFindOneAndDeleteCommand(cmd: FindOneAndDeleteWireCommand): AsyncIterable<Record<string, unknown>>
-(not exported) class MongoDriverImpl, protected required method executeFindOneAndUpdateCommand(cmd: FindOneAndUpdateWireCommand): AsyncIterable<Record<string, unknown>>
-(not exported) class MongoDriverImpl, protected required method executeInsertManyCommand(cmd: InsertManyWireCommand): AsyncIterable<InsertManyResult>
-(not exported) class MongoDriverImpl, protected required method executeInsertOneCommand(cmd: InsertOneWireCommand): AsyncIterable<InsertOneResult>
 (not exported) class MongoDriverImpl, protected required method executeRenameCollectionCommand(cmd: RenameCollectionWireCommand): Promise<void>
-(not exported) class MongoDriverImpl, protected required method executeUpdateManyCommand(cmd: UpdateManyWireCommand): AsyncIterable<UpdateManyResult>
-(not exported) class MongoDriverImpl, protected required method executeUpdateOneCommand(cmd: UpdateOneWireCommand): AsyncIterable<UpdateOneResult>
+(not exported) class MongoDriverImpl, required method beginTransaction(): Promise<MongoTransaction>
 (not exported) class MongoDriverImpl, required method close(): Promise<void>
 (not exported) class MongoDriverImpl, required method execute<Row = Record<string, unknown>>(wireCommand: AnyMongoDmlWireCommand): AsyncIterable<Row>
 (not exported) class MongoDriverImpl, required method run(wireCommand: AnyMongoDdlWireCommand): Promise<void>

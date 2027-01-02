@@ -201,7 +201,7 @@ A read of several statements and a single-statement write open no savepoint.
 ## Out of scope
 
 - **Databases without savepoints**, such as Spanner, Redshift, Snowflake and BigQuery, and **databases without `RELEASE SAVEPOINT`**, such as SQL Server and Oracle. None is a target. If one becomes a target, making `SqlTransaction.savepoint` optional is a non-breaking change for code that calls the driver.
-- **MongoDB**: its runtime has no transactions.
+- **MongoDB**: it has no savepoints. `tx.transaction(cb)` exists there, and its work is a part of the outer transaction. When it fails, the whole transaction is rolled back, also when the error is caught, so no part of the inner work is ever stored alone. [ADR 357](ADR%20357%20-%20A%20MongoDB%20transaction%20ends%20at%20its%20first%20failure%2C%20and%20its%20callback%20runs%20once.md) records this.
 - **A user-facing API for named savepoints**, where the user names a savepoint and rolls back to it by name. `tx.transaction(cb)` names its savepoints itself and settles them when the callback settles.
 
 ## Consequences

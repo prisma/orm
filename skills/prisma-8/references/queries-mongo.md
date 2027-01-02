@@ -427,7 +427,7 @@ In an ORM read, a placeholder goes in `limit`, `offset`, a scalar field's value 
 4. **Using PascalCase model names on ORM.** Roots are lowercased plurals from the contract (`db.orm.users`, not `db.orm.User`).
 5. **Expecting Postgres-style lambda `.where((u) => u.email.eq(...))` on ORM.** Prefer object equality `.where({ email: '...' })`; richer operators need `MongoFilterExpr` helpers (a gap in the database package today).
 6. **Two operations on one field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws; see *One operation per field* in [Workflow — ORM writes](#workflow--orm-writes).
-7. **Expecting `db.transaction(...)`.** The Mongo package does not expose it today. Multi-document atomicity requires MongoDB transactions on a replica set via the driver — not yet wrapped in the Prisma 8 database package. Route to *What Prisma 8 doesn't do yet* / `references/feedback.md` if the user needs this.
+7. **Expecting `db.transaction(...)`.** The Mongo package does not expose it today. The MongoDB runtime can run a transaction, but the client does not offer it yet: `db.transaction()` is coming. Until then, use the MongoDB driver's sessions, on a replica set. Route to *What Prisma 8 doesn't do yet* / `references/feedback.md` if the user needs this.
 8. **Trying to use `db.sql`.** There is no `db.sql` on Mongo.
 9. **Trying to `db.execute(plan)` directly, or reading documents with `execute`.** Run query-builder plans via `(await db.runtime()).query(plan)`. `execute(plan)` resolves statistics only and throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED` for a find or aggregate.
 10. **Expecting ORM `.aggregate(...)` / `.groupBy(...)`.** Use `db.query.from(...).group(...).build()` instead.

@@ -21,7 +21,7 @@ export interface MongoMiddlewareContext extends ActivityContext {
 }
 
 /**
- * Mongo-domain middleware over `MongoExecutionPlan`. `familyId` is optional so cross-family middleware remain assignable; when present it must be `'mongo'`. Mongo has no transactions, so every activity is finalized right after it ends.
+ * Mongo-domain middleware over `MongoExecutionPlan`. `familyId` is optional so cross-family middleware remain assignable; when present it must be `'mongo'`. A statement outside a transaction is finalized right after it ends; one inside, when the transaction ends.
  *
  * **`beforeEncode` sees an unresolved command:** `plan.command` holds the `MongoLoweredDraft`, not a wire command. Observe and change parameters through `params.entries()` / `replaceValue` / `replaceValues` only, and do not call `ctx.contentHash` there. After the hook, `resolveParams` produces the frozen wire command that `intercept`, `onRow` and `contentHash` see.
  */

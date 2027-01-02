@@ -219,9 +219,9 @@ Writes other than `create` and `createAll` require a `where`. Updating an embedd
 
 ## Planned, not available yet: transactions
 
-Prisma 8 is meant to support transactions on MongoDB, so that changes to several documents are either all stored or not stored at all. It does not have them yet: the Mongo client has no `db.transaction(...)`. They will need a replica set or a sharded cluster, because MongoDB itself does not run transactions on a standalone server. The changes of data within one migration can use them later, too, without a change of the design, because the signature of each contract space stays the point at which its migration counts.
+Prisma 8 is meant to support transactions on MongoDB, so that changes to several documents are either all stored or not stored at all. The Mongo client does not have them yet: it has no `db.transaction(...)`. The runtime beneath it can run a transaction, and a transaction inside a transaction. One thing differs from PostgreSQL there: MongoDB cannot undo a part of a transaction, so when the inner one fails, the whole transaction is rolled back, also when the application catches the error. Transactions need a replica set or a sharded cluster, because MongoDB itself does not run transactions on a standalone server. The changes of data within one migration can use them later, too, without a change of the design, because the signature of each contract space stays the point at which its migration counts.
 
-Prisma ORM 6 had transactions on MongoDB. Until Prisma 8 has them, an application that uses them has no equivalent to move to.
+Prisma ORM 6 had transactions on MongoDB. Until the Mongo client has them, an application that uses them has no equivalent in the client to move to.
 
 ---
 
@@ -250,7 +250,7 @@ Prisma ORM 6 had transactions on MongoDB. Until Prisma 8 has them, an applicatio
 | Vector / Atlas Search | 🟡 Raw pipeline stages | 🟡 Raw pipeline stages | 🟡 Raw queries | 🟡 `vectorSearch` and `search` stages on the pipeline builder |
 | Change streams | ✅ Native | ✅ Native | ❌ Not supported | ❌ Not supported |
 | Schema evolution | ❌ Manual scripts | 🟡 Manual (middleware) | ❌ No Mongo migrations | ✅ Planned migrations with data transforms |
-| Transactions | ✅ Sessions | ✅ Sessions | ✅ `$transaction` (replica set) | ❌ Not yet, planned |
+| Transactions | ✅ Sessions | ✅ Sessions | ✅ `$transaction` (replica set) | 🟡 In the runtime; `db.transaction()` is coming |
 | Cross-family support | ➖ N/A | ➖ N/A | 🟡 SQL + Mongo (separate) | ✅ One contract model and toolchain for SQL and Mongo |
 | Plugin/middleware | ❌ None | 🟡 Mongoose plugins | 🟡 Limited | ✅ Middleware chain on `mongo()` |
 
@@ -266,6 +266,7 @@ Legend: ✅ strong / native — 🟡 partial / manual — ❌ missing / none —
 
 **Pages of other subjects that concern this one**
 
+- [ADR 357: A MongoDB transaction ends at its first failure, and its callback runs once](../../../architecture%20docs/adrs/ADR%20357%20-%20A%20MongoDB%20transaction%20ends%20at%20its%20first%20failure%2C%20and%20its%20callback%20runs%20once.md) (Runtime and middleware): `runtime.transaction(fn)` on MongoDB stores everything that `fn` sends on `tx`, or nothing. `tx.transaction(fn)` runs an inner transaction, which is a part of the outer one. The first failure ends the whole transaction, also a failure inside an inner one, because MongoDB cannot undo a part. `fn` runs once, and Prisma never repeats it. Requests in one transaction are sent one after another. A standalone server is refused at the first statement. If the commit fails, the code of the `cause` says whether nothing was stored or the result is unknown.
 - [ADR 359: The MongoDB ORM does not retry an upsert after a duplicate key](../../../architecture%20docs/adrs/ADR%20359%20-%20The%20MongoDB%20ORM%20does%20not%20retry%20an%20upsert%20after%20a%20duplicate%20key.md) (Queries): If several calls insert the same new document at once, MongoDB can refuse one with a duplicate-key error (code 11000). The MongoDB ORM does not send the `upsert` again: the error reaches the caller, and the application decides. With a `where` that is nothing but the unique key, MongoDB settles most such races itself.
 
 **Pages that aren't binding**
