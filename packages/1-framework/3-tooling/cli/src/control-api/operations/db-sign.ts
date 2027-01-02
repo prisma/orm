@@ -8,6 +8,7 @@ import type {
   ControlExtensionDescriptor,
   ControlFamilyInstance,
   LeftoverSignature,
+  SchemaDiffIssue,
   SpaceDatabasePoliciesConflict,
   SpaceSignOutcome,
   SpaceToSign,
@@ -139,6 +140,8 @@ export function knownDbSignSpaceOutcome(outcome: DbSignSpaceOutcome): KnownDbSig
 export interface ExecuteDbSignSuccess {
   /** The app space first, then each extension space in declaration order. */
   readonly spaces: readonly DbSignSpaceOutcome[];
+  /** What the check of the app space's schema only warned about, also when the space was signed; absent when it warned about nothing. */
+  readonly appWarnings?: readonly SchemaDiffIssue[];
   /** The database's change policy in force: the one it records, or the default when it records none. */
   readonly changePolicy: readonly ChangeStrategy[];
   /** The signatures of spaces the project no longer has that the sign removed. It removes them only when every space signed. */
@@ -374,7 +377,10 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     ),
   );
 
+  const appWarnings = schemaOf(aggregate.app).schema.warnings?.issues ?? [];
+
   return ok({
+    ...(appWarnings.length === 0 ? {} : { appWarnings }),
     spaces: allSpaces.map((space): DbSignSpaceOutcome => {
       const outcome = outcomeOf.get(space.spaceId);
       if (outcome !== undefined) return outcome;

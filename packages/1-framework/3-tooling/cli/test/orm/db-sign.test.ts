@@ -1,6 +1,11 @@
-import { DEFAULT_DATABASE_POLICIES } from '@internal/framework-components/control';
+import { writeFile } from 'node:fs/promises';
+import {
+  DEFAULT_DATABASE_POLICIES,
+  type SchemaDiffIssue,
+} from '@internal/framework-components/control';
 import { writeRef } from '@internal/migration-tools/refs';
 import { notOk, ok } from '@internal/utils/result';
+import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CliStructuredError } from '../../src/utils/cli-errors';
@@ -198,6 +203,56 @@ describe('db sign', () => {
   });
 
   describe('a space fails verification', () => {
+    it('asks about what db update would delete in the application when only an extension fails', async () => {
+      const dir = await projectDir();
+      await writeFile(
+        join(dir, 'output', 'contract.json'),
+        JSON.stringify({
+          formatVersion: 1,
+          storage: {
+            storageHash: HASH_A,
+            namespaces: { main: { entries: { collection: { users: {} } } } },
+          },
+          target: 'postgres',
+        }),
+        'utf-8',
+      );
+      const condition: SchemaDiffIssue = {
+        path: ['users', 'validator:$expr'],
+        actual: {
+          id: 'validator',
+          nodeKind: 'validator',
+          isEqualTo: () => false,
+          children: () => [],
+        },
+      };
+      mocks.dbSign.mockResolvedValue(
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          appWarnings: [condition],
+          spaces: [signedSpace('app', HASH_A), failedSpace('pgvector', HASH_EXT)],
+        }),
+      );
+
+      const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
+
+      const [failure] = diagnosticsOf(run);
+      expect(failure?.meta).toMatchObject({ spaceId: 'pgvector' });
+      expect(failure?.why).toContain('extra: users/validator:$expr');
+      expect(failure?.nextActions?.slice(0, 2)).toEqual([
+        {
+          kind: 'user-choice',
+          label:
+            'Decide first whether what only the database has may be deleted, because db update deletes it',
+        },
+        {
+          kind: 'run-command',
+          label: 'If it may be deleted, change the database to match the contract, then sign again',
+          command: 'prisma-test db update',
+        },
+      ]);
+    });
+
     function appFailsExtensionSigns() {
       mocks.dbSign.mockResolvedValue(
         ok({

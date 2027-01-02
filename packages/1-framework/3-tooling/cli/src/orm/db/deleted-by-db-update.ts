@@ -27,15 +27,14 @@ function policiesOver(issue: SchemaDiffIssue, contract: Contract): readonly Cont
 /**
  * The differences of the application's contract that `db update` settles by deleting something: what only the database has, unless the control policy of the object that holds it keeps `db update` from changing it. Not for an extension's contract, whose objects `db update` changes only by the extension's own migrations.
  *
- * A warning can also name a whole object that the contract of another space declares. So with other spaces, a warning about an object that this contract doesn't declare is left out.
+ * A warning about a whole object that this contract doesn't declare is left out: another space may declare it, and `db update` asks by itself before it drops a table or a collection.
  */
 export function deletedByDbUpdate(inputs: {
   readonly contract: Contract;
-  readonly onlySpace: boolean;
   readonly issues: readonly SchemaDiffIssue[];
   readonly warnings: readonly SchemaDiffIssue[];
 }): { readonly issues: readonly SchemaDiffIssue[]; readonly warnings: readonly SchemaDiffIssue[] } {
-  const { contract, onlySpace } = inputs;
+  const { contract } = inputs;
   const deletes = (issue: SchemaDiffIssue, undeclared: boolean) => {
     if (issueOutcome(issue) !== 'not-expected') return false;
     const policies = policiesOver(issue, contract);
@@ -45,6 +44,6 @@ export function deletedByDbUpdate(inputs: {
   };
   return {
     issues: inputs.issues.filter((issue) => deletes(issue, true)),
-    warnings: inputs.warnings.filter((issue) => deletes(issue, onlySpace)),
+    warnings: inputs.warnings.filter((issue) => deletes(issue, false)),
   };
 }

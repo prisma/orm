@@ -43,7 +43,6 @@ describe('deletedByDbUpdate', () => {
     expect(
       deletedByDbUpdate({
         contract: users(),
-        onlySpace: true,
         issues: [column, { path: ['users', 'name'], expected: node }],
         warnings: [condition, { path: ['users', 'email'], expected: node, actual: node }],
       }),
@@ -54,7 +53,7 @@ describe('deletedByDbUpdate', () => {
     'leaves out what is in an object whose control policy is %s',
     (policy) => {
       const nothing = { issues: [], warnings: [] };
-      const found = { issues: [condition], warnings: [condition], onlySpace: true };
+      const found = { issues: [condition], warnings: [condition] };
       expect(deletedByDbUpdate({ ...found, contract: users(policy) })).toEqual(nothing);
       expect(
         deletedByDbUpdate({
@@ -74,16 +73,15 @@ describe('deletedByDbUpdate', () => {
     expect(
       deletedByDbUpdate({
         contract,
-        onlySpace: true,
         issues: [own, extra('database', 'audit', 'users', 'note')],
         warnings: [],
       }).issues,
     ).toEqual([own]);
   });
 
-  it('leaves out a warning about an object the contract does not declare when another space may declare it', () => {
-    const found = { contract: users(), issues: [], warnings: [extra('logins')] };
-    expect(deletedByDbUpdate({ ...found, onlySpace: true }).warnings).toEqual([extra('logins')]);
-    expect(deletedByDbUpdate({ ...found, onlySpace: false }).warnings).toEqual([]);
+  it('leaves out a warning about a whole object that the contract does not declare', () => {
+    expect(
+      deletedByDbUpdate({ contract: users(), issues: [], warnings: [extra('logins')] }).warnings,
+    ).toEqual([]);
   });
 });

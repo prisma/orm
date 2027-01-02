@@ -794,17 +794,17 @@ export function createDbSignCommand(
           ),
         );
         const databaseRefused = refusing.length > 0;
-        const verdictDiagnostic = (space: string, schema: VerifyDatabaseSchemaResult) => {
-          const deleted =
-            space === APP_SPACE_ID && recovery.kind === 'db-update'
-              ? deletedByDbUpdate({
-                  contract,
-                  onlySpace: spaces.length === 1,
-                  issues: schema.schema.issues,
-                  warnings: schema.schema.warnings?.issues ?? [],
-                })
-              : { issues: [], warnings: [] };
-          return schemaVerdictDiagnostic({
+        const app = spaces.find((outcome) => outcome.space === APP_SPACE_ID);
+        const deleted =
+          recovery.kind === 'db-update'
+            ? deletedByDbUpdate({
+                contract,
+                issues: (app === undefined ? undefined : failedSchemaOf(app))?.schema.issues ?? [],
+                warnings: signed.value.appWarnings ?? [],
+              })
+            : { issues: [], warnings: [] };
+        const verdictDiagnostic = (space: string, schema: VerifyDatabaseSchemaResult) =>
+          schemaVerdictDiagnostic({
             result: schema,
             space,
             refusingSpaces: refusing.filter((other) => other !== space),
@@ -819,7 +819,6 @@ export function createDbSignCommand(
               invocation: cliInvocation(ctx, args.flags.db),
             }),
           });
-        };
         const diagnostics: Diagnostic[] = spaces.flatMap((outcome) => {
           switch (outcome.status) {
             case 'failed':

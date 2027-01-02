@@ -326,7 +326,7 @@ export function schemaDriftNextActions(inputs: {
   readonly issues: readonly SchemaDiffIssue[];
   readonly recovery: SchemaDriftRecovery;
   readonly databaseRefused: boolean;
-  /** Whether `db update` would delete something that only the database has, which an issue or a warning names. */
+  /** Whether `db update` would delete something that only the database has, in the application's contract. It brings every contract up to date, so the question comes before it also when another one failed. */
   readonly dbUpdateDeletes: boolean;
   /** The command line whose `--config` and `--db` the `db update` it advises repeats. */
   readonly invocation: CliInvocation | undefined;

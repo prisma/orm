@@ -639,6 +639,58 @@ describe('db verify', () => {
       ]);
     });
 
+    it('asks about what db update would delete in the application when only an extension fails', async () => {
+      const dir = await projectDir();
+      await writeFile(
+        join(dir, 'output', 'contract.json'),
+        JSON.stringify({
+          formatVersion: 1,
+          storage: {
+            storageHash: HASH_A,
+            namespaces: { main: { entries: { collection: { users: {} } } } },
+          },
+          target: 'postgres',
+        }),
+        'utf-8',
+      );
+      const condition: SchemaDiffIssue = {
+        path: ['users', 'validator:$expr'],
+        actual: {
+          id: 'validator',
+          nodeKind: 'validator',
+          isEqualTo: () => false,
+          children: () => [],
+        },
+      };
+      mocks.dbVerify.mockResolvedValue(
+        aggregateOk({
+          perSpace: [
+            ['app', schemaResult({ schema: { issues: [], warnings: { issues: [condition] } } })],
+            ['pgvector', DRIFTED],
+          ],
+        }),
+      );
+
+      const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
+
+      const [failure] = diagnosticsOf(run);
+      expect(failure?.meta).toMatchObject({ spaceId: 'pgvector' });
+      expect(failure?.why).toContain('extra: users/validator:$expr');
+      expect(failure?.nextActions?.slice(0, 2)).toEqual([
+        {
+          kind: 'user-choice',
+          label:
+            'Decide first whether what only the database has may be deleted, because db update deletes it',
+        },
+        {
+          kind: 'run-command',
+          label:
+            'If it may be deleted, change the database to match the contract, then verify again',
+          command: 'prisma-test db update',
+        },
+      ]);
+    });
+
     it('offers to change the database, or the contract source', async () => {
       const dir = await projectDir();
       mocks.dbVerify.mockResolvedValue(aggregateOk({ perSpace: [['app', DRIFTED]] }));

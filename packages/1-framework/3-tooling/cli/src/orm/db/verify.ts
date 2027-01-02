@@ -507,14 +507,14 @@ function driftDiagnostics(inputs: {
     failed.map(([space, result]) => [space, result.schema.issues] as const),
   );
   const databaseRefused = refusing.length > 0;
-  const perSpace = failed.map(([space, result]) => {
-    const deleted = deletedByDbUpdate({
-      contract: inputs.contract,
-      onlySpace: inputs.perSpace.size === 1,
-      issues: space === inputs.appSpaceId ? result.schema.issues : [],
-      warnings: space === inputs.appSpaceId ? (result.schema.warnings?.issues ?? []) : [],
-    });
-    return schemaVerdictDiagnostic({
+  const app = inputs.perSpace.get(inputs.appSpaceId)?.schema;
+  const deleted = deletedByDbUpdate({
+    contract: inputs.contract,
+    issues: app?.issues ?? [],
+    warnings: app?.warnings?.issues ?? [],
+  });
+  const perSpace = failed.map(([space, result]) =>
+    schemaVerdictDiagnostic({
       result,
       space,
       refusingSpaces: refusing.filter((other) => other !== space),
@@ -528,8 +528,8 @@ function driftDiagnostics(inputs: {
         dbUpdateDeletes: deleted.issues.length + deleted.warnings.length > 0,
         invocation: inputs.invocation,
       }),
-    });
-  });
+    }),
+  );
   if (perSpace.length > 0) {
     return perSpace;
   }
