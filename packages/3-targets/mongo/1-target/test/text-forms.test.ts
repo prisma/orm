@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  MONGO_DURATION_TEXT_FORM,
-  MONGO_TIME_TEXT_FORM,
-  mongoDuration,
-  mongoDurationText,
-  mongoTime,
-  mongoTimeText,
-} from '../src/core/data-types';
+import { mongoDuration, mongoDurationText, mongoTime, mongoTimeText } from '../src/core/data-types';
+import { MONGO_DURATION_TEXT_FORM, MONGO_TIME_TEXT_FORM } from '../src/core/text-forms';
 
 function combinations(...parts: readonly (readonly string[])[]): readonly string[] {
   return parts.reduce<readonly string[]>(

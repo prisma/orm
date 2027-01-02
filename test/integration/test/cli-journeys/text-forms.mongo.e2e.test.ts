@@ -13,6 +13,7 @@ import { fixtureAppDir, writeProjectManifest } from '../utils/cli-test-helpers';
 import {
   engineError,
   type JourneyContext,
+  parseJsonOutput,
   runContractEmit,
   runDbUpdate,
   runDbVerify,
@@ -28,14 +29,10 @@ const HISTORY = [
   { title: 'without the saved contract', saved: false },
 ];
 
-const UP_TO_DATE = 'Confirm the space is up to date';
-
-/** The operations that a command's JSON output names, each once. */
-function labelsIn({ stdout }: { readonly stdout: string }): readonly string[] {
-  return [
-    ...new Set([...stdout.matchAll(/"label":\s*"([^"]*)"/g)].map(([, label]) => String(label))),
-  ];
-}
+const operationsOf = (result: Parameters<typeof parseJsonOutput>[0]) =>
+  parseJsonOutput<{ operations: readonly { label: string }[] }>(result).operations.map(
+    ({ label }) => label,
+  );
 
 const id = (index: number) => new ObjectId(index.toString(16).padStart(24, '0'));
 
@@ -132,9 +129,7 @@ describe('Journeys (MongoDB): fields that hold text in one form', {
       const { ctx, shops } = await madeBy801(dbName, documents);
 
       const planned = await upgrade(ctx);
-      expect(labelsIn(planned).filter((label) => label !== UP_TO_DATE)).toEqual([
-        expect.stringMatching(/^Update validator on shops /),
-      ]);
+      expect(operationsOf(planned)).toEqual([expect.stringMatching(/^Update validator on shops /)]);
       await succeeds(apply(ctx));
 
       expect(await shops.find({}, { sort: { _id: 1 } }).toArray()).toEqual(documents);
@@ -234,9 +229,7 @@ model Shop {
       const backToString = await succeeds(update(ctx));
 
       for (const result of [toTime, backToString]) {
-        expect(labelsIn(result).filter((label) => label !== UP_TO_DATE)).toEqual([
-          'Update validator on shops (changed: opensAt)',
-        ]);
+        expect(operationsOf(result)).toEqual(['Update validator on shops (changed: opensAt)']);
       }
       expect(await shops.find({}, { sort: { _id: 1 } }).toArray()).toEqual([
         { _id: id(1), opensAt: '09:30:00.000' },

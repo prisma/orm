@@ -205,19 +205,28 @@ describe('the validator of a Time and a Duration', () => {
             .collection(collection)
             .insertOne({ ...document })
             .then(() => true, refusedByValidator);
-        const readable = async (each: FieldName, text: string, root: 'shared' | 'places') => {
+        const rows = {
+          shared: (each: FieldName) => orm.shared.select(each).all(),
+          places: (each: FieldName) => orm.places.select(each).all(),
+        };
+        const readable = async (each: FieldName, text: string, root: keyof typeof rows) => {
           await db.collection(root).deleteMany({});
           await db.collection(root).insertOne({ [each]: text }, { bypassDocumentValidation: true });
-          return orm[root]
-            .select(each)
-            .all()
-            .then(
-              () => true,
-              (error: { code?: string }) => {
-                if (error.code !== 'RUNTIME.DECODE_FAILED') throw error;
-                return false;
-              },
-            );
+          return rows[root](each).then(
+            () => true,
+            (error: unknown) => {
+              if (
+                !(
+                  error instanceof Error &&
+                  'code' in error &&
+                  error.code === 'RUNTIME.DECODE_FAILED'
+                )
+              ) {
+                throw error;
+              }
+              return false;
+            },
+          );
         };
 
         const found: Record<string, unknown> = {};
@@ -261,7 +270,10 @@ describe('the validator of a Time and a Duration', () => {
           duration: 'PT1H',
         });
         await orm.shops.where({ name: 'a' }).updateFirst({ time: '10:15:30.5', duration: '-P1W' });
-        await orm.places.create({ inner: { time: '09:30' }, timeList: ['09:30'] });
+        await orm.places.create({
+          inner: { time: '09:30', temporal: null, duration: null },
+          timeList: ['09:30'],
+        });
 
         const read = orm.shops.select('name', 'time', 'duration');
         const shop = { name: 'a', time: '10:15:30.500', duration: '-P1W' };
@@ -301,7 +313,7 @@ describe('the validator of a Time and a Duration', () => {
         const embedded = (time: string) =>
           database.orm.visits
             .variant('booked')
-            .create({ part: { time } })
+            .create({ part: { time, temporal: null, duration: null } })
             .then(() => true, refusedByValidator);
 
         expect([

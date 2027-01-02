@@ -15,8 +15,6 @@ import {
   MONGO_TIME_TEMPORAL_CODEC_ID,
 } from './codec-ids';
 import {
-  MONGO_DURATION_TEXT_FORM,
-  MONGO_TIME_TEXT_FORM,
   mongoCalendarDate,
   mongoCalendarDateText,
   mongoDate,
@@ -36,6 +34,7 @@ import {
   type TemporalCodecIdentity,
   temporalFromStoredText,
 } from './date-time-values';
+import { MONGO_DURATION_TEXT_FORM, MONGO_TIME_TEXT_FORM } from './text-forms';
 
 const INSTANT: TemporalCodecIdentity = {
   codecId: MONGO_DATE_INSTANT_CODEC_ID,
