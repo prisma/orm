@@ -252,7 +252,7 @@ describe('a db init that stops while it runs', () => {
     const error = runFailed(
       'MIGRATION.EXECUTION_FAILED',
       {},
-      { failingSpace: 'audit', signatureState: 'signed' },
+      { failingSpace: 'audit', signatureState: 'signed-with-this-contract' },
     );
 
     expect(labelsOf(error)).toEqual([
@@ -290,7 +290,7 @@ const nameTaken = {
 };
 
 describe('a db init on a database that is signed with this contract', () => {
-  const signed = { signatureState: 'signed' } as const;
+  const signed = { signatureState: 'signed-with-this-contract' } as const;
 
   it.each([
     ['a refused plan', planningFailed([refusedWidening], signed)],
@@ -342,7 +342,7 @@ describe('a db init on a database that is signed with another contract', () => {
 });
 
 describe('the why of a conflict on a database that the application has signed', () => {
-  it.each(['signed', 'signed-with-another-contract'] as const)(
+  it.each(['signed-with-this-contract', 'signed-with-another-contract'] as const)(
     'has only the cause when it is %s',
     (signatureState) => {
       const error = planningFailed([typeMismatch, refusedWidening], { signatureState });
@@ -355,7 +355,7 @@ describe('the why of a conflict on a database that the application has signed', 
   );
 });
 
-/** The rule of the design page "Changing a database", for the texts of the CLI. The page names the texts of a runner that still break it. */
+/** The design page "Changing a database" has the rule, and names the texts of planners and runners that still break it. */
 describe('no text of the CLI on a conflict advises a change to the database', () => {
   it.each([
     ['a refused plan', planningFailed([typeMismatch, refusedWidening])],

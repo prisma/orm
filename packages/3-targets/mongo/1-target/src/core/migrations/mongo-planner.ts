@@ -291,7 +291,7 @@ function planMongoCalls(
     if (!options.policy.allowedOperationClasses.includes(call.operationClass)) {
       conflicts.push({
         kind: 'MIGRATION.POLICY_VIOLATION',
-        summary: `${call.operationClass} operation disallowed: ${call.label}${withoutValidatorText(collectionsWithoutValidator.get(call))}`,
+        summary: `${call.operationClass} operation disallowed: ${call.label}${keepWithoutValidatorText(collectionsWithoutValidator.get(call))}`,
         why: `Policy does not allow '${call.operationClass}' operations`,
         refusedOperationClass: call.operationClass,
       });
@@ -305,8 +305,8 @@ function planMongoCalls(
   return { kind: 'success', calls: allCalls, warnings };
 }
 
-/** A contract in PSL always describes a validator, so a plan that may not add one, such as that of `db init`, can only be satisfied by another contract. Under `tolerated` Prisma creates neither a validator nor an index, so an index that only the contract has would be missing for good. */
-function withoutValidatorText(collection: string | undefined): string {
+/** A contract in PSL always describes a validator. `db init` may not add one to a collection that exists, so only a contract in TypeScript fits such a collection. Under `tolerated`, Prisma creates no index either, so an index that only the contract has would be missing for good. */
+function keepWithoutValidatorText(collection: string | undefined): string {
   if (collection === undefined) return '';
   const name = JSON.stringify(collection);
   return `. To leave collection ${name} without a validator, write the whole contract in TypeScript, with \`controlPolicy: 'tolerated'\` on the model stored in it, and declare only the indexes that the collection has`;

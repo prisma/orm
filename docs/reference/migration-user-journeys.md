@@ -222,8 +222,9 @@ Step-count ergonomics for this path are a tracked concern — the underlying ste
 
 ```bash
 # on the running DB
-contract infer            # capture current production state as a contract
-# commit the contract; review it
+contract infer            # write a contract.prisma that matches the current production state
+# make it the contract source that prisma.config.ts names, then review it
+contract emit             # produce contract.json + contract.d.ts, and commit them
 db sign --contract <contract>   # contract signature now points at the captured state
 # subsequent PRs author migrations forward from this point
 migration plan --advance-ref production

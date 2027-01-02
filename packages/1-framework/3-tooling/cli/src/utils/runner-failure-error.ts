@@ -43,7 +43,7 @@ function whyOf(
 /**
  * A runner failure as the CLI reports it: the runner's code, message, why and meta, and the failure
  * itself as `cause`, with the CLI's advice: each way out as a next action, and all of them as `fix`
- * prose, which `adviceProse` writes. With no advice there is no `fix`. When the apply stopped in a space other than the application's, the why names it. When `facts.prismaContractSpaceApplied`, the command updated the Prisma contract space before the apply: the why says that was the only change, and the meta records it as `prismaContractSpaceApplied: true`.
+ * prose: `adviceText` for alternatives, or `stepsText` for steps in order. With no advice there is no `fix`. When the apply stopped in a space other than the application's, the why names it. When `facts.prismaContractSpaceApplied`, the command updated the Prisma contract space before the apply: the why says that was the only change, and the meta records it as `prismaContractSpaceApplied: true`.
  */
 export function runnerFailureError(
   failure: MigrationRunnerFailure,

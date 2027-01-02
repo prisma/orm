@@ -17,7 +17,7 @@ import type { CliInvocation } from '../../utils/printed-command';
 import type { StatementText } from '../statements/statement-text';
 import type { MigrationPlanArguments } from './plan-arguments';
 
-/** What the advice of `db init` on the `db` ref depends on. */
+/** Whether the next `migration plan` has something to start from. If not, `db init` advises a command that also creates the `db` ref. */
 export function hasMigrationsOrDbRef({
   packages,
   refs,
