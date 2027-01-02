@@ -244,7 +244,7 @@ describe('Journey: db init on a MongoDB database with undeclared objects', {
         conflicts: [
           {
             kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-            summary: "Cannot change collection option 'capped' on users",
+            summary: expect.stringContaining("Cannot change collection option 'capped' on users"),
           },
         ],
       },
@@ -263,7 +263,8 @@ describe('Journey: db init on a MongoDB database with undeclared objects', {
         conflicts: [
           {
             kind: 'MIGRATION.POLICY_VIOLATION',
-            summary: 'widening operation disallowed: Add validator on users',
+            summary:
+              'widening operation disallowed: Add validator on users. Prisma writes this validator from the contract, and it would change which documents the existing collection accepts. To leave collection "users" as it is, set `controlPolicy: \'tolerated\'` on the model stored in it, and declare only the indexes that the collection has. Only a contract in TypeScript can set this, so one in PSL has to be rewritten as a whole',
           },
         ],
       },

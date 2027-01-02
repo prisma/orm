@@ -26,13 +26,3 @@ export function migrateFailedPrecheckAdvice(
     ),
   ];
 }
-
-/** The way out of a failed check before an operation of `db init`. */
-export function dbInitFailedPrecheckAdvice(invocation: CliInvocation): RunnerAdvice {
-  return [
-    runCommandAction(
-      `The database already holds part of the schema \`${cliCommand(invocation, 'db init')}\` would create. If its schema already matches the contract, adopt it instead`,
-      cliCommand(invocation, 'db sign'),
-    ),
-  ];
-}

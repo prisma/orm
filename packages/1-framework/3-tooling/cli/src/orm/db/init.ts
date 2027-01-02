@@ -155,7 +155,7 @@ export function createDbInitCommand(
       description:
         'Creates everything the emitted contract declares and the database does not\n' +
         'have yet, using additive operations only. Structures already in place and\n' +
-        'compatible are left alone, a conflict that would need a destructive change\n' +
+        'compatible are left alone, a conflict that needs anything beyond adding\n' +
         'stops the run, and the database is signed with the contract it now matches.\n' +
         'After a change of the contract, use db update or a migration instead.\n' +
         'Use --dry-run to see the operations without applying them.\n' +
@@ -254,7 +254,11 @@ export function createDbInitCommand(
           contract: contractJson,
           mode,
           migrationsDir,
-          invocation: { ...cliInvocation(ctx, args.flags.db), rerunArgs: refFlags },
+          invocation: {
+            ...cliInvocation(ctx, args.flags.db),
+            rerunArgs: refFlags,
+            ...ifDefined('refToAdvance', decision.kind === 'advance' ? decision.name : undefined),
+          },
           onPlannerWarnings: run.onPlannerWarnings(ctx.config.target.targetId),
           onPrismaContractSpaceApplied: prismaContractSpaceAppliedReporter(ctx.report, run),
           onProgress: controlProgressReporter(ctx.report),

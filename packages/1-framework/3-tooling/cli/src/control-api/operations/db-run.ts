@@ -25,6 +25,7 @@ import type {
 import {
   CONTRACT_SNAPSHOTS_DIRNAME,
   hasOperationPreview,
+  hasPslContractInfer,
   isStorageHashHex,
   migrationSubjectKey,
 } from '@internal/framework-components/control';
@@ -53,6 +54,7 @@ import { withEditsAsWritten } from '../../utils/calls-as-written';
 import { CliStructuredError, errorStatementNeedsMigrationFile } from '../../utils/cli-errors';
 import { dbInitRunnerFailureError } from '../../utils/db-init-failure';
 import { dbUpdateRunnerFailureError } from '../../utils/db-update-failure';
+import { signatureStateOf } from '../../utils/first-contract';
 import {
   dbUpdateKeepDataEditAdvice,
   dbUpdateStorageDropAdvice,
@@ -126,7 +128,7 @@ import {
   type PlanEnd,
   unappliedMigrationNamesOnTheWay,
 } from './plan-arguments';
-import { mapPlannerError } from './planner-error';
+import { hasMigrationsOrDbRef, mapPlannerError } from './planner-error';
 import {
   buildPerSpaceBreakdown,
   collectOrdered,
@@ -456,6 +458,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
           statements: texts,
           resolved,
           targetId,
+          familyInfersContract: hasPslContractInfer(familyInstance),
         }),
       });
     }
@@ -688,7 +691,15 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     );
     return notOk(
       action === 'dbInit'
-        ? dbInitRunnerFailureError(applied.failure, facts, options.invocation)
+        ? dbInitRunnerFailureError(applied.failure, facts, {
+            invocation: options.invocation,
+            familyInfersContract: hasPslContractInfer(familyInstance),
+            signatureState: signatureStateOf(
+              signatureRows.get(aggregate.app.spaceId)?.storageHash,
+              contract.storage.storageHash,
+            ),
+            hasMigrationsOrDbRef: hasMigrationsOrDbRef(aggregate.app),
+          })
         : dbUpdateRunnerFailureError(applied.failure, facts, {
             migrationPlan,
             invocation: options.invocation,

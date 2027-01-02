@@ -9,6 +9,7 @@ import {
   MongoSchemaCollectionOptions,
   MongoSchemaIndex,
   type MongoSchemaIndexOptions,
+  MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
@@ -221,18 +222,34 @@ describe('MongoMigrationPlanner under a policy that only adds, as db init plans'
       );
     });
 
+    it.each([
+      { set: 'level', differs: { validationLevel: 'moderate' } },
+      { set: 'action', differs: { validationAction: 'warn' } },
+    ] as const)('a validator with another $set, which no contract can state', ({ differs }) => {
+      const { validator } = liveUsers();
+      if (validator === undefined) throw new Error('Expected a validator');
+      const live = new MongoSchemaCollection({
+        name: 'users',
+        validator: new MongoSchemaValidator({ ...validator, ...differs }),
+      });
+
+      expect(refusedSummaries(users([]), live)).toEqual([
+        "widening operation disallowed: Update validator on users. This contract describes another validator than the database has. If only the fields differ, correct them in the contract source. A contract can't state a `validationLevel` other than `strict`, a `validationAction` other than `error`, or most rules written by hand. To leave collection \"users\" as it is, set `controlPolicy: 'tolerated'` on the model stored in it, and declare only the indexes that the collection has. Only a contract in TypeScript can set this, so one in PSL has to be rewritten as a whole",
+      ]);
+    });
+
     it('an option that the contract does not declare and MongoDB cannot remove', () => {
       expect(refusedSummaries(plainContract(), liveWith({ capped: { size: 4096 } }))).toEqual([
-        "Cannot change collection option 'capped' on users",
+        'Cannot change collection option \'capped\' on users: from {"size":4096} to unset',
       ]);
     });
 
     it.each([
-      ['differs', liveWith({ collation: { locale: 'de' } })],
-      ['is missing', new MongoSchemaCollection({ name: 'users' })],
-    ])('a declared option that %s', (_name, live) => {
+      ['differs', liveWith({ collation: { locale: 'de' } }), 'locale from "de" to "en"'],
+      ['is missing', new MongoSchemaCollection({ name: 'users' }), 'from unset to {"locale":"en"}'],
+    ])('a declared option that %s', (_name, live, change) => {
       expect(refusedSummaries(plainContract({ locale: 'en' }), live)).toEqual([
-        "Cannot change collection option 'collation' on users",
+        `Cannot change collection option 'collation' on users: ${change}`,
       ]);
     });
 

@@ -3,8 +3,7 @@
  * warns about it, and a run that fails has only its error.
  */
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import {
@@ -13,10 +12,8 @@ import {
   runDbInit,
   runDbUpdate,
 } from '../utils/journey-test-helpers';
-import {
-  contractSnapshotFile,
-  writeMongoExtensionConfig,
-} from '../utils/journey-workspace-helpers';
+import { writeMongoExtensionConfig } from '../utils/journey-workspace-helpers';
+import { writeExtension } from '../utils/mongo-extension-project';
 import {
   type MongoJourney,
   operationLabels,
@@ -40,32 +37,6 @@ model Post {
   @@map("post")
 }
 `;
-
-const readJson = (path: string) => JSON.parse(readFileSync(path, 'utf-8'));
-
-/** Ships the contract and the migrations of the project `author` to `app` as its extension. */
-function writeExtension(app: MongoJourney, author: MongoJourney): void {
-  const migrationsDir = join(author.ctx.testDir, 'migrations/app');
-  const migrations = readdirSync(migrationsDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && /^\d/.test(entry.name))
-    .map(({ name: dirName }) => {
-      const metadata = readJson(join(migrationsDir, dirName, 'migration.json'));
-      return {
-        dirName,
-        metadata,
-        ops: readJson(join(migrationsDir, dirName, 'ops.json')),
-        endContractJson: readJson(
-          contractSnapshotFile(author.ctx.testDir, metadata.to, 'contract.json'),
-        ),
-      };
-    });
-  const contractJson = readJson(join(author.ctx.outputDir, 'contract.json'));
-  const headRef = { formatVersion: 1, hash: contractJson.storage.storageHash, invariants: [] };
-  writeFileSync(
-    join(app.ctx.testDir, 'extension.json'),
-    JSON.stringify({ contractJson, migrations, headRef }),
-  );
-}
 
 async function initWithOneUser(journey: MongoJourney): Promise<void> {
   await useSchema(journey, userSchema('name String?'), 'first contract');

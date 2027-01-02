@@ -1,6 +1,11 @@
-import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import type { ControlClient } from '../../control-api/types';
+import {
+  insteadOfDbInit,
+  KEEP_NEEDED_DATA,
+  SIGNED_WITH_ANOTHER_CONTRACT,
+  signatureStateOf,
+} from '../../utils/first-contract';
 import { chooseAction } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 
@@ -22,8 +27,7 @@ export async function readStorageHashMismatch(
   const signature = await client.readSignature().catch(() => null);
   const signatureHash = signature?.storageHash;
   return signatureHash === undefined ||
-    signatureHash === contractHash ||
-    signatureHash === EMPTY_CONTRACT_HASH
+    signatureStateOf(signatureHash, contractHash) !== 'signed-with-another-contract'
     ? undefined
     : { signatureHash, contractHash };
 }
@@ -41,9 +45,8 @@ export function signedWithAnotherContractWarning(
   const texts =
     mode === 'plan'
       ? {
-          summary:
-            "This database is signed with another contract, and `db init` is only for a database's first contract",
-          why: `\`db init\` only adds what is missing. If the stored name of a model or field has changed, it creates the new one without the data, which stays in the old one. If the database's contract is the newer one, deploy the newer application instead. Otherwise, use \`${update}\`, and look at its \`--dry-run\` first, or use a migration. The database is signed with contract ${signatureHash}. ${refusal}`,
+          summary: SIGNED_WITH_ANOTHER_CONTRACT,
+          why: `\`db init\` only adds what is missing. If the stored name of a model or field has changed, it creates the new one without the data, which stays in the old one. ${insteadOfDbInit(invocation)} The database is signed with contract ${signatureHash}. ${refusal}`,
         }
       : {
           summary:
@@ -54,11 +57,7 @@ export function signedWithAnotherContractWarning(
     code: 'CONTRACT.SIGNATURE_MISMATCH',
     severity: 'warn',
     ...texts,
-    nextActions: [
-      chooseAction(
-        "Whatever you run next, don't let it drop anything whose data you still need. Copy that data first, to its new place or into a backup",
-      ),
-    ],
+    nextActions: [chooseAction(KEEP_NEEDED_DATA)],
     meta: { expected: contractHash, actual: signatureHash },
   };
 }
