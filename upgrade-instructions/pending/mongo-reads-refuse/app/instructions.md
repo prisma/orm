@@ -11,7 +11,7 @@ changes:
 
 ## `mongo-reads-refuse`
 
-MongoDB doesn't enforce the contract, so a stored document can lack a required value, or hold a value of another type. A read now fails on such a document. An optional field without a value still reads as `null`, and an `int`, a `long` and a `double` are still read for each other if the value is the same.
+MongoDB doesn't enforce the contract, so a stored document can lack a required value, or hold a value of another type. A read now fails on such a document. An optional field without a value still reads as `null`, and an `int`, a `long` and a `double` are still read for each other if the value is the same. A few reads aren't checked yet, such as one of a variant's fields through its base ([the full list](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20356%20-%20A%20MongoDB%20read%20returns%20a%20value%20of%20the%20field's%20type,%20or%20fails.md#gaps-that-remain)).
 
 ### 1. Find the documents
 
@@ -62,7 +62,7 @@ await db.close();
 ```
 
 - **It only reads, but it reads every document,** with one query for each. For production, use a copy, or a secondary with `readPreference=secondary` in the URL, and ask the user before you run it there.
-- **Read whole documents,** without `select`, because a field that it leaves out isn't checked. Each line begins with the `_id` of the document that was read, also where the error can't show it.
+- **Read whole documents,** without `select`, because a field that it leaves out isn't checked. Each line names the collection and the `_id` of the document that was read, also where the error can't show it.
 - **If it reads 0 documents,** the URL names another database than the application uses, or the collection has another name.
 - **It prints the first problem of each document.** So run it again after a repair.
 
@@ -147,9 +147,9 @@ Then show the user what is stored, and let them choose: write another value, or 
 
 - **Code that expects `undefined` in a required field,** such as `row.tags ?? []`, is never reached now. If old documents lack the field, repair them, or make the field optional.
 - **After a write, `error.details.write` can be `'applied'`.** The write is stored, and only the document that it returns couldn't be read. Don't repeat the write. **After `deleteFirst`, and `findOneAndDelete` of the pipeline builder, the document is deleted, and the error doesn't hold its contents.** If the application needs them, read the document before you delete it, or give `deleteFirst` a `select` with only the fields that it needs, because the others aren't decoded then. `deleteAll` reads first, and deletes nothing if that fails.
-- **Code that reads the stored value out of an error** finds it no longer. `error.details.wirePreview` holds its type and size, as in `string of 9 characters`, and the messages of the codecs name the type. Find the document by `error.details.collection` and `documentId`. An `_id` that can't be decoded isn't shown, and then `error.nextActions` say how to find the document. What to do stands in `error.nextActions`.
+- **Code that reads the stored value out of an error** finds it no longer. `error.details.wirePreview` holds its type and size, as in `string of 9 characters`, and the messages of the codecs name the type. Only `error.cause` can still hold the value, if the codec of an extension or of the application threw an error that isn't structured, so check it before you log it. Find the document by `error.details.collection` and `documentId`. An `_id` that can't be decoded isn't shown, and then `error.nextActions` say how to find the document, unless it was deleted. What to do stands in `error.nextActions`.
 - **A pipeline that writes to a key inside a list,** as in `addFields((f) => ({ 'homes.label': f.name }))`, now fails on a document where that list is missing or `null`, because MongoDB creates one document in its place. Filter out these documents before the stage, with `.match(MongoFieldFilter.neq('homes', null))`. `exists()` isn't enough, because it keeps a stored `null`.
-- **A new required field** has to be written into the existing documents before you deploy the contract that has it. **A new enum member** has to be deployed everywhere before its value is written, and once it is written, a return to the older release makes reads of those documents fail.
+- **A new required field** has to be written into the existing documents before you deploy the contract that has it. **A new enum member** has to be deployed everywhere before its value is written, and once it is written, going back to a version of the application without the member makes reads of those documents fail.
 - **Create a variant through `variant(...)`,** as in `db.orm.posts.variant('article').create({ … })`. A `create` on the base model doesn't ask for the fields of the variant, and a read through `variant('article')` then fails.
 
 ### With a Prisma 6 schema
