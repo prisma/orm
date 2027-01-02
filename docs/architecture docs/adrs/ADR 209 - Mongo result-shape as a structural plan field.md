@@ -225,6 +225,10 @@ The framework already had the right model for this. SQL's runtime composes from 
 
 This is the same shape SQL already uses, applied to Mongo — not a new pattern.
 
+### Return a value unchanged if its codec isn't registered
+
+This was the design before. Rejected: the application got the driver's value, such as an `ObjectId` object, where the row type says `string`, and nothing said that an extension was missing. The query is refused before it is sent, because a failure while decoding would come after a write was stored.
+
 ## References
 
 - [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). Defines the dotted code and the `cause` chain of `RUNTIME.DECODE_FAILED`.

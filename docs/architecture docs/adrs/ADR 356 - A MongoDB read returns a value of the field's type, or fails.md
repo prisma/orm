@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "A MongoDB read returns a value of the field's type, or fails"
-description: "MongoDB doesn't enforce the contract, so a read checks each value, list, embedded document and enum. A value that the field's type doesn't hold fails with `RUNTIME.DECODE_FAILED`, which names the field, and the document if the read fetched its `_id`. A number is read from another number type if the value is the same, and a list that Prisma 6 left out reads as `[]`. The record names the gaps that remain, such as the fields of a variant read through its base."
+description: "MongoDB doesn't enforce the contract, so a read checks each value, list, embedded document and enum. A value that the field's type doesn't hold fails with `RUNTIME.DECODE_FAILED`, which names the field, and the document if the read fetched its `_id`. A number is read from another number type if the value is the same, and a list that Prisma 6 left out reads as `[]`. Some reads don't do this yet, such as one of a variant's fields through its base. The record lists them as faults to be mended."
 x-presents: [POS-89501, POS-30749]
 x-belongs-to: "/design/subjects/types-and-values.md"
 x-concerns:
@@ -47,11 +47,11 @@ await db.orm.users.select('id', 'name').all();
 
 **A MongoDB read returns a value of the field's type, or it fails with `RUNTIME.DECODE_FAILED` and names the collection, the field, and the document if the read fetched its `_id`.**[^POS-89501]
 
-[^POS-89501]: **POS-89501.** A MongoDB read must return a value of the field's type, or fail with `RUNTIME.DECODE_FAILED`. *Applies to:* Every read whose fields Prisma knows: of the ORM client, prepared, of the documents that a write returns, and of the pipeline builder as long as it knows the shape. Not `db.raw`, and not the gaps that ADR 356 names, such as the fields of a variant read through its base.
+[^POS-89501]: **POS-89501.** A MongoDB read must return a value of the field's type, or fail with `RUNTIME.DECODE_FAILED`. *Applies to:* Every read whose fields Prisma knows: of the ORM client, prepared, of the documents that a write returns, and of the pipeline builder for each field that the row type gives a type. Not `db.raw`, and not a field of a pipeline whose type is `unknown`. The reads that ADR 356 lists as gaps, such as one of a variant's fields through its base, break this rule: they are faults to be mended, and not exceptions.
 
 Without this, the application gets `undefined` for a required list, or the number 5 for a `String`. It then fails later, far from the cause, or stores the wrong value again. The types of values come from the contract, "so what an editor shows is what a query returns" ([Types and values](../../design/subjects/types-and-values.md)). MongoDB doesn't make that true itself: a contract read from a Prisma 6 schema has no validators, and neither has a collection that Prisma doesn't manage. So the read checks it. SQL codecs follow the same rule, most visibly on SQLite, which also stores any value in any column.
 
-It holds for every read that knows its fields: the ORM's reads and includes, prepared reads, the documents that a write returns, and the pipeline builder as long as it knows the shape of the documents. `db.raw` returns what is stored.
+It holds for every read whose fields Prisma knows: the ORM's reads and includes, prepared reads, the documents that a write returns, and the pipeline builder, for each field that the row type gives a type. `db.raw`, and a field of a pipeline whose type is `unknown`, return what is stored. Some reads don't follow the rule yet: [these are faults](#gaps-that-remain).
 
 ### What a read accepts
 
@@ -69,7 +69,7 @@ It holds for every read that knows its fields: the ORM's reads and includes, pre
 - **The codec decides about a value,** in its `fromWire`. The codecs of Prisma refuse what their type doesn't hold. An extension's codec that doesn't refuse returns the wrong value.
 - **Numbers.** MongoDB compares numbers by value, so a filter for the value that was read finds the document. An `Int` refuses a fraction and a number outside its range, because nothing is rounded. MongoDB compares a `decimal` by value, too, but accepting it can be added later, and refusing it later can't.
 - **`null` in a required `Json` or `Bson` field** fails although the type holds `null`, because a write refuses it there. In a list, a write accepts it.
-- **Enums.** On SQL the database checks the members, so queries don't. On MongoDB nothing does where there is no validator. The discriminator of a model with variants isn't checked: its value says which kind of document this is.
+- **Enums.** On SQL the database checks the members, so queries don't. On MongoDB nothing does where there is no validator. The discriminator of a model with variants [isn't checked yet](#gaps-that-remain).
 - **A dotted key in `addFields`** such as `'homes.label'`. The list `homes` is decoded and checked, as without the stage. Where it is missing, MongoDB creates one document in its place, and the read fails, because the row type says that `homes` is a list.
 - **A codec that the client lacks.** A query whose result has such a field fails with `RUNTIME.CODEC_DESCRIPTOR_MISSING` before the command is sent. If the check came when the document is read, an update would be stored and the call would fail, and a retry would count twice.
 
@@ -79,7 +79,7 @@ Prisma 6 leaves an unset list out of the document. So with a contract read from 
 
 [^POS-30749]: **POS-30749.** A missing or `null` required list must read as `[]`, and not fail. *Applies to:* MongoDB, only for a managed collection of a contract read from a Prisma 6 schema, also inside a composite value.
 
-The query builder's `missingListMeansEmpty` decides where this holds. The collection is `managed`, the contract holds no validator for it, and it isn't a time series, which Prisma 6 doesn't have. Only the reader of Prisma 6 schemas writes such a contract. For an included document, its own collection decides.
+This holds where the collection is `managed`, the contract holds no validator for it, and it isn't a time series, which Prisma 6 doesn't have. Only the reader of Prisma 6 schemas writes such a contract. For an included document, its own collection decides.
 
 Elsewhere such a list fails the read. A managed collection of a Prisma 8 contract has a validator that requires the key, so a document without it is a defect that should be seen. On another collection nothing says that a missing list means an empty one, and `String[]?` can say that it may be missing.
 
@@ -97,7 +97,7 @@ The list is filled in the row only. Nothing is written, and `where({ tags: [] })
 
 ## Gaps that remain
 
-For these, a read can still return a value that contradicts its type:
+These reads don't follow the rule yet: they can return a value that contradicts its type. Each contradicts the decision above, and "what an editor shows is what a query returns" in [Types and values](../../design/subjects/types-and-values.md). They are faults to be mended, and not exceptions: nobody may rely on one, or repeat it elsewhere.
 
 - **The fields of a variant, read through its base.** The shape has the base's fields only.
 - **An include whose target is a variant.** Its own fields are checked. The base's fields, which the row's type doesn't have either, come back as they are stored.
@@ -106,7 +106,7 @@ For these, a read can still return a value that contradicts its type:
 - **The parameters of a type.** A `Vector(4)` that holds three numbers is returned, because the client has one codec for each type, without its parameters ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version,%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)).
 - **A composite type inside itself,** below the first level.
 - **Embedded models.**
-- **A pipeline after a stage where the builder loses the shape,** such as `group` or `lookup`, and a field that it computes. After a dotted key in `project`, such as `'address.label'`, that field isn't checked.
+- **A pipeline after a stage such as `group` or `lookup`,** and a field that it computes. The row type still has their types, but the plan doesn't describe them, so nothing is decoded or checked. After a dotted key in `project`, such as `'address.label'`, that field isn't checked.
 - **A required value in an optional embedded document, after a dotted key in `addFields`** such as `'address.label'`. If it is missing, it reads as `null`, because the stage can have created the document.
 
 ## Consequences
