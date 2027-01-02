@@ -54,7 +54,6 @@ export function loadPrisma6Schema(absolutePath: string, reportWarning?: ReportWa
   });
 }
 
-/** Loads schema text as `loadPrisma6Schema` loads a file. */
 export async function loadPrisma6SchemaText(text: string, reportWarning?: ReportWarning) {
   const directory = await mkdtemp(join(tmpdir(), 'prisma6-schema-'));
   try {

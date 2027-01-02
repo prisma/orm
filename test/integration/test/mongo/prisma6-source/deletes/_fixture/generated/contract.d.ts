@@ -17,7 +17,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'61e19bda1d4b793b9d2d01302cc3fb9777faeac2b5c5a07e71c7f961c21c8a28'>;
+  StorageHashBase<'bb7bb832abd3dabdca41b892068412b44a6209b55dd4955d88de6be92811a0d4'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -57,23 +57,11 @@ export namespace Models {
     author: unbound_User | null;
     readonly [RelationKeys]?: 'author';
   };
-  export type unbound_Domain = {
-    id: FieldOutputTypes['unbound']['Domain']['id'];
-    teamSlug: FieldOutputTypes['unbound']['Domain']['teamSlug'];
-    team: unbound_Team | null;
-    readonly [RelationKeys]?: 'team';
-  };
   export type unbound_Invoice = {
     id: FieldOutputTypes['unbound']['Invoice']['id'];
     userId: FieldOutputTypes['unbound']['Invoice']['userId'];
     user: unbound_User;
     readonly [RelationKeys]?: 'user';
-  };
-  export type unbound_Member = {
-    id: FieldOutputTypes['unbound']['Member']['id'];
-    teamSlug: FieldOutputTypes['unbound']['Member']['teamSlug'];
-    team: unbound_Team | null;
-    readonly [RelationKeys]?: 'team';
   };
   export type unbound_Post = {
     authorId: FieldOutputTypes['unbound']['Post']['authorId'];
@@ -89,13 +77,6 @@ export namespace Models {
     post: unbound_Post;
     readonly [RelationKeys]?: 'post';
   };
-  export type unbound_Team = {
-    id: FieldOutputTypes['unbound']['Team']['id'];
-    slug: FieldOutputTypes['unbound']['Team']['slug'];
-    domains: unbound_Domain[];
-    members: unbound_Member[];
-    readonly [RelationKeys]?: 'domains' | 'members';
-  };
   export type unbound_User = {
     id: FieldOutputTypes['unbound']['User']['id'];
     name: FieldOutputTypes['unbound']['User']['name'];
@@ -110,12 +91,9 @@ export declare const models: {
   unbound: {
     Attachment: Models.unbound_Attachment;
     Comment: Models.unbound_Comment;
-    Domain: Models.unbound_Domain;
     Invoice: Models.unbound_Invoice;
-    Member: Models.unbound_Member;
     Post: Models.unbound_Post;
     Report: Models.unbound_Report;
-    Team: Models.unbound_Team;
     User: Models.unbound_User;
   };
 };
@@ -132,22 +110,9 @@ type ContractBase = Omit<
           readonly collection: {
             readonly Attachment: MongoCollection;
             readonly Comment: MongoCollection;
-            readonly Domain: MongoCollection;
             readonly Invoice: MongoCollection;
-            readonly Member: MongoCollection;
             readonly Post: MongoCollection;
             readonly Report: MongoCollection;
-            readonly Team: {
-              readonly indexes: readonly [
-                {
-                  readonly keys: readonly [{ readonly direction: 1; readonly field: 'slug' }];
-                  readonly kind: 'mongo-index';
-                  readonly name: 'Team_slug_key';
-                  readonly unique: true;
-                },
-              ];
-              readonly kind: 'mongo-collection';
-            };
             readonly User: MongoCollection;
           };
         };
@@ -165,12 +130,9 @@ type ContractBase = Omit<
       readonly model: 'Attachment';
     };
     readonly Comment: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Comment' };
-    readonly Domain: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Domain' };
     readonly Invoice: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Invoice' };
-    readonly Member: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Member' };
     readonly Post: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
     readonly Report: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Report' };
-    readonly Team: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Team' };
     readonly User: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
@@ -243,39 +205,6 @@ type ContractBase = Omit<
               };
             };
           };
-          readonly Domain: {
-            readonly fields: {
-              readonly id: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/objectId@1' };
-              };
-              readonly teamSlug: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
-              };
-            };
-            readonly relations: {
-              readonly team: {
-                readonly to: {
-                  readonly namespace: 'unbound' & NamespaceId;
-                  readonly model: 'Team';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: true;
-                readonly on: {
-                  readonly localFields: readonly ['teamSlug'];
-                  readonly targetFields: readonly ['slug'];
-                };
-              };
-            };
-            readonly storage: {
-              readonly collection: 'Domain';
-              readonly fields: {
-                readonly id: { readonly field: '_id' };
-                readonly teamSlug: { readonly field: 'teamSlug' };
-              };
-            };
-          };
           readonly Invoice: {
             readonly fields: {
               readonly id: {
@@ -306,39 +235,6 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly id: { readonly field: '_id' };
                 readonly userId: { readonly field: 'userId' };
-              };
-            };
-          };
-          readonly Member: {
-            readonly fields: {
-              readonly id: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/objectId@1' };
-              };
-              readonly teamSlug: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
-              };
-            };
-            readonly relations: {
-              readonly team: {
-                readonly to: {
-                  readonly namespace: 'unbound' & NamespaceId;
-                  readonly model: 'Team';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: true;
-                readonly on: {
-                  readonly localFields: readonly ['teamSlug'];
-                  readonly targetFields: readonly ['slug'];
-                };
-              };
-            };
-            readonly storage: {
-              readonly collection: 'Member';
-              readonly fields: {
-                readonly id: { readonly field: '_id' };
-                readonly teamSlug: { readonly field: 'teamSlug' };
               };
             };
           };
@@ -427,49 +323,6 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly id: { readonly field: '_id' };
                 readonly postId: { readonly field: 'postId' };
-              };
-            };
-          };
-          readonly Team: {
-            readonly fields: {
-              readonly id: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/objectId@1' };
-              };
-              readonly slug: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
-              };
-            };
-            readonly relations: {
-              readonly domains: {
-                readonly to: {
-                  readonly namespace: 'unbound' & NamespaceId;
-                  readonly model: 'Domain';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['slug'];
-                  readonly targetFields: readonly ['teamSlug'];
-                };
-              };
-              readonly members: {
-                readonly to: {
-                  readonly namespace: 'unbound' & NamespaceId;
-                  readonly model: 'Member';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['slug'];
-                  readonly targetFields: readonly ['teamSlug'];
-                };
-              };
-            };
-            readonly storage: {
-              readonly collection: 'Team';
-              readonly fields: {
-                readonly id: { readonly field: '_id' };
-                readonly slug: { readonly field: 'slug' };
               };
             };
           };

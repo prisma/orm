@@ -85,10 +85,10 @@ import {
 } from './indexes';
 import {
   actionsInEffect,
-  type ReferentialAction,
-  type RelationActions,
+  type Prisma6ReferentialAction,
+  type RelationWithActions,
   referentialActionNamed,
-  referentialActionsNotApplied,
+  referentialActionsWarning,
 } from './referential-actions';
 import {
   fieldSiteKey,
@@ -548,8 +548,8 @@ export function interpretPrisma6Documents(
       diagnostics: inSourceOrder(diagnostics, input.documents),
     });
   }
-  const notApplied = referentialActionsNotApplied(readRelationActions(allModels));
-  if (notApplied !== undefined) input.reportWarning?.(notApplied);
+  const actionsWarning = referentialActionsWarning(relationsWithActions(allModels));
+  if (actionsWarning !== undefined) input.reportWarning?.(actionsWarning);
   return ok(built.value.contract);
 }
 
@@ -1569,8 +1569,8 @@ interface RelationArguments {
   readonly name: string | undefined;
   readonly fields: readonly string[] | undefined;
   readonly references: readonly string[] | undefined;
-  readonly onDelete: ReferentialAction | undefined;
-  readonly onUpdate: ReferentialAction | undefined;
+  readonly onDelete: Prisma6ReferentialAction | undefined;
+  readonly onUpdate: Prisma6ReferentialAction | undefined;
 }
 
 function readRelationArguments(
@@ -1582,7 +1582,7 @@ function readRelationArguments(
   let name: string | undefined;
   let fields: readonly string[] | undefined;
   let references: readonly string[] | undefined;
-  const actions: { onDelete?: ReferentialAction; onUpdate?: ReferentialAction } = {};
+  const actions: { onDelete?: Prisma6ReferentialAction; onUpdate?: Prisma6ReferentialAction } = {};
   let rejected = false;
   const invalid = (what: string, span: PslSpan): void => {
     rejected = true;
@@ -1729,7 +1729,7 @@ function optionalOverRequiredKey(
   keyNames: readonly string[],
   model: ModelSymbol,
   blockIdField: string | undefined,
-  onDelete: ReferentialAction | undefined,
+  onDelete: Prisma6ReferentialAction | undefined,
 ): string {
   const keys = keyNames.map((name) => `"${name}"`).join(', ');
   const required = keyNames.length === 1 ? `its key ${keys} is` : `its key fields ${keys} are`;
@@ -1916,29 +1916,32 @@ function readRelationFields(
   }
 }
 
-/** What the Prisma 6 client does for each relation that holds a key. It also acts for a relation field or model marked `@ignore`, which the contract leaves out, and a cascade reaches the relations behind an ignored model. */
-function readRelationActions(models: readonly Located<ModelSymbol>[]): RelationActions[] {
+/** The referential actions of every relation field that has `fields` and `references`. Pass all models, those marked `@@ignore` included: the contract leaves out ignored models and fields, but the Prisma 6 client still applies their actions, and a cascade can pass through an ignored model to others. */
+function relationsWithActions(models: readonly Located<ModelSymbol>[]): RelationWithActions[] {
   const modelNamed = new Map(models.map(({ symbol }) => [symbol.name, symbol]));
-  const relations: RelationActions[] = [];
+  const relations: RelationWithActions[] = [];
   for (const { symbol, sourceId } of models) {
     for (const field of Object.values(symbol.fields)) {
       const target = modelNamed.get(field.typeName);
       const relation = field.attributes.find((attribute) => attribute.name === 'relation');
       if (target === undefined || relation === undefined || field.list) continue;
-      const relationField = `${symbol.name}.${field.name}`;
-      const args = readRelationArguments(relation, relationField, sourceId, []);
+      const args = readRelationArguments(relation, `${symbol.name}.${field.name}`, sourceId, []);
       if (args?.fields === undefined || args.references === undefined) continue;
+      const changeableReferences = args.references.filter((name) =>
+        valueCanChange(target.fields[name]),
+      );
       relations.push({
-        relationField,
-        target: target.name,
-        references: args.references,
+        declaringModel: symbol.name,
+        fieldName: field.name,
+        targetModel: target.name,
+        changeableReferences,
         actions: actionsInEffect({
           onDelete: args.onDelete,
           onUpdate: args.onUpdate,
-          keyIsOptional: args.fields.every((name) => symbol.fields[name]?.optional === true),
-          referencedValueCanChange: args.references.some((name) =>
-            valueCanChange(target.fields[name]),
+          isEveryKeyFieldOptional: args.fields.every(
+            (name) => symbol.fields[name]?.optional === true,
           ),
+          changeableReferences,
         }),
         sourceId,
         span: field.span,

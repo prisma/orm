@@ -2,7 +2,7 @@ import type { ContractEmitResult } from '@internal/cli/contract-emit';
 import { disposeEmitQueue, executeContractEmit } from '@internal/cli/contract-emit';
 import { expandContractInputs, loadConfigForSections } from '@internal/config-loader';
 import { getEmittedArtifactPaths } from '@internal/emitter';
-import { extname, resolve } from 'pathe';
+import { extname, isAbsolute, relative, resolve } from 'pathe';
 import type { PrismaViteDevServer, PrismaVitePlugin, PrismaVitePluginOptions } from './types';
 
 const PLUGIN_NAME = 'prisma-vite-plugin-contract-emit';
@@ -18,6 +18,15 @@ const MODULE_GRAPH_EXTENSIONS = new Set([
   '.mts',
   '.cts',
 ]);
+
+type SourceWarning = NonNullable<ContractEmitResult['sourceWarnings']>[number];
+
+function formatSourceWarning({ code, message, sourceId, span }: SourceWarning): string {
+  const path = isAbsolute(sourceId) ? relative(process.cwd(), sourceId) : sourceId;
+  if (span === undefined) return `[${code}] ${path} ${message}`;
+  // biome-ignore lint/plugin/no-family-vocabulary: a text position in the source file; the span calls it column
+  return `[${code}] ${path}:${span.start.line}:${span.start.column} ${message}`;
+}
 
 /**
  * Creates a Vite plugin that automatically emits Prisma 8 contract artifacts.
@@ -137,6 +146,9 @@ export function prismaVitePlugin(
       log(`  → ${result.files.dts}`, 'debug');
       for (const { spaceId, path } of result.pinnedFiles) {
         log(`Wrote ${path} for extension pack space ${spaceId}`);
+      }
+      for (const warning of result.sourceWarnings ?? []) {
+        logWarning(formatSourceWarning(warning));
       }
 
       if (server) {

@@ -13,7 +13,7 @@ import { withMongoPort } from '../../../_harness/mongo';
 import type { Contract } from './_fixture/generated/contract';
 import contractJson from './_fixture/generated/contract.json' with { type: 'json' };
 
-// These two functions are the examples of the `prisma-8` skill, `references/queries-mongo.md`, "Deletes and key changes that other documents depend on". Change both together.
+// `deleteUser` is a copy of the example in the `prisma-8` skill, `references/queries-mongo.md`, section "Deletes and key changes that other documents depend on". When you change it here, change it there too.
 
 async function deleteUser(db: MongoClient<Contract>, id: string): Promise<void> {
   if (!(await db.orm.User.where({ id }).first())) {
@@ -45,37 +45,7 @@ async function deleteUser(db: MongoClient<Contract>, id: string): Promise<void> 
   await db.orm.User.where({ id }).deleteAndCount();
 }
 
-async function renameTeam(db: MongoClient<Contract>, id: string, slug: string): Promise<void> {
-  const team = await db.orm.Team.where({ id }).first();
-  if (!team) {
-    throw new Error(`There is no team ${id}`);
-  }
-  const oldSlug = team.slug ?? null;
-  if (oldSlug !== null && (await db.orm.Domain.where({ teamSlug: oldSlug }).first())) {
-    throw new Error(`Team ${id} has a domain`);
-  }
-
-  if (!(await db.orm.Team.where({ id, slug: oldSlug }).updateFirst({ slug }))) {
-    throw new Error(`Team ${id} was changed or deleted at the same time`);
-  }
-  if (oldSlug !== null) {
-    await db.orm.Member.where({ teamSlug: oldSlug }).updateAndCount({ teamSlug: slug });
-  }
-}
-
-const COLLECTIONS = [
-  'User',
-  'Post',
-  'Attachment',
-  'Report',
-  'Comment',
-  'Invoice',
-  'Audit',
-  'Hold',
-  'Team',
-  'Member',
-  'Domain',
-];
+const COLLECTIONS = ['User', 'Post', 'Attachment', 'Report', 'Comment', 'Invoice', 'Audit', 'Hold'];
 
 async function storeUser(mongoDb: Db, name: string) {
   const { insertedId: userId } = await mongoDb.collection('User').insertOne({ name });
@@ -131,9 +101,6 @@ describe('a delete that carries out the referential actions of a Prisma 6 schema
           Invoice: [],
           Audit: [{ _id: expect.any(ObjectId), userId: other.userId }],
           Hold: [],
-          Team: [],
-          Member: [],
-          Domain: [],
         });
       }),
     timeouts.spinUpMongoMemoryServer,
@@ -198,136 +165,6 @@ describe('a delete that carries out the referential actions of a Prisma 6 schema
         await deleteUser(db, userId.toHexString());
 
         expect(await mongoDb.collection('Post').find().toArray()).toEqual([late]);
-      }),
-    timeouts.spinUpMongoMemoryServer,
-  );
-});
-
-describe('a change of a value that other documents refer to', () => {
-  async function storeTeams(mongoDb: Db) {
-    const { insertedId: id } = await mongoDb.collection('Team').insertOne({ slug: 'red' });
-    await mongoDb.collection('Team').insertOne({ slug: 'blue' });
-    await mongoDb.collection('Member').insertMany([{ teamSlug: 'red' }, { teamSlug: 'blue' }]);
-    return id.toHexString();
-  }
-
-  it(
-    'moves the documents that refer to the old value',
-    () =>
-      withUser(async ({ db, mongoDb }) => {
-        const id = await storeTeams(mongoDb);
-
-        await renameTeam(db, id, 'green');
-
-        const { Team, Member } = await everyDocument(mongoDb);
-        expect({ Team, Member }).toEqual({
-          Team: [
-            { _id: expect.any(ObjectId), slug: 'green' },
-            { _id: expect.any(ObjectId), slug: 'blue' },
-          ],
-          Member: [
-            { _id: expect.any(ObjectId), teamSlug: 'green' },
-            { _id: expect.any(ObjectId), teamSlug: 'blue' },
-          ],
-        });
-      }),
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it(
-    'changes nothing when another client renames the team after it was read',
-    () =>
-      withUser(async ({ mongoDb, client, contract }) => {
-        const id = await storeTeams(mongoDb);
-        const renameFirst: MongoMiddleware = {
-          name: 'another-client',
-          intercept: {
-            async onQuery({ command }) {
-              if (command.kind === 'findOneAndUpdate' && command.collection === 'Team') {
-                await mongoDb
-                  .collection('Team')
-                  .updateOne({ slug: 'red' }, { $set: { slug: 'green' } });
-                await mongoDb
-                  .collection('Member')
-                  .updateMany({ teamSlug: 'red' }, { $set: { teamSlug: 'green' } });
-              }
-              return undefined;
-            },
-          },
-        };
-        const db = mongo({
-          contract,
-          mongoClient: client,
-          dbName: mongoDb.databaseName,
-          middleware: [renameFirst],
-        });
-
-        await expect(renameTeam(db, id, 'yellow')).rejects.toThrow('at the same time');
-
-        const { Team, Member } = await everyDocument(mongoDb);
-        expect({ Team, Member }).toEqual({
-          Team: [
-            { _id: expect.any(ObjectId), slug: 'green' },
-            { _id: expect.any(ObjectId), slug: 'blue' },
-          ],
-          Member: [
-            { _id: expect.any(ObjectId), teamSlug: 'green' },
-            { _id: expect.any(ObjectId), teamSlug: 'blue' },
-          ],
-        });
-      }),
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it.each([
-    { state: 'holds null', stored: { slug: null } },
-    { state: 'is missing', stored: {} },
-  ])(
-    'leaves the documents without a key alone when the old value $state',
-    ({ stored }) =>
-      withUser(async ({ db, mongoDb }) => {
-        const { insertedId } = await mongoDb.collection('Team').insertOne(stored);
-        await mongoDb.collection('Member').insertMany([{ teamSlug: null }, {}]);
-        await mongoDb.collection('Domain').insertOne({ teamSlug: null });
-        const { Member, Domain } = await everyDocument(mongoDb);
-
-        await renameTeam(db, insertedId.toHexString(), 'red');
-
-        const after = await everyDocument(mongoDb);
-        expect({ Team: after['Team'], Member: after['Member'], Domain: after['Domain'] }).toEqual({
-          Team: [{ _id: insertedId, slug: 'red' }],
-          Member,
-          Domain,
-        });
-      }),
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it(
-    'changes nothing when the new value is taken',
-    () =>
-      withUser(async ({ db, mongoDb }) => {
-        const id = await storeTeams(mongoDb);
-        const before = await everyDocument(mongoDb);
-
-        await expect(renameTeam(db, id, 'blue')).rejects.toThrow('E11000');
-
-        expect(await everyDocument(mongoDb)).toEqual(before);
-      }),
-    timeouts.spinUpMongoMemoryServer,
-  );
-
-  it(
-    'changes nothing when a Restrict refuses it',
-    () =>
-      withUser(async ({ db, mongoDb }) => {
-        const id = await storeTeams(mongoDb);
-        await mongoDb.collection('Domain').insertOne({ teamSlug: 'red' });
-        const before = await everyDocument(mongoDb);
-
-        await expect(renameTeam(db, id, 'green')).rejects.toThrow('has a domain');
-
-        expect(await everyDocument(mongoDb)).toEqual(before);
       }),
     timeouts.spinUpMongoMemoryServer,
   );

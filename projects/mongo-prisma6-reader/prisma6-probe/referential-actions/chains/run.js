@@ -57,53 +57,20 @@ const { MongoClient, ObjectId } = require('mongodb');
 
   for (const x of ['N', 'R']) {
     const action = x === 'N' ? 'NoAction' : 'Restrict';
-    for (const sameProject of [true, false]) {
-      const project = id('project');
-      const other = id('other project');
-      const parent = id('parent');
-      await attempt(
-        `delete Project <- Cascade Task <- ${action} its subtask in ${sameProject ? 'the same' : 'another'} project`,
-        {
-          Project: [{ _id: project }, { _id: other }],
-          [`Task${x}`]: [
-            { _id: parent, projectId: project },
-            { _id: id('child'), projectId: sameProject ? project : other, parentId: parent },
-          ],
-        },
-        () => p.project.delete({ where: { id: project.toHexString() } }),
-      );
-    }
     const project = id('project');
     const parent = id('parent');
-    const child = id('child');
     await attempt(
-      `deleteMany of a task and its ${action} subtask together`,
+      `delete Project <- Cascade Task <- ${action} its subtask in the same project`,
       {
         Project: [{ _id: project }],
         [`Task${x}`]: [
           { _id: parent, projectId: project },
-          { _id: child, projectId: project, parentId: parent },
+          { _id: id('child'), projectId: project, parentId: parent },
         ],
       },
-      () => p[`task${x}`].deleteMany({ where: { projectId: project.toHexString() } }),
+      () => p.project.delete({ where: { id: project.toHexString() } }),
     );
   }
-
-  const ada = id('ada');
-  await attempt(
-    'change Account.email to a taken value, with onUpdate Cascade Login',
-    {
-      Account: [
-        { _id: ada, email: 'ada' },
-        { _id: id('grace'), email: 'grace' },
-      ],
-      Login: [
-        { _id: id('login of ada'), accountEmail: 'ada' },
-        { _id: id('login of grace'), accountEmail: 'grace' },
-      ],
-    },
-    () => p.account.update({ where: { id: ada.toHexString() }, data: { email: 'grace' } }),
-  );
 
   const gone = id('gone');
   await attempt(

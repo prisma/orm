@@ -1139,7 +1139,17 @@ The Prisma 6 schema has no `datasource` block, or its `provider` is not `mongodb
 
 A warning, not an error: `contract emit` still writes the contract. MongoDB has no foreign keys, so the Prisma 6 client itself carries out `onDelete` and `onUpdate`, and Prisma 8 does not. Deleting a user through Prisma 8 leaves the posts that refer to that user as they are, whatever the schema says.
 
-The message lists every relation concerned under its action, with what the action answers to: `Post.author (User)` for `onDelete`, because posts refer to a user, and `Login.user (User.email)` for `onUpdate`, because logins refer to the user's email. The actions the schema writes come first. The others are marked "the Prisma 6 default", because Prisma 6 also acts where nothing is written: `onDelete` is then `Restrict` when any field in `fields:` is required and `SetNull` when all are optional, and `onUpdate` is `Cascade`.
+The message says what Prisma 6 does, grouped by what your code does:
+
+```text
+When a document of User is deleted:
+  Cascade: Post.author
+  Restrict by default: Login.user
+When User.email changes:
+  Cascade by default: Login.user
+```
+
+After each action stand the relation fields it applies to: `Post.author` says that posts refer to a user. "By default" marks an action the schema doesn't write, because Prisma 6 also acts there: `onDelete` is then `Restrict` when any field in `fields:` is required and `SetNull` when all are optional, and `onUpdate` is `Cascade`. The models for which the schema writes an action come first.
 
 Where code moves to Prisma 8, carry out the actions in that code:
 
@@ -1156,7 +1166,7 @@ Where code moves to Prisma 8, carry out the actions in that code:
 The order matters, because nothing undoes a change made before a check failed:
 
 - **A delete:** check every `Restrict` and `NoAction`, also for the documents a `Cascade` will delete. Then change the documents furthest from the deleted one first, and delete that one last. After a failure in between, run it again.
-- **A change of value:** check every `Restrict` and `NoAction`, and read the old value. Then change the document first, and only if it still has the old value: another client may have changed it. The field is unique, so a value that is taken is refused there, before anything else changed. Write the keys that hold the old value last. After a failure in between, running it again does not help, because the document no longer holds the old value.
+- **A change of value:** check every `Restrict` and `NoAction`, and read the old value, because the related documents hold it. Change the document first, and only while it still has the old value, then the related documents. A failure in between has to be repaired by hand, and two such changes of one document must not overlap.
 - **A value that is `null` or missing:** when a relation refers to an optional field and the document has no value there, nothing refers to the document, so skip the relation. Don't look for documents whose key is `null`: that matches every document without a key, and Prisma 6 leaves those alone. For a key of several fields, skip it when any of them is `null`.
 - **A `SetNull` on a key that another relation refers to** changes a value, so the `onUpdate` of that relation applies, `Restrict` included.
 
@@ -1166,7 +1176,7 @@ If you wrote an `onUpdate` on a relation that refers to the field stored as `_id
 
 Prisma 6 also acts for relation fields and models marked `@ignore`, so they are listed too. When only the relation field is ignored, the contract still has its model and key, so change its documents like any others. A model marked `@@ignore` is not in the contract: change its documents with `db.query.rawCommand(new RawDeleteManyCommand('Audit', { userId: new ObjectId(id) }))` or `RawUpdateManyCommand`, and look for one with `RawAggregateCommand`. They take the names and values as MongoDB stores them. The `prisma-8` skill shows a delete that uses them. A `Cascade` can delete documents of such a model, so the relations that refer to it are listed as well.
 
-Reported once, at the first relation field it lists, by the Prisma 6 MongoDB contract source (`prisma6Schema`), and only when the schema is read without errors. In a successful result's `diagnostics` it has severity `warn`. `summary` is `<file>:<line>:<column> <message>`, `where` carries `path` and `line`, and `meta` carries the source's `span`.
+Reported once, at the first relation field in the schema that refers to the first model it lists, by the Prisma 6 MongoDB contract source (`prisma6Schema`), and only when the schema is read without errors. In a successful result's `diagnostics` it has severity `warn`. `summary` is `<file>:<line>:<column> <message>`, `where` carries `path` and `line`, and `meta` carries the source's `span`.
 
 ### PSL.PRISMA6_MONGO_RELATION_MAP_UNSUPPORTED
 

@@ -302,19 +302,22 @@ Prisma 8 performs no `onDelete` or `onUpdate` on MongoDB: a delete succeeds and 
 
 **Deleting a document that others refer to.** Before you write or port a delete:
 
-1. In that list, find every `onDelete` entry that names the model you delete from, such as `Post.author (User)`: posts refer to a user through `Post.author`. Do the same for each model whose documents a `Cascade` deletes. When a `SetNull` clears a key that an `onUpdate` entry names, such as `Reply.comment (Comment.authorId)`, take that action too: clearing the key changes the value it refers to.
-2. When a relation refers to an optional field and the document has no value there, skip the relation: nothing refers to the document. Never pass that `null` to `where` or `MongoFieldFilter.in`, because it matches every document without a key, and a delete would remove them all. For a key of several fields, skip it when any of them is `null`. `renameTeam` below shows this.
+1. In the warning, read the part "When a document of User is deleted" for the model you delete from. `Post.author` there says that posts refer to a user. Read the same part for each model whose documents a `Cascade` deletes. When a `SetNull` clears a key that has a part of its own, such as "When Comment.authorId changes", take its actions too: clearing the key changes the value.
+2. When a relation refers to an optional field and the document has no value there, skip the relation: nothing refers to the document. Never pass that `null` to `where` or `MongoFieldFilter.in`, because it matches every document without a key, and a delete would remove them all. For a key of several fields, skip it when any of them is `null`.
 3. Check every `Restrict` and `NoAction` you found before you change anything, at every level. Prisma 6 refuses the delete for both, even when the document that refers would be deleted as well: a task with a subtask blocks the delete of their project.
 4. Then change the related documents, those furthest from the deleted one first: delete them for `Cascade`, set their key to `null` for `SetNull`. Delete the document itself last, so that after a failure you can run the delete again.
 
 For example, these are the lines of the warning for a delete of a user:
 
 ```text
-onDelete: Cascade: Post.author (User), Attachment.post (Post), Audit.user (User)
-onDelete: Restrict: Hold.user (User)
-onDelete: NoAction: Report.post (Post)
-onDelete: SetNull (the Prisma 6 default): Comment.author (User)
-onDelete: Restrict (the Prisma 6 default): Invoice.user (User)
+When a document of User is deleted:
+  Cascade: Post.author, Audit.user
+  Restrict: Hold.user
+  SetNull by default: Comment.author
+  Restrict by default: Invoice.user
+When a document of Post is deleted:
+  Cascade: Attachment.post
+  NoAction: Report.post
 ```
 
 `Audit` and `Hold` are marked `@@ignore`, so they are not in `db.orm`: read and change their documents with raw commands, which take the names and values as MongoDB stores them.
@@ -361,35 +364,9 @@ async function deleteUser(id: string): Promise<void> {
 }
 ```
 
-**Changing a value that others refer to.** Look for the `onUpdate` entries that name the field, such as `Member.team (Team.slug)`. Here the document itself comes first, not last: the field is unique, so a value that is taken is refused before anything else changed. Read the old value before that, because the related documents hold it, and let the update match it, with `updateFirst`, which returns `null` when nothing matched. In this example, `Member.team` is `Cascade`, `Domain.team` is `Restrict`, and `slug` is optional:
+**Changing a value that others refer to.** Read the part of the warning for the field, such as "When User.email changes", and check its `Restrict` and `NoAction` first. Read the old value before you change it, because the related documents hold it. Then change the document itself first, and only while it still has the old value: `updateFirst` with the old value in `where` returns `null` when another client was faster. Change the related documents last. A failure in between has to be repaired by hand, because the document no longer holds the old value, and two such changes of one document must not overlap.
 
-```typescript
-async function renameTeam(id: string, slug: string): Promise<void> {
-  const team = await db.orm.Team.where({ id }).first();
-  if (!team) {
-    throw new Error(`There is no team ${id}`);
-  }
-  // Nothing refers to a team without a slug.
-  const oldSlug = team.slug ?? null;
-  if (oldSlug !== null && (await db.orm.Domain.where({ teamSlug: oldSlug }).first())) {
-    throw new Error(`Team ${id} has a domain`);
-  }
-
-  // Only while the old slug is still there: after another rename, no member has it any more.
-  if (!(await db.orm.Team.where({ id, slug: oldSlug }).updateFirst({ slug }))) {
-    throw new Error(`Team ${id} was changed or deleted at the same time`);
-  }
-  if (oldSlug !== null) {
-    await db.orm.Member.where({ teamSlug: oldSlug }).updateAndCount({ teamSlug: slug });
-  }
-}
-```
-
-For `SetNull`, write `null` in the last step. When a `Cascade` writes a key that another `onUpdate` entry names, follow that entry too, and check its `Restrict` first.
-
-**What this can't prevent.** Each step is a write of its own, so a failure between two of them leaves the work half done. A delete can be run again. A change of value can't, because the document no longer holds the old value: repair the related documents by hand, from the old value. A MongoDB transaction would keep the steps together, but this client cannot start one yet (pitfall 7 below). With or without one, a post that another client adds at the same moment can be left pointing at a user that is gone, and a member added with the old slug keeps it.
-
-**`@updatedAt` moves.** Every update of a related document through Prisma 8, for a `SetNull` too, also sets its `@updatedAt` field; Prisma 6 leaves it alone.
+**What this can't prevent.** Each step is a write of its own, so a failure between two of them leaves the work half done. A MongoDB transaction would keep the steps together, but this client cannot start one yet (pitfall 7 below). With or without one, a post that another client adds at the same moment can be left pointing at a user that is gone.
 
 ## Workflow — Aggregates
 
