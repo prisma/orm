@@ -27,7 +27,7 @@ Files that are already in the project stay as they are: do not edit or rewrite o
 
 ### Read the plan before you apply it
 
-The plan lists every collection under "What changed", because each one now has its list of documents. That is expected. When nothing else in the schema changed, the only operations are those of `mongo-number-fields` and `mongo-time-patterns`: one "Update validator" for each managed collection with an `Int`, `BigInt`, `Float`, `Time` or `Duration` field, which names only such fields as changed. Without such a collection the migration has no operations, and the command says so.
+The plan lists every collection under "What changed", because each one now has its list of documents. That is expected. When nothing else in the schema changed, the only operations are those of `mongo-number-fields` and `mongo-time-patterns`: one "Update validator" for each managed collection with an `Int`, `BigInt`, `Float`, `Time` or `Duration` field, which names only such fields as changed. A `Time` or a `Duration` that names an enum doesn't count. Without such a collection the migration has no operations, and the command says so.
 
 Any other operation comes from a change to the schema that was not noticed when it was made: in a collection whose control policy is not `managed`, or while the project used a Prisma 6 schema. The plan does not always ask about such a change. For a field that got another stored name, it renames the field in the documents of a collection that is `managed`. Check what the documents hold before you apply it or answer a question.
 
