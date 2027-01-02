@@ -7,6 +7,7 @@ import {
   type MongoIndex,
   type PolymorphicIndexScope,
 } from '@internal/mongo-contract';
+import type { NonExhaustive } from '@internal/utils/types';
 import {
   collationsByCollection,
   defaultIndexNameOf,
@@ -35,12 +36,7 @@ export interface RelationIndexRefusal {
   readonly takenByUnique: boolean;
   /** Why that index does not serve the relation: it does not begin with the relation's fields, has a key that is neither ascending nor descending, is sparse, has a filter, holds only the documents of another variant, or has another collation than its collection. Undefined when another relation gets the index. */
   readonly notServingReason:
-    | 'collation'
-    | 'fields'
-    | 'filter'
-    | 'keyKind'
-    | 'sparse'
-    | 'variant'
+    | NonExhaustive<'collation' | 'fields' | 'filter' | 'keyKind' | 'sparse' | 'variant'>
     | undefined;
   /** The relation's join fields, by their names in the source. */
   readonly localFields: readonly string[];

@@ -535,7 +535,7 @@
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property kind: 'relationIndexNameTaken'
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property localFields: readonly string[]
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property name: string
-./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property notServingReason: 'collation' | 'fields' | 'filter' | 'keyKind' | 'sparse' | 'variant' | undefined
+./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property notServingReason: NonExhaustive<'collation' | 'fields' | 'filter' | 'keyKind' | 'sparse' | 'variant'> | undefined
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property suggestedIndexName: string
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property takenBy: IndexKey | RelationKey
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property takenByUnique: boolean
@@ -688,7 +688,7 @@
 ./contract-ts: interface RelationIndexRefusal, readonly required property kind: 'relationIndexNameTaken'
 ./contract-ts: interface RelationIndexRefusal, readonly required property localFields: readonly string[]
 ./contract-ts: interface RelationIndexRefusal, readonly required property name: string
-./contract-ts: interface RelationIndexRefusal, readonly required property notServingReason: 'collation' | 'fields' | 'filter' | 'keyKind' | 'sparse' | 'variant' | undefined
+./contract-ts: interface RelationIndexRefusal, readonly required property notServingReason: NonExhaustive<'collation' | 'fields' | 'filter' | 'keyKind' | 'sparse' | 'variant'> | undefined
 ./contract-ts: interface RelationIndexRefusal, readonly required property suggestedIndexName: string
 ./contract-ts: interface RelationIndexRefusal, readonly required property takenBy: IndexKey | RelationKey
 ./contract-ts: interface RelationIndexRefusal, readonly required property takenByUnique: boolean

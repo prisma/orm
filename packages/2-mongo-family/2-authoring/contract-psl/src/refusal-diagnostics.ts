@@ -322,10 +322,14 @@ export function relationIndexDiagnostic(
       ? indexSiteOf(sites, takenBy.model, takenBy.position).label
       : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
   const ownIndex = `@@index([${localFields.join(', ')}], map: "${refusal.suggestedIndexName}") on model "${key.model}"`;
+  const because =
+    notServingReason !== undefined && Object.hasOwn(NOT_SERVING_REASONS, notServingReason)
+      ? `, because ${NOT_SERVING_REASONS[notServingReason]}`
+      : '';
   const problem =
-    notServingReason === undefined
-      ? `${holder} has the same name`
-      : `${holder} already has that name and does not serve the relation, because ${NOT_SERVING_REASONS[notServingReason]}`;
+    takenBy.kind === 'index'
+      ? `${holder} already has that name and does not serve the relation${because}`
+      : `${holder} has the same name`;
   const wayOut =
     takenBy.kind === 'relation'
       ? `Write ${ownIndex} for this relation`
