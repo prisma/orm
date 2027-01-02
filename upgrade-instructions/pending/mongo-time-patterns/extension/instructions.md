@@ -27,7 +27,7 @@ export const airportCode = mongoDataType('acme/airport-code', {
 ```
 
 - Every text that `toWire` of a codec writes must match the pattern, and `fromWire` must read every text that matches. Compare the two in a test.
-- In MongoDB, `$` also matches before a final line break, so end the pattern in `$(?!\n)`. Try it on a MongoDB server, because its engine for regular expressions isn't JavaScript's.
+- In MongoDB, `$` also matches before a final line break, so end the pattern in `$(?!\n)`. Begin it with `^`, or it also accepts text before the value. Try it on a MongoDB server, because its engine for regular expressions isn't JavaScript's.
 - The text of the pattern is in the storage hash of your users' managed collections. A change to it, and adding one to a type that you have released, gives them a validator update, which stops if a stored text doesn't fit.
 - `mongoDataType` refuses a wrong declaration with `CONTRACT.DATA_TYPE_TEXT_FORM_INVALID`, and the message says what to write. A type can't have both `textForm` and `accepts`.
 
