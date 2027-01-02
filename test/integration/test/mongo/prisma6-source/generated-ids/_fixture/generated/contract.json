@@ -1,0 +1,518 @@
+{
+  "formatVersion": 1,
+  "targetFamily": "mongo",
+  "target": "mongo",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "roots": {
+    "Cuid": {
+      "model": "Cuid",
+      "namespace": "unbound"
+    },
+    "Cuid1": {
+      "model": "Cuid1",
+      "namespace": "unbound"
+    },
+    "Cuid2": {
+      "model": "Cuid2",
+      "namespace": "unbound"
+    },
+    "Event": {
+      "model": "Event",
+      "namespace": "unbound"
+    },
+    "Nanoid": {
+      "model": "Nanoid",
+      "namespace": "unbound"
+    },
+    "Ulid": {
+      "model": "Ulid",
+      "namespace": "unbound"
+    },
+    "Uuid": {
+      "model": "Uuid",
+      "namespace": "unbound"
+    },
+    "Uuid4": {
+      "model": "Uuid4",
+      "namespace": "unbound"
+    },
+    "Uuid7": {
+      "model": "Uuid7",
+      "namespace": "unbound"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Cuid": {
+            "fields": {
+              "code": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Cuid",
+              "fields": {
+                "code": {
+                  "field": "short_code"
+                },
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "Cuid1": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Cuid1",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "Cuid2": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Cuid2",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "Event": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "uuidId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "uuid": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "uuidId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Uuid",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "Event",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "uuidId": {
+                  "field": "uuidId"
+                }
+              }
+            }
+          },
+          "Nanoid": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "slug": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Nanoid",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "slug": {
+                  "field": "slug"
+                }
+              }
+            }
+          },
+          "Ulid": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Ulid",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "Uuid": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "token": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "events": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "uuidId"
+                  ]
+                },
+                "to": {
+                  "model": "Event",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "Uuid",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "label": {
+                  "field": "label"
+                },
+                "token": {
+                  "field": "token"
+                }
+              }
+            }
+          },
+          "Uuid4": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Uuid4",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "Uuid7": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Uuid7",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "namespaces": {
+      "unbound": {
+        "entries": {
+          "collection": {
+            "Cuid": {
+              "kind": "mongo-collection"
+            },
+            "Cuid1": {
+              "kind": "mongo-collection"
+            },
+            "Cuid2": {
+              "kind": "mongo-collection"
+            },
+            "Event": {
+              "kind": "mongo-collection"
+            },
+            "Nanoid": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "slug"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "Nanoid_slug_key",
+                  "unique": true
+                }
+              ],
+              "kind": "mongo-collection"
+            },
+            "Ulid": {
+              "kind": "mongo-collection"
+            },
+            "Uuid": {
+              "kind": "mongo-collection"
+            },
+            "Uuid4": {
+              "kind": "mongo-collection"
+            },
+            "Uuid7": {
+              "kind": "mongo-collection"
+            }
+          }
+        },
+        "id": "unbound",
+        "kind": "mongo-database"
+      }
+    },
+    "storageHash": "1b3d49c0ae94ec27bee57a8415481b058540cff5456a21af12aa228a561004ad"
+  },
+  "execution": {
+    "executionHash": "ab678a3e9de46e7574501ed09666e631adf882fe56acf36ba16ca6afd12cae50",
+    "mutations": {
+      "defaults": [
+        {
+          "onCreate": {
+            "id": "cuid2",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Cuid",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "cuid2",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Cuid",
+            "field": "short_code",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "cuid2",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Cuid1",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "cuid2",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Cuid2",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "cuid2",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Event",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "nanoid",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Nanoid",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "nanoid",
+            "kind": "generator",
+            "params": {
+              "size": 8
+            }
+          },
+          "ref": {
+            "entry": "Nanoid",
+            "field": "slug",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "ulid",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Ulid",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Uuid",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Uuid",
+            "field": "token",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Uuid4",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Uuid7",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        }
+      ]
+    }
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "meta": {},
+  "_generated": {
+    "warning": "⚠️  GENERATED FILE - DO NOT EDIT",
+    "message": "This file is automatically generated by \"prisma contract emit\".",
+    "regenerate": "To regenerate, run: prisma contract emit"
+  }
+}

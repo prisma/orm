@@ -36,8 +36,12 @@ describe('the generators the Mongo runtime adapter registers', () => {
       nanoid: generate('nanoid'),
       nanoid8: generate('nanoid', { size: 8 }),
     }).toEqual({
-      uuidv4: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/),
-      uuidv7: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/),
+      uuidv4: expect.stringMatching(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      ),
+      uuidv7: expect.stringMatching(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      ),
       cuid2: expect.stringMatching(/^[a-z][0-9a-z]{23}$/),
       ulid: expect.stringMatching(/^[0-9A-Z]{26}$/),
       ksuid: expect.stringMatching(/^[0-9A-Za-z]{27}$/),

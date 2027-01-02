@@ -14,7 +14,7 @@ Each pull request stays a draft until both review passes are clean, manual QA is
 | 2 | `reader-ids` | TML-4386 | 1, so that the reader never accepts an id that `create` lets you omit | The reader accepts ids of any type MongoDB allows, `now()` and `@updatedAt` on optional fields, `Unsupported`, and a relation with `@ignore` on one side only | Merged, prisma/orm#31629 |
 | 3 | `referential-actions` | TML-3339 | 2 | The reader accepts `onDelete` and `onUpdate`, and one warning lists what Prisma 8 does not do | In review, prisma/orm#31631 |
 | 4 | `id-lists` | TML-4387, TML-4458 | 2 (same reader code) | The reader and MongoDB PSL read a to-many relation from an id list, and `include` loads it. A relation whose two fields can never match is refused in PSL and TypeScript, and left out with a warning by the reader | In review, prisma/orm#31644 |
-| 5 | `id-generators` | TML-4182 | 1, 2 | MongoDB generates `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` values, and the reader reads the Prisma 6 defaults | Not started |
+| 5 | `id-generators` | TML-4182 | 1, 2 | MongoDB generates `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` values, and the reader reads the Prisma 6 defaults | In review, prisma/orm#31658 |
 | 6 | `nested-indexes` | TML-4397 | 2; its own spec and architect review | PSL, TypeScript and the reader describe an index on a field inside an embedded document | Not started |
 | 7 | `literal-defaults` | TML-4182, TML-4462 | 5; the read side (document-reads project) and slice A4 of the contract-fields project merge first | MongoDB fills a literal default on create, and the reader reads Prisma 6's | Not started |
 | 8 | `upgrade-guide` | TML-4388 | 1 to 7 released | The prisma/web guide says what changed | Not started |
@@ -49,7 +49,7 @@ Every slice updates the documents its own change makes untrue: the package READM
 ### 5. `id-generators`
 
 - **Criteria:** spec 1, 2, 4, 5 and 6 for generated ids. This is the generator half of TML-4182, so the pull request must not close the ticket while the literal half is open.
-- **First,** stop counting `$all` as giving the id in an upsert's filter (`document-id.ts`), and keep it in the check for a null id. Its values are not encoded, unlike those of `$eq` and `$in`, so with `uuid()` on the `Uuid` type MongoDB would copy text into `_id` instead of the binary value. It can also hold a pattern: a `BSONRegExp`, or a pattern inside a parameter, is still taken for an id. Without it, MongoDB refuses a filter and a generated id that disagree, and two helper functions go. Test a pattern in `$in` with a text id as well (found by reading in slice 1's reviews).
+- **Left as it is:** an `$all` with one value counts as giving the id in an upsert's filter. The rewrite of `upsert` (prisma/orm#31621) kept this, tests it, and no longer takes a pattern for an id. Its values are sent unencoded, as in every `$all` filter.
 
 ### 6. `nested-indexes` and 7. `literal-defaults`
 

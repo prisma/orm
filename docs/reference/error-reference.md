@@ -1083,7 +1083,7 @@ db.Place.updateMany(
 );
 ```
 
-MongoDB has no stored defaults, and Prisma 8 fills only `now()`, on a `DateTime` field of a model that is not a list. It fills no value inside a composite type. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
+MongoDB has no stored defaults, and Prisma 8 fills only a value that a function generates, on a field of a model that is not a list. It fills no value inside a composite type. Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
 ### PSL.PRISMA6_MONGO_ID_INVALID
 

@@ -4,12 +4,19 @@ types {
   Token = String @onCreate(nanoid(32))
 }
 
-model Uuid {
+model TextUuid {
   id       String  @id @map("_id") @onCreate(uuid())
   sortable String  @onCreate(uuid(7))
   explicit String? @onCreate(uuid(4)) @map("explicit_uuid")
 
   @@map("uuids")
+}
+
+model NativeUuid {
+  id       Uuid @id @map("_id") @onCreate(uuid())
+  sortable Uuid @onCreate(uuid(7))
+
+  @@map("native_uuids")
 }
 
 model Cuid {

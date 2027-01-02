@@ -1,0 +1,463 @@
+{
+  "formatVersion": 1,
+  "targetFamily": "mongo",
+  "target": "mongo",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "roots": {
+    "cuids": {
+      "model": "Cuid",
+      "namespace": "unbound"
+    },
+    "nanoids": {
+      "model": "Nanoid",
+      "namespace": "unbound"
+    },
+    "native_uuids": {
+      "model": "NativeUuid",
+      "namespace": "unbound"
+    },
+    "ulids": {
+      "model": "Ulid",
+      "namespace": "unbound"
+    },
+    "uuids": {
+      "model": "TextUuid",
+      "namespace": "unbound"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Cuid": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "token": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "cuids",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "token": {
+                  "field": "token"
+                }
+              }
+            }
+          },
+          "Nanoid": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "slug": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "nanoids",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "slug": {
+                  "field": "slug"
+                }
+              }
+            }
+          },
+          "NativeUuid": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "sortable": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "native_uuids",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "sortable": {
+                  "field": "sortable"
+                }
+              }
+            }
+          },
+          "TextUuid": {
+            "fields": {
+              "explicit": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "sortable": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "uuids",
+              "fields": {
+                "explicit": {
+                  "field": "explicit_uuid"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "sortable": {
+                  "field": "sortable"
+                }
+              }
+            }
+          },
+          "Ulid": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "revision": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "ulids",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "revision": {
+                  "field": "revision"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "namespaces": {
+      "unbound": {
+        "entries": {
+          "collection": {
+            "cuids": {
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "string"
+                    },
+                    "token": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": ["_id", "token"]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            },
+            "nanoids": {
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "string"
+                    },
+                    "slug": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": ["_id", "slug"]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            },
+            "native_uuids": {
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "binData"
+                    },
+                    "sortable": {
+                      "bsonType": "binData"
+                    }
+                  },
+                  "required": ["_id", "sortable"]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            },
+            "ulids": {
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "string"
+                    },
+                    "revision": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": ["_id", "revision"]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            },
+            "uuids": {
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "string"
+                    },
+                    "explicit_uuid": {
+                      "bsonType": ["null", "string"]
+                    },
+                    "sortable": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": ["_id", "sortable"]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            }
+          }
+        },
+        "id": "unbound",
+        "kind": "mongo-database"
+      }
+    },
+    "storageHash": "f83482083a1fe6badf9d852b595287d8b7dc687294d349828c2d702265c30f9e"
+  },
+  "execution": {
+    "executionHash": "82c46d320228e0d769fa613eebde32ca0fb69a7c2f1ba476f1d5bb07d84e7bbc",
+    "mutations": {
+      "defaults": [
+        {
+          "onCreate": {
+            "id": "cuid2",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "cuids",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "nanoid",
+            "kind": "generator",
+            "params": {
+              "size": 32
+            }
+          },
+          "ref": {
+            "entry": "cuids",
+            "field": "token",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "nanoid",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "nanoids",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "nanoid",
+            "kind": "generator",
+            "params": {
+              "size": 8
+            }
+          },
+          "ref": {
+            "entry": "nanoids",
+            "field": "slug",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "native_uuids",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "native_uuids",
+            "field": "sortable",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "ulid",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "ulids",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "ksuid",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "ksuid",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "ulids",
+            "field": "revision",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "uuids",
+            "field": "_id",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "uuids",
+            "field": "explicit_uuid",
+            "namespace": "unbound"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "uuids",
+            "field": "sortable",
+            "namespace": "unbound"
+          }
+        }
+      ]
+    }
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "meta": {},
+  "_generated": {
+    "warning": "⚠️  GENERATED FILE - DO NOT EDIT",
+    "message": "This file is automatically generated by \"prisma contract emit\".",
+    "regenerate": "To regenerate, run: prisma contract emit"
+  }
+}

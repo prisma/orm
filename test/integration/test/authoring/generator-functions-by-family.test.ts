@@ -27,6 +27,9 @@ const postgresFunctions = createControlStack({
 const mongoText = { codecId: 'mongo/string@1', typeParams: undefined, length: undefined };
 const postgresText = { codecId: 'pg/text@1', typeParams: undefined, length: undefined };
 
+const mongoUuid = { codecId: 'mongo/uuid@1', typeParams: undefined, length: undefined };
+const postgresUuid = { codecId: 'pg/uuid@1', typeParams: undefined, length: undefined };
+
 const calls: readonly GeneratorFunctionCall[] = [
   { name: 'uuid', args: {} },
   ...[4, 7, 1, 4.5, '7', null].map((version) => ({ name: 'uuid', args: { version } })),
@@ -49,6 +52,18 @@ describe('the identifier generator functions of MongoDB and PostgreSQL', () => {
     expect(mongoFunctions.resolve(call, mongoText)).toEqual(
       postgresFunctions.resolve(call, postgresText),
     );
+  });
+
+  it('are the same functions on Uuid, and resolve alike', () => {
+    const onMongo = mongoFunctions.functionsFor(mongoUuid.codecId).map(({ name }) => name);
+    expect(onMongo).toEqual(
+      postgresFunctions.functionsFor(postgresUuid.codecId).map(({ name }) => name),
+    );
+    for (const call of calls.filter(({ name }) => onMongo.includes(name))) {
+      expect(mongoFunctions.resolve(call, mongoUuid)).toEqual(
+        postgresFunctions.resolve(call, postgresUuid),
+      );
+    }
   });
 
   it('print each generator alike', () => {
@@ -77,7 +92,11 @@ describe('the identifier generator functions of MongoDB and PostgreSQL', () => {
     const registered = (adapter: typeof mongoRuntimeAdapter | typeof postgresRuntimeAdapter) =>
       (adapter.mutationDefaultGenerators?.() ?? [])
         .filter(({ id }) => builtinGeneratorIds.some((builtin) => builtin === id))
-        .map(({ id, stability, generate }) => ({ id, stability, length: String(generate()).length }));
+        .map(({ id, stability, generate }) => ({
+          id,
+          stability,
+          length: String(generate()).length,
+        }));
     expect(registered(mongoRuntimeAdapter)).toEqual(registered(postgresRuntimeAdapter));
   });
 });

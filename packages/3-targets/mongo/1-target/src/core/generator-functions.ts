@@ -19,7 +19,7 @@ import {
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
-import { MONGO_STRING_CODEC_ID } from './codec-ids';
+import { MONGO_STRING_CODEC_ID, MONGO_UUID_CODEC_ID } from './codec-ids';
 import { mongoInt32 } from './data-types';
 import { mongoNowGeneratorIds } from './date-time-now-generators';
 
@@ -28,7 +28,7 @@ const NANOID_DEFAULT_SIZE = 21;
 /** The codecs that store each identifier as the text its generator writes. */
 const TEXT_CODEC_IDS = [MONGO_STRING_CODEC_ID];
 /** The codecs `uuid` fills. Each takes a UUID as text. */
-const UUID_CODEC_IDS = [...TEXT_CODEC_IDS];
+const UUID_CODEC_IDS = [...TEXT_CODEC_IDS, MONGO_UUID_CODEC_ID];
 
 function uuidVersionProblem(version: unknown): string | undefined {
   return version === UUID_VERSIONS.v4 || version === UUID_VERSIONS.v7
@@ -67,7 +67,7 @@ const uuidBinding: GeneratorFunctionBinding = {
   codecIds: UUID_CODEC_IDS,
   generatorIds: ['uuidv4', 'uuidv7'],
   resolve: ({ args }) => {
-    const version = args['version'] ?? UUID_VERSIONS.v4;
+    const version = args['version'] === undefined ? UUID_VERSIONS.v4 : args['version'];
     return resolved(
       uuidVersionProblem(version),
       version === UUID_VERSIONS.v7 ? 'uuidv7' : 'uuidv4',

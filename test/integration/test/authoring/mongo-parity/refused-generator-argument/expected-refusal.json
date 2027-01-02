@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.DEFAULT_INVALID",
+    "message": "Field \"Doc.slug\": nanoid: size must be between 2 and 255, got 1"
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_GENERATOR_ARGUMENT",
+      "message": "nanoid: size must be between 2 and 255, got 1",
+      "spanText": "1"
+    }
+  ]
+}

@@ -39,11 +39,16 @@ describe('the Mongo generator functions', () => {
     expect(registry.functionsFor('mongo/date@1').map((fn) => fn.name)).toEqual(['now']);
   });
 
-  it('bind the identifier functions to text, and none to an ObjectId', () => {
+  it('bind the identifier functions to text, only uuid to Uuid, and none to an ObjectId', () => {
     expect({
       text: registry.functionsFor('mongo/string@1').map((fn) => fn.name),
+      uuid: registry.functionsFor('mongo/uuid@1').map((fn) => fn.name),
       objectId: registry.functionsFor('mongo/objectId@1').map((fn) => fn.name),
-    }).toEqual({ text: ['cuid', 'ksuid', 'nanoid', 'ulid', 'uuid'], objectId: [] });
+    }).toEqual({
+      text: ['cuid', 'ksuid', 'nanoid', 'ulid', 'uuid'],
+      uuid: ['uuid'],
+      objectId: [],
+    });
   });
 
   it.each([
@@ -65,6 +70,7 @@ describe('the Mongo generator functions', () => {
 
   it.each([
     ['uuid', { version: 5 }, 'uuid: version must be 4 or 7, got 5'],
+    ['uuid', { version: null }, 'uuid: version must be 4 or 7, got null'],
     ['cuid', { version: 1 }, 'cuid: version must be 2, got 1'],
     ['cuid', {}, 'cuid: version must be 2, got undefined'],
     ['nanoid', { size: 1 }, 'nanoid: size must be between 2 and 255, got 1'],

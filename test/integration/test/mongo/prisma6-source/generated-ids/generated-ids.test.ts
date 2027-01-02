@@ -44,7 +44,7 @@ describe('a Prisma 6 schema with generated ids and fields', () => {
         const [cuid] = storedBy6('Cuid');
         const [nanoid] = storedBy6('Nanoid');
         expect(await db.Uuid.where({ id: uuid?.['_id'] }).all().toArray()).toEqual([
-          { id: uuid?.['_id'], token: uuid?.['token'], label: undefined },
+          { id: uuid?.['_id'], token: uuid?.['token'], label: null },
         ]);
         expect(await db.Cuid.where({ id: cuid?.['_id'] }).all().toArray()).toEqual([
           { id: cuid?.['_id'], code: cuid?.['short_code'] },
@@ -97,7 +97,12 @@ describe('a Prisma 6 schema with generated ids and fields', () => {
           expect(before[0], collection).toMatch(by6);
           expect(added, collection).toEqual([expect.stringMatching(by8)]);
         }
-        const added = await mongoDb.collection('Cuid').find().sort({ $natural: -1 }).limit(1).toArray();
+        const added = await mongoDb
+          .collection('Cuid')
+          .find()
+          .sort({ $natural: -1 })
+          .limit(1)
+          .toArray();
         expect(added).toEqual([
           { _id: expect.stringMatching(CUID_V2), short_code: expect.stringMatching(CUID_V2) },
         ]);

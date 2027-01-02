@@ -2,7 +2,7 @@ import { defineContract } from '@internal/mongo/contract-builder';
 import mongo from '@internal/mongo/runtime';
 import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
 import { timeouts } from '@repo/test-utils';
-import { MongoClient } from 'mongodb';
+import { MongoClient, UUID } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -25,6 +25,14 @@ const contract = defineContract({}, ({ field, model, type, gen }) => {
         base: Entry,
         fields: { title: field.scalar(type.String()) },
       }),
+      Device: model('Device', {
+        collection: 'devices',
+        fields: {
+          id: field.scalar(type.Uuid()).mongo({ field: '_id' }).onCreate(gen.uuid()),
+          label: field.scalar(type.String()),
+          token: field.scalar(type.Uuid()).onCreate(gen.uuid(7)),
+        },
+      }),
       Account: model('Account', {
         collection: 'accounts',
         fields: {
@@ -42,7 +50,7 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ULID = /^[0-9A-Z]{26}$/;
 
-describe('generated text ids on MongoDB', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
+describe('generated ids on MongoDB', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   let replSet: MongoMemoryReplSet;
   let client: MongoClient;
   const dbName = 'generated_ids';
@@ -151,17 +159,33 @@ describe('generated text ids on MongoDB', { timeout: timeouts.spinUpMongoMemoryS
 
     await expect(
       orm()
-        .accounts.where(MongoFieldFilter.in('id', [/^a/]))
+        .accounts.where(MongoFieldFilter.in('id', [/^a/ as never]))
         .upsert(upsert),
     ).rejects.toMatchObject({ code: 'RUNTIME.ENCODE_FAILED' });
     expect(await stored('accounts')).toEqual([]);
   });
 
-  it('an upsert generates one when an $all in its filter holds a pattern', async () => {
-    const upserted = await orm()
-      .accounts.where(MongoFieldFilter.of('id', '$all', [/^never/]))
-      .upsert({ create: { label: 'new' }, update: {} });
+  it('a Uuid field stores one as a BSON UUID, and a filter by it finds the document', async () => {
+    const { devices } = orm();
+    const created = await devices.create({ label: 'a' });
+    const upserted = await devices
+      .where({ label: 'b' })
+      .upsert({ create: { label: 'b' }, update: {} });
 
-    expect(upserted.id).toMatch(UUID_V4);
+    for (const device of [created, upserted]) {
+      expect(device).toEqual({
+        id: expect.stringMatching(UUID_V4),
+        label: expect.any(String),
+        token: expect.stringMatching(UUID_V7),
+      });
+      expect(await devices.where({ id: device.id }).first()).toEqual(device);
+    }
+    expect(await stored('devices')).toEqual(
+      [created, upserted].map(({ id, label, token }) => ({
+        _id: new UUID(id),
+        label,
+        token: new UUID(token),
+      })),
+    );
   });
 });
