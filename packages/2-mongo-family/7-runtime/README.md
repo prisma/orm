@@ -59,7 +59,7 @@ Before it composes anything, `createMongoExecutionContext` checks the contract a
 - **Lowering**: Happens in the adapter (`lower(plan)`), wrapped by the runtime's `lower` override into a `MongoExecutionPlan`.
 - **Transactions**: `MongoRuntime.transaction(fn)` runs `fn` once in a transaction and commits when it returns, unless a statement or an inner transaction had failed. The call then rejects, also when the callback caught the error. An error raised before a statement is sent, or while its result is decoded, leaves the transaction open when it is caught. `tx.transaction(fn)` runs an inner transaction as a part of the outer one. Statements and prepared handles belong to it when they are sent on the `MongoRuntimeTransactionContext` that `fn` receives. See [ADR 357](../../../docs/architecture%20docs/adrs/ADR%20357%20-%20A%20MongoDB%20transaction%20ends%20at%20its%20first%20failure%2C%20and%20its%20callback%20runs%20once.md).
 - **Middleware lifecycle inheritance**: `MongoRuntime` extends `RuntimeCore<MongoQueryPlan, MongoExecutionPlan, MongoMiddleware>` and runs every `query()` and `execute()` as a statement activity: `activityStarted`, `beforeEncode` (before `resolveParams`), `intercept.onQuery` / `intercept.onExecute`, `onRow`, `activityEnded`, then `activityFinalized`: right away outside a transaction, and when the transaction ends for a statement sent on one. Mongo does **not** override `runBeforeCompile` (Mongo middleware has no `beforeCompile` hook today).
-- **Lifecycle management**: `close()` closes the driver. After it, `query()` and `execute()` reject with `DRIVER.NOT_CONNECTED` "Runtime is closed", the error the SQL runtime gives.
+- **Lifecycle management**: `close()` refuses new work, waits for open transactions to end, and then closes the driver. A transaction's callback, or a middleware hook of the transaction, that awaits `close()` never ends. After `close()`, `query()` and `execute()` reject with `DRIVER.NOT_CONNECTED` "Runtime is closed", the error the SQL runtime gives.
 
 ## Architecture
 
@@ -67,7 +67,7 @@ Before it composes anything, `createMongoExecutionContext` checks the contract a
 
 - `lower(plan)` — calls the adapter's `lower(plan)` and wraps the resulting wire command into a `MongoExecutionPlan`.
 - `runDriver(exec)` — dispatches the wire command to the Mongo driver via `driver.execute(exec.command)`.
-- `close()` — closes the underlying driver.
+- `close()` — waits for open transactions, then closes the underlying driver.
 
 `MongoRuntimeImpl` **overrides `query` and `execute`**. `query` reads its rows through the framework's `StatementRows`, and `execute` runs through `executeStatement`. Both lower the plan and run the `beforeEncode` hooks and the encoding of the parameters first.
 

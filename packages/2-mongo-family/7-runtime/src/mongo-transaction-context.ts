@@ -7,7 +7,7 @@ import {
 } from '@internal/framework-components/runtime';
 import type { MongoQueryExecutor, MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import { isStructuredError } from '@internal/utils/structured-error';
-import type { TransactionLevel } from './mongo-transaction-level';
+import type { NestingLevel } from './mongo-nesting-level';
 import {
   type MongoPreparedBridge,
   type MongoPreparedInternals,
@@ -15,9 +15,9 @@ import {
   mongoPreparedQuery,
 } from './prepared/prepared-statement';
 
-/** What the callback of {@link MongoRuntime.transaction} receives. Everything run through it, and every prepared handle given it as target, belongs to the transaction. */
+/** What the callback of {@link MongoRuntime.transaction} receives. Everything run through it belongs to the transaction, and so does a prepared statement that is run with it as the target. */
 export interface MongoRuntimeTransactionContext extends MongoQueryExecutor {
-  /** Whether the transaction has ended. It then refuses every statement, and every result that has not been read, with `RUNTIME.TRANSACTION_CLOSED`. */
+  /** Whether the transaction has ended, also after a normal commit. It stays `false` after a failed statement, until the callback has returned or thrown. The ended transaction refuses every statement, and every result that has not been read, with `RUNTIME.TRANSACTION_CLOSED`. */
   readonly invalidated: boolean;
   query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>;
   execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>;
@@ -31,7 +31,7 @@ export interface MongoRuntimeTransactionContext extends MongoQueryExecutor {
   transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R>;
 }
 
-export type TransactionStatements = Pick<
+export type UncheckedTransactionContext = Pick<
   MongoRuntimeTransactionContext,
   'query' | 'execute' | 'transaction'
 > &
@@ -39,7 +39,7 @@ export type TransactionStatements = Pick<
 
 /** The rows of a statement in a transaction, refused once the transaction has ended: before the first read, when a row arrives, and before a loop reads on. */
 async function* rowsWhileOpen<Row>(
-  level: TransactionLevel,
+  level: NestingLevel,
   rows: () => AsyncIterable<Row>,
 ): AsyncGenerator<Row, void, unknown> {
   level.assertAcceptsWork();
@@ -51,8 +51,8 @@ async function* rowsWhileOpen<Row>(
 }
 
 export function createTransactionContext(
-  statements: TransactionStatements,
-  level: TransactionLevel,
+  statements: UncheckedTransactionContext,
+  level: NestingLevel,
 ): MongoRuntimeTransactionContext & MongoPreparedBridge {
   return {
     get invalidated() {
@@ -94,7 +94,7 @@ export function commitFailedError(commitError: unknown): RuntimeErrorEnvelope {
   const reason = commitError instanceof Error ? commitError.message : String(commitError);
   const message = nothingStored
     ? reason
-    : `${reason.replace(/\.?$/, '.')} The transaction may have been stored. Read the data before you run it again.`;
+    : `${reason.replace(/\.?$/, '.')} It is unknown whether the transaction was stored, so running it again can apply its changes twice. Check first whether its changes are in the database.`;
   return Object.assign(
     runtimeError('RUNTIME.TRANSACTION_COMMIT_FAILED', `Transaction commit failed: ${message}`, {
       commitError,

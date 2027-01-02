@@ -521,7 +521,7 @@ describe('running a prepared statement', () => {
       const { runtime, update } = await preparedUpdate();
       const target = { query: runtime.query.bind(runtime), execute: runtime.execute.bind(runtime) };
       expect(() => update.execute(target, { status: 'new' })).toThrow(
-        'A prepared statement runs against a MongoRuntime, such as `await db.runtime()`, or against the context of its transaction. The target passed to execute() is not one: it has no prepared statement execute bridge.',
+        'The first argument of execute() must be a runtime, such as `await db.runtime()`, or the context that the callback of transaction() receives.',
       );
     });
   });
@@ -531,7 +531,7 @@ describe('running a prepared statement', () => {
     const statement = await runtime.prepare({ email: 'test/string@1' }, byEmail);
     const target = { query: runtime.query.bind(runtime), execute: runtime.execute.bind(runtime) };
     expect(() => statement.query(target, { email: 'a' })).toThrow(
-      'A prepared statement runs against a MongoRuntime, such as `await db.runtime()`, or against the context of its transaction. The target passed to query() is not one: it has no prepared statement query bridge.',
+      'The first argument of query() must be a runtime, such as `await db.runtime()`, or the context that the callback of transaction() receives.',
     );
   });
 

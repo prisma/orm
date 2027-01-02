@@ -29,7 +29,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   try {
-    expect(observed.openSessions()).toEqual([]);
+    expect(observed.unendedSessions()).toEqual([]);
   } finally {
     await observed.close();
   }
@@ -38,14 +38,14 @@ afterEach(async () => {
 const items = () => observed.client.db(dbName).collection<{ _id: number }>('items');
 const insert = (_id: number) => new InsertOneWireCommand('items', { _id });
 
-describe('answered()', () => {
+describe('waitForStatements()', () => {
   it('waits for the statements before it, and leaves the transaction open', async () => {
     const transaction = await observed.driver.beginTransaction();
     const answers: string[] = [];
     observed.client.on('commandSucceeded', ({ commandName }) => answers.push(commandName));
     const write = run(transaction, insert(1));
 
-    await transaction.answered();
+    await transaction.waitForStatements();
     expect(answers).toEqual(['insert']);
     await write;
 
@@ -57,7 +57,7 @@ describe('answered()', () => {
 
   it('sends nothing in a transaction without statements', async () => {
     const transaction = await observed.driver.beginTransaction();
-    await transaction.answered();
+    await transaction.waitForStatements();
     await transaction.rollback();
     expect(observed.sent).toEqual([]);
   });
@@ -66,7 +66,7 @@ describe('answered()', () => {
     const transaction = await observed.driver.beginTransaction();
     const writes = Promise.allSettled([run(transaction, insert(1)), run(transaction, insert(1))]);
 
-    await expect(transaction.answered()).rejects.toMatchObject({
+    await expect(transaction.waitForStatements()).rejects.toMatchObject({
       code: 'DRIVER.TRANSACTION_ROLLED_BACK',
       cause: { code: 11000 },
     });
@@ -85,14 +85,13 @@ describe('rollback() with the error of a callback', () => {
 
     const rolledBack = {
       code: 'DRIVER.TRANSACTION_ROLLED_BACK',
-      message: expect.stringMatching(
-        /MongoDB cannot undo a part of a transaction.*error: no stock$/,
-      ),
-      fix: expect.stringContaining('after that transaction'),
+      message:
+        'The callback of a transaction() call failed: no stock. The whole MongoDB transaction was rolled back, and nothing it wrote was stored. MongoDB cannot undo a part of a transaction, so catching the error of an inner transaction does not save the rest. Run work that may fail on its own after the outermost transaction.',
+      fix: 'Run work that may fail on its own after the outermost transaction.',
       cause: error,
     };
     await expect(run(transaction, insert(2))).rejects.toMatchObject(rolledBack);
-    await expect(transaction.answered()).rejects.toMatchObject(rolledBack);
+    await expect(transaction.waitForStatements()).rejects.toMatchObject(rolledBack);
     await expect(transaction.commit()).rejects.toMatchObject(rolledBack);
     expect(observed.sent).toEqual([]);
     expect(await items().countDocuments()).toBe(0);
@@ -127,16 +126,15 @@ describe('rollback() with the error of a callback', () => {
     expect(await items().countDocuments()).toBe(1);
   });
 
-  it('names both mistakes that leave an inner transaction open, and gives the advice for them', async () => {
+  it('repeats what the runtime says about an inner transaction that was still open', async () => {
     const transaction = await observed.driver.beginTransaction();
     const error = structuredError('RUNTIME.TRANSACTION_SUSPENDED', 'Still open.', {
       fix: 'Await it.',
     });
     await transaction.rollback({ error });
     await expect(transaction.commit()).rejects.toMatchObject({
-      message: expect.stringContaining(
-        'because the transaction was used, or its callback returned, while an inner transaction was still open.',
-      ),
+      message:
+        'Still open. The whole MongoDB transaction was rolled back, and nothing it wrote was stored.',
       fix: 'Await it.',
       cause: error,
     });

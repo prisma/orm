@@ -31,19 +31,14 @@ export const contract = defineContract({
 
 export const dbName = 'runtime_transaction';
 
-/** MongoDB 9 refuses the settings `mongodb-memory-server` uses by default. */
 export function startReplicaSet(): Promise<MongoMemoryReplSet> {
   return MongoMemoryReplSet.create({
     instanceOpts: [{ args: ['--setParameter', 'enableTestCommands=1'] }],
-    replSet: {
-      count: 1,
-      storageEngine: 'wiredTiger',
-      configSettings: { heartbeatIntervalMillis: 200, electionTimeoutMillis: 2000 },
-    },
+    replSet: { count: 1, storageEngine: 'wiredTiger' },
   });
 }
 
-/** A client on a `MongoClient` of its own, with what that sent and the sessions it opened. */
+/** Connects a `db` through its own `MongoClient`, and records the commands and the sessions of that `MongoClient`. */
 export async function connectObserved(
   url: string,
   middleware: readonly MongoMiddleware[] = [],
@@ -62,7 +57,7 @@ export async function connectObserved(
     runtime: await db.runtime(),
     mongoClient,
     sent,
-    openSessions: (): ClientSession[] =>
+    unendedSessions: (): ClientSession[] =>
       startSession.mock.results.map(({ value }) => value).filter((session) => !session.hasEnded),
     close: async () => {
       await db.close();

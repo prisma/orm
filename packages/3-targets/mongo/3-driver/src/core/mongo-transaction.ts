@@ -2,12 +2,12 @@ import type { MongoTransaction } from '@internal/mongo-lowering';
 import { type AbstractCursor, BSON, type ClientSession, type Db, type Document } from 'mongodb';
 import { MongoDmlQueryable, type SessionOption } from './mongo-dml-queryable';
 import {
-  callbackFailedError,
   endedByServerError,
   isRefusedArgument,
   isStandaloneRefusal,
-  isTransactionGone,
-  statementFailedError,
+  provesNothingStored,
+  rolledBackByCallbackError,
+  rolledBackByStatementError,
   transactionClosedError,
   transactionUnsupportedError,
 } from './transaction-errors';
@@ -19,8 +19,8 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
   readonly #session: ClientSession;
   readonly #openCursors = new Set<AbstractCursor<Document>>();
   #lastTurn: Promise<unknown> = Promise.resolve();
-  /** Why the transaction was rolled back: the error that later work rejects with. */
-  #rolledBack: Error | undefined;
+  /** What later work rejects with, once a failure has rolled the transaction back. */
+  #rollbackError: Error | undefined;
   #closed = false;
 
   private constructor(db: Db, session: ClientSession) {
@@ -39,7 +39,7 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
     return new MongoTransactionImpl(db, session);
   }
 
-  answered(): Promise<void> {
+  waitForStatements(): Promise<void> {
     return this.#inTurn(async () => this.#assertUsable());
   }
 
@@ -50,17 +50,17 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
       try {
         await this.#session.commitTransaction();
       } catch (error) {
-        throw isTransactionGone(error) ? endedByServerError(error) : error;
+        throw provesNothingStored(error) ? endedByServerError(error) : error;
       } finally {
         await this.#end();
       }
     });
   }
 
-  rollback(reason?: { readonly error: unknown }): Promise<void> {
+  rollback(failure?: { readonly error: unknown }): Promise<void> {
     return this.#inTurn(() => {
-      if (reason !== undefined && !this.#closed) {
-        this.#rolledBack ??= callbackFailedError(reason.error);
+      if (failure !== undefined && !this.#closed) {
+        this.#rollbackError ??= rolledBackByCallbackError(failure.error);
       }
       this.#closed = true;
       return this.#end();
@@ -68,20 +68,20 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
   }
 
   protected override async send<T>(
-    documents: readonly Document[],
+    bsonValues: readonly Document[],
     request: (options: SessionOption) => Promise<T>,
   ): Promise<T> {
     this.#assertUsable();
-    this.#assertSerializable(documents);
+    this.#assertSerializable(bsonValues);
     return this.#request(() => request({ session: this.#session }));
   }
 
   protected override async *stream(
-    documents: readonly Document[],
+    bsonValues: readonly Document[],
     open: (options: SessionOption) => AbstractCursor<Document>,
   ): AsyncIterable<Document> {
     this.#assertUsable();
-    this.#assertSerializable(documents);
+    this.#assertSerializable(bsonValues);
     const cursor = open({ session: this.#session });
     this.#openCursors.add(cursor);
     const nextBatch = async () =>
@@ -93,7 +93,7 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
         yield* batch;
       }
     } finally {
-      // No limit here: while the transaction can go on, its next request must wait for the server's answer. If the transaction has ended, the cursor is closed already.
+      // Without CLOSE_CURSOR_LIMIT_MS, because the transaction can go on, and its next request must not be sent before the server has answered this close. If the transaction has ended, the cursor is closed already.
       await this.#inTurn(() => {
         this.#openCursors.delete(cursor);
         return cursor.close();
@@ -116,7 +116,7 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
       } catch (cause) {
         if (isRefusedArgument(cause)) throw cause;
         const error = isStandaloneRefusal(cause) ? transactionUnsupportedError(cause) : cause;
-        this.#rolledBack = statementFailedError(error);
+        this.#rollbackError = rolledBackByStatementError(error);
         await this.#end();
         throw error;
       }
@@ -124,13 +124,13 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
   }
 
   #assertUsable(): void {
-    if (this.#rolledBack !== undefined) throw this.#rolledBack;
+    if (this.#rollbackError !== undefined) throw this.#rollbackError;
     if (this.#closed) throw transactionClosedError();
   }
 
-  /** Finds a value that isn't BSON before anything is sent. The same error raised later could come from a reply, or from the second batch of an insert. */
-  #assertSerializable(documents: readonly Document[]): void {
-    for (const document of documents) BSON.serialize(document, this.db.bsonOptions);
+  /** Finds a value that isn't BSON before anything is sent. Raised later, the same error could also come from a reply or from the second batch of an insert, so it would not show whether the transaction can stay open. */
+  #assertSerializable(bsonValues: readonly Document[]): void {
+    for (const value of bsonValues) BSON.serialize(value, this.db.bsonOptions);
   }
 
   /**

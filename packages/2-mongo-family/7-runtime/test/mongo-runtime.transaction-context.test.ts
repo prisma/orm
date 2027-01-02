@@ -22,7 +22,7 @@ async function setUp() {
         if (command.kind === 'updateMany') yield { matchedCount: 1, modifiedCount: 1 } as Row;
         else yield* [{ _id: 1 }, { _id: 2 }] as Row[];
       },
-      answered: async () => undefined,
+      waitForStatements: async () => undefined,
       commit: async () => undefined,
       rollback: async () => undefined,
     }),

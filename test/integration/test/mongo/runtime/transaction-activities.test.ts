@@ -52,7 +52,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   try {
-    expect(observed.openSessions()).toEqual([]);
+    expect(observed.unendedSessions()).toEqual([]);
   } finally {
     await observed.close();
   }

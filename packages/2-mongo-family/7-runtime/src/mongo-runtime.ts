@@ -44,13 +44,13 @@ import { runtimeLog } from './console-log';
 import { computeMongoContentHash } from './content-hash';
 import type { MongoExecutionPlan } from './mongo-execution-plan';
 import type { MongoMiddleware, MongoMiddlewareContext } from './mongo-middleware';
+import { innerTransactionLeftOpenError, NestingLevel } from './mongo-nesting-level';
 import {
   commitFailedError,
   createTransactionContext,
   type MongoRuntimeTransactionContext,
-  type TransactionStatements,
+  type UncheckedTransactionContext,
 } from './mongo-transaction-context';
-import { TransactionLevel, transactionSuspendedError } from './mongo-transaction-level';
 import {
   createMongoParamRefMutator,
   type MongoParamRefMutator,
@@ -97,7 +97,7 @@ interface StatementRoute {
 interface OpenTransaction {
   readonly driverTransaction: MongoTransaction;
   readonly activity: TransactionActivityRun<MongoMiddlewareContext>;
-  readonly level: TransactionLevel;
+  readonly level: NestingLevel;
 }
 
 function isUnknownRecord(value: unknown): value is Record<string, unknown> {
@@ -177,7 +177,7 @@ export interface MongoRuntime extends MongoQueryExecutor {
    *
    * A statement that fails after it was sent ends the transaction, also when `fn` catches the error. The call then rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`, whose `cause` has the code `DRIVER.TRANSACTION_ROLLED_BACK` when nothing was stored; with any other `cause` the transaction may have been stored.
    *
-   * An error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call unchanged, although the transaction is stored.
+   * If a middleware's `activityEnded` hook throws for the transaction after the commit, the call rejects with the hook's error, although the transaction is stored.
    *
    * `tx.transaction(fn)` runs an inner transaction, which is a part of this one. Calling this method inside `fn` runs a second, independent transaction.
    */
@@ -241,7 +241,7 @@ class MongoRuntimeImpl
     };
   }
 
-  /* v8 ignore start -- these satisfy RuntimeCore, whose query and execute are overridden: operations use the split preparation pipeline and a StatementRoute */
+  /* v8 ignore start -- RuntimeCore requires these methods, but only its own query() and execute() call them, and this class overrides both */
   protected override async lower(
     plan: MongoQueryPlan,
     ctx: CodecCallContext,
@@ -565,7 +565,7 @@ class MongoRuntimeImpl
 
   async transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R> {
     this.#assertNotClosed();
-    // Starts one step later, so that a hook of the transaction that calls close() finds it registered.
+    // Starts only once the transaction is in #openTransactions. Otherwise a hook that calls close() at the start would not make it wait for this transaction.
     const transaction = Promise.resolve().then(() => this.#runTransaction(fn));
     this.#openTransactions.add(transaction);
     try {
@@ -584,9 +584,9 @@ class MongoRuntimeImpl
       await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
       throw error;
     }
-    const transaction = { driverTransaction, activity, level: TransactionLevel.outermost() };
+    const transaction = { driverTransaction, activity, level: NestingLevel.outermost() };
 
-    const result = await this.#runCallback(transaction, fn);
+    const result = await this.#runCallbackOrRollBack(transaction, fn);
     try {
       await driverTransaction.commit();
     } catch (error) {
@@ -607,19 +607,19 @@ class MongoRuntimeImpl
     try {
       activity = await this.#startTransactionActivity(outer.activity);
     } catch (error) {
-      level.leave();
+      level.resumeOuter();
       throw error;
     }
     try {
-      await driverTransaction.answered();
+      await driverTransaction.waitForStatements();
     } catch (error) {
-      level.leave();
+      level.resumeOuter();
       await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
       throw error;
     }
 
-    const result = await this.#runCallback({ driverTransaction, activity, level }, fn);
-    level.leave();
+    const result = await this.#runCallbackOrRollBack({ driverTransaction, activity, level }, fn);
+    level.resumeOuter();
     await activity.end({ by: 'release', outcome: 'succeeded' });
     return result;
   }
@@ -635,8 +635,8 @@ class MongoRuntimeImpl
     });
   }
 
-  /** Runs `fn`, and resolves with its result once every statement that was sent has succeeded. Otherwise the whole transaction is rolled back, this level has ended and its activity too. */
-  async #runCallback<R>(
+  /** Runs `fn`, and resolves with its result once every statement that was sent has succeeded. Otherwise it rejects, after it has rolled back the whole transaction and ended this transaction's level and activity. The caller must not end them again. */
+  async #runCallbackOrRollBack<R>(
     transaction: OpenTransaction,
     fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>,
   ): Promise<R> {
@@ -648,11 +648,11 @@ class MongoRuntimeImpl
 
     let result: R;
     try {
-      result = await fn(createTransactionContext(this.#transactionStatements(transaction), level));
+      result = await fn(createTransactionContext(this.#uncheckedContext(transaction), level));
     } catch (error) {
       refuseWork();
       await driverTransaction.rollback({ error });
-      level.leave();
+      level.resumeOuter();
       await activity
         .end({ by: 'rollback', outcome: 'succeeded', commitAttempted: false })
         .catch((hookError: unknown) => logDroppedHookError(activity, hookError));
@@ -662,18 +662,18 @@ class MongoRuntimeImpl
     refuseWork();
     try {
       if (level.hasOpenInner) {
-        await driverTransaction.rollback({ error: transactionSuspendedError() });
+        await driverTransaction.rollback({ error: innerTransactionLeftOpenError() });
       }
-      await driverTransaction.answered();
+      await driverTransaction.waitForStatements();
     } catch (error) {
-      level.leave();
+      level.resumeOuter();
       await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
       throw commitFailedError(error);
     }
     return result;
   }
 
-  #transactionStatements(transaction: OpenTransaction): TransactionStatements {
+  #uncheckedContext(transaction: OpenTransaction): UncheckedTransactionContext {
     const { driverTransaction, activity, level } = transaction;
     const route: StatementRoute = {
       scope: 'transaction',

@@ -198,7 +198,7 @@ A transaction is an activity of kind `transaction`, as the record on activities 
 
 ### 9. `upsert`
 
-Outside a transaction, `upsert` sends its command a second time after a duplicate-key error. The client API project left it to us to let the error through inside one, and we do. A second attempt could not be sent, and its error would hide the real one. In a race with another writer MongoDB reports a write conflict here.
+`upsert` sends one command, inside and outside a transaction, and a duplicate-key error always reaches the caller (ADR 359). Inside a transaction, MongoDB reports a race with another writer as a write conflict.
 
 The runtime has no public member that says whether it is in a transaction, because nothing needs to ask. Every exported member stays for good, and whoever implements `MongoRuntime` would have to write it. If nested writes need the answer later, the runtime can give it internally, as it does for prepared statements.
 
@@ -210,7 +210,7 @@ The runtime has no public member that says whether it is in a transaction, becau
 
 | Layer | Has |
 | --- | --- |
-| Driver | `beginTransaction()` on `MongoDriver`, which gives a `MongoTransaction` with `execute`, `answered`, `commit` and `rollback`. `answered()` waits for the statements before it, and rejects if the transaction was rolled back. `rollback({ error })` records a callback's error as the first failure. It owns the session, the order of requests, the first failure and the two `DRIVER.*` errors. Used directly, it also refuses work after the end, with `RUNTIME.TRANSACTION_CLOSED`. `rollback()` after a commit attempt or an abort does nothing, because the `mongodb` package throws then |
+| Driver | `beginTransaction()` on `MongoDriver`, which gives a `MongoTransaction` with `execute`, `waitForStatements`, `commit` and `rollback`. `waitForStatements()` waits for the statements before it, and rejects if the transaction was rolled back. `rollback({ error })` records a callback's error as the first failure. It owns the session, the order of requests, the first failure and the two `DRIVER.*` errors. Used directly, it also refuses work after the end, with `RUNTIME.TRANSACTION_CLOSED`. `rollback()` after a commit attempt or an abort does nothing, because the `mongodb` package throws then |
 | Runtime | `MongoRuntime.transaction(fn)`, whose callback gets a `MongoRuntimeTransactionContext`. It owns the activities, the order of outer and inner transactions, the guard on ended transactions, and the errors `RUNTIME.TRANSACTION_COMMIT_FAILED`, `RUNTIME.TRANSACTION_SUSPENDED` and `RUNTIME.TRANSACTION_CLOSED`. `RUNTIME.TRANSACTION_ROLLBACK_FAILED` does not occur: an abort that cannot be sent is not an error, since the server then ends the transaction itself |
 | Client | `db.transaction(fn)`, which adds the client's members to the runtime's context, at every depth |
 

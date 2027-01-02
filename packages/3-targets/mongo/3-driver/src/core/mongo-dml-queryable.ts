@@ -57,14 +57,14 @@ export abstract class MongoDmlQueryable {
     this.db = db;
   }
 
-  /** Runs one request. `documents` are the values from the application that the request turns into BSON. */
+  /** Runs one request. `bsonValues` are the values from the application that the request turns into BSON, such as documents, filters and pipeline stages. */
   protected abstract send<T>(
-    documents: readonly Document[],
+    bsonValues: readonly Document[],
     request: (options: SessionOption) => Promise<T>,
   ): Promise<T>;
 
   protected abstract stream(
-    documents: readonly Document[],
+    bsonValues: readonly Document[],
     open: (options: SessionOption) => AbstractCursor<Document>,
   ): AsyncIterable<Document>;
 
@@ -233,14 +233,14 @@ export abstract class MongoDmlQueryable {
 /** Sends each request at once, outside a transaction. */
 export class DirectDmlQueryable extends MongoDmlQueryable {
   protected override send<T>(
-    _documents: readonly Document[],
+    _bsonValues: readonly Document[],
     request: (options: SessionOption) => Promise<T>,
   ): Promise<T> {
     return request({});
   }
 
   protected override stream(
-    _documents: readonly Document[],
+    _bsonValues: readonly Document[],
     open: (options: SessionOption) => AbstractCursor<Document>,
   ): AsyncIterable<Document> {
     return open({});

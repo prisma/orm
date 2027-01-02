@@ -25,7 +25,7 @@ export function openDatabase(client: MongoClient, dbName?: string): Db {
 }
 
 export class MongoDriverImpl implements MongoQueryable {
-  /** Private, because this class is published through the control driver, and the published types name no other type of `mongodb` than the client, the database and the document. */
+  /** Keep this private: the published types include this class, and may use only `MongoClient`, `Db` and `Document` from `mongodb`. */
   readonly #dml: DirectDmlQueryable;
   protected readonly db: Db;
   protected readonly client: MongoClient | undefined;

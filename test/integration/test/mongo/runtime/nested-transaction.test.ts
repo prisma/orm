@@ -68,7 +68,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   try {
-    expect(observed.openSessions()).toEqual([]);
+    expect(observed.unendedSessions()).toEqual([]);
   } finally {
     await observed.close();
   }
@@ -162,7 +162,9 @@ describe('an inner callback that throws', { timeout: timeouts.spinUpMongoMemoryS
 
     expect(outcome).toMatchObject({
       ...commitFailed,
-      message: expect.stringMatching(/Nothing the transaction wrote was stored.*inner$/),
+      message: expect.stringMatching(
+        /callback of a transaction\(\) call failed: inner\. .*nothing it wrote was stored/,
+      ),
       cause: { ...rolledBack, cause: reason },
     });
     expect(observed.sent).toEqual([]);
@@ -216,6 +218,23 @@ describe('a failed statement inside', { timeout: timeouts.spinUpMongoMemoryServe
       }),
     );
     expect(outcome).toMatchObject({ ...commitFailed, cause: duplicate });
+    expect(await stored()).toEqual([]);
+  });
+
+  it('says that an inner transaction does not save the rest when the outer callback catches it', async () => {
+    const outcome = await caught(
+      observed.runtime.transaction(async (tx) => {
+        await write(tx, 1);
+        await caught(tx.transaction((inner) => write(inner, 1)));
+      }),
+    );
+    expect(outcome).toMatchObject({
+      ...commitFailed,
+      message: expect.stringMatching(
+        /E11000.*neither does an inner transaction.*after the outermost/,
+      ),
+      cause: { ...rolledBack, cause: { code: 11000 } },
+    });
     expect(await stored()).toEqual([]);
   });
 
@@ -274,8 +293,8 @@ describe('work on the outer context', { timeout: timeouts.spinUpMongoMemoryServe
         await expect(tx.transaction(() => write(tx, 2))).rejects.toMatchObject(suspended);
         await expect(write(tx, 3)).rejects.toMatchObject({
           ...rolledBack,
-          message: expect.stringContaining(
-            'because the transaction was used, or its callback returned, while an inner transaction was still open.',
+          message: expect.stringMatching(
+            /a call on the transaction around it was not sent.*nothing it wrote was stored/,
           ),
           cause: suspended,
         });
@@ -434,7 +453,7 @@ it('leaves the outer transaction usable when a middleware refuses the inner one'
       await write(tx, 1);
     });
     expect(await stored()).toEqual([1]);
-    expect(other.openSessions()).toEqual([]);
+    expect(other.unendedSessions()).toEqual([]);
   } finally {
     await other.close();
   }

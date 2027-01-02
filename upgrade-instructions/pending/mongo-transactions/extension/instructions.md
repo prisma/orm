@@ -37,10 +37,10 @@ changes:
 Add `beginTransaction(): Promise<MongoTransaction>`. `MongoTransaction` is exported from the same entry:
 
 - `execute(wireCommand)` sends a command in the transaction, as the driver's own `execute` does outside one.
-- `answered()` waits for the statements that reached the transaction before it, and sends nothing. It rejects with `DRIVER.TRANSACTION_ROLLED_BACK` when the transaction has been rolled back.
+- `waitForStatements()` waits for the statements that reached the transaction before it, and sends nothing. It rejects with `DRIVER.TRANSACTION_ROLLED_BACK` when the transaction has been rolled back.
 - `commit()` waits for the statements that reached the transaction before it. When nothing was stored, it rejects with an error whose code is `DRIVER.TRANSACTION_ROLLED_BACK`. The runtime reports any other error as "may have been stored".
-- `rollback(reason?)` never rejects, and does nothing after a commit attempt. The runtime passes `{ error }`, the error of a transaction callback. After that, later work rejects with `DRIVER.TRANSACTION_ROLLED_BACK`, whose `cause` is this error, unless a statement had failed before.
-- After `commit()` or `rollback()`, a statement, the next batch of an open row stream and `commit()` reject with `RUNTIME.TRANSACTION_CLOSED`, unless a statement had failed or `rollback` was given a reason.
+- `rollback(failure?)` never rejects, and does nothing after a commit attempt. The runtime passes `{ error }`, the error of a transaction callback. After that, later work rejects with `DRIVER.TRANSACTION_ROLLED_BACK`, whose `cause` is this error, unless a statement had failed before.
+- After `commit()` or `rollback()`, a statement, the next batch of an open row stream and `commit()` reject with `RUNTIME.TRANSACTION_CLOSED`, unless a statement had failed or `rollback` was given a failure.
 
 The first statement that fails after it was sent ends the transaction: later statements and `commit()` reject with `DRIVER.TRANSACTION_ROLLED_BACK`, with that failure as `cause`.
 

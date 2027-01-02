@@ -48,7 +48,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   try {
-    expect(observed.openSessions()).toEqual([]);
+    expect(observed.unendedSessions()).toEqual([]);
   } finally {
     await observed.close();
   }
@@ -265,7 +265,7 @@ describe('a statement that fails after it was sent', () => {
   it('ends the transaction for an error it does not recognise', async () => {
     const transaction = await observed.driver.beginTransaction();
     await run(transaction, insert(1));
-    const [session] = observed.openSessions();
+    const [session] = observed.unendedSessions();
     await session?.endSession();
 
     const failure = await run(transaction, insert(2)).catch((error: unknown) => error);
@@ -406,7 +406,7 @@ describe('a lost connection', () => {
 
   afterEach(async () => {
     try {
-      expect(failing.openSessions()).toEqual([]);
+      expect(failing.unendedSessions()).toEqual([]);
     } finally {
       await failing.close();
       await observed.client.db('admin').command({ killAllSessions: [] });
@@ -461,7 +461,7 @@ describe('the client`s settings', () => {
       await run(transaction, insert(5));
       await transaction.commit();
       expect(await items.countDocuments()).toBe(3);
-      expect(other.openSessions()).toEqual([]);
+      expect(other.unendedSessions()).toEqual([]);
     } finally {
       await other.close();
     }
@@ -471,7 +471,7 @@ describe('the client`s settings', () => {
     const other = await observedWith('w=0');
     try {
       await expect(other.driver.beginTransaction()).rejects.toThrow(/unacknowledged write concern/);
-      expect(other.openSessions()).toEqual([]);
+      expect(other.unendedSessions()).toEqual([]);
     } finally {
       await other.close();
     }
@@ -488,7 +488,7 @@ describe('the client`s settings', () => {
       expect(failure).toBeInstanceOf(MongoServerError);
       expect((failure as MongoServerError).hasErrorLabel('TransientTransactionError')).toBe(false);
       expect(await items.countDocuments()).toBe(1);
-      expect(other.openSessions()).toEqual([]);
+      expect(other.unendedSessions()).toEqual([]);
     } finally {
       await other.close();
     }
@@ -506,7 +506,7 @@ describe('a client from another copy of the mongodb package', () => {
 
   afterEach(async () => {
     try {
-      expect(other.openSessions()).toEqual([]);
+      expect(other.unendedSessions()).toEqual([]);
     } finally {
       await other.close();
     }
@@ -526,7 +526,7 @@ describe('a client from another copy of the mongodb package', () => {
     await seed(1);
     const transaction = await other.driver.beginTransaction();
     await run(transaction, increment(0));
-    const { id } = other.openSessions()[0] ?? {};
+    const { id } = other.unendedSessions()[0] ?? {};
     await observed.client.db('admin').command({ killSessions: [{ id: id?.id }] });
 
     await expect(transaction.commit()).rejects.toMatchObject({

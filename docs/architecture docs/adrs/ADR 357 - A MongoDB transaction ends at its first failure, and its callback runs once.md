@@ -43,7 +43,7 @@ await runtime.transaction(async (tx) => {
 5. A standalone server is refused, with the reason.[^POS-20141]
 
 [^POS-79046]: **POS-79046.** On MongoDB, an inner transaction must be a part of the outer one. *Applies to:* MongoDB, for `tx.transaction(fn)` at any depth. On SQL databases it is a savepoint.
-[^POS-67402]: **POS-67402.** When an inner transaction on MongoDB fails, the whole transaction must be rolled back. *Applies to:* MongoDB, also if the inner callback had sent nothing, and also if the outer callback catches the error.
+[^POS-67402]: **POS-67402.** When an inner transaction on MongoDB fails, the whole transaction must be rolled back. *Applies to:* MongoDB, also if the inner callback had sent nothing, and also if the outer callback catches the error. Not if the inner transaction was refused before its callback ran.
 [^POS-42173]: **POS-42173.** The first statement that fails after it was sent must end a transaction on MongoDB. *Applies to:* MongoDB, for every kind of error, also one that the server would let the transaction survive. Not an error that was certainly raised before anything was sent, or while a result was read.
 [^POS-47333]: **POS-47333.** `transaction(fn)` on MongoDB must run its callback only once. *Applies to:* MongoDB, also if MongoDB labels the error as one after which a second run can help.
 [^POS-75032]: **POS-75032.** The requests of one transaction on MongoDB must be sent one after another. *Applies to:* MongoDB, in the order in which they reach the driver, which can differ from the order of the calls.
@@ -68,9 +68,9 @@ An application must not find out about these one at a time. The purpose of a tra
 
 ```ts
 await runtime.transaction(async (tx) => {
-  await tx.execute(insertCustomer);
+  await tx.query(insertCustomer);
   await tx.transaction(async (inner) => {
-    await inner.execute(insertOrder);
+    await inner.query(insertOrder);
     await inner.execute(lowerStock);
   });
 });
@@ -91,7 +91,12 @@ So a function that opens its own transaction can be called inside another one. I
 
 [^POS-40496]: **POS-40496.** While an inner transaction on MongoDB is open, work on the outer one must be refused. *Applies to:* MongoDB, for every statement and every further `transaction(fn)`. The outer transaction can go on afterwards.
 
-ADR 326 rejects joining the outer transaction on SQL, because a failure that the inner code handles would leave its earlier writes in place. Here it does not: no inner work is stored after an inner failure, and the outermost call always rejects. An inner call that rejects only because a middleware's `activityEnded` hook threw is not such a failure: the inner transaction had succeeded, so its work is stored if the outer callback catches the error, as on SQL (section 3). The first failure stays the `cause` of every later error. When a statement failed and the inner callback then throws another error, that is the statement's error.
+ADR 326 rejects joining the outer transaction on SQL, because a failure that the inner code handles would leave its earlier writes in place. Here it does not: no inner work is stored after an inner failure, and the outermost call always rejects. The first failure stays the `cause` of every later error. When a statement failed and the inner callback then throws another error, that is the statement's error.
+
+An inner call can also reject although its transaction did not fail. When the outer callback catches that error, the transaction goes on, as on SQL:
+
+- **The inner transaction was refused before its callback ran.** Another inner transaction was still open, or a middleware's `activityStarted` hook threw. So when two inner transactions are started together with `Promise.allSettled`, the first is stored, the second is refused with `RUNTIME.TRANSACTION_SUSPENDED`, and the outer call resolves.[^POS-67402]
+- **A middleware's `activityEnded` hook threw after the inner transaction had succeeded.** Its work is stored with the rest.
 
 On SQL an inner transaction waits for the statements that were sent on the outer one before it, because a rollback to the savepoint could undo them. On MongoDB nothing can be undone separately, so the inner transaction only asks whether the transaction is still usable. If it was rolled back, the inner callback is not called.
 
@@ -172,7 +177,7 @@ The loop asks for the method `hasErrorLabel`, not for the class `MongoError`. An
 | `DRIVER.TRANSACTION_ROLLED_BACK` | Nothing | A statement or an inner transaction had failed, or the commit's error has the label `TransientTransactionError`, with which MongoDB says that the transaction is gone, and not the label `UnknownTransactionCommitResult` |
 | Any other error | Unknown | Usually the connection failed. Also when the replica set does not confirm the write in time, or cannot meet the write concern. MongoDB gives the last of these no label, although the transaction may be stored[^POS-84525] |
 
-For an unknown result, the message says to read the data before running the transaction again, and `canRunAgain` answers no.
+For an unknown result, the message says to check whether the changes are in the database before running the transaction again, and `canRunAgain` answers no.
 
 **After a successful commit,** an error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call, although the transaction is stored. It arrives unchanged, not as `RUNTIME.TRANSACTION_COMMIT_FAILED`. An inner call rejects in the same way when the hook throws after the inner transaction succeeded, and the outer transaction can go on. ADR 271 prescribes this, and the SQL runtime does the same. So an error that neither `fn` nor the commit raised does not mean that nothing was stored. The loop above cannot tell such an error from one of `fn`. A hook that runs a MongoDB transaction of its own must therefore catch its errors: one with the label `TransientTransactionError` would make the loop run a stored transaction again.
 
@@ -196,15 +201,15 @@ The contract does not require a capability, as it would on SQL. Whether the serv
 
 ### Settings
 
-Reads in a transaction use the primary, whatever the connection string says, because MongoDB allows nothing else. Read concern and write concern come from the client's settings. `transaction(fn)` takes no options.[^POS-31374]
+Reads in a transaction use the primary, whatever the connection string says, because MongoDB allows nothing else. Read concern and write concern come from the client's settings. `transaction(fn)` takes no options for now. MongoDB has no isolation levels, and the server already ends a transaction at its time limit. A timeout, a read concern and a write concern can be added later without breaking anyone.[^POS-31374]
 
-[^POS-31374]: **POS-31374.** `transaction(fn)` on MongoDB takes no options. *Applies to:* MongoDB, on the runtime and on the context of a transaction. Read concern and write concern come from the settings of the client.
+[^POS-31374]: **POS-31374.** `transaction(fn)` on MongoDB takes no options for now. *Applies to:* MongoDB, on the runtime and on the context of a transaction. A timeout, a read concern and a write concern can be added later. Until then, read concern and write concern come from the settings of the client.
 
 ### Who does what
 
 | Layer | Has |
 | --- | --- |
-| Driver | `beginTransaction()`, which gives a `MongoTransaction` with `execute`, `answered`, `commit` and `rollback`. `answered()` waits for the statements before it, and rejects if the transaction was rolled back. `rollback({ error })` records the error of a callback as the first failure. The driver owns the session, the order of requests, the first failure and the two `DRIVER.*` errors. Used directly, it also refuses work after the end, with `RUNTIME.TRANSACTION_CLOSED` |
+| Driver | `beginTransaction()`, which gives a `MongoTransaction` with `execute`, `waitForStatements`, `commit` and `rollback`. `waitForStatements()` waits for the statements before it, and rejects if the transaction was rolled back. `rollback({ error })` records the error of a callback as the first failure. The driver owns the session, the order of requests, the first failure and the two `DRIVER.*` errors. Used directly, it also refuses work after the end, with `RUNTIME.TRANSACTION_CLOSED` |
 | Runtime | `transaction(fn)`, on the runtime and on `tx`. It owns the transaction activities, the order of outer and inner transactions, the refusal of work after the end, and the errors `RUNTIME.TRANSACTION_COMMIT_FAILED`, `RUNTIME.TRANSACTION_SUSPENDED` and `RUNTIME.TRANSACTION_CLOSED` |
 
 `rollback()` never rejects, and does nothing after a commit attempt or an abort. The driver sends the abort first, and then closes the cursors of open row streams, for at most one second. (While the transaction goes on, a stream that is stopped early has no such limit, because the next request must wait for its cursor.) When no primary can be reached, the abort waits for one as long as the client's `serverSelectionTimeoutMS` says, 30 seconds by default, so a failed statement, `rollback()` and a call whose `fn` threw reject only after that. When an abort cannot be delivered, the server ends the transaction at its time limit, so `RUNTIME.TRANSACTION_ROLLBACK_FAILED` does not occur on MongoDB.

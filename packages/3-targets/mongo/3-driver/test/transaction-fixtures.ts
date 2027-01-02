@@ -9,15 +9,10 @@ import mongoRuntimeDriver, { type MongoRuntimeDriver } from '../src/exports/runt
 
 export const dbName = 'transaction_test';
 
-/** MongoDB 9 refuses the settings `mongodb-memory-server` uses by default. */
 export function startReplicaSet(): Promise<MongoMemoryReplSet> {
   return MongoMemoryReplSet.create({
     instanceOpts: [{ args: ['--setParameter', 'enableTestCommands=1'] }],
-    replSet: {
-      count: 1,
-      storageEngine: 'wiredTiger',
-      configSettings: { heartbeatIntervalMillis: 200, electionTimeoutMillis: 2000 },
-    },
+    replSet: { count: 1, storageEngine: 'wiredTiger' },
   });
 }
 
@@ -31,12 +26,12 @@ export function run(transaction: MongoTransaction, command: AnyMongoDmlWireComma
   return collect(transaction.execute<Record<string, unknown>>(command));
 }
 
-/** A driver on a client of its own, with what the client sent and the sessions the driver opened. */
+/** A driver with its own `MongoClient`, and the commands and sessions of that `MongoClient`. */
 export interface ObservedDriver {
   readonly client: MongoClient;
   readonly driver: MongoRuntimeDriver;
   readonly sent: string[];
-  readonly openSessions: () => ClientSession[];
+  readonly unendedSessions: () => ClientSession[];
   readonly close: () => Promise<void>;
 }
 
@@ -55,7 +50,7 @@ export async function observedDriver(
     client,
     driver,
     sent,
-    openSessions: () =>
+    unendedSessions: () =>
       startSession.mock.results.map(({ value }) => value).filter((session) => !session.hasEnded),
     close: async () => {
       await driver.close();

@@ -46,7 +46,7 @@ const prepareSetStock = () =>
 
 const nothingStored = {
   code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
-  message: expect.stringMatching(/Nothing the transaction wrote was stored/),
+  message: expect.stringMatching(/nothing (it wrote )?was stored/i),
 };
 const transactionClosed = { code: 'RUNTIME.TRANSACTION_CLOSED' };
 
@@ -72,7 +72,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   try {
-    expect(observed.openSessions()).toEqual([]);
+    expect(observed.unendedSessions()).toEqual([]);
   } finally {
     await observed.close();
   }
@@ -321,7 +321,7 @@ describe('concurrent work', { timeout: timeouts.spinUpMongoMemoryServer }, () =>
   });
 });
 
-/** The loop the documentation gives. */
+/** `canRunAgain` and `withRetries` are copied from ADR 357. Keep them the same. */
 function canRunAgain(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   if ('hasErrorLabel' in error && typeof error.hasErrorLabel === 'function') {
@@ -428,11 +428,11 @@ describe('running a transaction again', { timeout: timeouts.spinUpMongoMemorySer
 
       expect(failure).toMatchObject({
         code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
-        message: expect.stringMatching(/may have been stored\. Read the data/),
+        message: expect.stringMatching(/It is unknown whether the transaction was stored/),
         cause: expect.any(MongoError),
       });
       expect(calls).toBe(1);
-      expect(other.openSessions()).toEqual([]);
+      expect(other.unendedSessions()).toEqual([]);
     } finally {
       await other.close();
     }
@@ -465,7 +465,7 @@ describe('running a transaction again', { timeout: timeouts.spinUpMongoMemorySer
 
     expect(failure).toMatchObject({
       code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
-      message: expect.stringMatching(/may have been stored\. Read the data/),
+      message: expect.stringMatching(/It is unknown whether the transaction was stored/),
       cause: { name: 'MongoNetworkError' },
     });
     expect(calls).toBe(1);
@@ -555,7 +555,7 @@ describe('a standalone server', { timeout: timeouts.spinUpMongoMemoryServer }, (
       }
       const stored = standalone.mongoClient.db(dbName).collection('products');
       expect(await stored.countDocuments()).toBe(0);
-      expect(standalone.openSessions()).toEqual([]);
+      expect(standalone.unendedSessions()).toEqual([]);
     } finally {
       await standalone.close();
       await server.stop();

@@ -12,7 +12,7 @@ import {
   makeExecution,
 } from './mongo-middleware-fixtures';
 
-/** A driver transaction that keeps the first reason it was rolled back for, as the real one does. */
+/** A driver transaction that keeps the first failure, as the real one does. */
 function setUp(middleware: readonly MongoMiddleware[] = []) {
   const calls: string[] = [];
   let rolledBack: Error | undefined;
@@ -25,15 +25,15 @@ function setUp(middleware: readonly MongoMiddleware[] = []) {
       calls.push('execute');
       yield { deletedCount: 1 } as Row;
     },
-    answered: async () => assertUsable(),
+    waitForStatements: async () => assertUsable(),
     commit: async () => {
       assertUsable();
       calls.push('commit');
     },
-    rollback: async (reason) => {
+    rollback: async (failure) => {
       calls.push('rollback');
       rolledBack ??= structuredError('DRIVER.TRANSACTION_ROLLED_BACK', 'Rolled back.', {
-        cause: reason?.error,
+        cause: failure?.error,
       });
     },
   };
@@ -90,13 +90,45 @@ describe('tx.transaction', () => {
       inner = tx.transaction(async () => 1);
       inner.catch(() => undefined);
     });
-    const suspended = { code: 'RUNTIME.TRANSACTION_SUSPENDED' };
+    const suspended = {
+      code: 'RUNTIME.TRANSACTION_SUSPENDED',
+      message: expect.stringMatching(
+        /^The callback returned while an inner transaction was still open/,
+      ),
+    };
     await expect(outcome).rejects.toMatchObject({
       code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
       cause: { code: 'DRIVER.TRANSACTION_ROLLED_BACK', cause: suspended },
     });
     await expect(inner).rejects.toMatchObject({ cause: suspended });
     expect(calls).toEqual(['begin', 'rollback']);
+  });
+
+  it('says that only the inner transaction has ended while the outer one is open', async () => {
+    const { runtime } = setUp();
+    let kept: MongoRuntimeTransactionContext | undefined;
+    await runtime.transaction(async (tx) => {
+      let rows: AsyncIterator<unknown> | undefined;
+      await tx.transaction(async (inner) => {
+        kept = inner;
+        rows = inner.query(createPlan())[Symbol.asyncIterator]();
+        await rows.next();
+      });
+      if (kept === undefined) throw new Error('The inner callback did not run');
+      await expect(write(kept)).rejects.toMatchObject({
+        code: 'RUNTIME.TRANSACTION_CLOSED',
+        message: expect.stringMatching(/^This inner transaction has ended, .* was not sent/),
+      });
+      await expect(rows?.next()).rejects.toMatchObject({
+        code: 'RUNTIME.TRANSACTION_CLOSED',
+        message: expect.stringMatching(/^The inner transaction ended before .* may have been sent/),
+      });
+      await write(tx);
+    });
+    if (kept === undefined) throw new Error('The inner callback did not run');
+    await expect(write(kept)).rejects.toMatchObject({
+      message: expect.stringMatching(/after the transaction has ended/),
+    });
   });
 
   it('suspends the outer context from the call on, also while a hook still runs', async () => {
@@ -116,7 +148,7 @@ describe('tx.transaction', () => {
       const inner = tx.transaction(async () => 1);
       await expect(write(tx)).rejects.toMatchObject({
         code: 'RUNTIME.TRANSACTION_SUSPENDED',
-        fix: expect.stringContaining('Await every call of transaction()'),
+        fix: expect.stringContaining('use the context that this callback receives'),
       });
       finishHook();
       expect(await inner).toBe(1);

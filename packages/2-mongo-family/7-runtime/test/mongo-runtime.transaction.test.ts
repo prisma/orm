@@ -25,7 +25,7 @@ function setUp(
       await options.answer;
       yield { deletedCount: 1 } as Row;
     },
-    answered: async () => undefined,
+    waitForStatements: async () => undefined,
     commit: async () => {
       calls.push('commit');
       await options.commit?.();
@@ -82,12 +82,12 @@ describe('MongoRuntime.transaction', () => {
     [
       'the result is unknown',
       new Error('Connection lost.'),
-      'Transaction commit failed: Connection lost. The transaction may have been stored. Read the data before you run it again.',
+      'Transaction commit failed: Connection lost. It is unknown whether the transaction was stored, so running it again can apply its changes twice. Check first whether its changes are in the database.',
     ],
     [
       'the driver threw something that is not an error',
       'gone',
-      'Transaction commit failed: gone. The transaction may have been stored. Read the data before you run it again.',
+      'Transaction commit failed: gone. It is unknown whether the transaction was stored, so running it again can apply its changes twice. Check first whether its changes are in the database.',
     ],
   ])('says when a commit failed and %s', async (_name, cause, message) => {
     const { runtime, calls } = setUp({ commit: () => Promise.reject(cause) });

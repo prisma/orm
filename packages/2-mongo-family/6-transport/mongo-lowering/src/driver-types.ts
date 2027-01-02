@@ -7,23 +7,23 @@ export interface MongoQueryable {
 }
 
 /**
- * An open transaction. Its requests are sent one at a time, in the order they reach it; a row stream holds its place for one batch, not until it is read to the end.
+ * An open transaction. Its requests are sent one at a time, in the order they reach it; a row stream waits its turn again for each batch, so other statements can run between two batches.
  *
- * The first statement that fails after it was sent ends the transaction. It rejects with MongoDB's error, and every later statement and `commit()` reject with `DRIVER.TRANSACTION_ROLLED_BACK`, whose `cause` is that error. On a standalone server the error is `DRIVER.TRANSACTION_UNSUPPORTED`.
+ * The first statement that fails after it was sent ends the transaction. It rejects with MongoDB's error, and every later statement and `commit()` reject with `DRIVER.TRANSACTION_ROLLED_BACK`, whose `cause` is that error. On a standalone server, the first statement rejects with `DRIVER.TRANSACTION_UNSUPPORTED`.
  *
- * After `commit()` or `rollback()`, a statement, the next batch of an open row stream and `commit()` reject with `RUNTIME.TRANSACTION_CLOSED`, unless a statement had failed.
+ * After `commit()` or `rollback()`, a statement, the next batch of an open row stream and `commit()` reject with `RUNTIME.TRANSACTION_CLOSED`, unless a statement had failed or `rollback` was given a failure.
  */
 export interface MongoTransaction extends Pick<MongoQueryable, 'execute'> {
   /** Waits for the statements that reached the transaction before it. Rejects with `DRIVER.TRANSACTION_ROLLED_BACK` when the transaction has been rolled back, and sends nothing. */
-  answered(): Promise<void>;
+  waitForStatements(): Promise<void>;
   /** Waits for the statements that reached the transaction before it, commits, and ends the session. Rejects with `DRIVER.TRANSACTION_ROLLED_BACK` when nothing was stored. After any other error the transaction may have been stored. */
   commit(): Promise<void>;
   /**
    * Aborts and ends the session. Never rejects, and does nothing after a commit attempt or an abort.
    *
-   * With `reason`, the error of a transaction callback, later work rejects with `DRIVER.TRANSACTION_ROLLED_BACK` and not with `RUNTIME.TRANSACTION_CLOSED`. Its `cause` is the error of the statement that failed first, or this one when none had failed.
+   * With `failure`, the error of a transaction callback, later work rejects with `DRIVER.TRANSACTION_ROLLED_BACK` and not with `RUNTIME.TRANSACTION_CLOSED`. The `cause` is the error of the first failed statement, or `failure.error` if no statement had failed.
    */
-  rollback(reason?: { readonly error: unknown }): Promise<void>;
+  rollback(failure?: { readonly error: unknown }): Promise<void>;
 }
 
 export interface MongoDriver<TBinding = void> extends MongoQueryable {

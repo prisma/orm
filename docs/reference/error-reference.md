@@ -1952,7 +1952,7 @@ Await every statement before the callback returns, or before calling `commit()` 
 
 A savepoint refuses work with this code once its `commit()` or `rollback()` has been called, or once the transaction or a savepoint below it has settled, timed out or been invalidated. A failed `ROLLBACK TO SAVEPOINT` closes the transaction and every savepoint: their statements, `transaction()` and `commit()` are refused with this code, and the outer `rollback()` rejects with it without sending `ROLLBACK`, so the connection is destroyed. `rollback()` on a transaction or savepoint whose `commit()` the database applied rejects with this code and sends nothing. `commit()` on a transaction that was already committed or rolled back rejects with this code and sends nothing, whether or not the transaction has a timeout.
 
-On MongoDB, rows that are read after the callback returned are refused too, those of a write included. An `execute()` that had been sent by then still resolves with its statistics. The context of an inner transaction refuses work with this code once its own callback has returned or thrown.
+On MongoDB, rows that are read after the callback returned are refused too, those of a write included. An `execute()` that had been sent by then still resolves with its statistics. The context of an inner transaction refuses work with this code once its own callback has returned or thrown, and the message says that the inner transaction has ended. While the outer transaction is open, use its context.
 
 ### RUNTIME.TRANSACTION_COMMIT_FAILED
 
@@ -1967,7 +1967,7 @@ In a nested `tx.transaction()`, the same mistake makes PostgreSQL refuse to rele
 **MongoDB.** A statement that fails after it was sent ends the transaction, so a callback that catches the error and returns gets this code too. So does a callback that catches the error of an inner `tx.transaction()` and returns, because MongoDB cannot undo a part of a transaction, and one that returns while an inner transaction is still open. The code of the `cause` says what happened:
 
 - `DRIVER.TRANSACTION_ROLLED_BACK`: nothing was stored. Its own `cause` is the first failure, or [`RUNTIME.TRANSACTION_SUSPENDED`](#runtimetransaction_suspended) when an inner transaction was still open.
-- Any other `cause`, which is then MongoDB's own error: the transaction may have been stored. Usually the connection failed during the commit, or the replica set did not confirm the write in time. The message says so. Read the data before you run the transaction again.
+- Any other `cause`, which is then MongoDB's own error: the transaction may have been stored. Usually the connection failed during the commit, or the replica set did not confirm the write in time. Running it again can then apply its changes twice, so check first whether they are in the database. The message says so.
 
 **Every database.** An error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call, although the transaction is stored. The call rejects with the hook's own error and not with this code. Do not run the transaction again after it. The same happens to a nested `tx.transaction()` when the hook throws after the nested transaction succeeded: the enclosing transaction can go on, and if its callback catches the error, the nested work is stored with the rest. If such a hook uses MongoDB transactions of its own, let it catch their errors: a retry loop would take one with the label `TransientTransactionError` for a transaction that was not stored.
 
@@ -2059,7 +2059,7 @@ On PostgreSQL, let the statement's error reject the transaction callback, or, to
 
 **When a second run can help.** Look through the error and its chain of `cause`s for an error with MongoDB's label `TransientTransactionError` (`error.hasErrorLabel('TransientTransactionError')`). Run the transaction again only when there is one, and it does not also have the label `UnknownTransactionCommitResult`. The code `DRIVER.TRANSACTION_ROLLED_BACK` alone does not say so: after a duplicate key that the callback caught, a second run fails the same way. The most common error that allows a second run is a write conflict, MongoDB's error 112. When the callback does not catch it, the transaction rejects with that error itself, and not with this code. [ADR 357](../architecture%20docs/adrs/ADR%20357%20-%20A%20MongoDB%20transaction%20ends%20at%20its%20first%20failure%2C%20and%20its%20callback%20runs%20once.md#3-the-callback-runs-once) has a loop to copy.
 
-An error raised before anything was sent, such as a value that a codec refuses, does not end the transaction. Neither does an error raised after the statement succeeded, such as a returned document that does not fit the contract. But either one does when it leaves the callback of an inner transaction. Let the error reject the outermost transaction, and do work that may fail without undoing the rest after that transaction. If a statement fails because a document already exists, use an upsert, or read first.
+An error raised before anything was sent, such as a value that a codec refuses, does not end the transaction. Neither does an error raised after the statement succeeded, such as a returned document that does not fit the contract. But either one does when it leaves the callback of an inner transaction. Catching the error does not save the rest of the transaction. Run work that may fail on its own after the outermost transaction. If a statement fails because a document already exists, use an upsert, or look for the document first.
 
 ### DRIVER.TRANSACTION_UNSUPPORTED
 
@@ -2078,12 +2078,12 @@ For development, turn the server into a replica set of one member. The data in i
        command: ["--replSet", "rs0"]
    ```
 
-2. Start the service again: `docker compose -f docker-compose.mongodb.yml up -d`. Then do the next step straight away. Until it has run, the server refuses work: the client reports "not primary", or "Server selection timed out" after 30 seconds.
+2. Start the service again: `docker compose -f docker-compose.mongodb.yml up -d`. Then do the next step. If it fails with `ECONNREFUSED`, the server is still starting: wait a few seconds and run it again. Until it has run, the server refuses work: the client reports "not primary", or "Server selection timed out" after 30 seconds.
 3. Create the replica set, once. `mongodb` is the name of the service: `docker compose -f docker-compose.mongodb.yml exec mongodb mongosh --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"`
 
 **With a `mongod` you run yourself:**
 
-1. Stop it, and start it again on the same data folder with `--replSet rs0`: `mongod --dbpath <folder> --replSet rs0`. When it runs as a service, add these lines to `mongod.conf` instead, and restart the service. Until the next step has run, the server refuses work with "not primary" or "Server selection timed out", as above.
+1. Stop it, and start it again on the same data folder with `--replSet rs0`: `mongod --dbpath <folder> --replSet rs0`. When it runs as a service, add these lines to `mongod.conf` instead, and restart the service. Until the next step has run, the server refuses work with "not primary" or "Server selection timed out", as above. If that step fails with `ECONNREFUSED`, run it again a few seconds later.
 
    ```yaml
    replication:
@@ -2095,7 +2095,7 @@ For development, turn the server into a replica set of one member. The data in i
 **A server with a password** also needs a key file, or it stops with "security.keyFile is required when authorization is enabled with replica sets". With Docker Compose and the `mongo` image:
 
 1. While the server still runs without `--replSet`, create the key file in its data volume: `docker compose -f docker-compose.mongodb.yml exec --user mongodb mongodb bash -c "openssl rand -base64 756 > /data/db/replica.key && chmod 400 /data/db/replica.key"`
-2. Add `command: ["--replSet", "rs0", "--keyFile", "/data/db/replica.key"]` to the service, and start it again: `docker compose -f docker-compose.mongodb.yml up -d`. Until the next step has run, the server refuses work with "not primary" or "Server selection timed out", as above.
+2. Add `command: ["--replSet", "rs0", "--keyFile", "/data/db/replica.key"]` to the service, and start it again: `docker compose -f docker-compose.mongodb.yml up -d`. Until the next step has run, the server refuses work with "not primary" or "Server selection timed out", as above. If that step fails with `ECONNREFUSED`, run it again a few seconds later.
 3. Create the replica set, once, signed in as the administrator: `docker compose -f docker-compose.mongodb.yml exec mongodb mongosh -u <user> -p <password> --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"`
 
 For a `mongod` you run yourself, follow [MongoDB's steps for converting a standalone server](https://www.mongodb.com/docs/manual/tutorial/convert-standalone-to-replica-set/), and choose "Keyfile Authentication" there. Sign in as the administrator before you run `rs.initiate()`.

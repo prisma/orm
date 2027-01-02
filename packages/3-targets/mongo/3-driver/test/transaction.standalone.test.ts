@@ -62,7 +62,7 @@ describe('a transaction on a standalone server', () => {
       cause: refusal,
     });
     expect(await observed.client.db(dbName).collection('items').countDocuments()).toBe(0);
-    expect(observed.openSessions()).toEqual([]);
+    expect(observed.unendedSessions()).toEqual([]);
   });
 
   it.each<[string, AnyMongoDmlWireCommand]>([
