@@ -114,7 +114,8 @@ These reads are meant to follow the rule, and don't yet.[^POS-74954]
 - **A discriminator** with a value that no variant declares.
 - **The parameters of a type.** A `Vector(4)` that holds three numbers is returned, because the client has one codec for each type, without its parameters ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version,%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)).
 - **An included required relation whose document is gone.** It reads as `null`, although its type is the related model.
-- **A required value in an optional embedded document, after a dotted key in `addFields`** such as `'address.label'`. If it is missing, it reads as `null`, because the stage can have created the document.
+
+**A required value in an optional embedded document, after a dotted key in `addFields`** such as `'address.label'`, reads as `null` if it is missing. This concerns correct documents, too: where a document has no `address`, the stage creates one without the required `city`. So a stored `address` that lacks its `city` passes unnoticed.
 
 An include whose target is a variant also returns the fields of the base as they are stored. The row's type doesn't have them, so this contradicts no type.
 

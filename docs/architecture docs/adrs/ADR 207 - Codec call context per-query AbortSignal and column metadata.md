@@ -170,12 +170,19 @@ RuntimeCore.execute({ signal? })
      │                   └─ raceAgainstAbort(Promise.all(...), signal, 'encode')
      │                       └─ codec.encode(v, ctx)
      │
-     └─ stream (SQL only):
-         for await (rawRow of driver.cursor) {
+     ├─ stream (SQL):
+     │   for await (rawRow of driver.cursor) {
+     │     checkAborted(codecCtx, 'stream')
+     │     decodeRow(rawRow, exec, registry, validators, codecCtx)
+     │       └─ raceAgainstAbort(Promise.all(decodeField(...)), signal, 'decode')
+     │             └─ codec.decode(wire, { ...rowCtx, column: { table, name } })
+     │   }
+     │
+     └─ stream (Mongo):
+         for each row of the driver {
            checkAborted(codecCtx, 'stream')
-           decodeRow(rawRow, exec, registry, validators, codecCtx)
-             └─ raceAgainstAbort(Promise.all(decodeField(...)), signal, 'decode')
-                   └─ codec.decode(wire, { ...rowCtx, column: { table, name } })
+           decodeMongoRow(row, resultShape, ..., codecCtx)
+             └─ Promise.all(codec.fromWire(wire, ctx))
          }
 ```
 
@@ -187,7 +194,7 @@ RuntimeCore.execute({ signal? })
 | Entry pre-check (before any work)                     | `stream`      | `stream` (inherited from `RuntimeCore`) |
 | Mid-encode (per-level `Promise.all` of codec encodes) | `encode`      | `encode`                                |
 | Mid-decode (per-cell `Promise.all` of codec decodes)  | `decode`      | — (only the codecs observe the signal)   |
-| Between rows in the stream loop                       | `stream`      | —                                       |
+| Between rows in the stream loop                       | `stream`      | `stream` (before each row is decoded)   |
 
 
 Phase tags map onto codec dispatch sites; families gain more tags as they gain more dispatch.
