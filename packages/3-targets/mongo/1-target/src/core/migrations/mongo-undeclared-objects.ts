@@ -24,7 +24,7 @@ function isTextIndex(index: MongoSchemaIndex): boolean {
   return index.keys.some(({ direction }) => direction === 'text');
 }
 
-/** An index by what MongoDB tells two indexes on the same keys apart by. It holds both when one of these differs, and refuses the second when they differ only in something else, such as `expireAfterSeconds` or `hidden`. */
+/** An index by what MongoDB tells two indexes on the same keys apart by. It holds both when one of these differs, and refuses the second when they differ only in something else, such as `expireAfterSeconds` or `hidden`. Of a partial filter and a wildcard projection, this says only whether there is one: MongoDB compares what they mean, and takes `{ a: true }` and `{ a: { $eq: true } }` as the same. */
 function identityOf({
   keys,
   unique,
@@ -37,9 +37,9 @@ function identityOf({
     keys,
     unique,
     sparse,
-    partialFilterExpression,
+    partialFilterExpression: partialFilterExpression && {},
     collation,
-    wildcardProjection,
+    wildcardProjection: wildcardProjection && {},
   });
 }
 
