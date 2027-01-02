@@ -1168,7 +1168,7 @@ The order matters, because nothing undoes a change made before a check failed:
 - **A delete:** check every `Restrict` and `NoAction`, also for the documents a `Cascade` will delete. Then change the documents furthest from the deleted one first, and delete that one last. After a failure in between, run it again.
 - **A change of value:** check every `Restrict` and `NoAction`, and read the old value, because the related documents hold it. Change the document first, and only while it still has the old value, then the related documents. A failure in between has to be repaired by hand, and two such changes of one document must not overlap.
 - **A value that is `null` or missing:** when a relation refers to an optional field and the document has no value there, nothing refers to the document, so skip the relation. Don't look for documents whose key is `null`: that matches every document without a key, and Prisma 6 leaves those alone. For a key of several fields, skip it when any of them is `null`.
-- **A `SetNull` on a key that another relation refers to** changes a value, so the `onUpdate` of that relation applies, `Restrict` included.
+- **A `SetNull`, or a `Cascade` of a changed value, on a key that another relation refers to** changes a value, so the `onUpdate` of that relation applies, `Restrict` included.
 
 A MongoDB transaction keeps the steps together, but the Prisma 8 client for MongoDB cannot start one yet. With or without a transaction, a document that another client adds at the same moment can still be left pointing at a document that is gone, or at a value that was changed.
 

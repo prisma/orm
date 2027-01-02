@@ -28,7 +28,7 @@ In 180 public Prisma schemas for MongoDB ([how they were counted](prisma6-probe/
 ## Rules this follows
 
 - An earlier version's schema is a contract source ([ADR 252](../../docs/architecture%20docs/adrs/ADR%20252%20-%20An%20earlier%20Prisma%20version's%20schema%20is%20a%20contract%20source.md)): each construct is described exactly or refused with the edit to make. "A construct Prisma 8 cannot express is a reason to build the feature", on its own terms, never inside the reader.
-- The contract holds only what Prisma 8 honours. An old way of writing something never adds a concept to the contract or the framework. `packages/1-framework` does not change.
+- The contract holds only what Prisma 8 honours. An old way of writing something never adds a concept to the contract or the framework. `packages/1-framework` changes only in that its Vite plugin prints the warnings that `contract emit` already prints.
 - The Prisma 7 reader is the model.
 
 ## Design
@@ -109,7 +109,7 @@ The loss must not be silent, so `contract emit` gives one warning that lists eve
 
 For the default action, the key's fields decide, not the `?` on the relation: with `author Author?` over a required `authorId`, Prisma 6.19.3 still refuses to delete an author who has posts (run by the project on document reads). The reader's comment and the error reference say otherwise today and get corrected.
 
-For a required relation the warning also says: "If the related document can be deleted, make the relation optional (`author User?`) and keep the key required: an include then returns null for a missing document, where a required relation fails." The project on document reads makes the reader accept that form, so the sentence ships after it. Actions the user wrote come first and defaults after them, or the few `Cascade` lines disappear in a large schema. The `prisma-8` skill says the same where it teaches deletes, and its example checks every `Restrict` first, also for the documents a `Cascade` will delete, before it changes anything. No text promises that a transaction replaces `onDelete`: it keeps the writes together, but a document added at the same moment can still be left behind, for `Cascade`, `SetNull` and `Restrict` alike. The texts point to the form in the skill that prevents it (`projects/mongo-transactions/spec.md`). The PostgreSQL reader gets the same rule for `relationMode = "prisma"` in another project, and both use the same wording.
+For a required relation the warning also says: "If the related document can be deleted, make the relation optional (`author User?`) and keep the key required: an include then returns null for a missing document, where a required relation fails." The project on document reads makes the reader accept that form, so the sentence ships after it. Within each event, such as the delete of a user, actions the user wrote come first and defaults after them, or the few `Cascade` lines disappear in a large schema. The `prisma-8` skill says the same where it teaches deletes, and its example checks every `Restrict` first, also for the documents a `Cascade` will delete, before it changes anything. No text promises that a transaction replaces `onDelete`: it keeps the writes together, but a document added at the same moment can still be left behind, for `Cascade`, `SetNull` and `Restrict` alike. The texts point to the form in the skill that prevents it (`projects/mongo-transactions/spec.md`). The PostgreSQL reader gets the same rule for `relationMode = "prisma"` in another project, and both use the same wording.
 
 ### Literal defaults on create
 
@@ -146,7 +146,7 @@ A many-to-many self-relation (`following` and `followers`) is read: Prisma 6 all
 4. Every create method requires an id that is neither an ObjectId nor generated, in the types and at run time. Upsert by id is tested for an id nothing fills and a generated one.
 5. The same contract with generated ids, literal defaults, id lists and nested indexes can be written in PSL and TypeScript with byte-identical results (the parity suite), and each builder refusal is tested from both.
 6. Every refusal that remains has a fixture. Its message and error-reference entry are true, give an edit Prisma 6 accepts, and say what the edit does to the running Prisma 6 application. One `contract emit` reports them all. The warnings about referential actions and id lists each appear once and list every relation concerned.
-7. The framework domain in `packages/1-framework` is unchanged.
+7. `packages/1-framework` changes in one place: the Vite plugin prints the warnings that `contract emit` already prints, with no new export or concept.
 8. The error reference, the package READMEs, "10. MongoDB Family", the decision records named above and the `prisma-8` skill describe the result. The guide in prisma/web follows [upgrade-order.md](upgrade-order.md), the one list of steps for the whole move, and gives, for each remaining refusal, what it did in Prisma 6, what to deploy first and what to change, and it says how to update both id lists together.
 9. The finished reader is run over the 180 public schemas, and what it still refuses is reported with the reason for each.
 
