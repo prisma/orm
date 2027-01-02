@@ -16,7 +16,7 @@ export async function runErrorReferenceQuery(db: Db, otherDatabase?: string): Pr
   const [, section] = readFileSync(REFERENCE, 'utf8').split(
     '#### Checking that a MongoDB copy has ended\n',
   );
-  const command = section?.match(/^ *`(db\.getSiblingDB\(.*)`$/m)?.[1];
+  const command = section?.match(/^```js\n(db\.getSiblingDB\(.*)\n```$/m)?.[1];
   if (command === undefined) throw new Error('The error reference has no query for a running copy');
   const shell = {
     getName: () => db.databaseName,

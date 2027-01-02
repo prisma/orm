@@ -694,7 +694,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     {
       when: 'with postchecks on',
       executionChecks: undefined,
-      rerun: `${MERGE_RERUN}, unless the operation's check shows that the copy is complete.`,
+      rerun: `${MERGE_RERUN}, unless the operation's check passes and the run skips the operation.`,
     },
     {
       when: 'not with postchecks off',
@@ -724,16 +724,43 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     },
   );
 
-  it('says nothing about a copy that was not sent when reading its check throws', async () => {
-    const copy = dataTransform('archive events', {
-      check: { source: () => rawAggregate('archived', [{ $match: FILTER }, { $limit: 1 }]) },
-      run: () => rawAggregate('events', [{ $merge: { into: 'archived', on: 'email' } }]),
-    });
-    const harness = makeHarness();
-    harness.driver.failAggregateWith(LOST);
+  it.each([
+    {
+      before: [],
+      responses: [],
+      changed: 'nothing',
+      rest: { why: 'The failed apply changed nothing.', meta: { databaseUnchanged: true } },
+    },
+    {
+      before: [deletion],
+      responses: [[{ _id: 1 }], [], []],
+      changed: 'an earlier operation',
+      rest: {
+        why: 'The operations that ran before the failure stay applied.',
+        meta: { databaseUnchanged: false },
+      },
+    },
+  ])(
+    'says whether the database was changed, and nothing about the copy, when reading the check of a copy throws after $changed ran',
+    async ({ before, responses, rest }) => {
+      const copy = dataTransform('archive events', {
+        check: { source: () => rawAggregate('archived', [{ $match: FILTER }, { $limit: 1 }]) },
+        run: () => rawAggregate('events', [{ $merge: { into: 'archived', on: 'email' } }]),
+      });
+      const harness = makeHarness();
+      for (const rows of responses) harness.driver.queueResponse(rows);
+      harness.driver.failAggregateWith(LOST, before.length * 2);
 
-    await expect(execute(harness, [copy])).rejects.toBe(LOST);
-  });
+      const result = await execute(harness, [...before, copy]);
+
+      expect(failureFields(result.assertNotOk())).toEqual({
+        code: 'MIGRATION.EXECUTION_FAILED',
+        message: `Operation ${copy.id} failed: connection 3 to 127.0.0.1:27017 closed`,
+        ...rest,
+        meta: { operationId: copy.id, ...rest.meta },
+      });
+    },
+  );
 
   it.each([
     {

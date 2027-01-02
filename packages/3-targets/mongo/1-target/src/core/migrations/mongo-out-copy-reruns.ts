@@ -244,7 +244,9 @@ export function unrecognisedCopyText(
     stage === '$merge'
       ? 'If the copy finished, or wrote some of the documents, the next run can write them a second time'
       : 'If the copy finished, the next run can write its documents a second time';
-  const unless = checked ? ", unless the operation's check shows that the copy is complete" : '';
+  const unless = checked
+    ? ", unless the operation's check passes and the run skips the operation"
+    : '';
   return {
     outcome: `Its copy into collection ${into} may have finished all the same. The steps that come before the next run are in the error reference, under "Checking that a MongoDB copy has ended".`,
     why: `MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. If the migration runs again while the copy still runs, two copies write into collection ${into} at the same time. Until the copy has ended, a comparison of collection ${into} with the collections the copy reads can change. ${rerun}, depending on the copy${unless}.`,
