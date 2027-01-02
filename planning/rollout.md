@@ -103,6 +103,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 92 | It is decided how the query builder reads an array literal that is the only operand of an aggregation operator. MongoDB takes its elements for the operands. After GA, another reading would change results without an error. Left prisma/orm#31657 on 2027-01-02 | 1.3 (TML-4746) | A test, and the page on MongoDB |
 | 93 | It is settled whether `dataTransform` has to return a promise, which would break code after GA. First try whether `MongoMigration` can encode values itself. Left prisma/orm#31657 on 2027-01-02 | 1.3 (TML-3788) | The type of `dataTransform` at GA |
 | 94 | The validator has its final form, in three pull requests, because each changes storage hashes: `Int`, `BigInt` and `Float` fields accept every stored number that their type holds exactly (after prisma/orm#31620); a `Time` or `Duration` that Prisma can't read is refused; and the order of variants in the schema no longer matters, while an embedded model may be `null`. If possible, they ship in the release that has prisma/orm#31647, so that users migrate once | 1.1 (slice B3) | The three merged, and one upgrade of a project of 8.0.1 |
+| 95 | `contract emit` refuses four index shapes that MongoDB never creates or can't use: hashed on a list, unique and hashed, sparse beside a filter, and `expireAfterSeconds` on several fields. Left prisma/orm#31651 on 2027-01-02 | 2.1 or 1.11 (TML-4487) | A test for each |
 
 ## 1a. Pull requests that have to ship in the same release
 
