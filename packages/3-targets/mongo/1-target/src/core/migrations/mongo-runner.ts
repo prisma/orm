@@ -1232,7 +1232,11 @@ function byHandAdvice(collection: string, source: OperationSource): string {
     source === 'appMigration'
       ? "with a dataTransform in the migration's migration.ts, or in mongosh"
       : 'in mongosh';
-  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${ways} with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }). To remove a field, use { $unset: { "<field>": "" } } in place of { $set: … }; to keep its values, declare it in the contract instead.`;
+  const keepValues =
+    source === 'extensionMigration'
+      ? ''
+      : '; to keep its values, declare it in the contract instead, or move them first if you renamed it';
+  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${ways} with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }). To remove a field, use { $unset: { "<field>": "" } } in place of { $set: … }${keepValues}.`;
 }
 
 const ANY_VALUE = canonicalize({});
@@ -1242,6 +1246,12 @@ interface RequiredKey {
   readonly field: string;
   readonly path: string;
   readonly steps: readonly JsonPathStep[];
+}
+
+/** A nested key as a message names it, in the words of `fieldInMessage`. */
+function requiredKeyInMessage({ field, steps }: RequiredKey): string {
+  const names = [field, ...steps.map((step) => (step.kind === 'member' ? step.name : '$[]'))];
+  return fieldInMessage(`${names.slice(0, -1).join('.')}.`, names.at(-1) ?? field);
 }
 
 /** What a validator change touches: the fields and nested keys it makes required, each by its dotted stored path such as `home.seen`, and the fields whose accepted values it changes. */
@@ -1429,12 +1439,12 @@ function keyFindingsOf(
 function nestedFindings(
   touched: TouchedFields,
   shown: ReadonlyMap<string, DocumentField>,
-): { readonly lacking: readonly string[]; readonly notObjects: readonly string[] } {
-  const lacking: string[] = [];
+): { readonly lacking: readonly RequiredKey[]; readonly notObjects: readonly string[] } {
+  const lacking: RequiredKey[] = [];
   const notObjects = new Set<string>();
-  for (const [dotted, key] of touched.keys) {
+  for (const key of touched.keys.values()) {
     const findings = keyFindingsOf(shown.get(key.field)?.value, key.steps);
-    if (findings.has('lacks')) lacking.push(dotted);
+    if (findings.has('lacks')) lacking.push(key);
     if (findings.has('notObject')) notObjects.add(key.field);
   }
   for (const field of touched.objectLists) {
@@ -1454,9 +1464,10 @@ function touchedSentence(
   shown: ReadonlyMap<string, DocumentField>,
 ): string {
   const lackingNested = new Set(nestedFindings(touched, shown).lacking);
-  const lacking = touched.requires.filter((field) =>
-    touched.keys.has(field) ? lackingNested.has(field) : !shown.has(field),
-  );
+  const lacking = touched.requires.filter((field) => {
+    const key = touched.keys.get(field);
+    return key === undefined ? !shown.has(field) : lackingNested.has(key);
+  });
   const retypes = touched.retypes.filter((field) => shown.has(field));
   const parts = [
     ...(lacking.length === 0 ? [] : [`makes ${quotedList(lacking)} required`]),
@@ -2988,7 +2999,7 @@ export class MongoMigrationRunner {
     const shownProblems = [
       ...problems,
       ...[
-        ...nested.lacking.map((key) => `has no ${JSON.stringify(key)}`),
+        ...nested.lacking.map((key) => `has no ${requiredKeyInMessage(key)}`),
         ...nested.notObjects.map(
           (field) => `holds an element in ${JSON.stringify(field)} that is not an object`,
         ),
