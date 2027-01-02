@@ -227,6 +227,30 @@ describe('a further value of an input set that breaks somebody', () => {
       "type Made<T> = [T] extends ['asc' | 'desc'] ? { on: string } : { readonly on: number };\nexport declare function label(): { readonly by: OrderByDirection; readonly made: Pick<Made<OrderByDirection>, 'on'> };",
     ],
     [
+      'a type parameter stands for the set by default',
+      'interface Box<K extends string = OrderByDirection> { readonly all: Record<K, string> }\nexport declare function label(box: Box): void;',
+    ],
+    [
+      'an interface extends a type with a key for each value',
+      'interface Labels extends Record<OrderByDirection, string> { readonly more: string }\nexport declare function label(labels: Labels): void;',
+    ],
+    [
+      'a container of the library holds such a type',
+      'export declare function label(labels: Promise<ReadonlyMap<string, Record<OrderByDirection, string>>>): void;',
+    ],
+    [
+      'the set bounds an inferred type',
+      'export declare function label<const T>(value: T): T extends readonly (infer U extends OrderByDirection)[] ? { a: U } : { b: 1 };',
+    ],
+    [
+      'a type guard names what the set leaves',
+      "export declare function label(value: unknown): value is { readonly by: Exclude<OrderByDirection, 'asc'> };",
+    ],
+    [
+      'a recursive type waits for an argument at each level',
+      'type Deep<T, K extends string> = T extends object ? { readonly [P in keyof T]: Deep<T[P], K> } : Record<K, string>;\nexport declare function label<T>(shape: T, held: Deep<T, OrderByDirection>): void;',
+    ],
+    [
       'users supply every value',
       'export declare function label(labels: Record<OrderByDirection, string>): void;',
     ],
