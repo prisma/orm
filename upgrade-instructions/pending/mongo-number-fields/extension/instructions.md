@@ -8,7 +8,7 @@ changes:
       matches:
         - '"targetFamily"\s*:\s*"mongo"'
         - '\bmongoDataType\s*\('
-        - '\$?jsonSchema\b[\s\S]*\bbsonType\b'
+        - '(?<![\s\S])(?=[\s\S]*jsonSchema\b)(?=[\s\S]*\bbsonType\b)'
 ---
 
 ## `mongo-number-fields`

@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/contract.json"
       matches:
-        - '(?=[\s\S]*"targetFamily"\s*:\s*"mongo")(?=[\s\S]*"validator"\s*:)[\s\S]*"codecId"\s*:\s*"mongo/(int32|int64|int64Number|double)@1"'
+        - '(?<![\s\S])(?=[\s\S]*"targetFamily"\s*:\s*"mongo")(?=[\s\S]*"validator"\s*:)(?=[\s\S]*"codecId"\s*:\s*"mongo/(?:int32|int64|int64Number|double)@1")'
 ---
 
 ## `mongo-number-fields`
