@@ -88,7 +88,7 @@ describe('MongoMigrationPlanner, a validator with conditions no contract has', (
           summary:
             'The validator change of collection "users" removes a condition the contract does not have: $expr',
           command:
-            'db.runCommand({"collMod":"users","validator":{...db.getCollectionInfos({"name":"users"})[0].options.validator,"$expr":{"$ne":["$owner",ObjectId("64b000000000000000000001")]}}})',
+            'db.runCommand({"collMod":"users","validator":{...db.getCollectionInfos({"name":"users"},{"bsonRegExp":true})[0].options.validator,"$expr":{"$ne":["$owner",ObjectId("64b000000000000000000001")]}}})',
         },
       ],
     });
@@ -104,7 +104,7 @@ describe('MongoMigrationPlanner, a validator with conditions no contract has', (
           summary:
             'The validator change of collection "users" removes a condition the contract does not have: $expr',
           command:
-            'db.runCommand({"collMod":"users","validator":{...db.getCollectionInfos({"name":"users"})[0].options.validator,"$expr":{"$ne":["$owner",ObjectId("64b000000000000000000001")]}}})',
+            'db.runCommand({"collMod":"users","validator":{...db.getCollectionInfos({"name":"users"},{"bsonRegExp":true})[0].options.validator,"$expr":{"$ne":["$owner",ObjectId("64b000000000000000000001")]}}})',
         },
       ],
     });

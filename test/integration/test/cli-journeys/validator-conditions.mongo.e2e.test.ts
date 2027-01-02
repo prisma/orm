@@ -80,13 +80,15 @@ function commandIn(text: string): string {
 
 /** Runs a line as `mongosh` does, with the functions it has for BSON values. */
 async function paste(db: Db, line: string): Promise<void> {
-  const collections = await db.listCollections({}, { bsonRegExp: true }).toArray();
+  const [plain, exact] = await Promise.all(
+    [false, true].map((bsonRegExp) => db.listCollections({}, { bsonRegExp }).toArray()),
+  );
   const evaluate = new Function('db', 'ObjectId', 'ISODate', 'BSONRegExp', `return ${line};`);
   await evaluate(
     {
       runCommand: (command: Document) => db.command(command),
-      getCollectionInfos: ({ name }: { name: string }) =>
-        collections.filter((info) => info.name === name),
+      getCollectionInfos: ({ name }: { name: string }, options?: { bsonRegExp: boolean }) =>
+        (options?.bsonRegExp ? exact : plain)?.filter((info) => info.name === name),
     },
     (hex: string) => new BSON.ObjectId(hex),
     (text: string) => new Date(text),
@@ -257,8 +259,10 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
       const strictAfter = await runDbVerify(ctx, ['--strict']);
       expect(strictAfter.exitCode, outputOf(strictAfter)).toBe(0);
 
+      const other = { ...ours, name: { $regex: new BSON.BSONRegExp('a  b', 'ix') } };
+      await db.command({ collMod: 'users', validator: other });
       await paste(db, command);
-      expect(await validator()).toEqual({ ...ours, ...CONDITIONS });
+      expect(await validator()).toEqual({ ...other, ...CONDITIONS });
     },
   );
 
@@ -472,7 +476,7 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     const spread = printed.map((text) => `...${text}`).join(',');
     await paste(
       db,
-      `db.runCommand({"collMod":"users","validator":{...db.getCollectionInfos({"name":"users"})[0].options.validator,${spread}}})`,
+      `db.runCommand({"collMod":"users","validator":{...db.getCollectionInfos({"name":"users"},{"bsonRegExp":true})[0].options.validator,${spread}}})`,
     );
     expect(await validator()).toEqual({ ...ours, ...rules });
   });

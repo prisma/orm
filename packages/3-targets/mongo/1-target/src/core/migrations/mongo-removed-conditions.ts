@@ -35,9 +35,9 @@ export function otherConditionsText(conditions: Conditions | undefined): string 
   return `${names.length === 1 ? 'a condition' : 'conditions'} the contract does not have: ${names.join(', ')}`;
 }
 
-/** The line for `mongosh` that adds conditions to whatever validator the collection has at that time. */
+/** The line for `mongosh` that adds conditions to whatever validator the collection has at that time. Without `bsonRegExp`, `mongosh` reads a regular expression without its option `x`, and the line would change a condition that is there. */
 function addConditionsCommand(collection: string, conditions: Conditions): string {
-  const present = `...db.getCollectionInfos(${mongoshText({ name: collection })})[0].options.validator`;
+  const present = `...db.getCollectionInfos(${mongoshText({ name: collection })},{"bsonRegExp":true})[0].options.validator`;
   return `db.runCommand({"collMod":${mongoshText(collection)},"validator":{${present},${mongoshText(conditions).slice(1, -1)}}})`;
 }
 

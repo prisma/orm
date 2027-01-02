@@ -84,7 +84,7 @@ describe('a validator change of a migration, over a condition somebody added by 
       },
     });
     expect(failure.why?.split('\n').filter((line) => line.startsWith('db.'))).toEqual([
-      'db.runCommand({"collMod":"users","validator":{...db.getCollectionInfos({"name":"users"})[0].options.validator,"$expr":{"$ne":["$_id",ObjectId("64b000000000000000000001")]}}})',
+      'db.runCommand({"collMod":"users","validator":{...db.getCollectionInfos({"name":"users"},{"bsonRegExp":true})[0].options.validator,"$expr":{"$ne":["$_id",ObjectId("64b000000000000000000001")]}}})',
       `db.runCommand({"collMod":"users","validator":{"$jsonSchema":${JSON.stringify(usersSchema(name))}},"validationLevel":"strict","validationAction":"error"})`,
     ]);
     expect(failure.why).toContain(
