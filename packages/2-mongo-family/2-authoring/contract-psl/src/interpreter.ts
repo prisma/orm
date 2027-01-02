@@ -1051,8 +1051,8 @@ function writtenRelationName(relation: FieldSymbol): string | undefined {
     : StringLiteralExprAst.cast(expression.syntax)?.value();
 }
 
-/** The first field `@relation` names that a model only inherits from its base, which the name does not resolve to. */
-function inheritedJoinedField(
+/** The problem with the first field named in `@relation` that its model does not declare but inherits from its base. Such a name does not resolve, so the attribute could not be read, and this looks at its syntax instead. */
+function inheritedFieldProblem(
   model: ModelSymbol,
   target: ModelSymbol,
   relation: FieldSymbol,
@@ -1083,7 +1083,7 @@ function inheritedJoinedField(
   return undefined;
 }
 
-/** Why a list relation field cannot state its keys as it does, or undefined when it states none or names a list of ids. */
+/** What is wrong with `fields` and `references` on a list relation field. Undefined when it has neither, or when `fields` names a list of ids. */
 function listRelationProblem(
   model: ModelSymbol,
   target: ModelSymbol,
@@ -1091,17 +1091,18 @@ function listRelationProblem(
   relation: RelationFieldOutput | undefined,
 ): string | undefined {
   const label = `List relation field "${model.name}.${fieldName}"`;
+  const names = relation?.fields ?? [];
   if (relation?.fields === undefined && relation?.references === undefined) return undefined;
   if (relation.fields === undefined || relation.references === undefined) {
     return `${label} has only one of fields and references. Write both when "${model.name}" has a list of the related documents' ids, or neither when the other model has the key.`;
   }
-  if (relation.fields.some((name) => model.fields[name]?.list)) return undefined;
+  if (names.some((name) => model.fields[name]?.list)) return undefined;
   const isId = (field: FieldSymbol | undefined) =>
     field?.attributes.some(({ name }) => name === 'id') === true;
-  const single = relation.fields.map((name) => model.fields[name]).find((field) => !isId(field));
+  const single = names.map((name) => model.fields[name]).find((field) => !isId(field));
   return single !== undefined && relation.references.some((name) => isId(target.fields[name]))
     ? `${label} needs a list of ids, but "${model.name}.${single.name}" holds one value. Write "${single.name} ${single.typeName}[]", or make "${fieldName}" a single field.`
-    : `${label} names no list in fields. A list relation has fields and references only when its field is a list of ids, such as fields: [tagIDs]. When the other model has the key, remove them: Prisma 8 takes them from the relation field there.`;
+    : `${label} has @relation(fields: [${names.join(', ')}], ...), but ${names.map((name) => `"${model.name}.${name}"`).join(' and ')} ${names.length === 1 ? 'is not a list' : 'are not lists'} of ids. If "${target.name}" stores the key, remove fields and references here, and write them on the relation field in "${target.name}". If "${model.name}" stores the ids, name that list in fields.`;
 }
 
 /** Whether PSL already reported the cause of a refusal, so the builder's refusal would repeat it. */
@@ -1345,7 +1346,7 @@ export function interpretPslDocumentToMongoContract(
 
         const inherited =
           relation === undefined
-            ? inheritedJoinedField(pslModel, target, field, polymorphism.bases)
+            ? inheritedFieldProblem(pslModel, target, field, polymorphism.bases)
             : undefined;
         if (inherited !== undefined) {
           diagnostics.push({

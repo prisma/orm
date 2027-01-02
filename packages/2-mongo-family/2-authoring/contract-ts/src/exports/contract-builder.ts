@@ -5,7 +5,7 @@ export type {
   BuildWarning,
   FieldKey,
   IndexShapeRule,
-  JoinedFieldName,
+  JoinedFieldReference,
   RefusalKey,
   RelationJoinProblem,
   RestatedFieldDifference,

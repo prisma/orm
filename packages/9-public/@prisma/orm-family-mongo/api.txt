@@ -484,9 +484,9 @@
 ./contract-ts/contract-builder: interface IndexNode
 ./contract-ts/contract-builder: interface IndexNode, readonly optional property options?: MongoIndexOptionsInput
 ./contract-ts/contract-builder: interface IndexNode, readonly required property fields: Readonly<Record<string, MongoIndexFieldValue>>
-./contract-ts/contract-builder: interface JoinedFieldName
-./contract-ts/contract-builder: interface JoinedFieldName, readonly required property field: string
-./contract-ts/contract-builder: interface JoinedFieldName, readonly required property model: string
+./contract-ts/contract-builder: interface JoinedFieldReference
+./contract-ts/contract-builder: interface JoinedFieldReference, readonly required property field: string
+./contract-ts/contract-builder: interface JoinedFieldReference, readonly required property model: string
 ./contract-ts/contract-builder: interface MergedIndexes
 ./contract-ts/contract-builder: interface MergedIndexes, readonly required property definition: ContractDefinition
 ./contract-ts/contract-builder: interface MergedIndexes, readonly required property removedIndexes: readonly RemovedIndex[]
@@ -551,7 +551,7 @@
 ./contract-ts/contract-builder: type IndexShapeRule = NonExhaustive<'collation-without-locale' | 'document-id' | 'hashed-several-fields' | 'projection-without-wildcard' | 'second-text-index' | 'text-or-2d-with-collation' | 'ttl-with-wildcard' | 'unique-wildcard' | 'wildcard-with-type'>
 ./contract-ts/contract-builder: type MongoContractResult<Definition> = MongoContractWithTypeMaps<MongoContractBaseFromDefinition<Definition>, MongoTypeMaps<CodecTypesFromDefinition<Definition>, FieldTypesFromDefinition<Definition, 'output'>, FieldTypesFromDefinition<Definition, 'input'>>>
 ./contract-ts/contract-builder: type RefusalKey = { readonly kind: 'base'; readonly variant: string; } | { readonly kind: 'collectionSettings'; readonly model: string; } | { readonly kind: 'discriminator'; readonly model: string; } | { readonly kind: 'enum'; readonly enumName: string; } | { readonly kind: 'enumMember'; readonly enumName: string; readonly member: string; } | { readonly kind: 'field'; readonly owner: FieldOwner; readonly field: string; } | { readonly kind: 'index'; readonly model: string; readonly position: number; } | { readonly kind: 'model'; readonly model: string; } | { readonly kind: 'relation'; readonly model: string; readonly relation: string; } | { readonly kind: 'valueObject'; readonly valueObject: string; }
-./contract-ts/contract-builder: type RelationJoinProblem = NonExhaustive< /** A relation to one document, joined on a list, which can match several. */ ({ readonly kind: 'typesNeverEqual'; readonly local: JoinedFieldName; readonly target: JoinedFieldName; } & JoinTypeMismatch) | { readonly kind: 'inheritedField'; readonly field: JoinedFieldName; readonly side: 'local' | 'target'; readonly baseModel: string; } | { readonly kind: 'listBesideOtherField'; readonly list: JoinedFieldName; } | { readonly kind: 'toOneOverList'; readonly list: JoinedFieldName; readonly listSide: 'local' | 'target'; } | { readonly kind: 'twoLists'; readonly local: JoinedFieldName; readonly target: JoinedFieldName; }, 'kind'>
+./contract-ts/contract-builder: type RelationJoinProblem = NonExhaustive< /** A relation to one document, joined on a list, which can match several. */ ({ readonly kind: 'typesNeverEqual'; readonly local: JoinedFieldReference; readonly target: JoinedFieldReference; } & JoinTypeMismatch) | { readonly kind: 'inheritedField'; readonly field: JoinedFieldReference; readonly side: 'local' | 'target'; readonly baseModel: string; } | { readonly kind: 'listWithSeveralFields'; readonly list: JoinedFieldReference; } | { readonly kind: 'toOneOverList'; readonly list: JoinedFieldReference; readonly listSide: 'local' | 'target'; } | { readonly kind: 'twoLists'; readonly local: JoinedFieldReference; readonly target: JoinedFieldReference; }, 'kind'>
 ./contract-ts/contract-builder: type RelationNode = EmbedRelationNode | ReferenceRelationNode
 ./contract-ts/contract-builder: type RestatedFieldDifference = NonExhaustive<'many' | 'nullable' | 'storedName' | 'type'>
 ./contract-ts: const field: { readonly scalar: typeof scalarField; readonly valueObject: <const ValueObject extends ValueObjectNameInput>(valueObjectName: ValueObject) => FieldBuilder<{ readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: typeof UNBOUND_NAMESPACE_ID; readonly entityKind: "valueObject"; readonly entityName: NormalizeValueObjectName<ValueObject>; }, false, false, undefined, undefined, undefined>; readonly namedType: <const Handle extends EnumTypeHandle>(handle: Handle) => FieldBuilder<{ readonly kind: "scalar"; readonly codecId: Handle["codecId"]; }, false, false, Handle, undefined, undefined>; }
@@ -624,9 +624,9 @@
 ./contract-ts: interface IndexNode
 ./contract-ts: interface IndexNode, readonly optional property options?: MongoIndexOptionsInput
 ./contract-ts: interface IndexNode, readonly required property fields: Readonly<Record<string, MongoIndexFieldValue>>
-./contract-ts: interface JoinedFieldName
-./contract-ts: interface JoinedFieldName, readonly required property field: string
-./contract-ts: interface JoinedFieldName, readonly required property model: string
+./contract-ts: interface JoinedFieldReference
+./contract-ts: interface JoinedFieldReference, readonly required property field: string
+./contract-ts: interface JoinedFieldReference, readonly required property model: string
 ./contract-ts: interface MergedIndexes
 ./contract-ts: interface MergedIndexes, readonly required property definition: ContractDefinition
 ./contract-ts: interface MergedIndexes, readonly required property removedIndexes: readonly RemovedIndex[]
@@ -691,7 +691,7 @@
 ./contract-ts: type IndexShapeRule = NonExhaustive<'collation-without-locale' | 'document-id' | 'hashed-several-fields' | 'projection-without-wildcard' | 'second-text-index' | 'text-or-2d-with-collation' | 'ttl-with-wildcard' | 'unique-wildcard' | 'wildcard-with-type'>
 ./contract-ts: type MongoContractResult<Definition> = MongoContractWithTypeMaps<MongoContractBaseFromDefinition<Definition>, MongoTypeMaps<CodecTypesFromDefinition<Definition>, FieldTypesFromDefinition<Definition, 'output'>, FieldTypesFromDefinition<Definition, 'input'>>>
 ./contract-ts: type RefusalKey = { readonly kind: 'base'; readonly variant: string; } | { readonly kind: 'collectionSettings'; readonly model: string; } | { readonly kind: 'discriminator'; readonly model: string; } | { readonly kind: 'enum'; readonly enumName: string; } | { readonly kind: 'enumMember'; readonly enumName: string; readonly member: string; } | { readonly kind: 'field'; readonly owner: FieldOwner; readonly field: string; } | { readonly kind: 'index'; readonly model: string; readonly position: number; } | { readonly kind: 'model'; readonly model: string; } | { readonly kind: 'relation'; readonly model: string; readonly relation: string; } | { readonly kind: 'valueObject'; readonly valueObject: string; }
-./contract-ts: type RelationJoinProblem = NonExhaustive< /** A relation to one document, joined on a list, which can match several. */ ({ readonly kind: 'typesNeverEqual'; readonly local: JoinedFieldName; readonly target: JoinedFieldName; } & JoinTypeMismatch) | { readonly kind: 'inheritedField'; readonly field: JoinedFieldName; readonly side: 'local' | 'target'; readonly baseModel: string; } | { readonly kind: 'listBesideOtherField'; readonly list: JoinedFieldName; } | { readonly kind: 'toOneOverList'; readonly list: JoinedFieldName; readonly listSide: 'local' | 'target'; } | { readonly kind: 'twoLists'; readonly local: JoinedFieldName; readonly target: JoinedFieldName; }, 'kind'>
+./contract-ts: type RelationJoinProblem = NonExhaustive< /** A relation to one document, joined on a list, which can match several. */ ({ readonly kind: 'typesNeverEqual'; readonly local: JoinedFieldReference; readonly target: JoinedFieldReference; } & JoinTypeMismatch) | { readonly kind: 'inheritedField'; readonly field: JoinedFieldReference; readonly side: 'local' | 'target'; readonly baseModel: string; } | { readonly kind: 'listWithSeveralFields'; readonly list: JoinedFieldReference; } | { readonly kind: 'toOneOverList'; readonly list: JoinedFieldReference; readonly listSide: 'local' | 'target'; } | { readonly kind: 'twoLists'; readonly local: JoinedFieldReference; readonly target: JoinedFieldReference; }, 'kind'>
 ./contract-ts: type RelationNode = EmbedRelationNode | ReferenceRelationNode
 ./contract-ts: type RestatedFieldDifference = NonExhaustive<'many' | 'nullable' | 'storedName' | 'type'>
 ./contract/data-type: function bsonTypesOfCodec(codecId: string, lookups: TypeLookups): readonly string[] | undefined
@@ -890,6 +890,8 @@
 ./contract: interface CollectionValidatorsInput, readonly required property controlPolicies: CollectionControlPolicies
 ./contract: interface CollectionValidatorsInput, readonly required property models: Record<string, CollectionModel>
 ./contract: interface JoinTypeMismatch
+./contract: interface JoinTypeMismatch, readonly optional property localBinarySubtype?: number
+./contract: interface JoinTypeMismatch, readonly optional property targetBinarySubtype?: number
 ./contract: interface JoinTypeMismatch, readonly required property localTypes: readonly string[]
 ./contract: interface JoinTypeMismatch, readonly required property targetTypes: readonly string[]
 ./contract: interface MongoChangeStreamPreAndPostImagesOptionsInput

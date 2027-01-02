@@ -112,6 +112,76 @@ describe('Mongo PSL relations over a list of ids', () => {
     ]);
   });
 
+  it('refuses a bare list that two keys of its own model match, one of them a list of ids', () => {
+    const schema = `model Person {
+  id        ObjectId   @id @map("_id")
+  parentId  ObjectId?
+  parent    Person?    @relation(fields: [parentId], references: [id])
+  friendIDs ObjectId[]
+  friends   Person[]   @relation(fields: [friendIDs], references: [id])
+  children  Person[]
+}
+`;
+    expect(refusalsOf(schema)).toEqual([
+      {
+        code: 'PSL_AMBIGUOUS_BACKRELATION',
+        message:
+          'Relation field "Person.children" matches multiple FK-side relations on model "Person". Add @relation("...") to both sides to disambiguate.',
+        at: 'children  Person[]',
+      },
+    ]);
+  });
+
+  it('refuses a bare list that a key and a list of ids of the other model match', () => {
+    expect(
+      refusalsOf(
+        schemaOf(
+          [
+            TAG_IDS,
+            TAGS,
+            'mainId ObjectId',
+            'main Tag @relation(fields: [mainId], references: [id])',
+          ],
+          [
+            'firstId ObjectId',
+            'first Post @relation(fields: [firstId], references: [id])',
+            'posts Post[]',
+          ],
+        ),
+      ),
+    ).toMatchObject([{ code: 'PSL_AMBIGUOUS_BACKRELATION', at: 'posts Post[]' }]);
+  });
+
+  it.each(['posts Post[]', 'post Post?'])(
+    'says that %s has no opposite relation field',
+    (field) => {
+      expect(refusalsOf(schemaOf([TAG_IDS], [field]))).toEqual([
+        {
+          code: 'PSL_ORPHANED_BACKRELATION',
+          message: `Relation field "Tag.${field.split(' ')[0]}" has no opposite relation field on "Post". Add one there with @relation(fields: [...], references: [...]). In fields, name the field of "Post" that stores the "Tag" id, or its list of ids.`,
+          at: field,
+        },
+      ]);
+    },
+  );
+
+  it.each([
+    ['no name', TAGS, '@relation(fields: [tagIDs], ...) has no name'],
+    [
+      'another name',
+      'tags Tag[] @relation("b", fields: [tagIDs], references: [id])',
+      '@relation(fields: [tagIDs], ...) has the name "b"',
+    ],
+  ])('names the two sides of a relation when the one with the key has %s', (_case, tags, named) => {
+    expect(refusalsOf(schemaOf([TAG_IDS, tags], ['posts Post[] @relation("a")']))).toEqual([
+      {
+        code: 'PSL_ORPHANED_BACKRELATION',
+        message: `Relation field "Tag.posts" has the relation name "a", but on "Post" ${named}. Give both sides of the relation the same name.`,
+        at: 'posts Post[] @relation("a")',
+      },
+    ]);
+  });
+
   it('refuses a bare single field on the other model', () => {
     expect(refusalsOf(schemaOf([TAG_IDS, TAGS], ['post Post?']))).toEqual([
       {
@@ -135,7 +205,7 @@ describe('Mongo PSL relations over a list of ids', () => {
       {
         code: 'PSL_INVALID_RELATION_ATTRIBUTE',
         message:
-          'List relation field "Tag.posts" names no list in fields. A list relation has fields and references only when its field is a list of ids, such as fields: [tagIDs]. When the other model has the key, remove them: Prisma 8 takes them from the relation field there.',
+          'List relation field "Tag.posts" has @relation(fields: [id], ...), but "Tag.id" is not a list of ids. If "Post" stores the key, remove fields and references here, and write them on the relation field in "Post". If "Tag" stores the ids, name that list in fields.',
         at: '@relation(fields: [id], references: [tagId])',
       },
     ]);
@@ -251,7 +321,7 @@ model Tag {
       {
         code: 'PSL_INVALID_RELATION_ATTRIBUTE',
         message:
-          'Relation field "Post.tags" joins on "Post.tagIDs", which "Post" only inherits from its base "Doc". Repeat the field in "Post" with the same type and stored name. If the base generates it, leave out @onCreate and @onUpdate.',
+          'Relation field "Post.tags" joins on "Post.tagIDs", which is declared in its base "Doc". A relation can use only fields that the model declares itself. Declare "tagIDs" in "Post" too, with the same type and stored name, but without @onCreate or @onUpdate.',
         at: 'tags Tag[] @relation(fields: [tagIDs], references: [id])',
       },
     ]);
@@ -315,7 +385,7 @@ model Note {
       {
         code: 'PSL_INVALID_RELATION_ATTRIBUTE',
         message:
-          'Relation field "Note.post" joins on "Post.id", which "Post" only inherits from its base "Doc". Point the relation at "Doc", or repeat the field in "Post" with the same type and stored name. If the base generates it, leave out @onCreate and @onUpdate.',
+          'Relation field "Note.post" joins on "Post.id", which is declared in its base "Doc". A relation can use only fields that the model declares itself. Point the relation at "Doc", or declare "id" in "Post" too, with the same type and stored name, but without @onCreate or @onUpdate.',
         at: 'post   Post @relation(fields: [postId], references: [id])',
       },
     ]);

@@ -2,8 +2,8 @@ import type { ContractSourceDiagnostic } from '@internal/config/config-types';
 import type { PslSpan } from '@internal/psl-parser';
 import { type Prisma6MongoDiagnosticCode, prisma6Diagnostic } from './diagnostics';
 
-/** The one warning that lists every place in the schema something is true of, reported at the first; undefined when there is none. */
-export function listingWarning(input: {
+/** Builds one warning that lists all affected relations, instead of one warning for each. It points at the first of them. Undefined when there are none. */
+export function relationsWarning(input: {
   readonly code: Prisma6MongoDiagnosticCode;
   readonly intro: string;
   readonly lines: readonly string[];

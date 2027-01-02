@@ -1,9 +1,9 @@
 import type { ContractSourceDiagnostic } from '@internal/config/config-types';
 import type { JoinTypeMismatch } from '@internal/mongo-contract';
 import type { PslSpan } from '@internal/psl-parser';
-import { listingWarning } from './warnings';
+import { relationsWarning } from './warnings';
 
-interface LeftOutKey {
+interface JoinedFieldPair {
   readonly local: string;
   readonly target: string;
   readonly optional: boolean;
@@ -17,9 +17,9 @@ export interface LeftOutRelation {
   readonly collection: string;
   readonly targetModel: string;
   readonly targetCollection: string;
-  readonly keys: readonly LeftOutKey[];
-  /** The relation fields back that the contract leaves out with it. */
-  readonly backs: readonly { readonly field: string; readonly list: boolean }[];
+  readonly fieldPairs: readonly JoinedFieldPair[];
+  /** The relation fields on the target model that point back to this one. The contract leaves them out too. */
+  readonly backRelations: readonly { readonly field: string; readonly list: boolean }[];
   readonly sourceId: string;
   readonly span: PslSpan;
 }
@@ -41,38 +41,38 @@ function variableOf(model: string): string {
   return RESERVED_WORDS.has(name) ? `${name}Document` : name;
 }
 
-/** `value` as the type of the field it is compared with. Prisma 8 reads bytes as a `Uint8Array` and an ObjectId as hexadecimal text; text and an ObjectId need no conversion. */
-function convertedTo(
-  comparedTypes: readonly string[],
-  value: string,
+/** The JavaScript expression, for the query shown in the warning, that converts the value of `valueCode` to the type of the field it is compared with. Prisma 8 reads bytes as a `Uint8Array` and an ObjectId as hexadecimal text, so text and an ObjectId need no conversion. */
+function conversionCode(
+  valueCode: string,
   valueTypes: readonly string[],
+  fieldTypes: readonly string[],
 ): string {
-  if (comparedTypes.includes('objectId') && valueTypes.includes('binData')) {
-    return `Buffer.from(${value}).toString('hex')`;
+  if (fieldTypes.includes('objectId') && valueTypes.includes('binData')) {
+    return `Buffer.from(${valueCode}).toString('hex')`;
   }
-  if (comparedTypes.includes('binData') && valueTypes.includes('objectId')) {
-    return `Buffer.from(${value}, 'hex')`;
+  if (fieldTypes.includes('binData') && valueTypes.includes('objectId')) {
+    return `Buffer.from(${valueCode}, 'hex')`;
   }
-  return value;
+  return valueCode;
 }
 
 function filterFor(
-  keys: readonly LeftOutKey[],
+  fieldPairs: readonly JoinedFieldPair[],
   document: string,
-  compared: 'local' | 'target',
+  filteredSide: 'local' | 'target',
 ): string {
-  const conditions = keys.map(({ local, target, mismatch }) => {
+  const conditions = fieldPairs.map(({ local, target, mismatch }) => {
     const { localTypes = [], targetTypes = [] } = mismatch ?? {};
-    return compared === 'target'
-      ? `${target}: ${convertedTo(targetTypes, `${document}.${local}`, localTypes)}`
-      : `${local}: ${convertedTo(localTypes, `${document}.${target}`, targetTypes)}`;
+    return filteredSide === 'target'
+      ? `${target}: ${conversionCode(`${document}.${local}`, localTypes, targetTypes)}`
+      : `${local}: ${conversionCode(`${document}.${target}`, targetTypes, localTypes)}`;
   });
   return `{ ${conditions.join(', ')} }`;
 }
 
 function linesOf(relation: LeftOutRelation): string[] {
-  const { model, field, targetModel, keys, backs } = relation;
-  const types = keys.flatMap(({ local, target, mismatch }) =>
+  const { model, field, targetModel, fieldPairs, backRelations } = relation;
+  const types = fieldPairs.flatMap(({ local, target, mismatch }) =>
     mismatch === undefined
       ? []
       : [
@@ -80,31 +80,34 @@ function linesOf(relation: LeftOutRelation): string[] {
         ],
   );
   const holder = variableOf(model);
-  const optional = keys.filter((key) => key.optional).map(({ local }) => `${holder}.${local}`);
+  const optional = fieldPairs
+    .filter((pair) => pair.optional)
+    .map(({ local }) => `${holder}.${local}`);
   const nullCheck =
     optional.length === 0 ? '' : `, after a check that ${optional.join(' and ')} is not null`;
   const names = [
     `${model}.${field} (${targetModel})`,
-    ...backs.map((back) => `${targetModel}.${back.field} (${model})`),
+    ...backRelations.map((back) => `${targetModel}.${back.field} (${model})`),
   ];
   return [
     `${names.join(' and ')}: ${types.join('; ')}`,
-    `  ${model}.${field}: ${rootAccessor(relation.targetCollection)}.where(${filterFor(keys, holder, 'target')}).first()${nullCheck}`,
-    ...backs.map(
+    `  ${model}.${field}: ${rootAccessor(relation.targetCollection)}.where(${filterFor(fieldPairs, holder, 'target')}).first()${nullCheck}`,
+    ...backRelations.map(
       (back) =>
-        `  ${targetModel}.${back.field}: ${rootAccessor(relation.collection)}.where(${filterFor(keys, variableOf(targetModel), 'local')}).${back.list ? 'all' : 'first'}()`,
+        `  ${targetModel}.${back.field}: ${rootAccessor(relation.collection)}.where(${filterFor(fieldPairs, variableOf(targetModel), 'local')}).${back.list ? 'all' : 'first'}()`,
     ),
   ];
 }
 
-/** The warning that lists the relations the contract leaves out because their fields can never match, or undefined when there are none. */
-export function relationsLeftOut(
-  relations: readonly LeftOutRelation[],
+export function relationTypesNeverEqualWarning(
+  leftOut: readonly LeftOutRelation[],
 ): ContractSourceDiagnostic | undefined {
-  return listingWarning({
-    code: 'PSL.PRISMA6_MONGO_RELATIONS_LEFT_OUT',
+  // The Prisma 6 client has neither side of a relation when one is marked `@ignore`, so nothing is lost then.
+  const relations = leftOut.filter(({ backRelations }) => backRelations.length > 0);
+  return relationsWarning({
+    code: 'PSL.PRISMA6_MONGO_RELATION_TYPES_NEVER_EQUAL',
     intro:
-      'The contract leaves these relations out, on both sides, because each joins two fields stored as different BSON types. MongoDB never matches those, so an include in Prisma 8 would find nothing. The Prisma 6 client goes on loading them, because it converts the key to the type of the id itself. The fields themselves are in the contract. In Prisma 8, use the queries below instead of an include. They load the related documents of one document; for a list of documents, collect the keys and load all related documents with one `in` query, as the `prisma-8` skill shows. Do not convert the stored values while Prisma 6 still writes them.',
+      'The contract leaves these relations out, on both sides, because each joins two fields stored as different BSON types. MongoDB never matches those, so an include in Prisma 8 would find nothing. The Prisma 6 client still loads them, because it converts the key before it compares. The fields themselves are in the contract. In Prisma 8, use the queries below instead of an include. They load the related documents of one document; for a list of documents, collect the keys and load all related documents with one `in` query. Do not convert the stored values while Prisma 6 still writes them.',
     lines: relations.flatMap(linesOf),
     first: relations[0],
   });

@@ -1,10 +1,10 @@
 import type { TypeLookups } from '@internal/framework-components/codec';
 import { joinTypeMismatchOf } from '@internal/mongo-contract';
-import type { BuildRefusal, JoinedFieldName, RelationJoinProblem } from './build-refusals';
+import type { BuildRefusal, JoinedFieldReference, RelationJoinProblem } from './build-refusals';
 import type { FieldNode, ModelNode, ReferenceRelationNode } from './contract-definition';
 
 interface JoinedField {
-  readonly name: JoinedFieldName;
+  readonly name: JoinedFieldReference;
   readonly node: FieldNode;
 }
 
@@ -60,7 +60,7 @@ function joinProblemOf(
     };
   }
   if (list !== undefined && Math.max(localFields.length, targetFields.length) > 1) {
-    return { kind: 'listBesideOtherField', list: list.name };
+    return { kind: 'listWithSeveralFields', list: list.name };
   }
   for (const [position, local] of locals.entries()) {
     const target = targets[position];

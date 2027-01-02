@@ -37,14 +37,14 @@ describe('the relations of a Prisma 6 schema whose two fields never match', () =
   it('are left out on both sides and listed in one warning with the queries that replace them', async () => {
     const warnings = await warningsOf('relation-types-differ');
     expect(warnings.map(({ code }) => code)).toEqual([
-      'PSL.PRISMA6_MONGO_RELATIONS_LEFT_OUT',
+      'PSL.PRISMA6_MONGO_RELATION_TYPES_NEVER_EQUAL',
       'PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED',
     ]);
     expect(warnings[0]).toEqual({
-      code: 'PSL.PRISMA6_MONGO_RELATIONS_LEFT_OUT',
+      code: 'PSL.PRISMA6_MONGO_RELATION_TYPES_NEVER_EQUAL',
       severity: 'warning',
       message: [
-        'The contract leaves these relations out, on both sides, because each joins two fields stored as different BSON types. MongoDB never matches those, so an include in Prisma 8 would find nothing. The Prisma 6 client goes on loading them, because it converts the key to the type of the id itself. The fields themselves are in the contract. In Prisma 8, use the queries below instead of an include. They load the related documents of one document; for a list of documents, collect the keys and load all related documents with one `in` query, as the `prisma-8` skill shows. Do not convert the stored values while Prisma 6 still writes them. Relations:',
+        'The contract leaves these relations out, on both sides, because each joins two fields stored as different BSON types. MongoDB never matches those, so an include in Prisma 8 would find nothing. The Prisma 6 client still loads them, because it converts the key before it compares. The fields themselves are in the contract. In Prisma 8, use the queries below instead of an include. They load the related documents of one document; for a list of documents, collect the keys and load all related documents with one `in` query. Do not convert the stored values while Prisma 6 still writes them. Relations:',
         '  Session.user (User) and User.sessions (Session): Session.userId is string, User.id is objectId',
         '    Session.user: db.orm.users.where({ id: session.userId }).first()',
         '    User.sessions: db.orm["auth-sessions"].where({ userId: user.id }).all()',

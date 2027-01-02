@@ -1,5 +1,6 @@
 import type { ContractField } from '@internal/contract/types';
 import type { TypeLookups } from '@internal/framework-components/codec';
+import { ifDefined } from '@internal/utils/defined';
 import { binarySubtypeOfCodec, bsonTypesOfCodec } from './mongo-data-type';
 
 const NUMBER_BSON_TYPES: ReadonlySet<string> = new Set([
@@ -12,16 +13,20 @@ const NUMBER_BSON_TYPES: ReadonlySet<string> = new Set([
 
 const NO_VALUE_BSON_TYPES: ReadonlySet<string> = new Set(['null', 'undefined']);
 
-/** The BSON types of two joined fields that share no value, with the binary subtypes when both fields have one, as in `binData subtype 4`. A list gives the types of its elements. */
+/** The BSON types of two joined fields whose values can never be equal. For a list field, these are the types of its elements. */
 export interface JoinTypeMismatch {
   readonly localTypes: readonly string[];
   readonly targetTypes: readonly string[];
+  /** The binary subtype of every local value. Given only when both fields have a fixed one. */
+  readonly localBinarySubtype?: number;
+  /** The binary subtype of every target value. Given only when both fields have a fixed one. */
+  readonly targetBinarySubtype?: number;
 }
 
 type JoinedField = Pick<ContractField, 'type'>;
 
 /**
- * The BSON types a field's values can have, or undefined when they are not known: for a codec that stores any BSON value, one no pack provides, and one that can store an array, since `$lookup` matches each element and the codec does not declare their types.
+ * The BSON types a field's values can have, without null. Undefined when they are not known: the codec accepts any BSON value, no pack provides the codec, or the codec can store an array. `$lookup` compares an array's elements, and a codec does not declare their types.
  */
 function knownBsonTypesOf(field: JoinedField, lookups: TypeLookups): readonly string[] | undefined {
   if (field.type.kind !== 'scalar') {
@@ -37,36 +42,40 @@ function binarySubtypeOf({ type }: JoinedField, lookups: TypeLookups): number | 
   return type.kind === 'scalar' ? binarySubtypeOfCodec(type.codecId, lookups) : undefined;
 }
 
-function withBinarySubtype(types: readonly string[], subtype: number): readonly string[] {
-  return types.map((bsonType) =>
-    bsonType === 'binData' ? `binData subtype ${subtype}` : bsonType,
-  );
-}
-
-function comparisonTypeOf(bsonType: string): string {
+/** The name under which two BSON types are equal when MongoDB can find their values equal. */
+function comparisonTypeOf(bsonType: string, binarySubtype: number | undefined): string {
   if (bsonType === 'symbol') return 'string';
+  if (bsonType === 'binData' && binarySubtype !== undefined) return `binData ${binarySubtype}`;
   return NUMBER_BSON_TYPES.has(bsonType) ? 'number' : bsonType;
 }
 
 /**
- * The BSON types of two joined fields when no value of one can equal a value of the other, or undefined when some can or it is not known. MongoDB compares int, long, double and decimal with each other, and a symbol with a string. Binary values of different subtypes are never equal. Null does not count: `$lookup` matches it to every document that lacks the other field, which relates no two documents.
+ * The BSON types of two joined fields when no value of one can equal a value of the other. Returns undefined when a match is possible or the types are not known. MongoDB compares int, long, double and decimal with each other, and a symbol with a string. Binary values of different subtypes are never equal. Null is ignored: `$lookup` matches null to every document that lacks the other field, but that is not a real link between two documents.
  */
 export function joinTypeMismatchOf(
   local: JoinedField,
   target: JoinedField,
   lookups: TypeLookups,
 ): JoinTypeMismatch | undefined {
-  let localTypes = knownBsonTypesOf(local, lookups);
-  let targetTypes = knownBsonTypesOf(target, lookups);
+  const localTypes = knownBsonTypesOf(local, lookups);
+  const targetTypes = knownBsonTypesOf(target, lookups);
   if (localTypes === undefined || targetTypes === undefined) return undefined;
   const localSubtype = binarySubtypeOf(local, lookups);
   const targetSubtype = binarySubtypeOf(target, lookups);
-  if (localSubtype !== undefined && targetSubtype !== undefined) {
-    localTypes = withBinarySubtype(localTypes, localSubtype);
-    targetTypes = withBinarySubtype(targetTypes, targetSubtype);
-  }
-  const comparable = new Set(localTypes.map(comparisonTypeOf));
-  return targetTypes.some((bsonType) => comparable.has(comparisonTypeOf(bsonType)))
+  const areSubtypesKnown = localSubtype !== undefined && targetSubtype !== undefined;
+  const localBinarySubtype = areSubtypesKnown ? localSubtype : undefined;
+  const targetBinarySubtype = areSubtypesKnown ? targetSubtype : undefined;
+  const comparable = new Set(
+    localTypes.map((bsonType) => comparisonTypeOf(bsonType, localBinarySubtype)),
+  );
+  return targetTypes.some((bsonType) =>
+    comparable.has(comparisonTypeOf(bsonType, targetBinarySubtype)),
+  )
     ? undefined
-    : { localTypes, targetTypes };
+    : {
+        localTypes,
+        targetTypes,
+        ...ifDefined('localBinarySubtype', localBinarySubtype),
+        ...ifDefined('targetBinarySubtype', targetBinarySubtype),
+      };
 }

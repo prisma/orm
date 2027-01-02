@@ -35,6 +35,21 @@ export interface PairedMongoBackRelation {
   readonly relation: ContractReferenceRelation;
 }
 
+function orphanedMessage(
+  { modelName, targetModelName, relationName, field }: MongoBackRelationCandidate,
+  otherwiseNamed: readonly MongoForeignKeyRelation[],
+): string {
+  const label = `Relation field "${modelName}.${field.name}"`;
+  if (otherwiseNamed.length === 0) {
+    return `${label} has no opposite relation field on "${targetModelName}". Add one there with @relation(fields: [...], references: [...]). In fields, name the field of "${targetModelName}" that stores the "${modelName}" id, or its list of ids.`;
+  }
+  const names = otherwiseNamed.map(
+    ({ localFields, relationName: name }) =>
+      `@relation(fields: [${localFields.join(', ')}], ...) has ${name === undefined ? 'no name' : `the name "${name}"`}`,
+  );
+  return `${label} has the relation name "${relationName}", but on "${targetModelName}" ${names.join(' and ')}. Give both sides of the relation the same name.`;
+}
+
 /**
  * Matches each back-relation with the foreign key on the other model: same model pair, and the same relation name when the back-relation has one. A back-relation with no match is orphaned unless its foreign key was already reported (`invalidFkPairings`); one with several matches is ambiguous.
  */
@@ -70,7 +85,7 @@ export function pairMongoBackRelations(input: {
       if (consumeInvalidFkPairing(candidate, pairKey, input.invalidFkPairings)) continue;
       diagnostics.push({
         code: 'PSL_ORPHANED_BACKRELATION',
-        message: `Backrelation list field "${modelName}.${field.name}" has no matching relation on model "${targetModelName}". Give "${targetModelName}" a relation field with @relation(fields: [...], references: [...]) whose fields name the key: one id, or a list of ids for many-to-many.`,
+        message: orphanedMessage(candidate, pairMatches),
         ...source.at(field.span),
       });
       continue;
@@ -79,7 +94,7 @@ export function pairMongoBackRelations(input: {
     if (fk === undefined || matches.length > 1) {
       diagnostics.push({
         code: 'PSL_AMBIGUOUS_BACKRELATION',
-        message: `Backrelation list field "${modelName}.${field.name}" matches multiple FK-side relations on model "${targetModelName}". Add @relation("...") to both sides to disambiguate.`,
+        message: `Relation field "${modelName}.${field.name}" matches multiple FK-side relations on model "${targetModelName}". Add @relation("...") to both sides to disambiguate.`,
         ...source.at(field.span),
       });
       continue;

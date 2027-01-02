@@ -66,7 +66,7 @@ export type IndexShapeRule = NonExhaustive<
   | 'document-id'
 >;
 
-export interface JoinedFieldName {
+export interface JoinedFieldReference {
   readonly model: string;
   readonly field: string;
 }
@@ -76,26 +76,26 @@ export type RelationJoinProblem = NonExhaustive<
   /** A relation to one document, joined on a list, which can match several. */
   | {
       readonly kind: 'toOneOverList';
-      readonly list: JoinedFieldName;
+      readonly list: JoinedFieldReference;
       readonly listSide: 'local' | 'target';
     }
   | {
       readonly kind: 'twoLists';
-      readonly local: JoinedFieldName;
-      readonly target: JoinedFieldName;
+      readonly local: JoinedFieldReference;
+      readonly target: JoinedFieldReference;
     }
   /** A joined field the model inherits. A relation joins on fields its two models declare themselves. */
   | {
       readonly kind: 'inheritedField';
-      readonly field: JoinedFieldName;
+      readonly field: JoinedFieldReference;
       readonly side: 'local' | 'target';
       readonly baseModel: string;
     }
-  | { readonly kind: 'listBesideOtherField'; readonly list: JoinedFieldName }
+  | { readonly kind: 'listWithSeveralFields'; readonly list: JoinedFieldReference }
   | ({
       readonly kind: 'typesNeverEqual';
-      readonly local: JoinedFieldName;
-      readonly target: JoinedFieldName;
+      readonly local: JoinedFieldReference;
+      readonly target: JoinedFieldReference;
     } & JoinTypeMismatch),
   'kind'
 >;

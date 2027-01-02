@@ -9,25 +9,25 @@
     "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
     "file": "schema.prisma",
     "line": 20,
-    "message": "Relation field \"Post.byText\": a list relation with fields and references needs one list of ids in \"fields\" and the @id of \"Tag\" in \"references\", both with the same type and native type. Prisma 6 refuses anything else too. Correct @relation, or the type of the list."
+    "message": "Relation field \"Post.byText\": \"Post.textIDs\" is String[], but \"Tag.id\" is String @db.ObjectId. Prisma 6 refuses this too. Give the list the type of the id: \"textIDs String[] @db.ObjectId\"."
   },
   {
     "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
     "file": "schema.prisma",
     "line": 21,
-    "message": "Relation field \"Post.byCode\": a list relation with fields and references needs one list of ids in \"fields\" and the @id of \"Tag\" in \"references\", both with the same type and native type. Prisma 6 refuses anything else too. Correct @relation, or the type of the list."
+    "message": "Relation field \"Post.byCode\": \"references\" names \"Tag.code\", but a many-to-many relation must refer to the @id of \"Tag\". Prisma 6 refuses this too. Write \"references: [id]\", and keep the ids of the \"Tag\" documents in \"textIDs\"."
   },
   {
     "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
     "file": "schema.prisma",
     "line": 22,
-    "message": "Relation field \"Post.byTwo\": a list relation with fields and references needs one list of ids in \"fields\" and the @id of \"Tag\" in \"references\", both with the same type and native type. Prisma 6 refuses anything else too. Correct @relation, or the type of the list."
+    "message": "Relation field \"Post.byTwo\": a many-to-many relation has one field in \"fields\", the list of ids, and one in \"references\", the @id of \"Tag\". Prisma 6 refuses more too. Remove the others."
   },
   {
     "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",
     "file": "schema.prisma",
     "line": 23,
-    "message": "Relation field \"Post.noList\": a list relation with fields and references needs one list of ids in \"fields\" and the @id of \"Tag\" in \"references\", both with the same type and native type. Prisma 6 refuses anything else too. Correct @relation, or the type of the list."
+    "message": "Relation field \"Post.noList\": \"fields\" names \"Post.id\", which is not a list of ids. Prisma 6 refuses this too. If \"Post\" stores the ids of its \"Tag\" documents, name that list in \"fields\". If \"Tag\" stores the key, remove \"fields\" and \"references\" here."
   },
   {
     "code": "PSL_INVALID_ATTRIBUTE_ARGUMENT",

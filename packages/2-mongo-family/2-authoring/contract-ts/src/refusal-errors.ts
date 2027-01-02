@@ -10,7 +10,7 @@ import type {
   BuildWarning,
   FieldKey,
   IndexShapeRule,
-  JoinedFieldName,
+  JoinedFieldReference,
   RelationJoinProblem,
   RelationKey,
   RestatedFieldDifference,
@@ -195,39 +195,55 @@ function discriminatorFieldError(
   }
 }
 
-function joinedFieldText({ model, field }: JoinedFieldName): string {
+function joinedFieldText({ model, field }: JoinedFieldReference): string {
   return `"${model}.${field}"`;
+}
+
+function bsonTypesText(bsonTypes: readonly string[], binarySubtype: number | undefined): string {
+  return bsonTypes
+    .map((bsonType) =>
+      bsonType === 'binData' && binarySubtype !== undefined
+        ? `binData subtype ${binarySubtype}`
+        : bsonType,
+    )
+    .join(' or ');
 }
 
 function relationJoinWording(problem: RelationJoinProblem): {
   readonly reason: string;
   readonly message: string;
+  readonly edit: string;
 } {
   switch (problem.kind) {
     case 'toOneOverList':
       return {
         reason: 'to-one-over-list',
         message: `loads one document, but it joins on ${joinedFieldText(problem.list)}, which is a list, so several documents can match. Use rel.hasMany.`,
+        edit: 'Use rel.hasMany',
       };
     case 'inheritedField':
       return {
         reason: 'joined-field-inherited',
-        message: `joins on ${joinedFieldText(problem.field)}, which "${problem.field.model}" only inherits from its base "${problem.baseModel}". ${problem.side === 'target' ? `Point the relation at "${problem.baseModel}", or repeat` : 'Repeat'} the field in "${problem.field.model}" with the same type and stored name. If the base generates it, leave out .onCreate() and .onUpdate().`,
+        message: `joins on ${joinedFieldText(problem.field)}, which is declared in its base "${problem.baseModel}". A relation can use only fields that the model declares itself. ${problem.side === 'target' ? `Point the relation at "${problem.baseModel}", or declare` : 'Declare'} "${problem.field.field}" in "${problem.field.model}" too, with the same type and stored name, but without .onCreate() or .onUpdate().`,
+        edit: `Declare "${problem.field.field}" in model "${problem.field.model}"${problem.side === 'target' ? `, or point the relation at "${problem.baseModel}"` : ''}`,
       };
     case 'twoLists':
       return {
         reason: 'two-lists',
         message: `joins two lists, ${joinedFieldText(problem.local)} and ${joinedFieldText(problem.target)}. Join a list to a field that holds one value, such as the id.`,
+        edit: 'Join the list to a field that holds one value',
       };
-    case 'listBesideOtherField':
+    case 'listWithSeveralFields':
       return {
-        reason: 'list-beside-other-field',
+        reason: 'list-with-several-fields',
         message: `joins on the list ${joinedFieldText(problem.list)} together with another field. Join on the list alone.`,
+        edit: 'Join on the list alone',
       };
     case 'typesNeverEqual':
       return {
         reason: 'types-never-equal',
-        message: `can never find a document: ${joinedFieldText(problem.local)} is stored as BSON ${problem.localTypes.join(' or ')} and ${joinedFieldText(problem.target)} as BSON ${problem.targetTypes.join(' or ')}, and MongoDB never matches the two. Give both fields the same type, or remove the relation.`,
+        message: `can never find a document: ${joinedFieldText(problem.local)} is stored as BSON ${bsonTypesText(problem.localTypes, problem.localBinarySubtype)} and ${joinedFieldText(problem.target)} as BSON ${bsonTypesText(problem.targetTypes, problem.targetBinarySubtype)}, and MongoDB never matches the two. Give both fields the same type, or remove the relation.`,
+        edit: 'Give both fields the same type, or remove the relation',
       };
     default: {
       const later: FutureCase = problem.kind;
@@ -237,11 +253,14 @@ function relationJoinWording(problem: RelationJoinProblem): {
 }
 
 function relationJoinError(key: RelationKey, problem: RelationJoinProblem): StructuredError {
-  const { reason, message } = relationJoinWording(problem);
+  const { reason, message, edit } = relationJoinWording(problem);
   return contractError(
     'CONTRACT.RELATION_INVALID',
     `Relation "${key.model}.${key.relation}" ${message}`,
-    { meta: { modelName: key.model, relationName: key.relation, reason } },
+    {
+      meta: { modelName: key.model, relationName: key.relation, reason },
+      nextActions: [{ kind: 'edit-file', label: edit }],
+    },
   );
 }
 

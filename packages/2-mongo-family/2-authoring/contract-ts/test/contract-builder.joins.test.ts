@@ -35,16 +35,17 @@ function refusalOf(run: () => unknown) {
   try {
     run();
   } catch (error) {
-    const { code, message, meta } = error as { code: string; message: string; meta: unknown };
-    return { code, message, meta };
+    const { code, message, meta, nextActions } = error as Record<string, unknown>;
+    return { code, message, meta, nextActions };
   }
   throw new Error('expected a refusal');
 }
 
-const refused = (relationName: string, reason: string, message: string) => ({
+const refused = (relationName: string, reason: string, message: string, edit: string) => ({
   code: 'CONTRACT.RELATION_INVALID',
   message: `Relation "Post.${relationName}" ${message}`,
   meta: { modelName: 'Post', relationName, reason },
+  nextActions: [{ kind: 'edit-file', label: edit }],
 });
 
 describe('defineContract — a relation over a list of ids', () => {
@@ -98,6 +99,7 @@ describe('defineContract — a relation over a list of ids', () => {
         'tag',
         'to-one-over-list',
         'loads one document, but it joins on "Post.tagIDs", which is a list, so several documents can match. Use rel.hasMany.',
+        'Use rel.hasMany',
       ),
     );
   });
@@ -126,6 +128,7 @@ describe('defineContract — a relation over a list of ids', () => {
         'tags',
         'two-lists',
         'joins two lists, "Post.tagIDs" and "Tag.postIDs". Join a list to a field that holds one value, such as the id.',
+        'Join the list to a field that holds one value',
       ),
     );
   });
@@ -141,8 +144,9 @@ describe('defineContract — a relation over a list of ids', () => {
     ).toEqual(
       refused(
         'tags',
-        'list-beside-other-field',
+        'list-with-several-fields',
         'joins on the list "Post.tagIDs" together with another field. Join on the list alone.',
+        'Join on the list alone',
       ),
     );
   });
@@ -193,7 +197,34 @@ describe('defineContract — a relation over a list of ids', () => {
       refused(
         'tags',
         'joined-field-inherited',
-        `joins on "Post.${fieldName}", which "Post" only inherits from its base "Doc". Repeat the field in "Post" with the same type and stored name. If the base generates it, leave out .onCreate() and .onUpdate().`,
+        `joins on "Post.${fieldName}", which is declared in its base "Doc". A relation can use only fields that the model declares itself. Declare "${fieldName}" in "Post" too, with the same type and stored name, but without .onCreate() or .onUpdate().`,
+        `Declare "${fieldName}" in model "Post"`,
+      ),
+    );
+  });
+
+  it('refuses a relation to a field the other model inherits, and names both edits', () => {
+    const Doc = model('Doc', {
+      collection: 'docs',
+      fields: { id: id(), kind: text() },
+      discriminator: { field: 'kind', variants: { Tag: { value: 'tag' } } },
+    });
+    const run = () =>
+      build({
+        Doc,
+        Tag: model('Tag', { base: Doc, fields: { title: text() } }),
+        Post: model('Post', {
+          collection: 'posts',
+          fields: { id: id(), tagId: objectId() },
+          relations: { tag: rel.belongsTo('Tag', { from: 'tagId', to: 'id' }) },
+        }),
+      });
+    expect(refusalOf(run)).toEqual(
+      refused(
+        'tag',
+        'joined-field-inherited',
+        'joins on "Tag.id", which is declared in its base "Doc". A relation can use only fields that the model declares itself. Point the relation at "Doc", or declare "id" in "Tag" too, with the same type and stored name, but without .onCreate() or .onUpdate().',
+        'Declare "id" in model "Tag", or point the relation at "Doc"',
       ),
     );
   });
@@ -216,6 +247,7 @@ describe('defineContract — two joined fields that never match', () => {
         'main',
         'types-never-equal',
         'can never find a document: "Post.mainId" is stored as BSON string and "Tag.id" as BSON objectId, and MongoDB never matches the two. Give both fields the same type, or remove the relation.',
+        'Give both fields the same type, or remove the relation',
       ),
     );
   });

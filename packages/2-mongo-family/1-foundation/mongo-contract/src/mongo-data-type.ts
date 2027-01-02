@@ -74,7 +74,6 @@ export function bsonTypesOfCodec(
   return type !== undefined && isMongoDataType(type) ? type.mongo.bsonTypes : undefined;
 }
 
-/** The binary subtype of the data type the codec `codecId` represents, when all its values have one. */
 export function binarySubtypeOfCodec(codecId: string, lookups: TypeLookups): number | undefined {
   const type = dataTypeOfCodec(codecId, lookups);
   return type !== undefined && isMongoDataType(type) ? type.mongo.binarySubtype : undefined;

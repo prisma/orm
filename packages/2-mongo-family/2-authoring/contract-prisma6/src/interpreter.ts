@@ -76,7 +76,7 @@ import { basename } from 'pathe';
 import { identifierList, stringArgument } from './attribute-arguments';
 import { blockNameClashes } from './block-names';
 import { parserDiagnostic, prisma6Diagnostic } from './diagnostics';
-import { type IdListRelation, idListsNotSynced, mappedIdListProblem } from './id-lists';
+import { type IdListRelation, idListsWarning, mappedIdListProblem } from './id-lists';
 import {
   fieldNameOf,
   type IndexAttribute,
@@ -86,7 +86,7 @@ import {
   prisma6IndexName,
   prisma6IndexNameProblem,
 } from './indexes';
-import { type LeftOutRelation, relationsLeftOut } from './left-out-relations';
+import { type LeftOutRelation, relationTypesNeverEqualWarning } from './left-out-relations';
 import {
   actionsInEffect,
   type Prisma6ReferentialAction,
@@ -468,7 +468,7 @@ export function interpretPrisma6Documents(
     const build = builds.get(modelName);
     build?.relations.set(fieldName, relation);
   }
-  const idLists = readIdLists(builds.values());
+  const idLists = readIdListRelations(builds.values());
   const leftOut = leaveOutRelationsThatNeverMatch(builds, {
     codecLookup: input.codecLookup,
     dataTypeLookup: input.dataTypes.lookup,
@@ -560,9 +560,9 @@ export function interpretPrisma6Documents(
     });
   }
   for (const warning of [
-    relationsLeftOut(leftOut),
+    relationTypesNeverEqualWarning(leftOut),
     referentialActionsWarning(relationsWithActions(allModels)),
-    idListsNotSynced(idLists),
+    idListsWarning(idLists),
   ]) {
     if (warning !== undefined) input.reportWarning?.(warning);
   }
@@ -1934,10 +1934,9 @@ function readRelationFields(
         );
         continue;
       }
-      if (!isIdListJoin(build, target, on)) {
-        invalidJoin(
-          `a list relation with fields and references needs one list of ids in "fields" and the @id of "${field.typeName}" in "references", both with the same type and native type. Prisma 6 refuses anything else too. Correct @relation, or the type of the list.`,
-        );
+      const problem = idListProblem(build, target, on);
+      if (problem !== undefined) {
+        invalidJoin(problem);
         continue;
       }
       const mapped = localNames.find(
@@ -2021,27 +2020,40 @@ function joinsOverList(
   );
 }
 
-/** Whether a list relation joins as Prisma 6 requires: one list of ids, with the type of the other model's id. */
-function isIdListJoin(
+function writtenType(field: FieldSymbol | undefined, isList = field?.list): string {
+  const native = field?.attributes.find(({ name }) => name.startsWith('db.'));
+  return `${field?.typeName}${isList ? '[]' : ''}${native === undefined ? '' : ` @${native.name}`}`;
+}
+
+/** What is wrong with a list relation's keys. Prisma 6 requires one list of ids in `fields`, with the type of the other model's id, and that id in `references`. */
+function idListProblem(
   build: ModelBuild,
   target: ModelBuild,
   on: { readonly localFields: readonly string[]; readonly targetFields: readonly string[] },
-): boolean {
-  const [local, ...otherLocals] = on.localFields;
-  const [id] = on.targetFields;
-  if (local === undefined || id === undefined || otherLocals.length > 0) return false;
-  const list = build.fields.get(local);
-  const targetField = target.fields.get(id);
-  return (
-    list?.many !== undefined &&
-    list.many !== false &&
-    target.storedNames.get(id) === DOCUMENT_ID &&
-    isDeepStrictEqual(list.type, targetField?.type)
-  );
+): string | undefined {
+  const { name: model, fields } = build.located.symbol;
+  const { name: targetModel, fields: targetFields } = target.located.symbol;
+  const [local = '', ...otherLocals] = on.localFields;
+  const [referenced = ''] = on.targetFields;
+  if (otherLocals.length > 0) {
+    return `a many-to-many relation has one field in "fields", the list of ids, and one in "references", the @id of "${targetModel}". Prisma 6 refuses more too. Remove the others.`;
+  }
+  if (!fields[local]?.list) {
+    return `"fields" names "${model}.${local}", which is not a list of ids. Prisma 6 refuses this too. If "${model}" stores the ids of its "${targetModel}" documents, name that list in "fields". If "${targetModel}" stores the key, remove "fields" and "references" here.`;
+  }
+  if (target.storedNames.get(referenced) !== DOCUMENT_ID) {
+    const idName = [...target.storedNames].find(([, stored]) => stored === DOCUMENT_ID)?.[0];
+    return `"references" names "${targetModel}.${referenced}", but a many-to-many relation must refer to the @id of "${targetModel}". Prisma 6 refuses this too. Write "references: [${idName ?? 'id'}]", and keep the ids of the "${targetModel}" documents in "${local}".`;
+  }
+  if (!isDeepStrictEqual(build.fields.get(local)?.type, target.fields.get(referenced)?.type)) {
+    const id = targetFields[referenced];
+    return `"${model}.${local}" is ${writtenType(fields[local])}, but "${targetModel}.${referenced}" is ${writtenType(id)}. Prisma 6 refuses this too. Give the list the type of the id: "${local} ${writtenType(id, true)}".`;
+  }
+  return undefined;
 }
 
 /**
- * Takes out of `builds` each to-one relation, and the relation back, whose fields MongoDB can never match, and returns those the Prisma 6 client has. It has neither side of a relation when one is marked `@ignore`. The Prisma 6 client converts the key to the type of the id, so they work there.
+ * Removes from `builds` each to-one relation whose fields MongoDB can never match, together with its opposite relation fields, and returns what it removed. These relations work in the Prisma 6 client, which converts the key to the type of the id.
  */
 function leaveOutRelationsThatNeverMatch(
   builds: ReadonlyMap<string, ModelBuild>,
@@ -2055,7 +2067,7 @@ function leaveOutRelationsThatNeverMatch(
       if (relation.cardinality !== 'N:1' || target === undefined || symbol === undefined) continue;
       if (joinsOverList(build, target, relation.on)) continue;
       const { localFields, targetFields } = relation.on;
-      const keys = localFields.flatMap((local, position) => {
+      const fieldPairs = localFields.flatMap((local, position) => {
         const targetName = targetFields[position];
         const localField = build.fields.get(local);
         const targetField = targetName === undefined ? undefined : target.fields.get(targetName);
@@ -2070,9 +2082,9 @@ function leaveOutRelationsThatNeverMatch(
               },
             ];
       });
-      if (keys.every(({ mismatch }) => mismatch === undefined)) continue;
+      if (fieldPairs.every(({ mismatch }) => mismatch === undefined)) continue;
       const relationName = relationNameOf(symbol);
-      const backs = [...target.relations].filter(([backField, candidate]) => {
+      const backRelations = [...target.relations].filter(([backField, candidate]) => {
         const back = target.located.symbol.fields[backField];
         return (
           candidate.cardinality !== 'N:1' &&
@@ -2083,16 +2095,15 @@ function leaveOutRelationsThatNeverMatch(
         );
       });
       build.relations.delete(fieldName);
-      for (const [backField] of backs) target.relations.delete(backField);
-      if (backs.length === 0) continue;
+      for (const [backField] of backRelations) target.relations.delete(backField);
       leftOut.push({
         model: modelName,
         field: fieldName,
         collection: build.collection,
         targetModel: relation.to.model,
         targetCollection: target.collection,
-        keys,
-        backs: backs.map(([backField, { cardinality }]) => ({
+        fieldPairs,
+        backRelations: backRelations.map(([backField, { cardinality }]) => ({
           field: backField,
           list: cardinality === '1:N',
         })),
@@ -2105,7 +2116,7 @@ function leaveOutRelationsThatNeverMatch(
 }
 
 /** The relation fields over a list of ids. One marked `@ignore` is not among them: the Prisma 6 client then has neither side of the relation. */
-function readIdLists(builds: Iterable<ModelBuild>): IdListRelation[] {
+function readIdListRelations(builds: Iterable<ModelBuild>): IdListRelation[] {
   return [...builds].flatMap((build) =>
     build.relationFields.flatMap(({ field, relation }): IdListRelation[] => {
       const { symbol, sourceId } = build.located;

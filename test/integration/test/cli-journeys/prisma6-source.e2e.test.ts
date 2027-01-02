@@ -14,7 +14,7 @@
  *
  * A second schema has ids of several types, optional generated fields and
  * `Unsupported` fields. Its documents come from a run of Prisma 6.19.3. `test/mongo/prisma6-source/ids/ids.test.ts` reads and writes them
- * through the Prisma 8 client. A third has lists of ids, whose documents come from Prisma 6.19.3 too.
+ * through the Prisma 8 client. A third schema has lists of ids. Its documents also come from a run of Prisma 6.19.3.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { timeouts } from '@repo/test-utils';
@@ -374,7 +374,7 @@ withTempDir(({ createTempDir }) => {
       expect(emit.envelope).toMatchObject({
         ok: true,
         diagnostics: [
-          { code: 'PSL.PRISMA6_MONGO_RELATIONS_LEFT_OUT', severity: 'warn' },
+          { code: 'PSL.PRISMA6_MONGO_RELATION_TYPES_NEVER_EQUAL', severity: 'warn' },
           { code: 'PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED', severity: 'warn' },
           { code: 'PSL.PRISMA6_MONGO_ID_LISTS_NOT_SYNCED', severity: 'warn' },
         ],

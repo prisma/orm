@@ -44,7 +44,7 @@ const contractJson = new MongoContractSerializer().serializeContract(contract);
 
 type Document = { readonly _id: string } & Record<string, unknown>;
 
-/** Sorted by id, the articles and topics without a key come first, so a page of them shows a wrong match. */
+/** Sorted by id, the documents without a key come first. So `limit(2)` returns only those, and the test fails if they match anything or appear twice. */
 async function insertDocuments(mongoDb: Db): Promise<void> {
   await mongoDb.collection<Document>('articles').insertMany([
     { _id: 'a-missing' },

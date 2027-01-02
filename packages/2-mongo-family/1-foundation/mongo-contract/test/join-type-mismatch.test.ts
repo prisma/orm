@@ -31,13 +31,6 @@ describe('joinTypeMismatchOf', () => {
     ['text and an ObjectId', 'mongo/string@1', 'mongo/objectId@1', ['string'], ['objectId']],
     ['text and a number', 'mongo/string@1', 'mongo/int32@1', ['string'], ['int']],
     [
-      'a UUID and bytes, which have different binary subtypes',
-      'mongo/uuid@1',
-      'mongo/binary@1',
-      ['binData subtype 4'],
-      ['binData subtype 0'],
-    ],
-    [
       'two codecs that share only null',
       'test/number-or-null@1',
       'mongo/objectId@1',
@@ -47,6 +40,27 @@ describe('joinTypeMismatchOf', () => {
   ])('gives the types of %s', (_case, local, target, localTypes, targetTypes) => {
     expect(mismatch(local, target)).toEqual({ localTypes, targetTypes });
     expect(mismatch(target, local)).toEqual({ localTypes: targetTypes, targetTypes: localTypes });
+  });
+
+  it('gives the binary subtypes of a UUID and bytes, and the plain type', () => {
+    const binary = { localTypes: ['binData'], targetTypes: ['binData'] };
+    expect(mismatch('mongo/uuid@1', 'mongo/binary@1')).toEqual({
+      ...binary,
+      localBinarySubtype: 4,
+      targetBinarySubtype: 0,
+    });
+    expect(mismatch('mongo/binary@1', 'mongo/uuid@1')).toEqual({
+      ...binary,
+      localBinarySubtype: 0,
+      targetBinarySubtype: 4,
+    });
+  });
+
+  it('gives no binary subtype when only one field has a fixed one', () => {
+    expect(mismatch('mongo/uuid@1', 'mongo/objectId@1')).toEqual({
+      localTypes: ['binData'],
+      targetTypes: ['objectId'],
+    });
   });
 
   it('treats a value object as an object', () => {
