@@ -1,8 +1,8 @@
 # MongoDB GA: status
 
-Updated 2027-01-02 08:55 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
+Updated 2027-01-02 08:56 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
 
-**[Needs you](#what-needs-you):** 0 pull requests to approve, and 3 other things.
+**[Needs you](#what-needs-you):** 0 pull requests to approve, and 2 other things.
 
 ## How far from GA
 
@@ -82,7 +82,6 @@ Nothing to approve.
 
 | What | When |
 | --- | --- |
-| **May `DbInitSuccess` in `packages/1-framework` get the optional property `migrationPlan`?** `DbUpdateSuccess` has the same one already. `db init` needs it to warn about a changed contract and to name the right command. It is generic and no new type. I would say yes | Now: the warning can't be built without it, and [#31695](https://github.com/prisma/orm/pull/31695), [#31700](https://github.com/prisma/orm/pull/31700) and [#31702](https://github.com/prisma/orm/pull/31702) follow it |
 | **Ask Steward to evaluate [#31647](https://github.com/prisma/orm/pull/31647),** the new contract format, by the comment `@prisma-steward` on it. Only an owner can, because it has more than 100 files. Everything else on it is finished | Now: nothing else is left on it, and [#31650](https://github.com/prisma/orm/pull/31650) waits for it |
 | **A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it | Soon: it holds up each review |
 
