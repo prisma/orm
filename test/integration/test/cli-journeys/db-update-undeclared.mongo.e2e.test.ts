@@ -95,7 +95,7 @@ describe('MongoDB: db update beside a collection no contract declares', {
     expect(await auditLog(journey)).toEqual(before);
     expectPassed(await runDbVerify(journey.ctx, []), 'db verify');
     const settled = await refusedDropAdvice(journey.ctx, ['audit_log']);
-    expect(settled.keep).toContain('leave out db update');
+    expect(settled.keep).toContain("don't run db update");
   });
 
   it('prints the migration with the conversion that the command was given', async () => {

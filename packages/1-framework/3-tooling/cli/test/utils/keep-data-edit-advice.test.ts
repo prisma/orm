@@ -1,13 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { asNamespaceId } from '@internal/contract/types';
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
+import { migrationPlanArguments } from '../../src/control-api/operations/plan-arguments';
 import {
   dbUpdateKeepDataEditAdvice,
   dbUpdateStorageDropAdvice,
   migrationPlanKeepDataEditAdvice,
 } from '../../src/utils/keep-data-edit-advice';
-import { NOT_RECORDED_REASON, originOf, reference, toEmitted } from './plan-origins';
+import { buildGraph, entry } from './graph-helpers';
+import { NOT_RECORDED_REASON, originOf, reference, toEmitted, UNRECORDED } from './plan-origins';
+
+const RECORDED = 'a'.repeat(64);
 
 const member = (name: string, enumName = 'Status', namespace = 'app') => ({
   subject: {
@@ -123,7 +128,7 @@ describe('the plan db update advises for kept members of several enums', () => {
 
 describe('what db update says of a drop of what no model of the origin contract stores', () => {
   const HOLDS =
-    'Data that no model of the origin contract stores can belong to another program, or to a model or field whose stored name has changed. Look at what is in it, and copy what you need before you delete it.';
+    'No model of the origin contract stores this data. It can belong to another program, or to a model or field whose stored name has changed. Look at what is in it, and copy what you need before you delete it.';
   const from = originOf('sha256:0123');
   const keep = (...args: Parameters<typeof dbUpdateStorageDropAdvice>) => {
     const [holds, ...ways] = dbUpdateStorageDropAdvice(...args);
@@ -163,7 +168,7 @@ describe('what db update says of a drop of what no model of the origin contract 
     expect(
       keep(PROJECT, { ...toEmitted(from), migrationsToTarget: { kind: 'none-needed' } }),
     ).toEqual([
-      'To keep it where it is, leave out db update: the database is already signed with the contract that this run goes to.',
+      "To keep it where it is, don't run db update: the database is already signed with the contract that this run goes to.",
     ]);
   });
 
@@ -215,9 +220,17 @@ describe('what db update says of a drop of what no model of the origin contract 
 
   it('gives only the reason when no migration can end where the run goes', () => {
     expect(
-      keep(PROJECT, { from, to: { kind: 'none', reason: 'No migration records that contract' } }),
+      keep(
+        PROJECT,
+        migrationPlanArguments(
+          { graph: buildGraph([entry(EMPTY_CONTRACT_HASH, RECORDED, 'initial')]), refs: {} },
+          { kind: 'contract', hash: RECORDED },
+          { kind: 'contract', hash: UNRECORDED },
+          '{bin} db sign',
+        ),
+      ),
     ).toEqual([
-      'To keep it where it is, use a migration instead of db update. No migration records that contract.',
+      `To keep it where it is, use a migration instead of db update. None can be planned to the contract that this run goes to: No migration records contract ${UNRECORDED}, and \`migration plan --to\` ends only at a contract a migration records, a ref, or the emitted contract.`,
     ]);
   });
 });
