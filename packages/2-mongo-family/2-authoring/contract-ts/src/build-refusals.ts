@@ -58,6 +58,7 @@ export type IndexShapeRule = NonExhaustive<
   | 'wildcard-with-type'
   | 'hashed-several-fields'
   | 'ttl-with-wildcard'
+  | 'ttl-on-capped-collection'
   | 'projection-without-wildcard'
   | 'collation-without-locale'
   | 'text-or-2d-with-collation'

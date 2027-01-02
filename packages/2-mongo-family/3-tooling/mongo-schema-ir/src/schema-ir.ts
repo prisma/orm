@@ -11,15 +11,21 @@ export class MongoSchemaIR extends MongoSchemaIRNode {
   readonly collectionNames: ReadonlyArray<string>;
   /** Whether the schema was read from a database, which reports some index options with server defaults filled in. */
   readonly fromDatabase: boolean;
+  /** The version text of the server the schema was read from, such as `8.0.4`. Pass it on when you build a new schema from this one: without it, verification fails as if the server had not reported its version. */
+  readonly databaseVersionText?: string | undefined;
 
   private readonly _byName: Map<string, MongoSchemaCollection>;
 
   constructor(
     collections: ReadonlyArray<MongoSchemaCollection>,
-    options: { readonly fromDatabase: boolean },
+    options: {
+      readonly fromDatabase: boolean;
+      readonly databaseVersionText?: string | undefined;
+    },
   ) {
     super();
     this.fromDatabase = options.fromDatabase;
+    this.databaseVersionText = options.databaseVersionText;
     const sorted = [...collections].sort((a, b) => a.name.localeCompare(b.name));
     this.collections = sorted;
     this._byName = new Map(sorted.map((c) => [c.name, c]));

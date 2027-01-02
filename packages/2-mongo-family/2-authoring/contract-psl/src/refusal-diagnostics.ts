@@ -178,6 +178,8 @@ const INDEX_SHAPE_MESSAGES: Readonly<
   'unique-wildcard': () => 'Unique indexes cannot use wildcard() fields',
   'hashed-several-fields': () => 'Hashed indexes must have exactly one field',
   'ttl-with-wildcard': () => 'expireAfterSeconds cannot be combined with wildcard() fields',
+  'ttl-on-capped-collection': () =>
+    'expireAfterSeconds cannot be set on an index of a capped collection, because some MongoDB versions that Prisma supports do not allow it. Remove expireAfterSeconds, or use a collection that is not capped',
   'projection-without-wildcard': () =>
     'include/exclude options are only valid when the index contains a wildcard() field',
   'collation-without-locale': () => 'collationLocale is required when using collation options',

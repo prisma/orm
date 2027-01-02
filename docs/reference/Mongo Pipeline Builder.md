@@ -194,6 +194,8 @@ orders
 orders.unionWith('archivedOrders').build();
 ```
 
+Stages and expressions that you build by hand from `query-ast/execution`, such as the pipeline of a `unionWith`, are sent as written, so check yourself that your server supports them.
+
 ### Specialised stages
 
 Geo, window, multi-pipeline, search, and densify/fill stages are also exposed. Their signatures take option objects rather than fluent chains because the underlying MongoDB stage shapes are non-uniform:

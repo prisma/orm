@@ -465,7 +465,7 @@ function withIndexesOf(schema: MongoSchemaIR, indexesFrom: MongoSchemaIR): Mongo
           ...ifDefined('options', collection.options),
         }),
     ),
-    { fromDatabase: schema.fromDatabase },
+    { fromDatabase: schema.fromDatabase, databaseVersionText: schema.databaseVersionText },
   );
 }
 
@@ -571,6 +571,6 @@ export function renameInSchema(schema: MongoSchemaIR, from: string, to: string):
           })
         : collection,
     ),
-    { fromDatabase: schema.fromDatabase },
+    { fromDatabase: schema.fromDatabase, databaseVersionText: schema.databaseVersionText },
   );
 }

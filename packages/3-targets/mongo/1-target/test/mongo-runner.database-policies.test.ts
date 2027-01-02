@@ -152,6 +152,7 @@ function makeDependencies(
     executeDdl,
     prismaCollectionOps: store.ops,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
+    readDatabaseVersionText: async () => '8.0.4',
   };
 }
 

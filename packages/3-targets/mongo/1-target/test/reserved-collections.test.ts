@@ -104,6 +104,7 @@ describe("collections of Prisma's names in a contract", () => {
         executeDdl: async (command: unknown) => {
           commands.push(command);
         },
+        readDatabaseVersionText: async () => '8.0.4',
       }),
     } as unknown as MongoControlFamilyInstance;
     const migrationPlan: MigrationPlan = {

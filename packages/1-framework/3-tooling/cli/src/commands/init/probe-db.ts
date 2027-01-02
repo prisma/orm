@@ -220,7 +220,7 @@ export async function probeServerVersion(ctx: ProbeContext): Promise<ProbeOutcom
       serverVersion,
       minVersion,
       meetsMinimum: false,
-      message: `--probe-db: server reports version ${serverVersion}, below the declared minimum (${minVersion}). Some queries may fail until the server is upgraded.`,
+      message: `--probe-db: server reports version ${serverVersion}, below the oldest version that Prisma supports (${minVersion}). Upgrade the server before you use Prisma with it.`,
     };
   }
   return {

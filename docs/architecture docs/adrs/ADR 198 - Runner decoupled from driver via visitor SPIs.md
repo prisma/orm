@@ -21,6 +21,7 @@ export interface MongoRunnerDependencies {
   readonly executeDdl: (command: AnyMongoDdlCommand) => Promise<void>;
   readonly prismaCollectionOps: PrismaCollectionOperations;
   readonly introspectSchema: () => Promise<MongoSchemaIR>;
+  readonly readDatabaseVersionText: () => Promise<string | undefined>;
 }
 ```
 
@@ -61,6 +62,7 @@ createRunnerDependencies(driver: ControlDriverInstance<'mongo', 'mongo'>): Mongo
         this.writeLedgerEntries(controlDriver, space, startedFrom, entries),
     },
     introspectSchema: () => this.introspectSchema(controlDriver),
+    readDatabaseVersionText: () => readDatabaseVersionText(controlDriver.db),
   };
 }
 ```

@@ -1,5 +1,7 @@
 # Audit: what a MongoDB 7.0 server lacks that Prisma 8 offers
 
+The decision went further than this audit: the minimum is 7.0.3 with the feature compatibility version 7.0, and the uses that 7.0 lacks and 8.0 has are no longer offered, where the audit thought a note enough.
+
 Run on 2026-12-24 at `1641f38d5b`, against servers 7.0.50, 8.0.40 and 9.0.9 with driver 7.10.1.
 
 ## Conclusion

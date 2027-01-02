@@ -102,6 +102,14 @@ describe('MongoSchemaIR origin', () => {
       new MongoSchemaIR([], { fromDatabase: true }).fromDatabase,
     ]).toEqual([false, true]);
   });
+
+  it('records the version text it is given, and undefined when it is given none', () => {
+    expect([
+      new MongoSchemaIR([], { fromDatabase: true, databaseVersionText: '8.0.4' })
+        .databaseVersionText,
+      new MongoSchemaIR([], { fromDatabase: true }).databaseVersionText,
+    ]).toEqual(['8.0.4', undefined]);
+  });
 });
 
 describe('MongoSchemaCollection', () => {
