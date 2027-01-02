@@ -1,4 +1,13 @@
+---
+type: Research
+title: "Contract-spaces overhead measurement"
+description: "How much time does an extension with its own contract space add when a database is set up? A single measurement of three functions: about 60 to 80 microseconds for each extension. It didn't measure the whole of `emit` and `db init`, and the script isn't in the repository."
+x-belongs-to: "/design/subjects/extensions.md"
+---
+
 # Contract-spaces overhead measurement
+
+> **This page isn't binding.** It belongs to [Extensions](../../design/subjects/extensions.md), where you find what has been decided. <!-- recall -->
 
 The contract-space mechanism (TML-2397, [ADR 212](../adrs/ADR%20212%20-%20Contract%20spaces.md)) is budgeted at **< 5 %** of `emit + dbInit` for an app-only project versus the same project with **one** extension contract space loaded. This note captures the measurement run to validate that bound.
 

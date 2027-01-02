@@ -1,0 +1,432 @@
+{
+  "formatVersion": 1,
+  "targetFamily": "mongo",
+  "target": "mongo",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "roots": {
+    "blobs": {
+      "model": "Blob",
+      "namespace": "unbound"
+    },
+    "owners": {
+      "model": "Owner",
+      "namespace": "unbound"
+    },
+    "posts": {
+      "model": "Post",
+      "namespace": "unbound"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Blob": {
+            "fields": {
+              "data": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/binary@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "part": {
+                "nullable": true,
+                "type": {
+                  "entityKind": "valueObject",
+                  "entityName": "Part",
+                  "kind": "valueObject",
+                  "namespaceId": "unbound",
+                  "plane": "storage"
+                }
+              },
+              "parts": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/binary@1",
+                  "kind": "scalar"
+                }
+              },
+              "raw": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/bson@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "blobs",
+              "fields": {
+                "data": {
+                  "field": "data"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "part": {
+                  "field": "part"
+                },
+                "parts": {
+                  "field": "parts"
+                },
+                "raw": {
+                  "field": "raw"
+                }
+              }
+            }
+          },
+          "Owner": {
+            "fields": {
+              "badge": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "device": {
+                "nullable": true,
+                "type": {
+                  "entityKind": "valueObject",
+                  "entityName": "Device",
+                  "kind": "valueObject",
+                  "namespaceId": "unbound",
+                  "plane": "storage"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "tokens": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "posts": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "ownerId"
+                  ]
+                },
+                "to": {
+                  "model": "Post",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "owners",
+              "fields": {
+                "badge": {
+                  "field": "badge"
+                },
+                "device": {
+                  "field": "device"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "name": {
+                  "field": "name"
+                },
+                "tokens": {
+                  "field": "tokens"
+                }
+              }
+            }
+          },
+          "Post": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "ownerId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "title": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "owner": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "ownerId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Owner",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "posts",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "ownerId": {
+                  "field": "ownerId"
+                },
+                "title": {
+                  "field": "title"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "namespaces": {
+      "unbound": {
+        "entries": {
+          "collection": {
+            "blobs": {
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "data": {
+                      "bsonType": [
+                        "null",
+                        "binData"
+                      ]
+                    },
+                    "part": {
+                      "oneOf": [
+                        {
+                          "bsonType": "null"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "bsonType": "object",
+                          "properties": {
+                            "data": {
+                              "bsonType": "binData"
+                            }
+                          },
+                          "required": [
+                            "data"
+                          ]
+                        }
+                      ]
+                    },
+                    "parts": {
+                      "bsonType": "array",
+                      "items": {
+                        "bsonType": "binData"
+                      }
+                    },
+                    "raw": {}
+                  },
+                  "required": [
+                    "_id",
+                    "parts"
+                  ]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            },
+            "owners": {
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "binData"
+                    },
+                    "badge": {
+                      "bsonType": [
+                        "null",
+                        "binData"
+                      ]
+                    },
+                    "device": {
+                      "oneOf": [
+                        {
+                          "bsonType": "null"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "bsonType": "object",
+                          "properties": {
+                            "serial": {
+                              "bsonType": "binData"
+                            },
+                            "slots": {
+                              "bsonType": "array",
+                              "items": {
+                                "bsonType": "binData"
+                              }
+                            }
+                          },
+                          "required": [
+                            "serial",
+                            "slots"
+                          ]
+                        }
+                      ]
+                    },
+                    "name": {
+                      "bsonType": "string"
+                    },
+                    "tokens": {
+                      "bsonType": "array",
+                      "items": {
+                        "bsonType": "binData"
+                      }
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "name",
+                    "tokens"
+                  ]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            },
+            "posts": {
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "binData"
+                    },
+                    "ownerId": {
+                      "bsonType": "binData"
+                    },
+                    "title": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "ownerId",
+                    "title"
+                  ]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            }
+          },
+          "valueObject": {
+            "Device": {
+              "fields": {
+                "serial": {
+                  "nullable": false,
+                  "type": {
+                    "codecId": "mongo/uuid@1",
+                    "kind": "scalar"
+                  }
+                },
+                "slots": {
+                  "many": {
+                    "elementNullable": false
+                  },
+                  "nullable": false,
+                  "type": {
+                    "codecId": "mongo/uuid@1",
+                    "kind": "scalar"
+                  }
+                }
+              }
+            },
+            "Part": {
+              "fields": {
+                "data": {
+                  "nullable": false,
+                  "type": {
+                    "codecId": "mongo/binary@1",
+                    "kind": "scalar"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "id": "unbound",
+        "kind": "mongo-database"
+      }
+    },
+    "storageHash": "7fa896b3419789e6e71df6d83adb5c6bda1a47ef7f1433cdb749481f90756809"
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "meta": {},
+  "_generated": {
+    "warning": "⚠️  GENERATED FILE - DO NOT EDIT",
+    "message": "This file is automatically generated by \"prisma contract emit\".",
+    "regenerate": "To regenerate, run: prisma contract emit"
+  }
+}

@@ -265,6 +265,25 @@ describe('dateTimeStoredText', () => {
     );
   });
 
+  it('reads the bounds of a range once, however many values it reads', () => {
+    const reads: string[] = [];
+    const range = {
+      get earliest() {
+        reads.push('earliest');
+        return '2024-01-01';
+      },
+      get latest() {
+        reads.push('latest');
+        return '2024-12-31';
+      },
+    };
+    const texts = ['2024-01-01', '2024-06-15', '2024-12-31'];
+    expect({
+      stored: texts.map((text) => dateTimeStoredText(text, { ...date, range })),
+      reads,
+    }).toEqual({ stored: texts, reads: ['earliest', 'latest'] });
+  });
+
   it('treats a range bound that is not in canonical form as a defect of the type', () => {
     expect(() =>
       dateTimeStoredText('12:00:00', {

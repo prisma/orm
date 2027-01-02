@@ -40,7 +40,17 @@ function freezeJsonValue(value: JsonValue): void {
   Object.freeze(value);
 }
 
+const sharedCodecRefs = new WeakSet<CodecRef>();
+
+/** A frozen copy of `codec` that every query may use: {@link frozenCodecRef} returns it as it is. For a reference made once, such as a column's. */
+export function sharedCodecRef(codec: CodecRef): CodecRef {
+  const shared = frozenCodecRef(codec);
+  sharedCodecRefs.add(shared);
+  return shared;
+}
+
 export function frozenCodecRef(codec: CodecRef): CodecRef {
+  if (sharedCodecRefs.has(codec)) return codec;
   const typeParams = codec.typeParams === undefined ? undefined : structuredClone(codec.typeParams);
   if (typeParams !== undefined) {
     freezeJsonValue(typeParams);

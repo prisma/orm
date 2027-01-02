@@ -119,4 +119,26 @@ describe('a MariaDB client with no database', () => {
       sql: 'SELECT `id` AS `id` FROM `Post`',
     });
   });
+
+  it('sends the backslashes of a raw SQL template as written', () => {
+    const db = mariadb({ contract });
+
+    expect({
+      regularExpression: db.toSql(
+        db.raw.sql`update r set a = regexp_replace(a, '\s+', '')`.affectedCount().build(),
+      ).sql,
+      malformedEscape: db.toSql(
+        db.raw.sql`update r set a = regexp_replace(a, '(\w)\x', '\1')`.affectedCount().build(),
+      ).sql,
+      expression: db.toSql(
+        db.sql.User.select('stripped', (_f, fns) =>
+          fns.raw`regexp_replace(a, '(\w)\x', '\1')`.returns('mysql/text@1'),
+        ).build(),
+      ).sql,
+    }).toEqual({
+      regularExpression: "update r set a = regexp_replace(a, '\\s+', '')",
+      malformedEscape: "update r set a = regexp_replace(a, '(\\w)\\x', '\\1')",
+      expression: "SELECT regexp_replace(a, '(\\w)\\x', '\\1') AS `stripped` FROM `User`",
+    });
+  });
 });

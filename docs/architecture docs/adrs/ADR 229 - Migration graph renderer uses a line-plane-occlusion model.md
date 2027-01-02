@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Migration graph renderer uses a line/plane/occlusion model"
+description: "In the drawn migration graph, each migration is a line that carries its colour, and each cell shows only the topmost line. So there are no combined characters such as `├`, `┬` or `┼`: a branch turns off in a cell of its own, and every lane has two columns. Layout decides everything about the shape, and rendering only looks up characters. Rollbacks to the same contract share one lane."
+x-belongs-to: "/design/subjects/migrations/drawing-the-graph.md"
+---
+
 # ADR 229 — Migration graph renderer uses a line/plane/occlusion model
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Drawing the migration graph](../../design/subjects/migrations/drawing-the-graph.md). <!-- recall -->
 
 ## Status
 

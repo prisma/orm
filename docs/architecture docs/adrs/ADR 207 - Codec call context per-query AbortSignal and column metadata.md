@@ -1,8 +1,21 @@
+---
+type: ADR
+title: "Codec call context: per-query `AbortSignal` and column metadata"
+description: "Each call of a codec for a query gets a context with the caller's `AbortSignal`. In SQL, it also names the column when a value is read, but not when one is written. If the signal aborts, the query fails promptly with `RUNTIME.ABORTED`. A codec that calls a service passes the signal on, and nothing stops one that doesn't. The statement in the database isn't cancelled."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 207 — Codec call context: per-query `AbortSignal` and column metadata
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 > **Update — `targetTypes` is removed** by [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md): a codec names the data type it represents, and the data type declares how the database names the type. Where this ADR names `targetTypes`, it describes the codec shape of its time.
 
 > **Retrospective note — the methods are renamed.** [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md#codecs) renames the query-time methods this ADR threads the context into: `encode` is `toWire` and `decode` is `fromWire`. Both still take the per-call context as their second argument. The examples' `encodeJson` and `decodeJson` are `toDataTypeValue` and `fromDataTypeValue`, which convert a value of the codec's data type and take no context.
+
+> **Update — a SQL codec that never waits is called without a promise.** [ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md) adds `toWireSync` and `fromWireSync`, which receive the same call context as the methods described here. The flow and the abort table below describe codecs that wait. A synchronous method cannot be interrupted, so the runtime checks the signal before it reads a row or writes a statement's parameters, and again after the synchronous methods have run. The context that names a column is built once for each column of a statement's own rows, not once for each cell.
 
 ## Status
 
@@ -262,12 +275,12 @@ We considered populating `ctx.column` for encode calls too. Rejected: the same e
 
 We considered wiring `signal.aborted` directly into the driver's wire-level cancellation primitive (Postgres `pg_cancel_backend`, Mongo `killCursors`) so that `RUNTIME.ABORTED` cancels the server's in-flight statement too. Out of scope for this ADR — the ctx seam is the prerequisite, not the implementation. A future change wires the driver side; the runtime side is ready.
 
-### Interaction with ADR 204's walk-back constraints
+### Shapes ADR 204 keeps off the codec surface
 
-ADR 204 enumerates seven shapes the public codec surface must not regrow as concurrency / cancellation work lands. We considered each before landing this design:
+ADR 204 names shapes the public codec surface must not grow. We considered four of them, and three more constraints, before landing this design:
 
 
-| ADR 204 walk-back constraint                                                                         | Held?                                                                                |
+| Shape or constraint                                                                                  | Held?                                                                                |
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | No `TRuntime` generic on `Codec`                                                                     | Held — `Codec` retains exactly four type parameters.                                 |
 | No `kind` / `runtime` discriminator field on `Codec`                                                 | Held — `ctx` is a method parameter, not an interface field.                          |
@@ -278,12 +291,12 @@ ADR 204 enumerates seven shapes the public codec surface must not regrow as conc
 | `Codec` retains exactly four type parameters                                                         | Held.                                                                                |
 
 
-The required second-arg shape on the `Codec` interface doesn't tie context to async-ness or runtime-shape; it adds a per-call value the dispatch surface threads orthogonally. Single-arg author functions remain legal via bivariance for trailing parameters. The future additive `codecSync()` opt-in ADR 204 framed remains available — `codecSync({ encode: (value, ctx) => … })` is the natural extension if the sync fast-path lands later.
+The required second-arg shape on the `Codec` interface doesn't tie context to async-ness or runtime-shape; it adds a per-call value the dispatch surface threads orthogonally. Single-arg author functions remain legal via bivariance for trailing parameters. The synchronous path ADR 204 left room for takes the same context: `fromWireSync(wire, ctx)` in [ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md).
 
 ## References and implementation pointers
 
 - [ADR 204 — Single-Path Async Codec Runtime](./ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md). Establishes the always-await codec runtime model and names `AbortSignal` plumbing as a known gap; this ADR resolves that half.
-- [ADR 027 — Error Envelope Stable Codes](./ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md). Defines the envelope shape (`code`, `details`, `cause`) used by `RUNTIME.ABORTED`.
+- [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). Defines the dotted code and the `cause` chain of `RUNTIME.ABORTED`; the runtime keeps the phase in `details`, where ADR 239 has `meta`.
 - [WHATWG `AbortSignal` / `AbortController](https://dom.spec.whatwg.org/#interface-abortsignal)`. The cancellation primitive used end-to-end.
 
 Implementation lives across `framework-components` (`codec-types.ts`, `runtime-error.ts`, `race-against-abort.ts`, `runtime-core.ts`, `runtime-middleware.ts`), `relational-core/src/ast/codec-types.ts`, the SQL runtime's encode/decode/streaming paths, and the Mongo adapter / runtime threading. Behavioural and type-level test pins sit alongside each subject file under `test/`. End-to-end abort coverage against real drivers lives at `test/integration/test/sql-builder/execution-abort.test.ts` and `test/integration/test/mongo/execution-abort.test.ts`. Full implementation history is in PR [#400](https://github.com/prisma/prisma-next/pull/400).

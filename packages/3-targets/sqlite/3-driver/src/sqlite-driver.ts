@@ -18,6 +18,7 @@ import { sqliteDriverCapabilities } from './core/capabilities';
 import { closeDatabase, wasClosedByDriver } from './database-state';
 import { prepareExact, safeIntegersAsNumbers } from './exact-integers';
 import { normalizeSqliteError } from './normalize-error';
+import { returnsRowsOfWrite } from './returning';
 import { sqliteParams } from './sqlite-params';
 
 export type SqliteBinding = { readonly kind: 'path'; readonly path: string };
@@ -76,7 +77,11 @@ abstract class SqliteQueryable implements SqlQueryable {
   async *query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row> {
     let rows: Iterator<Record<string, SQLOutputValue>> | undefined;
     try {
-      rows = prepareExact(this.db, request.sql).iterate(...sqliteParams(request.params));
+      const statement = prepareExact(this.db, request.sql);
+      const params = sqliteParams(request.params);
+      rows = returnsRowsOfWrite(request.sql)
+        ? statement.all(...params).values()
+        : statement.iterate(...params);
       for (let next = rows.next(); next.done !== true; next = rows.next()) {
         yield blindCast<Row, 'SQLite rows follow the caller query shape'>(
           safeIntegersAsNumbers(next.value),

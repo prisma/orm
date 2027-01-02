@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Runtime target layer: session-coupled connections"
+description: "On Supabase, the user's role is set on the connection, not on each call, so no query on the application's own contract can run without it (exception: ADR 237). The client for a role never hands out a connection without one. After use, the connection is reset, or destroyed if that fails. Each target has its own runtime class, which extensions may extend. All other code depends on the interfaces."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 230 — Runtime target layer: session-coupled connections
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Accepted
 
@@ -81,9 +92,9 @@ The payoff of binding on the session rather than the call: a security review of 
 
 ## References
 
-- [ADR 005 — Thin Core, Fat Targets](ADR 005 - Thin Core Fat Targets.md)
+- [ADR 005 — Thin Core, Fat Targets](ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md)
 - [`no-target-branches.mdc`](../../../.agents/rules/no-target-branches.mdc) — why target-specific behaviour lives in a target class, not a branch
-- [Interface + factory pattern](../patterns/interface-plus-factory.md)
-- [Runtime & Middleware Framework](../subsystems/4. Runtime & Middleware Framework.md) — subsystem reference
+- [TypeScript and Architecture Patterns](../../reference/typescript-patterns.md#interface-based-design-with-factory-functions) — the interface and factory split this record keeps, except that `Impl` classes are exported
+- [Runtime & Middleware Framework](../subsystems/4.%20Runtime%20&%20Middleware%20Framework.md) — subsystem reference
 - Driver contract: `packages/2-sql-family/4-lanes/relational-core/src/ast/driver-types.ts` (`SqlConnection`, `SqlQueryable`)
 - ORM connection scoping: `packages/3-extensions/sql-orm-client/src/collection-runtime.ts` (`acquireRuntimeScope`)

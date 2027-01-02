@@ -29,7 +29,11 @@ it('attempts supplied-client rollback even when closing its parked cursor fails'
   await connection.destroy(new Error('timeout')).catch(() => undefined);
   expect(
     client.query.mock.calls
-      .map(([request]) => request)
+      .map(([request]) =>
+        typeof request === 'object' && request !== null && 'text' in request && !('read' in request)
+          ? request.text
+          : request,
+      )
       .filter((request) => typeof request === 'string'),
   ).toEqual(['BEGIN', 'ROLLBACK']);
   expect(client.end).not.toHaveBeenCalled();

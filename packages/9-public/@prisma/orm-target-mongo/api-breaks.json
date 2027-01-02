@@ -43,5 +43,23 @@
     "lastRelease": "8.0.1",
     "fingerprint": "a113c248e8b01604",
     "reason": "It creates a `MongoControlDriver`, whose protected methods for single commands, such as `executeInsertOneCommand`, are gone: they were steps inside `execute()`, and the code moved to a class that is not published. Code that only uses the driver it creates needs no change. See upgrade-instructions/pending/mongo-transactions."
+  },
+  {
+    "path": "./target",
+    "export": "prisma6MongoBinding",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "74b3825b1aeae8e8",
+    "reason": "A target's Prisma 6 binding gives the codec for Unsupported(\"...\") fields, and no longer an ObjectId codec, because the reader accepts an id of any type MongoDB allows as _id; MongoDB is at Early Access."
+  },
+  {
+    "path": "./target/prisma6-binding",
+    "export": "prisma6MongoBinding",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "74b3825b1aeae8e8",
+    "reason": "A target's Prisma 6 binding gives the codec for Unsupported(\"...\") fields, and no longer an ObjectId codec, because the reader accepts an id of any type MongoDB allows as _id; MongoDB is at Early Access."
   }
 ]

@@ -63,7 +63,7 @@ Set `logLevel: 'debug'` only while troubleshooting; default `'info'` in committe
 ### 4. Verify the dev loop
 
 1. Start `vite dev`.
-2. Watch for the success log: `[prisma] emitted contract.d.ts + contract.json`.
+2. Watch for the success log: `[prisma-vite-plugin-contract-emit] Emitted contract (storageHash: ...)`.
 3. Edit `prisma/schema.psl` (e.g. add a field to a model).
 4. Within ~150ms (the debounce), watch for a re-emit log line.
 5. Type-check your application code that uses the new field — should pass without restarting the dev server.
@@ -111,7 +111,9 @@ See [`examples/react-router-demo`](https://github.com/prisma/prisma/tree/main/ex
 3. **The plugin warns: *"watching only the config; loader resolved inputs unavailable."*** The plugin couldn't resolve `contract.source.inputs` from the loader. The fallback watches only `prisma.config.ts` itself, so contract edits won't re-emit. Causes: the config file throws during loading; the contract source path resolves outside the Vite root. Fix the config error first, then check that the contract source path in the config is relative to (or inside) the Vite root.
 4. **Expecting `vite build` to re-emit.** It doesn't. Add a `prebuild` script.
 5. **Emit errors during dev**: the plugin surfaces them via Vite's error overlay. Read the overlay; the underlying cause is a contract authoring problem — chain to `references/debug.md` for resolution (PSL syntax, missing namespace, conflicting extensions).
-6. **Re-installing dependencies without the plugin's peer-range move.** When a Prisma 8 release changes the plugin's peer range, you must re-run `pnpm install` so the lockfile picks up the new range. A stale lockfile keeps the old plugin and produces confusing version mismatch warnings.
+6. **An edit to something a TypeScript contract imports has no effect: the plugin logs nothing, or logs "Emitted contract" with the old content.** Restart the dev server after editing an installed package, the built JavaScript of a workspace package, a CommonJS file (`.cts`, `.cjs`), a file that the contract reaches only through one of these, or, when Vite runs on Bun, any file the contract imports. Edits to the contract itself and to the project's other files, including the TypeScript of a workspace package that the contract imports directly, need no restart.
+7. **A TypeScript contract emits when the dev server starts but fails after a save, or the dev server stops.** If the emit fails after a save, look for a project file that both the contract and a CommonJS file or a package import: after the first emit, each of them has its own copy. Turn the CommonJS file into an ES module, or import the shared file in only one of the two places. A restart helps only until the next save. If the dev server stops with an error from a package that the contract imports, fix the package and start the server again.
+8. **Re-installing dependencies without the plugin's peer-range move.** When a Prisma 8 release changes the plugin's peer range, you must re-run `pnpm install` so the lockfile picks up the new range. A stale lockfile keeps the old plugin and produces confusing version mismatch warnings.
 
 ## What Prisma 8 doesn't do yet
 

@@ -923,7 +923,7 @@ describe('db update', () => {
     expect(stripAnsi(run.stderr)).toContain('Column user.legacy is dropped without a backfill');
   });
 
-  it('says how many operations had nothing to do when fewer ran than were planned', async () => {
+  it('says how many operations had nothing left to do when fewer ran than were planned', async () => {
     mocks.dbUpdate.mockResolvedValue(
       ok({ ...applySuccess(), execution: { operationsPlanned: 2, operationsExecuted: 1 } }),
     );
@@ -936,7 +936,7 @@ describe('db update', () => {
     expect((run.presented?.presentation.human ?? [])[1]).toEqual({
       kind: 'summary',
       status: 'ok',
-      text: 'Applied 1 of 2 operation(s) across 1 contract space; the other 1 had nothing to do, since their postchecks already held',
+      text: 'Applied 1 of 2 operation(s) across 1 contract space; the other 1 had nothing left to do',
     });
   });
 

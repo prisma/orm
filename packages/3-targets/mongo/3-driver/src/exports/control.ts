@@ -5,7 +5,7 @@ import { redactDatabaseUrl } from '@internal/utils/redact-db-url';
 import { type Db, MongoClient } from 'mongodb';
 import { mongoDriverDescriptorMeta } from '../core/descriptor-meta';
 import { DRIVER_INFO } from '../core/driver-info';
-import { MongoDriverImpl } from '../mongo-driver';
+import { MongoDriverImpl, openDatabase } from '../mongo-driver';
 
 export class MongoControlDriver extends MongoDriverImpl implements MongoControlDriverInstance {
   readonly familyId = 'mongo' as const;
@@ -33,7 +33,7 @@ const mongoControlDriverDescriptor: ControlDriverDescriptor<'mongo', 'mongo', Mo
       });
       try {
         await client.connect();
-        const db = client.db();
+        const db = openDatabase(client);
         return new MongoControlDriver(db, client);
       } catch (error) {
         try {

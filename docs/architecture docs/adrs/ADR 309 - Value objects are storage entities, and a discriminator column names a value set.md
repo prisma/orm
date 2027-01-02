@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Value objects are storage entities, and a discriminator column names a value set"
+description: "Value objects stand in the storage part of the contract, and on SQL the values that tell variants apart do, too. So a renamed key changes the storage hash, and migrations notice it. PostgreSQL and MongoDB enforce both, and PostgreSQL also a variant's required fields in a shared table. SQLite and MySQL enforce none of this, so such a migration there has no operations."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/migrations.md"
+---
+
 # ADR 309 — Value objects are storage entities, and a discriminator column names a value set
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-21

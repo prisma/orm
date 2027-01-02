@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Migration intent is stated on the command line, not in the contract"
+description: "If a change could mean several things, the user says which with `--rename`, `--delete`, `--convert` or `--backfill`, in the contract's names. The contract source has no hint. The planner never guesses a rename, except that MongoDB pairs models by collection. It asks before data is lost unless the database's policy permits it. SQL and values belong in `migration.ts`, not on the command line."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 348 — Migration intent is stated on the command line, not in the contract
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted
 

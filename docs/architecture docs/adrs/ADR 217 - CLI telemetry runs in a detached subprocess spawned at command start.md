@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "CLI telemetry runs in a detached subprocess spawned at command start"
+description: "Telemetry can't slow down a command, or change its output or exit code: a separate process, started when the command begins, collects the rest and sends the event. If sending fails, the event is lost, without a retry, a queue or a message. So events don't say whether the command succeeded. Tests never start this process. Crash reports would need another design."
+x-belongs-to: "/design/subjects/command-line/telemetry.md"
+---
+
 # ADR 217 — CLI telemetry runs in a detached subprocess spawned at command start
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Telemetry](../../design/subjects/command-line/telemetry.md). <!-- recall -->
 
 ## Status
 

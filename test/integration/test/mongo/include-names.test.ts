@@ -154,9 +154,9 @@ describe('include() of a relation whose name a stored field has', () => {
       .toArray();
 
     expect(pipeline()).toEqual([
+      new MongoSortStage({ author: 1 }),
       authorLookup('author_2'),
       new MongoUnwindStage('$author_2', true),
-      new MongoSortStage({ author: 1 }),
     ]);
     expect(plans[0]?.resultShape).toMatchObject({
       fields: {

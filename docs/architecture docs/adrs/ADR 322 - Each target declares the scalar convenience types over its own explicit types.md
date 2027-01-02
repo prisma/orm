@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Each target declares the scalar convenience types over its own explicit types"
+description: "On every database, `Int`, `BigInt`, `Float`, `Decimal`, `String`, `Boolean`, `Bytes` and `Json` are convenience types over the target's own explicit types. The record has the naming rules, and the tables of MongoDB, SQLite and MySQL, which MariaDB shares. A bare `Decimal` reads a `BigNumber` from `bignumber.js`, but text on SQLite. `Decimal(as: string)` reads text. MySQL has no `avg` of decimals."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 322 — Each target declares the scalar convenience types over its own explicit types
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 **Status:** Accepted. The MongoDB, SQLite and MySQL sections are decided. MariaDB shares MySQL's. Amended December 3, 2026: on PostgreSQL, MySQL (with MariaDB) and MongoDB a `Decimal` without `as` reads a `BigNumber`, an object that holds every digit of a decimal, where it read decimal text, as the [amendment of December 3, 2026](#amendment-december-3-2026--a-bare-decimal-reads-a-bignumber) records.
 **Builds on:** [ADR 279 — Convenience types choose an explicit type from their arguments](ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md), [ADR 316 — PostgreSQL scalars get convenience types](ADR%20316%20-%20PostgreSQL%20scalars%20get%20convenience%20types.md), [ADR 315 — Each target declares the convenience date and time types over its own explicit types](ADR%20315%20-%20Each%20target%20declares%20the%20convenience%20date%20and%20time%20types%20over%20its%20own%20explicit%20types.md)
@@ -80,6 +89,7 @@ MongoDB's explicit types were already named after BSON types, so most rows only 
 | `String(storage?)` | | `string` | `BsonString` | `mongo/string@1` | explicit `String` renamed |
 | `Json(storage?)` | | `bson` | `PlainJson` | `mongo/json@1` | explicit `Json` renamed |
 
+- **`Uuid` is an explicit type of its own,** with the data type `mongo/uuid` and no convenience type. `Binary` holds subtype 0 only.
 - **`Int`, `Float` and `Boolean` stop warning.** Before, they were deprecated aliases pointing to `Int32`, `Double` and `Bool`. As convenience types they are the names a user is meant to write, and they have `type.Int()`, `type.Float()` and `type.Boolean()` helpers again. Their codecs do not change.
 - **`Int64` is renamed `Int64BigInt`.** BSON's `long` has two codecs, so both carry a suffix for the value they read, as PostgreSQL's `Int8BigInt` and `Int8Number` do. `Int64` was kept in PSL as a deprecated alias during the release candidates and removed before release 8.0. `type.Int64()` was removed at once, as rule 5 says; an upgrade instruction rewrites it to `type.BigInt()`.
 - **`String` and `Json` become convenience names, and their explicit types are `BsonString` and `PlainJson`.** `BsonString` is the name MongoDB's C# and Java drivers give the type. Neither needs a deprecated alias: the bare names now give the same codecs.

@@ -1,4 +1,13 @@
+---
+type: Guide
+title: "Testing"
+description: "Which command runs which tests and measures coverage, which jobs CI runs on a pull request, and why integration tests need a fresh build. For how to write a test, see the Testing Guide. Its list of CI jobs is incomplete: see \"PR CI pipeline\"."
+x-belongs-to: "/design/overview.md"
+---
+
 # Testing
+
+> **This page isn't binding.** It belongs to [Overview](../design/overview.md), where you find what has been decided. <!-- recall -->
 
 - Core guide: `docs/Testing Guide.md`
 - Language: `.cursor/rules/omit-should-in-tests.mdc`

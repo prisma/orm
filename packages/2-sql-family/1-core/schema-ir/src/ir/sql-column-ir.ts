@@ -98,6 +98,10 @@ export interface SqlColumnIRInput {
    * The element type exactly as the database catalog prints it, on a contract-derived column whose data type's name is its catalog text (ADR 273). Such a column's type is compared by this text, not by {@link storedType}: see {@link sqlColumnTypesEqual}.
    */
   readonly catalogText?: string;
+  /**
+   * The text the database would report for the element type, on a contract-derived column compared by {@link storedType}. Read only to compare the column with one that carries a {@link catalogText}. Absent when the text is not known, as for an enum.
+   */
+  readonly expectedReportedText?: string;
 }
 
 /**
@@ -144,6 +148,8 @@ export class SqlColumnIR extends SqlSchemaIRNode implements DiffableNode {
   declare readonly reportedType?: ReportedSqlType;
   /** See {@link SqlColumnIRInput.catalogText}. Non-enumerable, same reason as {@link codecRef}. */
   declare readonly catalogText?: string;
+  /** See {@link SqlColumnIRInput.expectedReportedText}. Non-enumerable, same reason as {@link codecRef}. */
+  declare readonly expectedReportedText?: string;
 
   constructor(input: SqlColumnIRInput) {
     super();
@@ -164,6 +170,7 @@ export class SqlColumnIR extends SqlSchemaIRNode implements DiffableNode {
     defineNonEnumerable(this, 'sqlExpressionLiteralFor', input.sqlExpressionLiteralFor);
     defineNonEnumerable(this, 'reportedType', input.reportedType);
     defineNonEnumerable(this, 'catalogText', input.catalogText);
+    defineNonEnumerable(this, 'expectedReportedText', input.expectedReportedText);
     freezeNode(this);
   }
 
@@ -270,13 +277,18 @@ export class SqlColumnIR extends SqlSchemaIRNode implements DiffableNode {
 /** The parts of a column that make its type. */
 export type SqlColumnType = Pick<
   SqlColumnIR,
-  'storedType' | 'storedTypeParams' | 'many' | 'catalogText' | 'reportedType'
+  | 'storedType'
+  | 'storedTypeParams'
+  | 'many'
+  | 'catalogText'
+  | 'reportedType'
+  | 'expectedReportedText'
 >;
 
 /**
  * Whether two columns have the same type: both have a stored type, the two are one data type, their parameters are equal as canonical JSON, and both or neither are lists. A column no data type claims has no stored type and never has the same type as another. ADR 254.
  *
- * When either column carries a {@link SqlColumnIR.catalogText}, the two compare by text instead, exactly, with `[]` for a list: that text against the other column's catalog text or reported text. A catalog text that names a schema matches only a type in that schema. ADR 273.
+ * When either column carries a {@link SqlColumnIR.catalogText}, the two compare by text instead, exactly, with `[]` for a list: that text against the other column's catalog text, its reported text, or, when both columns come from contracts, the text the database would report for it. A catalog text that names a schema matches only a type in that schema. ADR 273.
  */
 export function sqlColumnTypesEqual(a: SqlColumnType, b: SqlColumnType): boolean {
   const texts = catalogTexts(a, b);
@@ -294,10 +306,14 @@ function withListSuffix(text: string, column: SqlColumnType): string {
   return `${text}${column.many === true ? '[]' : ''}`;
 }
 
-/** The text a column's type compares by, with `[]` for a list, when it has one: its catalog text, or the text the database reports. A type reported without its schema is given it when `other`'s catalog text names one. */
+/** The text a column's type compares by, with `[]` for a list, when it has one: its catalog text, the text the database reports, or the text it would report. A type reported without its schema is given it when `other`'s catalog text names one. */
 function comparedText(column: SqlColumnType, other: SqlColumnType): string | undefined {
   if (column.catalogText !== undefined) return withListSuffix(column.catalogText, column);
-  if (column.reportedType === undefined) return undefined;
+  if (column.reportedType === undefined) {
+    return column.expectedReportedText === undefined
+      ? undefined
+      : withListSuffix(column.expectedReportedText, column);
+  }
   const { text, qualifiedText } = column.reportedType;
   const reported = withListSuffix(text, column);
   if (qualifiedText === undefined || other.catalogText === undefined) return reported;

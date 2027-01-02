@@ -1,6 +1,5 @@
 import {
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
@@ -12,6 +11,7 @@ import {
   CastExpr,
   type ExtractCodecTypes,
   type ProjectionExpr,
+  SyncCodecImpl,
 } from '@internal/sql-relational-core/ast';
 import {
   definePostgresCodecs,
@@ -22,13 +22,13 @@ import { hstoreHstore } from './data-types';
 import { formatHstore, parseHstore } from './hstore-text';
 import { type Hstore, isHstore } from './hstore-value';
 
-export class HstoreCodec extends CodecImpl<
+export class HstoreCodec extends SyncCodecImpl<
   typeof HSTORE_CODEC_ID,
   readonly ['equality'],
   string,
   Hstore
 > {
-  async toWire(value: Hstore, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Hstore, _ctx: CodecCallContext): string {
     if (!isHstore(value)) {
       throw runtimeError(
         'RUNTIME.ENCODE_FAILED',
@@ -38,7 +38,7 @@ export class HstoreCodec extends CodecImpl<
     }
     return formatHstore(value);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Hstore> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Hstore {
     const value = typeof wire === 'string' ? parseHstore(wire) : undefined;
     if (value === undefined) {
       throw runtimeError(

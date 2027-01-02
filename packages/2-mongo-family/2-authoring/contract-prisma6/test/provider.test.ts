@@ -79,7 +79,12 @@ describe('prisma6Contract diagnostics', () => {
 
     expect(
       result.ok ? [] : result.failure.diagnostics.map(({ code, message }) => [code, message]),
-    ).toEqual([['PSL_DUPLICATE_DECLARATION', 'Duplicate declaration of "unbound"']]);
+    ).toEqual([
+      [
+        'PSL_INVALID_DECLARATION',
+        'Model "unbound": Prisma 6 accepts this name, and Prisma 8 does not. Rename the model, and keep its collection with @@map("unbound") if it has no @@map. The Prisma 6 client then uses the new name too, so change the Prisma 6 code that uses it. Stored documents stay as they are.',
+      ],
+    ]);
   });
 
   it('says there is no file at a mistyped path and where the path is set', async () => {

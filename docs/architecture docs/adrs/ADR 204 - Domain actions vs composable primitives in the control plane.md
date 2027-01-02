@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Domain actions vs composable primitives in the control plane"
+description: "The interface of a database family has actions, each for one intent of a user, such as `verify`, and primitives, which only return data, such as `introspect`. An action is built from primitives and never calls another action, because one intent would then be reported twice. If two actions need the same logic, it becomes a primitive."
+x-belongs-to: "/design/subjects/databases.md"
+---
+
 # ADR 204 — Domain actions vs composable primitives in the control plane
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Databases](../../design/subjects/databases.md). <!-- recall -->
 
 ## At a glance
 

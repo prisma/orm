@@ -25,3 +25,24 @@ model Account {
   userId String @db.ObjectId
   user   User   @relation(fields: [userId], references: [id])
 }
+
+model Author {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  books Book[] @relation("written")
+}
+
+model Book {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  authorId String @db.ObjectId
+  author   Author @relation(fields: [authorId], references: [id])
+}
+
+model Student {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  courses Course[]
+}
+
+model Course {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  students Student[]
+}

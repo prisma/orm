@@ -1,0 +1,72 @@
+{
+  "formatVersion": 1,
+  "target": "mongo",
+  "targetFamily": "mongo",
+  "roots": {
+    "Session": {
+      "namespace": "unbound",
+      "model": "Session"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Session": {
+            "fields": {
+              "token": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/string@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Session",
+              "fields": {
+                "token": {
+                  "field": "token"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "meta": {},
+  "storage": {
+    "storageHash": "3db00086a0b27367edb4df4e5b9ece06495fcc668c40cc5c65747078ba5f52d7",
+    "namespaces": {
+      "unbound": {
+        "id": "unbound",
+        "kind": "mongo-database",
+        "entries": {
+          "collection": {
+            "Session": {
+              "kind": "mongo-collection",
+              "indexes": [
+                {
+                  "kind": "mongo-index",
+                  "name": "Session_token_key",
+                  "keys": [
+                    {
+                      "field": "token",
+                      "direction": 1
+                    }
+                  ],
+                  "unique": true
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

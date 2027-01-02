@@ -3,7 +3,7 @@
     "code": "PSL.PRISMA6_MONGO_IGNORED_FIELD_REFERENCED",
     "file": "schema.prisma",
     "line": 8,
-    "message": "Field \"User.legacyId\" is marked @ignore, but @unique on field \"User.legacyId\" uses it. Remove @ignore from \"User.legacyId\", which adds it to the Prisma 6 client, or remove @unique on field \"User.legacyId\", which makes Prisma 6 `db push` drop the index."
+    "message": "Field \"User.legacyId\" is marked @ignore, but @unique on field \"User.legacyId\" uses it. Remove @ignore from \"User.legacyId\", which adds it to the Prisma 6 client. Do not remove @unique on field \"User.legacyId\" alone: a relation needs it, and Prisma 6 refuses the relation without it."
   },
   {
     "code": "PSL.PRISMA6_MONGO_IGNORED_FIELD_REFERENCED",
@@ -15,7 +15,7 @@
     "code": "PSL.PRISMA6_MONGO_IGNORED_FIELD_REFERENCED",
     "file": "schema.prisma",
     "line": 19,
-    "message": "Field \"Post.authorId\" is marked @ignore, but relation field \"Post.author\" uses it. Remove @ignore from \"Post.authorId\", which adds it to the Prisma 6 client, or remove relation field \"Post.author\", which removes that relation from the Prisma 6 client."
+    "message": "Field \"Post.authorId\" is marked @ignore, but relation field \"Post.author\" uses it. Remove @ignore from \"Post.authorId\", which adds it to the Prisma 6 client, or remove both relation fields, \"Post.author\" and \"User.posts\", which removes that relation from the Prisma 6 client."
   },
   {
     "code": "PSL.PRISMA6_MONGO_IGNORED_FIELD_REFERENCED",
@@ -27,6 +27,30 @@
     "code": "PSL.PRISMA6_MONGO_IGNORED_FIELD_REFERENCED",
     "file": "schema.prisma",
     "line": 27,
-    "message": "Field \"User.legacyId\" is marked @ignore, but relation field \"Comment.author\" uses it. Remove @ignore from \"User.legacyId\", which adds it to the Prisma 6 client, or remove relation field \"Comment.author\", which removes that relation from the Prisma 6 client."
+    "message": "Field \"User.legacyId\" is marked @ignore, but relation field \"Comment.author\" uses it. Remove @ignore from \"User.legacyId\", which adds it to the Prisma 6 client, or remove both relation fields, \"Comment.author\" and \"User.comments\", which removes that relation from the Prisma 6 client."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_IGNORED_FIELD_REFERENCED",
+    "file": "schema.prisma",
+    "line": 37,
+    "message": "Field \"Account.code\" is marked @ignore, but @@unique on model \"Account\" uses it. Remove @ignore from \"Account.code\", which adds it to the Prisma 6 client. Do not remove @@unique on model \"Account\" alone: a relation needs it, and Prisma 6 refuses the relation without it."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_IGNORED_FIELD_REFERENCED",
+    "file": "schema.prisma",
+    "line": 42,
+    "message": "Field \"Setting.accountId\" is marked @ignore, but @unique on field \"Setting.accountId\" uses it. Remove @ignore from \"Setting.accountId\", which adds it to the Prisma 6 client. Do not remove @unique on field \"Setting.accountId\" alone: a relation needs it, and Prisma 6 refuses the relation without it."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_IGNORED_FIELD_REFERENCED",
+    "file": "schema.prisma",
+    "line": 43,
+    "message": "Field \"Setting.accountId\" is marked @ignore, but relation field \"Setting.account\" uses it. Remove @ignore from \"Setting.accountId\", which adds it to the Prisma 6 client, or remove both relation fields, \"Setting.account\" and \"Account.settings\", which removes that relation from the Prisma 6 client."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_IGNORED_FIELD_REFERENCED",
+    "file": "schema.prisma",
+    "line": 50,
+    "message": "Field \"Account.code\" is marked @ignore, but relation field \"Entry.account\" uses it. Remove @ignore from \"Account.code\", which adds it to the Prisma 6 client, or remove both relation fields, \"Entry.account\" and \"Account.entries\", which removes that relation from the Prisma 6 client."
   }
 ]

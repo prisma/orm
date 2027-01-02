@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type DecodeContext, decodeRow, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
+import { type DecodeContext, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
+import { decodeRow } from './utils';
 
 function missing(aliasSource: string) {
   const decodeCtx: DecodeContext = {

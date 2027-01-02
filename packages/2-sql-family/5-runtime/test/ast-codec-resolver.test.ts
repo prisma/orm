@@ -103,6 +103,20 @@ describe('createAstCodecResolver', () => {
     expect(resolver.forCodecRef(refA)).toBe(resolver.forCodecRef(refB));
   });
 
+  it('gives other type parameters, and none, a codec of their own', () => {
+    const resolver = createAstCodecResolver(buildRegistry(), instanceContextFactory);
+    const refs: CodecRef[] = [
+      { codecId: 'pg/vector@1', typeParams: { length: 768 } },
+      { codecId: 'pg/vector@1', typeParams: { length: 1536 } },
+      { codecId: 'test/scalar@1' },
+    ];
+
+    const codecs = refs.map((ref) => resolver.forCodecRef(ref));
+
+    expect(new Set(codecs).size).toBe(3);
+    expect(refs.map((ref) => resolver.forCodecRef(ref))).toEqual(codecs);
+  });
+
   it('shares one Codec instance across calls for non-parameterized codec ids', () => {
     const resolver = createAstCodecResolver(buildRegistry(), instanceContextFactory);
     const ref: CodecRef = { codecId: 'test/scalar@1' };
@@ -126,6 +140,29 @@ describe('createAstCodecResolver', () => {
     resolver.forCodecRef({ codecId: 'pg/vector@1', typeParams: { length: 1024 } });
 
     expect(validate).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a factory parameters that it may write to, and keeps them out of the reference', () => {
+    const descriptor = makeVectorDescriptor();
+    const factory = vi.fn((params: VectorParams) => {
+      Object.assign(params, { metric: params['metric'] ?? 'l2' });
+      return () => ({ id: `vector(${params.length}, ${params['metric']})` }) as unknown as Codec;
+    });
+    const resolver = createAstCodecResolver(
+      buildCodecDescriptorRegistry([{ ...descriptor, factory } as unknown as AnyCodecDescriptor]),
+      instanceContextFactory,
+    );
+    const ref: CodecRef = Object.freeze({
+      codecId: 'pg/vector@1',
+      typeParams: Object.freeze({ length: 3 }),
+    });
+
+    const codec = resolver.forCodecRef(ref);
+
+    expect(codec.id).toBe('vector(3, l2)');
+    expect(ref).toEqual({ codecId: 'pg/vector@1', typeParams: { length: 3 } });
+    expect(resolver.forCodecRef(ref)).toBe(codec);
+    expect(factory).toHaveBeenCalledTimes(1);
   });
 
   it('throws RUNTIME.TYPE_PARAMS_INVALID when paramsSchema rejects the input', () => {

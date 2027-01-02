@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "A MongoDB transaction has one level, runs once and ends at its first failed statement"
+description: "`runtime.transaction(fn)` on MongoDB stores everything that `fn` sends on `tx`, or nothing. It has one level. The first statement that fails after it was sent ends it. `fn` runs once, and Prisma never repeats it. Requests in one transaction are sent one after another. A standalone server is refused at the first statement. If the commit fails, the code of the `cause` says whether nothing was stored or the result is unknown."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+x-concerns:
+  - "/design/subjects/databases/mongodb.md"
+---
+
 # ADR 357 — A MongoDB transaction has one level, runs once and ends at its first failed statement
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-12-24
@@ -70,7 +81,7 @@ An error that was certainly raised before anything was sent does not end the tra
 MongoDB's documentation recommends the `mongodb` package's `withTransaction`, which runs the callback again after some errors, for up to 120 seconds. We do not use it:
 
 - The callback may do more than write to the database. When it sends an email or takes a payment, a hidden second run does that twice.
-- The project promises [no hidden extra round trips](../../design/00-purpose/project-intent.md).
+- The project promises [no hidden extra round trips](../../design/purpose.md).
 - An option that asks for retries can be added later without breaking anyone. Running the callback again by default could not be taken away later.
 
 The application decides instead, and MongoDB says when a second run can help: its error has the label `TransientTransactionError`. We pass MongoDB's errors through, or keep them as `cause`, so an application can write the loop itself:

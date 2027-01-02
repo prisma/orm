@@ -1,9 +1,20 @@
+---
+type: ADR
+title: "Each target has a contract space for Prisma's own tables"
+description: "Prisma's own tables in a user's database change by migrations that the installed package brings. Commands that change a database, such as `db migrate`, apply these first, even if the command is then refused. Commands that only read never do, and report outdated tables. Within a major version, such migrations only add. Hashes that were released never change, so every later release recognises them."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/databases.md"
+---
+
 # ADR 339 — Each target has a contract space for Prisma's own tables
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-27
 **Domain:** Migration System, Adapters & Targets
-**Changes:** [ADR 212](ADR%20212%20-%20Contract%20spaces.md) (one space is read from the installed package), [ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md) (the tables are created by a migration), [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md) (a refused command has still brought Prisma's own tables up to date; on PostgreSQL the policies are in `prisma.config`). Each is updated in place. On PostgreSQL the contract signature is split into `prisma.signatures` and `prisma.config` ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md)). Supersedes [ADR 042](ADR%20042%20-%20Contract%20Signature%20Evolution.md).
+**Changes:** [ADR 212](ADR%20212%20-%20Contract%20spaces.md) (one space is read from the installed package), [ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md) (the tables are created by a migration), [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md) (a refused command has still brought Prisma's own tables up to date; on PostgreSQL the policies are in `prisma.config`). Each is updated in place. On PostgreSQL the contract signature is split into `prisma.signatures` and `prisma.config` ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md)).
 
 ## At a glance
 
@@ -172,7 +183,8 @@ MongoDB keeps the three records as collections, `prisma_signatures`, `prisma_con
 
 ## Alternatives considered
 
-- **A version number on the contract signature and ledger.** Rejected: a contract hash already says which form the tables are in, and a second mechanism for the same job is not needed.
+- **A version number on the contract signature and ledger,** which the runner reads, for example from the signature's `meta` column, to add missing columns with `ALTER TABLE` before it applies a migration. Rejected: a contract hash already says which form the tables are in, and a second mechanism for the same job is not needed.
+- **The contract itself in a column of the signature row,** `contract_json`, with its `canonical_version`. No release wrote either column. PostgreSQL keeps contracts by hash in `prisma.contract` instead ([ADR 344](ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md)).
 - **Copying the space into the user's repository like an extension's.** Rejected: the tables must match the installed release, not the repository.
 - **Adding the space to the list of spaces a command applies, first in the order, in the same transaction.** This is what the design first said. Rejected: the commands read every space's row and the policies before the runner starts, so on a database whose schema is renamed during the run they would plan from an empty database. Holding one transaction across reading, planning and applying would need the caller to own the runner's transaction, and `db update` asks the user questions between planning and applying.
 - **Keeping the space in the list and making every reader look under the earlier names too.** It would keep one transaction and a refused command would change nothing. Rejected: the phase would still be needed for every later change to these tables, since a reader can fall back to an old name but not to a missing column; and every read of these tables, in every release of Prisma 8, would carry the release candidates' form.

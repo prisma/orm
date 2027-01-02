@@ -6,6 +6,7 @@ import {
   checkAborted,
   checkMiddlewareCompatibility,
   executeStatement,
+  type QueryPlan,
   RuntimeCore,
   type RuntimeExecuteOptions,
   type RuntimeLog,
@@ -13,8 +14,11 @@ import {
   type RuntimeStatementStats,
   runtimeError,
   type StatementActivityRun,
+  type StatementOptions,
+  StatementRows,
+  type StatementRowsRun,
+  type StatementSteps,
   startTransactionActivity,
-  streamStatement,
   type TransactionActivityRun,
 } from '@internal/framework-components/runtime';
 import type { MongoCodecTypesBase } from '@internal/mongo-contract';
@@ -74,6 +78,12 @@ import type {
 import { statisticsCountField } from './statistics-count-field';
 
 type MongoStatementActivityRun = StatementActivityRun<
+  MongoExecutionPlan,
+  MongoParamRefMutator,
+  MongoMiddlewareContext
+>;
+
+type MongoStatementOptions = StatementOptions<
   MongoExecutionPlan,
   MongoParamRefMutator,
   MongoMiddlewareContext
@@ -381,31 +391,20 @@ class MongoRuntimeImpl
     params: unknown,
     options: RuntimeExecuteOptions | undefined,
   ): AsyncIterableResult<Row> {
-    const self = this;
     const { codecCtx, contextFields } = this.createQueryContexts(route, options);
-    const generator = async function* (): AsyncGenerator<Row, void, unknown> {
-      const draft = bindPlaceholders(statement.draft, statement.placeholders, params);
-      yield* streamStatement(
-        {
-          middleware: self.middleware,
-          plan: statement,
-          context: contextFields,
-          parent: route.parent,
-        },
-        async function* (run: MongoStatementActivityRun): AsyncGenerator<Row, void, unknown> {
-          checkAborted(codecCtx, 'stream');
-          const exec = await self.encodeDraft(
-            draft,
-            statement.meta,
-            statement.resultShape,
-            codecCtx,
-            run,
-          );
-          yield* self.#decodedRows<Row>(route, run, exec, codecCtx);
-        },
-      );
-    };
-    return new AsyncIterableResult(generator());
+    let draft: MongoLoweredDraft;
+    return this.#statementRows<Row>(
+      route,
+      () => {
+        draft = bindPlaceholders(statement.draft, statement.placeholders, params);
+        return this.#statementOptions(route, statement, contextFields);
+      },
+      codecCtx,
+      (run) => {
+        checkAborted(codecCtx, 'stream');
+        return this.encodeDraft(draft, statement.meta, statement.resultShape, codecCtx, run);
+      },
+    );
   }
 
   [mongoPreparedExecute](
@@ -458,44 +457,60 @@ class MongoRuntimeImpl
     plan: MongoQueryPlan & { readonly _row?: Row },
     options: RuntimeExecuteOptions | undefined,
   ): AsyncIterableResult<Row> {
-    const self = this;
     const { codecCtx, contextFields } = this.createQueryContexts(route, options);
-    const generator = async function* (): AsyncGenerator<Row, void, unknown> {
-      yield* streamStatement(
-        { middleware: self.middleware, plan, context: contextFields, parent: route.parent },
-        async function* (run: MongoStatementActivityRun): AsyncGenerator<Row, void, unknown> {
-          const exec = await self.prepareOperation(plan, codecCtx, run);
-          yield* self.#decodedRows<Row>(route, run, exec, codecCtx);
-        },
-      );
-    };
-    return new AsyncIterableResult(generator());
+    return this.#statementRows<Row>(
+      route,
+      () => this.#statementOptions(route, plan, contextFields),
+      codecCtx,
+      (run) => this.prepareOperation(plan, codecCtx, run),
+    );
   }
 
-  async *#decodedRows<Row>(
+  #statementOptions(
     route: StatementRoute,
-    run: MongoStatementActivityRun,
+    plan: QueryPlan,
+    context: ActivityContextFields<MongoMiddlewareContext>,
+  ): MongoStatementOptions {
+    return { middleware: this.middleware, plan, context, parent: route.parent };
+  }
+
+  /** The rows of a query, which is sent on the first read. */
+  #statementRows<Row>(
+    route: StatementRoute,
+    begin: () => MongoStatementOptions,
+    codecCtx: CodecCallContext,
+    prepare: (run: MongoStatementActivityRun) => Promise<MongoExecutionPlan>,
+  ): AsyncIterableResult<Row> {
+    return new AsyncIterableResult(
+      new StatementRows<MongoExecutionPlan, MongoParamRefMutator, MongoMiddlewareContext, Row>({
+        begin,
+        open: async (run) => this.#decodedRows<Row>(route, run, await prepare(run), codecCtx),
+      }),
+    );
+  }
+
+  #decodedRows<Row>(
+    route: StatementRoute,
+    run: StatementRowsRun<MongoExecutionPlan, MongoParamRefMutator, MongoMiddlewareContext>,
     exec: MongoExecutionPlan,
     codecCtx: CodecCallContext,
-  ): AsyncGenerator<Row, void, unknown> {
-    const stream = run.runQuery(exec, () => route.stream(exec));
-    for await (const rawRow of stream) {
-      checkAborted(codecCtx, 'stream');
-      if (exec.resultShape === undefined) {
-        yield blindCast<Row, 'driver row matches plan _row phantom when resultShape is absent'>(
-          rawRow,
+  ): Promise<StatementSteps<Row>> {
+    const { resultShape } = exec;
+    return run.openRows(
+      exec,
+      () => route.stream(exec),
+      (row) => {
+        checkAborted(codecCtx, 'stream');
+        return blindCast<
+          Row | Promise<Row>,
+          'a driver row, decoded by the result shape when the plan has one, matches the plan _row phantom'
+        >(
+          resultShape === undefined
+            ? row
+            : decodeMongoRow(row, resultShape, this.#codecs, exec.command.collection, codecCtx),
         );
-      } else {
-        const decoded = await decodeMongoRow(
-          rawRow,
-          exec.resultShape,
-          this.#codecs,
-          exec.command.collection,
-          codecCtx,
-        );
-        yield blindCast<Row, 'decodeMongoRow output matches plan _row phantom'>(decoded);
-      }
-    }
+      },
+    );
   }
 
   override execute(

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Telemetry schema & privacy"
+description: "What the runtime itself never does: it sends no events about queries anywhere, and whoever wants them adds a middleware. Such a middleware leaves out SQL text and parameter values by default. The record also designs a schema of events, sampling, destinations and a `telemetry()` plugin. None of this is built. What the commands report to Prisma is another subject."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 024 — Telemetry schema & privacy
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 > **Update — the hooks are removed.** The middleware hooks `beforeExecute` and `afterExecute` this ADR describes no longer exist, and `onError` is not part of the middleware interface: a failed statement ends with the `activityEnded` outcome `failed`. [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) replaced them with lifecycle events and interceptors on a tree of activities. `beforeCompile` remains.
 
@@ -39,7 +48,7 @@ Common fields across all runtime telemetry events:
 ### Notes
 - sqlFingerprint is derived from normalized SQL and a per-deployment salt so it groups similar queries without leaking text
 - planId is not globally unique across processes but is stable for the lifetime of a Plan in a single runtime
-- Consistency: error envelopes per ADR 027; sqlFingerprint normalization per ADR 092; capability and profile-hash semantics per [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) and [ADR 004](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md)
+- Consistency: error envelopes per [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md); sqlFingerprint normalization per ADR 092; capability and profile-hash semantics per [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) and [ADR 004](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md)
 
 ## Event types
 
@@ -77,7 +86,7 @@ Emitted on any failure path:
 - Telemetry plugins subscribe to runtime hooks:
   - beforeExecute: capture plan metadata (sqlFingerprint, annotations)
   - afterExecute: record latency and row counts
-  - onError: record normalized error envelope (ADR 027)
+  - onError: record normalized error envelope (ADR 239)
 - Per-row events via onRow are discouraged by default due to volume and privacy; plugins should prefer aggregate events unless explicitly configured.
 - Plugins must respect privacy modes and redaction before emitting any event.
 

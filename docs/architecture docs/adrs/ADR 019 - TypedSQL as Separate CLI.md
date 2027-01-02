@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "TypedSQL as a Separate CLI that Emits Plan Factories"
+description: "If TypedSQL comes, it is a separate command-line tool that turns `.sql` files into small typed functions, each of which returns a plan. It is no lane in the core and generates no client that runs queries. Typed raw SQL is written with `db.raw.sql` and `.returnsRow(...)` (ADR 247)."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 019 — TypedSQL as a Separate CLI that Emits Plan Factories
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## Context
 

@@ -913,6 +913,12 @@
       "plane": "runtime"
     },
     {
+      "glob": "packages/3-targets/postgres/3-driver/src/half-read-queries.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/postgres/3-driver/src/liveness-check.ts",
       "domain": "targets",
       "layer": "drivers",
@@ -938,6 +944,12 @@
     },
     {
       "glob": "packages/3-targets/postgres/3-driver/src/pg-client-state.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/postgres/3-driver/src/pg-result-rows.ts",
       "domain": "targets",
       "layer": "drivers",
       "plane": "shared"
@@ -1346,6 +1358,12 @@
     },
     {
       "glob": "packages/3-targets/sqlite/3-driver/src/normalize-error.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
+      "glob": "packages/3-targets/sqlite/3-driver/src/returning.ts",
       "domain": "targets",
       "layer": "drivers",
       "plane": "shared"

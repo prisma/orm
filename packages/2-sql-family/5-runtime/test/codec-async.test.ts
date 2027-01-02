@@ -15,15 +15,11 @@ import {
 import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
-import {
-  buildDecodeContext,
-  decodeRow as decodeRowBase,
-  sqlNativeArrayListDecoder,
-} from '../src/codecs/decoding';
+import { buildDecodeContext, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
 import { encodeParams } from '../src/codecs/encoding';
 import { createAsyncSecretCodec, decryptSecret, encryptSecret } from './seeded-secret-codec';
 import { defineTestCodec } from './test-codec';
-import { buildTestContractCodecs, stubAst } from './utils';
+import { buildTestContractCodecs, decodeRow as decodeRowBase, stubAst } from './utils';
 
 // ============================================================================= Shared helpers — AST-backed plans (ADR 205) =============================================================================
 

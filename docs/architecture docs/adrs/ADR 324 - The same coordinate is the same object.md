@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "The same coordinate is the same object"
+description: "If a model, field or enum member keeps its name in the contract and only its stored name or value changes, the planner renames the storage or replaces the value, and asks nothing. It does so only if everything stored there moves. Swaps, chains and takeovers of table and column names are refused, with a way through two plans."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 324 — The same coordinate is the same object
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted. Built on PostgreSQL, SQLite and MongoDB.
 **Builds on:** [ADR 264 — A model names its storage verbatim, and a rename is an operation](ADR%20264%20-%20A%20model%20names%20its%20storage%20verbatim%2C%20and%20a%20rename%20is%20an%20operation.md), [ADR 224 — Control policy](ADR%20224%20-%20Control%20Policy%20%E2%80%94%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md), [ADR 188 — MongoDB migration operation model](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)

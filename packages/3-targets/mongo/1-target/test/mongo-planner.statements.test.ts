@@ -110,15 +110,13 @@ describe('MongoMigrationPlanner, time-series options the server fills in', () =>
     expect(result.kind).toBe('failure');
   });
 
-  it('plans nothing for custom bucketing set outside the contract', () => {
+  it.each([
+    ['custom bucketing set outside the contract', { bucketRoundingSeconds: 3600 }],
+    ['the fixedBucketing MongoDB 9.0 reports', { fixedBucketing: true }],
+    ['a key no known MongoDB version reports', { keyOfALaterVersion: 'on' }],
+  ])('plans nothing for %s', (_name, reported) => {
     expect(
-      planned(
-        plan({
-          from: readings,
-          to: readings,
-          schema: [liveReadings({ bucketRoundingSeconds: 3600 })],
-        }),
-      ).labels,
+      planned(plan({ from: readings, to: readings, schema: [liveReadings(reported)] })).labels,
     ).toEqual([]);
   });
 });

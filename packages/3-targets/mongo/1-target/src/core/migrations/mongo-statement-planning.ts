@@ -17,6 +17,7 @@ import {
   type ResolvedMigrationStatement,
   type ResolvedModelRenameStatement,
   type ResolvedRenameStatement,
+  type SchemaOwnership,
 } from '@internal/framework-components/control';
 import {
   collectionOfModel,
@@ -41,6 +42,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase } from '@internal/utils/types';
 import { unrewritableFieldNameReason } from './migration-factories';
+import { ownedByAnotherSpace } from './mongo-collection-ownership';
 import { collectionPlanOf, collectionPlanSchemasOf, renameInSchema } from './mongo-collection-plan';
 import {
   collectionControlOf,
@@ -193,6 +195,8 @@ function storedField(
  */
 export interface StatementCalls {
   readonly schema: MongoSchemaIR;
+  /** See {@link StatementPlan.renamedCollections}. */
+  readonly renamedCollections: ReadonlyMap<string, string>;
   /** Run first. */
   readonly collectionRenames: readonly RenameCollectionCall[];
   /** Run after index drops and before index creates. */
@@ -264,11 +268,32 @@ export function planStatements(input: {
   readonly fromContract: Contract | null;
   readonly contract: MongoContract;
   readonly schema: MongoSchemaIR;
+  readonly ownership: SchemaOwnership | undefined;
   readonly planWithout: PlanWithout;
 }): Result<StatementPlan, readonly MongoPlannerConflict[]> {
   const fromContract = input.fromContract ?? input.contract;
   const models = modelRenamesOf(input.statements, input.fromContract, input.contract);
   const collections = new CollectionRenames(models, fromContract, input.contract);
+  const stated = (change: CollectionChange) =>
+    change.renames.some((rename) => rename.statement !== undefined);
+  const renamesWithNoStatement = collections.changes.filter(
+    (change) =>
+      !stated(change) &&
+      collections.managedOnBothSides(change) &&
+      collections.sharedCollection(change) === undefined,
+  );
+  const takingOver = [...collections.changes.filter(stated), ...renamesWithNoStatement].filter(
+    (change) =>
+      input.schema.collection(change.from) !== undefined &&
+      ownedByAnotherSpace(change.from, input.contract, input.ownership),
+  );
+  if (takingOver.length > 0) {
+    return notOk(
+      takingOver.flatMap((change) =>
+        anotherSpaceOwnsRefusals(change, fromContract, input.contract),
+      ),
+    );
+  }
   const sharedRoute = sharedRouteOf({
     statements: input.statements,
     fromContract,
@@ -335,15 +360,8 @@ export function planStatements(input: {
     contract: input.contract,
     collectionAfterRenames: (name) => renamedCollections.get(name) ?? name,
   };
-  const stated = (change: CollectionChange) =>
-    change.renames.some((rename) => rename.statement !== undefined);
   const plannedChanges = plannedCollectionChanges(
-    collections.changes.filter(
-      (change) =>
-        !stated(change) &&
-        collections.managedOnBothSides(change) &&
-        collections.sharedCollection(change) === undefined,
-    ),
+    renamesWithNoStatement,
     collections.changes.filter(stated),
     input.schema,
     planning,
@@ -640,7 +658,7 @@ function controlPolicyRefusal(
 }
 
 /**
- * Why MongoDB cannot rename collection `change.from` to `change.to`: a time-series collection, or a
+ * Why the planner refuses to rename collection `change.from` to `change.to`: a time-series collection, or a
  * name it rejects. With no statement, the text names the contract change.
  */
 function collectionRenameRefusal(
@@ -657,8 +675,8 @@ function collectionRenameRefusal(
       statement,
       `${label}: collection "${from}" is a time-series collection`,
       statement === undefined
-        ? `${changed}MongoDB cannot rename a time-series collection. ${thenEmit(`Store the models in "${from}" again (with @@map(${JSON.stringify(from)}) in PSL)`)}; then run the command again. To start the collection under its new name without its documents, remove the model in one change and add it back in a second.`
-        : `MongoDB cannot rename a time-series collection. Leave out this statement. With db update, first create collection "${to}" yourself with the time-series options of collection "${from}", which db.getCollectionInfos({ name: ${JSON.stringify(from)} }) shows in mongosh; then stop writes to collections "${from}" and "${to}"; then copy the documents into it; then run db update with --delete naming the model, which drops "${from}". Allow writes again only once it has run, re-runs included: a document written to "${from}" after the copy is dropped with it, and ${outWriteLossText(`collection "${to}"`)}. With migration plan, plan with --delete naming the model; the migration.ts it writes creates collection "${to}". In it, add a dataTransform right after that creation and before the drop of collection "${from}". ${timeSeriesRenameCopyText(from, to)}\n\nThen run that migration.ts to emit its ops.json; then stop writes to collections "${from}" and "${to}"; then apply it with db migrate. Allow writes again only once it has applied, re-runs included: a document written to "${from}" after the copy is dropped with it, and ${outWriteLossText(`collection "${to}"`)}.`,
+        ? `${changed}MongoDB can rename a time-series collection only from version 9.0 on, so Prisma plans no such rename. ${thenEmit(`Store the models in "${from}" again (with collection: ${JSON.stringify(from)} on the model in TypeScript, or @@map(${JSON.stringify(from)}) in PSL)`)}; then run the command again. To start the collection under its new name without its documents, remove the model in one change and add it back in a second.`
+        : `MongoDB can rename a time-series collection only from version 9.0 on, so Prisma plans no such rename. Leave out this statement. With db update, first create collection "${to}" yourself with the time-series options of collection "${from}", which db.getCollectionInfos({ name: ${JSON.stringify(from)} }) shows in mongosh; then stop writes to collections "${from}" and "${to}"; then copy the documents into it; then run db update with --delete naming the model, which drops "${from}". Allow writes again only once it has run, re-runs included: a document written to "${from}" after the copy is dropped with it, and ${outWriteLossText(`collection "${to}"`)}. With migration plan, plan with --delete naming the model; the migration.ts it writes creates collection "${to}". In it, add a dataTransform right after that creation and before the drop of collection "${from}". ${timeSeriesRenameCopyText(from, to)}\n\nThen run that migration.ts to emit its ops.json; then stop writes to collections "${from}" and "${to}"; then apply it with db migrate. Allow writes again only once it has applied, re-runs included: a document written to "${from}" after the copy is dropped with it, and ${outWriteLossText(`collection "${to}"`)}.`,
     );
   }
   const invalid = invalidCollectionNameReason(to);
@@ -670,6 +688,40 @@ function collectionRenameRefusal(
     );
   }
   return undefined;
+}
+
+/**
+ * The refusals of a collection rename out of a name another contract space declares: one for each
+ * statement that asks for it, else one for the contract change. The plan cannot tell whether the
+ * collection holds the documents of the models that move or those of the other contract space.
+ */
+function anotherSpaceOwnsRefusals(
+  change: CollectionChange,
+  fromContract: Contract,
+  contract: MongoContract,
+): readonly MongoPlannerConflict[] {
+  const { from, to } = change;
+  const owned = `another contract space declares collection "${from}"`;
+  const waysOn = `If collection "${from}" holds the documents of ${modelsText(change.renames.map((rename) => rename.from))}, follow the steps under "Moving a model off a collection an extension declares" in the error reference for MIGRATION.PLANNING_FAILED. If they belong to the extension, stop here and make a backup of the database before you change anything.`;
+  const statements = change.renames.flatMap(({ statement }) =>
+    statement === undefined ? [] : [statement],
+  );
+  if (statements.length === 0) {
+    return [
+      renameRefused(
+        undefined,
+        `Cannot rename collection "${from}" to "${to}": ${owned}`,
+        `${capitalized(collectionChangeText(change))}, and ${owned}, so a rename would take that contract space's collection away. ${waysOn}`,
+      ),
+    ];
+  }
+  return statements.map((statement) =>
+    renameRefused(
+      statement,
+      `Cannot ${describeMigrationStatement(statement, fromContract, contract)}: ${owned}`,
+      `The statement renames collection "${from}" to "${to}", which would take that contract space's collection away. ${waysOn}`,
+    ),
+  );
 }
 
 /** The rename of a collection no statement asks for, which every model stored in it moves: refused only when MongoDB cannot rename it. */
@@ -891,7 +943,7 @@ function sharedRouteOf(input: {
     const planned = collectionPlanOf(
       collectionAfter(source, plan),
       collectionPlanSchemasOf(plan.schema, contract),
-      { contract, fromContract },
+      { contract, fromContract, renamedCollections: plan.renamedCollections },
     );
     return planned.kind === 'planned' && planned.diff.collDrops.length > 0;
   };
@@ -1389,8 +1441,8 @@ function planFieldRename(
     return refuse(
       `collection "${collection}" is a time-series collection`,
       changed === undefined
-        ? `${TIME_SERIES_UPDATES}, so a statement cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run the command again without this statement.`
-        : `${changed}, and ${TIME_SERIES_UPDATES}, so the plan cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run the command again.`,
+        ? `${TIME_SERIES_UPDATES}, so a statement cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with .mongo({ field: ${JSON.stringify(fromStored)} }) in TypeScript, or @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run the command again without this statement.`
+        : `${changed}, and ${TIME_SERIES_UPDATES}, so the plan cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with .mongo({ field: ${JSON.stringify(fromStored)} }) in TypeScript, or @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run the command again.`,
     );
   }
   if (statement !== undefined && statementLabel !== undefined) {

@@ -11,7 +11,7 @@ import type { CodecDescriptorRegistry } from '@internal/sql-relational-core/quer
 /**
  * Per-`ExecutionContext` resolver that materialises the {@link Codec} for a {@link CodecRef} carried on an AST node.
  *
- * Wraps `descriptorFor(codecId).factory(typeParams)(ctx)` with a content-keyed cache: lookups are keyed by `${codecId}:${canonicalizeJson(typeParams)}`, so two refs with the same `codecId` and structurally equal `typeParams` (regardless of object key order) resolve to the same memoised codec instance. Non-parameterized codecs key as `${codecId}:undefined` and share one instance per resolver.
+ * Wraps `descriptorFor(codecId).factory(typeParams)(ctx)` with a content-keyed cache: lookups are keyed by `codecId` and the canonical JSON of `typeParams`, so two refs with the same `codecId` and structurally equal `typeParams` (regardless of object key order) resolve to the same memoised codec instance. Non-parameterized codecs are found by their id alone and share one instance per resolver.
  *
  * AST-bound codec resolution dissolves the legacy column-aware dispatch path: every codec-bearing AST node carries the canonical `CodecRef` directly, so the resolver is the single dispatch shape encode and decode share. Refs the contract walk pre-populates hit on first call; refs the AST supplies (e.g. deserialised migration ops) populate the cache lazily.
  */
@@ -33,11 +33,15 @@ export function createAstCodecResolver(
   descriptors: CodecDescriptorRegistry,
   instanceContextFor: (ref: CodecRef) => SqlCodecInstanceContext,
 ): AstCodecResolver {
-  const cache = new Map<string, Codec>();
+  const withoutParams = new Map<string, Codec>();
+  const withParams = new Map<string, Codec>();
 
   return {
     forCodecRef(ref: CodecRef): Codec {
-      const key = `${ref.codecId}:${canonicalizeJson(ref.typeParams)}`;
+      const [cache, key] =
+        ref.typeParams === undefined
+          ? [withoutParams, ref.codecId]
+          : [withParams, `${ref.codecId}:${canonicalizeJson(ref.typeParams)}`];
       const cached = cache.get(key);
       if (cached) return cached;
 
@@ -47,7 +51,12 @@ export function createAstCodecResolver(
         'RUNTIME.CODEC_DESCRIPTOR_MISSING',
       );
       const ctx = instanceContextFor(ref);
-      const codec = materializeCodec(descriptor, ref, ctx);
+      // An extension's factory may write to the parameters, for example to fill in a default. Those of `ref` are frozen, and every query shares them.
+      const ownRef =
+        ref.typeParams === undefined
+          ? ref
+          : { ...ref, typeParams: structuredClone(ref.typeParams) };
+      const codec = materializeCodec(descriptor, ownRef, ctx);
 
       cache.set(key, codec);
       return codec;

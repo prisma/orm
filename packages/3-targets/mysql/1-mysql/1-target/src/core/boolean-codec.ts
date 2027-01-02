@@ -4,12 +4,15 @@
 
 import type { JsonValue } from '@internal/contract/types';
 import {
-  CodecImpl,
   type CodecInstanceContext,
   type DataTypeValue,
   renderTsLiteral,
 } from '@internal/framework-components/codec';
-import type { ProjectionExpr, SqlCodecCallContext } from '@internal/sql-relational-core/ast';
+import {
+  type ProjectionExpr,
+  type SqlCodecCallContext,
+  SyncCodecImpl,
+} from '@internal/sql-relational-core/ast';
 import { booleanFromInteger, integerFromBoolean } from '@internal/type-implementations/boolean';
 import { identityJsonProjection, MysqlCodecDescriptor } from './codec-descriptor';
 import { MYSQL_BOOLEAN_CODEC_ID } from './codec-ids';
@@ -28,16 +31,17 @@ function booleanToWrite(value: unknown, ctx: SqlCodecCallContext): boolean {
 }
 
 /** A row carries the stored integer as decimal text, and an include's JSON as a number. */
-export class MysqlBooleanCodec extends CodecImpl<
+export class MysqlBooleanCodec extends SyncCodecImpl<
   typeof MYSQL_BOOLEAN_CODEC_ID,
   readonly ['equality', 'boolean'],
-  string | number,
-  boolean
+  number,
+  boolean,
+  string | number
 > {
-  async toWire(value: boolean, ctx: SqlCodecCallContext): Promise<number> {
+  toWireSync(value: boolean, ctx: SqlCodecCallContext): number {
     return integerFromBoolean(booleanToWrite(value, ctx));
   }
-  async fromWire(wire: string | number, ctx: SqlCodecCallContext): Promise<boolean> {
+  fromWireSync(wire: string | number, ctx: SqlCodecCallContext): boolean {
     const value = booleanFromInteger(wire);
     if (value !== undefined) return value;
     throw errorColumnUnreadable({

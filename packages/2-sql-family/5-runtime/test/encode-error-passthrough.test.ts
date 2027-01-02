@@ -3,9 +3,8 @@ import type { SqlCodecCallContext } from '@internal/sql-relational-core/ast';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
-import { encodeParam } from '../src/codecs/encoding';
 import { defineTestCodec } from './test-codec';
-import { buildTestContractCodecs } from './utils';
+import { buildTestContractCodecs, encodeParam } from './utils';
 
 const ctx: SqlCodecCallContext = {};
 

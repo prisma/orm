@@ -100,6 +100,25 @@ describe('the liveness check of a pooled client', () => {
     expect(pool.connect).toHaveBeenCalledTimes(2);
   });
 
+  it('gives a check that ran out of its own time no code, because no query_timeout of the application passed', async () => {
+    const pool = Object.assign(new EventEmitter(), {
+      connect: vi.fn(async () =>
+        idleClient(async () => {
+          throw new Error('Query read timeout');
+        }),
+      ),
+      end: vi.fn(async () => {}),
+    });
+
+    const error = await queryRows(driverOver(pool as unknown as Pool), 'select 1').then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+
+    expect(error).toBeInstanceOf(SqlConnectionError);
+    expect((error as SqlConnectionError).cause).not.toHaveProperty('code');
+  });
+
   it('stops after the default pg-pool max plus one clients on a pool-like object with no max, and says what failed', async () => {
     const pool = Object.assign(new EventEmitter(), {
       connect: vi.fn(async () =>

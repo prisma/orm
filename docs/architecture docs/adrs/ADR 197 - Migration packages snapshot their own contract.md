@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Migration packages snapshot their own contract"
+description: "A migration is typed against the contract for which it was written, and never against the project's current one, so it keeps its meaning when the schema changes later. For a state in between, users emit a further contract into the migration's folder. Where the snapshots lie has changed: not in each migration's folder, but once in `migrations/snapshots/` (ADR 240)."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 197 — Migration packages snapshot their own contract
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## At a glance
 

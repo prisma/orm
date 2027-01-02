@@ -24,8 +24,7 @@ export type OperationKind = 'read' | 'write';
  * `applicableTo` set the underlying handle declared. The `__annotation`
  * brand lets `read` distinguish branded user annotations from arbitrary
  * data that may happen to live under the same namespace key in
- * `plan.meta.annotations` (e.g. framework-internal metadata such as
- * `meta.annotations.codecs`).
+ * `plan.meta.annotations` (e.g. framework-internal metadata).
  *
  * Constructed by calling an `AnnotationHandle` directly (e.g.
  * `cacheAnnotation({ ttl: 60 })`); never instantiated by hand.
@@ -97,12 +96,10 @@ export type AnnotationSource =
  * `plan.meta.annotations`. **Reserved namespaces** include framework-
  * internal metadata keys; user handles must not use them:
  *
- * - `codecs` — used by the SQL emitter to record per-alias codec ids
- *   (`meta.annotations.codecs[alias] = 'pg/text@1'`); the SQL runtime's
- *   `decodeRow` reads from this key. A user `defineAnnotation('codecs')`
- *   handle is not structurally prevented, but its behavior with the
- *   emitter and the runtime is undefined and we make no compatibility
- *   guarantees about it.
+ * - `codecs` — reserved for the framework, which neither reads nor writes
+ *   it today. A user `defineAnnotation('codecs')` handle is not
+ *   structurally prevented, but we make no compatibility guarantees about
+ *   it.
  * - Target-specific keys such as `pg` (and equivalents on other
  *   targets) are similarly reserved for adapter / target use.
  *

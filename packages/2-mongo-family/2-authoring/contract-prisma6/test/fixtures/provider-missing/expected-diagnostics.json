@@ -2,6 +2,7 @@
   {
     "code": "PSL.PRISMA6_MONGO_PROVIDER_MISMATCH",
     "file": "schema.prisma",
-    "message": "No datasource block found; add `datasource db { provider = \"mongodb\" }`."
+    "line": 1,
+    "message": "No datasource block found. If the schema is split over several files, pass the directory that holds them all. Otherwise add a block `datasource db` with the two settings `provider = \"mongodb\"` and `url = env(\"DATABASE_URL\")`."
   }
 ]

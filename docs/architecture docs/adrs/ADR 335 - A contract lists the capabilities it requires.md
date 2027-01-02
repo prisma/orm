@@ -1,4 +1,18 @@
+---
+type: ADR
+title: "A contract lists the capabilities it requires"
+description: "The author of a SQL contract lists every capability it requires, from lists such as `postgres17` and `postgresDriver`. Nothing is added, and there is no default. `db sign` and the migration commands refuse a database that lacks one. The client checks only its connection, and warns. A feature whose capability isn't listed is unavailable. A published list doesn't change within a major version."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/databases.md"
+  - "/design/subjects/migrations.md"
+  - "/design/subjects/queries.md"
+  - "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 335 — A contract lists the capabilities it requires
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-27

@@ -3,7 +3,7 @@
  *
  * Mirrors the patterns in `postgres/codecs-class.ts` and `sqlite/codecs-class.ts` for the single `pg/vector@1` codec. Three artifacts:
  *
- * 1. `PgVectorCodec` extends {@link CodecImpl} with the wire and value conversions inline. Conversions are simple enough (PostgreSQL `[1,2,3]` text format) that no shared helper module is warranted; the class body is the source of truth.
+ * 1. `PgVectorCodec` extends {@link SyncCodecImpl} with the wire and value conversions inline. Conversions are simple enough (PostgreSQL `[1,2,3]` text format) that no shared helper module is warranted; the class body is the source of truth.
  * 2. `PgVectorDescriptor` extends {@link PostgresCodecDescriptor} with the codec id, traits, the `pgvector/vector` data type and its params schema, and explicit target behavior. The type of a `vector(N)` column, `Vector<${length}>`, comes from the pack's type function in `types/codec-types.ts`; a `vector()` column reads as `number[]`. The data type declares the type's name and the bounds of `length`.
  * 3. `pgVectorColumn(length?)` per-codec column helper invoking `descriptor.factory({ length })`, or `descriptor.factory({})` without a length.
  *
@@ -13,15 +13,18 @@
 import {
   type AnyCodecDescriptor,
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
   column,
   type DataTypeValue,
 } from '@internal/framework-components/codec';
-import type { ExtractCodecTypes, ProjectionExpr } from '@internal/sql-relational-core/ast';
-import { CastExpr } from '@internal/sql-relational-core/ast';
+import {
+  CastExpr,
+  type ExtractCodecTypes,
+  type ProjectionExpr,
+  SyncCodecImpl,
+} from '@internal/sql-relational-core/ast';
 import {
   definePostgresCodecs,
   PostgresCodecDescriptor,
@@ -66,7 +69,7 @@ function parseVector(value: string): number[] {
       });
 }
 
-export class PgVectorCodec extends CodecImpl<
+export class PgVectorCodec extends SyncCodecImpl<
   typeof VECTOR_CODEC_ID,
   readonly ['equality'],
   string,
@@ -112,12 +115,12 @@ export class PgVectorCodec extends CodecImpl<
     }
   }
 
-  async toWire(value: number[], _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: number[], _ctx: CodecCallContext): string {
     this.assertVector(value, 'RUNTIME.ENCODE_FAILED');
     return `[${value.join(',')}]`;
   }
 
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<number[]> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): number[] {
     if (typeof wire !== 'string') {
       throw pgVectorError('RUNTIME.DECODE_FAILED', 'Vector wire value must be a string', {
         meta: { codecId: VECTOR_CODEC_ID },

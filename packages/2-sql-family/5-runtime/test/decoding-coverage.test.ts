@@ -8,9 +8,9 @@ import {
   TableSource,
 } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
-import { buildDecodeContext, decodeRow, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
+import { buildDecodeContext, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
 import { defineTestCodec } from './test-codec';
-import { buildTestContractCodecs } from './utils';
+import { buildTestContractCodecs, decodeRow } from './utils';
 
 function includeAst(): SelectAst {
   return SelectAst.from(TableSource.named('users')).withProjection([

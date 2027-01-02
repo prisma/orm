@@ -1682,7 +1682,17 @@
 ./components/runtime: class RuntimeCore, protected required method runBeforeCompile(plan: TPlan): Promise<TPlan> | TPlan
 ./components/runtime: class RuntimeCore, required method execute(plan: TPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>
 ./components/runtime: class RuntimeCore, required method query<Row>(plan: TPlan & { readonly _row?: Row; }, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
+./components/runtime: class StatementRows, constructor(body: StatementRowsBody<TExec, TMutator, TContext, Row>)
+./components/runtime: class StatementRows, required method [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]>
+./components/runtime: class StatementRows, required method [Symbol.asyncDispose](): Promise<void>
+./components/runtime: class StatementRows, required method [Symbol.asyncIterator](): this
+./components/runtime: class StatementRows, required method next(): Promise<IteratorResult<Row, void>>
+./components/runtime: class StatementRows, required method return(): Promise<IteratorResult<Row, void>>
+./components/runtime: class StatementRows, required method throw(error: unknown): Promise<IteratorResult<Row, void>>
+./components/runtime: class StatementRows<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext, Row> implements RowSource<Row>
 ./components/runtime: const RelationKeys: unique symbol
+./components/runtime: const RowSource: unique symbol
+./components/runtime: deprecated: function streamStatement<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext, Row>(options: StatementOptions<TExec, TMutator, TContext>, body: (statement: StatementActivityRun<TExec, TMutator, TContext>) => AsyncIterable<Row>): AsyncIterable<Row>
 ./components/runtime: function applyMutationDefaults(execution: ContractExecutionSection | undefined, generatorRegistry: ReadonlyMap<string, RuntimeMutationDefaultGenerator>, options: MutationDefaultsOptions): ReadonlyArray<AppliedMutationDefault>
 ./components/runtime: function assertAnnotationsApplicable(annotations: readonly AnnotationValue<unknown, OperationKind>[], kind: OperationKind, terminalName: string): void
 ./components/runtime: function assertMutationDefaultGeneratorsAvailable(execution: ContractExecutionSection | undefined, generatorRegistry: ReadonlyMap<string, RuntimeMutationDefaultGenerator>): void
@@ -1694,6 +1704,7 @@
 ./components/runtime: function defineAnnotation<Payload>(): <const Kinds extends OperationKind>(options: DefineAnnotationOptions<Kinds>) => AnnotationHandle<Payload, Kinds>
 ./components/runtime: function executeStatement<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext>(options: StatementOptions<TExec, TMutator, TContext>, body: (statement: StatementActivityRun<TExec, TMutator, TContext>) => Promise<RuntimeStatementStats>): Promise<RuntimeStatementStats>
 ./components/runtime: function isRuntimeError(error: unknown): error is RuntimeErrorEnvelope
+./components/runtime: function mapRows<Row, Out>(result: AsyncIterableResult<Row>, map: (row: Row) => Out): AsyncIterableResult<Out>
 ./components/runtime: function raceAgainstAbort<T>(work: Promise<T>, signal: AbortSignal | undefined, phase: RuntimeAbortedPhase): Promise<T>
 ./components/runtime: function runtimeError(code: string, message: string, details?: Record<string, unknown>): RuntimeErrorEnvelope
 ./components/runtime: function startClientActivity<K extends ClientActivityKind, TContext extends ActivityContext = ActivityContext>(activity: StartActivity<K>, options: ClientActivityOptions<TContext>): Promise<ClientActivityRun<K, TContext>>
@@ -1796,6 +1807,8 @@
 ./components/runtime: interface QueryPlan, readonly optional property _row?: Row
 ./components/runtime: interface QueryPlan, readonly required property meta: PlanMeta
 ./components/runtime: interface QueryPlan<Row = unknown>
+./components/runtime: interface RowSource, required method [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]>
+./components/runtime: interface RowSource<Row> extends AsyncGenerator<Row, void, unknown>
 ./components/runtime: interface RuntimeCoreOptions, readonly required property ctx: ActivityContextFields
 ./components/runtime: interface RuntimeCoreOptions, readonly required property middleware: ReadonlyArray<TMiddleware>
 ./components/runtime: interface RuntimeCoreOptions<TMiddleware extends RuntimeMiddleware<ExecutionPlan>>
@@ -1847,6 +1860,16 @@
 ./components/runtime: interface StatementOptions, readonly required property parent: ActivityParent | undefined
 ./components/runtime: interface StatementOptions, readonly required property plan: QueryPlan
 ./components/runtime: interface StatementOptions<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext>
+./components/runtime: interface StatementRowsBody, optional method closed?(): void
+./components/runtime: interface StatementRowsBody, optional method ended?(outcome: StatementEnded['outcome']): void
+./components/runtime: interface StatementRowsBody, required method begin(): StatementOptions<TExec, TMutator, TContext>
+./components/runtime: interface StatementRowsBody, required method open(run: StatementRowsRun<TExec, TMutator, TContext>): Promise<StatementSteps<Row>>
+./components/runtime: interface StatementRowsBody<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext, Row>
+./components/runtime: interface StatementRowsRun, required method openRows<Raw, Row>(exec: TExec, runDriver: () => AsyncIterable<Raw> | Iterable<Raw> | Promise<AsyncIterable<Raw> | Iterable<Raw>>, read: (row: Raw | Record<string, unknown>) => Promise<Row> | Row, toRecord?: (raw: Raw) => Record<string, unknown>): Promise<StatementSteps<Row>>
+./components/runtime: interface StatementRowsRun<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext> extends StatementActivityRun<TExec, TMutator, TContext>
+./components/runtime: interface StatementSteps, required method close(thrown?: { readonly error: unknown; }): Promise<void>
+./components/runtime: interface StatementSteps, required method next(): IteratorResult<Row, void> | Promise<IteratorResult<Row, void>>
+./components/runtime: interface StatementSteps<Row>
 ./components/runtime: interface TransactionActivity extends ActivityBase
 ./components/runtime: interface TransactionActivity, readonly required property kind: 'transaction'
 ./components/runtime: interface TransactionActivityOptions, readonly required property context: ActivityContextFields<TContext>
@@ -1944,6 +1967,14 @@
 ./components: class SchemaTreeNode, readonly required property label: string
 ./components: class SchemaTreeNode, readonly required property labelParts: readonly SchemaLabelPart[]
 ./components: class SchemaTreeNode, required method accept<R>(visitor: SchemaTreeVisitor<R>): R
+./components: class StatementRows, constructor(body: StatementRowsBody<TExec, TMutator, TContext, Row>)
+./components: class StatementRows, required method [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]>
+./components: class StatementRows, required method [Symbol.asyncDispose](): Promise<void>
+./components: class StatementRows, required method [Symbol.asyncIterator](): this
+./components: class StatementRows, required method next(): Promise<IteratorResult<Row, void>>
+./components: class StatementRows, required method return(): Promise<IteratorResult<Row, void>>
+./components: class StatementRows, required method throw(error: unknown): Promise<IteratorResult<Row, void>>
+./components: class StatementRows<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext, Row> implements RowSource<Row>
 ./components: const ACCESS_WIDENING_LEVELS: readonly ["access-widening-forbidden", "access-widening-with-consent", "access-widening-permitted"]
 ./components: const APP_SPACE_ID: "app"
 ./components: const CHANGE_STRATEGIES: readonly ["migrate", "reconcile"]
@@ -1958,6 +1989,7 @@
 ./components: const INT64_RANGE: BigIntRange
 ./components: const PRISMA_CONTRACT_SPACE_ID: "_prisma"
 ./components: const RelationKeys: unique symbol
+./components: const RowSource: unique symbol
 ./components: const SAFE_INTEGER_BIGINT_RANGE: BigIntRange
 ./components: const SAFE_INTEGER_RANGE: IntegerRange
 ./components: const TIMESTAMP_NOW_GENERATOR_ID: "timestampNow"
@@ -1970,6 +2002,7 @@
 ./components: const asNumeralText: Cast
 ./components: const castUnchanged: Cast
 ./components: const emptyCodecLookup: CodecLookup
+./components: deprecated: function streamStatement<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext, Row>(options: StatementOptions<TExec, TMutator, TContext>, body: (statement: StatementActivityRun<TExec, TMutator, TContext>) => AsyncIterable<Row>): AsyncIterable<Row>
 ./components: function admittedForms(support: DataTypeSupport, receivingTypes: readonly DataTypeId[]): readonly WrittenForm[]
 ./components: function admittedTags(support: DataTypeSupport, dataType: DataTypeId): readonly string[]
 ./components: function aggregateDescriptorKey(descriptor: AggregateDescriptor): string
@@ -2101,6 +2134,7 @@
 ./components: function issueOutcome(issue: SchemaDiffIssue): ExpectationFailureReason
 ./components: function makePslNamespace(init: { readonly kind: 'namespace'; readonly name: string; readonly entries: Readonly<Record<string, Readonly<Record<string, PslNamespaceEntry>>>>; readonly span: PslSpan; }): PslNamespace
 ./components: function makePslNamespaceEntries(models: readonly PslModel[], compositeTypes: readonly PslCompositeType[], extensionBlocks: readonly PslExtensionBlock[]): Readonly<Record<string, Readonly<Record<string, PslNamespaceEntry>>>>
+./components: function mapRows<Row, Out>(result: AsyncIterableResult<Row>, map: (row: Row) => Out): AsyncIterableResult<Out>
 ./components: function materializeCodec(descriptor: AnyCodecDescriptor, ref: CodecRef, ctx: CodecInstanceContext): Codec
 ./components: function migrationRunnerFailure<TCode extends MigrationRunnerFailure['code']>(code: TCode, message: string, options?: { readonly why?: string | undefined; readonly meta?: MigrationRunnerFailureMeta; readonly cause?: unknown; }): MigrationRunnerFailure & { readonly code: TCode; }
 ./components: function migrationStatementJson(statement: ResolvedMigrationStatement): MigrationStatementJson
@@ -3163,6 +3197,8 @@
 ./components: interface ResolvedVariantConvertStatement, readonly required property entity: 'model'
 ./components: interface ResolvedVariantConvertStatement, readonly required property kind: 'convert'
 ./components: interface ResolvedVariantConvertStatement, readonly required property model: ModelCoordinate
+./components: interface RowSource, required method [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]>
+./components: interface RowSource<Row> extends AsyncGenerator<Row, void, unknown>
 ./components: interface RowsFailingCheck
 ./components: interface RowsFailingCheck, readonly optional property replacedCheck?: string
 ./components: interface RowsFailingCheck, readonly required property check: string
@@ -3337,6 +3373,16 @@
 ./components: interface StatementOptions, readonly required property parent: ActivityParent | undefined
 ./components: interface StatementOptions, readonly required property plan: QueryPlan
 ./components: interface StatementOptions<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext>
+./components: interface StatementRowsBody, optional method closed?(): void
+./components: interface StatementRowsBody, optional method ended?(outcome: StatementEnded['outcome']): void
+./components: interface StatementRowsBody, required method begin(): StatementOptions<TExec, TMutator, TContext>
+./components: interface StatementRowsBody, required method open(run: StatementRowsRun<TExec, TMutator, TContext>): Promise<StatementSteps<Row>>
+./components: interface StatementRowsBody<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext, Row>
+./components: interface StatementRowsRun, required method openRows<Raw, Row>(exec: TExec, runDriver: () => AsyncIterable<Raw> | Iterable<Raw> | Promise<AsyncIterable<Raw> | Iterable<Raw>>, read: (row: Raw | Record<string, unknown>) => Promise<Row> | Row, toRecord?: (raw: Raw) => Record<string, unknown>): Promise<StatementSteps<Row>>
+./components: interface StatementRowsRun<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext> extends StatementActivityRun<TExec, TMutator, TContext>
+./components: interface StatementSteps, required method close(thrown?: { readonly error: unknown; }): Promise<void>
+./components: interface StatementSteps, required method next(): IteratorResult<Row, void> | Promise<IteratorResult<Row, void>>
+./components: interface StatementSteps<Row>
 ./components: interface Storage extends IRNode
 ./components: interface Storage, readonly required property namespaces: Readonly<Record<string, Namespace>>
 ./components: interface StorageType extends IRNode

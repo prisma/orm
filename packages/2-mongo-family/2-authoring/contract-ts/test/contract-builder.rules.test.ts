@@ -209,6 +209,149 @@ describe('defineContract — index shapes', () => {
   });
 });
 
+describe('defineContract — the collation of text and 2d indexes', () => {
+  const en = { locale: 'en' } as const;
+  const simple = { locale: 'simple' } as const;
+  const fields = {
+    _id: field.scalar(type.ObjectId()),
+    a: field.scalar(type.String()),
+  };
+
+  function docs(
+    collation: { readonly locale: string } | undefined,
+    indexes: Parameters<typeof model>[1]['indexes'],
+  ) {
+    return {
+      models: {
+        Doc: model('Doc', {
+          collection: 'docs',
+          fields,
+          indexes,
+          ...(collation && { collectionOptions: { collation } }),
+        }),
+      },
+    };
+  }
+
+  it.each([
+    ["a text index with its collection's collation", en, index({ a: 'text' })],
+    ["a 2d index with its collection's collation", en, index({ a: '2d' })],
+    ['a text index that names one', undefined, index({ a: 'text' }, { collation: en })],
+    ['a 2d index that names one', undefined, index({ a: '2d' }, { collation: en })],
+    [
+      'a text index that names one in a simple collection',
+      simple,
+      index({ a: 'text' }, { collation: en }),
+    ],
+  ])('refuses %s', (_, collation, refused) => {
+    expect(refusalOf(build(docs(collation, [refused])))).toMatchObject({
+      code: 'CONTRACT.INDEX_INVALID',
+      meta: { modelName: 'Doc', reason: 'text-or-2d-with-collation' },
+    });
+  });
+
+  it('refuses it on a model written before the one that sets the collation', () => {
+    const models = {
+      Note: model('Note', { collection: 'docs', fields, indexes: [index({ a: 'text' })] }),
+      ...docs(en, []).models,
+    };
+
+    expect(refusalOf(build({ models }))).toMatchObject({
+      meta: { modelName: 'Note', reason: 'text-or-2d-with-collation' },
+    });
+  });
+
+  it.each([
+    ['a simple text index', en, index({ a: 'text' }, { collation: simple })],
+    ['a simple 2d index', en, index({ a: '2d' }, { collation: simple })],
+    ['a text index in a simple collection', simple, index({ a: 'text' })],
+    ['a 2dsphere index', en, index({ a: '2dsphere' })],
+    ['a hashed index', en, index({ a: 'hashed' })],
+  ])('accepts %s', (_, collation, accepted) => {
+    expect(build(docs(collation, [accepted]))).not.toThrow();
+  });
+});
+
+describe('defineContract — indexes that differ only in how they write their collation', () => {
+  const en = { locale: 'en', strength: 2 } as const;
+  const simple = { locale: 'simple' } as const;
+
+  function docs(
+    collation: typeof en | typeof simple | undefined,
+    second: typeof en | typeof simple,
+    name = 'a2',
+  ) {
+    return {
+      models: {
+        Doc: model('Doc', {
+          collection: 'docs',
+          fields: { _id: field.scalar(type.ObjectId()), a: field.scalar(type.String()) },
+          indexes: [index({ a: 1 }, { name: 'a1' }), index({ a: 1 }, { name, collation: second })],
+          ...(collation && { collectionOptions: { collation } }),
+        }),
+      },
+    };
+  }
+
+  it.each([
+    ['none and simple, without a default collation', undefined, simple],
+    ['none and simple, with simple as the default', simple, simple],
+    ['none and the default written out', en, { strength: 2, locale: 'en' } as const],
+  ])('refuses two that MongoDB takes for one: %s', (_, collation, second) => {
+    expect(refusalOf(build(docs(collation, second)))).toMatchObject({
+      code: 'CONTRACT.NAME_DUPLICATE',
+      meta: { kind: 'index', collection: 'docs', first: 'Doc', second: 'Doc' },
+    });
+  });
+
+  it('says why two that write their collation differently are equal', () => {
+    expect(build(docs(undefined, simple))).toThrow(
+      `Collection "docs" has two equal indexes, and MongoDB cannot hold both: {"fields":{"a":1},"options":{"name":"a1"}} on model "Doc" and {"fields":{"a":1},"options":{"collation":{"locale":"simple"},"name":"a2"}} on model "Doc". An index without a collation gets the collection's default collation, or simple when the collection has none, so their collations are the same. Remove one of them.`,
+    );
+  });
+
+  it('gives no reason for two simple indexes of which one sets another field', () => {
+    const models = {
+      Doc: model('Doc', {
+        collection: 'docs',
+        fields: { _id: field.scalar(type.ObjectId()), a: field.scalar(type.String()) },
+        indexes: [
+          index({ a: 1 }, { name: 'a1', collation: simple }),
+          index({ a: 1 }, { name: 'a2', collation: { ...simple, strength: 1 } }),
+        ],
+      }),
+    };
+
+    expect(build({ models })).toThrow(/on model "Doc"\. Remove one of them\.$/);
+  });
+
+  it('does not speak of collations when two indexes differ only in name', () => {
+    const models = {
+      Doc: model('Doc', {
+        collection: 'docs',
+        fields: { _id: field.scalar(type.ObjectId()), a: field.scalar(type.String()) },
+        indexes: [index({ a: 1 }, { name: 'a1' }), index({ a: 1 }, { name: 'a2' })],
+      }),
+    };
+
+    expect(build({ models })).toThrow(
+      `Collection "docs" has two equal indexes, and MongoDB cannot hold both: {"fields":{"a":1},"options":{"name":"a1"}} on model "Doc" and {"fields":{"a":1},"options":{"name":"a2"}} on model "Doc". Remove one of them.`,
+    );
+  });
+
+  it('accepts an inheriting index beside a simple one', () => {
+    expect(build(docs(en, simple))).not.toThrow();
+  });
+
+  it('merges two of one name into the first', () => {
+    const contract = build(docs(undefined, simple, 'a1'))();
+
+    expect(contract.storage.namespaces['unbound']?.entries.collection).toMatchObject({
+      docs: { indexes: [{ name: 'a1', keys: [{ field: 'a', direction: 1 }] }] },
+    });
+  });
+});
+
 describe('defineContract — namespaces', () => {
   it('builds into the target default namespace', () => {
     const contract = defineContract({

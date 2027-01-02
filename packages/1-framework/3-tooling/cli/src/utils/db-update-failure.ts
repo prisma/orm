@@ -48,6 +48,10 @@ export function dbUpdateRunnerFailureError(
                       `Change the contract source to resolve the issues listed, re-run \`${cliCommand(invocation, 'contract emit')}\`, then re-run \`${update}\``,
                     ),
                   ]
-                : [chooseAction(`Resolve the cause the failure names, then re-run \`${update}\``)];
+                : [
+                    chooseAction(
+                      `Do what the message says, or fix what it names, then re-run \`${update}\``,
+                    ),
+                  ];
   return runnerFailureError(failure, advice, facts);
 }

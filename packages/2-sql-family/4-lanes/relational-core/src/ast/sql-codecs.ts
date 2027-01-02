@@ -3,7 +3,7 @@
  *
  * Each codec ships as three artifacts:
  *
- * 1. A `SqlXCodec` class extending {@link CodecImpl} that wraps the module-level wire conversions exported from `sql-codec-helpers.ts` (the single source of truth for runtime behaviour). 2. A `SqlXDescriptor` class extending {@link CodecDescriptorTemplateImpl} declaring the codec id, traits, target types, and params schema; the data type is left to the target that adapts the template, which builds the codec with that type. 3. A per-codec column helper (`sqlXColumn`)
+ * 1. A `SqlXCodec` class extending {@link SyncCodecImpl} that wraps the module-level wire conversions exported from `sql-codec-helpers.ts` (the single source of truth for runtime behaviour). 2. A `SqlXDescriptor` class extending {@link CodecDescriptorTemplateImpl} declaring the codec id, traits, target types, and params schema; the data type is left to the target that adapts the template, which builds the codec with that type. 3. A per-codec column helper (`sqlXColumn`)
  * that calls `descriptor.factory(...)` directly and packages the result into a {@link ColumnSpec} via the framework {@link column} packager. The helper is tied to its descriptor with `satisfies ColumnHelperFor`.
  *
  * After TML-2357 this file is the canonical source of SQL base codec metadata and runtime behaviour — the legacy `mkCodec` / `defineCodec` carriers retired with the deletion sweep.
@@ -13,7 +13,6 @@ import type { JsonValue } from '@internal/contract/types';
 import {
   type CodecCallContext,
   CodecDescriptorTemplateImpl,
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
@@ -44,6 +43,7 @@ import {
   sqlVarcharDecode,
   sqlVarcharEncode,
 } from './sql-codec-helpers';
+import { SyncCodecImpl } from './sync-codec';
 
 type LengthParams = { readonly length?: number };
 
@@ -54,16 +54,16 @@ function unadapted(codecId: string): never {
   );
 }
 
-export class SqlTextCodec extends CodecImpl<
+export class SqlTextCodec extends SyncCodecImpl<
   typeof SQL_TEXT_CODEC_ID,
   readonly ['equality', 'order', 'textual'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return sqlTextEncode(value);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return sqlTextDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -92,16 +92,18 @@ export const sqlTextColumn = () =>
 sqlTextColumn satisfies ColumnHelperFor<SqlTextDescriptor>;
 sqlTextColumn satisfies ColumnHelperForStrict<SqlTextDescriptor>;
 
-export class SqlIntCodec extends CodecImpl<
+/** `TRead` is what a target's subclass reads besides a number; the subclass overrides `fromWireSync` to read it. */
+export class SqlIntCodec<TRead = number> extends SyncCodecImpl<
   typeof SQL_INT_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
   number,
-  number
+  number,
+  TRead
 > {
-  async toWire(value: number, _ctx: CodecCallContext): Promise<number> {
+  toWireSync(value: number, _ctx: CodecCallContext): number {
     return sqlIntEncode(value);
   }
-  async fromWire(wire: number, _ctx: CodecCallContext): Promise<number> {
+  fromWireSync(wire: number, _ctx: CodecCallContext): number {
     return sqlIntDecode(wire);
   }
   /** A `number` holds an integer exactly only within the safe integer range. */
@@ -131,16 +133,18 @@ export const sqlIntColumn = () =>
 sqlIntColumn satisfies ColumnHelperFor<SqlIntDescriptor>;
 sqlIntColumn satisfies ColumnHelperForStrict<SqlIntDescriptor>;
 
-export class SqlFloatCodec extends CodecImpl<
+/** `TRead` is what a target's subclass reads besides a number; the subclass overrides `fromWireSync` to read it. */
+export class SqlFloatCodec<TRead = number> extends SyncCodecImpl<
   typeof SQL_FLOAT_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
   number,
-  number
+  number,
+  TRead
 > {
-  async toWire(value: number, _ctx: CodecCallContext): Promise<number> {
+  toWireSync(value: number, _ctx: CodecCallContext): number {
     return sqlFloatEncode(value);
   }
-  async fromWire(wire: number, _ctx: CodecCallContext): Promise<number> {
+  fromWireSync(wire: number, _ctx: CodecCallContext): number {
     return sqlFloatDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue): number {
@@ -169,16 +173,16 @@ export const sqlFloatColumn = () =>
 sqlFloatColumn satisfies ColumnHelperFor<SqlFloatDescriptor>;
 sqlFloatColumn satisfies ColumnHelperForStrict<SqlFloatDescriptor>;
 
-export class SqlCharCodec extends CodecImpl<
+export class SqlCharCodec extends SyncCodecImpl<
   typeof SQL_CHAR_CODEC_ID,
   readonly ['equality', 'order', 'textual'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return sqlCharEncode(value);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return sqlCharDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -207,16 +211,16 @@ export const sqlCharColumn = (params: LengthParams = {}) =>
 sqlCharColumn satisfies ColumnHelperFor<SqlCharDescriptor>;
 sqlCharColumn satisfies ColumnHelperForStrict<SqlCharDescriptor>;
 
-export class SqlVarcharCodec extends CodecImpl<
+export class SqlVarcharCodec extends SyncCodecImpl<
   typeof SQL_VARCHAR_CODEC_ID,
   readonly ['equality', 'order', 'textual'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return sqlVarcharEncode(value);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return sqlVarcharDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -271,11 +275,16 @@ function isJsonValue(value: unknown): value is JsonValue {
  * column has no literal values, but that is its data type's rule: the data type's reader refuses
  * every value, so `toDataTypeValue` refuses every literal. ADR 273.
  */
-export class SqlRawCodec extends CodecImpl<typeof SQL_RAW_CODEC_ID, readonly [], unknown, unknown> {
-  async toWire(value: unknown, _ctx: CodecCallContext): Promise<unknown> {
+export class SqlRawCodec extends SyncCodecImpl<
+  typeof SQL_RAW_CODEC_ID,
+  readonly [],
+  unknown,
+  unknown
+> {
+  toWireSync(value: unknown, _ctx: CodecCallContext): unknown {
     return value;
   }
-  async fromWire(wire: unknown, _ctx: CodecCallContext): Promise<unknown> {
+  fromWireSync(wire: unknown, _ctx: CodecCallContext): unknown {
     return wire;
   }
   fromDataTypeValue(value: DataTypeValue): unknown {

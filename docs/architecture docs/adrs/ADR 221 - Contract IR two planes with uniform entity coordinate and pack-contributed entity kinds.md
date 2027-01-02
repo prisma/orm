@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Contract IR is structured as two planes (`domain` and `storage`) with a uniform entity coordinate and a pack-contributed entity-kind mechanism"
+description: "Everything in a contract stands in `domain`, what the application models, or in `storage`, what the database holds. In both it is identified by plane, namespace, kind and name. So `auth.User` and `public.User` are two models. References are objects, never strings with dots. `domain` may refer to `storage`, but not the reverse. Database packages can add kinds, such as policies."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 221 — Contract IR is structured as two planes (`domain` and `storage`) with a uniform entity coordinate and a pack-contributed entity-kind mechanism
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-05-20

@@ -15,6 +15,15 @@ import { DRIVER_INFO } from './core/driver-info';
 import { DirectDmlQueryable, unreachableKind } from './core/mongo-dml-queryable';
 import { MongoTransactionImpl } from './core/mongo-transaction';
 
+/**
+ * Database `dbName` of `client`, or the one its URL names, with two of the client's options overridden:
+ * - `forceServerObjectId`: the driver makes the `_id` of an inserted document, because an insert result carries it and the server does not return one it made.
+ * - `promoteBuffers`: the driver reads binary data as a `Binary`, because a `Buffer` has lost the subtype, which tells a UUID from plain bytes.
+ */
+export function openDatabase(client: MongoClient, dbName?: string): Db {
+  return client.db(dbName, { forceServerObjectId: false, promoteBuffers: false });
+}
+
 export class MongoDriverImpl implements MongoQueryable {
   /** Private, because this class is published through the control driver, and the published types name no other type of `mongodb` than the client, the database and the document. */
   readonly #dml: DirectDmlQueryable;
@@ -35,7 +44,7 @@ export class MongoDriverImpl implements MongoQueryable {
       await client.close();
       throw error;
     }
-    return new MongoDriverImpl(client.db(dbName), client);
+    return new MongoDriverImpl(openDatabase(client, dbName), client);
   }
 
   static fromDb(db: Db): MongoDriverImpl {

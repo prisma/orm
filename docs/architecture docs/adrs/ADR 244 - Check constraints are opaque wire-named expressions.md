@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Check constraints are opaque wire-named expressions"
+description: "The contract holds a check constraint as SQL text that Prisma never parses. Its name ends in a hash of the text, and two checks are the same if their names are. A check adopted under its existing name is compared by its text. Enums and lists get checks on PostgreSQL, only in tables that Prisma manages, and no column can opt out. A check edited in the database under the same name goes unnoticed."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 244 — Check constraints are opaque wire-named expressions
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 Status: **Accepted**
 
@@ -6,13 +17,13 @@ Status: **Accepted**
 
 > **Note (2026-10-15).** The per-column opt-out (`@noCheck`, `.noCheck()` and the contract's `noCheck` key) is removed. It let a column skip its derived check while keeping a type that the database no longer enforced. A list whose elements may be null is now written `T?[]` and derives no element check. An enum column on a managed table always derives its membership check. The sections below describe the result.
 
-Related: [ADR 234 — Content-addressed wire names for Postgres-normalized objects](<./ADR 234 - Content-addressed wire names for Postgres-normalized objects.md>) (extended here), [ADR 243 — Name-identified indexes and exact-name adoption](<./ADR 243 - Name-identified indexes and exact-name adoption.md>) (its constraint carve-out no longer covers checks), [ADR 156 — Storage sets and check constraints](<./ADR 156 - Storage sets and check constraints.md>) (its check-constraint half is superseded by this ADR), [ADR 235 — The schema differ walks two derived schema IRs](<./ADR 235 - The schema differ walks two derived schema IRs.md>), [ADR 224 — Control Policy](<./ADR 224 - Control Policy — framework-locked vocabulary and family-owned dispatch.md>).
+Related: [ADR 234 — Content-addressed wire names for Postgres-normalized objects](<./ADR 234 - Content-addressed wire names for Postgres-normalized objects.md>) (extended here), [ADR 243 — Name-identified indexes and exact-name adoption](<./ADR 243 - Name-identified indexes and exact-name adoption.md>) (its constraint carve-out no longer covers checks), [ADR 235 — The schema differ walks two derived schema IRs](<./ADR 235 - The schema differ walks two derived schema IRs.md>), [ADR 224 — Control Policy](<./ADR 224 - Control Policy — framework-locked vocabulary and family-owned dispatch.md>).
 
 ## Decision
 
 A check constraint in the contract is **one opaque SQL predicate carried under a content-addressed wire name**. It is the third object kind on ADR 234's naming convention, after RLS policies and indexes, and for a wire-named check the convention holds in full: the name is `<prefix>_<8 hex of SHA-256(canonical(predicate))>`, equivalence between a declared check and a live one is name equality, and nothing ever parses the predicate. An exact-named check — one adopted verbatim from a live database ([ADR 243](<./ADR 243 - Name-identified indexes and exact-name adoption.md>)'s exact-name mode) — keeps its physical name and compares expression bodies byte-for-byte instead.
 
-This reverses the check-constraint half of ADR 156, which defined `tables.*.checks[]` as a structured `{ kind: "inSet", column, setRef }` entry and said the shape was "intentionally not a general-purpose SQL expression system in the contract." It is now exactly that. (Updated October 12, 2026.) ADR 156's other half, `storage.sets`, is replaced separately, by the value set a column's `valueSet` reference names ([ADR 157's October 12, 2026 amendment](<./ADR 157 - Execution enums.md#amendment-october-12-2026--how-enums-are-realized>)). Value sets do not travel into the check node: a check's members are written into its predicate.
+The contract is therefore a carrier of SQL expressions here. Value sets do not travel into the check node: a check's members are written into its predicate, and the column's `valueSet` reference names the set ([ADR 157](<./ADR 157 - Execution enums.md#how-enums-are-realized>)).
 
 Four rules follow from the decision and are the reason it is worth recording:
 
@@ -72,7 +83,7 @@ Postgres stores its own reprint of each predicate — `(kind = ANY (ARRAY['admin
 
 ## Why the structured shape could not hold
 
-ADR 156's `{ kind: "inSet", column, setRef }` shape assumed the system could recognise its own constraints in the catalog. It could not, for the reason ADR 234 already documented for RLS predicates: Postgres does not store what you wrote. `pg_get_expr(c.conbin, c.conrelid)` returns the planner's reprint of a reparsed expression tree. A membership check on a `varchar` column comes back as
+A structured check, `{ kind: "inSet", column, setRef }`, which names a column and a set of allowed values, assumes the system can recognise its own constraints in the catalog. It cannot, for the reason ADR 234 already documented for RLS predicates: Postgres does not store what you wrote. `pg_get_expr(c.conbin, c.conrelid)` returns the planner's reprint of a reparsed expression tree. A membership check on a `varchar` column comes back as
 
 ```
 ((role)::text = ANY ((ARRAY['user'::character varying, 'admin'::character varying])::text[]))
@@ -82,7 +93,7 @@ which no reasonable regular expression maps back to `{ column: 'role', values: [
 
 Two framings are worth separating here, because the weaker one is the one usually reached for.
 
-**The weak framing:** the contract gave up target-agnosticism for checks. **The accurate framing:** the check node was the last object still claiming target-agnosticism, and the claim was already false everywhere around it. `Index` carries opaque `expression` and `where` bodies. `PostgresRlsPolicy` carries Postgres predicates in `using` and `withCheck`. The contract has carried target SQL since ADR 234. Reversing ADR 156's promise *increases* the consistency of the contract rather than eroding it.
+**The weak framing:** the contract gave up target-agnosticism for checks. **The accurate framing:** the check node was the last object still claiming target-agnosticism, and the claim was already false everywhere around it. `Index` carries opaque `expression` and `where` bodies. `PostgresRlsPolicy` carries Postgres predicates in `using` and `withCheck`. The contract has carried target SQL since ADR 234. Giving up the structured shape *increases* the consistency of the contract rather than eroding it.
 
 One consequence of the reversal is genuinely new and should not be discovered by accident. Checks are the first object whose *invariant* was portable even though its spelling is not. "Every element of this array is a member of the set" and "no element of this array is NULL" are facts a target could enforce however it likes; `<@ '{…}'` and `array_position(…, NULL) IS NULL` are Postgres's spellings of them. Emission runs through a target-contributed hook, and SQLite contributes none, so a contract retargeted to SQLite does not fail on the Postgres predicate — it emits no checks and loses the invariant quietly. That is the current answer to "what happens to a check when the target changes", and it is a worse failure mode than refusing to retarget. It is acceptable today only because the SQLite planner refuses check DDL anyway. A target that wants checks needs a portable-invariant channel, not a second predicate renderer.
 
@@ -193,7 +204,7 @@ Rename *within* the new model — a prefix change with an unchanged predicate, w
 
 ## Alternatives considered
 
-**Keep the structured shape and improve the parser.** Rejected. The parser is the defect source, not an implementation weakness: matching Postgres's reprint requires a Postgres grammar in JavaScript, tracked against Postgres versions, and every shape it fails to recognise silently disappears from the diff. ADR 234 rejected the same alternative for the same reason.
+**A structured check, `{ kind: "inSet", column, setRef }`, with a better parser.** It says "this column's value is in this set" without any SQL in the contract, so each target could render it. Rejected. The parser is the defect source, not an implementation weakness: matching Postgres's reprint requires a Postgres grammar in JavaScript, tracked against Postgres versions, and every shape it fails to recognise silently disappears from the diff. ADR 234 rejected the same alternative for the same reason.
 
 **Keep the predicate structured but compare by name anyway.** Rejected. Structure that no consumer trusts is cost with no benefit; if the name is the equivalence relation, the structured fields are dead weight the emitter must keep consistent.
 
