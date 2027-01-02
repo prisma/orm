@@ -1,20 +1,23 @@
 import { enumMemberError } from '@internal/contract-authoring';
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
 import type { MongoContractRefusal } from '@internal/mongo-contract';
-import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { type StructuredError, structuredError } from '@internal/utils/structured-error';
+import {
+  type NextAction,
+  type StructuredError,
+  structuredError,
+} from '@internal/utils/structured-error';
 import type { FutureCase } from '@internal/utils/types';
 import type {
   BuildRefusal,
   BuildWarning,
   FieldKey,
   IndexShapeRule,
+  MissingValueCause,
   RestatedFieldDifference,
 } from './build-refusals';
 import { contractError } from './contract-errors';
 import { modelOwnershipError } from './model-ownership-errors';
-import type { OptionalUniquePathRefusal, ValuelessPart } from './refuse-optional-unique-paths';
 
 const LIST_THE_CODEC_PACK =
   'List the pack that provides the codec in `extensions` in defineContract.';
@@ -168,28 +171,36 @@ function indexPathBlockedError(
   const subject = `Model "${modelName}" index ${signature} has key "${path}"`;
   const meta = { modelName, path, partPath, indexSignature: signature };
   switch (obstacle.kind) {
-    case 'value':
+    case 'notEmbedded': {
+      const edit = `Index "${partPath}" itself, or a field of an embedded document`;
       return contractError(
         'CONTRACT.INDEX_INVALID',
-        `${subject}, but "${partPath}" is not an embedded document. Index "${partPath}" itself, or a field of an embedded document.`,
-        { meta: { ...meta, reason: 'path-into-value' } },
+        `${subject}, but "${partPath}" is not an embedded document. ${edit}.`,
+        { ...editFile(edit), meta: { ...meta, reason: 'path-into-value' } },
       );
+    }
     case 'anyValue': {
       const wildcard = obstacle.wildcardFits
         ? `, or index everything inside it with the key "${partPath}.$**"`
         : '';
+      const edit = `Declare what "${partPath}" holds as a valueObject${wildcard}`;
       return contractError(
         'CONTRACT.INDEX_INVALID',
-        `${subject}, but "${partPath}" can hold any value, so nothing can check that the path exists. Declare what it holds as a valueObject${wildcard}.`,
-        { meta: { ...meta, reason: 'path-into-any-value' } },
+        `${subject}, but "${partPath}" can hold any value, so nothing can check that the path exists. ${edit}.`,
+        { ...editFile(edit), meta: { ...meta, reason: 'path-into-any-value' } },
       );
     }
-    case 'otherCollection':
+    case 'otherCollection': {
+      const edit = `Put the index on model "${obstacle.model}"`;
       return contractError(
         'CONTRACT.INDEX_INVALID',
-        `${subject}, but "${partPath}" is stored in another collection. Put the index on model "${obstacle.model}".`,
-        { meta: { ...meta, relatedModel: obstacle.model, reason: 'path-into-other-collection' } },
+        `${subject}, but "${partPath}" is stored in another collection. ${edit}.`,
+        {
+          ...editFile(edit),
+          meta: { ...meta, relatedModel: obstacle.model, reason: 'path-into-other-collection' },
+        },
       );
+    }
     default: {
       const later: FutureCase = obstacle.kind;
       throw new InvariantError(`An index path obstacle of kind "${later}" has no wording.`);
@@ -197,7 +208,7 @@ function indexPathBlockedError(
   }
 }
 
-function valuelessPartWording(cause: ValuelessPart): string {
+function missingValueCauseWording(cause: MissingValueCause): string {
   switch (cause) {
     case 'optional':
       return 'is optional';
@@ -206,46 +217,64 @@ function valuelessPartWording(cause: ValuelessPart): string {
     case 'nullableElements':
       return 'is a list whose elements may be null';
     case 'embeddedModel':
-      return 'is an embedded model, which a contract cannot say is required';
+      return 'is an embedded model, which is always treated as optional';
     default:
       return 'may have no value';
   }
 }
 
-/** What a unique index on a path that may have no value does, and what to write instead. */
-function uniquePathAdvice(refusal: OptionalUniquePathRefusal): string {
-  const { storedPath, partPath, cause, filterFits, sparseFits } = refusal;
-  const required =
-    cause === 'optional'
-      ? `Make "${partPath}" required`
-      : cause === 'nullableElements'
-        ? `Make the elements of "${partPath}" required`
-        : undefined;
-  if (filterFits) {
-    return `MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required === undefined ? 'Choose' : `${required}, or choose`} which documents the index covers with partialFilterExpression, which names fields as MongoDB stores them, here "${storedPath}"${sparseFits ? ', or with sparse: true' : ''}.`;
+type UniquePathRefusal = Extract<BuildRefusal, { kind: 'uniquePathMayLackValue' }>;
+
+function leaveOutWording({ leaveOutWith, textFilter, storedPaths }: UniquePathRefusal): string {
+  switch (leaveOutWith) {
+    case 'sparse':
+      return 'sparse: true';
+    case 'filter':
+      return textFilter === undefined
+        ? `a partialFilterExpression that matches only documents with a value other than null in the stored ${storedPaths.length === 1 ? 'path' : 'paths'} ${storedPaths.map((path) => `"${path}"`).join(' and ')}`
+        : `partialFilterExpression: ${JSON.stringify(textFilter)}`;
+    default:
+      throw new InvariantError(`"${leaveOutWith}" for a unique index has no wording.`);
   }
-  const problem =
-    'So one element of a list can have a value and another none, and MongoDB refuses the next document like that, with a filter too.';
-  const sparse = 'leave out what has no value with sparse: true';
-  if (required !== undefined) return `${problem} ${required}${sparseFits ? `, or ${sparse}` : ''}.`;
-  return sparseFits
-    ? `${problem} ${sparse.replace('leave', 'Leave')}.`
-    : `${problem} No unique index can do this yet, so remove it.`;
 }
 
-/** The error `defineContract` throws for a unique index on a path that may have no value. */
-export function optionalUniquePathError(refusal: OptionalUniquePathRefusal): StructuredError {
+/** Why a unique index fails when its path may have no value, and what to write instead. */
+function uniquePathAdvice(refusal: UniquePathRefusal): readonly [problem: string, edit: string] {
+  const { partPath, cause, makeRequired, leaveOutWith } = refusal;
+  if (leaveOutWith !== undefined && !makeRequired) {
+    return [
+      'and MongoDB indexes a missing value as null, so two documents without one conflict',
+      `Leave them out with ${leaveOutWording(refusal)}`,
+    ];
+  }
+  const problem =
+    'so one element of a list can have a value and another none. MongoDB then indexes null too, and two such documents conflict, even with a filter';
+  if (leaveOutWith === undefined) return [problem, 'Remove the index'];
+  const part = cause === 'nullableElements' ? `the elements of "${partPath}"` : `"${partPath}"`;
+  return [
+    problem,
+    `Make ${part} required, and leave out documents with an empty list with ${leaveOutWording(refusal)}`,
+  ];
+}
+
+function editFile(label: string): { readonly nextActions: readonly NextAction[] } {
+  return { nextActions: [{ kind: 'edit-file', label }] };
+}
+
+function uniquePathError(refusal: UniquePathRefusal): StructuredError {
   const { key, path, partPath, cause, signature } = refusal;
+  const [problem, edit] = uniquePathAdvice(refusal);
   return contractError(
     'CONTRACT.INDEX_INVALID',
-    `Model "${key.model}" index ${signature} is unique on "${path}", but "${partPath}" ${valuelessPartWording(cause)}. ${uniquePathAdvice(refusal)}`,
+    `Model "${key.model}" index ${signature} is unique on "${path}", but "${partPath}" ${missingValueCauseWording(cause)}, ${problem}. ${edit}.`,
     {
+      ...editFile(edit),
       meta: {
         modelName: key.model,
         path,
         partPath,
         indexSignature: signature,
-        reason: 'unique-path-optional',
+        reason: 'unique-path-may-lack-value',
       },
     },
   );
@@ -478,9 +507,13 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
     case 'collectionSettingWithoutCollection': {
       const modelName = refusal.key.model;
       const what = refusal.setting === 'controlPolicy' ? 'it' : 'them';
+      const advice =
+        refusal.setting === 'indexes'
+          ? ` If another model embeds "${modelName}", write its indexes there, as a path through the relation: index({ '<relation>.<field>': 1 }).`
+          : '';
       return contractError(
         'CONTRACT.COLLECTION_INVALID',
-        `Model "${modelName}" defines ${refusal.setting} but has no collection to attach ${what} to.`,
+        `Model "${modelName}" defines ${refusal.setting} but has no collection to attach ${what} to.${advice}`,
         { meta: { modelName, reason: `${refusal.setting}-without-collection` } },
       );
     }
@@ -520,7 +553,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           meta: {
             modelName: key.model,
             fieldName,
-            ...(isPath ? { path, ownerName: owner.name } : {}),
+            ...(isPath ? { path, declaredIn: owner.name } : {}),
             indexSignature: signature,
           },
         },
@@ -528,6 +561,8 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
     }
     case 'indexPathBlocked':
       return indexPathBlockedError(refusal);
+    case 'uniquePathMayLackValue':
+      return uniquePathError(refusal);
     case 'indexShape':
       return contractError(
         'CONTRACT.INDEX_INVALID',
@@ -538,12 +573,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
             indexSignature: refusal.signature,
             reason: refusal.rule,
           },
-          ...ifDefined(
-            'nextActions',
-            refusal.rule === 'document-id'
-              ? [{ kind: 'edit-file' as const, label: 'Remove the index on the id' }]
-              : undefined,
-          ),
+          ...(refusal.rule === 'document-id' ? editFile('Remove the index on the id') : {}),
         },
       );
     case 'indexScopeConflict':

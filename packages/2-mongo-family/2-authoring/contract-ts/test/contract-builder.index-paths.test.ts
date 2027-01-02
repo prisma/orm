@@ -26,6 +26,7 @@ const Item = valueObject('Item', {
     note: string().optional(),
     parts: field.valueObject(Part).many(),
     detail: field.valueObject(Part).optional(),
+    labels: string().many(),
   },
 });
 const Key = valueObject('Key', { fields: { region: string() } });
@@ -91,16 +92,21 @@ function storedIndexes(collection: string, contract: { readonly storage: unknown
   return storage.namespaces.unbound.entries.collection[collection]?.indexes;
 }
 
+function endingWith(text: string): RegExp {
+  return new RegExp(`${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+}
+
 function refusalOf(indexes: Indexes, kioskIndexes?: Indexes) {
   try {
     build(indexes, kioskIndexes);
   } catch (error) {
-    const { code, message, meta } = error as {
+    const { code, message, meta, nextActions } = error as {
       code: string;
       message: string;
       meta: Record<string, unknown>;
+      nextActions: readonly unknown[] | undefined;
     };
-    return { code, message, meta };
+    return { code, message, meta, nextActions };
   }
   throw new Error('expected a refusal');
 }
@@ -200,13 +206,13 @@ describe('an index on a path into an embedded document', () => {
       'a missing nested field',
       { 'address.town': 1 },
       'references unknown field "address.town": "Address" has no field "town".',
-      { fieldName: 'town', path: 'address.town', ownerName: 'Address' },
+      { fieldName: 'town', path: 'address.town', declaredIn: 'Address' },
     ],
     [
       'a missing first field',
       { 'adress.city': 1 },
       'references unknown field "adress.city": "Shop" has no field "adress".',
-      { fieldName: 'adress', path: 'adress.city', ownerName: 'Shop' },
+      { fieldName: 'adress', path: 'adress.city', declaredIn: 'Shop' },
     ],
     [
       'a name every object has',
@@ -244,13 +250,13 @@ describe('an index on a path into an embedded document', () => {
     [
       'a path into Json, offering a wildcard',
       index({ 'address.meta.a': 1 }),
-      'Declare what it holds as a valueObject, or index everything inside it with the key "address.meta.$**".',
+      'Declare what "address.meta" holds as a valueObject, or index everything inside it with the key "address.meta.$**".',
       'path-into-any-value',
     ],
     [
       'a unique path into Bson, offering no wildcard',
       index({ 'address.raw.a': 1 }, { unique: true }),
-      'Declare what it holds as a valueObject.',
+      'Declare what "address.raw" holds as a valueObject.',
       'path-into-any-value',
     ],
     [
@@ -264,6 +270,7 @@ describe('an index on a path into an embedded document', () => {
       code: 'CONTRACT.INDEX_INVALID',
       message: expect.stringContaining(message),
       meta: { modelName: 'Shop', reason },
+      nextActions: [{ kind: 'edit-file', label: expect.stringMatching(/^(Index|Declare|Put) /) }],
     });
   });
 
@@ -288,52 +295,93 @@ describe('a unique index on a path', () => {
     expect(refusalOf([index(fields, { unique: true })])).toMatchObject({
       code: 'CONTRACT.INDEX_INVALID',
       message: expect.stringContaining(`but "${part}" ${cause}`),
-      meta: { partPath: part, reason: 'unique-path-optional' },
+      meta: { partPath: part, reason: 'unique-path-may-lack-value' },
     });
     expect(refusalOf([index(fields, { unique: true, sparse: false })])).toMatchObject({
-      meta: { reason: 'unique-path-optional' },
+      meta: { reason: 'unique-path-may-lack-value' },
     });
   });
 
   it.each([
-    ['a list on the way', { 'items.sku': 1 }, true],
-    ['an optional document on the way', { 'second.city': 1 }, true],
-    ['an optional last part, which may be stored as null', { 'address.street': 1 }, false],
-    ['a list as the last part', { 'address.tags': 1 }, false],
-    ['several keys', { name: 1, 'items.sku': 1 }, false],
-  ] as const)(
-    'offers sparse only where it leaves out every such document: %s',
-    (_, fields, fits) => {
-      const { message } = refusalOf([index(fields, { unique: true })]);
-      expect(message.endsWith(', or with sparse: true.')).toBe(fits);
-    },
-  );
+    ['sparse for a list on the way', { 'items.sku': 1 }, 'sparse: true'],
+    ['sparse for an optional document on the way', { 'second.city': 1 }, 'sparse: true'],
+    ['sparse for an optional document in a list', { 'items.detail.code': 1 }, 'sparse: true'],
+    ['sparse for a list in a list', { 'items.parts.code': 1 }, 'sparse: true'],
+    ['sparse for a list with nullable elements', { 'loose.sku': 1 }, 'sparse: true'],
+    [
+      'a filter for an optional last part, which may be stored as null',
+      { 'address.street': 1 },
+      'partialFilterExpression: {"addr.street":{"$gte":""}}',
+    ],
+    [
+      'a filter for a list as the last part',
+      { 'address.tags': 1 },
+      'partialFilterExpression: {"addr.tags":{"$gte":""}}',
+    ],
+    [
+      'a condition for each text that may have no value',
+      { 'address.city': 1, 'second.city': 1, 'items.sku': 1 },
+      'partialFilterExpression: {"second.city":{"$gte":""},"items.sku":{"$gte":""}}',
+    ],
+    [
+      'what the filter must do for a type other than text',
+      { 'second.geo.lat': 1, name: 1 },
+      'a partialFilterExpression that matches only documents with a value other than null in the stored path "second.geo.lat"',
+    ],
+    [
+      'what the filter must do for each path, when one is not text',
+      { 'second.geo.lat': 1, 'items.sku': 1 },
+      'a partialFilterExpression that matches only documents with a value other than null in the stored paths "second.geo.lat" and "items.sku"',
+    ],
+    [
+      'what the filter must do for an embedded document',
+      { cover: 1, name: 1 },
+      'a partialFilterExpression that matches only documents with a value other than null in the stored path "cvr"',
+    ],
+  ] as const)('offers %s', (_, fields, option) => {
+    const edit = `Leave them out with ${option}`;
+    expect(refusalOf([index(fields, { unique: true })])).toMatchObject({
+      message: expect.stringMatching(
+        endingWith(
+          `and MongoDB indexes a missing value as null, so two documents without one conflict. ${edit}.`,
+        ),
+      ),
+      nextActions: [{ kind: 'edit-file', label: edit }],
+    });
+  });
 
   it.each([
-    [{ 'items.note': 1 }, 'items.note', 'Make "items.note" required.'],
     [
-      { 'items.detail.code': 1 },
-      'items.detail',
-      'Make "items.detail" required, or leave out what has no value with sparse: true.',
+      { 'items.note': 1 },
+      'items.note',
+      'Make "items.note" required, and leave out documents with an empty list with sparse: true',
     ],
-    [{ 'items.parts.code': 1 }, 'items.parts', 'Leave out what has no value with sparse: true.'],
     [
-      { 'loose.sku': 1 },
+      { name: 1, 'items.note': 1 },
+      'items.note',
+      'Make "items.note" required, and leave out documents with an empty list with partialFilterExpression: {"items.note":{"$gte":""}}',
+    ],
+    [
+      { name: 1, 'loose.sku': 1 },
       'loose',
-      'Make the elements of "loose" required, or leave out what has no value with sparse: true.',
+      'Make the elements of "loose" required, and leave out documents with an empty list with partialFilterExpression: {"loose.sku":{"$gte":""}}',
     ],
-    [
-      { name: 1, 'items.parts.code': 1 },
-      'items.parts',
-      'No unique index can do this yet, so remove it.',
-    ],
-    [{ 'second.city': 1, 'items.note': 1 }, 'items.note', 'Make "items.note" required.'],
-  ] as const)('does not offer a filter for %j, where it cannot help', (fields, part, advice) => {
-    const { message, meta } = refusalOf([index(fields, { unique: true })]);
-    expect(meta).toMatchObject({ partPath: part });
-    expect(message.endsWith(advice)).toBe(true);
-    expect(message).toContain('with a filter too');
-  });
+    [{ name: 1, 'items.parts.code': 1 }, 'items.parts', 'Remove the index'],
+    [{ 'items.labels': 1 }, 'items.labels', 'Remove the index'],
+  ] as const)(
+    'does not offer only a filter for %j, where it is not enough',
+    (fields, part, edit) => {
+      expect(refusalOf([index(fields, { unique: true })])).toMatchObject({
+        message: expect.stringMatching(
+          endingWith(
+            `so one element of a list can have a value and another none. MongoDB then indexes null too, and two such documents conflict, even with a filter. ${edit}.`,
+          ),
+        ),
+        meta: { partPath: part },
+        nextActions: [{ kind: 'edit-file', label: edit }],
+      });
+    },
+  );
 
   it('does not offer sparse on a variant, whose index has a filter', () => {
     const { message } = refusalOf([], [index({ 'extras.sku': 1 }, { unique: true })]);

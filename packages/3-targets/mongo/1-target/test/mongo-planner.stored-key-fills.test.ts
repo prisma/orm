@@ -251,7 +251,7 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
         temporaryValues: [],
         warnings: notFilled(
           'Address.code',
-          'A unique index covers it, and one temporary value in every document would break the index, so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it.',
+          'A unique index covers it or a field inside it, and one temporary value in every document could break the index, so the documents already in the collection will not have the field, and building the index may stop the apply if more than one of them lacks it.',
         ),
       },
     ]);
@@ -271,6 +271,18 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
         { summary: 'New required field "Address.phones" gets no value in the existing documents' },
       ],
     });
+  });
+
+  it('gives a new required list inside a value object an empty list when the unique index on a field inside it is sparse', () => {
+    const unique = { unique: [{ keys: ['addresses.phones.number'], sparse: true }] } as const;
+    const result = plan({
+      from: users('from', {}),
+      to: users('to', { phones: { codecId: 'mongo/string@1', many: true } }, unique),
+      schema: live,
+    });
+
+    expect(fillCalls(result)).toHaveLength(1);
+    expect(result).not.toHaveProperty('warnings.0');
   });
 
   it('warns for a new required field with no temporary value in a value object that contains itself', () => {

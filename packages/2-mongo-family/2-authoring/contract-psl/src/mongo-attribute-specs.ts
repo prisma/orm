@@ -276,7 +276,7 @@ function dottedPath(arg: ExpressionAst): string | undefined {
   return PathExprAst.cast(arg.syntax)?.path().join('.');
 }
 
-/** The direction in Prisma 6's form of a sort, `name(sort: Desc)`. */
+/** The direction in Prisma 6's form of a sort, `address.city(sort: Desc)`. */
 function prisma6Sort(call: FunctionCallAst): 'Asc' | 'Desc' | undefined {
   for (const arg of call.args()) {
     const value = arg.value();
@@ -288,14 +288,10 @@ function prisma6Sort(call: FunctionCallAst): 'Asc' | 'Desc' | undefined {
   return undefined;
 }
 
-/** A call that names an index field as Prisma 6 does: any call on a path, and one on a field with `sort:`. */
-function fieldCall(arg: ExpressionAst): FunctionCallAst | undefined {
+/** A path written like a function, as Prisma 6 does for a sort: `address.city(sort: Desc)`. */
+function pathWrittenAsCall(arg: ExpressionAst): FunctionCallAst | undefined {
   const call = FunctionCallAst.cast(arg.syntax);
-  if (call === undefined) return undefined;
-  const [name, ...rest] = call.path();
-  if (rest.length > 0) return call;
-  const isIndexFunction = name === 'sort' || name === 'wildcard';
-  return isIndexFunction || prisma6Sort(call) === undefined ? undefined : call;
+  return call !== undefined && call.path().length > 1 ? call : undefined;
 }
 
 /**
@@ -305,11 +301,11 @@ function indexFieldRef(): ReturnType<typeof fieldRef> {
   const field = fieldRef();
   return {
     ...field,
-    claims: (arg) => dottedPath(arg) !== undefined || fieldCall(arg) !== undefined,
+    claims: (arg) => dottedPath(arg) !== undefined || pathWrittenAsCall(arg) !== undefined,
     parse: (arg, ctx) => {
       const path = dottedPath(arg);
       if (path !== undefined) return ok(path);
-      const call = fieldCall(arg);
+      const call = pathWrittenAsCall(arg);
       if (call === undefined) return field.parse(arg, ctx);
       const name = call.path().join('.');
       const direction = prisma6Sort(call);
@@ -324,7 +320,7 @@ function indexFieldRef(): ReturnType<typeof fieldRef> {
   };
 }
 
-/** The scope of a wildcard: any name, which the builder resolves, or a path. */
+/** The scope of a wildcard: a field name or a path. Neither is checked here; the builder resolves it. */
 function wildcardScope(): UnrestrictedIdentifierArgType {
   const name = identifier();
   return {

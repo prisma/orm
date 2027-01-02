@@ -6,7 +6,7 @@
     "message": "@@index([title, address.town]) on model \"Post\" lists \"address.town\", but \"Address\" has no field \"town\". Prisma 6 refuses this too. Correct the name."
   },
   {
-    "code": "PSL_INDEX_FIELD_NOT_FOUND",
+    "code": "PSL_INVALID_INDEX",
     "file": "schema.prisma",
     "line": 12,
     "message": "@@index([address.city.x(sort: Asc)]) on model \"Post\" lists \"address.city.x\", but \"address.city\" is not a composite type. Prisma 6 refuses this too. List \"address.city\" itself."

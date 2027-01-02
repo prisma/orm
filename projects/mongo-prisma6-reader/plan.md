@@ -54,8 +54,9 @@ Every slice updates the documents its own change makes untrue: the package READM
 
 ### 6. `nested-indexes` and 7. `literal-defaults`
 
-- **6a and prisma/orm#31625:** whichever merges second moves `refuseOptionalUniquePaths` into `prepareIndexes`, before the step that merges indexes, and takes it out of the public API list. `add-relation-indexes.ts` calls `defaultIndexNameOf` with the old parameters, so the merge won't compile at first.
-- **6b** also fills a new required list with `[]` when `sparse: true` or the filter leaves an empty list out.
+- **6a and prisma/orm#31625:** `add-relation-indexes.ts` calls `defaultIndexNameOf` with the old parameters, so the merge won't compile at first.
+- **6b** also fills a new required list with `[]` when the filter of a unique index on a field inside it leaves an empty list out, as 6a does for `sparse: true`.
+- **Before GA, a pull request of its own refuses four index shapes that MongoDB never creates or that refuse documents:** hashed on a list or through one, unique and hashed, `sparse: true` beside a filter (the condition of a variant included), and `expireAfterSeconds` on several fields (TML-4487, TML-4744). After GA an accepted index can't be refused. The work was taken out of 6a and is kept as a patch.
 - `nested-indexes` has its [slice spec](specs/nested-indexes.spec.md), reviewed by an architect. `literal-defaults` starts with one, with an architect review of `@onCreate(false)`, a schema form that stays for all of Prisma 8. If `nested-indexes` needs more than two pull requests, the coordinator gives it a session of its own.
 
 ### After slice 7

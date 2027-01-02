@@ -44,6 +44,8 @@ export interface IndexNode {
   /** Field name to its direction or index kind, in key order. */
   readonly fields: Readonly<Record<string, MongoIndexFieldValue>>;
   readonly options?: MongoIndexOptionsInput;
+  /** `false` if documents without a value are meant to conflict in this unique index, as in those Prisma 6 builds. The builder then accepts a path that may have no value. The contract doesn't hold this. */
+  readonly nullsDistinct?: boolean;
 }
 
 interface RelationNodeBase {

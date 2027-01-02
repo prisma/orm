@@ -45,7 +45,6 @@ import {
   nameIndexes,
   type RelationNode,
   type RemovedIndex,
-  refuseOptionalUniquePaths,
   type ValueObjectNode,
 } from '@internal/mongo-contract-ts/contract-builder';
 import type {
@@ -117,7 +116,6 @@ import {
   fieldSiteKey,
   type IndexSite,
   type ModelSites,
-  optionalUniquePathDiagnostic,
   refusalDiagnostic,
   type SchemaSites,
   type Site,
@@ -536,7 +534,7 @@ function buildTextIndex(parsed: TextIndexArgs, ctx: IndexBuildContext): IndexNod
   };
 }
 
-/** Where an index attribute writes each path it lists, such as `address.city`, by the path; the field of `sort(...)` and the scope of `wildcard(...)` included. */
+/** The source span of each path in an index attribute, keyed by the path, such as `address.city`. Includes paths inside `sort(...)` and `wildcard(...)`. */
 function indexPathSpans(
   node: ModelAttributeAst,
   sources: PslSources,
@@ -1014,8 +1012,8 @@ function withoutMergedIndexSites(
   );
 }
 
-/** The refusal of an index path that starts at a relation field the builder does not know, because PSL refused the relation: the field exists, and what it leads to is stored in another collection. */
-function pathIntoRelation(
+/** Replaces the builder's refusal of an unknown field when the path starts at a relation field. The builder doesn't know the field because PSL refused the relation, but the field exists, so the user should hear that it leads to another collection. */
+function asPathIntoRelationRefusal(
   refusal: BuildRefusal,
   models: readonly ModelSymbol[],
   binder: Binder,
@@ -1520,14 +1518,11 @@ export function interpretPslDocumentToMongoContract(
   };
   const built = buildMongoContractFromDefinition(definition, codecLookup, input.dataTypes);
   for (const builderRefusal of built.ok ? [] : built.failure.refusals) {
-    const refusal = pathIntoRelation(builderRefusal, allModels, binder) ?? builderRefusal;
+    const refusal = asPathIntoRelationRefusal(builderRefusal, allModels, binder) ?? builderRefusal;
     if (alreadyReported(refusal, droppedFields, polymorphism.reported)) continue;
     const diagnostic = refusalDiagnostic(refusal, sites);
     if ('range' in diagnostic) diagnostics.push(diagnostic);
     else diagnostics.pushExternal(diagnostic);
-  }
-  for (const refusal of refuseOptionalUniquePaths(written)) {
-    diagnostics.push(optionalUniquePathDiagnostic(refusal, modelSites));
   }
 
   if (!built.ok || diagnostics.length > 0 || (input.seedDiagnostics?.length ?? 0) > 0) {

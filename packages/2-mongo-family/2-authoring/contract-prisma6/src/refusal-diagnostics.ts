@@ -146,7 +146,7 @@ function unsupportedNameWords(subject: UnsupportedNameRefusal['subject']): strin
   }
 }
 
-/** Whether a refusal is about a composite type's field the reader already reported: the schema declares it, but the definition leaves it out. */
+/** Whether the builder calls a composite type's field unknown only because the reader rejected it. The reader has then already reported the field and left it out of what it gave the builder. */
 export function isAboutRejectedCompositeField(refusal: BuildRefusal, sites: Prisma6Sites): boolean {
   return (
     refusal.kind === 'indexFieldUnknown' &&
@@ -207,12 +207,18 @@ export function refusalDiagnostic(
     case 'indexPathBlocked': {
       const site = sites.indexes.get(refusal.key.model)?.[refusal.key.position];
       if (site === undefined) break;
-      const problem =
+      const { code, problem } =
         refusal.kind === 'indexFieldUnknown'
-          ? `"${refusal.owner.name}" has no field "${refusal.fieldName}". Prisma 6 refuses this too. Correct the name.`
-          : `"${refusal.partPath}" is not a composite type. Prisma 6 refuses this too. List "${refusal.partPath}" itself.`;
+          ? {
+              code: 'PSL_INDEX_FIELD_NOT_FOUND',
+              problem: `"${refusal.owner.name}" has no field "${refusal.fieldName}". Prisma 6 refuses this too. Correct the name.`,
+            }
+          : {
+              code: 'PSL_INVALID_INDEX',
+              problem: `"${refusal.partPath}" is not a composite type. Prisma 6 refuses this too. List "${refusal.partPath}" itself.`,
+            };
       return {
-        code: 'PSL_INDEX_FIELD_NOT_FOUND',
+        code,
         message: `${site.label} lists "${refusal.path}", but ${problem}`,
         sourceId: site.sourceId,
         span: site.span,

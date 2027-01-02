@@ -26,9 +26,15 @@ type Address {
   meta   Json
 }
 
+type Part {
+  code String
+}
+
 type Item {
-  sku  String
-  note String?
+  sku    String
+  note   String?
+  parts  Part[]
+  detail Part?
 }
 
 model User {
@@ -45,6 +51,7 @@ model Shop {
   address  Address  @map("addr")
   second   Address?
   items    Item[]
+  loose    Item?[]
   ${attributes}
   @@map("shops")
 }
@@ -142,12 +149,6 @@ describe('a PSL index on a path into a composite type', () => {
       'address.city(sort: Desc)',
     ],
     [
-      '@@index([name(sort: Desc)])',
-      'PSL_INVALID_ATTRIBUTE_SYNTAX',
-      '"name" is a field, not a function. Write sort(name, Desc).',
-      'name(sort: Desc)',
-    ],
-    [
       '@@index([address.city()])',
       'PSL_INVALID_ATTRIBUTE_SYNTAX',
       '"address.city" is a field, not a function. Write address.city.',
@@ -156,26 +157,68 @@ describe('a PSL index on a path into a composite type', () => {
     [
       '@@unique([address.street])',
       'PSL_INVALID_INDEX',
-      'Unique index field "address.street" on model "Shop": "address.street" is optional. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Make "address.street" required, or choose which documents the index covers with `filter`, which names fields as MongoDB stores them, here "addr.street".',
+      'Unique index field "address.street" on model "Shop": "address.street" is optional, and MongoDB indexes a missing value as null, so two documents without one conflict. Leave them out with `filter: "{\\"addr.street\\":{\\"$gte\\":\\"\\"}}"`.',
       'address.street',
     ],
     [
       '@@unique([name, items.sku])',
       'PSL_INVALID_INDEX',
-      'Unique index field "items.sku" on model "Shop": "items" is a list, which may be empty. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Choose which documents the index covers with `filter`, which names fields as MongoDB stores them, here "items.sku".',
+      'Unique index field "items.sku" on model "Shop": "items" is a list, which may be empty, and MongoDB indexes a missing value as null, so two documents without one conflict. Leave them out with `filter: "{\\"items.sku\\":{\\"$gte\\":\\"\\"}}"`.',
       'items.sku',
+    ],
+    [
+      '@@unique([second.meta])',
+      'PSL_INVALID_INDEX',
+      'Unique index field "second.meta" on model "Shop": "second" is optional, and MongoDB indexes a missing value as null, so two documents without one conflict. Leave them out with `sparse: true`.',
+      'second.meta',
+    ],
+    [
+      '@@unique([name, second.meta])',
+      'PSL_INVALID_INDEX',
+      'Unique index field "second.meta" on model "Shop": "second" is optional, and MongoDB indexes a missing value as null, so two documents without one conflict. Leave them out with a `filter` that matches only documents with a value other than null in the stored path "second.meta".',
+      'second.meta',
     ],
     [
       '@@unique([items.note])',
       'PSL_INVALID_INDEX',
-      'Unique index field "items.note" on model "Shop": "items.note" is optional. So one element of a list can have a value and another none, and MongoDB refuses the next document like that, with a filter too. Make "items.note" required.',
+      'Unique index field "items.note" on model "Shop": "items.note" is optional, so one element of a list can have a value and another none. MongoDB then indexes null too, and two such documents conflict, even with a filter. Make "items.note" required, and leave out documents with an empty list with `sparse: true`.',
       'items.note',
     ],
     [
       '@@unique([items.sku])',
       'PSL_INVALID_INDEX',
-      'Unique index field "items.sku" on model "Shop": "items" is a list, which may be empty. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Choose which documents the index covers with `filter`, which names fields as MongoDB stores them, here "items.sku", or with `sparse: true`.',
+      'Unique index field "items.sku" on model "Shop": "items" is a list, which may be empty, and MongoDB indexes a missing value as null, so two documents without one conflict. Leave them out with `sparse: true`.',
       'items.sku',
+    ],
+    [
+      '@@unique([loose.sku])',
+      'PSL_INVALID_INDEX',
+      'Unique index field "loose.sku" on model "Shop": "loose" is a list, which may be empty, and MongoDB indexes a missing value as null, so two documents without one conflict. Leave them out with `sparse: true`.',
+      'loose.sku',
+    ],
+    [
+      '@@unique([items.parts.code])',
+      'PSL_INVALID_INDEX',
+      'Unique index field "items.parts.code" on model "Shop": "items" is a list, which may be empty, and MongoDB indexes a missing value as null, so two documents without one conflict. Leave them out with `sparse: true`.',
+      'items.parts.code',
+    ],
+    [
+      '@@unique([items.detail.code])',
+      'PSL_INVALID_INDEX',
+      'Unique index field "items.detail.code" on model "Shop": "items" is a list, which may be empty, and MongoDB indexes a missing value as null, so two documents without one conflict. Leave them out with `sparse: true`.',
+      'items.detail.code',
+    ],
+    [
+      '@@unique([name, loose.sku])',
+      'PSL_INVALID_INDEX',
+      'Unique index field "loose.sku" on model "Shop": "loose" is a list whose elements may be null, so one element of a list can have a value and another none. MongoDB then indexes null too, and two such documents conflict, even with a filter. Make the elements of "loose" required, and leave out documents with an empty list with `filter: "{\\"loose.sku\\":{\\"$gte\\":\\"\\"}}"`.',
+      'loose.sku',
+    ],
+    [
+      '@@unique([name, items.parts.code])',
+      'PSL_INVALID_INDEX',
+      'Unique index field "items.parts.code" on model "Shop": "items.parts" is a list, which may be empty, so one element of a list can have a value and another none. MongoDB then indexes null too, and two such documents conflict, even with a filter. Remove the index.',
+      'items.parts.code',
     ],
   ])('refuses %s once, at the path', (attribute, code, message, at) => {
     expect(refusalsOf(shop(attribute))).toEqual([{ code, message, at }]);

@@ -276,3 +276,21 @@ for (const [path, cases] of Object.entries(gaps)) {
     });
   }
 }
+
+print('-- a unique sparse index with two keys, and documents whose list is empty');
+for (const [keys, docs] of [
+  [{ 'items.sku': 1, 'items.qty': 1 }, [{ items: [] }, { items: [] }]],
+  [{ items: 1, 'items.sku': 1 }, [{ items: [] }, { items: [] }]],
+  [
+    { name: 1, 'items.sku': 1 },
+    [
+      { name: 'a', items: [] },
+      { name: 'a', items: [] },
+    ],
+  ],
+]) {
+  step(`sparse ${Object.keys(keys).join(' and ')}`, () => {
+    fresh(keys, { unique: true, sparse: true });
+    return insertAll(docs);
+  });
+}

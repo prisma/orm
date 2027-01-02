@@ -1,19 +1,17 @@
 /**
  * Indexes on fields inside embedded documents, on MongoDB collections that hold documents.
- *
- * N1 applies each form an index can take, and N2 the same on an embedded model from TypeScript: `db verify --strict` finds nothing, a second plan is empty, and a query on the nested field uses the index. N3 renames a nested field and N4 removes one: the plan replaces or drops its index. N5 adopts an index made by hand. N6 adds a required list under a unique index on a field inside it: the plan warns, and does not fill it with one value for every document. N7 applies indexes on a path of a variant. N8 applies them in a collection with a default collation, which an index without a collation gets.
  */
 
 import { timeouts } from '@repo/test-utils';
 import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
-import { runDbVerify, runMigrationPlan } from '../utils/journey-test-helpers';
+import { runDbVerify } from '../utils/journey-test-helpers';
 import {
   apply,
   begin,
+  documents,
   expectSettled,
   type MongoJourney,
-  operationLabels,
   update,
   useFixture,
   useMongoJourneys,
@@ -197,21 +195,20 @@ describe('Journeys (MongoDB): indexes on fields inside embedded documents', {
     await expectVerified(journey, 'N5');
   });
 
-  it('N6: warns about a new required list under a unique index on a field inside it, and does not fill it', async () => {
+  it('N6: gives the existing documents an empty list for a new required list under a sparse unique index on a field inside it', async () => {
     const journey = start('nested_indexes_n6');
     await begin(journey, 'migration plan', shops('', { items: '' }), 'N6');
-    const { items: _, ...withoutItems } = shop('a', 'Rome');
-    await journey.db.collection('shops').insertOne(withoutItems);
+    const withoutItems = ['a', 'b'].map((name) => {
+      const { items: _, ...rest } = shop(name, 'Rome');
+      return rest;
+    });
+    await journey.db.collection('shops').insertMany(withoutItems);
     await useSchema(journey, shops('@@unique([items.sku], sparse: true)'), 'N6');
-    const planned = await runMigrationPlan(journey.ctx, [
-      ...(journey.origin === undefined ? [] : ['--from', journey.origin]),
-      '--json',
-    ]);
+    await apply(journey, 'migration plan', [], 'N6 list');
 
-    expect(planned.exitCode, planned.stderr).toBe(0);
-    expect(operationLabels(planned).filter((label) => /fill/i.test(label))).toEqual([]);
-    expect(planned.stdout).toContain('MIGRATION.REQUIRED_FIELD_NOT_FILLED');
-    expect(planned.stdout).toContain('Shop.items');
+    expect(await indexNames(journey)).toEqual(['items.sku_1']);
+    expect(await documents(journey.db, 'shops')).toMatchObject([{ items: [] }, { items: [] }]);
+    await expectVerified(journey, 'N6');
   });
 
   it('N7: creates indexes on a path of a variant, and queries on the variant use them', async () => {
@@ -296,5 +293,31 @@ model Office {
     await people.insertOne(person('Rome'));
     await expect(people.insertOne(person('ROME'))).rejects.toMatchObject({ code: 11000 });
     await expectVerified(journey, 'N8');
+  });
+
+  it('N9: creates a unique index with a filter on a path that may have no value', async () => {
+    const journey = start('nested_indexes_n9');
+    const address = { address: 'city String\n  street String?' };
+    const filter = JSON.stringify(JSON.stringify({ 'addr.street': { $gte: '' } }));
+    await begin(journey, 'migration plan', shops('', address), 'N9');
+    await insertShops(journey);
+    await useSchema(journey, shops(`@@unique([address.street], filter: ${filter})`, address), 'N9');
+    await apply(journey, 'migration plan', [], 'N9 index');
+
+    expect(await indexNames(journey)).toEqual(['addr.street_1']);
+    const collection = journey.db.collection('shops');
+    const withStreet = (name: string, street: string | null) => {
+      const { addr, ...rest } = shop(name, 'Rome');
+      return { ...rest, addr: { ...addr, street } };
+    };
+    await collection.insertMany([withStreet('c', null), withStreet('d', null)]);
+    await collection.insertOne(withStreet('e', 'Main Street'));
+    await expect(collection.insertOne(withStreet('f', 'Main Street'))).rejects.toMatchObject({
+      code: 11000,
+    });
+    expect(await usedIndexes(journey, 'shops', { 'addr.street': 'Main Street' })).toEqual([
+      'addr.street_1',
+    ]);
+    await expectVerified(journey, 'N9');
   });
 });

@@ -32,6 +32,7 @@ import {
   storedIndexKey,
 } from './index-paths';
 import { defineOwn, ownEntry } from './own-keys';
+import { uniquePathRefusal } from './unique-path-refusals';
 
 /** The name MongoDB gives the index when it is created without one, from its stored keys. */
 export function defaultIndexNameOf(
@@ -126,7 +127,7 @@ function wildcardFits(index: IndexNode, replaced: string): boolean {
   );
 }
 
-function holdsAnyDocument(part: IndexPathPart, lookups: TypeLookups): boolean {
+function canHoldAnyValue(part: IndexPathPart, lookups: TypeLookups): boolean {
   if (part.type?.kind !== 'scalar') return false;
   const bsonTypes = bsonTypesOfCodec(part.type.codecId, lookups);
   return bsonTypes !== undefined && (bsonTypes.length === 0 || bsonTypes.includes('object'));
@@ -151,9 +152,9 @@ function indexPathRefusal(
     const obstacle: IndexPathObstacle =
       problem.kind === 'otherCollection'
         ? { kind: 'otherCollection', model: problem.toModel }
-        : holdsAnyDocument(problem.part, input.lookups)
+        : canHoldAnyValue(problem.part, input.lookups)
           ? { kind: 'anyValue', wildcardFits: wildcardFits(written, indexKey) }
-          : { kind: 'value' };
+          : { kind: 'notEmbedded' };
     const { partPath } = problem;
     return { kind: 'indexPathBlocked', key, path, partPath, obstacle, signature };
   }
@@ -273,15 +274,15 @@ export type CheckedIndex =
   | { readonly kind: 'accepted'; readonly written: IndexNode; readonly index: MongoIndex }
   | { readonly kind: 'refused'; readonly refusal: BuildRefusal };
 
-/** What the indexes of a model are checked against. */
 export interface IndexCheckInput {
   readonly scope: IndexPathScope;
+  /** The discriminator value of each variant, by the variant's name. */
   readonly variantValues: ReadonlyMap<string, string>;
   readonly lookups: TypeLookups;
 }
 
 /**
- * Each index the model writes, in order: the storage index, with a variant's discriminator scope applied, or the builder's refusal of it for a path that names no field, a shape MongoDB refuses or a scope conflict.
+ * Each index the model writes, in order: the storage index, with a variant's discriminator scope applied, or the builder's refusal of it for a path that names no field, a shape MongoDB refuses, a unique path that may have no value or a scope conflict.
  */
 export function checkModelIndexes(
   model: ModelNode,
@@ -301,6 +302,8 @@ export function checkModelIndexes(
         refusal: { kind: 'indexShape', key, rule: shapeProblem, signature },
       };
     }
+    const uniqueRefusal = uniquePathRefusal(written, model, key, signature, input);
+    if (uniqueRefusal !== undefined) return { kind: 'refused', refusal: uniqueRefusal };
     const scoped = scopedStorageIndex(written, model.modelName, scope, polymorphicScope);
     if (scoped.kind === 'conflict') {
       return {

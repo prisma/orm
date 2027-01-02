@@ -346,7 +346,7 @@ model Shop {
   address Address  @map("addr")
   items   Item[]
 
-  @@index([address.city])
+  @@index([address.street])
   @@index([address.city, sort(name, Desc)])
   @@index([items.sku])
   @@textIndex([name, address.city])
@@ -355,7 +355,7 @@ model Shop {
 }
 ```
 
-In TypeScript, in the model's `indexes`: `index({ 'address.city': 1 })`, `index({ 'address.city': 1, name: -1 })`, `index({ name: 'text', 'address.city': 'text' })`.
+In TypeScript, in the model's `indexes`: `index({ 'address.street': 1 })`, `index({ 'address.city': 1, name: -1 })`, `index({ name: 'text', 'address.city': 'text' })`.
 
 **Other kinds.** `@@textIndex` serves `$text` search. `type: "2dsphere"` serves queries by distance or area. Its path ends at the embedded point, which holds `type: "Point"` and `coordinates: [longitude, latitude]`. Don't store `{ lat, lng }`: MongoDB accepts it and reads the first number as the longitude. It refuses most other values, and one of them in the collection stops the build. `type: "hashed"` serves equality only, mostly as a shard key; it can't be on a list, on several fields, or unique. `wildcard(...)`, in TypeScript the key `'address.meta.$**'`, indexes everything inside a `Json` or `Bson` field, which a path can't lead into.
 
@@ -363,8 +363,8 @@ In TypeScript, in the model's `indexes`: `index({ 'address.city': 1 })`, `index(
 
 - **Every part is required and none is a list:** `@@unique([address.city])`.
 - **A list or an optional document on the way, and a last part that is required and not a list:** `@@unique([items.sku], sparse: true)`. It leaves out what has no value. This works for a single field only, and not on a variant.
-- **The last part is optional or a list, or there are several fields, or the model is a variant:** a filter, `@@unique([address.street], filter: "{\"addr.street\": {\"$gte\": \"\"}}")`, in TypeScript `index({ 'address.street': 1 }, { unique: true, partialFilterExpression: { 'addr.street': { $gte: '' } } })`. With several fields, give a condition for each one that may have no value. Compare with `""` for text, `false` for a boolean, and `-1e308` for a number. A date or an ObjectId can't be written there yet: use `{"$type": "date"}` or `{"$type": "objectId"}`. Uniqueness holds, but equality queries don't use an index with a `$type` filter, so add `@@index` on the same path with a `map:` of its own. They do use one with a `$gte` filter, and a sparse one.
-- **The last part, inside a list, is optional, such as `items.note`:** no filter works. Make it required, and first give each existing item without one a real value, because a shared placeholder would repeat.
+- **The last part is optional or a list, or there are several fields, or the model is a variant:** a filter, `@@unique([address.street], filter: "{\"addr.street\": {\"$gte\": \"\"}}")`, in TypeScript `index({ 'address.street': 1 }, { unique: true, partialFilterExpression: { 'addr.street': { $gte: '' } } })`. With several fields, give a condition for each one that may have no value. Compare with `""` for text, `false` for a boolean, and `-1e308` for a number. A date or an ObjectId can't be written there yet: use `{"$type": "date"}` or `{"$type": "objectId"}`. Uniqueness holds, but equality queries don't use an index with a `$type` filter, so add `@@index` on the same path with a `map:` of its own. They do use one with a `$gte` filter, and a sparse one. An `$elemMatch` query uses no index with a filter, so it needs such an `@@index` too.
+- **A filter isn't enough if a part after the first list may have no value:** it is optional, as in `items.note`, or a list, as in `items.tags`, or the list has nullable elements. One item can then have a value and another none, MongoDB indexes null for the second, and two such documents conflict. So make each part after the first list required, and add `sparse: true` or the filter, because the list may still be empty. First give each existing item without one a real value, because a shared placeholder would repeat. A second list can't be made required: `@@unique([items.parts.code], sparse: true)` works, but no unique index does for `items.tags` or for `[name, items.parts.code]`.
 
 **Before you add a unique index, look for values that repeat.** One stops the build. For a single value, and through a list:
 
@@ -377,7 +377,7 @@ Afterwards `db.shops.getIndexes()` shows the index with `unique: true`. On a tes
 
 **A filter, `weights`, `include` and `exclude` name fields as MongoDB stores them:** `addr.street`, not `address.street`. Nothing checks them. With the schema's name a filter matches no document, and a unique index with it enforces nothing.
 
-- Without `map:` (`name` in TypeScript), an index is named after its stored keys, such as `addr.city_1`. An index created by hand under that name is adopted as it is.
+- Without `map:` (`name` in TypeScript), an index is named after its stored keys, such as `addr.city_1`. An index created by hand under that name is adopted if its keys and options are the same too. Otherwise the plan replaces it.
 - Index at most one list per index. MongoDB refuses a document that has values in two lists of one index. Two fields of the same list are fine.
 
 ## Workflow — Add an extension-typed scalar (pgvector)

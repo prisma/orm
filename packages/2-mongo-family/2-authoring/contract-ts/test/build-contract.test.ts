@@ -10,8 +10,13 @@ import { type as arktype } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import { buildMongoContractFromDefinition } from '../src/build-contract';
 import type { RestatedFieldDifference } from '../src/build-refusals';
-import { defineContract, field, index, model } from '../src/contract-builder';
-import type { ContractDefinition, FieldNode, ModelNode } from '../src/contract-definition';
+import { defineContract, field, index, model, valueObject } from '../src/contract-builder';
+import type {
+  ContractDefinition,
+  FieldNode,
+  IndexNode,
+  ModelNode,
+} from '../src/contract-definition';
 import { enumType, member } from '../src/enum-type';
 import { nameIndexes } from '../src/name-indexes';
 import {
@@ -848,5 +853,43 @@ describe('buildMongoContractFromDefinition refusals with their whole data', () =
         },
       },
     ]);
+  });
+});
+
+describe('a unique index on a path that may have no value', () => {
+  const itemType = field.valueObject(valueObject('Item', { fields: {} })).__type;
+  const shops = (index: Partial<IndexNode>) =>
+    ({
+      valueObjects: [{ name: 'Item', fields: [scalar('sku')] }],
+      models: [
+        {
+          modelName: 'Shop',
+          collection: 'shops',
+          fields: [id, scalar('items', { type: itemType, many: { elementNullable: false } })],
+          indexes: [{ fields: { 'items.sku': 1 }, options: { unique: true }, ...index }],
+        },
+      ],
+    }) satisfies Partial<ContractDefinition>;
+
+  it('is refused for every source', () => {
+    expect(refusalsOf(shops({}))).toEqual([
+      { kind: 'uniquePathMayLackValue', key: { kind: 'index', model: 'Shop', position: 0 } },
+    ]);
+  });
+
+  it('is built as a plain index when documents without a value are meant to conflict', () => {
+    const { storage } = contractOf(shops({ nullsDistinct: false }));
+    expect(
+      storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries['collection']?.['shops'],
+    ).toMatchObject({
+      indexes: [
+        {
+          kind: 'mongo-index',
+          name: 'items.sku_1',
+          keys: [{ field: 'items.sku', direction: 1 }],
+          unique: true,
+        },
+      ],
+    });
   });
 });

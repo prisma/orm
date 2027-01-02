@@ -57,7 +57,7 @@ const NOT_FILLED_REASONS: Record<NotFilledReason, string> = {
   noTemporaryValue:
     'The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.',
   underUniqueIndex:
-    'A unique index covers it, and one temporary value in every document would break the index, so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it.',
+    'A unique index covers it or a field inside it, and one temporary value in every document could break the index, so the documents already in the collection will not have the field, and building the index may stop the apply if more than one of them lacks it.',
 };
 
 /** The warning that a new required field, `field` as a statement names it, gets no value in the documents already stored. */
@@ -130,17 +130,17 @@ function inOrigin(
   );
 }
 
-/** Whether a unique index covers the field at `path` or one inside it, so that one value in every document would break it. */
+/** Whether one value for the field at `path` in every document could break a unique index that covers it or a field inside it. A sparse index whose keys are all inside it can't break: it leaves out a document without the field and one with an empty list, and only a list with fields inside it has a temporary value. */
 export function underUniqueIndex(
   destination: MongoSchemaIR,
   collection: string,
   path: string,
 ): boolean {
-  return (destination.collection(collection)?.indexes ?? []).some(
-    (index) =>
-      index.unique &&
-      index.keys.some(({ field }) => field === path || field.startsWith(`${path}.`)),
-  );
+  return (destination.collection(collection)?.indexes ?? []).some(({ unique, sparse, keys }) => {
+    const isInside = ({ field }: { readonly field: string }) => field.startsWith(`${path}.`);
+    if (!unique || (sparse && keys.every(isInside))) return false;
+    return keys.some((key) => key.field === path || isInside(key));
+  });
 }
 
 /**

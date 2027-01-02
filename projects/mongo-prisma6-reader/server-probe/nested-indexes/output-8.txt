@@ -88,3 +88,7 @@ sparse items.detail.code, [{"detail":null},{"detail":{"code":"a"}}] and the same
 sparse items.parts.code, [{"parts":[]},{"parts":[{"code":"a"}]}] and the same with another value: ["stored","stored"]
 sparse items.parts.code, [{"parts":[{"code":"a"},null]}] and the same with another value: ["stored","stored"]
 sparse items.sku, [{"sku":"a"},{"sku":null}] and the same with another value: ["stored","refused 11000"]
+-- a unique sparse index with two keys, and documents whose list is empty
+sparse items.sku and items.qty: ["stored","stored"]
+sparse items and items.sku: ["stored","refused 11000"]
+sparse name and items.sku: ["stored","refused 11000"]

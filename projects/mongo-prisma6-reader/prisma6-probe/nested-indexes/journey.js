@@ -1,4 +1,4 @@
-// Pushes the schema of the journey test, and prints the indexes MongoDB then has.
+// Runs Prisma 6 `db push` with journey.prisma, a copy of prisma6-nested-indexes.prisma from the CLI journey tests, and prints the indexes MongoDB then has.
 const { execSync } = require('node:child_process');
 const { readFileSync, writeFileSync } = require('node:fs');
 const { MongoClient } = require('mongodb');
