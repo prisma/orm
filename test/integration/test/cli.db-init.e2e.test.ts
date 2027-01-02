@@ -275,7 +275,7 @@ withTempDir(({ createTempDir }) => {
       );
 
       it(
-        'adds what is missing and replaces a signature that names another contract',
+        'warns about a signature that names another contract, adds what is missing and replaces it',
         async () => {
           await withDevDatabase(async ({ connectionString }) => {
             const { testSetup, configPath } = await setupDbInitFixture(
@@ -303,6 +303,13 @@ withTempDir(({ createTempDir }) => {
 
             expect(dryRun.exitCode, dryRun.stderr).toBe(0);
             expect(run.exitCode, run.stderr).toBe(0);
+            for (const { stderr } of [dryRun, run]) {
+              const text = stripAnsi(stderr);
+              expect(text).toContain('CONTRACT.SIGNATURE_MISMATCH');
+              expect(text).toContain(`signed with contract ${'0'.repeat(64)}`);
+              expect(text).toContain('db update');
+            }
+            expect(stripAnsi(dryRun.stderr)).not.toContain('Apply the planned operations');
             await withClient(connectionString, async (client) => {
               const signed = await client.query(
                 'select core_hash from prisma.signatures where space = $1',

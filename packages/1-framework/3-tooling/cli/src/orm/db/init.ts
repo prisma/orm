@@ -43,6 +43,11 @@ import {
   refAdvancementRefusal,
 } from './ref-advancement';
 import { createRunRecord } from './run-record';
+import {
+  readStorageHashMismatch,
+  type StorageHashMismatch,
+  signedWithAnotherContractWarning,
+} from './signed-with-another-contract';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
 function initPresentations(inputs: {
@@ -56,6 +61,8 @@ function initPresentations(inputs: {
   /** The ref flags the run was given, which the apply it suggests repeats. */
   readonly refFlags: readonly string[];
   readonly configuredExtensionIds: ReadonlySet<string>;
+  /** Whether the database is signed with another contract than the given one. If so, a dry run does not suggest `db init` to apply its plan, because the warning advises against it. */
+  readonly signedWithAnotherContract: boolean;
 }): Presentations {
   const { document, database, dryRun } = inputs;
   return {
@@ -81,11 +88,13 @@ function initPresentations(inputs: {
     ],
     json: () => inputs.output,
     next: () =>
-      migrationResultNextActions(
-        document,
-        inputs.invocation,
-        cliCommand(inputs.invocation, 'db init', inputs.refFlags),
-      ),
+      dryRun && inputs.signedWithAnotherContract
+        ? []
+        : migrationResultNextActions(
+            document,
+            inputs.invocation,
+            cliCommand(inputs.invocation, 'db init', inputs.refFlags),
+          ),
   };
 }
 
@@ -148,6 +157,7 @@ export function createDbInitCommand(
         'have yet, using additive operations only. Structures already in place and\n' +
         'compatible are left alone, a conflict that would need a destructive change\n' +
         'stops the run, and the database is signed with the contract it now matches.\n' +
+        'After a change of the contract, use db update or a migration instead.\n' +
         'Use --dry-run to see the operations without applying them.\n' +
         REF_ADVANCEMENT_HELP,
       examples: [
@@ -231,10 +241,12 @@ export function createDbInitCommand(
       const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       let diagnostics: readonly Diagnostic[] = [];
+      let mismatch: StorageHashMismatch | undefined;
       const run = createRunRecord();
       const failedWithFindings = (error: unknown) => run.failure(normalizeError(error));
       try {
         await client.connect(dbConnection);
+        mismatch = await readStorageHashMismatch(client, storageHashOf(contractJson));
 
         const result = await client.dbInit({
           ...ifDefined('ledgerContracts', ctx.config.db?.ledgerContracts),
@@ -269,7 +281,15 @@ export function createDbInitCommand(
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
           },
         );
-        diagnostics = [...run.diagnostics(), ...refs.diagnostics];
+        diagnostics = [
+          ...(mismatch === undefined
+            ? []
+            : [
+                signedWithAnotherContractWarning(mismatch, mode, cliInvocation(ctx, args.flags.db)),
+              ]),
+          ...run.diagnostics(),
+          ...refs.diagnostics,
+        ];
 
         document = initDocument({
           mode,
@@ -325,6 +345,7 @@ export function createDbInitCommand(
             database: prepared.value.database,
             dryRun: args.flags.dryRun,
             refFlags,
+            signedWithAnotherContract: mismatch !== undefined,
           }),
         ),
       );

@@ -112,7 +112,7 @@ How the fall-through happens: a project whose only commands run in CI or deploys
 
 ## Workflow — the dev loop
 
-The concept: while the schema is in flux, iterate the dev database with `db init` / `db update` — they apply the contract *and* keep the `db` ref current. When the shape settles, plan and apply: the plan chains from the ref, the auto-baseline covers the case where the graph is still empty, and `db migrate` on the config's database moves the ref to what it applied.
+The concept: while the schema is in flux, set the dev database up with `db init`, and iterate it with `db update` after each change — they apply the contract *and* keep the `db` ref current. When the shape settles, plan and apply: the plan chains from the ref, the auto-baseline covers the case where the graph is still empty, and `db migrate` on the config's database moves the ref to what it applied.
 
 ```bash
 pnpm prisma db init                                     # once; advances the db ref
