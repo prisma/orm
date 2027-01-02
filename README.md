@@ -2,7 +2,7 @@
 
 Updated 2027-01-02 08:52 UTC. You lifted the halt for all work on 2 January, and everything goes through Steward before it comes to you.
 
-**[Needs you](#what-needs-you):** 0 pull requests to approve, and 2 other things.
+**[Needs you](#what-needs-you):** 0 pull requests to approve, and 3 other things.
 
 ## How far from GA
 
@@ -82,6 +82,7 @@ Nothing to approve.
 
 | What | When |
 | --- | --- |
+| **May `DbInitSuccess` in `packages/1-framework` get the optional property `migrationPlan`?** `DbUpdateSuccess` has the same one already. `db init` needs it to warn about a changed contract and to name the right command. It is generic and no new type. I would say yes | Now: the warning can't be built without it, and [#31695](https://github.com/prisma/orm/pull/31695), [#31700](https://github.com/prisma/orm/pull/31700) and [#31702](https://github.com/prisma/orm/pull/31702) follow it |
 | **Ask Steward to evaluate [#31647](https://github.com/prisma/orm/pull/31647),** the new contract format, by the comment `@prisma-steward` on it. Only an owner can, because it has more than 100 files. Everything else on it is finished | Now: nothing else is left on it, and [#31650](https://github.com/prisma/orm/pull/31650) waits for it |
 | **A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it | Soon: it holds up each review |
 
@@ -96,13 +97,13 @@ Nothing to approve.
 | [#31640](https://github.com/prisma/orm/pull/31640) | A Prisma 7 schema with `relationMode = "prisma"` can be read, on PostgreSQL. Our #31631 waits for it | Not ours: the session fionn-56 has it and asks you itself |
 | [#31784](https://github.com/prisma/orm/pull/31784) | The query builder gets its agreed names: `db.mql` builds, `db.query(plan)` runs | A draft again: the review bot left nine remarks on 31 December, and one may be harmful. They are answered in one push. Then Steward, then you |
 | [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Finished and read. Waits for [#31784](https://github.com/prisma/orm/pull/31784); then it takes in `main`, and an owner has to ask Steward for its evaluation, because about 170 files count |
-| [#31695](https://github.com/prisma/orm/pull/31695) | `db init` on MongoDB leaves alone collections, indexes and validators that no contract declares, as on the other databases. Until now it refused to run | In work again. Until Prisma 9, `db init` warns about a changed contract; from then on it refuses |
+| [#31695](https://github.com/prisma/orm/pull/31695) | `db init` on MongoDB leaves alone collections, indexes and validators that no contract declares, as on the other databases. Until now it refused to run | Follows a small pull request of its own, in which `db init` warns when the database is signed with another contract |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says correctly what it takes away, also the tables of an extension that the project has removed | Follows [#31700](https://github.com/prisma/orm/pull/31700) |
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Finished and read. An owner has to ask Steward for its evaluation, because it has more than 100 files. Then your approval |
 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0.3 is the oldest server that Prisma supports, and the commands refuse an older one | Steward's public evaluation is being asked for. Then your approval |
 | [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | Cut from 26 files to about 6, judged, and being built on the branch of [#31655](https://github.com/prisma/orm/pull/31655). Then Steward, then you |
 | [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | MongoDB gets `tx.transaction(fn)`, which answers your objection. It is being built here |
-| [#31657](https://github.com/prisma/orm/pull/31657) | Data changes in migrations can use the typed query builder | In work again: takes in `main`, then its reviews and Steward |
+| [#31657](https://github.com/prisma/orm/pull/31657) | Data changes in migrations can use the typed query builder | Being cut from 137 files to about 45. What leaves it becomes tickets |
 | [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | Takes in the final [#31647](https://github.com/prisma/orm/pull/31647) now, and follows it |
 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | After [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | In work again, with [#31695](https://github.com/prisma/orm/pull/31695) |
