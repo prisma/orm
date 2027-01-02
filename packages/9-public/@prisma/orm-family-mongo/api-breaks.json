@@ -113,7 +113,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "30545c8132047131",
+    "fingerprint": "4614c1943ea0a67f",
     "reason": "It has a new required method, `transaction(fn)`; code that implements the interface itself must add it. See upgrade-instructions/pending/mongo-transactions. Its `prepare` also changed, which is safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
   },
   {
@@ -122,7 +122,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "d81fa22ecc64ddc5",
+    "fingerprint": "978e835c42cb3aa6",
     "reason": "The driver it takes has a new required method, `beginTransaction()`, so that the runtime can run transactions; code that implements `MongoDriver` itself must add it. See upgrade-instructions/pending/mongo-transactions. The runtime it returns also has a changed `prepare`, which is safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
   },
   {
@@ -131,7 +131,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "3417c23fb59794b0",
+    "fingerprint": "e89a779ad32ee723",
     "reason": "The driver of the stack it takes has a new required method, `beginTransaction()`, so that the runtime can run transactions; code that implements `MongoDriver` itself must add it. See upgrade-instructions/pending/mongo-transactions."
   }
 ]
