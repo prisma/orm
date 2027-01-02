@@ -101,7 +101,7 @@ Nothing to approve.
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Finished and read. An owner has to ask Steward for its evaluation, because it has more than 100 files. Then your approval |
 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0.3 is the oldest server that Prisma supports, and the commands refuse an older one | Steward's public evaluation is being asked for. Then your approval |
 | [#31641](https://github.com/prisma/orm/pull/31641) | The query for an interrupted MongoDB copy finds it | Being cut down to the smallest change that helps ordinary users |
-| [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | In work again: its author works out an answer to your objection about nested transactions |
+| [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | MongoDB gets `tx.transaction(fn)`, which answers your objection. It is being built here |
 | [#31657](https://github.com/prisma/orm/pull/31657) | Data changes in migrations can use the typed query builder | In work again: takes in `main`, then its reviews and Steward |
 | [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | Takes in the final [#31647](https://github.com/prisma/orm/pull/31647) now, and follows it |
 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | After [#31646](https://github.com/prisma/orm/pull/31646) |
