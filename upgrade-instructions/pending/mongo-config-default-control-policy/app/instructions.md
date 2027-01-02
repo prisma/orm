@@ -27,7 +27,7 @@ This applies to a config that calls `typescriptContract` or `typescriptContractF
    export const contract = defineContract({ defaultControlPolicy: 'external', models: { User, Post } });
    ```
 
-3. Compare the two `contract.json` files. A validator is the schema by which MongoDB checks each document a collection takes, and Prisma derives one only for a collection that it manages. The old contract had validators for the others too, because the policy came too late, and the new one does not. Tell the user which collections lost theirs, and what that means:
+3. Compare the two `contract.json` files. A validator is the schema by which MongoDB checks each document a collection takes, and Prisma derives one only for a collection that it manages. The old contract also had validators for the collections that only the config's default left unmanaged, because that policy came too late, and the new one does not. Tell the user which collections lost theirs, and what that means:
    - The database keeps its validators, and MongoDB goes on applying them.
    - Under `tolerated`, Prisma still creates a collection that is missing, but now without a validator.
    - `prisma db verify` no longer asks for them. For one that is still in the database, it reports nothing under `external`, and a warning under `observed` and `tolerated`. With `--strict` it fails under `tolerated`, so tell a user whose project runs `--strict`, such as in CI.

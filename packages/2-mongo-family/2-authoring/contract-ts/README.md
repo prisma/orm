@@ -96,7 +96,22 @@ Each field is stored under its own name unless `.mongo({ field })` names another
 
 ## Config helper
 
-Write `defaultControlPolicy` in `defineContract`, which decides by it which collections get a validator and which enums it accepts. `typescriptContract` and `typescriptContractFromPath` come too late for that, so the type of their options doesn't take it. If a config that isn't type-checked passes `external`, `observed` or `tolerated` for a contract without a default of its own, they refuse it with `CONTRACT.ARGUMENT_INVALID` when the contract is loaded. `managed`, which applies anyway, and any policy for a contract with its own default, which wins, change nothing.
+Write `defaultControlPolicy` in `defineContract`, which decides by it which collections get a validator and which enums it accepts:
+
+```ts
+// contract.ts
+export const contract = defineContract({
+  family: mongoFamily,
+  target: mongoTarget,
+  defaultControlPolicy: 'external',
+  models: { User },
+});
+
+// prisma.config.ts
+typescriptContractFromPath('./contract.ts');
+```
+
+`typescriptContract` and `typescriptContractFromPath` come too late for that, so the type of their options doesn't take it. If a config that isn't type-checked passes `external`, `observed` or `tolerated` for a contract without a default of its own, they refuse it with `CONTRACT.ARGUMENT_INVALID` when the contract is loaded. `managed`, which applies anyway, and any policy for a contract with its own default, which wins, change nothing.
 
 `typescriptContractFromPath` loads the contract module as an ES module, as Prisma 8 is ESM-only (ADR 222), even in a package whose `package.json` says `"type": "commonjs"`.
 

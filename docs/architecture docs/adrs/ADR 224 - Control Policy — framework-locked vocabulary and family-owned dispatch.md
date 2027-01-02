@@ -210,7 +210,15 @@ The choice to enforce this where the policy is resolved, rather than reject the 
 
 ## Authoring surfaces
 
-The contract default is set wherever a contract is specified, with parity across authoring surfaces. The PSL specifier and the TypeScript builder both accept `defaultControlPolicy`, and both apply it through one shared step so a value carried in the source contract wins over a specifier-supplied default. MongoDB differs. Its TypeScript config helpers refuse a specifier default that would change the policy, because `defineContract` has by then decided by the policy which collections get a validator and which enums it accepts; there, the default is written in `defineContract`. Its PSL specifier, `mongoContract`, doesn't take the option, and MongoDB PSL has no `@@control`. PSL additionally gains a model-level `@@control(<policy>)` attribute for per-object overrides; it reuses the existing parameterized-attribute grammar and lowers to the same storage-leaf field the TypeScript surface produces. Both paths converge on the single IR field and the single resolver, so the dispatch above is blind to how an object's policy was authored.
+The contract default is set wherever a contract is specified, with parity across authoring surfaces. The PSL specifier and the TypeScript builder both accept `defaultControlPolicy`, and both apply it through one shared step so a value carried in the source contract wins over a specifier-supplied default.
+
+PSL additionally gains a model-level `@@control(<policy>)` attribute for per-object overrides; it reuses the existing parameterized-attribute grammar and lowers to the same storage-leaf field the TypeScript surface produces. Both paths converge on the single IR field and the single resolver, so the dispatch above is blind to how an object's policy was authored.
+
+MongoDB differs in three points:
+
+- **TypeScript config helpers** refuse a specifier default that would change the policy, because `defineContract` has by then decided by the policy which collections get a validator and which enums it accepts. The default is written in `defineContract`.
+- **The PSL specifier**, `mongoContract`, doesn't take the option.
+- **MongoDB PSL** has no `@@control`.
 
 ---
 
