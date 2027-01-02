@@ -81,6 +81,32 @@ describe('canonicalStringify', () => {
       const d = new Date('2026-04-27T12:00:00.000Z');
       expect(canonicalStringify(d)).not.toBe(canonicalStringify(d.toISOString()));
     });
+
+    it('serializes invalid Date (new Date(NaN)) without throwing', () => {
+      expect(canonicalStringify(new Date(Number.NaN))).toBe('Date(Invalid Date)');
+    });
+
+    it('round-trips identical invalid Dates to the same key', () => {
+      expect(canonicalStringify(new Date(Number.NaN))).toBe(
+        canonicalStringify(new Date('not-a-date')),
+      );
+    });
+
+    it('does not collide invalid Date with valid Dates or literal strings', () => {
+      const invalid = new Date(Number.NaN);
+      expect(canonicalStringify(invalid)).not.toBe(
+        canonicalStringify(new Date('2026-04-27T12:00:00.000Z')),
+      );
+      expect(canonicalStringify(invalid)).not.toBe(canonicalStringify('Date(Invalid Date)'));
+      expect(canonicalStringify(invalid)).not.toBe(canonicalStringify('Invalid Date'));
+    });
+
+    it('serializes invalid Date nested inside objects and arrays', () => {
+      const invalid = new Date(Number.NaN);
+      expect(canonicalStringify({ d: invalid, list: [invalid] })).toBe(
+        '{"d":Date(Invalid Date),"list":[Date(Invalid Date)]}',
+      );
+    });
   });
 
   describe('Uint8Array / Buffer', () => {

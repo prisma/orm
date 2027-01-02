@@ -11,7 +11,7 @@
  * - `null`, `undefined` (distinguishable: `null` → `"null"`, `undefined` → `"undefined"`)
  * - `boolean`, `string`, `number` (including `NaN`, `Infinity`, `-Infinity`)
  * - `bigint` (suffixed with `n` to disambiguate from `number`)
- * - `Date` (tagged + ISO string)
+ * - `Date` (tagged + ISO string, or `Date(Invalid Date)` for invalid dates)
  * - `Buffer` / `Uint8Array` (tagged + hex-encoded as `Bytes(<hex>)`)
  * - Other `ArrayBuffer` views — `Int8Array`, `Uint16Array`, `Float64Array`,
  *   `DataView`, etc. (tagged with the constructor name + hex-encoded over
@@ -72,7 +72,7 @@ function write(value: unknown, seen: Set<object>): string {
   // Leaf object types are handled before touching `seen`: they can never
   // contain back-references, so cycle tracking is wasted work for them.
   if (value instanceof Date) {
-    return `Date(${value.toISOString()})`;
+    return Number.isNaN(value.getTime()) ? 'Date(Invalid Date)' : `Date(${value.toISOString()})`;
   }
 
   // `Buffer` is a `Uint8Array` subclass; this branch covers both, and
