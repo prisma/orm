@@ -4,9 +4,10 @@ import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { Collection } from '../../src/collection';
 import { all, and, or } from '../../src/filters';
+import { Graph } from '../../src/statement-graph/graph';
 import type { CollectionState } from '../../src/types';
 import { defineContract, field, model } from '../contract-builder';
 import polymorphicJson from '../fixtures/polymorphism/generated/contract.json' with {
@@ -26,7 +27,21 @@ import {
   statedCapabilities,
   withCapabilities,
 } from '../helpers';
-import { route, type Step } from './skipped-steps-switch';
+import { addInsertOrUpdateWithStates } from './add-insert-or-update-with-states';
+import { route } from './skipped-steps-switch';
+
+const { addInsert, addUpdate, entriesWithoutAddingStates } = Graph.prototype;
+vi.spyOn(Graph.prototype, 'addInsert').mockImplementation(function (this: Graph, ...args) {
+  return (route.full ? addInsertOrUpdateWithStates : addInsert).apply(this, args);
+});
+vi.spyOn(Graph.prototype, 'addUpdate').mockImplementation(function (this: Graph, ...args) {
+  return (route.full ? addInsertOrUpdateWithStates : addUpdate).apply(this, args);
+});
+vi.spyOn(Graph.prototype, 'entriesWithoutAddingStates').mockImplementation(function (this: Graph) {
+  const entries = entriesWithoutAddingStates.call(this);
+  if (entries.some(({ statesLeftOut }) => statesLeftOut)) route.ranWithoutStates = true;
+  return entries;
+});
 
 type Data = Record<string, unknown>;
 type Fields = Record<
@@ -59,9 +74,12 @@ interface Chain {
   createAll(rows: readonly Data[], options?: Data): PromiseLike<unknown>;
   updateFirst(data: unknown): Promise<unknown>;
   updateAll(data: unknown): PromiseLike<unknown>;
+  createAndCount(rows: readonly Data[]): Promise<number>;
+  updateAndCount(data: unknown): Promise<number>;
   upsert(input: Data): Promise<unknown>;
   deleteFirst(): Promise<unknown>;
   deleteAll(): PromiseLike<unknown>;
+  deleteAndCount(): Promise<number>;
 }
 
 interface Subject {
@@ -310,6 +328,13 @@ export const operations: Record<string, (subject: Subject) => readonly Call[]> =
       (c) => through(c).createAll([row], { onConflict: 'skip' }),
     ];
   },
+  createAndCount: ({ row, field, variant }) => {
+    const through = (c: Chain) => (variant === undefined ? c : c.variant(variant));
+    return [
+      (c) => through(c).createAndCount([row]),
+      (c) => through(c).createAndCount([row, { ...row, [field]: undefined }]),
+    ];
+  },
   upsert: ({ row, field, variant }) => {
     const through = (c: Chain) => (variant === undefined ? c : c.variant(variant));
     return [
@@ -319,8 +344,10 @@ export const operations: Record<string, (subject: Subject) => readonly Call[]> =
   },
   updateFirst: (subject) => updatesOf(subject).map((data) => (c) => c.updateFirst(data)),
   updateAll: (subject) => updatesOf(subject).map((data) => (c) => c.updateAll(data)),
+  updateAndCount: (subject) => updatesOf(subject).map((data) => (c) => c.updateAndCount(data)),
   deleteFirst: () => [(c) => c.deleteFirst()],
   deleteAll: () => [(c) => c.deleteAll()],
+  deleteAndCount: () => [(c) => c.deleteAndCount()],
 };
 
 function updatesOf({ row, keys, field, nested }: Subject): readonly unknown[] {
@@ -407,13 +434,14 @@ const capabilitySets = {
   'no RETURNING': statedCapabilities.withoutReturning,
 };
 
-/** Plans and runs every case both ways, and returns the steps that were left out and whether some case left none out. */
+/** Plans and runs every case twice, once as in production and once with `route.full`, where no step and no `State` node is left out, and expects the same from both. From the runs as in production it returns `skipped`, the steps that were left out, `builtInFull`, whether at least one case left out no step, and `ranWithoutStates`, whether at least one case ran a write without its `State` nodes. */
 export async function compareRoutes(
   calls: (subject: Subject) => readonly Call[],
   capabilities: keyof typeof capabilitySets,
 ) {
   const skipped = new Set<string>();
   let builtInFull = false;
+  let ranWithoutStates = false;
   for (const subject of subjects) {
     const context = contextOf(withCapabilities(subject.contract, capabilitySets[capabilities]));
     const { database, scope } = recordingRuntime(subject);
@@ -433,11 +461,18 @@ export async function compareRoutes(
           database.found = found;
           route.full = false;
           route.skipped.clear();
+          route.ranWithoutStates = false;
           const skipping = await outcomeOf(call, chain);
           for (const step of route.skipped) skipped.add(step);
           builtInFull ||= route.skipped.size === 0;
+          ranWithoutStates ||= route.ranWithoutStates;
           route.full = true;
+          route.ranWithoutStates = false;
           const full = await outcomeOf(call, chain);
+          if (route.ranWithoutStates)
+            expect.fail(
+              `${name}; call ${index}: this test compares two runs of each call. The first is the same as in production, where Graph can leave State nodes out. The second must add every State node, but it left some out, so the comparison proves nothing. Probably a method of Graph that leaves them out is not mocked: add a mock for it in skipped-steps-cases.ts, next to those for addInsert and addUpdate.`,
+            );
           if (!isDeepStrictEqual(skipping, full)) {
             const label = `${name}; call ${index}; ${found ? 'a row' : 'no row'}`;
             expect(skipping, label).toStrictEqual(full);
@@ -446,15 +481,5 @@ export async function compareRoutes(
       }
     }
   }
-  return { skipped: [...skipped].sort(), builtInFull };
+  return { skipped: [...skipped].sort(), builtInFull, ranWithoutStates };
 }
-
-export const stepsLeftOutBy: Record<string, readonly Step[]> = {
-  create: ['readBack'],
-  createAll: ['readBack'],
-  upsert: ['readBack'],
-  updateFirst: ['lookupOfUpdateFirst', 'readBack'],
-  updateAll: ['lookupOfUpdateAll', 'readBack'],
-  deleteFirst: ['lookupOfDelete'],
-  deleteAll: ['lookupOfDelete'],
-};
