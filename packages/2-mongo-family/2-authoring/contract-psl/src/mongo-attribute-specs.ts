@@ -234,6 +234,11 @@ export const relationFieldSpec = fieldAttribute('relation', {
       type: optional(list(referencedFieldRef(), { allowEmpty: false, unique: true })),
       documentation: 'The corresponding fields on the referenced model.',
     },
+    index: {
+      type: optional(oneOf(bool(), str())),
+      documentation:
+        'Whether Prisma adds an index on the relation’s `fields`. Without one, an `include` of the relation from the other side reads the whole collection. Defaults to `true`; none is added when another index serves the relation. To choose the name of the index, write an `@@index` with `map` instead.',
+    },
   },
 });
 export type RelationFieldOutput = InferAttr<typeof relationFieldSpec>;

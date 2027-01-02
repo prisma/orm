@@ -18,7 +18,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'7fa896b3419789e6e71df6d83adb5c6bda1a47ef7f1433cdb749481f90756809'>;
+  StorageHashBase<'09d770b755a0a95c3570f52c9af77bd85ffa46b464dab10ef31479fca6d71bef'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -180,6 +180,13 @@ type ContractBase = Omit<
               };
             };
             readonly posts: {
+              readonly indexes: readonly [
+                {
+                  readonly keys: readonly [{ readonly direction: 1; readonly field: 'ownerId' }];
+                  readonly kind: 'mongo-index';
+                  readonly name: 'ownerId_1';
+                },
+              ];
               readonly kind: 'mongo-collection';
               readonly validator: {
                 readonly jsonSchema: {

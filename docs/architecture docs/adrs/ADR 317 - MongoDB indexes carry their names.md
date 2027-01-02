@@ -71,22 +71,27 @@ flowchart LR
     p6[Prisma 6 reader]
   end
   name[nameIndexes]
+  relation[addRelationIndexes]
   merge[mergeRedundantIndexes]
   builder[Builder]
   psl --> name
   ts --> name
-  name --> merge
+  name --> relation
+  relation --> merge
   merge --> builder
   p6 --> builder
 ```
 
-1. `nameIndexes` gives every index written without a name its default name. Prisma 8 PSL and `defineContract` call it. The Prisma 6 reader names its indexes itself.
-2. `mergeRedundantIndexes` removes indexes another index makes unnecessary: the later of two identical indexes, or a plain index beside a unique index that is otherwise identical. It merges only indexes with the same name. It leaves two identical indexes with different names, because the user named them apart, and the builder then refuses them.
-3. The builder takes each name from the definition. In one collection it refuses:
+Prisma 8 PSL and `defineContract` call `prepareIndexes`, which runs the first three steps in this order.
+
+1. `nameIndexes` gives every index written without a name its default name. The Prisma 6 reader names its indexes itself.
+2. `addRelationIndexes` gives each relation that needs one an index with its default name, such as `authorId_1` ([ADR 358](ADR%20358%20-%20A%20MongoDB%20relation%20gets%20an%20index%20unless%20another%20index%20serves%20it.md)). When an index that does not serve the relation has that name, the schema is refused at the relation.
+3. `mergeRedundantIndexes` removes indexes another index makes unnecessary: the later of two identical indexes, or a plain index beside a unique index that is otherwise identical. It merges only indexes with the same name. It leaves two identical indexes with different names, because the user named them apart, and the builder then refuses them.
+4. The builder takes each name from the definition. In one collection it refuses:
    - two indexes with one name (`indexNameDuplicate`);
    - two identical indexes (`indexDuplicate`), because MongoDB cannot hold both.
 
-Steps 2 and 3 compare the collation MongoDB would give the index. An index without a collation has its collection's default one, and an index without a collation in a collection without a default is the same as a `simple` one. They do not fill in MongoDB's defaults for unwritten fields. So with the default `{ locale: 'en', strength: 2 }`, they accept an index without a collation beside one with `{ locale: 'en', strength: 2, caseLevel: false }`, although MongoDB takes the two for one.
+Steps 3 and 4 compare the collation MongoDB would give the index. An index without a collation has its collection's default one, and an index without a collation in a collection without a default is the same as a `simple` one. They do not fill in MongoDB's defaults for unwritten fields. So with the default `{ locale: 'en', strength: 2 }`, they accept an index without a collation beside one with `{ locale: 'en', strength: 2, caseLevel: false }`, although MongoDB takes the two for one.
 
 ## How the planner pairs indexes
 

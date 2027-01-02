@@ -1,7 +1,7 @@
 import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
 import { validatorRefusalKey } from '../src/build-refusals';
-import { refusalError } from '../src/refusal-errors';
+import { refusalError, relationIndexError } from '../src/refusal-errors';
 
 const LATER = 'later' as unknown as FutureCase;
 
@@ -29,6 +29,26 @@ describe('refusalError for a value a later release adds', () => {
       });
       expect(error.message).toBe(
         `Model "User" index { email: 1 } breaks the index rule "${rule}".`,
+      );
+    },
+  );
+
+  it.each(['future-reason', '__proto__', 'constructor'])(
+    'leaves out the reason %s why an index does not serve a relation',
+    (reason) => {
+      const error = relationIndexError({
+        kind: 'relationIndexNameTaken',
+        key: { kind: 'relation', model: 'User', relation: 'team' },
+        collection: 'users',
+        name: 'teamId_1',
+        takenBy: { kind: 'index', model: 'User', position: 0 },
+        takenByUnique: false,
+        notServingReason: reason,
+        localFields: ['teamId'],
+        suggestedIndexName: 'teamId_lookup',
+      });
+      expect(error.message).toContain(
+        'already has that name and does not serve the relation. Give that index another name',
       );
     },
   );

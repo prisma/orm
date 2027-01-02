@@ -135,6 +135,7 @@ defineContract({
 - Users who want no constraint have to say so. Nothing is inferred from the database or its name.
 - A change to a foreign key or its index changes the storage hash, so it needs a migration.
 - Prisma does not emulate referential integrity for a relation without a constraint ([ADR 301](ADR%20301%20-%20Prisma%208%20has%20no%20relationMode%20prisma.md)).
+- MongoDB has no foreign keys. Which MongoDB relations get an index is decided in [ADR 358](ADR%20358%20-%20A%20MongoDB%20relation%20gets%20an%20index%20unless%20another%20index%20serves%20it.md).
 
 ## Alternatives considered
 

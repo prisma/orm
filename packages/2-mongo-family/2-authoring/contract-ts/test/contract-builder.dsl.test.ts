@@ -92,6 +92,13 @@ describe('mongo contract builder', () => {
       },
       posts: {
         kind: 'mongo-collection',
+        indexes: [
+          {
+            kind: 'mongo-index',
+            name: 'authorId_1',
+            keys: [{ field: 'authorId', direction: 1 }],
+          },
+        ],
         validator: strictValidator({
           bsonType: 'object',
           additionalProperties: false,

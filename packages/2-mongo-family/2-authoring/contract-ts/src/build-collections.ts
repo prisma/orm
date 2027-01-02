@@ -20,6 +20,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { storedFieldNameIn } from './build-models';
 import type { BuildRefusal, IndexKey, IndexShapeRule } from './build-refusals';
 import type { FieldNode, IndexNode, ModelNode } from './contract-definition';
+import { ignoresVariantScope } from './index-without-variant-scope';
 import { defineOwn, ownEntry } from './own-keys';
 
 /** The stored form of an index key: the field's stored name, with a wildcard scope kept. */
@@ -52,10 +53,10 @@ function indexSignature(index: IndexNode, fields: readonly FieldNode[]): string 
   );
 }
 
-function toStorageIndex(index: IndexNode, fields: readonly FieldNode[]): MongoIndex {
+function toStorageIndex(index: IndexNode, { modelName, fields }: ModelNode): MongoIndex {
   if (index.options?.name === undefined) {
     throw new InvariantError(
-      `An index on ${Object.keys(index.fields).join(', ')} reached the MongoDB contract builder without a name. Call nameIndexes on the definition before building it.`,
+      `The index on ${Object.keys(index.fields).join(', ')} of model "${modelName}" reached the MongoDB contract builder without a name. Code that builds a definition from a Prisma 8 schema calls prepareIndexes first. Code that describes an existing database sets options.name on each index.`,
     );
   }
   const keys = Object.entries(index.fields).map(([field, direction]) => ({
@@ -77,10 +78,10 @@ function toStorageIndex(index: IndexNode, fields: readonly FieldNode[]): MongoIn
 
 function scopedStorageIndex(
   written: IndexNode,
-  fields: readonly FieldNode[],
+  model: ModelNode,
   polymorphicScope: PolymorphicIndexScope | undefined,
 ): ApplyScopeResult {
-  const storageIndex = toStorageIndex(written, fields);
+  const storageIndex = toStorageIndex(written, model);
   return polymorphicScope === undefined
     ? { kind: 'ok', index: storageIndex }
     : applyPolymorphicScopeToMongoIndex(storageIndex, polymorphicScope);
@@ -120,7 +121,7 @@ function findMissingIndexField(index: IndexNode, fields: readonly FieldNode[]): 
   return undefined;
 }
 
-function isWildcardKey(key: string): boolean {
+export function isWildcardKey(key: string): boolean {
   return key === '$**' || key.endsWith('.$**');
 }
 
@@ -167,15 +168,23 @@ export function collationsByCollection(
   );
 }
 
-/** The `indexLookupKey` of the index as MongoDB ends up with it, not as written: an index without a collation has its collection's default one, and `simple` is the same as no collation. */
+/** The collation an index ends up with in MongoDB: its own, or else its collection's default. Undefined for `simple`, which is the same as no collation. */
+export function effectiveCollation(
+  collation: MongoCollation | undefined,
+  collectionCollation: MongoCollation | undefined,
+): MongoCollation | undefined {
+  const effective = collation ?? collectionCollation;
+  return effective?.locale === 'simple' ? undefined : effective;
+}
+
+/** The `indexLookupKey` of the index as MongoDB ends up with it, not as written: with its `effectiveCollation`. */
 export function effectiveIndexLookupKey(
   index: MongoIndexLookupInput,
   collectionCollation: MongoCollation | undefined,
 ): string {
-  const collation = index.collation ?? collectionCollation;
   return indexLookupKey({
     ...index,
-    collation: collation?.locale === 'simple' ? undefined : collation,
+    collation: effectiveCollation(index.collation, collectionCollation),
   });
 }
 
@@ -184,8 +193,7 @@ function hasUnsupportedCollation(
   index: IndexNode,
   collectionCollation: MongoCollation | undefined,
 ): boolean {
-  const collation = index.options?.collation ?? collectionCollation;
-  if (collation === undefined || collation.locale === 'simple') return false;
+  if (effectiveCollation(index.options?.collation, collectionCollation) === undefined) return false;
   const directions = Object.values(index.fields);
   return directions.includes('text') || directions.includes('2d');
 }
@@ -218,7 +226,8 @@ function indexShapeProblem(
   return undefined;
 }
 
-function resolveVariantScope(
+/** The condition a variant's own indexes get, or undefined for a model that is not a variant with an accepted discriminator value. */
+export function resolveVariantScope(
   model: ModelNode,
   modelsByName: ReadonlyMap<string, ModelNode>,
   variantValues: ReadonlyMap<string, string>,
@@ -267,7 +276,11 @@ export function checkModelIndexes(
         refusal: { kind: 'indexShape', key, rule: shapeProblem, signature },
       };
     }
-    const scoped = scopedStorageIndex(written, model.fields, polymorphicScope);
+    const scoped = scopedStorageIndex(
+      written,
+      model,
+      ignoresVariantScope(written) ? undefined : polymorphicScope,
+    );
     if (scoped.kind === 'conflict') {
       return {
         kind: 'refused',

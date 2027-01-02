@@ -36,7 +36,6 @@ model Post {
   createdAt DateTime
   author    User @relation(fields: [authorId], references: [id])
   @@discriminator(kind)
-  @@index([authorId])
   @@index([sort(createdAt, Desc), authorId])
   @@map("posts")
 }

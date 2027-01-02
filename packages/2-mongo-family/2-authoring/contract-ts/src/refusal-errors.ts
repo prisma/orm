@@ -5,6 +5,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 import type { FutureCase } from '@internal/utils/types';
+import type { RelationIndexRefusal } from './add-relation-indexes';
 import type {
   BuildRefusal,
   BuildWarning,
@@ -721,6 +722,55 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
       );
     }
   }
+}
+
+const NOT_SERVING_REASONS: Readonly<
+  Record<NonNullable<RelationIndexRefusal['notServingReason']>, string>
+> = {
+  fields: "it does not begin with the relation's fields in their order",
+  keyKind: 'not all of its keys are plain ascending or descending ones',
+  sparse: 'it is sparse and leaves out documents',
+  filter: 'its filter leaves out documents',
+  variant: 'it holds only the documents of that variant',
+  collation: 'it compares text by another collation than the collection',
+};
+
+/** The error `defineContract` throws for a relation whose index has a name another index already has. */
+export function relationIndexError(refusal: RelationIndexRefusal): StructuredError {
+  const { key, collection, name, takenBy, localFields, notServingReason } = refusal;
+  const holder =
+    takenBy.kind === 'index'
+      ? `index ${takenBy.position} of model "${takenBy.model}"`
+      : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
+  const ownIndex = `index({ ${localFields.map((field) => `${field}: 1`).join(', ')} }, { name: '${refusal.suggestedIndexName}' }) on model "${key.model}"`;
+  const because =
+    notServingReason !== undefined && Object.hasOwn(NOT_SERVING_REASONS, notServingReason)
+      ? `, because ${NOT_SERVING_REASONS[notServingReason]}`
+      : '';
+  const problem =
+    takenBy.kind === 'index'
+      ? `${holder} already has that name and does not serve the relation${because}`
+      : `${holder} has the same name`;
+  const wayOut =
+    takenBy.kind === 'relation'
+      ? `Write ${ownIndex} for this relation`
+      : refusal.takenByUnique
+        ? `Keep that unique index, and write ${ownIndex} for the relation`
+        : 'Give that index another name with its option `name`';
+  return contractError(
+    'CONTRACT.NAME_DUPLICATE',
+    `Prisma gives relation "${key.model}.${key.relation}" the index "${name}" in collection "${collection}", but ${problem}. ${wayOut}, or pass index: false to the relation if it needs no index.`,
+    {
+      meta: {
+        kind: 'index',
+        name,
+        collection,
+        modelName: key.model,
+        relationName: key.relation,
+        reason: 'relation-index-name-taken',
+      },
+    },
+  );
 }
 
 /** A builder warning as `defineContract` reports it. */

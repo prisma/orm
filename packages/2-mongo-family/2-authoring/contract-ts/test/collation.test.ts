@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { collationsMatch } from '../src/collation';
+
+const en = { locale: 'en' };
+
+describe('collationsMatch', () => {
+  it.each([
+    ['none on either side', undefined, undefined],
+    [
+      'defaults that hold for every locale, written and left out',
+      { ...en, strength: 3, caseLevel: false, numericOrdering: false, maxVariable: 'punct' },
+      en,
+    ],
+    [
+      'defaults of most locales, written and left out',
+      {
+        ...en,
+        caseFirst: 'off',
+        alternate: 'non-ignorable',
+        normalization: false,
+        backwards: false,
+      },
+      en,
+    ],
+    ['one collation in another key order', { strength: 2, locale: 'en' }, { ...en, strength: 2 }],
+  ])('matches %s', (_, first, second) => {
+    expect(collationsMatch(first, second)).toBe(true);
+    expect(collationsMatch(second, first)).toBe(true);
+  });
+
+  it.each([
+    ['a collation and none', en, undefined],
+    ['two locales', en, { locale: 'fr' }],
+    ['two strengths', { ...en, strength: 2 }, en],
+    ['an option with a value most locales do not use', { ...en, caseFirst: 'upper' }, en],
+    [
+      'two values of an option, one of them the default of most locales',
+      { locale: 'fr_CA', backwards: true },
+      { locale: 'fr_CA', backwards: false },
+    ],
+  ])('does not match %s', (_, first, second) => {
+    expect(collationsMatch(first, second)).toBe(false);
+    expect(collationsMatch(second, first)).toBe(false);
+  });
+});

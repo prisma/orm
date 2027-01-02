@@ -10,6 +10,7 @@ import type {
   FieldKey,
   IndexNode,
   IndexShapeRule,
+  RelationIndexRefusal,
   RestatedFieldDifference,
 } from '@internal/mongo-contract-ts/contract-builder';
 import type { DiagnosticSource, FieldSymbol, PslDiagnostic, PslSpan } from '@internal/psl-parser';
@@ -296,6 +297,54 @@ function unsupportedNameDiagnostic(
         `A relation of model "${key.model}" is named "${name}", ${UNSUPPORTED_NAME_REASON}`,
       );
   }
+}
+
+const NOT_SERVING_REASONS: Readonly<
+  Record<NonNullable<RelationIndexRefusal['notServingReason']>, string>
+> = {
+  fields: "it does not begin with the relation's fields in their order",
+  keyKind: 'not all of its keys are plain ascending or descending ones',
+  sparse: 'it is sparse and leaves out documents',
+  filter: 'its filter leaves out documents',
+  variant: 'it holds only the documents of that variant',
+  collation: 'it compares text by another collation than the collection',
+};
+
+/** Reports, on the relation field, that another index already has the name of the relation's index. `sites` must still contain the indexes that `mergeRedundantIndexes` removed, because the refusal counts positions as the schema writes them. */
+export function relationIndexDiagnostic(
+  refusal: RelationIndexRefusal,
+  sites: SchemaSites,
+): PslDiagnostic {
+  const { key, collection, name, takenBy, localFields, notServingReason } = refusal;
+  const label = `${key.model}.${key.relation}`;
+  const holder =
+    takenBy.kind === 'index'
+      ? indexSiteOf(sites, takenBy.model, takenBy.position).label
+      : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
+  const ownIndex = `@@index([${localFields.join(', ')}], map: "${refusal.suggestedIndexName}") on model "${key.model}"`;
+  const because =
+    notServingReason !== undefined && Object.hasOwn(NOT_SERVING_REASONS, notServingReason)
+      ? `, because ${NOT_SERVING_REASONS[notServingReason]}`
+      : '';
+  const problem =
+    takenBy.kind === 'index'
+      ? `${holder} already has that name and does not serve the relation${because}`
+      : `${holder} has the same name`;
+  const wayOut =
+    takenBy.kind === 'relation'
+      ? `Write ${ownIndex} for this relation`
+      : refusal.takenByUnique
+        ? `Keep that unique index, and write ${ownIndex} for the relation`
+        : 'Give that index another name with `map`';
+  return atField(
+    fieldSiteOf(sites, {
+      kind: 'field',
+      owner: { kind: 'model', name: key.model },
+      field: key.relation,
+    }),
+    'PSL_INVALID_INDEX',
+    `Prisma gives relation field "${label}" the index "${name}" in collection "${collection}", but ${problem}. ${wayOut}, or add \`index: false\` to @relation if the relation needs no index.`,
+  );
 }
 
 /**

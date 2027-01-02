@@ -1,7 +1,14 @@
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it } from 'vitest';
-import { type IndexSite, refusalDiagnostic, type SchemaSites } from '../src/refusal-diagnostics';
+import {
+  type FieldSite,
+  fieldSiteKey,
+  type IndexSite,
+  refusalDiagnostic,
+  relationIndexDiagnostic,
+  type SchemaSites,
+} from '../src/refusal-diagnostics';
 
 const LATER = 'later' as unknown as FutureCase;
 
@@ -17,6 +24,29 @@ const sites: SchemaSites = {
   enums: new Map(),
   valueObjects: new Map(),
 };
+
+describe('relationIndexDiagnostic for a reason a later release adds', () => {
+  it.each(['future-reason', '__proto__', 'constructor'])('leaves the reason %s out', (reason) => {
+    const field = { source: site.source, symbol: { span: {} } } as unknown as FieldSite;
+    const diagnostic = relationIndexDiagnostic(
+      {
+        kind: 'relationIndexNameTaken',
+        key: { kind: 'relation', model: 'User', relation: 'team' },
+        collection: 'users',
+        name: 'teamId_1',
+        takenBy: { kind: 'index', model: 'User', position: 0 },
+        takenByUnique: false,
+        notServingReason: reason,
+        localFields: ['teamId'],
+        suggestedIndexName: 'teamId_lookup',
+      },
+      { ...sites, fields: new Map([[fieldSiteKey('User', 'team'), field]]) },
+    );
+    expect(diagnostic.message).toContain(
+      'already has that name and does not serve the relation. Give that index another name',
+    );
+  });
+});
 
 describe('refusalDiagnostic for an index rule a later release adds', () => {
   it('words the rule by its name', () => {

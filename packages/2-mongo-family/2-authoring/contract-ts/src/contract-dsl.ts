@@ -165,6 +165,8 @@ export interface RelationBuilder<
    * foreign key has nothing guaranteeing the related document exists.
    */
   readonly __nullable: Nullable;
+  /** The `index` option of a `belongsTo`; absent when the author gave none. */
+  readonly __index?: boolean;
 }
 
 export interface ModelBuilder<

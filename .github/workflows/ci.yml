@@ -470,6 +470,15 @@ jobs:
       - name: Run example tests
         if: ${{ !cancelled() }}
         run: pnpm test:mongodb examples
+      # On 8.0, $lookup cannot use some indexes that it uses on 7.0 and 9.0, such as a sparse one.
+      - name: Run the tests of index use on MongoDB 8.0
+        if: ${{ !cancelled() }}
+        env:
+          MONGOMS_VERSION: 8.0.40
+          PRISMA_SKIP_PRETEST_BUILD: '1'
+        run: |
+          node scripts/download-mongod-binary.mjs
+          pnpm --filter integration-tests test test/mongo/relation-indexes.index-use.test.ts
       - name: Check working tree is clean
         run: pnpm check:clean-tree
 

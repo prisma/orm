@@ -35,7 +35,7 @@ pnpm test
 
 ## Migrations
 
-The demo includes a unique ascending index on `users.email`, demonstrating the MongoDB migration workflow.
+The demo includes a unique ascending index on `users.email`, demonstrating the MongoDB migration workflow. The relation `author` of `Post` gets the index `authorId_1` without an `@@index`.
 
 > **Note:** Index definitions in `src/contract.json` are hand-added because PSL `@@index` support for MongoDB is not yet implemented (planned for M2). Do not run `pnpm emit` without re-adding the index definitions afterward.
 

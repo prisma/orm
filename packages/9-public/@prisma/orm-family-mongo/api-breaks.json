@@ -1,5 +1,59 @@
 [
   {
+    "path": "./contract-ts",
+    "export": "MergedIndexes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It is the result of `mergeRedundantIndexes`, which `prepareIndexes` replaces; that returns `PreparedIndexes`. See upgrade-instructions/pending/mongo-relation-indexes."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "mergeRedundantIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A source of a Prisma 8 MongoDB schema calls `prepareIndexes` before the builder instead, which names indexes, adds the index a relation needs and merges redundant ones, so that every source gives the same contract; a source that called the steps one by one would leave out the relation indexes without an error. See upgrade-instructions/pending/mongo-relation-indexes."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "nameIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A source of a Prisma 8 MongoDB schema calls `prepareIndexes` before the builder instead, which names indexes, adds the index a relation needs and merges redundant ones, so that every source gives the same contract; a source that called the steps one by one would leave out the relation indexes without an error. See upgrade-instructions/pending/mongo-relation-indexes."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "MergedIndexes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It is the result of `mergeRedundantIndexes`, which `prepareIndexes` replaces; that returns `PreparedIndexes`. See upgrade-instructions/pending/mongo-relation-indexes."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "mergeRedundantIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A source of a Prisma 8 MongoDB schema calls `prepareIndexes` before the builder instead, which names indexes, adds the index a relation needs and merges redundant ones, so that every source gives the same contract; a source that called the steps one by one would leave out the relation indexes without an error. See upgrade-instructions/pending/mongo-relation-indexes."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "nameIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A source of a Prisma 8 MongoDB schema calls `prepareIndexes` before the builder instead, which names indexes, adds the index a relation needs and merges redundant ones, so that every source gives the same contract; a source that called the steps one by one would leave out the relation indexes without an error. See upgrade-instructions/pending/mongo-relation-indexes."
+  },
+  {
     "path": "./orm",
     "export": "compileMongoQuery",
     "test": "value",
@@ -59,7 +113,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "2101abe231c17210",
+    "fingerprint": "b57a1df2b7681077",
     "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone."
   },
   {
@@ -86,7 +140,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "2101abe231c17210",
+    "fingerprint": "b57a1df2b7681077",
     "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone."
   },
   {

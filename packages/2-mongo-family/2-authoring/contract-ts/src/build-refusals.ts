@@ -227,7 +227,7 @@ export type BuildRefusal = NonExhaustive<
       /** Whether exactly one of the two names no collation. They are equal because it gets the one the other names: the collection's default, or `simple` when the collection has none. */
       readonly equalByDefaultCollation: boolean;
     }
-  /** Two indexes of one collection with one name, written or given by `nameIndexes`. */
+  /** Two indexes of one collection with one name, written or given by `prepareIndexes`. */
   | {
       readonly kind: 'indexNameDuplicate';
       readonly key: IndexKey;

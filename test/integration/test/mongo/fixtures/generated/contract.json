@@ -310,6 +310,18 @@
         "entries": {
           "collection": {
             "tasks": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "assigneeId"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "assigneeId_1"
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -545,7 +557,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "a08cf57850bbd82926d87bce136f4f842fe479ff5f19945d704d501056f9f966"
+    "storageHash": "18a503d62dfba2810671de27a76a09ad101b613741dd8c417cf20d28ed876616"
   },
   "requiredCapabilities": [],
   "extensions": {},

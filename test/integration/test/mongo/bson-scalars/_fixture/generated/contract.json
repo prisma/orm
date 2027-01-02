@@ -856,6 +856,18 @@
               }
             },
             "books": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "authorId"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "authorId_1"
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -1262,7 +1274,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "c4b4cdb853ef2c1565648ebe5e2daeb36bf8a7b51f5b51e21ca7737e15129eee"
+    "storageHash": "cdecb4a0c48f99d84a410e1862d0eb3544629d04b3f54fe0dd723654841e8158"
   },
   "requiredCapabilities": [],
   "extensions": {},
