@@ -30,7 +30,14 @@ const stored = async () =>
   (await movements().find().sort({ _id: 1 }).toArray()).map(({ _id }) => _id);
 const insert = (_id: number) =>
   observed.db.raw.collection('movements').insertOne({ _id, sku: 1 }).build();
-const write = (tx: Tx, _id: number) => tx.execute(insert(_id));
+const write = (tx: Tx, _id: number) => tx.query(insert(_id)).toArray();
+const update = (tx: Tx) =>
+  tx.execute(
+    observed.db.raw
+      .collection('movements')
+      .updateOne({ _id: 1 }, { $set: { sku: 2 } })
+      .build(),
+  );
 const caught = (work: PromiseLike<unknown>) =>
   Promise.resolve(work).then(
     () => undefined,
@@ -77,7 +84,7 @@ describe('an inner transaction that succeeds', {
         await write(second, 2);
         return second.transaction(async (third) => {
           await write(third, 3);
-          expect(await third.query(insert(4)).toArray()).toHaveLength(1);
+          expect(await write(third, 4)).toHaveLength(1);
           return 'deepest';
         });
       });
@@ -143,7 +150,7 @@ describe('an inner callback that throws', { timeout: timeouts.spinUpMongoMemoryS
 
         const refused = { ...rolledBack, cause: reason };
         await expect(write(tx, 3)).rejects.toMatchObject(refused);
-        await expect(tx.query(insert(3)).toArray()).rejects.toMatchObject(refused);
+        await expect(update(tx)).rejects.toMatchObject(refused);
         let called = false;
         const second = tx.transaction(async () => {
           called = true;
@@ -252,7 +259,7 @@ describe('work on the outer context', { timeout: timeouts.spinUpMongoMemoryServe
       await tx.transaction(async (inner) => {
         await write(inner, 1);
         await expect(write(tx, 2)).rejects.toMatchObject(suspended);
-        await expect(tx.query(insert(2)).toArray()).rejects.toMatchObject(suspended);
+        await expect(update(tx)).rejects.toMatchObject(suspended);
         await expect(tx.transaction(async () => 1)).rejects.toMatchObject(suspended);
       });
       await write(tx, 3);

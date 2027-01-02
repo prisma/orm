@@ -83,6 +83,22 @@ describe('tx.transaction', () => {
     expect(calls).not.toContain('commit');
   });
 
+  it('never commits when a callback returns while an inner transaction is open', async () => {
+    const { runtime, calls } = setUp();
+    let inner: Promise<unknown> | undefined;
+    const outcome = runtime.transaction(async (tx) => {
+      inner = tx.transaction(async () => 1);
+      inner.catch(() => undefined);
+    });
+    const suspended = { code: 'RUNTIME.TRANSACTION_SUSPENDED' };
+    await expect(outcome).rejects.toMatchObject({
+      code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
+      cause: { code: 'DRIVER.TRANSACTION_ROLLED_BACK', cause: suspended },
+    });
+    await expect(inner).rejects.toMatchObject({ cause: suspended });
+    expect(calls).toEqual(['begin', 'rollback']);
+  });
+
   it('suspends the outer context from the call on, also while a hook still runs', async () => {
     let finishHook = () => {};
     const hook = new Promise<void>((resolve) => {
